@@ -3,8 +3,8 @@ import {  defaultVadConfig, type VADConfig, type VADResult } from './vadConfig'
 
 // Type for VAD instance
 interface VADInstance {
-  start: () => void
-  pause: () => void
+  start: () => void | Promise<void>
+  pause: () => void | Promise<void>
   destroy?: () => void
 }
 
@@ -33,6 +33,8 @@ export const useVADService = ({
   const initRef = useRef<Promise<void> | null>(null)
   // What was last asked of the mic: true to listen, false to stop. Undefined until either is asked.
   const wantedRef = useRef<boolean | undefined>(undefined)
+  // The calls made on the mic so far, which run one at a time (see syncMic).
+  const micCallsRef = useRef<Promise<void>>(Promise.resolve())
 
   // MicVAD takes its callbacks once, when it is made. They go through this ref, so they run the current
   // render's handlers and not those of the render that opened the mic.
@@ -46,6 +48,37 @@ export const useVADService = ({
 
     // Call callback if provided
     latestRef.current.onVADResult?.(result)
+  }, [])
+
+  /**
+   * Brings the mic to what was last asked of it. MicVAD's start() and pause() are async, and a pause() that
+   * overtakes a start() leaves the new stream live, where later pauses do not reach it. So each call waits
+   * for the one before.
+   */
+  const syncMic = useCallback(() => {
+    micCallsRef.current = micCallsRef.current.then(async () => {
+      const vad = vadRef.current
+      if (!vad) return
+      try {
+        if (!wantedRef.current) {
+          await vad.pause()
+          return
+        }
+        await vad.start()
+        // A stop may have come meanwhile. Its own call is next in line.
+        if (wantedRef.current) setIsListening(true)
+      } catch (error) {
+        console.error(wantedRef.current ? 'Failed to start VAD:' : 'Failed to stop VAD:', error)
+        setIsListening(false)
+        // After a failed start MicVAD still says it listens, and would not try again until it is paused.
+        try {
+          await vad.pause()
+        } catch {
+          // There was no stream to stop.
+        }
+      }
+    })
+    return micCallsRef.current
   }, [])
 
   const createVAD = useCallback(async () => {
@@ -83,6 +116,8 @@ export const useVADService = ({
           setIsDetecting(true)
           latestRef.current.onSpeechStart?.()
         },
+        // Speech shorter than minSpeechMs, such as a cough: it comes in place of a speech end.
+        onVADMisfire: () => setIsDetecting(false),
         onSpeechEnd: (audio: Float32Array) => {
           //   console.log('Speech ended', audio)
           if (stopped()) return
@@ -104,13 +139,13 @@ export const useVADService = ({
       })
       vadRef.current = vad
       // MicVAD starts capturing as soon as it is made. A stop may have come while it loaded.
-      if (stopped()) vad.pause()
+      if (stopped()) await syncMic()
     } catch (error) {
       console.error('Failed to initialize VAD:', error)
     } finally {
       console.warn = originalWarn
     }
-  }, [handleVADResult])
+  }, [handleVADResult, syncMic])
 
   // One MicVAD, however many times it is asked for while it loads. A failed load is tried again next time.
   const initializeVAD = useCallback(() => {
@@ -126,30 +161,18 @@ export const useVADService = ({
     if (!vadRef.current) {
       await initializeVAD()
     }
-
-    if (wantedRef.current && vadRef.current) {
-      try {
-        vadRef.current.start()
-        setIsListening(true)
-      } catch (error) {
-        console.error('Failed to start VAD:', error)
-      }
-    }
-  }, [initializeVAD])
+    await syncMic()
+  }, [initializeVAD, syncMic])
 
   const stopListening = useCallback(() => {
     wantedRef.current = false
     if (vadRef.current) {
-      try {
-        vadRef.current.pause()
-        setIsListening(false)
-        setIsDetecting(false)
-        console.log('VAD stopped listening')
-      } catch (error) {
-        console.error('Failed to stop VAD:', error)
-      }
+      void syncMic()
+      setIsListening(false)
+      setIsDetecting(false)
+      console.log('VAD stopped listening')
     }
-  }, [])
+  }, [syncMic])
 
   // Auto-start/stop based on microphone enabled setting. Both actions keep their identity, so this runs when
   // the setting changes and not on every render: a mic stopped by the user stays stopped.
@@ -164,13 +187,11 @@ export const useVADService = ({
   // Cleanup on unmount
   useEffect(() => {
     return () => {
-      // Also stops a mic that is still loading.
+      // Also stops a mic that is still loading or resuming.
       wantedRef.current = false
-      if (vadRef.current) {
-        vadRef.current.pause()
-      }
+      void syncMic()
     }
-  }, [])
+  }, [syncMic])
 
   const actions = useMemo(
     () => ({

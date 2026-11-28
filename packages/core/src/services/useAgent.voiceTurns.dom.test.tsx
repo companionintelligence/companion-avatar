@@ -41,22 +41,35 @@ vi.mock('./animation/useAnimationService', () => {
 interface VADOptions {
   onSpeechStart: () => void
   onSpeechEnd: (audio: Float32Array) => void
+  onVADMisfire?: () => void
   onFrameProcessed: (probs: { isSpeech: number }) => void
 }
 
+/**
+ * start() and pause() behave as vad-web 0.0.30's do: start() says it listens at once and opens the stream
+ * later, and a pause() while it does not think it listens does nothing.
+ */
 class FakeMicVAD {
   /** MicVAD.new starts capturing at once, as the real one does (startOnLoad). */
   listening = true
-  starts = 0
-  pauses = 0
+  /** Whether a microphone stream is live. */
+  capturing = true
+  /** When held, a resume waits until a test opens the stream. A resume can also be made to fail. */
+  hold = false
+  refuse = false
+  open: Array<() => void> = []
   constructor(readonly options: VADOptions) {}
-  start() {
-    this.starts++
+  async start() {
+    if (this.listening) return
     this.listening = true
+    if (this.hold) await new Promise<void>((resolve) => this.open.push(resolve))
+    if (this.refuse) throw new DOMException('Permission denied', 'NotAllowedError')
+    this.capturing = true
   }
-  pause() {
-    this.pauses++
+  async pause() {
+    if (!this.listening) return
     this.listening = false
+    this.capturing = false
   }
 }
 
@@ -659,6 +672,17 @@ describe('Stop', () => {
     expect(micInstances().map((instance) => instance.listening)).toEqual([false])
   })
 
+  it('loading the mic while it is off leaves it off', async () => {
+    const mounted = await mountAgent(config({ vad: { microphoneEnabled: false, vadEnabled: true } }))
+
+    await act(async () => {
+      mounted.agent().actions.initializeVAD()
+    })
+    await flush()
+
+    expect(micInstances().map((instance) => instance.capturing)).toEqual([false])
+  })
+
   it('opens one mic, however often the app renders while it loads', async () => {
     mics.hold = true
     const mounted = await mountAgent()
@@ -767,5 +791,206 @@ describe('remote speech-to-text', () => {
 
     expect(transcriptions).toHaveLength(0)
     expect(FakeSource.started[0].stopped).toBe(false)
+  })
+})
+
+describe('speech too short to be an utterance', () => {
+  it('stops the browser recognizer, and does not restart it', async () => {
+    await mountAgent()
+    await act(async () => {
+      mic().options.onFrameProcessed({ isSpeech: 0.95 })
+      mic().options.onSpeechStart()
+    })
+    await flush()
+    const started = FakeRecognition.starts
+
+    // vad-web reports a misfire in place of a speech end.
+    await act(async () => {
+      mic().options.onVADMisfire?.()
+    })
+    await flush()
+    await act(async () => {
+      FakeRecognition.instances[0].onerror?.({ error: 'no-speech' })
+    })
+    await wait(300)
+
+    expect(FakeRecognition.instances[0].running).toBe(false)
+    expect(FakeRecognition.starts).toBe(started)
+  })
+})
+
+describe('remote transcripts that come back out of order', () => {
+  const LONG = 'set a timer for ten minutes'
+
+  const shown = ({ agent }: Mounted) =>
+    agent().state.messages.map((id) => agent().services.conversation.actions.getMessagebyId(id).text)
+  const asked = () => chats.map((chat) => chat.messages.at(-1)?.content)
+
+  it('sends every utterance, in the order it was spoken', async () => {
+    const mounted = await mountAgent(remoteConfig())
+    await utter()
+    await utter()
+
+    await transcriptions[1].respond('please')
+    await transcriptions[0].respond(LONG)
+
+    expect(asked()).toEqual([LONG, 'please'])
+    expect(shown(mounted)).toEqual([LONG, 'please'])
+    expect(chats[1].messages.slice(1)).toEqual([
+      { role: 'user', content: LONG },
+      { role: 'user', content: 'please' }
+    ])
+  })
+
+  it('cancels the reply as soon as the later one arrives, without waiting for the earlier', async () => {
+    const mounted = await mountAgent(remoteConfig())
+    await startStory(mounted)
+    await utter()
+    await utter()
+
+    await transcriptions[1].respond('stop')
+
+    await expectStoryCancelled()
+    expect(chats).toHaveLength(1)
+  })
+
+  it.each([
+    ['came back empty', ''],
+    ['came back', LONG]
+  ])('does not hold the later one once the earlier %s', async (_case, earlier) => {
+    await mountAgent(remoteConfig())
+    await utter()
+    await utter()
+
+    await transcriptions[1].respond('please')
+    await transcriptions[0].respond(earlier)
+
+    expect(asked().at(-1)).toBe('please')
+  })
+
+  it('stops waiting for an earlier one that does not answer', async () => {
+    await mountAgent(remoteConfig())
+    await utter()
+    await utter()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
+    try {
+      await transcriptions[1].respond('please')
+      expect(chats).toHaveLength(0)
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(20_000)
+      })
+
+      expect(asked()).toEqual(['please'])
+      // The earlier one is older than what has been sent by now.
+      await transcriptions[0].respond(LONG)
+      expect(asked()).toEqual(['please'])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('Stop drops a transcript that is waiting for an earlier one', async () => {
+    const mounted = await mountAgent(remoteConfig())
+    await utter()
+    await utter()
+    await transcriptions[1].respond('please')
+
+    await pressStop(mounted)
+    await flush()
+
+    expect(chats).toHaveLength(0)
+    expect(shown(mounted)).toEqual([])
+  })
+})
+
+describe('a microphone error', () => {
+  it.each([
+    ['audio-capture', true],
+    ['not-allowed', true],
+    ['audio-capture', false]
+  ])('%s is tried again when the mic setting is turned off and on (barge-in %s)', async (error, bargeInEnabled) => {
+    const on = config({ bargeInEnabled })
+    const mounted = await mountAgent(on)
+    await act(async () => {
+      mic().options.onSpeechStart()
+    })
+    await flush()
+    await act(async () => {
+      FakeRecognition.instances[0].onerror?.({ error })
+      mic().options.onSpeechEnd(new Float32Array(160))
+    })
+    await flush()
+    expect(mounted.agent().state.sttAllowed).toBe(false)
+
+    mounted.rerender({ ...on, vad: { microphoneEnabled: false, vadEnabled: true } })
+    await flush()
+    const started = FakeRecognition.starts
+    mounted.rerender(on)
+    await flush()
+    expect(mounted.agent().state.sttAllowed).toBe(true)
+    // Allowed again, and still quiet until the VAD hears speech.
+    expect(FakeRecognition.starts).toBe(started)
+
+    await act(async () => {
+      mic().options.onSpeechStart()
+    })
+    await flush()
+    expect(FakeRecognition.starts).toBe(started + 1)
+  })
+})
+
+describe('Stop while the mic is being resumed', () => {
+  const resume = async ({ agent }: Mounted) => {
+    await act(async () => {
+      agent().actions.startVADListening()
+    })
+    await flush()
+  }
+  const open = async () => {
+    await act(async () => {
+      for (const release of mic().open.splice(0)) release()
+    })
+    await flush()
+  }
+
+  it('leaves no live stream', async () => {
+    const mounted = await mountAgent()
+    await pressStop(mounted)
+    mic().hold = true
+    await resume(mounted)
+
+    await pressStop(mounted)
+    await open()
+
+    expect(mic().capturing).toBe(false)
+    expect(mic().listening).toBe(false)
+    expect(mounted.agent().state.vadIsListening).toBe(false)
+  })
+
+  it('leaves no live stream when the app goes away instead', async () => {
+    const mounted = await mountAgent()
+    await pressStop(mounted)
+    mic().hold = true
+    await resume(mounted)
+
+    mounted.unmount()
+    await open()
+
+    expect(mic().capturing).toBe(false)
+  })
+
+  it('a resume the browser refuses shows the mic off, and can be tried again', async () => {
+    const mounted = await mountAgent()
+    await pressStop(mounted)
+    mic().refuse = true
+
+    await resume(mounted)
+    expect(mounted.agent().state.vadIsListening).toBe(false)
+
+    mic().refuse = false
+    await resume(mounted)
+    expect(mic().capturing).toBe(true)
+    expect(mounted.agent().state.vadIsListening).toBe(true)
   })
 })

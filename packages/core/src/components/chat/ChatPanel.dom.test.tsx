@@ -56,6 +56,13 @@ describe('ChatPanel', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Session: Chat-only')
   })
 
+  // The browser's speech recognition sends audio to the browser vendor, so the panel cannot promise otherwise.
+  it('does not claim that the conversation stays on this machine', () => {
+    setViewportWidth(1440)
+    render(<ChatPanel messages={[]} />)
+    expect(screen.queryByText(/stays on this machine/i)).toBeNull()
+  })
+
   it('drops the empty state as soon as there is a turn to show', () => {
     setViewportWidth(1440)
     render(<ChatPanel messages={[message('1', 'Where do my messages go?', true)]} />)

@@ -193,6 +193,22 @@ export interface AgentService {
  */
 const VAD_SAMPLE_RATE = 16000
 
+/**
+ * The longest a transcript waits for those of the utterances before it. After that it is sent, and an
+ * earlier one that still arrives is dropped.
+ */
+const TRANSCRIPT_HOLD_MS = 15_000
+
+/** Resolves when `work` does, or after `ms`. */
+const settledWithin = (work: Promise<void>, ms: number) =>
+  new Promise<void>((resolve) => {
+    const timer = setTimeout(resolve, ms)
+    void work.then(() => {
+      clearTimeout(timer)
+      resolve()
+    })
+  })
+
 // Default app behavior configuration
 const defaultAppConfig = {
   autoSubmitEnabled: true,
@@ -284,11 +300,10 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
   // reply cut off by a barge-in never carries into the next one. `streaming` is true while the
   // chat holds an unfinished message for it.
   const replyRef = useRef({ interrupt: -1, text: '', streaming: false })
-  // The order of the user's input. Each message, utterance and Stop takes the next number, and
-  // `sent` is the newest one acted on: a transcript that comes back with an older number is dropped.
-  const inputRef = useRef({ latest: 0, sent: 0 })
-  // The utterances being transcribed by the server.
+  // The utterances not yet sent or dropped, in the order they were spoken, one request each to the server's
+  // transcription, and when the last of them has been dealt with.
   const transcribingRef = useRef(new Set<AbortController>())
+  const transcriptsDealtRef = useRef<Promise<void>>(Promise.resolve())
   // With barge-in off: whether the utterance now being heard began while the avatar was speaking.
   const heardOverReplyRef = useRef(false)
 
@@ -512,9 +527,21 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
     return interruptCounterRef.current
   }
 
+  /**
+   * Drops the utterances still being transcribed that were spoken before `upTo`, or all of them. What the user
+   * has said or typed since replaces them, and Stop drops them too.
+   */
+  const dropTranscripts = (upTo?: AbortController) => {
+    for (const controller of transcribingRef.current) {
+      if (controller === upTo) break
+      controller.abort()
+      transcribingRef.current.delete(controller)
+    }
+  }
+
   /** Cancels the turn in progress and sends the user's words as the next one. */
-  const startTurn = (text: string, showInChat: boolean, order = ++inputRef.current.latest) => {
-    inputRef.current.sent = order
+  const startTurn = (text: string, showInChat: boolean, utterance?: AbortController) => {
+    dropTranscripts(utterance)
     cancelTurn()
     if (showInChat) conversation.actions.addMessage(text, true)
     llmService.actions.processUserInput({
@@ -528,17 +555,15 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
 
   /** Drops what the user has said that is not a turn yet, so that a Stop is not followed by a reply. */
   const discardVoiceInput = () => {
-    inputRef.current.sent = ++inputRef.current.latest
-    for (const controller of transcribingRef.current) controller.abort()
-    transcribingRef.current.clear()
+    dropTranscripts()
     stt.actions.discard()
     setCurrentInterimTranscript('')
   }
 
   // The handlers of this render. A transcript comes back after later renders, and the actions handed to
   // the app may be kept, so both reach the handlers through this ref rather than close over them.
-  const turnsRef = useRef({ startTurn, cancelTurn, discardVoiceInput })
-  turnsRef.current = { startTurn, cancelTurn, discardVoiceInput }
+  const turnsRef = useRef({ startTurn, cancelTurn, discardVoiceInput, dropTranscripts })
+  turnsRef.current = { startTurn, cancelTurn, discardVoiceInput, dropTranscripts }
 
   const speakingNow = () => tts.actions.getQueueStatus().isProcessing
 
@@ -546,25 +571,35 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
    * Local transcription. The VAD has always captured this audio and dropped it on the floor; with
    * `stt.remote` on we send it to the appliance's own Whisper instead of relying on
    * webkitSpeechRecognition, which is Chromium-only and streams the microphone to Google.
+   *
+   * Utterances become turns in the order they were spoken, though a short one is often transcribed before
+   * the long one ahead of it.
    */
   const transcribeUtterance = (audio: ArrayBuffer) => {
     // With barge-in off the browser's recognizer is off while the avatar speaks; this is the same here.
     if (!appConfig.bargeInEnabled && (heardOverReplyRef.current || speakingNow())) return
 
-    const order = ++inputRef.current.latest
     const controller = new AbortController()
     transcribingRef.current.add(controller)
-    void transcribeRemote(audio, VAD_SAMPLE_RATE, {
+    const request = transcribeRemote(audio, VAD_SAMPLE_RATE, {
       language: sttConfig.language.split('-')[0],
       signal: controller.signal
-    }).then((result) => {
-      transcribingRef.current.delete(controller)
-      if (controller.signal.aborted || !result.ok || !result.text) return
-      // Something the user said or typed after this has been sent already, or they pressed Stop.
-      if (order < inputRef.current.sent) return
-      markLatency('stt-final')
-      turnsRef.current.startTurn(result.text, true, order)
     })
+    const wanted = () => !controller.signal.aborted
+    const earlier = transcriptsDealtRef.current
+    const dealt = request.then(async (result) => {
+      if (result.ok && result.text && wanted()) {
+        // The user has said something new, so the reply in progress ends now, even if this has to wait.
+        turnsRef.current.cancelTurn()
+        await settledWithin(earlier, TRANSCRIPT_HOLD_MS)
+        if (wanted()) {
+          markLatency('stt-final')
+          turnsRef.current.startTurn(result.text, true, controller)
+        }
+      }
+      transcribingRef.current.delete(controller)
+    })
+    transcriptsDealtRef.current = Promise.allSettled([earlier, dealt]).then(() => {})
   }
 
   // Initialize VAD service. It calls the handlers of the current render (see useVADService).
@@ -618,6 +653,14 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
     }
   }, [])
 
+  // Turning the mic setting on tries again after a microphone error, which leaves STT not allowed.
+  const micSettingRef = useRef(vadConfig.microphoneEnabled)
+  useEffect(() => {
+    const turnedOn = vadConfig.microphoneEnabled && !micSettingRef.current
+    micSettingRef.current = vadConfig.microphoneEnabled
+    if (turnedOn) stt.actions.setAllowed(appConfig.bargeInEnabled || !tts.state.isSpeaking)
+  }, [vadConfig.microphoneEnabled, appConfig.bargeInEnabled, tts.state.isSpeaking, stt.actions])
+
   // Service coordination effects
   // The VAD gates the recognizer: it runs only while the VAD hears speech, whatever else asked for it.
   useEffect(() => { 
@@ -645,7 +688,7 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
     (request: LLMPerformRequest) => {
       // Only a request that will start a turn cancels the one in progress.
       if (request.final && request.text?.trim()) {
-        inputRef.current.sent = ++inputRef.current.latest
+        turnsRef.current.dropTranscripts()
         turnsRef.current.cancelTurn()
       }
       llmService.actions.processUserInput(request)

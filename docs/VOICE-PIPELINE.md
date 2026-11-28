@@ -25,7 +25,8 @@ the voice activity detector first hears it.
 - **STT** (`services/stt/`) — by default the browser **Web Speech API** (`SpeechRecognition`), `en-US`,
   continuous. It is not on-device on Chromium, which sends the audio to the browser vendor. With `remote`
   on, the recognizer is never started; each utterance goes to the proxy's `/api/stt` (`remoteStt.ts`), which
-  calls the Whisper server at `APP_STT_URL`.
+  calls the Whisper server at `APP_STT_URL`. Utterances are sent in the order they were spoken: one that is
+  transcribed first waits up to 15 s for those before it. A typed message or Stop drops the ones still pending.
 - **VAD** (`services/vad/`) — `@ricky0123/vad-web`, runs in the browser. It gates the recognizer so it only
   listens when you're speaking, and in remote mode it captures the audio that is transcribed.
 - **TTS** (`services/tts/`) — four selectable modes (`TTSConfig.mode`):
