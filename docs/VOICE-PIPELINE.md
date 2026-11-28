@@ -9,18 +9,25 @@
 mic → VAD (@ricky0123/vad-web) → STT (Web Speech API) → LLM (breath-chunked, via BFF /api/chat)
     → TTS (queued per breath) → audio playback
                               ↘ WhisperData (word timings) → visemes → avatar mouth (lip-sync)
-barge-in: new speech while TTS is playing interrupts it (bargeInEnabled)
+barge-in: a new message or utterance, Stop, or triggerBargein() cancels the turn in progress
 ```
 
 Orchestrated in `services/useAgent.ts`; the LLM breath-chunking that paces TTS lives in the
 `llm*` models (`llmProxy.ts` / `llmOllama.ts`).
 
+Cancelling a turn (`cancelTurn` in `useAgent.ts`) aborts the model request and the speech requests, empties
+the audio queue, drops the cues not yet fired and resets the face. Nothing more of that turn is spoken. What
+had been said of it stays in the history. A voice utterance cancels once it has been transcribed, not when
+the voice activity detector first hears it.
+
 ## 2. Current components
 
-- **STT** (`services/stt/`) — browser **Web Speech API** (`SpeechRecognition`), `en-US`, continuous.
-  Optional `remote` flag exists but no remote STT is wired.
-- **VAD** (`services/vad/`) — `@ricky0123/vad-web`, gates STT so it only listens when you're speaking;
-  also the barge-in trigger.
+- **STT** (`services/stt/`) — by default the browser **Web Speech API** (`SpeechRecognition`), `en-US`,
+  continuous. It is not on-device on Chromium, which sends the audio to the browser vendor. With `remote`
+  on, the recognizer is never started; each utterance goes to the proxy's `/api/stt` (`remoteStt.ts`), which
+  calls the Whisper server at `APP_STT_URL`.
+- **VAD** (`services/vad/`) — `@ricky0123/vad-web`, runs in the browser. It gates the recognizer so it only
+  listens when you're speaking, and in remote mode it captures the audio that is transcribed.
 - **TTS** (`services/tts/`) — four selectable modes (`TTSConfig.mode`):
   - `browser` — `speechSynthesis`.
   - `local` — a Web Worker running **vits-web** (Piper VITS models) loaded from a CDN.
@@ -31,7 +38,9 @@ Orchestrated in `services/useAgent.ts`; the LLM breath-chunking that paces TTS l
   (`words` + `wtimes` + `wdurations`). Because the local TTS engines don't emit timings,
   `tts/whisperDataGenerator.approximateWhisperDataFromText()` synthesizes approximate word timings
   from the text; `Xenova/whisper-tiny` is available for real alignment.
-- **Barge-in** — `bargeInEnabled` (Settings › Behavior); interrupts in-flight TTS when the user speaks.
+- **Barge-in** — `bargeInEnabled` (Settings › Behavior). On, the app listens while the avatar speaks, so a
+  new utterance can cancel the reply. Off, speech heard while the avatar is speaking is ignored.
+- **Lookahead** — `remote` and `headtts` modes ask for the next breath's audio while one plays.
 
 **Gaps:** no **voice cloning** (fixed Piper/Pocket voices); no per-avatar voice identity; viseme
 timing is approximate; TTS runs client-side or against an ad-hoc Pocket server, not through the BFF.
