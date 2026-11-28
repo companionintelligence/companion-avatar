@@ -30,26 +30,29 @@ export const useVADService = ({
   const [isListening, setIsListening] = useState(false)
   const [isDetecting, setIsDetecting] = useState(false)
   const vadRef = useRef<VADInstance | null>(null)
-  const [vadInstance, setVadInstance] = useState<VADInstance | null>(null)
+  const initRef = useRef<Promise<void> | null>(null)
+  // What was last asked of the mic: true to listen, false to stop. Undefined until either is asked.
+  const wantedRef = useRef<boolean | undefined>(undefined)
 
+  // MicVAD takes its callbacks once, when it is made. They go through this ref, so they run the current
+  // render's handlers and not those of the render that opened the mic.
+  const latestRef = useRef({ onVADResult, onSpeechStart, onSpeechEnd, threshold: config.vadThreshold })
+  latestRef.current = { onVADResult, onSpeechStart, onSpeechEnd, threshold: config.vadThreshold }
 
   useEffect(()=>{console.log("set listening" , isListening)},[isListening])
-  const handleVADResult = useCallback(
-    (result: VADResult) => {
-      // console.log('VAD Result:', result)
-      setIsDetecting(result.isSpeech)
+  const handleVADResult = useCallback((result: VADResult) => {
+    // console.log('VAD Result:', result)
+    setIsDetecting(result.isSpeech)
 
-      // Call callback if provided
-      onVADResult?.(result)
-    },
-    [onVADResult]
-  )
+    // Call callback if provided
+    latestRef.current.onVADResult?.(result)
+  }, [])
 
-  const initializeVAD = useCallback(async () => {
+  const createVAD = useCallback(async () => {
+    const originalWarn = console.warn
     try {
       const { MicVAD } = await import('@ricky0123/vad-web')
 
-      const originalWarn = console.warn
       console.warn = (...args) => {
         if (args[0]?.includes?.('onnxruntime') || 
             args[0]?.includes?.('Removing initializer')) {
@@ -58,13 +61,16 @@ export const useVADService = ({
         originalWarn(...args)
       }
 
+      const threshold = latestRef.current.threshold
+      // A frame still being processed when the mic was stopped must not count as speech.
+      const stopped = () => wantedRef.current === false
       const vad = await MicVAD.new({
-        positiveSpeechThreshold: config.vadThreshold,
+        positiveSpeechThreshold: threshold,
         minSpeechMs: 300,
         preSpeechPadMs: 100, // Changed from preSpeechPadFrames to preSpeechPadMs
         model: 'v5',
         onFrameProcessed: (probs: VADProbs) => {
-          if (probs.isSpeech && probs.isSpeech > config.vadThreshold) {
+          if (!stopped() && probs.isSpeech && probs.isSpeech > threshold) {
             handleVADResult({
               isSpeech: true,
               confidence: probs.isSpeech
@@ -72,12 +78,14 @@ export const useVADService = ({
           }
         },
         onSpeechStart: () => {
+          if (stopped()) return
           console.log('Speech started')
           setIsDetecting(true)
-          onSpeechStart?.()
+          latestRef.current.onSpeechStart?.()
         },
         onSpeechEnd: (audio: Float32Array) => {
           //   console.log('Speech ended', audio)
+          if (stopped()) return
           setIsDetecting(false)
 
           // Convert Float32Array to ArrayBuffer for compatibility
@@ -91,23 +99,35 @@ export const useVADService = ({
             audio: buffer
           })
 
-          onSpeechEnd?.(buffer)
+          latestRef.current.onSpeechEnd?.(buffer)
         }
       })
-      console.warn = originalWarn
       vadRef.current = vad
-      setVadInstance(vad)
+      // MicVAD starts capturing as soon as it is made. A stop may have come while it loaded.
+      if (stopped()) vad.pause()
     } catch (error) {
       console.error('Failed to initialize VAD:', error)
+    } finally {
+      console.warn = originalWarn
     }
-  }, [config.vadThreshold, handleVADResult, onSpeechStart, onSpeechEnd])
+  }, [handleVADResult])
+
+  // One MicVAD, however many times it is asked for while it loads. A failed load is tried again next time.
+  const initializeVAD = useCallback(() => {
+    if (vadRef.current) return Promise.resolve()
+    initRef.current ??= createVAD().finally(() => {
+      initRef.current = null
+    })
+    return initRef.current
+  }, [createVAD])
 
   const startListening = useCallback(async () => {
-    if (!vadInstance) {
+    wantedRef.current = true
+    if (!vadRef.current) {
       await initializeVAD()
     }
 
-    if (vadRef.current) {
+    if (wantedRef.current && vadRef.current) {
       try {
         vadRef.current.start()
         setIsListening(true)
@@ -115,9 +135,10 @@ export const useVADService = ({
         console.error('Failed to start VAD:', error)
       }
     }
-  }, [vadInstance, initializeVAD])
+  }, [initializeVAD])
 
   const stopListening = useCallback(() => {
+    wantedRef.current = false
     if (vadRef.current) {
       try {
         vadRef.current.pause()
@@ -130,7 +151,8 @@ export const useVADService = ({
     }
   }, [])
 
-  // Auto-start/stop based on microphone enabled setting
+  // Auto-start/stop based on microphone enabled setting. Both actions keep their identity, so this runs when
+  // the setting changes and not on every render: a mic stopped by the user stays stopped.
   useEffect(() => {
     if (config.microphoneEnabled && config.vadEnabled) {
       startListening()
@@ -142,6 +164,8 @@ export const useVADService = ({
   // Cleanup on unmount
   useEffect(() => {
     return () => {
+      // Also stops a mic that is still loading.
+      wantedRef.current = false
       if (vadRef.current) {
         vadRef.current.pause()
       }

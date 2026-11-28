@@ -84,6 +84,8 @@ export interface LLMParams {
   // Either a fixed timestamp or a live getter for the newest turn's interrupt.
   // The getter form lets an in-flight stream from an older turn self-cancel.
   latestInterrupt: LatestInterrupt
+  // Aborted when the turn is cancelled. An adapter then ends its request and returns.
+  signal?: AbortSignal
   responseCallback?: (response: LLMResponse) => void
   updateMessages?: (userMessage: string, assistantMessage: string) => void
   setThinking?: (thinking: boolean) => void

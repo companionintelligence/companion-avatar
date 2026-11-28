@@ -7,11 +7,10 @@
  * reassembles partial SSE lines across chunk boundaries and feeds content through
  * the same "breath" chunking as the direct-Ollama path for TTS.
  *
- * Unlike llmOllama (which only cooperatively stops reading), this uses a real
- * AbortController so a barge-in actually cancels the upstream generation.
+ * A cancelled turn aborts the request, which cancels the upstream generation.
  */
 
-import { readLatestInterrupt } from '../llmInterrupt'
+import { linkSignals, readLatestInterrupt } from '../llmInterrupt'
 import type { LLMParams, LLMResult } from '../llmTypes'
 import { createBreathSplitter } from './breathSplit'
 
@@ -23,6 +22,7 @@ export async function llmProxy(params: LLMParams): Promise<LLMResult> {
     llmUrl = '/api/chat',
     llmModel,
     latestInterrupt,
+    signal,
     responseCallback,
     updateMessages,
     setThinking
@@ -79,6 +79,7 @@ export async function llmProxy(params: LLMParams): Promise<LLMResult> {
   }
 
   const controller = new AbortController()
+  const requestSignal = linkSignals(controller.signal, signal)
 
   try {
     const allMessages = [...messages, { role: 'user' as const, content: userMessage }]
@@ -90,7 +91,7 @@ export async function llmProxy(params: LLMParams): Promise<LLMResult> {
         messages: allMessages.map((m) => ({ role: m.role, content: m.content })),
         model: llmModel || undefined
       }),
-      signal: controller.signal
+      signal: requestSignal
     })
 
     if (!response.ok || !response.body) {
@@ -155,7 +156,7 @@ export async function llmProxy(params: LLMParams): Promise<LLMResult> {
     return { success: true, fullResponse }
   } catch (err) {
     setThinking?.(false)
-    if ((err as Error).name === 'AbortError') {
+    if (requestSignal.aborted || (err as Error).name === 'AbortError') {
       return { success: false, error: new Error('interrupted') }
     }
     console.error('LLM: Proxy reasoning error', err)

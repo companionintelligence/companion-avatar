@@ -3,7 +3,8 @@
  * own. ttsService.ts starts it and posts one message per sentence: `{ id, text, voice }`. The worker answers each
  * one once, with `{ id, audio }` (the WAV as an ArrayBuffer) or `{ id, error }`, and sends `{ id, progress }`
  * while the voice downloads (vitsMessages.ts). `voice` is a Piper voice id; one that vits-web does not have is
- * replaced by DEFAULT_VITS_VOICE, with a warning (vitsVoice.ts).
+ * replaced by DEFAULT_VITS_VOICE, with a warning (vitsVoice.ts). `{ cancel: id }` drops a sentence that is still
+ * waiting its turn.
  *
  * The worker used to be a string made into a blob: URL that imported vits-web from a CDN. Now Vite bundles
  * vits-web (1.0.3, the version that URL named) and the onnxruntime-web it pins (1.18.0) into this worker, and
@@ -33,7 +34,7 @@
  */
 import { PATH_MAP, predict, type Progress, type VoiceId } from '@diffusionstudio/vits-web'
 
-import { PROGRESS_INTERVAL_MS, type VitsReply, type VitsRequest } from './vitsMessages'
+import { PROGRESS_INTERVAL_MS, type VitsCancel, type VitsReply, type VitsRequest } from './vitsMessages'
 import { createVitsVoiceChooser } from './vitsVoice'
 
 // PATH_MAP is vits-web's own table of the voices predict() can load, keyed by voice id.
@@ -67,14 +68,26 @@ async function speak(id: number, text: string, voiceId: VoiceId): Promise<void> 
 
 // The sentence being spoken, then the ones waiting: each starts once the one before it has been answered.
 let queue: Promise<void> = Promise.resolve()
+// The sentences still waiting their turn, and those among them the page has cancelled.
+const waiting = new Set<number>()
+const cancelled = new Set<number>()
 
-self.addEventListener('message', (e: MessageEvent<VitsRequest>) => {
+self.addEventListener('message', (e: MessageEvent<VitsRequest | VitsCancel>) => {
+  if ('cancel' in e.data) {
+    if (waiting.has(e.data.cancel)) cancelled.add(e.data.cancel)
+    return
+  }
   const id = e.data.id
   const text = e.data.text || 'please supply some text'
   const voiceId = chooseVoice(e.data.voice) as VoiceId
   console.log('TTS Worker received message:', { id, text, voiceId })
+  waiting.add(id)
+  const next = (): Promise<void> | undefined => {
+    waiting.delete(id)
+    return cancelled.delete(id) ? undefined : speak(id, text, voiceId)
+  }
   // speak() answers its own failures. The catch is for one that escapes it, so the sentences after it still run.
-  queue = queue.then(() => speak(id, text, voiceId)).catch((error) => console.error('TTS Worker Error:', error))
-  // Settles once this sentence is answered. The browser ignores it; the tests wait on it.
+  queue = queue.then(next).catch((error) => console.error('TTS Worker Error:', error))
+  // Settles once this sentence is answered or dropped. The browser ignores it; the tests wait on it.
   return queue
 })

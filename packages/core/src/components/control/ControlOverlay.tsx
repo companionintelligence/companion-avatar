@@ -60,6 +60,8 @@ export const ControlOverlay = memo(({
     if (!xrStore) return
     xrStore.enterAR().then(() => {
       AppConfigState.set((prev) => ({ ...prev, microphone: true }))
+      // The setting may already be on with the mic stopped (Stop), so ask for the mic itself too.
+      agent.actions.startVADListening()
       agent.actions.setSTTDesired(true)
     })
     console.log('AR + STT mode activated - click the AR button in the 3D view to enter AR')
@@ -69,6 +71,7 @@ export const ControlOverlay = memo(({
     if (!xrStore) return
     xrStore.enterVR().then(() => {
       AppConfigState.set((prev) => ({ ...prev, microphone: true }))
+      agent.actions.startVADListening()
       agent.actions.setSTTDesired(true)
     })
     console.log('VR + STT mode activated - click the VR button in the 3D view to enter VR')

@@ -35,6 +35,8 @@ export const useConversationService = () => {
           prev.messageMap[prev.lastAgentResponseId].text = lastLLMStreamingMessage.text.slice(0, -3) + fragment + (finished ? '' : '...')
           return { ...prev, messageMap: { ...prev.messageMap, [prev.lastAgentResponseId]: lastLLMStreamingMessage } }
         } else {
+          // The end of a reply with no message open, and nothing to put in one.
+          if (finished && !fragment) return prev
           // Add new message
           const newMessage: ConversationMessage = {
             id: Date.now().toString(),

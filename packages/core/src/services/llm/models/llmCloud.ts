@@ -5,7 +5,7 @@
  * Supports both standard chat completions and Flowise integration.
  */
 
-import { readLatestInterrupt } from '../llmInterrupt'
+import { linkSignals, readLatestInterrupt } from '../llmInterrupt'
 import type { LLMParams, LLMResult } from '../llmTypes'
 
 function defaultProcessThinkBlocks(input: string) {
@@ -29,6 +29,7 @@ export async function llmCloud(params: LLMParams): Promise<LLMResult> {
     llmAuth,
     isFlowise = false,
     latestInterrupt,
+    signal,
     responseCallback,
     updateMessages,
     processThinkBlocks = defaultProcessThinkBlocks,
@@ -70,7 +71,7 @@ export async function llmCloud(params: LLMParams): Promise<LLMResult> {
       ...(llmAuth && { Authorization: `Bearer ${llmAuth}` })
     },
     body,
-    signal: controller.signal
+    signal: linkSignals(controller.signal, signal)
   }
 
   try {
@@ -89,6 +90,7 @@ export async function llmCloud(params: LLMParams): Promise<LLMResult> {
     const rcounter = 1000
     let bcounter = 0
     const json = await response.json()
+    if (signal?.aborted) return { success: false, error: new Error('interrupted') }
 
     let sentence: string | null = null
     if (json.choices) {
@@ -134,6 +136,7 @@ export async function llmCloud(params: LLMParams): Promise<LLMResult> {
 
     return { success: true, fullResponse: '' }
   } catch (err) {
+    if (signal?.aborted) return { success: false, error: new Error('interrupted') }
     console.error('LLM: reasoning catch error - bad remote url?', err)
     return { success: false, error: err as Error }
   } finally {

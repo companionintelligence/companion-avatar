@@ -1,6 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { VitsReply, VitsRequest } from './vitsMessages'
+import type { VitsCancel, VitsReply, VitsRequest } from './vitsMessages'
 
 /**
  * The worker itself, loaded as the browser loads it, with a stand-in for vits-web: the real predict() downloads
@@ -16,7 +16,7 @@ vi.mock('@diffusionstudio/vits-web', () => ({
 type Progress = { url: string; loaded: number; total: number }
 
 const posted: VitsReply[] = []
-let handle: (event: { data: VitsRequest }) => Promise<void>
+let handle: (event: { data: VitsRequest | VitsCancel }) => Promise<void>
 
 /** The answers posted so far, without the progress notes. */
 const answers = () => posted.filter((message) => !('progress' in message))
@@ -145,6 +145,25 @@ describe('vits.worker', () => {
         [2, true],
         [3, true]
       ])
+    })
+
+    it('drops a sentence the page cancels before its turn, and keeps speaking the rest', async () => {
+      const finish: Array<() => void> = []
+      predict.mockImplementation(() => new Promise<Blob>((resolve) => finish.push(() => resolve(new Blob([])))))
+      const done = [1, 2, 3].map((id) => handle({ data: { id, text: `sentence ${id}` } }))
+      await settle()
+      // A barge-in: sentence 1 is being spoken and cannot be stopped; 2 is waiting, so it is never spoken.
+      void handle({ data: { cancel: 2 } })
+      finish.shift()?.()
+      await settle()
+      finish.shift()?.()
+      await Promise.all(done)
+
+      expect(predict.mock.calls.map(([request]) => (request as { text: string }).text)).toEqual([
+        'sentence 1',
+        'sentence 3'
+      ])
+      expect(answers().map((answer) => answer.id)).toEqual([1, 3])
     })
 
     it('goes on to the next sentence when predict() rejects', async () => {

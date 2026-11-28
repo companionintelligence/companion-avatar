@@ -48,6 +48,8 @@ interface BaseSpeechRecognition {
   interimResults: boolean
   start(): void
   stop(): void
+  /** Stops without returning a result for what has been heard. */
+  abort(): void
   onstart: (() => void) | null
   onend: (() => void) | null
   onerror: ((event: Event) => void) | null
@@ -88,6 +90,11 @@ export function collectRecognitionResults(event: SpeechRecognitionEventType): Re
   return out
 }
 
+/**
+ * Speech input through the browser's SpeechRecognition. On Chromium it sends the microphone audio to the
+ * browser vendor's servers. With `config.remote` the app transcribes through its own server instead
+ * (remoteStt.ts), and this service never makes or starts a recognizer.
+ */
 export const useSTTService = ({
   config: configPartial = {},
   onPerform,
@@ -104,8 +111,26 @@ export const useSTTService = ({
   const activeRef = useRef(false)
   const retryRef = useRef({ count: 0, timerId: 0 as number | undefined })
 
+  // The recognizer is made once, and its handlers live as long as it does. What they call and what they read
+  // is kept here, so they always see the current render's, not that of the render that made the recognizer.
+  const latestRef = useRef({ allowed, desired, remote: config.remote, onPerform, onInterimTranscript })
+  latestRef.current = { allowed, desired, remote: config.remote, onPerform, onInterimTranscript }
+
+  /** Whether the recognizer should be running now. */
+  const wanted = useCallback(() => {
+    const { allowed, desired, remote } = latestRef.current
+    return allowed && desired && !remote
+  }, [])
+
+  const clearRetry = useCallback(() => {
+    if (retryRef.current.timerId) {
+      clearTimeout(retryRef.current.timerId)
+      retryRef.current.timerId = undefined
+    }
+  }, [])
+
   const initRecognition = useCallback(() => {
-    if (recognitionRef.current) return
+    if (recognitionRef.current || latestRef.current.remote) return
 
     const windowWithSpeech = window as WindowWithSpeech
 
@@ -163,7 +188,7 @@ export const useSTTService = ({
 
       // Decide backoff based on error type
       let delayMs = 200
-      let shouldRestart = desired && allowed
+      let shouldRestart = wanted()
 
       switch (errorType) {
         case 'not-allowed':
@@ -189,7 +214,7 @@ export const useSTTService = ({
             window.addEventListener(
               'online',
               () => {
-                if (desired && allowed) {
+                if (wanted()) {
                   recognition.start2()
                 }
               },
@@ -207,16 +232,13 @@ export const useSTTService = ({
       }
 
       // Clear any pending restart
-      if (retryRef.current.timerId) {
-        clearTimeout(retryRef.current.timerId)
-        retryRef.current.timerId = undefined
-      }
+      clearRetry()
 
       if (!shouldRestart) return
 
       // Schedule restart guarded by desired/allowed flags
       retryRef.current.timerId = window.setTimeout(() => {
-        if (desired && allowed) {
+        if (wanted()) {
           recognition.start2?.()
         }
       }, delayMs)
@@ -237,6 +259,8 @@ export const useSTTService = ({
     }
 
     recognition.onresult = (event: SpeechRecognitionEventType) => {
+      // A result still on its way when the app moved to remote transcription is dropped.
+      if (latestRef.current.remote) return
       for (const { text, final, confidence } of collectRecognitionResults(event)) {
         const comment = `User vocalization ${bcounterRef.current} final ${final}`
 
@@ -253,13 +277,13 @@ export const useSTTService = ({
           bargein: true
         }
 
-        onPerform?.(performResult)
+        latestRef.current.onPerform?.(performResult)
 
         if (!final) {
-          onInterimTranscript?.(text)
+          latestRef.current.onInterimTranscript?.(text)
           bcounterRef.current++
         } else {
-          onInterimTranscript?.('')
+          latestRef.current.onInterimTranscript?.('')
           rcounterRef.current++
           bcounterRef.current = 1
           kick()
@@ -272,17 +296,31 @@ export const useSTTService = ({
     recognition.kick = kick
 
     recognitionRef.current = recognition
-  }, [desired, allowed, onPerform, onInterimTranscript, config.continuous, config.language])
+  }, [wanted, clearRetry, config.continuous, config.language])
 
   const updateListening = useCallback(() => {
     if (!recognitionRef.current) return
 
-    if (allowed && desired) {
+    if (allowed && desired && !config.remote) {
       recognitionRef.current.start2()
     } else {
       recognitionRef.current.stop2()
     }
-  }, [allowed, desired])
+  }, [allowed, desired, config.remote])
+
+  /** Drops whatever the recognizer has heard and not yet reported, so it never becomes a turn. */
+  const discard = useCallback(() => {
+    const recognition = recognitionRef.current
+    if (!recognition) return
+    clearRetry()
+    try {
+      // Also after stop(), which still returns a result for the audio it had.
+      recognition.abort()
+    } catch {
+      // It was not running.
+    }
+    activeRef.current = false
+  }, [clearRetry])
 
   const setAllowedState = useCallback((state: boolean) => {
     setAllowed(state)
@@ -302,13 +340,19 @@ export const useSTTService = ({
     updateListening()
   }, [updateListening])
 
+  // Moving to remote transcription ends the browser's recognizer, if one was already running.
+  useEffect(() => {
+    if (config.remote) discard()
+  }, [config.remote, discard])
+
   useEffect(() => {
     return () => {
+      clearRetry()
       if (recognitionRef.current) {
         recognitionRef.current.stop2?.()
       }
     }
-  }, [])
+  }, [clearRetry])
 
 
   const state = useMemo(() => ({
@@ -322,9 +366,10 @@ export const useSTTService = ({
       setAllowed: setAllowedState,
       setDesired: setDesiredState,
       startListening: () => setDesiredState(true),
-      stopListening: () => setDesiredState(false)
+      stopListening: () => setDesiredState(false),
+      discard
     }),
-    [setAllowedState, setDesiredState]
+    [setAllowedState, setDesiredState, discard]
   )
 
   return useMemo(

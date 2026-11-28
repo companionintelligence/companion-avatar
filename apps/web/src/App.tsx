@@ -227,13 +227,16 @@ export const App = () => {
           showWaveform={!isMobile}
           style={controlsOpen ? { display: 'none' } : { left: 'calc(10rem + env(safe-area-inset-left))', bottom: 'calc(1.25rem + env(safe-area-inset-bottom))', maxWidth: 'calc(100% - 10rem - 1.25rem)' }}
           onPillClick={() => {
+            AppConfigState.set((prev) => ({ ...prev, microphone: true }))
             agent.actions.toggleMicrophone(true)
             agent.actions.startVADListening()
           }}
           onStopClick={() => {
+            // Stop turns the mic off, and the setting with it, so the mic button shows what is true.
             agent.actions.stopSpeaking()
             agent.actions.stopVADListening()
             agent.actions.toggleMicrophone(false)
+            AppConfigState.set((prev) => ({ ...prev, microphone: false }))
           }}
         />
         <AvatarCaptionOverlay
