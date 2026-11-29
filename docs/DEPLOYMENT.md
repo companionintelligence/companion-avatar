@@ -22,6 +22,34 @@ The proxy reads its upstream from env at runtime: `APP_UPSTREAM` (`ollama` | `op
 `APP_OPENAI_URL` / `APP_OPENAI_API_KEY` / `APP_OPENAI_MODEL`, `APP_AIAVATARKIT_URL` / `APP_AIAVATARKIT_TOKEN`,
 `PORT` (8787). The AIAvatarKit and CC0 avatar notes are in [integrations.md](integrations.md).
 
+### Companion Memory
+
+With `APP_CISERVER_URL` set, the proxy puts [Companion Memory](https://github.com/companionintelligence/Companion-Memory)
+around whatever `APP_UPSTREAM` generates: it adds what Memory knows to each prompt and saves each finished turn, one
+conversation under one id. Unset or empty, there is no memory. Each saved line carries its own `messageId`; a Memory
+that does not read it yet stores a line only once per conversation, however often it is said.
+
+| Where Memory is | `APP_CISERVER_URL` |
+| --- | --- |
+| Behind its gateway (an appliance, port 8642) | `http://<host>:8642/api` |
+| Another app on the same Companion Hub, once connected to it | `http://ci-memory:8642/api` |
+| The API itself, as in Memory's development stack | `http://localhost:3030`, or `http://host.docker.internal:3030` from a container |
+
+`APP_CI_SERVER_API_KEY` is a Memory API key with the `memory` scope and write access. `APP_MEMORY_MAX_RESULTS`
+(default 6) caps what each turn recalls.
+
+Behind a gateway the URL must end in `/api`: every other path is Memory's web app, so nothing would be saved. The
+proxy logs each memory call that fails (`[proxy] memory: …`, the route and status, never what was said), and
+`/api/health` reports Memory apart from chat: `memory.reachable` means the URL reaches the API and the key is
+accepted. The check writes nothing, so a read-only key shows only in the log, at the first refused save. With
+`APP_UPSTREAM=aiavatarkit`, turns are saved but that server ignores what the proxy recalls.
+
+**Anyone who can reach the proxy can read that memory through the conversation, and add to it.** The proxy has no
+authentication, so with memory on, keep it on a private network or behind a sign-in.
+
+`APP_UPSTREAM=ci-server` still works: it needs `APP_CISERVER_URL`, and `APP_MEMORY_GENERATION_UPSTREAM`
+(`ollama` by default, or `openai` or `aiavatarkit`) picks what generates.
+
 Speech for the `remote` and `headtts` modes goes to `APP_TTS_UPSTREAM` (`cosyvoice`, any server with an
 OpenAI-style `/v1/audio/speech`, or `headtts`) at `APP_TTS_URL`, with `APP_TTS_MODEL` and `APP_TTS_VOICE`. The
 browser names a voice only when one is configured for it, so `APP_TTS_VOICE` on the proxy picks the voice. If that
@@ -155,6 +183,9 @@ APP_ALLOWED_ORIGINS="https://avatar.ci.computer,https://avatars-zbe.pages.dev" \
 #    and a DNS route for avatar-api.ci.computer).
 cloudflared tunnel run --url http://localhost:8787 avatar-api
 ```
+
+This hostname is public and the proxy has no sign-in, so leave `APP_CISERVER_URL` unset here: otherwise every
+visitor could read that [Companion Memory](#companion-memory).
 
 Then point the Pages build at it with these **repository variables** (Settings → Secrets
 and variables → Actions → Variables). They are variables, not secrets: they are written

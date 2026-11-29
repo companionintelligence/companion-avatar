@@ -22,6 +22,7 @@ export async function llmProxy(params: LLMParams): Promise<LLMResult> {
     messages,
     llmUrl = '/api/chat',
     llmModel,
+    sessionId,
     latestInterrupt,
     responseCallback,
     updateMessages,
@@ -88,7 +89,8 @@ export async function llmProxy(params: LLMParams): Promise<LLMResult> {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         messages: allMessages.map((m) => ({ role: m.role, content: m.content })),
-        model: llmModel || undefined
+        model: llmModel || undefined,
+        sessionId
       }),
       signal: controller.signal
     })

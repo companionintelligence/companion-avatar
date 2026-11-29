@@ -107,6 +107,10 @@ if (isMain) {
   const { serve } = await import('@hono/node-server')
   serve({ fetch: app.fetch, port: cfg.port })
   console.log(`[proxy] listening on :${cfg.port} → upstream=${cfg.upstream}`)
+  // Said at startup, so a deployment that meant to have a memory can see that it has none.
+  const memoryUrl = cfg.ciServerUrl.replace(/\/\/[^/@]*@/, '//') // without a password the URL might carry
+  const noKey = cfg.ciServerApiKey ? '' : ', but APP_CI_SERVER_API_KEY is not set'
+  console.log(`[proxy] memory ${memoryUrl ? `on → ${memoryUrl}${noKey}` : 'off (APP_CISERVER_URL is not set)'}`)
   // eslint-disable-next-line no-console
   console.log(
     `[proxy] error reporting ${
