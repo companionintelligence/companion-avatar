@@ -127,6 +127,8 @@ class MockWorker {
     { after: 0, data: { id: request.id, audio: new ArrayBuffer(8) } }
   ]
   static instances: MockWorker[] = []
+  /** The ids the hook told the worker to drop. */
+  static cancelled: number[] = []
   terminated = false
   private listeners = new Map<string, Array<(event: unknown) => void>>()
   constructor() {
@@ -141,7 +143,11 @@ class MockWorker {
   listenerCount() {
     return [...this.listeners.values()].reduce((sum, list) => sum + list.length, 0)
   }
-  postMessage(request: VitsRequest) {
+  postMessage(request: VitsRequest | { cancel: number }) {
+    if ('cancel' in request) {
+      MockWorker.cancelled.push(request.cancel)
+      return
+    }
     MockWorker.posted.push(request)
     for (const reply of MockWorker.replies(request)) {
       setTimeout(() => {
@@ -190,6 +196,7 @@ beforeEach(async () => {
   globalThis.fetch = vi.fn(async () => mockFetchResponse()) as unknown as typeof fetch
   MockWorker.posted = []
   MockWorker.instances = []
+  MockWorker.cancelled = []
   MockWorker.replies = (request) => [{ after: 0, data: { id: request.id, audio: new ArrayBuffer(8) } }]
   globalThis.Worker = MockWorker as unknown as typeof Worker
 
@@ -610,17 +617,34 @@ describe('local TTS: every sentence ends, whatever the worker does', () => {
     expect(MockWorker.instances[0].listenerCount()).toBe(0)
   })
 
-  it('gives the waiting sentences up quietly when a barge-in ends the worker', async () => {
+  it('gives the waiting sentences up quietly on a barge-in, and keeps the worker and its loaded voice', async () => {
     MockWorker.replies = () => []
-    const { result } = await speakAll(['first sentence', 'second sentence'])
+    const { result, onSpeechStart } = await speakAll(['first sentence', 'second sentence'])
     await act(async () => {
       result.current.actions.stopSpeaking()
     })
     await advance(LOCAL_TTS_SILENCE_MS * 2)
-    expect(MockWorker.instances[0].terminated).toBe(true)
+    expect(MockWorker.instances[0].terminated).toBe(false)
     expect(MockWorker.instances[0].listenerCount()).toBe(0)
+    expect(MockWorker.cancelled).toEqual([0, 1])
     // Without this, each waiting sentence would log a failure a minute after the user cut in.
     expect(vi.mocked(console.error).mock.calls.flat().join(' ')).not.toContain('Error generating audio')
+
+    MockWorker.replies = (request) => [{ after: 0, data: { id: request.id, audio: audio() } }]
+    await act(async () => {
+      await result.current.actions.speak('the next reply')
+    })
+    await advance(500)
+    expect(MockWorker.instances).toHaveLength(1)
+    expect(spokenTexts(onSpeechStart)).toEqual(['the next reply'])
+  })
+
+  it('ends the worker when the component unmounts', async () => {
+    MockWorker.replies = () => []
+    const { unmount } = await speakAll(['first sentence'])
+    unmount()
+    expect(MockWorker.instances[0].terminated).toBe(true)
+    expect(MockWorker.instances[0].listenerCount()).toBe(0)
   })
 
   it('starts a new worker for the next sentence after one fails, and ends the failed one', async () => {
@@ -655,5 +679,214 @@ describe('local TTS: every sentence ends, whatever the worker does', () => {
     expect(spokenTexts(onSpeechStart)).toEqual(['second sentence'])
     expect(MockWorker.instances[0].terminated).toBe(true)
     expect(MockWorker.instances).toHaveLength(1)
+  })
+})
+
+/** Every request to the speech server so far, pending until the test answers it; abort rejects it, as fetch does. */
+function holdRequests() {
+  const requests: Array<{ url: string; text: string; signal?: AbortSignal; answer: (response?: Response) => void }> = []
+  vi.mocked(globalThis.fetch).mockImplementation(
+    (url, init) =>
+      new Promise<Response>((resolve, reject) => {
+        const signal = init?.signal ?? undefined
+        signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+        const body = init?.body
+        const text = body instanceof FormData ? String(body.get('text')) : (JSON.parse(String(body)) as { text: string }).text
+        requests.push({
+          url: String(url),
+          text,
+          signal,
+          answer: (response = mockFetchResponse()) => resolve(response)
+        })
+      })
+  )
+  return requests
+}
+
+const timedResponse = () =>
+  mockFetchResponse(JSON.stringify({ audio: btoa('RIFF-wav-bytes'), timings: { words: [], wtimes: [], wdurations: [] } }), {
+    headers: { 'content-type': 'application/json' }
+  })
+
+describe.each([
+  ['remote', '/api/tts', () => mockFetchResponse()],
+  ['headtts', '/api/tts/timed', timedResponse]
+] as const)('%s mode synthesizes one breath ahead', (mode, route, response) => {
+  async function speakThree() {
+    const requests = holdRequests()
+    const onSpeechStart = vi.fn()
+    const hook = renderHook(() => useTTSService({ config: { mode }, onSpeechStart }))
+    await act(async () => {
+      for (const text of ['one', 'two', 'three']) await hook.result.current.actions.speak(text)
+    })
+    await flush()
+    const answer = async (index: number) => {
+      await act(async () => {
+        requests[index].answer(response())
+      })
+      await flush()
+    }
+    const end = async (index: number) => {
+      await act(async () => {
+        MockAudioContext.startedSources[index].onended?.()
+      })
+      await flush()
+    }
+    const asked = () => requests.map((request) => request.text)
+    return { ...hook, requests, onSpeechStart, answer, end, asked }
+  }
+
+  it('asks for the next breath when one starts to play, and no further', async () => {
+    const { asked, answer, requests } = await speakThree()
+    // Nothing is playing yet, so only the first breath is being made.
+    expect(asked()).toEqual(['one'])
+    expect(requests[0].url).toBe(route)
+
+    await answer(0)
+    expect(MockAudioContext.startedSources).toHaveLength(1)
+    // 'one' is still playing, and 'two' is already on its way.
+    expect(asked()).toEqual(['one', 'two'])
+  })
+
+  it('plays the next breath as soon as the one before it ends, in order', async () => {
+    const { asked, answer, end, onSpeechStart } = await speakThree()
+    await answer(0)
+    await answer(1)
+    expect(MockAudioContext.startedSources).toHaveLength(1)
+
+    await end(0)
+    // No wait for synthesis: 'two' was ready.
+    expect(MockAudioContext.startedSources).toHaveLength(2)
+    expect(asked()).toEqual(['one', 'two', 'three'])
+
+    // 'three' is not ready when 'two' ends: it plays when its audio arrives, and is asked for only once.
+    await end(1)
+    expect(MockAudioContext.startedSources).toHaveLength(2)
+    await answer(2)
+    expect(MockAudioContext.startedSources).toHaveLength(3)
+    expect(spokenTexts(onSpeechStart)).toEqual(['one', 'two', 'three'])
+    expect(asked()).toEqual(['one', 'two', 'three'])
+  })
+
+  it('asks for a breath that arrives while the one before it is playing', async () => {
+    const requests = holdRequests()
+    const { result } = renderHook(() => useTTSService({ config: { mode } }))
+    await act(async () => {
+      await result.current.actions.speak('one')
+    })
+    await flush()
+    await act(async () => {
+      requests[0].answer(response())
+    })
+    await flush()
+
+    await act(async () => {
+      await result.current.actions.speak('two')
+    })
+    await flush()
+
+    expect(requests.map((request) => request.text)).toEqual(['one', 'two'])
+  })
+
+  it('skips a breath whose request fails ahead of time, and plays the one after', async () => {
+    const { requests, answer, end, onSpeechStart } = await speakThree()
+    await answer(0)
+    await act(async () => {
+      requests[1].answer(new Response('boom', { status: 500 }))
+    })
+    await flush()
+
+    await end(0)
+    await answer(2)
+
+    expect(spokenTexts(onSpeechStart)).toEqual(['one', 'three'])
+  })
+
+  it('stopSpeaking aborts the requests in flight, quietly, and the next reply plays', async () => {
+    const { result, requests, answer, onSpeechStart } = await speakThree()
+    await answer(0)
+
+    await act(async () => {
+      result.current.actions.stopSpeaking()
+    })
+    await flush()
+
+    expect(requests.map((request) => request.signal?.aborted)).toEqual([true, true])
+    expect(requests).toHaveLength(2)
+    expect(vi.mocked(console.error)).not.toHaveBeenCalled()
+
+    await act(async () => {
+      await result.current.actions.speak('four')
+    })
+    await flush()
+    await answer(2)
+    expect(spokenTexts(onSpeechStart)).toEqual(['one', 'four'])
+  })
+})
+
+describe('what a stop leaves behind', () => {
+  it('does not report the end of speech when nothing was being said', async () => {
+    const onSpeechEnd = vi.fn()
+    const { result } = renderHook(() => useTTSService({ config: { mode: 'remote' }, onSpeechEnd }))
+    await act(async () => {
+      result.current.actions.stopSpeaking()
+    })
+    expect(onSpeechEnd).not.toHaveBeenCalled()
+  })
+
+  it('does not write off the Pocket TTS server because a stop aborted its request', async () => {
+    const requests = holdRequests()
+    const { result } = renderHook(() => useTTSService({ config: { mode: 'pocket' } }))
+    await act(async () => {
+      await result.current.actions.speak('one')
+    })
+    await act(async () => {
+      result.current.actions.stopSpeaking()
+    })
+    await flush()
+    expect(requests[0].signal?.aborted).toBe(true)
+
+    await act(async () => {
+      await result.current.actions.speak('two')
+    })
+    await flush()
+    expect(requests.map((request) => request.text)).toEqual(['one', 'two'])
+  })
+
+  it('ignores word boundaries that the cancelled browser utterance reports late', async () => {
+    class MockUtterance {
+      onboundary: ((event: unknown) => void) | null = null
+      onend: ((event: unknown) => void) | null = null
+      onerror: ((event: unknown) => void) | null = null
+      constructor(readonly text: string) {}
+    }
+    const utterances: MockUtterance[] = []
+    vi.stubGlobal('SpeechSynthesisUtterance', MockUtterance)
+    vi.stubGlobal('speechSynthesis', {
+      speak: (utterance: MockUtterance) => utterances.push(utterance),
+      cancel: () => {},
+      getVoices: () => []
+    })
+    try {
+      const { result, unmount } = renderHook(() => useTTSService({ config: { mode: 'browser' } }))
+      await act(async () => {
+        await result.current.actions.speak('hello there')
+      })
+      await flush()
+      await act(async () => {
+        result.current.actions.stopSpeaking()
+      })
+
+      await act(async () => {
+        utterances[0].onboundary?.({ charIndex: 6, elapsedTime: 300 })
+        utterances[0].onend?.({ elapsedTime: 600 })
+      })
+
+      expect(result.current.actions.getSpeechTimings()).toBeNull()
+      // The hook's cleanup needs the stubbed speechSynthesis, so it runs first.
+      unmount()
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })

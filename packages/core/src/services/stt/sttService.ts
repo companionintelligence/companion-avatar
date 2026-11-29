@@ -90,6 +90,11 @@ export function collectRecognitionResults(event: SpeechRecognitionEventType): Re
   return out
 }
 
+/**
+ * Speech input through the browser's SpeechRecognition. On Chromium it sends the microphone audio to the
+ * browser vendor's servers. With `config.remote` the app transcribes through its own server instead
+ * (remoteStt.ts), and this service never makes or starts a recognizer.
+ */
 export const useSTTService = ({
   config: configPartial = {},
   onPerform,
@@ -109,17 +114,28 @@ export const useSTTService = ({
   const retryRef = useRef({ count: 0, timerId: 0 as number | undefined })
 
   // The recognizer is made once and its handlers live as long as it does, while the caller passes new
-  // callbacks on every render, closing over that render's settings and conversation. The handlers read
-  // them here, so a result always goes to the current ones.
-  const latestRef = useRef({ onPerform, onInterimTranscript })
+  // callbacks on every render, closing over that render's settings and conversation. What the handlers call
+  // and read is kept here, committed after each render, so a result always goes to the current ones.
+  const latestRef = useRef({ allowed, desired, remote: config.remote, onPerform, onInterimTranscript })
   useLayoutEffect(() => {
-    latestRef.current = { onPerform, onInterimTranscript }
+    latestRef.current = { allowed, desired, remote: config.remote, onPerform, onInterimTranscript }
   })
 
+  /** Whether the recognizer should be running now. */
+  const wanted = useCallback(() => {
+    const { allowed, desired, remote } = latestRef.current
+    return allowed && desired && !remote
+  }, [])
+
+  const clearRetry = useCallback(() => {
+    if (retryRef.current.timerId) {
+      clearTimeout(retryRef.current.timerId)
+      retryRef.current.timerId = undefined
+    }
+  }, [])
+
   const initRecognition = useCallback(() => {
-    // With remote speech-to-text the app transcribes through its own server, so the browser's recognizer, which
-    // would also send the audio to the browser vendor, is never made.
-    if (recognitionRef.current || config.remote) return
+    if (recognitionRef.current || latestRef.current.remote) return
 
     const windowWithSpeech = window as WindowWithSpeech
 
@@ -179,7 +195,7 @@ export const useSTTService = ({
 
       // Decide backoff based on error type
       let delayMs = 200
-      let shouldRestart = desired && allowed
+      let shouldRestart = wanted()
 
       switch (errorType) {
         case 'not-allowed':
@@ -205,7 +221,7 @@ export const useSTTService = ({
             window.addEventListener(
               'online',
               () => {
-                if (desired && allowed) {
+                if (wanted()) {
                   recognition.start2()
                 }
               },
@@ -223,16 +239,13 @@ export const useSTTService = ({
       }
 
       // Clear any pending restart
-      if (retryRef.current.timerId) {
-        clearTimeout(retryRef.current.timerId)
-        retryRef.current.timerId = undefined
-      }
+      clearRetry()
 
       if (!shouldRestart) return
 
       // Schedule restart guarded by desired/allowed flags
       retryRef.current.timerId = window.setTimeout(() => {
-        if (desired && allowed) {
+        if (wanted()) {
           recognition.start2?.()
         }
       }, delayMs)
@@ -253,7 +266,8 @@ export const useSTTService = ({
     }
 
     recognition.onresult = (event: SpeechRecognitionEventType) => {
-      if (droppedRef.current) return
+      // Dropped: a result after discard(), or still on its way when the app moved to remote transcription.
+      if (droppedRef.current || latestRef.current.remote) return
       for (const { text, final, confidence } of collectRecognitionResults(event)) {
         const comment = `User vocalization ${bcounterRef.current} final ${final}`
 
@@ -289,7 +303,7 @@ export const useSTTService = ({
     recognition.kick = kick
 
     recognitionRef.current = recognition
-  }, [desired, allowed, config.continuous, config.language, config.remote])
+  }, [wanted, clearRetry, config.continuous, config.language])
 
   const updateListening = useCallback(() => {
     if (!recognitionRef.current) return
@@ -309,17 +323,14 @@ export const useSTTService = ({
     droppedRef.current = true
     const recognition = recognitionRef.current
     if (!recognition) return
-    if (retryRef.current.timerId) {
-      clearTimeout(retryRef.current.timerId)
-      retryRef.current.timerId = undefined
-    }
+    clearRetry()
     try {
       recognition.abort()
     } catch {
       // It was not running.
     }
     activeRef.current = false
-  }, [])
+  }, [clearRetry])
 
   const setAllowedState = useCallback((state: boolean) => {
     setAllowed(state)
@@ -339,13 +350,19 @@ export const useSTTService = ({
     updateListening()
   }, [updateListening])
 
+  // Moving to remote transcription ends the browser's recognizer, if one was already running.
+  useEffect(() => {
+    if (config.remote) discard()
+  }, [config.remote, discard])
+
   useEffect(() => {
     return () => {
+      clearRetry()
       if (recognitionRef.current) {
         recognitionRef.current.stop2?.()
       }
     }
-  }, [])
+  }, [clearRetry])
 
 
   const state = useMemo(() => ({

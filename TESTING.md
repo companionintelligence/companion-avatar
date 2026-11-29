@@ -208,7 +208,7 @@ pnpm test:e2e:debug   # Debug mode
 pnpm test:report      # Open HTML report
 
 # Voice input starts from the files the build ships, and no microphone track stays live once the
-# mic is turned off, also during the detector's load (no LLM server needed)
+# mic is turned off, also during the detector's load or by the status pill's Stop (no LLM server needed)
 pnpm exec playwright test tests/vad-assets.spec.ts --project chromium
 
 # After a deploy: load the live site (or any URL) headless; fails if it does not mount,
