@@ -131,6 +131,97 @@ describe('POST /api/chat with Companion Memory in front (APP_UPSTREAM=ci-server)
   })
 })
 
+// A Hub writes APP_UPSTREAM itself (its Ollama or OpenAI choice), so memory cannot depend on it being `ci-server`.
+describe('POST /api/chat with APP_UPSTREAM=ollama and APP_CISERVER_URL', () => {
+  beforeEach(() => {
+    __resetMemoryCache()
+    vi.stubEnv('APP_UPSTREAM', 'ollama')
+    vi.stubEnv('APP_OLLAMA_URL', 'http://ollama:11434')
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.unstubAllGlobals()
+  })
+
+  async function chatCalls(sessionId?: unknown) {
+    const calls: { url: string; body?: Record<string, unknown> }[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        calls.push({ url, body: init?.body ? JSON.parse(String(init.body)) : undefined })
+        if (url.includes('/memory/')) return new Response('{"block":""}')
+        return new Response(`${JSON.stringify({ message: { content: 'ok' }, done: true })}\n`)
+      })
+    )
+    const res = await createApp().request('/api/chat', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ messages: [{ role: 'user', content: 'yes' }], sessionId })
+    })
+    expect(await res.text()).toContain('"type":"done"')
+    return calls
+  }
+
+  it('saves the turn to Memory under the conversation id', async () => {
+    vi.stubEnv('APP_CISERVER_URL', 'http://ci-memory:8642/api/')
+    const calls = await chatCalls('0123456789abcdef')
+    await vi.waitFor(() =>
+      expect(calls.find((c) => c.url === 'http://ci-memory:8642/api/memory/turn')?.body).toMatchObject({
+        sessionId: '0123456789abcdef'
+      })
+    )
+  })
+
+  it.each(['has spaces', 'x'.repeat(129), 42, ''])('does not pass on %j as a conversation id', async (sessionId) => {
+    vi.stubEnv('APP_CISERVER_URL', 'http://ci-memory:8642/api')
+    const calls = await chatCalls(sessionId)
+    await vi.waitFor(() => expect(calls.some((c) => c.url.endsWith('/memory/turn'))).toBe(true))
+    expect(calls.find((c) => c.url.endsWith('/memory/turn'))?.body).not.toHaveProperty('sessionId')
+  })
+
+  it('calls no memory route when APP_CISERVER_URL is empty, as a Hub leaves it unconnected', async () => {
+    vi.stubEnv('APP_CISERVER_URL', '')
+    const calls = await chatCalls('0123456789abcdef')
+    expect(calls.map((c) => c.url)).toEqual(['http://ollama:11434/api/chat'])
+  })
+})
+
+describe('GET /api/health with Companion Memory', () => {
+  beforeEach(() => {
+    vi.stubEnv('APP_OLLAMA_URL', 'http://ollama:11434')
+    vi.stubEnv('APP_CISERVER_URL', 'http://ci-memory:8642/api')
+    vi.stubEnv('APP_CI_SERVER_API_KEY', 'k')
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.unstubAllGlobals()
+  })
+
+  const health = async (memory: (url: string) => Response) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => (url.includes('ci-memory') ? memory(url) : new Response('{"models":[]}')))
+    )
+    const res = await createApp().request('/api/health')
+    return (await res.json()) as { status: string; upstream: string; reachable: boolean; memory: object }
+  }
+
+  it('keeps chat reachable when Memory is not', async () => {
+    const body = await health(() => new Response('', { status: 502 }))
+    expect(body).toMatchObject({ status: 'degraded', upstream: 'ollama', reachable: true })
+    expect(body.memory).toEqual({ configured: true, reachable: false, detail: 'Memory answered 502' })
+  })
+
+  it('reports Memory reachable once it answers and accepts the key', async () => {
+    const body = await health((url) =>
+      url.endsWith('/keys/check') ? new Response(null, { status: 204 }) : new Response('{"status":"ok"}')
+    )
+    expect(body.memory).toEqual({ configured: true, reachable: true, detail: 'Memory answered and accepted the key' })
+  })
+})
+
 describe('GET /api/health', () => {
   it('reports the resolved upstream and default model', async () => {
     const app = createApp()

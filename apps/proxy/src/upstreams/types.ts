@@ -7,6 +7,8 @@ export interface ChatRequest {
   messages: ChatMessage[]
   model?: string
   stream?: boolean
+  /** The browser's id for one conversation. Companion Memory keeps the conversation's turns together by it. */
+  sessionId?: string
 }
 
 /**

@@ -53,6 +53,12 @@ function pickConservativeLocalModel(cfg: LLMConfig): string {
   return cfg.mlc_model || 'Llama-3.2-3B-Instruct-q4f16_1-MLC'
 }
 
+// A random id for one conversation. Not crypto.randomUUID, which a page served over plain HTTP does not have, as on
+// an appliance reached by its LAN address.
+function newConversationId(): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('')
+}
+
 type LLMServiceProps = {
   config?: Partial<LLMConfig>
   onStatus?: (update: LLMStatusUpdate) => void
@@ -72,6 +78,9 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
   })
 
   const initializedRef = useRef(false)
+
+  // The conversation the history in `state.messages` belongs to. Made at its first turn and dropped with the history.
+  const conversationIdRef = useRef('')
 
   // Live "newest turn" marker. Adapters receive a getter over this ref (not a copy),
   // so an in-flight stream from a previous turn observes the latest interrupt and
@@ -378,7 +387,8 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
           const result = await llmProxy({
             ...baseParams,
             llmUrl: config.proxy_url || '/api/chat',
-            llmModel: config.proxy_model
+            llmModel: config.proxy_model,
+            sessionId: (conversationIdRef.current ||= newConversationId())
           })
           if (!result.success && result.error) {
             surfaceBackendFailure('Proxy', result.error)
@@ -458,6 +468,7 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
   )
 
   const clearHistory = useCallback(() => {
+    conversationIdRef.current = ''
     setState((prev) => ({
       ...prev,
       messages: [{ role: 'system', content: SYSTEM_PROMPT }]

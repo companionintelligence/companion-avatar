@@ -4,6 +4,9 @@
  */
 export type UpstreamKind = 'ollama' | 'openai' | 'ci-server' | 'aiavatarkit'
 
+/** An upstream that generates replies; `ci-server` is a memory service, not one. */
+export type GenerationKind = Exclude<UpstreamKind, 'ci-server'>
+
 /**
  * TTS upstream kind. `cosyvoice` speaks to a CosyVoice2 OpenAI-compatible server
  * (see `upstreams/cosyvoice.ts`). Kept as its own enum so the chat and TTS
@@ -32,6 +35,11 @@ export interface ResolvedConfig {
    * for one conversation. The proxy sends one value for every visitor, so every visitor shares one conversation there.
    */
   aiavatarkitToken: string
+  /**
+   * Companion Memory's API (env APP_CISERVER_URL), or '' for no memory. Behind a Memory gateway it ends in `/api`
+   * (`http://ci-memory:8642/api` for a Hub's linked app); straight to the API it does not (`http://localhost:3030`).
+   * A key with the `memory` scope and write access goes with it (env APP_CI_SERVER_API_KEY).
+   */
   ciServerUrl: string
   /** Selected TTS upstream (env APP_TTS_UPSTREAM). */
   ttsUpstream: TtsUpstreamKind
@@ -53,8 +61,8 @@ export interface ResolvedConfig {
   ciServerApiKey: string
   /** How many knowledge-graph hits to pull per turn. */
   memoryMaxResults: number
-  /** Which upstream actually generates tokens when memory is in front. */
-  memoryGenerationUpstream: UpstreamKind
+  /** Which upstream generates replies when APP_UPSTREAM=ci-server (env APP_MEMORY_GENERATION_UPSTREAM). */
+  memoryGenerationUpstream: GenerationKind
   port: number
   requestTimeoutMs: number
   /**
@@ -134,6 +142,7 @@ export function resolveAllowedOrigin(origin: string, allowed: string[]): string 
 }
 
 const VALID_UPSTREAMS: UpstreamKind[] = ['ollama', 'openai', 'ci-server', 'aiavatarkit']
+const GENERATION_UPSTREAMS: GenerationKind[] = ['ollama', 'openai', 'aiavatarkit']
 const VALID_TTS_UPSTREAMS: TtsUpstreamKind[] = ['cosyvoice', 'headtts']
 
 function stripTrailingSlash(url: string): string {
@@ -174,6 +183,20 @@ export function resolveConfig(env: NodeJS.ProcessEnv = process.env): ResolvedCon
 
   const ollamaNumCtx = parseOllamaNumCtx(env.APP_OLLAMA_NUM_CTX)
 
+  // Memory is on whenever a URL is set, whatever APP_UPSTREAM picks to generate. There is no default URL: a memory
+  // that saves nothing without saying so is worse than none.
+  const ciServerUrl = stripTrailingSlash((env.APP_CISERVER_URL ?? '').trim())
+  const memoryGenerationUpstream = (env.APP_MEMORY_GENERATION_UPSTREAM ?? 'ollama') as GenerationKind
+  if (upstream === 'ci-server') {
+    if (!ciServerUrl) throw new Error('APP_CISERVER_URL is required when APP_UPSTREAM=ci-server')
+    if (!GENERATION_UPSTREAMS.includes(memoryGenerationUpstream)) {
+      throw new Error(
+        `Invalid APP_MEMORY_GENERATION_UPSTREAM "${memoryGenerationUpstream}" ` +
+          `(expected one of: ${GENERATION_UPSTREAMS.join(', ')})`
+      )
+    }
+  }
+
   const ttsUpstream = (env.APP_TTS_UPSTREAM ?? 'cosyvoice') as TtsUpstreamKind
   if (!VALID_TTS_UPSTREAMS.includes(ttsUpstream)) {
     throw new Error(
@@ -191,7 +214,7 @@ export function resolveConfig(env: NodeJS.ProcessEnv = process.env): ResolvedCon
     openaiModel: env.APP_OPENAI_MODEL ?? 'gpt-4o-mini',
     aiavatarkitUrl: stripTrailingSlash(env.APP_AIAVATARKIT_URL ?? 'http://host.docker.internal:8000/v1'),
     aiavatarkitToken,
-    ciServerUrl: stripTrailingSlash(env.APP_CISERVER_URL ?? 'http://host.docker.internal:3000'),
+    ciServerUrl,
     ttsUpstream,
     // Default targets a CosyVoice2 OpenAI-compatible server on the host. 8880 is
     // the port used by common CosyVoice2 Docker images (e.g. vox-box); override
@@ -201,9 +224,9 @@ export function resolveConfig(env: NodeJS.ProcessEnv = process.env): ResolvedCon
     ttsVoice: (env.APP_TTS_VOICE ?? '').trim(),
     sttUrl: stripTrailingSlash(env.APP_STT_URL ?? 'http://host.docker.internal:8081'),
     sttModel: env.APP_STT_MODEL ?? 'Systran/faster-whisper-small',
-    ciServerApiKey: env.APP_CI_SERVER_API_KEY ?? '',
+    ciServerApiKey: (env.APP_CI_SERVER_API_KEY ?? '').trim(),
     memoryMaxResults: Number(env.APP_MEMORY_MAX_RESULTS ?? '6'),
-    memoryGenerationUpstream: (env.APP_MEMORY_GENERATION_UPSTREAM ?? 'ollama') as UpstreamKind,
+    memoryGenerationUpstream,
     port: Number(env.PORT ?? 8787),
     requestTimeoutMs: Number(env.APP_REQUEST_TIMEOUT_MS ?? 60000),
     allowedOrigins: parseAllowedOrigins(env.APP_ALLOWED_ORIGINS),

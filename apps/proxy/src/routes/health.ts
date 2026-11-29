@@ -1,37 +1,40 @@
 import { Hono } from 'hono'
 
 import { resolveConfig } from '../config.js'
+import { probeMemory } from '../upstreams/ciServer.js'
 import { selectTtsUpstream } from '../upstreams/cosyvoice.js'
-import { selectUpstream } from '../upstreams/index.js'
+import { generationKind, selectGeneration } from '../upstreams/index.js'
 
 export const healthRoutes = new Hono()
 
 /**
  * GET /api/health — reports the resolved chat upstream, default model, a
  * reachability probe (surfaces host.docker.internal DNS/connectivity problems),
- * and a nested `tts` block for the TTS upstream (voice model + reachability).
+ * and nested `memory` and `tts` blocks for Companion Memory and the TTS upstream.
+ *
+ * `reachable` is the chat upstream alone: the companion answers without its memory, and the web app refuses to
+ * chat when `reachable` is false.
  */
 healthRoutes.get('/health', async (c) => {
   const cfg = resolveConfig()
-  const adapter = selectUpstream(cfg)
-  const probe = await adapter.health()
-  const model = cfg.upstream === 'openai' ? cfg.openaiModel : cfg.ollamaModel
-
+  const adapter = selectGeneration(cfg)
   const ttsAdapter = selectTtsUpstream(cfg)
-  const ttsProbe = await ttsAdapter.health()
-  const memoryConfigured = cfg.upstream === 'ci-server'
+  const [probe, ttsProbe, memory] = await Promise.all([
+    adapter.health(),
+    ttsAdapter.health(),
+    cfg.ciServerUrl ? probeMemory(cfg) : null
+  ])
+  const model = generationKind(cfg) === 'openai' ? cfg.openaiModel : cfg.ollamaModel
 
   return c.json({
-    status: probe.ok && ttsProbe.ok ? 'ok' : 'degraded',
+    status: probe.ok && ttsProbe.ok && (memory?.ok ?? true) ? 'ok' : 'degraded',
     upstream: adapter.name,
     model,
     reachable: probe.ok,
     detail: probe.detail,
-    memory: {
-      configured: memoryConfigured,
-      reachable: memoryConfigured && probe.ok,
-      detail: memoryConfigured ? probe.detail : 'CI-Server is not selected'
-    },
+    memory: memory
+      ? { configured: true, reachable: memory.ok, detail: memory.detail }
+      : { configured: false, reachable: false, detail: 'APP_CISERVER_URL is not set' },
     tts: {
       upstream: ttsAdapter.name,
       model: cfg.ttsModel,
