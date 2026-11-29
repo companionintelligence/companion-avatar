@@ -317,7 +317,8 @@ picked, and chat goes only there.
   The Android app reaches HTTPS servers only.
 - Ollama must allow the app's origin. Its defaults already cover `tauri://localhost` and `https://localhost`; for
   the Windows app set `OLLAMA_ORIGINS=http://tauri.localhost`.
-- Companion memory works when the BFF you pick runs with `APP_UPSTREAM=ci-server`.
+- Companion memory works when the BFF you pick has `APP_CISERVER_URL` set
+  ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#companion-memory)).
 
 **Not in the apps yet:** WebXR and immersive mode (the system WebViews do not offer it); server-side voices, speech
 recognition and live talk (they need a server address built into the app, and the release builds have none);
