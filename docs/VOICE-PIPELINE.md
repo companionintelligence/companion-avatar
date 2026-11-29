@@ -9,25 +9,37 @@
 mic → VAD (@ricky0123/vad-web) → STT (Web Speech API) → LLM (breath-chunked, via BFF /api/chat)
     → TTS (queued per breath) → audio playback
                               ↘ WhisperData (word timings) → visemes → avatar mouth (lip-sync)
-barge-in: new speech while TTS is playing interrupts it (bargeInEnabled)
+barge-in: a new message or utterance, Stop, or triggerBargein() cancels the turn in progress
 ```
 
 Orchestrated in `services/useAgent.ts`; the LLM breath-chunking that paces TTS lives in the
 `llm*` models (`llmProxy.ts` / `llmOllama.ts`).
 
+Cancelling a turn (`cancelTurn` in `useAgent.ts`) aborts the model request and the speech requests, empties
+the audio queue, drops the cues not yet fired and resets the face. Nothing more of that turn is spoken. What
+had been said of it stays in the history. A voice utterance cancels once it has been transcribed, not when
+the voice activity detector first hears it.
+
 ## 2. Current components
 
-- **STT** (`services/stt/`) — browser **Web Speech API** (`SpeechRecognition`), `en-US`, continuous. On
-  Chromium it sends the audio to the browser vendor. With `stt.remote` on it is not started, and each utterance
-  the VAD captures goes to the proxy's `/api/stt` (`remoteStt.ts`) instead.
-- **VAD** (`services/vad/`) — `@ricky0123/vad-web`, gates STT so it only listens when you're speaking;
-  also the barge-in trigger. Its worklet, model and onnxruntime files ship with the app
-  (`scripts/vite-vad-assets.mjs`; `services/vad/vadAssets.ts` gives MicVAD their folder).
-  `services/vad/micVadController.ts` owns the one detector and its microphone tracks: the mic opens
-  only if it is still wanted when the load ends, and turning it off stops the tracks at once.
-  Turning the mic setting off also drops what was heard and is not a turn yet (the recognizer's late result, or
-  a transcription still out). If the mic is wanted and cannot be opened (refused, or the detector fails to load
-  or start), `useAgent` calls `onMicUnavailable` and both apps turn the setting off.
+- **STT** (`services/stt/`) — by default the browser **Web Speech API** (`SpeechRecognition`), `en-US`,
+  continuous. It is not on-device on Chromium, which sends the audio to the browser vendor. With `remote`
+  on, the recognizer is never started; each utterance goes to the proxy's `/api/stt` (`remoteStt.ts`), which
+  calls the Whisper server at `APP_STT_URL`. Utterances are sent in the order they were spoken: one that is
+  transcribed first waits for those before it, and a request still unanswered 15 s after a later one answered
+  is aborted. A typed message, Stop or turning the mic off drops the ones still pending.
+- **VAD** (`services/vad/`) — `@ricky0123/vad-web`, runs in the browser. It gates the recognizer so it only
+  listens when you're speaking, and in remote mode it captures the audio that is transcribed. Speech too
+  short to be an utterance ends detection without one. Its worklet, model and onnxruntime files ship with
+  the app (`scripts/vite-vad-assets.mjs`; `services/vad/vadAssets.ts` gives MicVAD their folder).
+  `services/vad/micVadController.ts` owns the one detector and its microphone tracks: the mic opens only if
+  it is still wanted when the load ends, turning it off stops the tracks at once, and a detector that fails
+  to start or resume is replaced the next time the mic is asked for. `useVADService` hands events to the
+  current render's callbacks, and none once the mic is off. Stop turns the mic setting off. Turning the
+  setting off, by Stop or the Mic button, also drops what was heard and is not a turn yet (a pending
+  transcription, or the recognizer's unfinished result). If the mic is wanted and cannot be opened (refused,
+  or the detector fails to load or start), `useAgent` calls `onMicUnavailable` and both apps turn the setting
+  off.
 - **TTS** (`services/tts/`) — four selectable modes (`TTSConfig.mode`):
   - `browser` — `speechSynthesis`.
   - `local` — a Web Worker running **vits-web** (Piper VITS models) loaded from a CDN.
@@ -38,7 +50,9 @@ Orchestrated in `services/useAgent.ts`; the LLM breath-chunking that paces TTS l
   (`words` + `wtimes` + `wdurations`). Because the local TTS engines don't emit timings,
   `tts/whisperDataGenerator.approximateWhisperDataFromText()` synthesizes approximate word timings
   from the text; `Xenova/whisper-tiny` is available for real alignment.
-- **Barge-in** — `bargeInEnabled` (Settings › Behavior); interrupts in-flight TTS when the user speaks.
+- **Barge-in** — `bargeInEnabled` (Settings › Behavior). On, the app listens while the avatar speaks, so a
+  new utterance can cancel the reply. Off, speech heard while the avatar is speaking is ignored.
+- **Lookahead** — `remote` and `headtts` modes ask for the next breath's audio while one plays.
 
 **Gaps:** no **voice cloning** (fixed Piper/Pocket voices); no per-avatar voice identity; viseme
 timing is approximate; TTS runs client-side or against an ad-hoc Pocket server, not through the BFF.

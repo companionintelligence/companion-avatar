@@ -132,6 +132,36 @@ test('turning the microphone off leaves no track live, also after taps while the
   expect(modelRequests).toBe(1)
 })
 
+/** The status pill's Stop and its tap turn the same setting as the Mic button (apps/web/src/App.tsx). */
+test("the status pill's Stop leaves the microphone off, and a tap on the pill turns it on", async ({ page }) => {
+  await page.addInitScript(recordMicrophone)
+  const liveTracks = () =>
+    page.evaluate(() => (window as unknown as MicWindow).__micTracks.filter((t) => t.readyState === 'live').length)
+  const pill = (name: string) => page.locator(`[role="status"][aria-label="${name}"]`)
+
+  await page.goto('/')
+  await page.getByText('Enable Mic').click({ timeout: 60_000 })
+  await expect(pill('Listening')).toBeAttached({ timeout: 45_000 })
+  await expect.poll(liveTracks).toBe(1)
+
+  // The pill shows once the controls are closed.
+  await page.getByRole('button', { name: 'Hide Controls' }).click()
+  await pill('Listening').getByRole('button', { name: 'Stop' }).click()
+  await expect.poll(liveTracks).toBe(0)
+  await expect(pill('Tap to listen')).toBeVisible()
+  // Long enough for a render to have started the mic again, if the app let it.
+  await page.waitForTimeout(2_000)
+  expect(await liveTracks(), 'live microphone tracks after Stop').toBe(0)
+  await page.getByRole('button', { name: 'Show Controls' }).click()
+  await expect(page.getByRole('button', { name: 'Mic', exact: true })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Hide Controls' }).click()
+  await pill('Tap to listen').click()
+  await expect.poll(liveTracks).toBe(1)
+  await page.getByRole('button', { name: 'Show Controls' }).click()
+  await expect(page.getByRole('button', { name: /^(Mic on|Listening)$/ })).toBeVisible()
+})
+
 /** A refused mic leaves the setting off, so the Mic button does not read on with nothing listening. */
 test('a microphone the browser then refuses leaves the Mic button off', async ({ page }) => {
   // The first request is Enable Mic's own permission check. The detector's, which follows, is refused.

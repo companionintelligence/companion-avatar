@@ -198,8 +198,7 @@ export const ChatPanel = ({ messages, activationState = 'unverified' }: ChatPane
                   lineHeight: 1.5
                 }}
               >
-                Nothing here yet. Say hello, or type below — the whole
-                conversation stays on this machine.
+                Nothing here yet. Say hello, or type below.
               </p>
             ) : (
               messages.map((message) => <ChatBubble key={message.id} message={message} />)

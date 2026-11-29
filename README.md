@@ -403,13 +403,34 @@ Precedence: `localStorage` > runtime `/config.json` > build-time `VITE_LLM_*` de
 | `APP_LLM_MODEL`      | `gemma3:1b`                          | Model name                                                          |
 | `APP_TTS_MODE`       | `browser`                            | `browser` (speechSynthesis), `pocket`, `local`, or `remote`         |
 | `APP_TTS_VOICE`      | each mode's own                      | The voice to speak with. Unset, `local` uses the Piper voice `en_US-hfc_male-medium`, and `remote` and `headtts` send none, so the proxy's own `APP_TTS_VOICE` decides. `local` takes any id in vits-web's list; another name gets `en_US-hfc_male-medium` and a console warning |
-| `APP_STT_REMOTE`     | `false`                              | Route speech input to the appliance's Whisper instead of on-device  |
+| `APP_STT_REMOTE`     | `false`                              | `false` uses the browser's speech recognition, which is not on-device on Chromium. `true` sends speech to your proxy's Whisper server. See [Voice input and where the audio goes](#voice-input-and-where-the-audio-goes) |
 
 The default `APP_TTS_MODE` is `browser` because it is the only mode that needs
 nothing installed: a stock install speaks out of the box. `pocket`, `local` and
 `remote` are quality upgrades you opt into. If you opt into `pocket` and the server
 turns out to be unreachable, the app logs one warning and falls back to the browser
 voice for the rest of the session rather than going silent.
+
+### Voice input and where the audio goes
+
+Voice activity detection always runs in the browser. It decides when you are speaking; what turns the speech into
+text depends on `APP_STT_REMOTE` (`VITE_STT_REMOTE` at build time).
+
+- **`false`, the default: the browser's own speech recognition (`SpeechRecognition`). It is not on-device on
+  Chromium.** On Chromium browsers such as Chrome, the recognizer streams the microphone audio to the browser
+  vendor's speech service (Google's, for Chrome) to transcribe it, so your speech leaves your network even when the
+  model and the voice are local. Other browsers handle it their own way, and a browser without `SpeechRecognition`,
+  such as Firefox, has no voice input in this mode.
+- **`true`: your own server.** The app never creates or starts the browser's recognizer. Each utterance the voice
+  activity detector hears is posted as 16 kHz audio to the proxy's `/api/stt`, and the proxy sends it to the
+  OpenAI-compatible transcription server at `APP_STT_URL` (default `http://host.docker.internal:8081`, model
+  `APP_STT_MODEL`). The audio goes only where those two point. You need to run that server; the image does not
+  include one. There are no interim captions: the text appears when the utterance has been transcribed.
+
+Either way, each new message or utterance cancels the reply in progress, and so do **Stop** and a spoken "stop".
+With barge-in off, speech heard while the avatar is speaking is ignored. Turning the microphone off (**Stop** or the
+**Mic** button) also drops what you have said that has not been sent as a message yet. Audio already posted for
+transcription has left the browser; its text is discarded.
 
 <details>
 <summary><strong>Advanced (legacy): baking the backend in at build time</strong></summary>
@@ -478,8 +499,8 @@ flowchart LR
 ### Services
 
 - `llm/` - Language model integration (WebLLM, Ollama, Cloud APIs)
-- `tts/` - Text-to-speech with VITS
-- `stt/` - Speech-to-text with Whisper
+- `tts/` - Text-to-speech: the browser's voice, VITS in the browser, Pocket TTS, or a server through the proxy
+- `stt/` - Speech-to-text: the browser's speech recognition, or a Whisper server through the proxy
 - `vad/` - Voice activity detection
 - `viseme/` - Lip sync viseme generation
 - `emote/` - Facial expression system

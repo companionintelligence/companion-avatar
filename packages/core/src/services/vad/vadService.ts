@@ -25,10 +25,11 @@ const loadMicVAD = async (
     onResult: (result: VADResult) => void
     onSpeechStart: () => void
     onSpeechEnd: (audio: ArrayBuffer) => void
+    onMisfire: () => void
   }
 ) => {
   const { MicVAD } = await import('@ricky0123/vad-web')
-  const { threshold, isWanted, onResult, onSpeechStart, onSpeechEnd } = handlers
+  const { threshold, isWanted, onResult, onSpeechStart, onSpeechEnd, onMisfire } = handlers
 
   const originalWarn = console.warn
   console.warn = (...args) => {
@@ -62,6 +63,8 @@ const loadMicVAD = async (
         console.log('Speech started')
         onSpeechStart()
       },
+      // Speech shorter than minSpeechMs, such as a cough: it comes in place of a speech end.
+      onVADMisfire: onMisfire,
       onSpeechEnd: (audio: Float32Array) => {
         if (!isWanted()) return
         //   console.log('Speech ended', audio)
@@ -97,8 +100,10 @@ export const useVADService = ({
   const [isListening, setIsListening] = useState(false)
   const [isDetecting, setIsDetecting] = useState(false)
 
-  // The caller passes a new config object and new callbacks on every render. They are read through
-  // refs, so the actions below keep one identity and a render never starts or loads anything.
+  // The caller passes a new config object and new callbacks on every render, and MicVAD takes its
+  // callbacks once, when it is made. Both are read through this ref, so an event runs the current
+  // render's handlers, the actions below keep one identity, and a render never starts or loads
+  // anything.
   const latestRef = useRef({ config, onVADResult, onSpeechStart, onSpeechEnd, onUnavailable })
   useLayoutEffect(() => {
     latestRef.current = { config, onVADResult, onSpeechStart, onSpeechEnd, onUnavailable }
@@ -128,7 +133,8 @@ export const useVADService = ({
           onSpeechEnd: (audio) => {
             setIsDetecting(false)
             latestRef.current.onSpeechEnd?.(audio)
-          }
+          },
+          onMisfire: () => setIsDetecting(false)
         }),
       onListeningChange: setIsListening,
       onUnavailable: (error) => latestRef.current.onUnavailable?.(error)

@@ -4,13 +4,18 @@ import { useCallback, useMemo } from 'react'
 import type { ConversationMessage, ConversationState } from './conversationType'
 import { initialConversationState } from './conversationType'
 
+// A message is kept under its id, and two can be added in the same millisecond, so each id is higher
+// than the last.
+let lastId = 0
+const nextId = () => String((lastId = Math.max(Date.now(), lastId + 1)))
+
 export const useConversationService = () => {
   const [state, setState] = useSimpleStore<ConversationState>(() => initialConversationState)
 
   const addMessage = useCallback(
     (text: string, isUser: boolean) => {
       const newMessage: ConversationMessage = {
-        id: Date.now().toString(),
+        id: nextId(),
         text,
         isUser,
         timestamp: Date.now()
@@ -35,9 +40,11 @@ export const useConversationService = () => {
           prev.messageMap[prev.lastAgentResponseId].text = lastLLMStreamingMessage.text.slice(0, -3) + fragment + (finished ? '' : '...')
           return { ...prev, messageMap: { ...prev.messageMap, [prev.lastAgentResponseId]: lastLLMStreamingMessage } }
         } else {
+          // The end of a reply with no message open, and nothing to put in one.
+          if (finished && !fragment) return prev
           // Add new message
           const newMessage: ConversationMessage = {
-            id: Date.now().toString(),
+            id: nextId(),
             text: fragment + (finished ? '' : '...'),
             isUser: false,
             timestamp: Date.now()

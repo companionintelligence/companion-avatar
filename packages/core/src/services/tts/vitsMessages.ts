@@ -3,8 +3,9 @@
  * can import it without the page pulling in vits-web.
  *
  * The page posts one request per sentence. The worker answers each request exactly once, with the audio or an
- * error. Before that it may send progress notes while it downloads the voice. It speaks one request at a time, in
- * the order they came (vits.worker.ts says why), but the page matches answers by id and does not rely on that.
+ * error, unless the page cancels the request while it is still waiting its turn. Before that it may send progress
+ * notes while it downloads the voice. It speaks one request at a time, in the order they came (vits.worker.ts
+ * says why), but the page matches answers by id and does not rely on that.
  */
 
 /** One sentence to speak. `voice` is a Piper voice id (vitsVoice.ts). */
@@ -12,6 +13,15 @@ export interface VitsRequest {
   id: number
   text?: string
   voice?: string
+}
+
+/**
+ * The page no longer wants this sentence (a barge-in or Stop). A sentence still waiting is dropped, and gets no
+ * answer. The one being spoken cannot be interrupted: it finishes, and the page ignores its answer. The worker,
+ * and the voice it has loaded, stay.
+ */
+export interface VitsCancel {
+  cancel: number
 }
 
 /** What the worker sends back. `audio` is a WAV. */
