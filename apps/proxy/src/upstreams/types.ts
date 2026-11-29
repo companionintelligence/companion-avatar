@@ -20,7 +20,11 @@ export type ChatEvent =
 
 export interface UpstreamAdapter {
   readonly name: string
-  /** Stream normalized events from the upstream. Honors `signal` for cancellation. */
+  /**
+   * Stream normalized events from the upstream. Honors `signal` for cancellation.
+   * A consumer may stop reading at `done` or `error`, which closes the generator
+   * there, so finish any bookkeeping before yielding either one.
+   */
   chat(req: ChatRequest, signal: AbortSignal): AsyncGenerator<ChatEvent>
   /** Lightweight reachability probe for /api/health. */
   health(): Promise<{ ok: boolean; detail?: string }>
