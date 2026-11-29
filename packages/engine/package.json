@@ -17,8 +17,11 @@
     "three": "^0.182.0"
   },
   "devDependencies": {
+    "@types/react": "^19.1.8",
     "@types/three": "^0.182.0",
+    "effect": "4.1.6",
     "eslint": "^9.39.2",
+    "react": "^19.1.0",
     "typescript": "^5.8.3",
     "vitest": "^4.1.12"
   },
