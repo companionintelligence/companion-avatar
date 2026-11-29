@@ -110,7 +110,6 @@ if (isMain) {
   // Said at startup, so a deployment that meant to have a memory can see that it has none.
   const memoryUrl = cfg.ciServerUrl.replace(/\/\/[^/@]*@/, '//') // without a password the URL might carry
   const noKey = cfg.ciServerApiKey ? '' : ', but APP_CI_SERVER_API_KEY is not set'
-  // eslint-disable-next-line no-console
   console.log(`[proxy] memory ${memoryUrl ? `on → ${memoryUrl}${noKey}` : 'off (APP_CISERVER_URL is not set)'}`)
   // eslint-disable-next-line no-console
   console.log(

@@ -96,8 +96,8 @@ describe('POST /api/chat with Companion Memory in front (APP_UPSTREAM=ci-server)
         {
           platform: 'spatial-companion',
           messages: [
-            { role: 'user', content: 'where is my cup' },
-            { role: 'assistant', content: 'On your desk.' }
+            { role: 'user', content: 'where is my cup', messageId: expect.any(String) },
+            { role: 'assistant', content: 'On your desk.', messageId: expect.any(String) }
           ]
         }
       ])

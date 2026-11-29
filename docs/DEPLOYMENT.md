@@ -26,7 +26,8 @@ The proxy reads its upstream from env at runtime: `APP_UPSTREAM` (`ollama` | `op
 
 With `APP_CISERVER_URL` set, the proxy puts [Companion Memory](https://github.com/companionintelligence/Companion-Memory)
 around whatever `APP_UPSTREAM` generates: it adds what Memory knows to each prompt and saves each finished turn, one
-conversation under one id. Unset or empty, there is no memory.
+conversation under one id. Unset or empty, there is no memory. Each saved line carries its own `messageId`; a Memory
+that does not read it yet stores a line only once per conversation, however often it is said.
 
 | Where Memory is | `APP_CISERVER_URL` |
 | --- | --- |

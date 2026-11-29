@@ -164,6 +164,28 @@ describe('ci-server memory adapter', () => {
   })
 })
 
+describe('saved lines', () => {
+  it('each carry their own id, so a line said again is not taken for the old one', async () => {
+    const ids: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (String(url).endsWith('/memory/turn')) {
+          ids.push(...JSON.parse(String(init?.body)).messages.map((m: { messageId: string }) => m.messageId))
+        }
+        if (String(url).includes('/memory/')) return json({ block: '' })
+        return ollamaStream('ok')
+      })
+    )
+    const adapter = createCiServerAdapter(cfg())
+    await drain(adapter)
+    await drain(adapter)
+    await vi.waitFor(() => expect(ids).toHaveLength(4))
+    expect(new Set(ids).size).toBe(4)
+    for (const id of ids) expect(id).toMatch(/^[0-9a-f-]{36}$/)
+  })
+})
+
 describe('where memory is used', () => {
   const env = { APP_OLLAMA_URL: 'http://ollama:11434', APP_OPENAI_API_KEY: 'sk' }
 

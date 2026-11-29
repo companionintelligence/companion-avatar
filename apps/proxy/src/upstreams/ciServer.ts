@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto'
+
 import type { ResolvedConfig } from '../config.js'
 import { selectGeneration } from './index.js'
 import type { ChatEvent, ChatMessage, ChatRequest, UpstreamAdapter } from './types.js'
@@ -78,7 +80,6 @@ function failureReason(err: unknown, cfg: ResolvedConfig): string {
  * companion keeps talking without its memory, so this line is how anyone learns that nothing is being saved.
  */
 function warnMemory(route: string, what: string): void {
-  // eslint-disable-next-line no-console
   console.warn(`[proxy] memory: ${route} ${what}`)
 }
 
@@ -181,9 +182,13 @@ export function createCiServerAdapter(
   const persistTurn = async (messages: ChatMessage[], reply: string, sessionId?: string): Promise<void> => {
     const lastUser = [...messages].reverse().find((m) => m.role === 'user')
     if (!lastUser && !reply) return
+    // Without an id, Memory takes a line said before for the same line and drops it; one that does not know
+    // `messageId` ignores it. A new id here is right because each line is saved once. The id names the line, not the
+    // request: if the web app ever sends a line again (a retry, a regenerate), that line has to keep its id, so the
+    // browser would have to send it.
     const turn = [
-      ...(lastUser ? [{ role: 'user' as const, content: lastUser.content }] : []),
-      ...(reply.trim() ? [{ role: 'assistant' as const, content: reply }] : [])
+      ...(lastUser ? [{ role: 'user' as const, content: lastUser.content, messageId: randomUUID() }] : []),
+      ...(reply.trim() ? [{ role: 'assistant' as const, content: reply, messageId: randomUUID() }] : [])
     ]
     if (turn.length === 0) return
     await memoryCall(
