@@ -57,6 +57,25 @@ describe('resolveConfig', () => {
     expect(() => resolveConfig({ APP_TTS_UPSTREAM: 'bogus' })).toThrow(/Invalid APP_TTS_UPSTREAM/)
   })
 
+  it('has no memory unless APP_CISERVER_URL names one', () => {
+    expect(resolveConfig({}).ciServerUrl).toBe('')
+    expect(resolveConfig({ APP_CISERVER_URL: '  ' }).ciServerUrl).toBe('')
+    const cfg = resolveConfig({ APP_CISERVER_URL: ' http://ci-memory:8642/api/ ', APP_CI_SERVER_API_KEY: ' k\n' })
+    expect(cfg.ciServerUrl).toBe('http://ci-memory:8642/api')
+    expect(cfg.ciServerApiKey).toBe('k')
+  })
+
+  it('refuses APP_UPSTREAM=ci-server with no Memory URL, or nothing to generate with', () => {
+    expect(() => resolveConfig({ APP_UPSTREAM: 'ci-server' })).toThrow(/APP_CISERVER_URL/)
+    expect(() =>
+      resolveConfig({
+        APP_UPSTREAM: 'ci-server',
+        APP_CISERVER_URL: 'http://m:3030',
+        APP_MEMORY_GENERATION_UPSTREAM: 'ci-server'
+      })
+    ).toThrow(/APP_MEMORY_GENERATION_UPSTREAM/)
+  })
+
   it('selects the aiavatarkit upstream and requires its identifier', () => {
     expect(() => resolveConfig({ APP_UPSTREAM: 'aiavatarkit' })).toThrow(/APP_AIAVATARKIT_TOKEN/)
     const cfg = resolveConfig({ APP_UPSTREAM: 'aiavatarkit', APP_AIAVATARKIT_TOKEN: 'visitor-1' })

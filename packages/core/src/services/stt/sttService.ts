@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { defaultSTTConfig, type STTConfig } from './sttConfig'
 
 
@@ -113,10 +113,13 @@ export const useSTTService = ({
   const droppedRef = useRef(false)
   const retryRef = useRef({ count: 0, timerId: 0 as number | undefined })
 
-  // The recognizer is made once, and its handlers live as long as it does. What they call and what they read
-  // is kept here, so they always see the current render's, not that of the render that made the recognizer.
+  // The recognizer is made once and its handlers live as long as it does, while the caller passes new
+  // callbacks on every render, closing over that render's settings and conversation. What the handlers call
+  // and read is kept here, committed after each render, so a result always goes to the current ones.
   const latestRef = useRef({ allowed, desired, remote: config.remote, onPerform, onInterimTranscript })
-  latestRef.current = { allowed, desired, remote: config.remote, onPerform, onInterimTranscript }
+  useLayoutEffect(() => {
+    latestRef.current = { allowed, desired, remote: config.remote, onPerform, onInterimTranscript }
+  })
 
   /** Whether the recognizer should be running now. */
   const wanted = useCallback(() => {

@@ -96,6 +96,8 @@ export interface LLMParams {
   llmModel?: string
   llmAuth?: string
   isFlowise?: boolean
+  /** One id per conversation, sent to the proxy so Companion Memory can keep the conversation's turns together. */
+  sessionId?: string
 }
 
 export interface LLMResult {
