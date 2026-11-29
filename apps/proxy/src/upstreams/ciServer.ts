@@ -22,7 +22,7 @@ import type { ChatEvent, ChatMessage, ChatRequest, UpstreamAdapter } from './typ
  *      the knowledge graph for whatever the user just said.
  *   3. Generate — delegate to the configured chat upstream with both blocks
  *      injected ahead of the system prompt.
- *   4. `POST /memory/turn` afterwards so the exchange is remembered.
+ *   4. `POST /memory/turn` when the reply completes, so the exchange is remembered.
  *
  * Written against the live contract in CI-Server's MemoryController, not a
  * guess: the routes, payload shapes and `{ block }` responses are all read from
@@ -102,8 +102,6 @@ export function createCiServerAdapter(cfg: ResolvedConfig): UpstreamAdapter {
       ...(reply.trim() ? [{ role: 'assistant' as const, content: reply }] : [])
     ]
     if (turn.length === 0) return
-    // Fire and forget: the user is already reading the reply, and blocking the
-    // stream's completion on a write would make memory a latency tax.
     await fetchJson(
       `${base}/memory/turn`,
       {
@@ -141,12 +139,15 @@ export function createCiServerAdapter(cfg: ResolvedConfig): UpstreamAdapter {
       let reply = ''
       for await (const event of generation.chat({ ...req, messages: augmented }, signal)) {
         if (event.type === 'chunk') reply += event.content
+        // Save BEFORE passing `done` on. The chat route stops reading there, which closes this
+        // generator at the `yield`: code after the loop never runs.
+        //
+        // Only completed turns: not a barge-in, which would teach the companion half-sentences
+        // it never said, and not a failed generation. Not awaited: the user is already reading
+        // the reply, and holding the stream open for a write would make memory a latency tax.
+        if (event.type === 'done' && !signal.aborted) void persistTurn(req.messages, reply)
         yield event
       }
-
-      // Only remember completed turns. Persisting a barge-in would teach the
-      // companion half-sentences it never actually said.
-      if (!signal.aborted) await persistTurn(req.messages, reply)
     },
 
     async health() {
