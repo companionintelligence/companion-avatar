@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { defaultSTTConfig, type STTConfig } from './sttConfig'
 
 
@@ -107,6 +107,14 @@ export const useSTTService = ({
   /** Set by discard(): results are ignored until a new session has started. */
   const droppedRef = useRef(false)
   const retryRef = useRef({ count: 0, timerId: 0 as number | undefined })
+
+  // The recognizer is made once and its handlers live as long as it does, while the caller passes new
+  // callbacks on every render, closing over that render's settings and conversation. The handlers read
+  // them here, so a result always goes to the current ones.
+  const latestRef = useRef({ onPerform, onInterimTranscript })
+  useLayoutEffect(() => {
+    latestRef.current = { onPerform, onInterimTranscript }
+  })
 
   const initRecognition = useCallback(() => {
     // With remote speech-to-text the app transcribes through its own server, so the browser's recognizer, which
@@ -262,13 +270,13 @@ export const useSTTService = ({
           bargein: true
         }
 
-        onPerform?.(performResult)
+        latestRef.current.onPerform?.(performResult)
 
         if (!final) {
-          onInterimTranscript?.(text)
+          latestRef.current.onInterimTranscript?.(text)
           bcounterRef.current++
         } else {
-          onInterimTranscript?.('')
+          latestRef.current.onInterimTranscript?.('')
           rcounterRef.current++
           bcounterRef.current = 1
           kick()
@@ -281,7 +289,7 @@ export const useSTTService = ({
     recognition.kick = kick
 
     recognitionRef.current = recognition
-  }, [desired, allowed, onPerform, onInterimTranscript, config.continuous, config.language, config.remote])
+  }, [desired, allowed, config.continuous, config.language, config.remote])
 
   const updateListening = useCallback(() => {
     if (!recognitionRef.current) return
