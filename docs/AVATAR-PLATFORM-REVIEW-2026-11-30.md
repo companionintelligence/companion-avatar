@@ -39,8 +39,8 @@ Builds below are compile/package evidence only. They do not mean that an app was
 | iOS | Unsigned Xcode archive built. | Apple team/profile, production API origin, version above the live listing, privacy answers, signed export, device QA, and App Store review. |
 | Android | Release AAB/APK built unsigned and passed 16 KB native-page alignment. | Upload key/Play App Signing, production API origin, listing/data-safety/privacy, signed AAB, and device QA. |
 | Desktop | macOS arm64 app and DMG built with an ad-hoc signature. | Developer ID signing/notarization; Windows/Linux installer and runtime checks are separate. |
-| Quest 3 | Unity Meta OpenXR release APK built unsigned. | Quest device QA, final app identity/signing, store listing/assets/privacy, VRC review, and distribution upload. |
-| XREAL Aura | Unity Android XR release APK build is pending. | Aura device QA, Android XR Play track, final app identity/signing, listing/privacy, and distribution upload. |
+| Quest 3 | Unity Meta OpenXR release APK built unsigned; a same-source rebuild is in progress after the speaking-pose fix. | Quest device QA, final app identity/signing, store listing/assets/privacy, VRC review, and distribution upload. |
+| XREAL Aura | Unity Android XR release APK built unsigned (40.8 MiB; SHA-256 `1e1cf64df2258dc522dc0c3dc87a0337c8aeb5f54cd38fcf699b17b7c6e41663`). Manifest declares the Android XR OpenXR feature and full-space unmanaged activity. | Aura device QA, Android XR Play track, final app identity/signing, listing/privacy, and distribution upload. |
 
 The Unity build manifest records the Quest APK, SHA-256, OpenXR features, and an explicit “Not run on a device” item. Unity application IDs remain provisional. `docs/PUBLISHING.md` and the per-store preparation documents list the native signing, privacy, identity, legal, and listing inputs. The repository's PolyForm Noncommercial license needs an owner/counsel distribution decision before store publication.
 
@@ -50,5 +50,5 @@ The Unity build manifest records the Quest APK, SHA-256, OpenXR features, and an
 - `conversation-machine` specification command passed; `component-stories` reported 51 passing stories and successful type checks/witness behavior.
 - Playwright UI review completed at phone and desktop viewport sizes; final browser reload had zero console errors/warnings. WebGL was unavailable in the runner.
 - iOS unsigned archive, Android release package/alignment check, and macOS desktop bundle build succeeded.
-- Quest 3 Unity APK built successfully. Aura and final same-source Quest builds are still pending.
+- Quest 3 and XREAL Aura Unity release APKs built successfully; the Quest APK is being rebuilt to include the final speaking-pose correction. Both records explicitly say “Not run on a device.”
 
