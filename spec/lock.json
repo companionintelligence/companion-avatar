@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "specs": {
+    "spec/conversation/rules.md": {
+      "@document": "70f94ecc9d94c770edfc82ffa809f0a241529194de2c52b1a26eaf743b3be820",
+      "## Story: Conversation turn lifecycle": "badb044ade6a1d834ec2792bac7f567b6ec244843421359f72aee182eafd5519",
+      "Story: Conversation turn lifecycle / Ignored events never go negative or drop": {
+        "prose": "28c7e80f2aae2eb97b00216b7660a5978a486493c9bfa4304ed01d65194d511a",
+        "quint": "e88901baee2312ffc64a2ff963b7fe9945f836b5acf1a5022273d270e858e1b5"
+      }
+    },
+    "spec/index.md": {
+      "@document": "12885976b45aa4b26b645a4d883d8a503c900759bebd939cb09ec76b0fe88b82"
+    }
+  },
+  "contracts": {},
+  "unproved": {}
+}
