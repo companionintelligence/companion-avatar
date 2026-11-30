@@ -4,7 +4,8 @@
     "dir": "spec",
     "exclude": ["dafny", "vibelang"],
     "owners": {
-      "conversation": "packages/engine"
+      "conversation": "packages/engine",
+      "engine": "packages/core"
     }
   }
 }

@@ -96,15 +96,24 @@ notes = "Modelled in spec/conversation/conversation.qnt and literate spec/conver
 id = "engine-pure-functions"
 title = "Pure engine functions: history budget, breath split and inline cue parsing"
 kind = "algorithm"
-tool = "lemmascript"
-status = "planned"
+tool = "other"
+status = "checked"
+artefacts = [
+  "spec/engine/index.md",
+  "packages/core/src/services/conversation/historyBudget.ts",
+  "packages/core/src/services/llm/models/breathSplit.ts",
+  "packages/core/src/services/cues/inlineCues.ts",
+  "packages/core/src/services/enginePureFnsSpec.node.test.ts",
+]
 covers = [
   "packages/core/src/services/conversation/historyBudget.ts",
   "packages/core/src/services/llm/models/breathSplit.ts",
   "packages/core/src/services/cues/inlineCues.ts",
 ]
+requires = ["node"]
+check = ["node", "--experimental-strip-types", "--test", "packages/core/src/services/enginePureFnsSpec.node.test.ts"]
 target = "AV-2"
-notes = "The other half of AV-2, the face-rig write contract, is face-rig-write-contract."
+notes = "Literate Quint model in spec/engine/index.md and executable Node verification in enginePureFnsSpec.node.test.ts. The other half of AV-2, the face-rig write contract, is face-rig-write-contract."
 
 [[spec]]
 id = "face-rig-write-contract"
