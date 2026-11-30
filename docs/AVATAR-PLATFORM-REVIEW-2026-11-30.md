@@ -35,12 +35,12 @@ Builds below are compile/package evidence only. They do not mean that an app was
 
 | Target | Candidate result | Remaining release check |
 | --- | --- | --- |
-| Web | Vite production build passed. | Production proxy origin/configuration and deployment preview/production credentials. |
+| Web | Vite production build passed. The branch preview at [avatars-zbe.pages.dev](https://588b9d17.avatars-zbe.pages.dev) responds HTTP 200. Its `/config.json` is absent (the SPA fallback returns HTML), so the UI cannot reach a conversation backend. | An HTTPS staging or approved production `APP_PROXY_URL`; production deploy remains separate. |
 | iOS | Unsigned Xcode archive built. | Apple team/profile, production API origin, version above the live listing, privacy answers, signed export, device QA, and App Store review. |
 | Android | Release AAB/APK built unsigned and passed 16 KB native-page alignment. | Upload key/Play App Signing, production API origin, listing/data-safety/privacy, signed AAB, and device QA. |
 | Desktop | macOS arm64 app and DMG built with an ad-hoc signature. | Developer ID signing/notarization; Windows/Linux installer and runtime checks are separate. |
 | Quest 3 | Unity Meta OpenXR release APK built unsigned; a same-source rebuild is in progress after the speaking-pose fix. | Quest device QA, final app identity/signing, store listing/assets/privacy, VRC review, and distribution upload. |
-| XREAL Aura | Unity Android XR release APK built unsigned (40.8 MiB; SHA-256 `1e1cf64df2258dc522dc0c3dc87a0337c8aeb5f54cd38fcf699b17b7c6e41663`). Manifest declares the Android XR OpenXR feature and full-space unmanaged activity. | Aura device QA, Android XR Play track, final app identity/signing, listing/privacy, and distribution upload. |
+| XREAL Aura | Unity Android XR release APK built unsigned (40.8 MiB; SHA-256 `79ed217402f1638e5f964f94954b1739c4fda24492086fedaef7a3299f1c4c35`). Manifest declares the Android XR OpenXR feature and full-space unmanaged activity. | Aura device QA, Android XR Play track, final app identity/signing, listing/privacy, and distribution upload. |
 
 The Unity build manifest records the Quest APK, SHA-256, OpenXR features, and an explicit “Not run on a device” item. Unity application IDs remain provisional. `docs/PUBLISHING.md` and the per-store preparation documents list the native signing, privacy, identity, legal, and listing inputs. The repository's PolyForm Noncommercial license needs an owner/counsel distribution decision before store publication.
 
