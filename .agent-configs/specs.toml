@@ -70,15 +70,27 @@ The first run needs Playwright's Chromium: pnpm --filter @ci-avatar/web exec pla
 id = "conversation-machine"
 title = "ConversationMachine: the transition table is total, illegal events are counted, and no turn is left thinking or interrupted"
 kind = "state-machine"
-tool = "quint"
-status = "planned"
+tool = "other"
+status = "conformance"
+gate = "advisory"
+artefacts = [
+  "spec/conversation/conversation.md",
+  "spec/conversation/conversation.qnt",
+  "spec/conversation/rules.md",
+  "packages/engine/src/conversation/ConversationMachine.ts",
+  "packages/engine/src/conversation/conversation.conformance.node.test.ts",
+  "packages/engine/src/conversation/conversationSpec.node.test.ts",
+]
 covers = [
   "packages/engine/src/conversation/ConversationMachine.ts",
   "packages/core/src/services/conversation/useConversationService.ts",
   "packages/core/src/services/llm/llmInterrupt.ts",
 ]
+docs = ["TESTING.md"]
+requires = ["node"]
+check = ["node", "--experimental-strip-types", "--test", "packages/engine/src/conversation/conversationSpec.node.test.ts"]
 target = "AV-1"
-notes = "Model the TRANSITIONS table and replay its ITF traces against ConversationMachine in a node test."
+notes = "Modelled in spec/conversation/conversation.qnt and literate spec/conversation/rules.md; replayed via conversation.conformance.node.test.ts and verified by conversationSpec.node.test.ts."
 
 [[spec]]
 id = "engine-pure-functions"
