@@ -18,10 +18,11 @@ import { OrbAvatar } from './orb/OrbAvatar'
 import { isOrbAvatarSource } from './orb/orbCatalog'
 import { updateVrmFrameMotion } from './vrmFrameMotion'
 import { bindTracksToRawBones, captureBoneRests } from './vrmaRetarget'
+import { bindAnimationClipToModel } from './animationTrackBinding'
 import { ConversationStatusState } from '../../../services/conversation/conversationStatus'
 import {
   VRMA_CLIPS,
-  GLB_ALL_CLIPS,
+  GLB_CLIPS,
   getAvatarCatalog,
   getIdleClip,
   getGreetClip,
@@ -79,13 +80,11 @@ const avatarOwners = new WeakMap<THREE.Object3D, symbol>()
 const SPEECH_TAIL_SECONDS = 0.25
 
 /**
- * Keep an array returned by a fixed hook map stable when its members are stable.
+ * Keep a loaded URL array stable when its members are stable.
  *
- * `useLoader` is intentionally called once per catalog item below, so the outer
- * array is recreated by `.map()` on every render. Passing that fresh array to
- * drei's `useAnimations` makes drei tear down every action and recreate the
- * mixer whenever an unrelated avatar state field changes. That reset is visible
- * as a snap back to idle during speech/emote updates.
+ * `useLoader` returns a new outer array when a URL list is resolved. Passing that
+ * fresh array to drei's `useAnimations` makes drei tear down every action and
+ * recreate the mixer whenever an unrelated avatar state field changes.
  */
 const useStableArray = <T,>(items: T[]): T[] => {
   const stableRef = useRef(items)
@@ -124,36 +123,26 @@ interface AvatarModelProps {
 // Exported alongside AvatarModel because it is the loader for exactly that component;
 // the app harness also imports it directly.
 // eslint-disable-next-line react-refresh/only-export-components
-export const useExternalAnimations = (avatarRef: React.RefObject<THREE.Object3D | null>, vrm?: VRMCore) => {
-  // Load BOTH catalogs every render (stable hook order); collect only the set that
-  // matches the active avatar's skeleton below. VRMA → VRM avatars, GLB → GLB avatars.
-  // GLB_ALL_CLIPS includes the feminine (F_*) set so female avatars can use it.
-  const vrmaClips = useMemo(() => Object.values(VRMA_CLIPS), [])
-  const gltfClips = useMemo(() => Object.values(GLB_ALL_CLIPS), [])
-
-  // These two `.map`s call hooks in a callback, which rules-of-hooks flags. It is safe
-  // here — and load-bearing: VRMA_CLIPS and GLB_ALL_CLIPS are module-level literals with
-  // a fixed key set (updateAnimationDurations only rewrites `duration` on existing
-  // entries), so both arrays have the same length on every render and hook order is
-  // stable. Loading each catalog unconditionally is what keeps it stable; making the
-  // loads conditional on avatar type is what would actually break the rule.
-
-  // Load VRMA animations
-  const vrmaGLTFs = vrmaClips.map((clip) =>
-    // eslint-disable-next-line react-hooks/rules-of-hooks -- fixed-length catalog, see above
-    useLoader(GLTFLoader, clip.path, (loader) => {
-      loader.register((parser: GLTFParser) => new VRMAnimationLoaderPlugin(parser))
-    })
+export const useExternalAnimations = (
+  avatarRef: React.RefObject<THREE.Object3D | null>,
+  vrm?: VRMCore,
+  catalog: Record<string, AnimationClip> = vrm ? VRMA_CLIPS : GLB_CLIPS,
+  avatarRoot?: THREE.Object3D | null
+) => {
+  // A single loader hook accepts a changing URL list without changing hook order.
+  // Request only the active rig's catalog; the other rig's clips cannot bind here.
+  const catalogClips = useMemo(() => Object.values(catalog), [catalog])
+  const clipPaths = useMemo(() => catalogClips.map((clip) => clip.path), [catalogClips])
+  const isVrmCatalog = Boolean(vrm)
+  const extendLoader = useCallback(
+    (loader: GLTFLoader) => {
+      if (isVrmCatalog) loader.register((parser: GLTFParser) => new VRMAnimationLoaderPlugin(parser))
+    },
+    [isVrmCatalog]
   )
-
-  // Load GLTF/GLB animations
-  // eslint-disable-next-line react-hooks/rules-of-hooks -- fixed-length catalog, see above
-  const gltfGLTFs = gltfClips.map((clip) => useGLTF(clip.path))
-
-  // The hook maps above must stay unconditional, but their container arrays do
-  // not need to change when the loaded resources do not. See useStableArray.
-  const stableVrmaGLTFs = useStableArray(vrmaGLTFs)
-  const stableGltfGLTFs = useStableArray(gltfGLTFs)
+  const loadedGLTFs = useLoader(GLTFLoader, clipPaths, extendLoader)
+  const stableGLTFs = useStableArray(loadedGLTFs)
+  const animationRoot = avatarRoot ?? avatarRef.current
 
   // Collect all animations
   const allAnimations = useMemo(() => {
@@ -164,13 +153,13 @@ export const useExternalAnimations = (avatarRef: React.RefObject<THREE.Object3D 
       const boneRests = captureBoneRests(vrm)
 
       // Process VRMA
-      stableVrmaGLTFs.forEach((gltf, index) => {
+      stableGLTFs.forEach((gltf, index) => {
         const vrmAnimation: VRMAnimation | undefined = (gltf as { userData?: { vrmAnimations?: VRMAnimation[] } })
           .userData?.vrmAnimations?.[0]
 
         if (vrmAnimation && vrm) {
           const clip = createVRMAnimationClip(vrmAnimation, vrm)
-          clip.name = vrmaClips[index].name
+          clip.name = catalogClips[index].name
           // The clip is made for the normalized skeleton and the mixer drives the real bones: bind
           // the tracks to their names and carry each rotation over its bone's rest. Neck and head
           // tracks are dropped; the gaze service owns those.
@@ -184,18 +173,15 @@ export const useExternalAnimations = (avatarRef: React.RefObject<THREE.Object3D 
       })
     } else {
       // Process GLTF/GLB
-      stableGltfGLTFs.forEach((gltf, index) => {
+      stableGLTFs.forEach((gltf, index) => {
         if (gltf.animations && gltf.animations.length > 0) {
           gltf.animations.forEach((animation) => {
-            animation.name = gltfClips[index].name
-            // RPM-library clips (F_*/M_*) are authored against RPM's stock rest pose,
-            // whose head orientation differs slightly from the CI models — drop their
-            // head/neck tracks (as the VRMA path does) and let the gaze service own
-            // the head.
-            if (/^[FM]_/.test(animation.name)) {
-              animation.tracks = animation.tracks.filter((t) => !/head|neck/i.test(t.name))
-            }
-            animations.push(animation)
+            const name = catalogClips[index].name
+            const clip = animationRoot
+              ? bindAnimationClipToModel(animation, animationRoot, name, { dropHeadAndNeck: true })
+              : animation.clone()
+            clip.name = name
+            animations.push(clip)
           })
         }
       })
@@ -205,7 +191,7 @@ export const useExternalAnimations = (avatarRef: React.RefObject<THREE.Object3D 
     updateAnimationDurations(animations)
 
     return animations
-  }, [stableVrmaGLTFs, stableGltfGLTFs, vrm, vrmaClips, gltfClips])
+  }, [stableGLTFs, vrm, catalogClips, animationRoot])
 
   // Hook into R3F's animation system
 
@@ -351,7 +337,7 @@ const AvatarModelComponent = ({
   }, [avatarScene])
 
   // Load external animations from animationClips.ts
-  const { actions, mixer } = useExternalAnimations(avatarRef, vrm)
+  const { actions, mixer } = useExternalAnimations(avatarRef, vrm, avatarCatalog, avatarScene)
 
   // Setup animation service with R3F
   useEffect(() => {
