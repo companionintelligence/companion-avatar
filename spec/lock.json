@@ -9,8 +9,32 @@
         "quint": "e88901baee2312ffc64a2ff963b7fe9945f836b5acf1a5022273d270e858e1b5"
       }
     },
+    "spec/engine/index.md": {
+      "@document": "d9ed34a6a395f955993187aeab9cf58eb82b24e25a45cf7a9012ae051cdf8a77",
+      "## Story: Context window budgeting": "3e1cd53f10d35d1811e162dc3f5c8635fc22a27d1ab1218138b4a3b1a1a890ad",
+      "Story: Context window budgeting / System prompts stay pinned and trimmed history never starts on a tool turn": {
+        "prose": "5d182cd5678ca7fb2394d823c48006b6fc9ee3c43cf92eb3bea0d88dae184ca5",
+        "quint": "e75a4ac59658597d1bca64576de6a56edf8ad906c7c74d77cb9ff38745b0e819"
+      },
+      "## Story: Streaming breath chunking": "a0198bda711ea8c997778562e02f92a18646d942765701841e2644f193194a8b",
+      "Story: Streaming breath chunking / Breaths wait for minimum length before closing at punctuation": {
+        "prose": "4bdb456f3de738e3a6cf4d06ba2e676d27ef2c2320f457d332411b0944973789",
+        "quint": "2c2a986f94fff89a322e70529a7539bec38afd8c328c93d162c9e417367680d6",
+        "deps": {
+          "EngineState (Story: Context window budgeting / System prompts stay pinned and trimmed history never starts on a tool turn)": "e75a4ac59658597d1bca64576de6a56edf8ad906c7c74d77cb9ff38745b0e819"
+        }
+      },
+      "## Story: Inline gesture and emote cue parsing": "8b9d8c5399414f51ddc1bdc36e7912a461b60e622d806bd5fc380c2a6badf412",
+      "Story: Inline gesture and emote cue parsing / Valid tags emit at speakable character offsets and unclosed tags flush as literal text": {
+        "prose": "f6b287c9a87ab9058234c4cb7e7ef2a11c90a8224d9d4da171fa1b8752ac3160",
+        "quint": "75020ac834d7123146d5f29702e93f054101d28964d212461270202b5f101168",
+        "deps": {
+          "EngineState (Story: Context window budgeting / System prompts stay pinned and trimmed history never starts on a tool turn)": "e75a4ac59658597d1bca64576de6a56edf8ad906c7c74d77cb9ff38745b0e819"
+        }
+      }
+    },
     "spec/index.md": {
-      "@document": "12885976b45aa4b26b645a4d883d8a503c900759bebd939cb09ec76b0fe88b82"
+      "@document": "5689f6f5b8b4ab41725b435feb33fa134df289562271c1a2fd7356b708355f1b"
     }
   },
   "contracts": {},
