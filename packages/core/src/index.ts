@@ -179,6 +179,8 @@ export { resolveSTTConfig, resolveTTSConfig } from './config/appConfigService'
 export { transcribeRemote } from './services/stt/remoteStt'
 export { getAudioGraph, resumeAudioGraph, setVoicePosition } from './services/tts/audioGraph'
 export { STTSettingsState, TTSSettingsState } from './config/settingsStore'
+export { PersonalitySettingsState, setPersonalityPreference } from './services/animation/personalityState'
+export { PERSONALITY_OPTIONS } from './services/animation/config/personalityConfig'
 export type { RuntimeAppConfig } from './config/runtimeConfig'
 export {
   resolveLLMConfig,

@@ -418,6 +418,43 @@ describe('the voice each engine is asked for', () => {
     expect(MockWorker.posted.map((request) => request.voice)).toEqual(['en_US-amy-medium'])
   })
 
+  it('uses the exact device voice selected in Settings', async () => {
+    class MockUtterance {
+      voice: SpeechSynthesisVoice | null = null
+      onboundary: ((event: unknown) => void) | null = null
+      onend: ((event: unknown) => void) | null = null
+      onerror: ((event: unknown) => void) | null = null
+      constructor(readonly text: string) {}
+    }
+    const voice = {
+      name: 'Samantha',
+      lang: 'en-US',
+      voiceURI: 'com.apple.voice.samantha',
+      default: false,
+      localService: true
+    } as SpeechSynthesisVoice
+    const utterances: MockUtterance[] = []
+    vi.stubGlobal('SpeechSynthesisUtterance', MockUtterance)
+    vi.stubGlobal('speechSynthesis', {
+      speak: (utterance: MockUtterance) => {
+        utterances.push(utterance)
+        setTimeout(() => utterance.onend?.({} as SpeechSynthesisEvent), 0)
+      },
+      cancel: () => {},
+      getVoices: () => [voice],
+      addEventListener: () => {},
+      removeEventListener: () => {}
+    })
+    const { result } = renderHook(() => useTTSService({ config: { mode: 'browser', voice: voice.voiceURI } }))
+
+    await act(async () => {
+      await result.current.actions.speak('hello there')
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+
+    expect(utterances[0]?.voice).toBe(voice)
+  })
+
   /** Each request to the BFF, in order: its path and its JSON body. */
   const sentToBff = () =>
     vi.mocked(globalThis.fetch).mock.calls.map(([url, init]) => ({

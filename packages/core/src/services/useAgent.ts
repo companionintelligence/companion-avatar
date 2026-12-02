@@ -1,5 +1,6 @@
 import type { VRM } from '@pixiv/three-vrm'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useSimpleStore } from '@hexafield/simple-store/react'
 
 import { useAnimationService } from './animation/useAnimationService'
 import { useConversationService } from './conversation/useConversationService'
@@ -25,6 +26,7 @@ import { moodConfigurations } from './emote/configs/moodConfigurations'
 import { createCueParser, type CueEvent, type CueNames, type CueParseResult, type CueParser } from './cues/inlineCues'
 import { buildWordStarts, scheduleCues, type ScheduledCue, type WordStart } from './cues/cueSchedule'
 import { cleanText } from './tts/textUtils'
+import { PersonalitySettingsState } from './animation/personalityState'
 
 // STT service result interface (defined locally in sttService.ts)
 interface STTPerformResult {
@@ -285,11 +287,15 @@ const cancelCueTurn = (turn: CueTurn) => {
 
 
 export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {}): AgentService => {
+  const [personalitySettings] = useSimpleStore(PersonalitySettingsState)
   // Merge configurations with defaults
   const vadConfig = { ...defaultVadConfig, ...config.vad }
   const ttsConfig = { ...defaultTTSConfig, ...config.tts }
   const sttConfig = { ...defaultSTTConfig, ...config.stt }
-  const llmConfig = useMemo(() => ({ ...defaultLLMConfig, ...config.llm }), [config.llm])
+  const llmConfig = useMemo(
+    () => ({ ...defaultLLMConfig, ...config.llm, personality: personalitySettings.selected }),
+    [config.llm, personalitySettings.selected]
+  )
   const appConfig = {
     autoSubmitEnabled: config.autoSubmitEnabled ?? defaultAppConfig.autoSubmitEnabled,
     bargeInEnabled: config.bargeInEnabled ?? defaultAppConfig.bargeInEnabled
@@ -318,6 +324,9 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
   const visemes = useVisemeService()
   const emotes = useEmoteService()
   const animations = useAnimationService()
+  useEffect(() => {
+    animations.actions.setPersonality(personalitySettings.selected)
+  }, [animations.actions, personalitySettings.selected])
   const onLLMStatus = callbacks.onLLMStatus
   const handleLLMStatus = useCallback(
     (status: LLMStatusUpdate) => {

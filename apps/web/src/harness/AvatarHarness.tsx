@@ -15,14 +15,17 @@
  *   ?ttsVolume=0..1         speech level (default 0, silent) — see ./speechMode
  */
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { Suspense, useEffect, useMemo, useRef } from 'react'
+import { Line } from '@react-three/drei'
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import {
   AvatarModel,
   AvatarState,
   AvatarOptions,
+  DatacenterDiorama,
   ORB_AVATAR_OPTIONS,
   getAvatarCatalog,
+  getIdleClip,
   getRandomClip,
   useAnimationService,
   useEmoteService,
@@ -40,6 +43,7 @@ import {
   StudioEnvironment
 } from '@ci-avatar/core'
 import { needsSilencedOutput, speechModeFromParams } from './speechMode'
+import { findAStarWalkPath, type WalkPoint } from './astarWalk'
 
 type Shot = 'face' | 'upper' | 'body'
 type TTSService = ReturnType<typeof useTTSService>
@@ -54,12 +58,26 @@ declare global {
     __harness?: Record<string, unknown>
     __harnessReady?: boolean
     __avatarLoaded?: boolean
+    __avatarWalkReady?: boolean
   }
 }
 
 const params = new URLSearchParams(location.search)
 const initialAvatar = params.get('avatar')
 const transparent = params.get('bg') === 'transparent'
+const astarWalkDemo = params.get('walk') === 'astar'
+const WALK_START: WalkPoint = { x: -2.6, z: 2.5 }
+const WALK_GOAL: WalkPoint = { x: 2.6, z: 2.5 }
+const ASTAR_GRID = {
+  minX: -3.2,
+  maxX: 3.2,
+  minZ: 1.5,
+  maxZ: 4.0,
+  cellSize: 0.25,
+  // The cart is modelled as a circle whose radius includes a walking clearance margin.
+  obstacles: [{ x: 0, z: 2.5, radius: 0.75 }]
+} as const
+const ASTAR_WALK_PATH = findAStarWalkPath(WALK_START, WALK_GOAL, ASTAR_GRID)
 
 /** The source for a harness avatar name: a model from AvatarOptions, or a drawn orb. */
 const avatarSource = (name: string): string | undefined =>
@@ -77,7 +95,9 @@ const SHOTS: Record<Shot, { d: number; ty: number; cy: number; fov: number }> = 
   // Body: camera pulled back with breathing room and held near-level with the look
   // target (mid-torso) — a high camera looking down foreshortens the neck and makes
   // shoulders read as hunched/raised.
-  body: { d: 4.5, ty: -0.85, cy: 0.02, fov: 30 }
+  body: astarWalkDemo
+    ? { d: 3.5, ty: -0.45, cy: 0.05, fov: 46 }
+    : { d: 4.5, ty: -0.85, cy: 0.02, fov: 30 }
 }
 
 // Optional per-run tuning of the active shot: ?d=4.2&ty=-0.8&cy=0&fov=30
@@ -106,9 +126,58 @@ function activeCatalog() {
   return getAvatarCatalog(isVRMSelected(), /female|woman/i.test(model))
 }
 
+/** Translate a model root so its rig anchor lands at a world-space point. */
+function placeRigAnchor(root: THREE.Object3D, anchor: THREE.Object3D, target: THREE.Vector3) {
+  root.updateWorldMatrix(true, true)
+  const current = anchor.getWorldPosition(new THREE.Vector3())
+  if (root.parent) {
+    root.parent.updateWorldMatrix(true, false)
+    const currentLocal = root.parent.worldToLocal(current.clone())
+    const targetLocal = root.parent.worldToLocal(target.clone())
+    root.position.add(targetLocal.sub(currentLocal))
+  } else {
+    root.position.add(target.sub(current))
+  }
+  root.updateWorldMatrix(true, true)
+}
+
+function findRigRoot(scene: THREE.Scene): THREE.Object3D | null {
+  for (const child of scene.children) {
+    let containsBone = false
+    child.traverse((object) => {
+      if ((object as THREE.Bone).isBone) containsBone = true
+    })
+    if (containsBone) return child
+  }
+  return null
+}
+
+function findHeadBone(root: THREE.Object3D): THREE.Object3D | null {
+  const candidates: THREE.Object3D[] = []
+  root.traverse((object) => {
+    const normalized = object.name.toLowerCase().replace(/[^a-z0-9]/g, '')
+    if (candidates.length === 0 && (object as THREE.Bone).isBone && (normalized === 'head' || normalized.endsWith('head'))) {
+      candidates.push(object)
+    }
+  })
+  return candidates[0] ?? null
+}
+
 function CameraRig({ frameRef }: { frameRef: React.MutableRefObject<FrameState> }) {
   const { camera } = useThree()
   useFrame(() => {
+    if (astarWalkDemo) {
+      // A walk-through needs an environment camera. Following the avatar head made
+      // the model leave frame as soon as the route root moved away from the origin.
+      const perspective = camera as THREE.PerspectiveCamera
+      perspective.position.set(0, 3.1, 9)
+      perspective.lookAt(0, 1.05, 1.3)
+      if (perspective.fov !== 48) {
+        perspective.fov = 48
+        perspective.updateProjectionMatrix()
+      }
+      return
+    }
     const f = frameRef.current
     if (!f.ready) return
     const cfg = SHOTS[f.shot]
@@ -169,6 +238,28 @@ function HarnessScene() {
     []
   )
   const three = useThree()
+  const walkRouteRef = useRef<{
+    root: THREE.Object3D
+    anchor: THREE.Object3D
+    anchorY: number
+    points: WalkPoint[]
+    index: number
+    speed: number
+    startInfo: Record<string, unknown>
+    procedural: boolean
+    gaitBones: Array<{ bone: THREE.Bone; base: THREE.Euler; amplitude: number; direction: number }>
+    elapsed: number
+    restoreFlags: Pick<ReturnType<typeof AvatarState.get>, 'animationsEnabled' | 'dynamicsEnabled' | 'visemesEnabled' | 'emotesEnabled'>
+  } | null>(null)
+  const walkPreparationRef = useRef<{
+    root: THREE.Object3D
+    anchor: THREE.Object3D
+    procedural: boolean
+    walking: ReturnType<typeof activeCatalog>['walking']
+    gaitBones: Array<{ bone: THREE.Bone; base: THREE.Euler; amplitude: number; direction: number }>
+    restoreFlags: Pick<ReturnType<typeof AvatarState.get>, 'animationsEnabled' | 'dynamicsEnabled' | 'visemesEnabled' | 'emotesEnabled'>
+    startInfo: Record<string, unknown>
+  } | null>(null)
 
   useEffect(() => {
     if (!silencedOutput) return
@@ -193,6 +284,79 @@ function HarnessScene() {
     }
 
     const w = window
+    const prepareAStarWalk = () => {
+      if (!astarWalkDemo) return null
+      const avatarRoot = findRigRoot(three.scene)
+      const walking = activeCatalog().walking
+      const procedural = !walking
+      if (!avatarRoot || (procedural && !isVRMSelected())) return null
+      const head = findHeadBone(avatarRoot)
+      if (!head) return null
+
+      const previousPreparation = walkPreparationRef.current
+      const restoreFlags = previousPreparation?.restoreFlags ?? {
+        animationsEnabled: AvatarState.get().animationsEnabled,
+        dynamicsEnabled: AvatarState.get().dynamicsEnabled,
+        visemesEnabled: AvatarState.get().visemesEnabled,
+        emotesEnabled: AvatarState.get().emotesEnabled
+      }
+      avatarRoot.traverse((object) => {
+        const mesh = object as THREE.SkinnedMesh
+        if (!mesh.isSkinnedMesh) return
+        mesh.frustumCulled = false
+        // Restore the asset bind pose before capturing its gait baseline. The
+        // default idle/greeting action may otherwise leave an A-pose half-applied.
+        mesh.skeleton.pose()
+      })
+
+      if (procedural) {
+        Object.values(animations.state.actions ?? {}).forEach((action) => action.stop())
+        animations.actions.setEnabled(false)
+        AvatarState.set((state) => ({
+          ...state,
+          animationsEnabled: false,
+          dynamicsEnabled: false,
+          visemesEnabled: false,
+          emotesEnabled: false
+        }))
+      }
+
+      const points = ASTAR_WALK_PATH
+      const firstDirection = points[1] ?? points[0]
+      avatarRoot.rotation.y = Math.atan2(firstDirection.x - points[0].x, firstDirection.z - points[0].z)
+      placeRigAnchor(avatarRoot, head, new THREE.Vector3(points[0].x, 1.65, points[0].z))
+      const gaitBones: Array<{ bone: THREE.Bone; base: THREE.Euler; amplitude: number; direction: number }> = []
+      if (procedural) {
+        avatarRoot.traverse((object) => {
+          const bone = object as THREE.Bone
+          if (!bone.isBone) return
+          const normalized = bone.name.toLowerCase().replace(/[^a-z0-9]/g, '')
+          if (/(leftupleg|leftupperleg|lupperleg|thighl|jbiplupperleg)$/.test(normalized)) {
+            gaitBones.push({ bone, base: bone.rotation.clone(), amplitude: 0.3, direction: 1 })
+          }
+          if (/(rightupleg|rightupperleg|rupperleg|thighr|jbiprupperleg)$/.test(normalized)) {
+            gaitBones.push({ bone, base: bone.rotation.clone(), amplitude: 0.3, direction: -1 })
+          }
+          if (/(leftarm|leftupperarm|upperarml)$/.test(normalized) || normalized.includes('jbiplupperarm')) {
+            gaitBones.push({ bone, base: bone.rotation.clone(), amplitude: 0.14, direction: -1 })
+          }
+          if (/(rightarm|rightupperarm|upperarmr)$/.test(normalized) || normalized.includes('jbiprupperarm')) {
+            gaitBones.push({ bone, base: bone.rotation.clone(), amplitude: 0.14, direction: 1 })
+          }
+        })
+      }
+      const startInfo = {
+        headAfterPlacement: head.getWorldPosition(new THREE.Vector3()).toArray(),
+        walkingClipFound: Boolean(walking && animations.state.actions?.[walking.name]),
+        walkMode: procedural ? 'procedural rig gait for VRM without a walking clip' : 'retargeted GLB walking clip',
+        gaitBones: gaitBones.map(({ bone }) => bone.name)
+      }
+      const prepared = { root: avatarRoot, anchor: head, procedural, walking, gaitBones, restoreFlags, startInfo }
+      walkPreparationRef.current = prepared
+      window.dispatchEvent(new CustomEvent('companion-astar-status', { detail: 'Ready to run' }))
+      return prepared
+    }
+
     w.__harness = {
       /** The model avatars. The roster specs compare this with AvatarOptions, so the drawn orbs are listed apart. */
       listAvatars: () => Object.keys(AvatarOptions),
@@ -227,6 +391,124 @@ function HarnessScene() {
 
       setShot(shot: Shot) {
         frameRef.current.shot = shot
+      },
+
+      /** Place the avatar at the route start and restore its bind pose for a clean overview capture. */
+      prepareAStarWalk() {
+        if (!prepareAStarWalk()) return false
+        return true
+      },
+
+      /** Start the QA-only A* demo route around the visible maintenance cart. */
+      walkAStarRoute() {
+        if (!astarWalkDemo) return false
+        const prepared = walkPreparationRef.current ?? prepareAStarWalk()
+        if (!prepared) return false
+        const { root: avatarRoot, anchor, walking, procedural, gaitBones, restoreFlags, startInfo } = prepared
+        const points = ASTAR_WALK_PATH
+        const anchorY = 1.65
+        walkRouteRef.current = {
+          root: avatarRoot, anchor, anchorY, points, index: 1,
+          speed: 0.72, startInfo, procedural, gaitBones, elapsed: 0, restoreFlags
+        }
+        if (walking) animations.actions.performAction({ clip: walking, immediate: true, loopCount: Infinity, blendTime: 300 })
+        window.dispatchEvent(new CustomEvent('companion-astar-status', { detail: 'Walking A* route' }))
+        return {
+          algorithm: 'A*', cells: points.length, start: points[0], goal: points.at(-1),
+          ...startInfo
+        }
+      },
+
+      /** Progress snapshot for the deterministic A* capture driver. */
+      walkAStarProgress() {
+        const route = walkRouteRef.current
+        if (!route) return null
+        const anchor = route.anchor.getWorldPosition(new THREE.Vector3())
+        return {
+          index: route.index,
+          total: route.points.length,
+          x: anchor.x,
+          z: anchor.z,
+          y: anchor.y,
+          startInfo: route.startInfo,
+          complete: route.index >= route.points.length
+        }
+      },
+
+      /** Project the rig bounds into the camera frustum for screenshot assertions. */
+      avatarScreenBounds() {
+        let avatarRoot: THREE.Object3D | null = null
+        for (const child of three.scene.children) {
+          let containsBone = false
+          child.traverse((object) => {
+            if ((object as THREE.Bone).isBone) containsBone = true
+          })
+          if (containsBone) { avatarRoot = child; break }
+        }
+        if (!avatarRoot) return null
+        three.scene.updateMatrixWorld(true)
+        const bounds = new THREE.Box3().setFromObject(avatarRoot)
+        if (bounds.isEmpty()) return null
+        const headAnchors: THREE.Object3D[] = []
+        avatarRoot.traverse((object) => {
+          if (headAnchors.length === 0 && (object as THREE.Bone).isBone && object.name.toLowerCase() === 'head') {
+            headAnchors.push(object)
+          }
+        })
+        const headAnchor = (() => {
+          const found = headAnchors[0]
+          return found?.getWorldPosition(new THREE.Vector3()) ?? bounds.getCenter(new THREE.Vector3())
+        })()
+        const projected = [
+          new THREE.Vector3(bounds.min.x, bounds.min.y, bounds.min.z),
+          new THREE.Vector3(bounds.min.x, bounds.min.y, bounds.max.z),
+          new THREE.Vector3(bounds.min.x, bounds.max.y, bounds.min.z),
+          new THREE.Vector3(bounds.min.x, bounds.max.y, bounds.max.z),
+          new THREE.Vector3(bounds.max.x, bounds.min.y, bounds.min.z),
+          new THREE.Vector3(bounds.max.x, bounds.min.y, bounds.max.z),
+          new THREE.Vector3(bounds.max.x, bounds.max.y, bounds.min.z),
+          new THREE.Vector3(bounds.max.x, bounds.max.y, bounds.max.z)
+        ].map((point) => point.project(three.camera))
+        const xs = projected.map((point) => point.x)
+        const ys = projected.map((point) => point.y)
+        const minX = Math.min(...xs)
+        const maxX = Math.max(...xs)
+        const minY = Math.min(...ys)
+        const maxY = Math.max(...ys)
+        const meshSamples: Array<Record<string, unknown>> = []
+        const boneSamples: Array<Record<string, unknown>> = []
+        avatarRoot.traverse((object) => {
+          if ((object as THREE.Bone).isBone && /hips|spine2|head|leftupleg|rightupleg/i.test(object.name)) {
+            boneSamples.push({ name: object.name, world: object.getWorldPosition(new THREE.Vector3()).toArray() })
+          }
+          const mesh = object as THREE.Mesh
+          if (!mesh.isMesh || meshSamples.length >= 12) return
+          const world = mesh.getWorldPosition(new THREE.Vector3())
+          const material = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material
+          meshSamples.push({
+            name: mesh.name,
+            skinned: (mesh as THREE.SkinnedMesh).isSkinnedMesh,
+            visible: mesh.visible,
+            frustumCulled: mesh.frustumCulled,
+            world: world.toArray(),
+            alpha: material?.opacity ?? 1,
+            transparent: material?.transparent ?? false
+          })
+        })
+        return {
+          minX, maxX, minY, maxY,
+          visible: avatarRoot.visible && maxX > -1 && minX < 1 && maxY > -1 && minY < 1,
+          rootVisible: avatarRoot.visible,
+          rootName: avatarRoot.name,
+          rootPosition: avatarRoot.position.toArray(),
+          worldPosition: avatarRoot.getWorldPosition(new THREE.Vector3()).toArray(),
+          headWorldPosition: headAnchor.toArray(),
+          headInCamera: headAnchor.clone().project(three.camera).toArray(),
+          boundsMin: bounds.min.toArray(),
+          boundsMax: bounds.max.toArray(),
+          meshSamples,
+          boneSamples
+        }
       },
 
       /** Play a named clip (catalog key or clip.name) as a one-shot over idle. */
@@ -538,12 +820,67 @@ function HarnessScene() {
     }
     }, [visemes, emotes, animations, tts, three])
 
+  useFrame((_, delta) => {
+    const route = walkRouteRef.current
+    if (!route) return
+    const target = route.points[route.index]
+    if (!target) {
+      walkRouteRef.current = null
+      if (route.procedural) {
+        for (const { bone, base } of route.gaitBones) bone.rotation.copy(base)
+        AvatarState.set((state) => ({ ...state, ...route.restoreFlags }))
+        animations.actions.setEnabled(route.restoreFlags.animationsEnabled)
+      }
+      walkPreparationRef.current = null
+      const idle = getIdleClip(activeCatalog())
+      if (idle && route.restoreFlags.animationsEnabled) {
+        animations.actions.performAction({ clip: idle, immediate: true, loopCount: Infinity, blendTime: 450 })
+      }
+      window.dispatchEvent(new CustomEvent('companion-astar-status', { detail: 'Route complete · avatar returned to idle' }))
+      return
+    }
+
+    const anchorPosition = route.anchor.getWorldPosition(new THREE.Vector3())
+    const dx = target.x - anchorPosition.x
+    const dz = target.z - anchorPosition.z
+    const distance = Math.hypot(dx, dz)
+    // Keep motion close to real time on the low-FPS software XR/browser runtimes
+    // used for QA. A 50 ms cap made a 1 FPS frame advance only 3.6 cm, turning a
+    // seven-second route into a multi-minute capture. The 500 ms cap still bounds
+    // catch-up after a pause without making a stalled frame freeze the walk.
+    const step = route.speed * Math.min(delta, 0.5)
+    if (route.procedural) {
+      route.elapsed += Math.min(delta, 0.1)
+      const gait = Math.sin(route.elapsed * 9)
+      for (const { bone, base, amplitude, direction } of route.gaitBones) {
+        bone.rotation.set(base.x + gait * amplitude * direction, base.y, base.z)
+      }
+    }
+    if (distance <= Math.max(step, 0.025)) {
+      placeRigAnchor(route.root, route.anchor, new THREE.Vector3(target.x, route.anchorY, target.z))
+      route.index++
+    } else if (distance > 1e-5) {
+      route.root.rotation.y = Math.atan2(dx, dz)
+      placeRigAnchor(route.root, route.anchor, new THREE.Vector3(
+        anchorPosition.x + (dx / distance) * step,
+        route.anchorY,
+        anchorPosition.z + (dz / distance) * step
+      ))
+    }
+  })
+
   return (
     <>
-      <ambientLight intensity={0.75} />
-      <directionalLight position={[2.5, 4, 3]} intensity={1.25} />
-      <directionalLight position={[-2, 1, -2]} intensity={0.35} />
-      <StudioEnvironment />
+      <ambientLight intensity={astarWalkDemo ? 0.26 : 0.75} />
+      <directionalLight position={[2.5, 4, 3]} intensity={astarWalkDemo ? 0.32 : 1.25} />
+      <directionalLight position={[-2, 1, -2]} intensity={astarWalkDemo ? 0.18 : 0.35} />
+      {astarWalkDemo ? <DatacenterDiorama /> : <StudioEnvironment />}
+      {astarWalkDemo && (
+        <>
+          <AStarWalkRoute />
+          <MaintenanceCart />
+        </>
+      )}
       <CameraRig frameRef={frameRef} />
       <Suspense fallback={null}>
         <AvatarModel
@@ -565,7 +902,65 @@ function HarnessScene() {
   )
 }
 
+function AStarWalkRoute() {
+  const points = useMemo(() => ASTAR_WALK_PATH.map((point) => new THREE.Vector3(point.x, 0.055, point.z)), [])
+  return (
+    <>
+      <Line points={points} color="#29e4c6" lineWidth={2.5} transparent opacity={0.92} />
+      <mesh position={[WALK_START.x, 0.075, WALK_START.z]}>
+        <sphereGeometry args={[0.085, 16, 12]} />
+        <meshBasicMaterial color="#a5f3fc" />
+      </mesh>
+      <mesh position={[WALK_GOAL.x, 0.075, WALK_GOAL.z]}>
+        <sphereGeometry args={[0.11, 16, 12]} />
+        <meshBasicMaterial color="#f7a86c" />
+      </mesh>
+    </>
+  )
+}
+
+/** Floor-level obstacle used by the A* QA route, styled as a period service cart. */
+function MaintenanceCart() {
+  return (
+    <group name="A-star route obstacle: maintenance cart" position={[0, 0, 2.5]}>
+      <mesh position={[0, 0.22, 0]} castShadow receiveShadow>
+        <boxGeometry args={[1.04, 0.16, 0.66]} />
+        <meshStandardMaterial color="#424d50" metalness={0.68} roughness={0.42} />
+      </mesh>
+      <mesh position={[0.02, 0.66, -0.05]} castShadow receiveShadow>
+        <boxGeometry args={[0.67, 0.78, 0.48]} />
+        <meshStandardMaterial color="#9a693f" metalness={0.22} roughness={0.72} />
+      </mesh>
+      <mesh position={[-0.42, 0.62, 0.2]} castShadow receiveShadow>
+        <boxGeometry args={[0.11, 0.72, 0.08]} />
+        <meshStandardMaterial color="#78888a" metalness={0.74} roughness={0.33} />
+      </mesh>
+      {[-0.38, 0.38].flatMap((x) => [-0.22, 0.22].map((z) => (
+        <mesh key={`${x}:${z}`} position={[x, 0.095, z]} rotation={[0, 0, Math.PI / 2]} castShadow>
+          <cylinderGeometry args={[0.095, 0.095, 0.06, 16]} />
+          <meshStandardMaterial color="#141a1c" roughness={0.85} />
+        </mesh>
+      )))}
+    </group>
+  )
+}
+
 export function AvatarHarness() {
+  const [walkStatus, setWalkStatus] = useState('Ready to run')
+  useEffect(() => {
+    if (!astarWalkDemo) return
+    const onStatus = (event: Event) => setWalkStatus(String((event as CustomEvent).detail ?? 'Ready to run'))
+    window.addEventListener('companion-astar-status', onStatus)
+    return () => window.removeEventListener('companion-astar-status', onStatus)
+  }, [])
+
+  const runWalk = () => {
+    const start = window.__harness?.walkAStarRoute as (() => unknown) | undefined
+    if (!start) return
+    const result = start()
+    if (!result) setWalkStatus('Avatar or walking clip is still loading')
+  }
+
   return (
     <div style={{ position: 'fixed', inset: 0, background: transparent ? 'transparent' : '#0a1416' }}>
       <Canvas
@@ -576,6 +971,22 @@ export function AvatarHarness() {
       >
         <HarnessScene />
       </Canvas>
+      {astarWalkDemo && (
+        <section style={{
+          position: 'absolute', top: 18, left: 18, width: 330, padding: '16px 18px',
+          color: '#e7f4f2', background: 'rgba(6, 18, 21, 0.84)', border: '1px solid rgba(89, 230, 208, .45)',
+          borderRadius: 12, fontFamily: 'system-ui, sans-serif', boxShadow: '0 12px 42px rgba(0,0,0,.3)'
+        }}>
+          <div style={{ fontSize: 11, letterSpacing: '.14em', textTransform: 'uppercase', color: '#65e6d2' }}>Avatar navigation QA</div>
+          <h1 style={{ fontSize: 19, margin: '6px 0 4px' }}>A* walk · 1970s research datacenter</h1>
+          <p style={{ margin: '0 0 10px', fontSize: 12, opacity: .82 }}>8-neighbor grid · 0.25 m cells · 0.75 m obstacle clearance</p>
+          <button type="button" onClick={runWalk} style={{
+            padding: '8px 12px', border: 0, borderRadius: 7, color: '#03201c', background: '#6ee7d2',
+            fontWeight: 700, cursor: 'pointer'
+          }}>Run A* walking route</button>
+          <div role="status" aria-live="polite" style={{ marginTop: 9, fontSize: 12 }}>{walkStatus}</div>
+        </section>
+      )}
     </div>
   )
 }

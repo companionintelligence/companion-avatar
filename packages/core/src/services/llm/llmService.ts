@@ -39,7 +39,8 @@ import { llmDirected } from './models/llmDirected'
 import { llmLocal } from './models/llmLocal'
 import { llmOllama } from './models/llmOllama'
 import { llmProxy } from './models/llmProxy'
-import { defaultLLMConfig, SYSTEM_PROMPT, type LLMConfig, AVAILABLE_LOCAL_MODELS } from './config/llmConfig'
+import { defaultLLMConfig, type LLMConfig, AVAILABLE_LOCAL_MODELS } from './config/llmConfig'
+import { getSystemPrompt } from './config/systemPrompt'
 import type { LLMStatusUpdate, LLMResponse, LLMState, LLMPerformRequest } from './llmTypes'
 
 // Pick a conservative default model for low-memory devices
@@ -67,8 +68,9 @@ type LLMServiceProps = {
 
 export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse }: LLMServiceProps) => {
   const config = useMemo(() => ({ ...defaultLLMConfig, ...configPartial }), [configPartial])
+  const systemPrompt = useMemo(() => getSystemPrompt(config.personality), [config.personality])
   const [state, setState] = useState<LLMState>({
-    messages: [{ role: 'system', content: SYSTEM_PROMPT }],
+    messages: [{ role: 'system', content: systemPrompt }],
     thinking: false,
     ready: false,
     loading: false,
@@ -96,6 +98,14 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
     messagesRef.current = messages
     setState((prev) => ({ ...prev, messages }))
   }, [])
+
+  // A style change updates the system message while preserving the current conversation.
+  useEffect(() => {
+    const current = messagesRef.current
+    if (current[0]?.role === 'system' && current[0].content === systemPrompt) return
+    const history = current.filter((message) => message.role !== 'system')
+    setMessages([{ role: 'system', content: systemPrompt }, ...history])
+  }, [setMessages, systemPrompt])
 
   // The turn in flight. Aborting it ends its request, and nothing it produces afterwards gets out.
   // `record` is set while its exchange is still to be written to the history.
@@ -510,8 +520,8 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
 
   const clearHistory = useCallback(() => {
     conversationIdRef.current = ''
-    setMessages([{ role: 'system', content: SYSTEM_PROMPT }])
-  }, [setMessages])
+    setMessages([{ role: 'system', content: systemPrompt }])
+  }, [setMessages, systemPrompt])
 
   const actions = useMemo(
     () => ({

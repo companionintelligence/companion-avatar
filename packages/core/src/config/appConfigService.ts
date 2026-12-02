@@ -1,6 +1,6 @@
 import { defaultLLMConfig, type LLMConfig } from '../services/llm/config/llmConfig'
 import type { RuntimeAppConfig } from './runtimeConfig'
-import { defaultTTSConfig, type TTSConfig } from '../services/tts/ttsConfig'
+import { defaultTTSConfig, type TTSConfig, type TTSConfigOverrides } from '../services/tts/ttsConfig'
 import { defaultSTTConfig, type STTConfig } from '../services/stt/sttConfig'
 
 /**
@@ -13,6 +13,7 @@ import { defaultSTTConfig, type STTConfig } from '../services/stt/sttConfig'
  */
 
 export const LLM_OVERRIDES_KEY = 'ci_avatar_llm_overrides'
+export const TTS_OVERRIDES_KEY = 'ci_avatar_tts_overrides'
 
 function stripEmpty<T extends object>(obj: T): Partial<T> {
   const out: Partial<T> = {}
@@ -63,18 +64,68 @@ export function clearLocalOverrides(): void {
   }
 }
 
+/** Local speech-engine choices; these stay on this device and override runtime defaults. */
+export function readTTSLocalOverrides(): TTSConfigOverrides {
+  try {
+    return JSON.parse(storage()?.getItem(TTS_OVERRIDES_KEY) ?? '{}') as TTSConfigOverrides
+  } catch {
+    return {}
+  }
+}
+
+export function writeTTSLocalOverrides(patch: TTSConfigOverrides): TTSConfigOverrides {
+  const current = readTTSLocalOverrides()
+  const next: TTSConfigOverrides = {
+    ...current,
+    ...patch,
+    ...(current.pocketTts || patch.pocketTts
+      ? { pocketTts: { ...current.pocketTts, ...patch.pocketTts } }
+      : {})
+  }
+  try {
+    storage()?.setItem(TTS_OVERRIDES_KEY, JSON.stringify(next))
+  } catch {
+    // Speech settings still apply for this visit when browser storage is unavailable.
+  }
+  return next
+}
+
+export function clearTTSLocalOverrides(): void {
+  try {
+    storage()?.removeItem(TTS_OVERRIDES_KEY)
+  } catch {
+    // Nothing could be stored, so there is nothing to remove.
+  }
+}
+
 /**
  * Voice config, resolved with the same precedence as the LLM config:
  * build-time defaults < container runtime config < local user overrides.
  */
 export function resolveTTSConfig(
   runtime: RuntimeAppConfig = {},
-  overrides: Partial<TTSConfig> = {}
+  overrides: TTSConfigOverrides = readTTSLocalOverrides()
 ): TTSConfig {
+  const runtimeTts = stripEmpty(runtime.tts ?? {})
+  const runtimePocket: Partial<NonNullable<TTSConfig['pocketTts']>> = stripEmpty(
+    runtime.tts?.pocketTts ?? {}
+  )
   return {
     ...defaultTTSConfig,
-    ...stripEmpty(runtime.tts ?? {}),
-    ...stripEmpty(overrides)
+    ...runtimeTts,
+    ...overrides,
+    pocketTts: {
+      serverUrl:
+        overrides.pocketTts?.serverUrl ??
+        runtimePocket.serverUrl ??
+        defaultTTSConfig.pocketTts?.serverUrl ??
+        'http://localhost:8000',
+      voice:
+        overrides.pocketTts?.voice ??
+        runtimePocket.voice ??
+        defaultTTSConfig.pocketTts?.voice ??
+        'marius'
+    }
   }
 }
 
