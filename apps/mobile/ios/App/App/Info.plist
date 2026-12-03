@@ -24,6 +24,8 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Avatar Companion uses the microphone when you talk to your companion.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Avatar Companion uses speech recognition to turn what you say into messages to your companion.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>LSRequiresIPhoneOS</key>

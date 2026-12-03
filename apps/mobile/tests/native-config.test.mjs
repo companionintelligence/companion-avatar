@@ -9,6 +9,15 @@ const config = await readFile(path.join(here, '../capacitor.config.ts'), 'utf8')
 const gradle = await readFile(path.join(here, '../android/app/build.gradle'), 'utf8');
 const pkg = JSON.parse(await readFile(path.join(here, '../package.json'), 'utf8'));
 const manifest = await readFile(path.join(here, '../android/app/src/main/AndroidManifest.xml'), 'utf8');
+const infoPlist = await readFile(path.join(here, '../ios/App/App/Info.plist'), 'utf8');
+
+test('iOS says why it uses the microphone and speech recognition', () => {
+  // WKWebView refuses speech input without both, and App Review rejects an empty reason.
+  for (const key of ['NSMicrophoneUsageDescription', 'NSSpeechRecognitionUsageDescription']) {
+    const reason = infoPlist.match(new RegExp(`<key>${key}</key>\\s*<string>([^<]*)</string>`))?.[1];
+    assert.ok(reason && reason.trim().length > 0, `Info.plist has no ${key}`);
+  }
+});
 
 test('Avatar mobile config embeds the app and does not load the hosted site', () => {
   assert.match(config, /appId:\s*'com\.companionintelligence\.avatar'/);
