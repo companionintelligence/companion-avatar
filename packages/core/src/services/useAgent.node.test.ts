@@ -32,6 +32,11 @@ vi.mock('react', () => ({
   useState: (initial: unknown) => [initial, () => {}]
 }))
 
+// The personality store's hook calls React itself, past the stub above
+vi.mock('@hexafield/simple-store/react', () => ({
+  useSimpleStore: () => [{ selected: 'friendly' }, () => {}]
+}))
+
 vi.mock('./llm/llmService', () => ({
   useLLMService: ({ onResponse }: { onResponse: (response: LLMResponse) => void }) => {
     spies.onResponse = onResponse
