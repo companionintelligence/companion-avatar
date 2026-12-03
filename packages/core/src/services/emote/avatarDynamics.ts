@@ -270,17 +270,9 @@ export class AvatarDynamicsEngine {
       return boneRotations[name]
     }
 
-    // Rest-pose relaxation works for Mixamo/RPM rigs and is harmless when a
-    // particular bone is absent because AvatarModel resolves bones by alias.
-    getRotation('LeftArm').z -= 0.2
-    getRotation('RightArm').z += 0.2
-    getRotation('LeftArm').x += 0.1
-    getRotation('RightArm').x += 0.1
-    getRotation('LeftForeArm').x += 0.25
-    getRotation('RightForeArm').x += 0.25
-    getRotation('LeftHand').x += 0.1
-    getRotation('RightHand').x += 0.1
-
+    // Nothing here moves the arms: their rest is the idle clip's pose. These offsets are about each
+    // bone's own axes, which rigs do not agree on, so a "relaxed arm" written here put one avatar's
+    // hands behind its back and held another's out to its sides.
     this.breathPhase += delta * (isIdle ? 1 : 1.5)
     const swayZ = Math.sin(elapsedTime * 0.4) * 0.015
     const twistY = Math.cos(elapsedTime * 0.3) * 0.02
