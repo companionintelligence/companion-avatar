@@ -76,9 +76,11 @@ const scratchOffset = new Vector3()
 // not change, so a new avatar brings its own.
 const restFrames = new WeakMap<Object3D, Quaternion>()
 
-// A node's rest rotation relative to its parent: the pose the avatar was loaded in, which the avatar
-// records on each bone before any animation runs, or else its rotation as it is when first read.
-const restLocal = (node: Object3D, out: Quaternion): Quaternion => {
+/**
+ * A node's rest rotation relative to its parent: the pose the avatar was loaded in, which the avatar
+ * records on each bone before any animation runs, or else its rotation as it is when first read.
+ */
+export const restLocal = (node: Object3D, out: Quaternion): Quaternion => {
   const rest = (node.userData as { initialRotation?: Euler } | undefined)?.initialRotation
   return rest?.isEuler ? out.setFromEuler(rest) : out.copy(node.quaternion)
 }
