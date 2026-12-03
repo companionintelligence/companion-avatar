@@ -14,6 +14,9 @@ Then:
 
 - **iOS:** copy `master.png` to `apps/mobile/ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png`.
   It must stay 1024 x 1024 and opaque.
+- **iOS launch screen:** run `apps/mobile/scripts/ios-launch-mark.sh`. It writes the mark, cropped to
+  its drawn area, into `Assets.xcassets/LaunchMark.imageset`. `LaunchScreen.storyboard` centres it,
+  144 pt square, on `#041620`, which `capacitor.config.ts` also gives the web view.
 - **Android:** run `apps/mobile/scripts/android-icons.sh`. The adaptive background colour lives in
   `android/app/src/main/res/values/ic_launcher_background.xml`.
 - **Desktop:** round the corners of `master.png` (radius 229 px, transparent outside), then resize into
@@ -21,6 +24,3 @@ Then:
   `icon.ico` with ImageMagick's `icon:auto-resize`.
 - **Web:** `apps/web/public/icons/` has the rounded PWA icons, an opaque 180 px apple-touch icon, a
   maskable icon with the mark at 70 %, and `avatar-icon.svg` as the favicon.
-
-The iOS launch screen is still the stock Capacitor placeholder. It has its own asset and is not
-covered here.
