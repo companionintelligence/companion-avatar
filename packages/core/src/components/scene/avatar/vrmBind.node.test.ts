@@ -122,7 +122,14 @@ const inspectBind = (file: string) => {
     const inverse = elements(skin.inverseBindMatrices)
     const matrices = skin.joints.map((joint, j) => worldOf(joint).clone().multiply(new Matrix4().fromArray(inverse[j])))
 
-    for (const { attributes } of gltf.meshes[node.mesh].primitives) {
+    // Submeshes often share one vertex buffer (96 of them on one of these avatars): read each buffer once
+    const buffers = new Map(
+      gltf.meshes[node.mesh].primitives.map(({ attributes }) => [
+        `${attributes.POSITION},${attributes.JOINTS_0},${attributes.WEIGHTS_0}`,
+        attributes
+      ])
+    )
+    for (const attributes of buffers.values()) {
       const positions = elements(attributes.POSITION)
       const joints = elements(attributes.JOINTS_0)
       const weights = elements(attributes.WEIGHTS_0)
