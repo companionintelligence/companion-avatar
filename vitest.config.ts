@@ -1,5 +1,5 @@
 import react from '@vitejs/plugin-react-swc'
-import { defineConfig } from 'vitest/config'
+import { configDefaults, defineConfig } from 'vitest/config'
 
 /**
  * Root Vitest config using the `projects` API (Vitest 4).
@@ -20,6 +20,12 @@ import { defineConfig } from 'vitest/config'
  *
  * `resolve.dedupe` mirrors apps/web/vite.config.ts so a single React/three
  * instance is used under test.
+ *
+ * Two `*.node.test.ts` files are written for Node's own test runner (`node:test`),
+ * not Vitest: conversationSpec in engine and enginePureFnsSpec in core. Their
+ * entries in .agent-configs/specs.toml run them with `node --test`. Vitest finds
+ * no suite in them and fails the file, so engine-node and core-node exclude them,
+ * on top of Vitest's default excludes.
  */
 export default defineConfig({
   resolve: {
@@ -42,7 +48,12 @@ export default defineConfig({
           name: 'engine-node',
           environment: 'node',
           globals: true,
-          include: ['packages/engine/src/**/*.node.test.ts']
+          include: ['packages/engine/src/**/*.node.test.ts'],
+          // node:test, run by `node --test` (see above).
+          exclude: [
+            ...configDefaults.exclude,
+            'packages/engine/src/conversation/conversationSpec.node.test.ts'
+          ]
         }
       },
       {
@@ -51,7 +62,12 @@ export default defineConfig({
           name: 'core-node',
           environment: 'node',
           globals: true,
-          include: ['packages/core/src/**/*.node.test.ts']
+          include: ['packages/core/src/**/*.node.test.ts'],
+          // node:test, run by `node --test` (see above).
+          exclude: [
+            ...configDefaults.exclude,
+            'packages/core/src/services/enginePureFnsSpec.node.test.ts'
+          ]
         }
       },
       {
