@@ -1,6 +1,6 @@
 """GLB export step — write a web/XR-ready ``.glb`` satisfying the rig contract.
 
-Uses Blender's bundled glTF2 exporter (the patched exporter in DRIVE-ASSETS.md
+Uses Blender's bundled glTF2 exporter (a patched exporter
 is only needed for edge cases; the stock one exports morph targets + skin fine
 on 4.5). Morph target names MUST survive export — the exporter writes them to
 ``mesh.extras.targetNames``, which is what the app's GLTFLoader reads.
@@ -62,7 +62,7 @@ def bake_textures(human, folder, samples=4):
     textures" and unlinks all skin textures if ``human.process.baking.is_baked()``
     is False. Since Strategy D re-skins onto the RPM armature (so we export via the
     raw glTF exporter, not ``human.export``), we must bake here first. HumGen's
-    baker lives at ``human.process.baking``; SimpleBake (owned, see DRIVE-ASSETS.md)
+    baker lives at ``human.process.baking``; SimpleBake (owned)
     is the fallback for finer control.
 
     The v4.0.29 API is ``baking.bake_all(folder_path, samples=4, context=None)`` —

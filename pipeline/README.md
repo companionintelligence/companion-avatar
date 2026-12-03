@@ -4,12 +4,11 @@ Headless **HumGen3D → RPM-skeleton re-skin (Strategy D) → GLB/VRM** pipeline
 emits avatars satisfying the app's [rig contract](../docs/AVATAR-PIPELINE.md#2-the-rig-contract-what-every-avatar-must-expose).
 
 > Design docs: [`ASSET-PIPELINE.md`](../docs/ASSET-PIPELINE.md) ·
-> [`AVATAR-PIPELINE.md`](../docs/AVATAR-PIPELINE.md) ·
-> [`DRIVE-ASSETS.md`](../docs/DRIVE-ASSETS.md)
+> [`AVATAR-PIPELINE.md`](../docs/AVATAR-PIPELINE.md)
 
 ## Toolchain (local — `~/Desktop/BlenderTools/`)
 
-The installers + content packs are on disk (newer than the Drive copies), so no
+The installers + content packs are on disk (newer than the fallback copies), so no
 download is needed to install:
 
 | Tool | Version (desktop) | File |
@@ -129,9 +128,8 @@ Installed on this machine on 2026-07-04 (addon in
 | DPL collab | `DPL_HGV4_Collab_V6_01.hgpack` | `DPL_HGV4_Collection.json` |
 | 8K_Textures (2.12 GB, optional) | `8K_Textures_OPTIONAL_V4_0.hgpack` | `8K_Textures.json` |
 
-> Google Drive fallback copies (`liam@lifescope.io`, *Tools - PlugIns → Blender
-> Extensions*) are older (v4.0.27); prefer the on-disk v4.0.29 assets above. See
-> [`DRIVE-ASSETS.md`](../docs/DRIVE-ASSETS.md) for the Drive fileIds.
+> The fallback copies kept outside the repository are older (v4.0.27); prefer the
+> on-disk v4.0.29 assets above.
 
 HumGen human generation **fails without the packs + a content path set** — this is
 a hard requirement even headless. **`Base_Hair` is effectively required**: the
@@ -159,10 +157,8 @@ runs the stock `hg3d.cpackinstall` operator, which unzips each pack into the con
 (A startup `HumGenException: ... no humans found in path` is expected noise from the
 addon's on-load handler and does not affect the import.)
 
-> Optional web-atlas + rig toolchain (also owned, in Drive): Auto-Rig Pro
-> `1_2JTW6lOB7cWo9Z14A3KvWqRnxfJToqw`, SimpleBake `1jYwh9Q7EZMAcQdFOP5z237rZ7RKFDVd3`,
-> patched glTF exporter `1YcvNOWEohaB5TPdxi0NMJEnISGwU7KuW`, Better FBX
-> `1hb3h9Gbck9zuEDe3ytr7HDnWrX-_zNm1`. The scaffold uses Blender's **bundled**
+> Optional web-atlas + rig toolchain (also owned): Auto-Rig Pro, SimpleBake, a
+> patched glTF exporter and Better FBX. The scaffold uses Blender's **bundled**
 > glTF2 exporter; swap in the patched one only if you hit an export edge case.
 
 ### 3. VRM Addon for Blender
