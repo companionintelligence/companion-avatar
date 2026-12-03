@@ -88,7 +88,7 @@ covers = [
 ]
 docs = ["TESTING.md"]
 requires = ["node"]
-check = ["node", "--experimental-strip-types", "--test", "packages/engine/src/conversation/conversationSpec.node.test.ts"]
+check = ["pnpm", "exec", "vitest", "run", "packages/engine/src/conversation/conversationSpec.node.test.ts"]
 target = "AV-1"
 notes = "Modelled in spec/conversation/conversation.qnt and literate spec/conversation/rules.md; replayed via conversation.conformance.node.test.ts and verified by conversationSpec.node.test.ts."
 
@@ -111,7 +111,7 @@ covers = [
   "packages/core/src/services/cues/inlineCues.ts",
 ]
 requires = ["node"]
-check = ["node", "--experimental-strip-types", "--test", "packages/core/src/services/enginePureFnsSpec.node.test.ts"]
+check = ["pnpm", "exec", "vitest", "run", "packages/core/src/services/enginePureFnsSpec.node.test.ts"]
 target = "AV-2"
 notes = "Literate Quint model in spec/engine/index.md and executable Node verification in enginePureFnsSpec.node.test.ts. The other half of AV-2, the face-rig write contract, is face-rig-write-contract."
 

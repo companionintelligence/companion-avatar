@@ -3,7 +3,7 @@
 // spec/engine/index.md, "Valid tags emit at speakable character offsets and unclosed tags flush as literal text"
 
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test } from 'vitest';
 import { budgetHistory, estimateTokens, willTrim, type BudgetedMessage } from './conversation/historyBudget.ts';
 import { createBreathSplitter, MIN_BREATH_LENGTH } from './llm/models/breathSplit.ts';
 import { createCueParser, type CueEvent, type CueNames } from './cues/inlineCues.ts';
