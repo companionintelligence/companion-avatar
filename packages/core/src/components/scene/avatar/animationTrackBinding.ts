@@ -13,34 +13,70 @@ const isHeadOrNeck = (name: string): boolean => {
   return normalized.startsWith('head') || normalized.startsWith('neck')
 }
 
+/** The transform from a node's parent space into `root`'s space: everything between the two. */
+const parentTransform = (node: THREE.Object3D, root: THREE.Object3D): THREE.Matrix4 => {
+  const transform = new THREE.Matrix4()
+  const local = new THREE.Matrix4()
+  for (let parent = node.parent; parent && parent !== root; parent = parent.parent) {
+    transform.premultiply(local.compose(parent.position, parent.quaternion, parent.scale))
+  }
+  return transform
+}
+
+/** Rewrites a position or rotation track, in place, from one parent space into another. */
+const reframeTrack = (track: THREE.KeyframeTrack, property: string, frame: THREE.Matrix4): void => {
+  const { values } = track
+  if (property === '.position') {
+    const position = new THREE.Vector3()
+    for (let i = 0; i < values.length; i += 3) position.fromArray(values, i).applyMatrix4(frame).toArray(values, i)
+  } else if (property === '.quaternion') {
+    const turn = new THREE.Quaternion()
+    frame.decompose(new THREE.Vector3(), turn, new THREE.Vector3())
+    const rotation = new THREE.Quaternion()
+    for (let i = 0; i < values.length; i += 4) rotation.fromArray(values, i).premultiply(turn).toArray(values, i)
+  }
+}
+
 /**
  * Clone and bind a GLB clip to the active avatar's hierarchy. Mixamo exports often prefix
- * targets with `mixamorig:` while RPM/CI models use unprefixed names. Absolute position and
- * scale tracks describe the source rig's bind pose; applying them to another avatar of the
- * same bone names can stretch or displace the skeleton. Preserve target bone rests and retarget
- * rotation tracks only. Missing targets are discarded so a clip cannot leave unresolved
- * PropertyBinding warnings on every frame.
+ * targets with `mixamorig:` while RPM/CI models use unprefixed names. Missing targets are
+ * discarded so one clip cannot leave unresolved PropertyBinding warnings on every frame.
+ *
+ * Only the motion carries over: the rotation of each joint and the path of the hips. Bone
+ * offsets and scales describe the rig the clip was made on, so the avatar keeps its own.
+ * A joint's rotation is relative to the joint above it, and the rigs agree on those axes.
+ * The hips are different: they sit in whatever space the clip's file hangs them in, which
+ * for some clips is a Z-up `Armature` in centimetres, so their tracks are converted from
+ * `sourceRoot` (the clip file's scene) into the avatar's space.
  */
 export const bindAnimationClipToModel = (
   source: THREE.AnimationClip,
   root: THREE.Object3D,
   name: string,
-  options: { dropHeadAndNeck?: boolean; sourceRoot?: THREE.Object3D } = {}
+  options: { sourceRoot: THREE.Object3D; dropHeadAndNeck?: boolean }
 ): THREE.AnimationClip => {
   const bones = new Map<string, THREE.Bone | null>()
-  const sourceRestRotations = new Map<string, THREE.Quaternion | null>()
   root.traverse((node) => {
     if (!(node as THREE.Bone).isBone) return
     const key = normalizeAnimationNodeName(node.name)
     if (!key) return
     bones.set(key, bones.has(key) ? null : (node as THREE.Bone))
   })
-  options.sourceRoot?.traverse((node) => {
-    if (!(node as THREE.Bone).isBone) return
-    const key = normalizeAnimationNodeName(node.name)
-    if (!key) return
-    sourceRestRotations.set(key, sourceRestRotations.has(key) ? null : node.quaternion.clone())
+
+  // A clip file has no skin, so GLTFLoader gives its joints as plain objects rather than bones
+  let sourceHips: THREE.Object3D | undefined
+  options.sourceRoot.traverse((node) => {
+    if (!sourceHips && normalizeAnimationNodeName(node.name) === 'hips') sourceHips = node
   })
+  const targetHips = bones.get('hips')
+  const hipsFrame =
+    sourceHips && targetHips
+      ? parentTransform(targetHips, root).invert().multiply(parentTransform(sourceHips, options.sourceRoot))
+      : undefined
+
+  // Whatever is above the clip's hips only places them, and `hipsFrame` has taken that in
+  const aboveHips = new Set<string>()
+  for (let node = sourceHips?.parent; node && node !== options.sourceRoot; node = node.parent) aboveHips.add(node.name)
 
   const clip = source.clone()
   clip.name = name
@@ -52,7 +88,9 @@ export const bindAnimationClipToModel = (
 
     const targetName = sourceTrack.name.slice(0, separator)
     const propertyPath = sourceTrack.name.slice(separator)
-    if (propertyPath === '.position' || propertyPath === '.scale') continue
+    const isHips = normalizeAnimationNodeName(targetName) === 'hips'
+    if (aboveHips.has(targetName)) continue
+    if (propertyPath === '.scale' || (propertyPath === '.position' && !isHips)) continue
     if (options.dropHeadAndNeck && isHeadOrNeck(targetName)) continue
 
     const matchingBone = bones.get(normalizeAnimationNodeName(targetName))
@@ -61,23 +99,7 @@ export const bindAnimationClipToModel = (
 
     const track = sourceTrack.clone()
     track.name = `${exactNode.name}${propertyPath}`
-    if (propertyPath === '.quaternion' && track instanceof THREE.QuaternionKeyframeTrack) {
-      const sourceRest = sourceRestRotations.get(normalizeAnimationNodeName(targetName))
-      const targetRest = matchingBone?.quaternion
-      if (sourceRest && targetRest) {
-        const values = track.values
-        const sourceInverse = sourceRest.clone().invert()
-        for (let offset = 0; offset + 3 < values.length; offset += 4) {
-          const animated = new THREE.Quaternion(values[offset], values[offset + 1], values[offset + 2], values[offset + 3])
-          const delta = sourceInverse.clone().multiply(animated)
-          const retargeted = targetRest.clone().multiply(delta).normalize()
-          values[offset] = retargeted.x
-          values[offset + 1] = retargeted.y
-          values[offset + 2] = retargeted.z
-          values[offset + 3] = retargeted.w
-        }
-      }
-    }
+    if (isHips && hipsFrame) reframeTrack(track, propertyPath, hipsFrame)
     boundTracks.push(track)
   }
 
