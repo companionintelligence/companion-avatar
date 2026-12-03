@@ -16,7 +16,7 @@ import { AvatarState } from './avatarState'
 import { locateAvatarHead } from './headLocate'
 import { OrbAvatar } from './orb/OrbAvatar'
 import { isOrbAvatarSource } from './orb/orbCatalog'
-import { addBoneOffsets, removeBoneOffsets, type BoneOffsets } from './boneOffsets'
+import { addBoneOffsets, removeBoneOffsets, type AddedOffsets } from './boneOffsets'
 import { updateVrmFrameMotion } from './vrmFrameMotion'
 import { bindTracksToRawBones, captureBoneRests } from './vrmaRetarget'
 import { bindAnimationClipToModel } from './animationTrackBinding'
@@ -225,7 +225,7 @@ const AvatarModelComponent = ({
   if (!avatarOwnerTokenRef.current) avatarOwnerTokenRef.current = Symbol('AvatarModel')
   const ttsServiceRef = useRef(ttsService)
   ttsServiceRef.current = ttsService
-  const previousBoneOffsetsRef = useRef<BoneOffsets>({})
+  const previousBoneOffsetsRef = useRef<AddedOffsets>([])
   const sceneBaseRotationRef = useRef<THREE.Euler | null>(null)
   const sceneBasePositionYRef = useRef<number | null>(null)
   const startupPlayedRef = useRef<boolean>(false)
@@ -529,7 +529,7 @@ const AvatarModelComponent = ({
         console.debug(`[avatar] secondary motion: ${chains.length} spring chain(s)`)
       }
     }
-    previousBoneOffsetsRef.current = {}
+    previousBoneOffsetsRef.current = []
     sceneBaseRotationRef.current = avatarScene.rotation.clone()
     sceneBasePositionYRef.current = avatarScene.position.y
     for (const bone of Object.values(bones)) {
@@ -620,8 +620,8 @@ const AvatarModelComponent = ({
     const object = avatarRef.current
     if (!object || avatarOwners.get(object) !== avatarOwnerTokenRef.current) return
 
-    removeBoneOffsets(bonesRef.current, previousBoneOffsetsRef.current)
-    previousBoneOffsetsRef.current = {}
+    removeBoneOffsets(previousBoneOffsetsRef.current)
+    previousBoneOffsetsRef.current = []
   }, -1)
 
   useFrame((threeState, delta) => {
@@ -786,7 +786,7 @@ const AvatarModelComponent = ({
     compositor.applyTo(faceRigRef.current, delta)
 
     // 8. Apply procedural body/neck offsets after authored animation and emotes.
-    previousBoneOffsetsRef.current = addBoneOffsets(bonesRef.current, dynamics.boneRotations)
+    previousBoneOffsetsRef.current = addBoneOffsets(object, bonesRef.current, dynamics.boneRotations)
 
     if (avatarScene && !bonesRef.current.Head && !bonesRef.current.Spine2) {
       const baseRotation = sceneBaseRotationRef.current

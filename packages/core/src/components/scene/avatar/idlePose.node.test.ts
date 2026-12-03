@@ -9,15 +9,16 @@ import { describe, expect, it } from 'vitest'
 
 import { AvatarOptions } from './AvatarOptions'
 import { bindAnimationClipToModel } from './animationTrackBinding'
-import { addBoneOffsets, removeBoneOffsets, type BoneOffsets } from './boneOffsets'
+import { addBoneOffsets, removeBoneOffsets, type AddedOffsets, type BoneOffsets } from './boneOffsets'
 import { bindTracksToRawBones, captureBoneRests } from './vrmaRetarget'
 import { getAvatarCatalog, getIdleClip } from '../../../services/animation/config/animationClips'
 import { AvatarDynamicsEngine, type ConversationState } from '../../../services/emote/avatarDynamics'
+import { speechNodOffset } from '../../../services/emote/modules/speechNods'
 
-// How every shipped avatar stands at idle, read from the files: its idle clip bound and posed as
-// AvatarModel does it, with the dynamics engine's offsets on top. Those offsets are about each bone's own
-// axes, which rigs do not agree on: on the arms, the same numbers put one avatar's hands behind its back
-// and held another's out to its sides.
+// How every shipped avatar stands at idle and turns on top of it, read from the files: its idle clip bound
+// and posed as AvatarModel does it, with the dynamics engine's offsets on top. Rigs do not agree on their
+// bone axes: turned about those, the same numbers put one avatar's hands behind its back and held
+// another's out to its sides, and tipped a VRM 0.x head down for a pointer above it.
 const ASSETS = fileURLToPath(new URL('../../../../../../assets/', import.meta.url))
 const AVATARS = [...new Set<string>(Object.values(AvatarOptions))]
 const ARM_SLOTS = ['leftArm', 'leftForeArm', 'leftHand', 'rightArm', 'rightForeArm', 'rightHand']
@@ -125,27 +126,55 @@ const loadAtIdle = async (url: string) => {
       : undefined
   }) as unknown as Record<string, THREE.Object3D>
 
+  // As AvatarModel does before any animation runs: the offsets read each bone's rest from it
+  for (const node of [...all, ...Object.values(bones)]) {
+    if ((node as THREE.Bone).isBone) node.userData.initialRotation ??= node.rotation.clone()
+  }
+  scene.updateMatrixWorld(true)
+  const worldOf = (slot: string) => bones[slot].getWorldQuaternion(new THREE.Quaternion())
+  const restOf = new Map(['head', 'leftShoulder', 'rightShoulder'].map((slot) => [slot, worldOf(slot)]))
+  /**
+   * Where a bone now points the direction that was `axis` in the world at rest. Every avatar faces +z once
+   * it has loaded, so at rest +z is the way it faces, +x its left and +y up.
+   */
+  const pointing = (slot: string, axis: 'x' | '-x' | 'z') =>
+    new THREE.Vector3(axis === 'x' ? 1 : axis === '-x' ? -1 : 0, 0, axis === 'z' ? 1 : 0)
+      .applyQuaternion(restOf.get(slot)!.clone().invert())
+      .applyQuaternion(worldOf(slot))
+
   const mixer = new THREE.AnimationMixer(scene)
   const action = mixer.clipAction(clip)
   action.play()
-  let added: BoneOffsets = {}
+  let added: AddedOffsets = []
   /**
    * Poses the clip a fraction of the way through. The last offsets come off first, as in the app: the mixer
    * only rewrites a bone whose value changed.
    */
   const pose = (fraction: number) => {
-    removeBoneOffsets(bones, added)
-    added = {}
+    removeBoneOffsets(added)
+    added = []
     action.time = fraction * clip.duration
     mixer.update(0)
     scene.updateMatrixWorld(true)
   }
   /** Puts the procedural offsets on top of the pose. */
   const offset = (offsets: BoneOffsets) => {
-    added = addBoneOffsets(bones, offsets)
+    added = addBoneOffsets(scene, bones, offsets)
     scene.updateMatrixWorld(true)
   }
-  return { bones, pose, offset }
+  /**
+   * Where the head is turned, in degrees: how far its face looks up, how far it is turned to the avatar's
+   * left, and how far its top is tipped to the avatar's right (its left ear is then the higher one).
+   */
+  const head = () => {
+    const face = pointing('head', 'z')
+    return {
+      up: THREE.MathUtils.radToDeg(Math.asin(face.y)),
+      toLeft: THREE.MathUtils.radToDeg(Math.atan2(face.x, face.z)),
+      tipRight: THREE.MathUtils.radToDeg(Math.asin(pointing('head', 'x').y))
+    }
+  }
+  return { bones, pose, offset, head, pointing }
 }
 
 const STATES: ConversationState[] = ['idle', 'listening', 'thinking', 'speaking']
@@ -214,5 +243,89 @@ describe('every shipped avatar at idle', () => {
         expect(upperArmOut, `${side} arm is held out`).toBeLessThan(25)
       }
     }
+  })
+})
+
+/** The offsets once the head has settled on the pointer in a state, with the clock held still. */
+const settled = (pointerX: number, pointerY: number, conversationState: ConversationState = 'idle') => {
+  const engine = new AvatarDynamicsEngine()
+  const update = () => engine.update({ elapsedTime: 1.7, delta: 0, pointerX, pointerY, conversationState })
+  for (let i = 0; i < 400; i++) update()
+  return update().boneRotations
+}
+
+describe('every shipped avatar turns the same way', () => {
+  const TURN = 0.2
+  const ON = THREE.MathUtils.radToDeg(TURN)
+
+  it.each(AVATARS)('%s: x tips its face down, y turns it to its left, z tips its top to its right', async (url) => {
+    const { bones, pose, offset, head } = await loadAtIdle(url)
+    // Erik and Maya have no upper chest bone, so their Spine2 channel moves nothing
+    const turned = ['Head', 'Neck', 'Spine2'].filter((slot) => bones[slot.toLowerCase()])
+    expect(turned).toContain('Head')
+    expect(turned).toContain('Neck')
+
+    for (const slot of turned) {
+      const read = (turn: Partial<{ x: number; y: number; z: number }>) => {
+        pose(0.3)
+        const before = head()
+        offset({ [slot]: { x: 0, y: 0, z: 0, ...turn } })
+        const after = head()
+        return {
+          up: after.up - before.up,
+          toLeft: after.toLeft - before.toLeft,
+          tipRight: after.tipRight - before.tipRight
+        }
+      }
+      // The clip leans the chain a little, so a turn is near the full angle and not exactly it
+      expect(read({ x: TURN }).up, `${slot} x`).toBeLessThan(-0.8 * ON)
+      expect(read({ y: TURN }).toLeft, `${slot} y`).toBeGreaterThan(0.8 * ON)
+      expect(read({ z: TURN }).tipRight, `${slot} z`).toBeGreaterThan(0.8 * ON)
+    }
+  })
+
+  // At rest, before the clip is posed: Maya's file maps a shoulder blade as the upper arm, so the bone it
+  // calls a shoulder is an arm, which hangs down in the idle clip
+  it.each(AVATARS)('%s: the breathing shoulders rise together', async (url) => {
+    const { offset, pointing } = await loadAtIdle(url)
+    // The heights of the points out to each side of the shoulder joints
+    const ends = () => [pointing('leftShoulder', 'x').y, pointing('rightShoulder', '-x').y]
+    const before = ends()
+    offset({ LeftShoulder: { x: 0, y: 0, z: TURN }, RightShoulder: { x: 0, y: 0, z: -TURN } })
+
+    const [left, right] = ends().map((y, i) => y - before[i])
+    expect(left, 'left').toBeGreaterThan(0.8 * TURN)
+    expect(right, 'right').toBeGreaterThan(0.8 * TURN)
+  })
+
+  it.each(AVATARS)('%s: follows the pointer, looks down to listen and up to think', async (url) => {
+    const { pose, offset, head } = await loadAtIdle(url)
+    const at = (offsets: BoneOffsets) => {
+      pose(0.3)
+      offset(offsets)
+      return head()
+    }
+    const idle = at(settled(0, 0))
+    const listening = at(settled(0, 0, 'listening'))
+    const thinking = at(settled(0, 0, 'thinking'))
+
+    // pointerY and pointerX are +1 at the top and right of the screen; the avatar's left is the right
+    expect(at(settled(0, 1)).up - at(settled(0, -1)).up, 'pointer above and below').toBeGreaterThan(18)
+    expect(at(settled(1, 0)).toLeft - at(settled(-1, 0)).toLeft, 'pointer right and left').toBeGreaterThan(30)
+    expect(listening.up - idle.up, 'listening').toBeLessThan(-2)
+    expect(thinking.up - idle.up, 'thinking').toBeGreaterThan(2)
+    // Listening also tips the head, to the avatar's left
+    expect(listening.tipRight - idle.tipRight, 'listening tilt').toBeLessThan(-0.8)
+  })
+
+  it.each(AVATARS)('%s: a speech nod dips the face', async (url) => {
+    const { pose, offset, head } = await loadAtIdle(url)
+    const nod = speechNodOffset({ tMs: 1175, speakingSinceMs: 0, phraseEndsMs: [1000] })
+    expect(nod.pitchRad).toBeGreaterThan(0.02)
+
+    pose(0.3)
+    const before = head().up
+    offset({ Head: { x: nod.pitchRad, y: 0, z: 0 } })
+    expect(head().up - before).toBeLessThan(-0.8 * THREE.MathUtils.radToDeg(nod.pitchRad))
   })
 })

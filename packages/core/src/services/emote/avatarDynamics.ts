@@ -25,7 +25,7 @@ export interface DynamicsUpdateParams {
 export interface DynamicsOutput {
   /** ARKit-compatible blendshape weights. Missing targets are ignored by the renderer. */
   blendshapes: Record<string, number>
-  /** Additive offsets from each bone's authored rest pose, in radians. */
+  /** Additive turns on top of the clip's pose, in radians, in the avatar's own frame (see boneOffsets.ts). */
   boneRotations: Record<string, { x: number; y: number; z: number }>
   /** Fallback root offsets for rigs without the expected body bones. */
   sceneOffset: {
@@ -270,9 +270,9 @@ export class AvatarDynamicsEngine {
       return boneRotations[name]
     }
 
-    // Nothing here moves the arms: their rest is the idle clip's pose. These offsets are about each
-    // bone's own axes, which rigs do not agree on, so a "relaxed arm" written here put one avatar's
-    // hands behind its back and held another's out to its sides.
+    // Nothing here moves the arms: their rest is the idle clip's pose. A "relaxed arm" written here,
+    // about each bone's own axes, once put one avatar's hands behind its back and held another's out
+    // to its sides.
     this.breathPhase += delta * (isIdle ? 1 : 1.5)
     const swayZ = Math.sin(elapsedTime * 0.4) * 0.015
     const twistY = Math.cos(elapsedTime * 0.3) * 0.02
