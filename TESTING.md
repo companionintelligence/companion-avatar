@@ -35,11 +35,6 @@ Matching one of the `include` globs above is what registers a new test file with
 project — there's no separate manual registration step, but a file in the wrong location
 or with the wrong suffix simply won't be picked up by any project.
 
-Two files that match the `engine-node` and `core-node` globs are excluded from those
-projects: `conversationSpec.node.test.ts` and `enginePureFnsSpec.node.test.ts` are written
-for `node:test`, and their registry checks in `.agent-configs/specs.toml` run them with
-`node --test`.
-
 ### Running it
 
 ```bash
