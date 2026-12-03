@@ -1,8 +1,8 @@
-# ANTIGRAVITY.md — CI-Spatial-Companion-WebXR
+# ANTIGRAVITY.md — companion-avatar
 
 ## Context
 
-**CI-Spatial-Companion-WebXR** — **Client** layer of the Companion Intelligence platform (Lifescope Inc).
+**companion-avatar** — **Client** layer of the Companion Intelligence platform (Lifescope Inc).
 
 Architecture: `CI-Engineering/architecture/architecture.md`
 Roadmap: `CI-Engineering/architecture/roadmap.md`

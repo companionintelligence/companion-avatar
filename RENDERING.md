@@ -2,7 +2,7 @@
 
 ## Overview
 
-The CI-XR-Web project now features a comprehensive, multi-platform rendering system optimized for:
+The companion-avatar project now features a comprehensive, multi-platform rendering system optimized for:
 - **Desktop** - High-quality visuals with WebGPU/WebGL2
 - **Mobile** - Optimized performance with reduced resource usage
 - **WebXR** - VR/AR support with spatial tracking

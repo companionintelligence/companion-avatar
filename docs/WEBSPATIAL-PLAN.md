@@ -7,9 +7,9 @@
 ## Where we are
 
 `apps/vision-pro` is already ahead on WebSpatial tooling — it has the full toolchain
-wired that the reference monorepo (`ci-time-machine`) has *not* yet built:
+wired that the reference monorepo (an earlier Compass codebase, now archived) has *not* yet built:
 
-| | this repo `apps/vision-pro` | `ci-time-machine/apps/vision-pro` |
+| | this repo `apps/vision-pro` | reference `apps/vision-pro` |
 |---|---|---|
 | `@webspatial/react-sdk` + `vite-plugin` + `builder` | ✅ wired (`vite.config.ts`) | ❌ placeholder shell |
 | `dev:avp` / `build:avp` / `publish:avp` | ✅ | ❌ |
@@ -25,7 +25,7 @@ renders the same `Viewport3D`/`AvatarModel`/services from `@ci-avatar/core` as t
 
 ## What this PR changes (the refactor)
 
-The reusable gem from `ci-time-machine` was its **surface abstraction**, not its
+The reusable gem from the reference monorepo was its **surface abstraction**, not its
 (placeholder) vision-pro app. Backported and avatar-tuned into `packages/core/src/platform/`:
 
 - **`surface.ts`** — `Surface` union (`desktop | mobile-ios | mobile-android | quest |

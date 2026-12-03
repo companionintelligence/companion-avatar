@@ -38,13 +38,13 @@ pnpm run build
 **Style canon lint** — `style-canon-lint.yml`
 
 ```bash
-gh workflow run style-canon-lint.yml --repo companionintelligence/CI-Spatial-Companion-WebXR --ref main
+gh workflow run style-canon-lint.yml --repo companionintelligence/companion-avatar --ref main
 ```
 
 **Test** — `test.yml`
 
 ```bash
-gh workflow run test.yml --repo companionintelligence/CI-Spatial-Companion-WebXR --ref main
+gh workflow run test.yml --repo companionintelligence/companion-avatar --ref main
 ```
 
 ### Cut a release
@@ -52,13 +52,13 @@ gh workflow run test.yml --repo companionintelligence/CI-Spatial-Companion-WebXR
 **Publish container** — `docker-publish.yml`
 
 ```bash
-gh workflow run docker-publish.yml --repo companionintelligence/CI-Spatial-Companion-WebXR --ref main
+gh workflow run docker-publish.yml --repo companionintelligence/companion-avatar --ref main
 ```
 
 **Publish proxy container** — `publish-proxy.yml`
 
 ```bash
-gh workflow run publish-proxy.yml --repo companionintelligence/CI-Spatial-Companion-WebXR --ref main
+gh workflow run publish-proxy.yml --repo companionintelligence/companion-avatar --ref main
 ```
 
 ### Still automatic
