@@ -1,7 +1,7 @@
 // spec/conversation/rules.md, "Ignored events never go negative or drop"
 
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test } from 'vitest';
 import { ConversationMachine, toDisplayStatus } from './ConversationMachine.ts';
 
 test('ConversationMachine preserves non-negative monotonic ignored count on illegal events', () => {
