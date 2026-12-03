@@ -39,6 +39,8 @@ export type ActivationState = 'unverified' | 'demo-only' | 'chat-only' | 'memory
 export interface LLMConfig {
     llm_provider?: LLMProvider
     activation_state?: ActivationState
+    /** Selects the conversational style appended to the safety-first system prompt. */
+    personality?: string
     mlc_model?: string
     ollama_url?: string
     ollama_model?: string

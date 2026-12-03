@@ -2,7 +2,16 @@
 
 
 
-export const buildSystemPrompt = (): string => {
+const PERSONALITY_GUIDANCE: Readonly<Record<string, string>> = {
+  friendly: 'Use a warm, approachable tone. Show curiosity and encouragement without being overly familiar.',
+  energetic: 'Use an upbeat, lively tone and concise sentences. Keep enthusiasm grounded and avoid pressuring the user.',
+  calm: 'Use a calm, patient tone. Prefer measured pacing, reassuring language, and clear explanations.',
+  professional: 'Use a polished, respectful tone. Lead with useful facts and keep humor and embellishment restrained.',
+  playful: 'Use light wit and a playful tone when the context invites it. Never let a joke obscure accuracy or respect.',
+  thoughtful: 'Use a reflective, considerate tone. Surface relevant nuance and ask a focused question when context is missing.'
+}
+
+export const buildSystemPrompt = (personality = 'friendly'): string => {
 
   // Common role and behavior sections
   const roleSection = `## Your Role:
@@ -19,11 +28,11 @@ You are an AI companion designed to provide professional, educational, and helpf
 
 Remember: Your responses will be spoken aloud, so write in a way that sounds natural when spoken.`
 
-  return `
-${roleSection}`
+  const guidance = PERSONALITY_GUIDANCE[personality] ?? PERSONALITY_GUIDANCE.friendly
+  return `${roleSection}\n\n## Conversation style:\n${guidance}`
 }
 
 // Export the system prompt builder for use in LLM service
-export const getSystemPrompt = (): string => {
-  return buildSystemPrompt()
+export const getSystemPrompt = (personality = 'friendly'): string => {
+  return buildSystemPrompt(personality)
 }

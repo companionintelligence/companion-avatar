@@ -178,7 +178,10 @@ export const useExternalAnimations = (
           gltf.animations.forEach((animation) => {
             const name = catalogClips[index].name
             const clip = animationRoot
-              ? bindAnimationClipToModel(animation, animationRoot, name, { dropHeadAndNeck: true })
+              ? bindAnimationClipToModel(animation, animationRoot, name, {
+                  dropHeadAndNeck: true,
+                  sourceRoot: gltf.scene
+                })
               : animation.clone()
             clip.name = name
             animations.push(clip)

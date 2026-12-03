@@ -48,6 +48,11 @@ export interface TTSConfig {
     }
   }
 
+/** Local settings may override only one Pocket TTS field at a time. */
+export type TTSConfigOverrides = Omit<Partial<TTSConfig>, 'pocketTts'> & {
+  pocketTts?: Partial<NonNullable<TTSConfig['pocketTts']>>
+}
+
   /**
    * The voice each engine speaks with when `voice` is empty. Engines name their voices their own way, so one
    * default cannot fit them all. The shared default was 'marius', a Pocket TTS voice, which the VITS engine took

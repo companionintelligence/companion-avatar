@@ -15,21 +15,31 @@ const isHeadOrNeck = (name: string): boolean => {
 
 /**
  * Clone and bind a GLB clip to the active avatar's hierarchy. Mixamo exports often prefix
- * targets with `mixamorig:` while RPM/CI models use unprefixed names. Missing targets are
- * discarded so one clip cannot leave unresolved PropertyBinding warnings on every frame.
+ * targets with `mixamorig:` while RPM/CI models use unprefixed names. Absolute position and
+ * scale tracks describe the source rig's bind pose; applying them to another avatar of the
+ * same bone names can stretch or displace the skeleton. Preserve target bone rests and retarget
+ * rotation tracks only. Missing targets are discarded so a clip cannot leave unresolved
+ * PropertyBinding warnings on every frame.
  */
 export const bindAnimationClipToModel = (
   source: THREE.AnimationClip,
   root: THREE.Object3D,
   name: string,
-  options: { dropHeadAndNeck?: boolean } = {}
+  options: { dropHeadAndNeck?: boolean; sourceRoot?: THREE.Object3D } = {}
 ): THREE.AnimationClip => {
   const bones = new Map<string, THREE.Bone | null>()
+  const sourceRestRotations = new Map<string, THREE.Quaternion | null>()
   root.traverse((node) => {
     if (!(node as THREE.Bone).isBone) return
     const key = normalizeAnimationNodeName(node.name)
     if (!key) return
     bones.set(key, bones.has(key) ? null : (node as THREE.Bone))
+  })
+  options.sourceRoot?.traverse((node) => {
+    if (!(node as THREE.Bone).isBone) return
+    const key = normalizeAnimationNodeName(node.name)
+    if (!key) return
+    sourceRestRotations.set(key, sourceRestRotations.has(key) ? null : node.quaternion.clone())
   })
 
   const clip = source.clone()
@@ -42,6 +52,7 @@ export const bindAnimationClipToModel = (
 
     const targetName = sourceTrack.name.slice(0, separator)
     const propertyPath = sourceTrack.name.slice(separator)
+    if (propertyPath === '.position' || propertyPath === '.scale') continue
     if (options.dropHeadAndNeck && isHeadOrNeck(targetName)) continue
 
     const matchingBone = bones.get(normalizeAnimationNodeName(targetName))
@@ -50,6 +61,23 @@ export const bindAnimationClipToModel = (
 
     const track = sourceTrack.clone()
     track.name = `${exactNode.name}${propertyPath}`
+    if (propertyPath === '.quaternion' && track instanceof THREE.QuaternionKeyframeTrack) {
+      const sourceRest = sourceRestRotations.get(normalizeAnimationNodeName(targetName))
+      const targetRest = matchingBone?.quaternion
+      if (sourceRest && targetRest) {
+        const values = track.values
+        const sourceInverse = sourceRest.clone().invert()
+        for (let offset = 0; offset + 3 < values.length; offset += 4) {
+          const animated = new THREE.Quaternion(values[offset], values[offset + 1], values[offset + 2], values[offset + 3])
+          const delta = sourceInverse.clone().multiply(animated)
+          const retargeted = targetRest.clone().multiply(delta).normalize()
+          values[offset] = retargeted.x
+          values[offset + 1] = retargeted.y
+          values[offset + 2] = retargeted.z
+          values[offset + 3] = retargeted.w
+        }
+      }
+    }
     boundTracks.push(track)
   }
 
