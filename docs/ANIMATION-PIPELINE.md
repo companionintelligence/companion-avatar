@@ -113,4 +113,4 @@ Steps:
   (multi-second RPM dances/locomotion) enter the pool.
 
 _Retargeting toolchain (for VRM support + future custom rigs): Auto-Rig Pro is owned — see
-[docs/ASSET-PIPELINE.md](ASSET-PIPELINE.md) and [docs/DRIVE-ASSETS.md](DRIVE-ASSETS.md)._
+[docs/ASSET-PIPELINE.md](ASSET-PIPELINE.md)._

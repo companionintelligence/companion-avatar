@@ -11,10 +11,10 @@
 | **Blender 4.5.6 LTS** (pin this) | ✅ | `/Applications/Blender 4.5.app/Contents/MacOS/Blender` |
 | Blender 5.0.1 | ✅ (don't target — addon-compat risk) | `/Applications/Blender 5.app/…` |
 | **BlenderMCP addon v1.2** | ✅ in both | `~/Library/Application Support/Blender/{4.5,5.0}/scripts/addons/`; MCP server at `HUB/CI-Marketplace/apps/blender-mcp` |
-| **HumGen3D v4.0.27** | ⚠️ **not installed** — zip + ~4 GB `.hgpack` packs in Drive | see [DRIVE-ASSETS.md](DRIVE-ASSETS.md) |
+| **HumGen3D v4.0.27** | ⚠️ **not installed** — zip + ~4 GB `.hgpack` packs | team storage |
 | **VRM Addon for Blender** | ⚠️ not installed | fetch `saturday06/VRM-Addon-for-Blender` |
 | **RPM animation library** (238 GLB clips, RPM/Mixamo skeleton) | ✅ | `/Users/liam/devel/3d/animation-library-master` |
-| **Auto-Rig Pro / Better FBX / SimpleBake** (retarget/bake) | ✅ owned | Drive — [DRIVE-ASSETS.md](DRIVE-ASSETS.md) |
+| **Auto-Rig Pro / Better FBX / SimpleBake** (retarget/bake) | ✅ owned | team storage |
 
 ## 2. The core decision — skeleton strategy
 
@@ -91,7 +91,7 @@ morph names, RPM bones `Hips/Spine/Spine1/Spine2/Neck/Head/LeftEye/RightEye`) be
    adjust the app's `rotateVRM0` hack accordingly.
 6. **Pin Blender 4.5 LTS** — HumGen 4.0.27 + VRM addon are far more likely validated there; glTF/VRM
    operator options drift 4.x→5.x.
-7. **Licensing** — HumGen has a separate "Human Generator Asset License" (PDF in Drive) governing
+7. **Licensing** — HumGen has a separate "Human Generator Asset License" governing
    commercial use of generated humans. RPM library is free but "intended for RPM avatars" —
    Strategy D keeps outputs on the RPM skeleton (the intended use). For the files already in
    `assets/` (humgen-aria-01 and the RPM clips included), the owner stated it has permission to
@@ -103,5 +103,5 @@ morph names, RPM bones `Hips/Spine/Spine1/Spine2/Neck/Head/LeftEye/RightEye`) be
 ## 7. Toolchain (owned plugins)
 
 `HumGen3D` (generate) → `SpeedRetopo`/`UV Packmaster` (clean) → `Auto-Rig Pro` (rig + retarget, if
-Strategy R) → `SimpleBake` (8K skin → web atlas) → `Better FBX`/glTF exporter (export). See
-[DRIVE-ASSETS.md](DRIVE-ASSETS.md) for the exact owned versions + Drive IDs.
+Strategy R) → `SimpleBake` (8K skin → web atlas) → `Better FBX`/glTF exporter (export). The owned
+copies are kept in team storage.

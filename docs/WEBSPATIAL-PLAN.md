@@ -1,10 +1,8 @@
 # WebSpatial Support Plan — CI Embodied Companion
 
-> Strategy anchor: the ByteDance pitch ("Personal Agents in 2025 / Private Embodied
-> Companions"). WebSpatial is the lever to ship the **single WebXR avatar build** to
+> Strategy: WebSpatial is the lever to ship the **single WebXR avatar build** to
 > **all major spatial platforms in 2026** — visionOS, Android XR, Meta Horizon OS, and
-> **Pico/TikTok** — "elevating the experience for more platforms with our limited
-> resources." One codebase, many surfaces; private on-prem agent backend for enterprise.
+> **Pico**. One codebase, many surfaces; private on-prem agent backend for enterprise.
 
 ## Where we are
 
@@ -75,7 +73,7 @@ Add a vision-pro variant of the `AvatarHarness` capture surface (`@webspatial/re
 JSX) so the WebP visual matrix + render matrix run against the spatial build too, not
 just `apps/web`. Wire a `build:avp` smoke into CI (dry-run; device/simulator stays manual).
 
-### Phase 5 — Platform fan-out (2026 roadmap, per the pitch)
+### Phase 5 — Platform fan-out (2026 roadmap)
 - **Android XR / Pico / Horizon OS**: WebSpatial's export targets + the same
   `detectSurfaceSync` seam. Add surfaces + presets as SDKs land.
 - **Publish**: `publish:avp` → App Store Connect (visionOS); parallel store paths for
