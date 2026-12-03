@@ -7,7 +7,7 @@
 
 ## 1. Executive summary
 
-**Spatial Companion** (`CI-Spatial-Companion-WebXR`) is Companion Intelligence's embodied,
+**Spatial Companion** (`companion-avatar`) is Companion Intelligence's embodied,
 voice-first client: a lip-synced 3D VRM avatar you talk to, rendered in AR/VR on Meta Quest and
 Apple Vision Pro, and in any WebGPU/WebGL browser or iPad. It is the **face** of the CI platform —
 the surface where the appliance's private memory and local models become a person you can look at

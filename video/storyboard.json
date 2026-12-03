@@ -3,7 +3,7 @@
   "app": {
     "id": "ci-spatial-companion-webxr",
     "name": "Spatial Companion",
-    "repo": "companionintelligence/CI-Spatial-Companion-WebXR",
+    "repo": "companionintelligence/companion-avatar",
     "marketplaceId": "ci-spatial-companion-webxr",
     "website": "ci.computer"
   },

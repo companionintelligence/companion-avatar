@@ -1,4 +1,4 @@
-# Testing — CI-Spatial-Agent-Web
+# Testing — companion-avatar
 
 This repo has two independent test systems. **Vitest** (unit/component tests) is what
 actually gates PR merges in CI; **Playwright** (documented in the rest of this file) is a
@@ -375,7 +375,7 @@ pnpm test:report
 
 ## Conclusion
 
-A comprehensive E2E testing framework is now in place for the CI-XR-Web application. The tests cover the three critical areas requested:
+A comprehensive E2E testing framework is now in place for the companion-avatar application. The tests cover the three critical areas requested:
 1. ✅ **Question bank testing** - Automated testing of agent responses
 2. ✅ **STT/TTS testing** - Speech input/output verification
 3. ✅ **Animation verification** - Avatar animation monitoring

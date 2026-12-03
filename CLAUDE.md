@@ -1,10 +1,10 @@
-# CLAUDE.md — CI-Spatial-Companion-WebXR
+# CLAUDE.md — companion-avatar
 
 > Public repository: [companionintelligence/Companion-Avatar](https://github.com/companionintelligence/Companion-Avatar), licensed under the PolyForm Noncommercial License 1.0.0.
 
 ## Platform role
 
-**CI-Spatial-Companion-WebXR** sits in the **Client** layer of the Companion Intelligence platform.
+**companion-avatar** sits in the **Client** layer of the Companion Intelligence platform.
 
 Architecture: `CI-Engineering/architecture/architecture.md`
 Roadmap: `CI-Engineering/architecture/roadmap.md`

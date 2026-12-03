@@ -50,7 +50,7 @@ const HARNESS_BROWSER_ARGS = [
 ]
 
 /**
- * Playwright Configuration for CI-XR-Web Testing
+ * Playwright Configuration for companion-avatar testing
  * 
  * This configuration sets up end-to-end testing for the web avatar application,
  * including agent conversation testing, STT/TTS verification, and animation checks.

@@ -1,6 +1,6 @@
 # Avatar Companion desktop: store prep
 
-Written 2026-11-02 by the desktop track in the `native-shells` worktree of `CI-Spatial-Agent-Web`.
+Written 2026-11-02 by the desktop track in the `native-shells` worktree of this repository.
 Nothing here has been signed for distribution, notarized, uploaded or submitted to a store.
 Read the owner decisions at the end. Decision 5, which avatars, animations and props may ship, was
 made on 2026-11-14: all of them (see Payload).

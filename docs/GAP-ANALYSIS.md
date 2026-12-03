@@ -1,6 +1,6 @@
 # Companion Gap Analysis — Voice · Avatar · Animation · LLM · Functionality
 
-_Benchmarks CI-Spatial-Companion-WebXR against five open reference avatar/VTuber projects and
+_Benchmarks companion-avatar against five open reference avatar/VTuber projects and
 turns the deltas into a prioritized, file-level improvement plan. Generated from a multi-agent
 audit of this repo (branch context: post-`feat/gallery-qa`) cross-referenced with the five repos
 below. File:line refs marked ✅ were re-verified against the live source; the rest come from the

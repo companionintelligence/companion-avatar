@@ -1,6 +1,6 @@
-# CI-XR-Web E2E Testing
+# companion-avatar E2E testing
 
-This directory contains end-to-end tests for the CI-XR-Web application using Playwright.
+This directory contains end-to-end tests for the companion-avatar application using Playwright.
 
 ## Test Suites
 

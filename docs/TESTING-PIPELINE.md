@@ -1,4 +1,4 @@
-# Testing Pipeline — Embodied Companion (CI-Spatial-Companion-WebXR)
+# Testing Pipeline — Embodied Companion (companion-avatar)
 
 This pipeline is derived from the product's own description of what an Embodied Agent
 _is_: a 3D avatar with **two puppetry systems — one for the face, one for the body —**

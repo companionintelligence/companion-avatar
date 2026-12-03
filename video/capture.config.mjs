@@ -1,5 +1,5 @@
 /**
- * Capture stage for Spatial Companion (CI-Spatial-Companion-WebXR).
+ * Capture stage for Spatial Companion (companion-avatar).
  *
  * `ci-video capture` drives the REAL app through this config. The app is a single
  * route — everything filmable is an overlay state composed in apps/web/src/App.tsx

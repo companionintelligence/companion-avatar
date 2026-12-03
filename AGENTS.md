@@ -1,8 +1,8 @@
-# AGENTS.md — CI-Spatial-Companion-WebXR
+# AGENTS.md — companion-avatar
 
 ## Platform context
 
-CI-Spatial-Companion-WebXR is the **Client** layer component of the Companion Intelligence platform — a private, local-first digital memory system.
+companion-avatar is the **Client** layer component of the Companion Intelligence platform — a private, local-first digital memory system.
 
 Full architecture: `CI-Engineering/architecture/architecture.md`
 
