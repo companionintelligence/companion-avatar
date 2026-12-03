@@ -40,8 +40,12 @@ describe('useAnimationService runs no module-scope preload (T6)', () => {
     const here = dirname(fileURLToPath(import.meta.url))
     const source = readFileSync(join(here, '../../components/scene/avatar/AvatarModel.tsx'), 'utf8')
     expect(source).toMatch(/import \{[^}]*\bGLTFLoader\b[^}]*\} from 'three\/examples\/jsm\/Addons\.js'/)
-    expect(source).toMatch(/useLoader\(\s*GLTFLoader\s*,\s*clip\.path/)
-    expect(source).toMatch(/new VRMAnimationLoaderPlugin\(parser\)/)
+    // One useLoader call loads every clip path in the catalog, and the loader extension it is
+    // given registers the VRMA plugin for a VRM catalog.
+    expect(source).toMatch(/const clipPaths = [^\n]*\.map\(\(clip\) => clip\.path\)/)
+    expect(source).toMatch(/useLoader\(\s*GLTFLoader\s*,\s*clipPaths\s*,\s*extendLoader\s*\)/)
+    expect(source).toMatch(/const isVrmCatalog = Boolean\(vrm\)/)
+    expect(source).toMatch(/const extendLoader = useCallback\([^{}]*\{\s*if \(isVrmCatalog\) loader\.register\(\(parser[^)]*\) => new VRMAnimationLoaderPlugin\(parser\)\)/)
   })
 })
 
