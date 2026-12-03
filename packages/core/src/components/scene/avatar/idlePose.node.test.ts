@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest'
 
 import { AvatarOptions } from './AvatarOptions'
 import { bindAnimationClipToModel } from './animationTrackBinding'
-import { addBoneOffsets } from './boneOffsets'
+import { addBoneOffsets, removeBoneOffsets, type BoneOffsets } from './boneOffsets'
 import { bindTracksToRawBones, captureBoneRests } from './vrmaRetarget'
 import { getAvatarCatalog, getIdleClip } from '../../../services/animation/config/animationClips'
 import { AvatarDynamicsEngine, type ConversationState } from '../../../services/emote/avatarDynamics'
@@ -128,13 +128,24 @@ const loadAtIdle = async (url: string) => {
   const mixer = new THREE.AnimationMixer(scene)
   const action = mixer.clipAction(clip)
   action.play()
-  /** Poses the clip a fraction of the way through, without any procedural offset. */
+  let added: BoneOffsets = {}
+  /**
+   * Poses the clip a fraction of the way through. The last offsets come off first, as in the app: the mixer
+   * only rewrites a bone whose value changed.
+   */
   const pose = (fraction: number) => {
+    removeBoneOffsets(bones, added)
+    added = {}
     action.time = fraction * clip.duration
     mixer.update(0)
     scene.updateMatrixWorld(true)
   }
-  return { scene, bones, pose }
+  /** Puts the procedural offsets on top of the pose. */
+  const offset = (offsets: BoneOffsets) => {
+    added = addBoneOffsets(bones, offsets)
+    scene.updateMatrixWorld(true)
+  }
+  return { bones, pose, offset }
 }
 
 const STATES: ConversationState[] = ['idle', 'listening', 'thinking', 'speaking']
@@ -172,13 +183,13 @@ const armsOf = (bones: Record<string, THREE.Object3D>) => {
 
 describe('every shipped avatar at idle', () => {
   it.each(AVATARS)('%s: the procedural layer leaves the arms where the clip put them', async (url) => {
-    const { bones, pose } = await loadAtIdle(url)
+    const { bones, pose, offset } = await loadAtIdle(url)
     for (const slot of ARM_SLOTS) expect(bones[slot], slot).toBeDefined()
 
     for (const [i, state] of STATES.entries()) {
       pose(i / STATES.length)
       const posed = ARM_SLOTS.map((slot) => bones[slot].quaternion.clone())
-      addBoneOffsets(bones, offsetsAt(1.7 + i * 2.3, state))
+      offset(offsetsAt(1.7 + i * 2.3, state))
       ARM_SLOTS.forEach((slot, k) => {
         expect(
           THREE.MathUtils.radToDeg(bones[slot].quaternion.angleTo(posed[k])),
@@ -191,12 +202,11 @@ describe('every shipped avatar at idle', () => {
   // Read with the offsets on, as it is drawn. The hips joint sits in the middle of the pelvis, so a hand
   // that hangs beside the thigh reads within a few centimetres of it.
   it.each(AVATARS)('%s: the arms hang by its sides', async (url) => {
-    const { scene, bones, pose } = await loadAtIdle(url)
+    const { bones, pose, offset } = await loadAtIdle(url)
 
     for (const fraction of [0.15, 0.45, 0.75]) {
       pose(fraction)
-      addBoneOffsets(bones, offsetsAt(fraction * 10, 'idle'))
-      scene.updateMatrixWorld(true)
+      offset(offsetsAt(fraction * 10, 'idle'))
       for (const { side, upperArmOut, forearmForward, handAheadOfHips } of armsOf(bones)) {
         expect(handAheadOfHips, `${side} hand is behind the back`).toBeGreaterThan(-0.08)
         expect(forearmForward, `${side} forearm angles back`).toBeGreaterThan(0)

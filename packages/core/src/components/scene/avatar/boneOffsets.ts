@@ -3,9 +3,9 @@ import type { Object3D } from 'three'
 /**
  * The procedural layer's offsets (see avatarDynamics.ts), added on top of the pose the mixer wrote.
  *
- * They are Euler offsets about each real bone's own axes, and rigs do not agree on those: the same
- * number nods one head and tilts another, which a small sway or glance can get away with. A limb cannot:
- * where it ends up is the clip's to say.
+ * They are Euler offsets about each real bone's own axes, and rigs do not agree on those: one number can
+ * turn the same bone of two rigs opposite ways, as the head's pitch does on VRM 0.x. So no limb is moved
+ * here: where it ends up is the clip's to say.
  */
 export type BoneOffsets = Record<string, { x: number; y: number; z: number }>
 
