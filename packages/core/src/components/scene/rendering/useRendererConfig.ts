@@ -24,7 +24,8 @@ export const useRendererConfig = () => {
 
         // Log capabilities for debugging
         console.log('Device Capabilities:', {
-          type: caps.isMobile ? 'Mobile' : caps.isTablet ? 'Tablet' : 'Desktop',
+          // A tablet is also flagged mobile, so ask about the tablet first.
+          type: caps.isTablet ? 'Tablet' : caps.isMobile ? 'Mobile' : 'Desktop',
           webGPU: caps.hasWebGPU,
           webGL2: caps.hasWebGL2,
           dpr: caps.devicePixelRatio,

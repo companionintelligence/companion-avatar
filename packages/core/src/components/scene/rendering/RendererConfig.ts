@@ -54,8 +54,14 @@ export interface RenderQuality {
  * Detect device capabilities
  */
 export const detectCapabilities = async (): Promise<DeviceCapabilities> => {
-  const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)
-  const isTablet = /iPad|Android/i.test(navigator.userAgent) && window.innerWidth > 768
+  // iPadOS sends a Mac user agent (Safari and WKWebView both browse as a desktop by default), so
+  // the user agent alone calls an iPad a Mac. No Mac has a touch screen: more than one touch point
+  // means an iPad. It is a tablet at any width, since the iPad mini is 744 points wide in portrait
+  // and a Split View column is narrower still.
+  const isIPadAsMac = /Macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1
+  const isMobile =
+    isIPadAsMac || /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)
+  const isTablet = isIPadAsMac || (/iPad|Android/i.test(navigator.userAgent) && window.innerWidth > 768)
   const isDesktop = !isMobile && !isTablet
 
   // Check WebGPU support
@@ -230,7 +236,7 @@ export const configureRenderer = (
     renderer.info.autoReset = true
   }
 
-  console.log(`Renderer configured for ${capabilities.isMobile ? 'mobile' : capabilities.isTablet ? 'tablet' : 'desktop'} with ${quality.useShadows ? 'shadows' : 'no shadows'}`)
+  console.log(`Renderer configured for ${capabilities.isTablet ? 'tablet' : capabilities.isMobile ? 'mobile' : 'desktop'} with ${quality.useShadows ? 'shadows' : 'no shadows'}`)
 }
 
 /**
