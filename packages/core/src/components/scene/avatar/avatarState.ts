@@ -4,10 +4,17 @@ import { AvatarOptions } from './AvatarOptions'
 
 export const AVATAR_SELECTION_STORAGE_KEY = 'ci_avatar_selected_model'
 
+/**
+ * Catalog files that were replaced under a new name (/assets/ is cached for a year, so a changed file
+ * needs one). A selection stored under the old path loads the new file.
+ */
+const REPLACED_MODELS = new Map([['/assets/avatars/humgen-aria-01.vrm', AvatarOptions.Aria]])
+
 function readSelectedModel(): string {
   try {
     const value = typeof localStorage === 'undefined' ? null : localStorage.getItem(AVATAR_SELECTION_STORAGE_KEY)
-    return value?.trim() || AvatarOptions.Greg
+    const stored = value?.trim() || AvatarOptions.Greg
+    return REPLACED_MODELS.get(stored) ?? stored
   } catch {
     return AvatarOptions.Greg
   }

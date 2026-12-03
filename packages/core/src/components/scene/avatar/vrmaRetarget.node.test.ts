@@ -208,9 +208,9 @@ describe('vrmaRetarget: against three-vrm, for every VRM that ships', () => {
 })
 
 describe('vrmaRetarget: a clip played by a mixer', () => {
-  // Work Boy's chest and neck rest turned and Aria's arms hang in a frame turned 90 degrees: the two cases
+  // Work Boy's chest and neck rest turned and Aria's arms hang in a frame turned half round: the two cases
   // the old binding got wrong. The library's path is the normalized skeleton under a mixer, then update().
-  it.each(['vrm/workboy.vrm', 'humgen-aria-01.vrm'])('%s: moves the real bones as the library moves them', (file) => {
+  it.each(['vrm/workboy.vrm', 'humgen-aria-02.vrm'])('%s: moves the real bones as the library moves them', (file) => {
     const { scene, humanoid } = loadVrm(`${AVATARS}${file}`)
     const nodes = boneNodes(humanoid)
     const random = generator(31337)

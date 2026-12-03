@@ -121,7 +121,7 @@ export const ASSET_GROUPS = [
     notes: [
       'Embedded VRM 1.0 terms: avatar use by the author only; personal non-profit use; credit required; redistribution not allowed; modification prohibited (https://vrm.dev/licenses/1.0/).'
     ],
-    files: ['avatars/humgen-aria-01.vrm']
+    files: ['avatars/humgen-aria-02.vrm']
   },
   {
     title: 'Mixamo animation clips',

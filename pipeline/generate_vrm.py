@@ -28,7 +28,11 @@ Invocation (headless)::
         --background --python pipeline/generate_vrm.py -- \
         --gender female --name humgen-aria-01 --seed 6 \
         --content-path "~/HumGen_content" \
-        --out assets/avatars/humgen-aria-01.vrm
+        --out "~/humgen-aria-export.vrm"
+
+The file this writes still has its mesh in HumGen's A-pose under a T-pose
+skeleton: optimize it and run scripts/rebind-aria-vrm.mjs on it before it ships
+(pipeline/README.md has the commands).
 
 NB: do NOT set a target height — HumGen's height change deforms the body via
 shape keys after the eyes/teeth are authored, which desyncs the VRM head-part

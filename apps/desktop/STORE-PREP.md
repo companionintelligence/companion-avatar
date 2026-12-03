@@ -71,7 +71,7 @@ Measured 2026-11-02 from `apps/web/dist` (read-only):
 - 82 model files (`.glb`, `.vrm`, `.gltf`, `.bin`) total 244.9 MB (233.5 MiB).
 - The 10 VRM files under `assets/avatars/vrm/` total 119.0 MB. `NOTICE.md` records their embedded
   terms: redistribution prohibited, author only, or no commercial use. Two are VRoid Hub terms.
-- `assets/avatars/humgen-aria-01.vrm` (22.6 MB) is Companion Intelligence's, made with Human
+- `assets/avatars/humgen-aria-02.vrm` (22.6 MB) is Companion Intelligence's, made with Human
   Generator 3D. The other GLB avatars total 51.4 MB. Twelve of them carry the glTF copyright
   "Ready Player Me": Ready Player Me Avatar Creator output, published under CC BY-NC 4.0.
 

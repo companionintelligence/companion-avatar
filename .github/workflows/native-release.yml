@@ -187,7 +187,7 @@ jobs:
             echo "::error::The Sentry SDK is in the bundle."
             exit 1
           fi
-          for file in avatars/25-1-3_CI_model_male_Greg.glb avatars/humgen-aria-01.vrm avatars/vrm/yuki.vrm \
+          for file in avatars/25-1-3_CI_model_male_Greg.glb avatars/humgen-aria-02.vrm avatars/vrm/yuki.vrm \
             animations/Waving.glb animations/vrm/idle_loop.vrma props/xerox-alto.glb \
             environments/studio_small_03_1k.hdr; do
             test -f "$dist/assets/$file" || { echo "::error::assets/$file is not in the bundle."; exit 1; }

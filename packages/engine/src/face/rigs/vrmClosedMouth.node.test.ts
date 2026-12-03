@@ -21,7 +21,7 @@ const YUKI = 'neutral aa ih ou ee oh blink blinkLeft blinkRight angry relaxed ha
 
 /**
  * Aria (HumGen, VRM 1.0): the VRM presets plus 35 ARKit names as custom expressions, read from
- * humgen-aria-01.vrm. `mouthClose` and `mouthPucker` are among them, but `viseme:` keys fold onto the five
+ * humgen-aria-02.vrm. `mouthClose` and `mouthPucker` are among them, but `viseme:` keys fold onto the five
  * presets on every VRM that does not export the Oculus names, Aria included.
  */
 const ARIA = [
