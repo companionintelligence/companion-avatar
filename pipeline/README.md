@@ -293,12 +293,29 @@ humanoid bone, so the head stays coherent.
   --background --python pipeline/generate_vrm.py -- \
   --gender female --name humgen-aria-01 --seed 6 \
   --content-path ~/HumGen_content \
-  --out assets/avatars/humgen-aria-01.vrm
+  --out ~/humgen-aria-export.vrm
 ```
 
 Requires the **VRM addon** installed as module `io_scene_vrm` (v4.3.1 verified) —
 extract `VRM_Addon_for_Blender-*.zip`'s inner folder to
 `~/Library/Application Support/Blender/4.5/scripts/addons/io_scene_vrm/`.
+
+**That file does not ship as it is.** The export poses HumGen's armature into a
+T-pose and runs `pose.armature_apply`, which moves the skeleton and not the mesh:
+the mesh stays in the A-pose, and raised arms stretch badly. Two vertices with no
+weights also come out on a stand-in joint at the origin. Both are repaired on the
+file, after it is optimized (the shoulder correctives come from the unoptimized
+one):
+
+```bash
+node scripts/optimize-vrm.mjs ~/humgen-aria-export.vrm ~/humgen-aria-optimized.vrm
+node scripts/rebind-aria-vrm.mjs ~/humgen-aria-optimized.vrm assets/avatars/humgen-aria-02.vrm \
+  --correctives ~/humgen-aria-export.vrm
+```
+
+The repair script has this body's joints (`--seed 6`) written into it, so another
+human needs its own. `/assets/` is cached for a year: a changed avatar needs a new
+file name.
 
 ### Verified io_scene_vrm 4.3.1 API + the hard-won gotchas
 
@@ -369,7 +386,7 @@ the RAW bones directly):
   they map 1:1, but on HumGen's rolled rest they compose into a limb explosion — the
   legs fold up. Fix, weight-preservingly: (1) pose the deform chains into a true
   VRM-canonical **T-pose** (arms out ±X, legs straight down) and `pose.armature_apply`
-  to bake it as the new rest (Blender re-binds the mesh); (2) **spine + legs** get an
+  to bake it as the new rest (the skeleton only: see above); (2) **spine + legs** get an
   EDIT-mode reroll to a shared world-aligned frame → **identity** export node
   rotations + straight-down child offsets, matching Work Boy; (3) the **arms** get a
   weight-safe **pose-roll about their own axis + bake** (`_roll_correct_arms_via_pose`)
@@ -382,10 +399,8 @@ the RAW bones directly):
   The earlier mis-framing was a *symptom* of the leg-fold collapsing the mesh; with
   the rest pose fixed, framing is correct.
 
-> **Known residual:** raised-arm gesture clips that reach the forearm far overhead
-> (e.g. `victory_sign`, `surprise_greet` at their peak) still shear the HumGen
-> forearm/hand skin — a deep HumGen arm-skinning fragility through this
-> `Normalized_`-stripped path. Standing, idle and gentle gestures render clean.
+> The shear this left in raised-arm clips (`victory_sign`, `surprise_greet`) was the
+> A-pose mesh on the T-pose skeleton, which `scripts/rebind-aria-vrm.mjs` repairs.
 
 ### Verified visually (three-vrm + headless Chromium)
 

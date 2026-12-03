@@ -68,7 +68,7 @@ re-exported with Blender with a Mixamo animation track added.
 | `kenji.vrm` | not stated | VRoid Hub terms (credit necessary; redistribution disallowed; no commercial use) |
 | `yuki.vrm` | not stated | VRoid Hub terms (credit necessary; redistribution allowed; no commercial use) |
 
-`assets/avatars/humgen-aria-01.vrm` is Companion Intelligence's own avatar
+`assets/avatars/humgen-aria-02.vrm` is Companion Intelligence's own avatar
 (authors: Companion Intelligence), made with Human Generator 3D under the Human
 Generator Asset License. Its embedded VRM 1.0 terms: author only, personal
 non-profit use, credit required, no redistribution, no modification.
