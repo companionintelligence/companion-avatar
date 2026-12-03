@@ -37,6 +37,35 @@ try {
   await dialog.waitFor({ timeout: 10_000 })
   await page.screenshot({ path: join(outputDir, 'web-settings-overview.png') })
 
+  // Keep the account capture deterministic and offline. This records the UI
+  // state after a Portal device-code response; it is not a live login approval.
+  await page.route('https://hub.ci.computer/api/auth/device/code', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        device_code: 'capture-only-device-code',
+        user_code: 'ABCD1234',
+        verification_uri: 'https://hub.ci.computer/device',
+        verification_uri_complete: 'https://hub.ci.computer/device?user_code=ABCD1234',
+        expires_in: 300,
+        interval: 5
+      })
+    })
+  })
+  await page.route('https://hub.ci.computer/api/auth/device/token', async (route) => {
+    await route.fulfill({
+      status: 400,
+      contentType: 'application/json',
+      body: JSON.stringify({ error: 'authorization_pending' })
+    })
+  })
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await page.getByText('ABCD-1234', { exact: true }).waitFor({ timeout: 10_000 })
+  await page.screenshot({ path: join(outputDir, 'web-settings-account-code.png') })
+  await page.getByRole('button', { name: 'Cancel', exact: true }).first().click()
+  await page.unrouteAll({ behavior: 'wait' })
+
   await page.getByLabel('Character').selectOption({ label: 'Aria' })
   const personality = page.getByLabel('Conversation and motion style')
   await personality.selectOption('thoughtful')
@@ -71,6 +100,7 @@ try {
     'web-chat-reply.png',
     'web-chat-main.png',
     'web-settings-overview.png',
+    'web-settings-account-code.png',
     'web-settings-avatar-personality.png',
     'web-settings-voice-remote.png',
     'web-settings-saved.png'

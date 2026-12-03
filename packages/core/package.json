@@ -17,6 +17,8 @@
     "lint": "eslint ."
   },
   "dependencies": {
+    "@capacitor/browser": "^8.0.0",
+    "@capacitor/core": "^8.0.0",
     "@ci-avatar/engine": "workspace:*",
     "@diffusionstudio/vits-web": "1.0.3",
     "@hexafield/simple-store": "^1.0.1",

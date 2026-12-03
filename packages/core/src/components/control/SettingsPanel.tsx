@@ -32,6 +32,7 @@ import { ORB_AVATAR_OPTIONS } from '../scene/avatar/orb/orbCatalog'
 import { AvatarState } from '../scene/avatar/avatarState'
 import { setSelectedAvatarModel } from '../scene/avatar/avatarState'
 import { getActiveFacialRig } from '../../services/face/faceCompositorRegistry'
+import { AccountSettings } from './AccountSettings'
 import { PERSONALITY_OPTIONS } from '../../services/animation/config/personalityConfig'
 import { PersonalitySettingsState, setPersonalityPreference } from '../../services/animation/personalityState'
 import { defaultTTSConfig, type TTSConfigOverrides, type TTSMode } from '../../services/tts/ttsConfig'
@@ -424,6 +425,7 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
             paddingRight: '0.15rem'
           }}
         >
+          <AccountSettings isXR={isXR} />
         <div style={{ ...sectionHeaderStyle, paddingTop: 0, borderTop: 'none', marginTop: 0 }}>
           <Server size={13} aria-hidden />
           <span>Connection</span>
