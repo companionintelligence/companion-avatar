@@ -1,12 +1,26 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { LLMSettingsState } from '../../config/settingsStore'
+import { defaultLLMConfig } from '../llm/config/llmConfig'
 import { transcribeRemote } from './remoteStt'
 
-afterEach(() => vi.restoreAllMocks())
+afterEach(() => {
+  vi.restoreAllMocks()
+  LLMSettingsState.set(defaultLLMConfig)
+})
 
 const audio = new Float32Array(8).fill(0.1).buffer
 
 describe('transcribeRemote', () => {
+  it('posts to the proxy typed in Settings', async () => {
+    LLMSettingsState.set({ ...defaultLLMConfig, llm_provider: 'proxy', proxy_url: 'https://typed.example/api/chat' })
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ text: 'hi' }), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await transcribeRemote(audio, 16000)
+    expect((fetchMock.mock.calls[0] as unknown as [string])[0]).toBe('https://typed.example/api/stt?sampleRate=16000')
+  })
+
   it('posts the raw PCM with the sample rate in the query', async () => {
     const fetchMock = vi.fn(async () => new Response(JSON.stringify({ text: 'hi' }), { status: 200 }))
     vi.stubGlobal('fetch', fetchMock)

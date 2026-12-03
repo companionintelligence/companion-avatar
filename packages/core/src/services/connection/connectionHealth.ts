@@ -1,6 +1,7 @@
 import type { ActivationState, LLMConfig, LLMProvider } from '../llm/config/llmConfig'
 import { apiUrl } from '../../config/apiBase'
 import { isDesktopShell } from '../../config/nativeShell'
+import { proxyRouteUrl } from '../../config/proxyRoute'
 
 export type { ActivationState }
 
@@ -33,16 +34,9 @@ export function connectionTargetFor(config: Partial<LLMConfig>): ConnectionTarge
   }
 }
 
-/**
- * The BFF's health route beside the chat URL the user entered: `…/api/chat` becomes
- * `…/api/health`, an absolute URL with any other path gets `/api/health` on its origin, and no
- * URL (or a relative one) means this build's own BFF.
- */
+/** The BFF's health route beside the chat URL the user entered (see proxyRouteUrl). */
 export function bffHealthUrl(chatUrl?: string): string {
-  const url = (chatUrl ?? '').trim().replace(/\/+$/, '')
-  if (/\/api\/chat$/.test(url)) return url.replace(/\/api\/chat$/, '/api/health')
-  if (/^https?:\/\//i.test(url)) return new URL('/api/health', url).toString()
-  return apiUrl('/api/health')
+  return proxyRouteUrl('/api/health', chatUrl)
 }
 
 /** Ollama's model list, under the server URL the user entered. */

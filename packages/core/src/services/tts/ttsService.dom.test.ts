@@ -523,6 +523,39 @@ describe('the voice each engine is asked for', () => {
     expect((sentInit()?.body as FormData).get('voice_url')).toBe('marius')
     expect(MockWorker.posted).toEqual([])
   })
+
+  /**
+   * The proxy typed in Settings, which the build's own address used to override. The store comes from the same
+   * module registry as the service under test, which beforeEach has reset.
+   */
+  async function typeProxyUrl(proxyUrl: string) {
+    const { LLMSettingsState } = await import('../../config/settingsStore')
+    const { defaultLLMConfig } = await import('../llm/config/llmConfig')
+    LLMSettingsState.set({ ...defaultLLMConfig, llm_provider: 'proxy', proxy_url: proxyUrl })
+  }
+
+  it('asks the proxy typed in Settings in remote mode', async () => {
+    await typeProxyUrl('https://typed.example/api/chat')
+    await speakOnce({ mode: 'remote' })
+    expect(sentToBff().map(({ url }) => url)).toEqual(['https://typed.example/api/tts'])
+  })
+
+  it('asks the proxy typed in Settings on both routes of headtts mode', async () => {
+    vi.spyOn(console, 'info').mockImplementation(() => {})
+    answerTimedRoute(false)
+    await typeProxyUrl('https://typed.example/api/chat')
+    await speakOnce({ mode: 'headtts' })
+    expect(sentToBff().map(({ url }) => url)).toEqual([
+      'https://typed.example/api/tts/timed',
+      'https://typed.example/api/tts'
+    ])
+  })
+
+  it('keeps a configured path, on the proxy typed in Settings', async () => {
+    await typeProxyUrl('https://typed.example/api/chat')
+    await speakOnce({ mode: 'remote', url: '/voice/speak' })
+    expect(sentToBff().map(({ url }) => url)).toEqual(['https://typed.example/voice/speak'])
+  })
 })
 
 describe('local TTS: every sentence ends, whatever the worker does', () => {
