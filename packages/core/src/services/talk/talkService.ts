@@ -13,7 +13,7 @@
 import { createSimpleStore } from '@hexafield/simple-store'
 import { Room, RoomEvent, Track, type RemoteTrack } from 'livekit-client'
 
-import { apiUrl } from '../../config/apiBase'
+import { voiceRouteUrl } from '../../config/proxyRoute'
 import { getAudioGraph, resumeAudioGraph } from '../tts/audioGraph'
 
 export type TalkState = 'idle' | 'connecting' | 'live' | 'ended' | 'error'
@@ -225,7 +225,7 @@ async function connectAttempt(attempt: Attempt): Promise<void> {
 async function requestToken(): Promise<{ serverUrl: string; token: string }> {
   let response: Response
   try {
-    response = await fetch(apiUrl('/api/talk/token'), { method: 'POST', cache: 'no-store' })
+    response = await fetch(voiceRouteUrl('/api/talk/token'), { method: 'POST', cache: 'no-store' })
   } catch {
     throw new TalkError('request_failed')
   }

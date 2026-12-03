@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { access, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -9,6 +9,34 @@ const config = await readFile(path.join(here, '../capacitor.config.ts'), 'utf8')
 const gradle = await readFile(path.join(here, '../android/app/build.gradle'), 'utf8');
 const pkg = JSON.parse(await readFile(path.join(here, '../package.json'), 'utf8'));
 const manifest = await readFile(path.join(here, '../android/app/src/main/AndroidManifest.xml'), 'utf8');
+const infoPlist = await readFile(path.join(here, '../ios/App/App/Info.plist'), 'utf8');
+
+test('iOS says why it uses the microphone and speech recognition', () => {
+  // WKWebView refuses speech input without both, and App Review rejects an empty reason.
+  for (const key of ['NSMicrophoneUsageDescription', 'NSSpeechRecognitionUsageDescription']) {
+    const reason = infoPlist.match(new RegExp(`<key>${key}</key>\\s*<string>([^<]*)</string>`))?.[1];
+    assert.ok(reason && reason.trim().length > 0, `Info.plist has no ${key}`);
+  }
+});
+
+test('the iOS launch screen shows the app mark on the app background colour', async () => {
+  const ios = path.join(here, '../ios/App/App');
+  const storyboard = await readFile(path.join(ios, 'Base.lproj/LaunchScreen.storyboard'), 'utf8');
+  const html = await readFile(path.join(here, '../../web/index.html'), 'utf8');
+  const theme = html.match(/<meta name="theme-color" content="(#[0-9a-f]{6})"/i)?.[1];
+
+  // Launch screen, web view and page share one colour, so a cold start does not flash.
+  const rgb = storyboard.match(/key="backgroundColor" red="([\d.]+)" green="([\d.]+)" blue="([\d.]+)"/);
+  const hex = (value) => Math.round(Number(value) * 255).toString(16).padStart(2, '0');
+  assert.equal(`#${rgb.slice(1).map(hex).join('')}`, theme);
+  assert.equal(config.match(/ios:\s*\{[^}]*backgroundColor:\s*'(#[0-9a-f]{6})'/is)?.[1], theme);
+
+  assert.match(storyboard, /image="LaunchMark"/);
+  const set = path.join(ios, 'Assets.xcassets/LaunchMark.imageset');
+  const { images } = JSON.parse(await readFile(path.join(set, 'Contents.json'), 'utf8'));
+  assert.equal(images.length, 3);
+  for (const { filename } of images) await access(path.join(set, filename));
+});
 
 test('Avatar mobile config embeds the app and does not load the hosted site', () => {
   assert.match(config, /appId:\s*'com\.companionintelligence\.avatar'/);

@@ -97,7 +97,9 @@ live app's and cannot change.
 
 A store build needs `VITE_API_BASE` set to the production proxy, and that proxy must list
 `capacitor://localhost` in `APP_ALLOWED_ORIGINS`, or the app cannot reach it (finding 2 in
-[DEVICE-QA.md](DEVICE-QA.md)).
+[DEVICE-QA.md](DEVICE-QA.md)). A user can point the app at their own proxy in Settings; chat,
+speech output, transcription and talk all follow that address, and their proxy needs the same
+origin listed.
 
 ### Android
 

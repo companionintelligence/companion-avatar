@@ -10,7 +10,7 @@ import { cleanText } from './textUtils'
 import { createSyntheticSpeechWav, syntheticSpeechDuration, syntheticWordTimings } from './syntheticSpeech'
 import { type TTSConfig, type WhisperData, defaultTTSConfig, voiceFor } from './ttsConfig'
 import { LOCAL_TTS_SILENCE_MS, type VitsCancel, type VitsReply, type VitsRequest } from './vitsMessages'
-import { apiUrl } from '../../config/apiBase'
+import { voiceRouteUrl } from '../../config/proxyRoute'
 
 // Local TTS (vits-web) runs in a worker. Vite bundles vits.worker.ts with vits-web, and the browser loads it
 // from the app's own origin.
@@ -308,7 +308,7 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
     [getOrCreateWorker, voice]
   )
 
-  // Generate audio via the BFF (`remote` mode → same-origin POST /api/tts).
+  // Generate audio via the BFF (`remote` mode → POST /api/tts on the proxy in Settings).
   //
   // The BFF (apps/proxy) forwards this to a runtime-configured TTS upstream
   // (CosyVoice2 by default) and streams the audio back, so the browser needs no
@@ -318,9 +318,9 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
   // falls to the acoustic tier (FFT energy + letter-to-sound shapes).
   const generateRemoteAudio = useCallback(
     async (message: QueuedMessage) => {
-      // Same-origin BFF route. `config.url` may override for non-standard mounts,
-      // but the default is /api/tts, prefixed with VITE_API_BASE in a shell build.
-      const url = config.url && config.url.startsWith('/') ? apiUrl(config.url) : apiUrl('/api/tts')
+      // On the proxy Settings names, or this build's own (see voiceRouteUrl). `config.url` may
+      // override the path for non-standard mounts.
+      const url = voiceRouteUrl(config.url && config.url.startsWith('/') ? config.url : '/api/tts')
 
       // No voice unless one is configured (voiceFor), so the proxy's own APP_TTS_VOICE decides.
       const requestBody = {
@@ -348,7 +348,7 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
   )
 
   /**
-   * Tier A: same-origin BFF route that returns audio AND the engine's own word +
+   * Tier A: BFF route that returns audio AND the engine's own word +
    * viseme timings (`POST /api/tts/timed`, backed by HeadTTS/Kokoro).
    *
    * This is the only path where the mouth is driven by what the synthesizer
@@ -359,7 +359,7 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
    */
   const generateTimedAudio = useCallback(
     async (message: QueuedMessage) => {
-      const response = await fetch(apiUrl('/api/tts/timed'), {
+      const response = await fetch(voiceRouteUrl('/api/tts/timed'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         // As in remote mode: no voice unless one is configured, so the proxy's APP_TTS_VOICE decides.

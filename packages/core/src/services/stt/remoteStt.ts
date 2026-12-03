@@ -7,7 +7,7 @@
  * captured each utterance's audio and threw it away. This joins the two ends.
  */
 
-import { apiUrl } from '../../config/apiBase'
+import { voiceRouteUrl } from '../../config/proxyRoute'
 
 export interface RemoteSttResult {
   text: string
@@ -16,9 +16,9 @@ export interface RemoteSttResult {
 }
 
 /**
- * POST raw float PCM to the BFF. Raw bytes rather than multipart: the caller has
- * a plain ArrayBuffer and the route is same-origin, so building a multipart body
- * in the browser for the proxy to unpick again buys nothing.
+ * POST raw float PCM to the BFF (the proxy Settings names, or this build's own).
+ * Raw bytes rather than multipart: the caller has a plain ArrayBuffer, so building
+ * a multipart body in the browser for the proxy to unpick again buys nothing.
  */
 export async function transcribeRemote(
   audio: ArrayBuffer,
@@ -29,7 +29,7 @@ export async function transcribeRemote(
   if (options.language) params.set('language', options.language)
 
   try {
-    const response = await fetch(`${options.url ?? apiUrl('/api/stt')}?${params.toString()}`, {
+    const response = await fetch(`${options.url ?? voiceRouteUrl('/api/stt')}?${params.toString()}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/octet-stream' },
       body: audio,

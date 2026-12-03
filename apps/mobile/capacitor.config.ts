@@ -14,6 +14,11 @@ const config: CapacitorConfig = {
   webDir: '../web/dist',
   android: {
     allowMixedContent: false
+  },
+  ios: {
+    // The web view's colour before the page paints. Without it iOS shows white in light mode,
+    // between the launch screen and the app. It matches the launch screen and the web theme colour.
+    backgroundColor: '#041620'
   }
 }
 
