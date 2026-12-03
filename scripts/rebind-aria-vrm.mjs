@@ -613,9 +613,9 @@ for (const node of nodes) {
 // 3. Joints into the mesh: a listed joint goes to its pose's landing point.
 //
 // The arm bones also get new axes, half a turn about vertical (the pose and positions are the same either way).
-// While idle the app adds small turns to the arm bones about their own axes (avatarDynamics.ts). On the
-// exported axes those left her hands inside the skirt. These are the axes the VRM 0.x avatars have once the
-// app has turned them to face the camera, so the same turns move her arms outward, as they do Erik's.
+// They were chosen for the small turns the app then added to the arm bones about their own axes while idle,
+// which on the exported axes left her hands inside the skirt. These are the axes the VRM 0.x avatars have once
+// the app has turned them to face the camera, so the same turns moved her arms outward, as they did Erik's.
 const ARM_AXES = [-1, 0, 0, 0, 1, 0, 0, 0, -1]
 const onArm = (i) => {
   for (let n = i; n !== undefined; n = parent.get(n)) if (nodes[n].name.startsWith('shoulder.')) return true
