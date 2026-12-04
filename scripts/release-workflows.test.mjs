@@ -184,3 +184,14 @@ describe('mobile-release.yml: Xcode 27', () => {
     expect(/^ {4}runs-on: (.*)$/m.exec(job)[1]).toBe("${{ startsWith(inputs.xcode_version, '27') && 'xcode-27' || 'macos-26' }}")
   })
 })
+
+describe('mobile-release.yml: the Play upload', () => {
+  it('names the internal testing track with the input the action reads', () => {
+    const upload = step(read('mobile-release.yml'), 'Upload to the internal track')
+    const inputs = /^ {8}with:\n((?: {10}.*\n)+)/m.exec(upload)[1]
+    expect(inputs).toMatch(/^ {10}tracks: internal$/m)
+    // `track` is deprecated, and without either the pinned action releases to production.
+    expect(inputs).not.toMatch(/^ {10}track:/m)
+    expect(inputs).not.toMatch(/^ {10}[\w]+: .*production/m)
+  })
+})

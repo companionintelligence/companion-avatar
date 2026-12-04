@@ -473,7 +473,8 @@ jobs:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: com.companionintelligence.avatar
           releaseFiles: android/*.aab
-          track: internal
+          # `tracks`: v1.1.5 releases to production when neither it nor the deprecated `track` is given.
+          tracks: internal
           status: ${{ inputs.play_upload == 'internal' && 'completed' || 'draft' }}
 
   ios:
