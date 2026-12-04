@@ -13,7 +13,7 @@ The bundle ID `com.companionintelligence.avatar` is final. It matches the live A
 - **Privacy manifest.** `App/PrivacyInfo.xcprivacy` is in the app target's Resources phase and inside the Release archive's `App.app`. It is provisional (see below).
 - **App icon.** The avatar mark (a head-and-shoulders figure with two orbit rings) on a dark teal gradient. The sources are in `apps/mobile/icon/`, and the mark is not the company logo. The file is 1024 x 1024, RGB, no alpha. The launch screen shows the same mark on the app's background colour; it replaced the stock Capacitor placeholder on 2026-12-02 (`apps/mobile/scripts/ios-launch-mark.sh`).
 - **Minimum iOS.** Capacitor 8.6.0 declares `s.platform = :ios, 15.0` in `@capacitor/ios`, and the generated `CapApp-SPM/Package.swift` declares `.iOS(.v15)`. The App target has `IPHONEOS_DEPLOYMENT_TARGET = 15.0` in every configuration, so the two agree.
-- **Archive script.** `apps/mobile/scripts/ios-archive.sh` exits 2 before calling `xcodebuild` when `APPLE_TEAM_ID` is unset or malformed, when no export profile is set, or when an unknown argument is given. It never uploads.
+- **Archive script.** `apps/mobile/scripts/ios-archive.sh` exits 2 before calling `xcodebuild` when the synced web bundle or its third-party notices are missing (`apps/mobile/tests/ios-archive.test.mjs`), when `APPLE_TEAM_ID` is unset or malformed, when no export profile is set, or when an unknown argument is given. It never uploads.
 
 ## The owner must supply
 
@@ -71,9 +71,13 @@ Not confirmed: Apple revises the required-reason list, so recheck it before each
 ## Signing and archive commands
 
 ```
+pnpm --filter @ci-avatar/web build
+pnpm --filter @ci-avatar/mobile sync:ios
 APPLE_TEAM_ID=ABCDE12345 APPLE_APP_STORE_PROFILE="Avatar Companion App Store" \
   apps/mobile/scripts/ios-archive.sh
 ```
+
+`sync:ios` (`pnpm sync:ios` in `apps/mobile`) copies the web build into the project and writes `THIRD-PARTY-NOTICES.txt` and `LICENSE.txt` into `ios/App/App/public/licenses`. `cap sync ios` alone empties `ios/App/App/public` and writes no notices, and the script refuses to archive without them.
 
 The team ID and profile above are examples. The script rejects malformed team IDs.
 

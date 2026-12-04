@@ -43,8 +43,8 @@ gh workflow run snap-build.yml --repo $repo --ref main -f publish=edge
 
 Both phone apps carry `THIRD-PARTY-NOTICES.txt` and `LICENSE.txt`, in `assets/licenses/` on Android and
 `public/licenses/` on iOS. The iOS list covers the web app's packages, the asset credits, Capacitor's
-iOS runtime and the Cordova framework it ships, and `ios-store-build.sh` refuses an app without it. No
-screen of either app shows them.
+iOS runtime and the Cordova framework it ships, and both iOS archive scripts (`ios-store-build.sh` and
+the local `ios-archive.sh`) refuse a web bundle without it. No screen of either app shows them.
 
 Each workflow file starts with its inputs. Build numbers default to the minutes since 2026-01-01 UTC,
 which every later run exceeds. A TestFlight upload from `mobile-release.yml` needs `ios_version`.

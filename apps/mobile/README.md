@@ -88,7 +88,7 @@ The iOS project builds in Xcode on a Mac. `pnpm --filter @ci-avatar/mobile sync:
 build into it with `THIRD-PARTY-NOTICES.txt` and `LICENSE.txt`. The commands for the simulator and for a
 paired iPhone are in the root README ([iOS](../../README.md#ios)). `scripts/ios-archive.sh` makes an App
 Store archive on your Mac; `.github/workflows/mobile-release.yml` makes one with
-`scripts/ios-store-build.sh`, which refuses an app without the notices
+`scripts/ios-store-build.sh`. Both refuse a web bundle without the notices
 ([docs/RELEASE-PIPELINES.md](../../docs/RELEASE-PIPELINES.md)). Signing, App Store Connect and review are
 in `STORE-PREP-IOS.md`; where each build ships is in [docs/PUBLISHING.md](../../docs/PUBLISHING.md).
 
