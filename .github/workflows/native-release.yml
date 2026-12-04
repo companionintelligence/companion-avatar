@@ -10,7 +10,8 @@ name: Native release
 #
 # What a release contains:
 #   Windows  NSIS installer (.exe) and .msi; unsigned, or with windows_signing=azure signed by Azure
-#            Artifact Signing.
+#            Artifact Signing. Only the installers are signed, so this is not a Microsoft Store build
+#            (docs/RELEASE-PIPELINES.md).
 #   macOS    one universal .dmg (Apple silicon and Intel); ad-hoc signed by
 #            bundle.macOS.signingIdentity "-", or with macos_signing=developer-id signed with a
 #            Developer ID certificate, notarized and stapled.

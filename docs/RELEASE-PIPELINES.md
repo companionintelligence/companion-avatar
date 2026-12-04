@@ -18,7 +18,7 @@ cannot sign as asked publishes nothing.
 | Android, Google Play | `mobile-release.yml` | `.aab` and `.apk` signed with a throwaway key | Signed with the upload key; the internal testing track, as a draft or released to testers |
 | iOS | `mobile-release.yml` | Unsigned Release archive | App Store `.ipa`; TestFlight |
 | macOS | `native-release.yml` | Ad-hoc signed universal `.dmg` | Developer ID signed, notarized and stapled |
-| Windows | `native-release.yml` | Unsigned NSIS and MSI | Signed with Azure Artifact Signing |
+| Windows | `native-release.yml` | Unsigned NSIS and MSI | The two installers signed with Azure Artifact Signing; [not Microsoft Store ready](#windows) |
 | Linux | `native-release.yml` | Unsigned `.deb` and `.rpm` | The same |
 | Android, direct | `native-release.yml` | `.apk` signed with a throwaway key | Signed with the upload key |
 | Snap | `snap-build.yml` | `.snap` attached to the run | Released to a Snap Store channel |
@@ -77,6 +77,20 @@ TestFlight job name no environment and read repository secrets
 The iOS app needs `capacitor://localhost` in the proxy's `APP_ALLOWED_ORIGINS`. `mobile-release.yml`
 sends both mobile origins' preflight to the proxy, and an upload is refused when it fails
 (`scripts/store-api-base.test.mjs`).
+
+## Windows
+
+`windows_signing=azure` signs the finished `.msi` and setup `.exe` and nothing inside them, so the app's
+own executable stays unsigned. **The output is not Microsoft Store ready.** For an MSI or EXE app the
+Store wants the installer and every executable (PE) file in it signed, a silent install, and an
+installer that downloads nothing while it runs
+([Microsoft's requirements](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msi/app-package-requirements),
+read on 2026-12-04). These installers also fetch the WebView2 runtime when a PC lacks it (Tauri's
+default, `downloadBootstrapper`), where Tauri's
+[Store guide](https://v2.tauri.app/distribute/microsoft-store/) asks for `offlineInstaller`. A Store
+build needs the executable signed while Tauri bundles it (`bundle.windows.signCommand`, which means the
+signing credentials in the job that bundles) and a configuration with the offline installer. Neither is
+set up.
 
 ## Dates
 

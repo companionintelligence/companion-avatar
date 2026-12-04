@@ -62,7 +62,8 @@ The GitHub pre-releases from `.github/workflows/native-release.yml` (v0.2.0 on) 
 without signing: Windows NSIS and MSI not code-signed, macOS ad-hoc signed and not notarized, Linux
 deb and rpm. Their release notes explain SmartScreen and Gatekeeper. The same workflow signs the macOS
 app with `macos_signing=developer-id` (notarized and stapled) and the Windows installers with
-`windows_signing=azure` ([docs/RELEASE-PIPELINES.md](../../docs/RELEASE-PIPELINES.md)).
+`windows_signing=azure` ([docs/RELEASE-PIPELINES.md](../../docs/RELEASE-PIPELINES.md)). Those
+installers are not Microsoft Store ready ([why](../../docs/RELEASE-PIPELINES.md#windows)).
 
 ## Payload: third-party avatar models
 

@@ -24,7 +24,7 @@ The manual release workflows, their dry-run defaults and the secrets they read a
 | iOS | App Store or TestFlight build | `apps/mobile/scripts/ios-archive.sh` | Debug build runs on the simulator and on an iPhone; the unsigned release archive builds (checked 2026-11-24) | Team ID, App Store profile, listing, privacy answers, and a version above the live 1.0 (see below) |
 | Google Play | `.aab` | `apps/mobile/scripts/android-release.sh` | Release AAB and APK build, sign, pass the 16 KB check ([DEVICE-QA.md](DEVICE-QA.md)) | Upload keystore, Play App Signing, listing, data safety form, privacy policy |
 | Windows, direct | NSIS `.exe` and `.msi`, Authenticode signed | `native-release.yml` with `windows_signing=azure`, or `apps/desktop/scripts/desktop-build-windows.mjs` on Windows | CI builds both unsigned | Azure Artifact Signing or a code-signing certificate (`WINDOWS_CERTIFICATE_THUMBPRINT`); without either SmartScreen warns |
-| Microsoft Store | The signed `.exe` or `.msi`, submitted as a Win32 app | Not scripted | The installers exist | Signed installer, Partner Center account. No MSIX is produced |
+| Microsoft Store | A signed `.exe` or `.msi`, submitted as a Win32 app. No MSIX is produced | Not scripted | Not ready: the app executable inside the installers is unsigned, and they download WebView2 ([RELEASE-PIPELINES.md](RELEASE-PIPELINES.md#windows)) | A build with every executable signed and the offline WebView2 installer, then a Partner Center account |
 | Snap Store | `avatar-companion` snap, strict confinement | `snap-build.yml` | `snap/snapcraft.yaml` written and checked against the app. **Never built**: `snapcraft` does not run on macOS, so the first build is the workflow. The name `avatar-companion` was free on 2026-11-24 | `snapcraft register`, store credentials as a secret, a first build and a run on a real desktop |
 | Homebrew | Cask `avatar-companion` in `companionintelligence/homebrew-tap` | `package-manifests.yml` | Cask generated and loads in Homebrew | A notarized macOS build. Until then the file is marked NOT PUBLISHABLE |
 | Scoop | `avatar-companion.json` in `companionintelligence/scoop-bucket` | `package-manifests.yml` | Manifest generated, valid against Scoop's schema | A run on Windows (never installed); the unsigned installer will trip SmartScreen |
@@ -129,10 +129,11 @@ testing track.
 ### Windows
 
 CI builds the unsigned installers, and `native-release.yml` with `windows_signing=azure` signs them
-with Azure Artifact Signing. To sign on your own, run
+with Azure Artifact Signing (the installers only, not the executable inside). To sign on your own, run
 `node apps/desktop/scripts/desktop-build-windows.mjs` on a Windows machine with the certificate
-installed and `WINDOWS_CERTIFICATE_THUMBPRINT` set. The Microsoft Store accepts the signed `.exe` or
-`.msi` as a Win32 app, so no MSIX is needed; that route has not been tried.
+installed and `WINDOWS_CERTIFICATE_THUMBPRINT` set. The Microsoft Store takes an `.exe` or `.msi` as a
+Win32 app, so no MSIX is needed, but the workflow's installers do not yet meet its requirements
+([RELEASE-PIPELINES.md](RELEASE-PIPELINES.md#windows)); that route has not been tried.
 
 ### Snap
 
