@@ -15,7 +15,7 @@ describe('the proxy address of a store build', () => {
     'https://[::1]',
     'https://server',
     'https://box.local',
-    'https://node.tail1234.ts.net',
+    'https://node.example.ts.net',
     'https://user:secret@api.example.com',
     'https://api.example.com/?key=1',
     '/api'
