@@ -35,6 +35,16 @@ function inputDefault(workflow, name) {
   return /^ {8}default: (.*)$/m.exec(block ?? '')?.[1]
 }
 
+/** Each job that reads a secret, with the environment it names (null when it names none). */
+function secretJobs(workflow) {
+  const jobs = workflow.split(/^jobs:\n/m)[1].split(/^(?= {2}[\w-]+:\n)/m)
+  return Object.fromEntries(
+    jobs
+      .filter((job) => /\$\{\{[^}]*\bsecrets\./.test(job))
+      .map((job) => [/^ {2}([\w-]+):/.exec(job)[1], /^ {4}environment: (\S+)/m.exec(job)?.[1] ?? null])
+  )
+}
+
 describe.each(WORKFLOWS)('.github/workflows/%s', (file) => {
   const workflow = read(file)
 
@@ -68,5 +78,17 @@ describe('by default', () => {
   ])('%s signs, publishes and uploads nothing', (file, defaults) => {
     const workflow = read(file)
     for (const [name, value] of Object.entries(defaults)) expect(inputDefault(workflow, name), name).toBe(value)
+  })
+})
+
+describe('jobs that read secrets', () => {
+  // Only a job that names an environment can be held for a reviewer (docs/RELEASE-PIPELINES.md).
+  it.each([
+    ['mobile-release.yml', { android: null, 'play-upload': 'production', ios: null }],
+    ['native-release.yml', { android: null, 'sign-macos': 'production', 'sign-windows': 'production' }],
+    ['native-build.yml', {}],
+    ['snap-build.yml', { publish: 'snap-store' }]
+  ])('%s: these jobs, in these environments', (file, expected) => {
+    expect(secretJobs(read(file))).toEqual(expected)
   })
 })

@@ -26,9 +26,9 @@ name: Native release
 #   Always   LICENSE, THIRD-PARTY-NOTICES.txt (generated from the lockfiles) and SHA256SUMS.txt.
 #   The store builds for Google Play and iOS are mobile-release.yml.
 #
-# Signing happens in jobs of its own, after the builds, so no build step sees a signing secret. When a
-# signing secret is missing, a dry run keeps the unsigned files and says why; a publishing run that
-# asked for that signing publishes nothing.
+# macOS and Windows are signed in jobs of their own, after the builds, so no desktop build step sees a
+# signing secret. When one of their secrets is missing, a dry run keeps the unsigned files and says why;
+# a publishing run that asked for that signing publishes nothing. The Android job signs as it builds.
 #
 # To publish, the tag must not exist yet, and no release, published or draft, may use it: the release
 # creates the tag on the commit that was built. prepare checks this before the builds (a dry run only

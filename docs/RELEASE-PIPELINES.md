@@ -60,8 +60,10 @@ key, not `altool`, and nothing is submitted for review. Play uploads go to the i
 | `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_SUBSCRIPTION_ID`, `AZURE_SIGNING_ENDPOINT`, `AZURE_SIGNING_ACCOUNT`, `AZURE_CERTIFICATE_PROFILE` | `native-release` Windows (`production` environment) | Azure Artifact Signing, with a federated credential for `environment:production`; the names Companion-Hub uses |
 | `SNAPCRAFT_STORE_CREDENTIALS` | `snap-build` publish | `snapcraft export-login` output ([PUBLISHING.md](PUBLISHING.md#snap)) |
 
-Add required reviewers to the `production` and `snap-store` environments so that signing and uploads
-wait for a person.
+macOS and Windows signing and the Play upload run in the `production` environment, and the Snap release
+in `snap-store`: add required reviewers to both. Android keystore signing and the iOS signing and
+TestFlight job name no environment and read repository secrets
+(`scripts/release-workflows.test.mjs` holds which job uses which).
 
 ## The proxy address
 
