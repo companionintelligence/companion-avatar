@@ -15,7 +15,9 @@ name: Mobile release
 #   build_number       Android versionCode and iOS CFBundleVersion. Default: minutes since 2026-01-01
 #                      UTC, which every later run exceeds.
 #   ios_version        CFBundleShortVersionString. Default: the project's MARKETING_VERSION.
-#   xcode_version      e.g. 27.0 selects /Applications/Xcode_27.0.app. Default: the runner's Xcode.
+#   xcode_version      e.g. 27.0 selects /Applications/Xcode_27.0.app for the iOS job. A version
+#                      starting 27 runs that job on the xcode-27 runner, anything else on macos-26,
+#                      which has Xcode 26 only. Default: the macos-26 runner's Xcode.
 #                      From April 2027 App Store uploads need the iOS 27 SDK.
 #   android_signing    throwaway | keystore
 #   play_upload        none | internal-draft | internal   (keystore builds only; never production)
@@ -57,7 +59,7 @@ on:
         required: false
         type: string
       xcode_version:
-        description: Xcode to build iOS with, e.g. 27.0 (empty = the runner's default)
+        description: Xcode to build iOS with, e.g. 27.0 (empty = Xcode 26)
         required: false
         type: string
       android_signing:
@@ -478,7 +480,8 @@ jobs:
     name: iOS app
     needs: prepare
     if: inputs.platforms != 'android'
-    runs-on: macos-26
+    # macos-26 carries Xcode 26 only; GitHub's xcode-27 image carries Xcode 27.
+    runs-on: ${{ startsWith(inputs.xcode_version, '27') && 'xcode-27' || 'macos-26' }}
     timeout-minutes: 60
     defaults:
       run:

@@ -81,7 +81,10 @@ sends both mobile origins' preflight to the proxy, and an upload is refused when
 ## Dates
 
 - From April 2027, App Store uploads need the iOS 27 SDK, and iOS apps a deployment target of 15 or
-  later (the project's is 15.0). Pick Xcode 27 with `xcode_version`.
+  later (the project's is 15.0). Pick Xcode 27 with `xcode_version` (for example `27.0`): a version
+  starting 27 runs the iOS job on GitHub's `xcode-27` runner, since `macos-26` has Xcode 26 only. On
+  2026-12-04 [that image](https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md)
+  listed Xcode 27.0, 27.1 (its default) and 27.2. No run here has used it yet.
 - Developer ID certificates from Apple's previous authority stop signing on 2027-02-01. The signing
   steps print the certificate's issuer and warn when a Developer ID certificate is not from the G2
   authority (`scripts/apple-signing-issuer.test.mjs`).

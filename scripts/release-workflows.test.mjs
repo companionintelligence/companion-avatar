@@ -176,3 +176,11 @@ describe.skipIf(noBash)('mobile-release.yml: the iOS notices', () => {
     expect(run.kept).toEqual(['the iOS app', 'the licence'])
   })
 })
+
+describe('mobile-release.yml: Xcode 27', () => {
+  it('runs Xcode 27 on the image that has it', () => {
+    const jobs = read('mobile-release.yml').split(/^jobs:\n/m)[1].split(/^(?= {2}[\w-]+:\n)/m)
+    const job = jobs.find((block) => block.startsWith('  ios:\n'))
+    expect(/^ {4}runs-on: (.*)$/m.exec(job)[1]).toBe("${{ startsWith(inputs.xcode_version, '27') && 'xcode-27' || 'macos-26' }}")
+  })
+})
