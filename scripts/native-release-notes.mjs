@@ -2,15 +2,17 @@
 /**
  * native-release-notes.mjs: the notes for a native pre-release, from the files it publishes.
  *
- * .github/workflows/native-release.yml runs it in the publish job, over the folder of release
- * files, and passes the result to `gh release create --notes-file`:
+ * .github/workflows/native-release.yml runs it in the assemble job, over the folder of release
+ * files, and the publish job passes the result to `gh release create --notes-file`:
  *
  *   node scripts/native-release-notes.mjs --dir dist --tag v0.2.0 --version 0.2.0 \
- *     --commit <sha> --repo companionintelligence/Companion-Avatar [--android-signing <file>]
+ *     --commit <sha> --repo companionintelligence/Companion-Avatar \
+ *     [--android-signing <file>] [--desktop-signing <file>]
  *
  * --android-signing names the file the Android job writes: `mode=keystore|throwaway` and
  * `cert=<the signing certificate's SHA-256>`, one per line. Without an APK in --dir there is no
- * Android section.
+ * Android section. --desktop-signing names the file the assemble job writes: `macos=developer-id|adhoc`
+ * and `windows=azure|unsigned`. Without it the desktop files are unsigned.
  */
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -31,7 +33,17 @@ export function parseSigning(text) {
   return out
 }
 
-export function releaseNotes({ files, tag, version, commit, repo, server = 'https://github.com', signing = {} }) {
+export function releaseNotes({ files, tag, version, commit, repo, server = 'https://github.com', signing = {}, desktop = {} }) {
+  const notarized = desktop.macos === 'developer-id'
+  const authenticode = desktop.windows === 'azure'
+  const desktopSigning =
+    notarized && authenticode
+      ? 'the Windows installers are code-signed, and the macOS app is signed with a Developer ID and notarized'
+      : notarized
+        ? 'the Windows installers are not code-signed; the macOS app is signed with a Developer ID and notarized'
+        : authenticode
+          ? 'the Windows installers are code-signed; the macOS app is ad-hoc signed and not notarized'
+          : 'the desktop installers are not code-signed or notarized'
   const exe = pick(files, '-windows-x64-setup.exe')
   const msi = pick(files, '-windows-x64.msi')
   const dmg = pick(files, '-macos-universal.dmg')
@@ -49,7 +61,7 @@ export function releaseNotes({ files, tag, version, commit, repo, server = 'http
     `Avatar Companion ${version} is a **pre-release** of the ${apps}, built from ` +
       `[\`${short}\`](${server}/${repo}/commit/${commit}) by the Native release workflow. ` +
       'It is for trying the apps, not a store build: nothing here went through the Microsoft Store, ' +
-      'the Mac App Store or Google Play, and the desktop installers are not code-signed or notarized.'
+      `the Mac App Store or Google Play, and ${desktopSigning}.`
   )
   line()
   line('## Downloads')
@@ -120,19 +132,25 @@ export function releaseNotes({ files, tag, version, commit, repo, server = 'http
   line('### Windows')
   line()
   line(
-    'The installers are not code-signed, so Microsoft Defender SmartScreen may say "Windows protected your PC". ' +
-      'Click **More info**, then **Run anyway**. The installer downloads Microsoft Edge WebView2 if Windows does not ' +
-      'already have it.'
+    (authenticode
+      ? 'The installers are code-signed. Microsoft Defender SmartScreen may still warn about a new file; check the ' +
+        'publisher it names before you click **More info**, then **Run anyway**. '
+      : 'The installers are not code-signed, so Microsoft Defender SmartScreen may say "Windows protected your PC". ' +
+        'Click **More info**, then **Run anyway**. ') +
+      'The installer downloads Microsoft Edge WebView2 if Windows does not already have it.'
   )
   line()
   line('### macOS')
   line()
   line(
-    'The app is ad-hoc signed and not notarized, so macOS will not open it with a double-click the first time. ' +
-      'Open the .dmg and drag **Avatar Companion** to Applications. Then right-click (or Control-click) it in ' +
-      'Applications, choose **Open**, and click **Open** again. If macOS still refuses (on macOS 15 and later it ' +
-      'will), open **System Settings > Privacy & Security**, scroll to the message about Avatar Companion and ' +
-      'click **Open Anyway**.'
+    notarized
+      ? 'The app is signed with a Developer ID certificate and notarized by Apple. Open the .dmg, drag **Avatar ' +
+          'Companion** to Applications and open it; macOS asks once whether to open an app from the internet.'
+      : 'The app is ad-hoc signed and not notarized, so macOS will not open it with a double-click the first time. ' +
+          'Open the .dmg and drag **Avatar Companion** to Applications. Then right-click (or Control-click) it in ' +
+          'Applications, choose **Open**, and click **Open** again. If macOS still refuses (on macOS 15 and later it ' +
+          'will), open **System Settings > Privacy & Security**, scroll to the message about Avatar Companion and ' +
+          'click **Open Anyway**.'
   )
   line()
   line('### Linux')
@@ -212,6 +230,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
   const args = parseArgs(process.argv.slice(2))
   const files = readdirSync(args.dir).sort()
   const signing = args['android-signing'] ? parseSigning(readFileSync(args['android-signing'], 'utf8')) : {}
+  const desktop = args['desktop-signing'] ? parseSigning(readFileSync(args['desktop-signing'], 'utf8')) : {}
   process.stdout.write(
     releaseNotes({
       files,
@@ -220,7 +239,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
       commit: args.commit,
       repo: args.repo,
       server: process.env.GITHUB_SERVER_URL || 'https://github.com',
-      signing
+      signing,
+      desktop
     })
   )
 }

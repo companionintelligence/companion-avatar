@@ -1,32 +1,39 @@
 name: Native release
 
-# Builds the Avatar Companion desktop installers and the Android APK from one commit and
-# publishes them as a GitHub pre-release, with LICENSE, THIRD-PARTY-NOTICES.txt and
-# SHA256SUMS.txt. Manual dispatch only, like every workflow in this repo (docs/CI.md):
+# Builds the Avatar Companion desktop installers and the Android APK from one commit and, only with
+# publish=true, publishes them as a GitHub pre-release with LICENSE, THIRD-PARTY-NOTICES.txt and
+# SHA256SUMS.txt. Without it the run is a dry run: the files and the release notes are uploaded to the
+# run and nothing is published. Manual dispatch only, like every workflow in this repo (docs/CI.md):
 #
 #   gh workflow run native-release.yml --repo companionintelligence/Companion-Avatar \
-#     --ref main -f tag=v0.2.0 -f android_signing=auto
+#     --ref main -f tag=v0.2.0 -f android_signing=auto -f publish=true
 #
 # What a release contains:
-#   Windows  NSIS installer (.exe) and .msi, not code-signed.
-#   macOS    one universal .dmg (Apple silicon and Intel), ad-hoc signed by
-#            bundle.macOS.signingIdentity "-", not notarized.
+#   Windows  NSIS installer (.exe) and .msi; unsigned, or with windows_signing=azure signed by Azure
+#            Artifact Signing.
+#   macOS    one universal .dmg (Apple silicon and Intel); ad-hoc signed by
+#            bundle.macOS.signingIdentity "-", or with macos_signing=developer-id signed with a
+#            Developer ID certificate, notarized and stapled.
 #   Linux    .deb and .rpm, built on Ubuntu 22.04 against WebKitGTK 4.1. No AppImage: it would
 #            bundle the LGPL WebKitGTK and GTK libraries.
-#   Android  a release APK, not debuggable. android_signing picks the key:
-#              auto       the keystore secrets when all four are set, else a throwaway key
-#              keystore   the keystore secrets; the run fails if one is missing
+#   Android  a release APK, not debuggable, checked for 16 KB pages. android_signing picks the key:
 #              throwaway  a key made in the job with keytool and never stored
+#              auto       the keystore secrets when all four are set, else a throwaway key
+#              keystore   the keystore secrets; missing ones fail a publishing run
 #              skip       no Android build in this release
 #            The file name says which key signed it (...-keystore-signed.apk or
 #            ...-throwaway-signed.apk), and the release notes give its certificate.
 #   Always   LICENSE, THIRD-PARTY-NOTICES.txt (generated from the lockfiles) and SHA256SUMS.txt.
-#   iOS is not built here; it stays with the owner.
+#   The store builds for Google Play and iOS are mobile-release.yml.
 #
-# The tag must not exist yet, and no release, published or draft, may use it: the release creates
-# the tag on the commit that was built. prepare checks this before the builds, and the publish job
-# checks again just before it publishes. The tag's X.Y.Z must equal the desktop version
-# (apps/desktop/src-tauri/tauri.conf.json) and the Android versionName
+# Signing happens in jobs of its own, after the builds, so no build step sees a signing secret. When a
+# signing secret is missing, a dry run keeps the unsigned files and says why; a publishing run that
+# asked for that signing publishes nothing.
+#
+# To publish, the tag must not exist yet, and no release, published or draft, may use it: the release
+# creates the tag on the commit that was built. prepare checks this before the builds (a dry run only
+# warns), and the publish job checks again just before it publishes. The tag's X.Y.Z must equal the
+# desktop version (apps/desktop/src-tauri/tauri.conf.json) and the Android versionName
 # (apps/mobile/android/app/build.gradle).
 #
 # Secrets, only for android_signing keystore (or auto):
@@ -38,6 +45,16 @@ name: Native release
 # apps/mobile/android/app/build.gradle as KEYSTORE_PATH, KEYSTORE_PASSWORD, KEY_ALIAS and
 # KEY_PASSWORD, the names it reads. The key never enters the checkout and is deleted after the
 # build.
+# macos_signing=developer-id (production environment):
+#   APPLE_CERTIFICATE         base64 .p12 holding a Developer ID Application identity (from Apple's
+#                             G2 authority: older ones stop signing on 2027-02-01)
+#   APPLE_CERTIFICATE_PASSWORD
+#   APPLE_SIGNING_IDENTITY    optional; else the first identity in the certificate
+#   and notary credentials: APPSTORE_API_KEY_ID, APPSTORE_API_ISSUER_ID,
+#   APPSTORE_API_PRIVATE_KEY_BASE64, or APPLE_ID, APPLE_PASSWORD (app-specific), APPLE_TEAM_ID
+# windows_signing=azure (production environment, federated credential for environment:production):
+#   AZURE_TENANT_ID, AZURE_CLIENT_ID, AZURE_SUBSCRIPTION_ID, AZURE_SIGNING_ENDPOINT,
+#   AZURE_SIGNING_ACCOUNT, AZURE_CERTIFICATE_PROFILE (the names Companion-Hub uses)
 #
 # The repository is public and anyone can unpack these binaries, so the builds are keyless: no
 # VITE_* or APP_* build variable at all, so no API key, no Sentry DSN and no server address. The
@@ -47,22 +64,43 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Tag to create for the pre-release, e.g. v0.2.0. It must not exist yet.
+        description: Tag of the pre-release, e.g. v0.2.0. To publish, it must not exist yet.
         required: true
         type: string
+      publish:
+        description: Publish the pre-release (off is a dry run that only uploads the files to the run)
+        required: true
+        default: false
+        type: boolean
       android_signing:
         description: Android signing key
         required: true
-        default: auto
+        default: throwaway
         type: choice
         options:
+          - throwaway
           - auto
           - keystore
-          - throwaway
           - skip
+      macos_signing:
+        description: macOS signing (none keeps the ad-hoc signature)
+        required: true
+        default: none
+        type: choice
+        options:
+          - none
+          - developer-id
+      windows_signing:
+        description: Windows signing (none leaves the installers unsigned)
+        required: true
+        default: none
+        type: choice
+        options:
+          - none
+          - azure
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: native-release-${{ inputs.tag }}
@@ -73,6 +111,7 @@ env:
   PNPM_VERSION: '10.28.2'
   # Inputs reach scripts through the environment, never by interpolation into a script.
   TAG: ${{ inputs.tag }}
+  PUBLISH: ${{ inputs.publish }}
   # scripts/third-party-notices.mjs fails on any licence it cannot account for.
   AVATAR_NOTICES_STRICT: '1'
 
@@ -119,10 +158,14 @@ jobs:
           # --exit-code, git ls-remote exits 0 when the tag exists and 2 when it does not; any other
           # status is a failed lookup, which must not pass for "no such tag". The publish job checks
           # again just before it publishes.
+          taken() {
+            if [ "$PUBLISH" = true ]; then echo "::error::$1"; exit 1; fi
+            echo "::warning::$1 This is a dry run; publishing under this tag would fail."
+          }
           status=0
           git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null || status=$?
           case "$status" in
-            0) echo "::error::The tag $TAG already exists. Pick a new tag."; exit 1 ;;
+            0) taken "The tag $TAG already exists." ;;
             2) ;;
             *) echo "::error::git ls-remote exited with $status, so it is not known whether the tag $TAG exists."; exit 1 ;;
           esac
@@ -133,10 +176,14 @@ jobs:
             exit 1
           fi
           if grep -Fxq -- "$TAG" <<< "$releases"; then
-            echo "::error::A release for $TAG already exists."
-            exit 1
+            taken "A release for $TAG already exists."
           fi
           echo "version=$core" >> "$GITHUB_OUTPUT"
+          if [ "$PUBLISH" = true ]; then
+            echo "This run publishes the pre-release $TAG." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Dry run: nothing will be published." >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Keyless build
         run: |
@@ -237,15 +284,18 @@ jobs:
       matrix:
         include:
           - name: Windows
+            label: windows-unsigned
             os: windows-latest
             build-args: --bundles nsis,msi
             target-dir: release
           - name: macOS
+            label: macos-adhoc-signed
             os: macos-latest
             build-args: --target universal-apple-darwin --bundles app,dmg
             rust-targets: aarch64-apple-darwin x86_64-apple-darwin
             target-dir: universal-apple-darwin/release
           - name: Linux
+            label: linux-unsigned
             os: ubuntu-22.04
             build-args: --bundles deb,rpm
             target-dir: release
@@ -417,11 +467,25 @@ jobs:
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: desktop-${{ matrix.name }}
+          name: desktop-${{ matrix.label }}
           path: release
           if-no-files-found: error
           compression-level: 1
-          retention-days: 3
+          retention-days: 7
+
+      # The signing job signs this app and builds its own disk image from it.
+      - name: Keep the macOS app for signing
+        if: runner.os == 'macOS' && inputs.macos_signing == 'developer-id'
+        run: ditto -c -k --keepParent "$BUNDLE/macos/Avatar Companion.app" "$RUNNER_TEMP/macos-app.zip"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: runner.os == 'macOS' && inputs.macos_signing == 'developer-id'
+        with:
+          name: macos-app-for-signing
+          path: ${{ runner.temp }}/macos-app.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
 
   android:
     name: Android (${{ inputs.android_signing }})
@@ -508,6 +572,14 @@ jobs:
           if [ "$mode" = auto ]; then
             if [ -z "$missing" ]; then mode=keystore; else mode=throwaway; fi
           fi
+          if [ "$mode" = keystore ] && [ -n "$missing" ]; then
+            if [ "$PUBLISH" = true ]; then
+              echo "::error::android_signing=keystore needs all four secrets to publish. Missing:$missing"
+              exit 1
+            fi
+            echo "::warning::Not signed with the release key, these secrets are missing:$missing. Using a throwaway key."
+            mode=throwaway
+          fi
           echo "Android signing: $mode"
 
           keys="$RUNNER_TEMP/android-signing"
@@ -517,10 +589,6 @@ jobs:
 
           case "$mode" in
             keystore)
-              if [ -n "$missing" ]; then
-                echo "::error::android_signing=keystore needs all four secrets. Missing:$missing"
-                exit 1
-              fi
               printf '%s' "$SECRET_KEYSTORE_BASE64" | tr -d ' \r\n' | base64 --decode > "$keys/upload.keystore"
               export KEYSTORE_PATH="$keys/upload.keystore"
               export KEYSTORE_PASSWORD="$SECRET_KEYSTORE_PASSWORD"
@@ -581,6 +649,7 @@ jobs:
             assets/public/assets/environments/studio_small_03_1k.hdr; do
             grep -Fq "   $file" "$RUNNER_TEMP/apk.txt" || { echo "::error::$file is not in the APK."; exit 1; }
           done
+          node apps/mobile/scripts/check-16kb.mjs "$apk"
 
       - name: Collect the APK
         env:
@@ -610,17 +679,206 @@ jobs:
           compression-level: 1
           retention-days: 3
 
-  publish:
-    name: Publish the pre-release
-    needs: [prepare, desktop, android]
-    # Only when every build that was asked for succeeded; android is skipped only by android_signing=skip.
+  sign-macos:
+    name: Sign and notarize the macOS app
+    needs: [prepare, desktop]
+    if: ${{ !cancelled() && inputs.macos_signing == 'developer-id' && needs.desktop.result == 'success' }}
+    runs-on: macos-latest
+    timeout-minutes: 90
+    environment: production
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    outputs:
+      signed: ${{ steps.sign.outputs.signed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Check the signing secrets
+        id: gate
+        env:
+          HAS_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE != '' && secrets.APPLE_CERTIFICATE_PASSWORD != '' }}
+          HAS_API_KEY: ${{ secrets.APPSTORE_API_KEY_ID != '' && secrets.APPSTORE_API_ISSUER_ID != '' && secrets.APPSTORE_API_PRIVATE_KEY_BASE64 != '' }}
+          HAS_APPLE_ID: ${{ secrets.APPLE_ID != '' && secrets.APPLE_PASSWORD != '' && secrets.APPLE_TEAM_ID != '' }}
+        run: |
+          set -euo pipefail
+          ready=true
+          if [ "$HAS_CERTIFICATE" != true ]; then
+            echo "::warning::macOS not signed: APPLE_CERTIFICATE and APPLE_CERTIFICATE_PASSWORD must be set."
+            ready=false
+          fi
+          if [ "$HAS_API_KEY" != true ] && [ "$HAS_APPLE_ID" != true ]; then
+            echo "::warning::macOS not signed: no notary credentials (APPSTORE_API_* or APPLE_ID, APPLE_PASSWORD, APPLE_TEAM_ID)."
+            ready=false
+          fi
+          echo "ready=$ready" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: steps.gate.outputs.ready == 'true'
+        with:
+          name: macos-app-for-signing
+          path: unsigned
+
+      - name: Import the Developer ID certificate
+        if: steps.gate.outputs.ready == 'true'
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+        run: scripts/apple-ci-signing.sh keychain
+
+      - name: Sign, notarize and staple the app and its disk image
+        id: sign
+        if: steps.gate.outputs.ready == 'true'
+        env:
+          SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPSTORE_API_KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID }}
+          APPSTORE_API_ISSUER_ID: ${{ secrets.APPSTORE_API_ISSUER_ID }}
+          APPSTORE_API_PRIVATE_KEY_BASE64: ${{ secrets.APPSTORE_API_PRIVATE_KEY_BASE64 }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          export APPLE_SIGNING_IDENTITY="${SIGNING_IDENTITY:-$APPLE_IDENTITY_NAME}"
+          if [ -n "$APPSTORE_API_KEY_ID" ] && [ -n "$APPSTORE_API_ISSUER_ID" ] && [ -n "$APPSTORE_API_PRIVATE_KEY_BASE64" ]; then
+            export APPLE_API_KEY="$APPSTORE_API_KEY_ID" APPLE_API_ISSUER="$APPSTORE_API_ISSUER_ID"
+            export APPLE_API_KEY_PATH="$RUNNER_TEMP/apple-signing/notary-api-key.p8"
+            printf '%s' "$APPSTORE_API_PRIVATE_KEY_BASE64" | tr -d ' \r\n' | base64 --decode > "$APPLE_API_KEY_PATH"
+          fi
+          unset APPSTORE_API_PRIVATE_KEY_BASE64
+          work="$RUNNER_TEMP/sign-macos"
+          mkdir -p "$work/app" "$work/dmg-root" release
+          ditto -x -k unsigned/macos-app.zip "$work/app"
+          app="$work/app/Avatar Companion.app"
+          apps/desktop/scripts/desktop-notarize.sh "$app"
+          ditto "$app" "$work/dmg-root/Avatar Companion.app"
+          ln -s /Applications "$work/dmg-root/Applications"
+          dmg="$work/avatar-companion-$TAG-macos-universal.dmg"
+          hdiutil create -volname "Avatar Companion" -srcfolder "$work/dmg-root" -fs HFS+ -format UDZO -ov "$dmg"
+          apps/desktop/scripts/desktop-notarize.sh "$dmg"
+          hdiutil verify "$dmg"
+          cp "$dmg" release/
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+          echo "macOS: Developer ID signed, notarized and stapled." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove the signing material
+        if: always() && steps.gate.outputs.ready == 'true'
+        run: scripts/apple-ci-signing.sh cleanup
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.sign.outputs.signed == 'true'
+        with:
+          name: signed-macos-developer-id
+          path: release
+          if-no-files-found: error
+          compression-level: 1
+          retention-days: 7
+
+  sign-windows:
+    name: Sign the Windows installers
+    needs: [prepare, desktop]
+    if: ${{ !cancelled() && inputs.windows_signing == 'azure' && needs.desktop.result == 'success' }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      signed: ${{ steps.verify.outputs.signed }}
+    steps:
+      - name: Check the signing secrets
+        id: gate
+        shell: bash
+        env:
+          CONFIGURED: ${{ secrets.AZURE_TENANT_ID != '' && secrets.AZURE_CLIENT_ID != '' && secrets.AZURE_SUBSCRIPTION_ID != '' && secrets.AZURE_SIGNING_ENDPOINT != '' && secrets.AZURE_SIGNING_ACCOUNT != '' && secrets.AZURE_CERTIFICATE_PROFILE != '' }}
+        run: |
+          set -euo pipefail
+          if [ "$CONFIGURED" != true ]; then
+            echo "::warning::Windows not signed: AZURE_TENANT_ID, AZURE_CLIENT_ID, AZURE_SUBSCRIPTION_ID, AZURE_SIGNING_ENDPOINT, AZURE_SIGNING_ACCOUNT and AZURE_CERTIFICATE_PROFILE must all be set."
+          fi
+          echo "ready=$CONFIGURED" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: steps.gate.outputs.ready == 'true'
+        with:
+          name: desktop-windows-unsigned
+          path: release
+
+      - name: Azure login for Artifact Signing
+        if: steps.gate.outputs.ready == 'true'
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Sign the installers
+        if: steps.gate.outputs.ready == 'true'
+        uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2
+        with:
+          endpoint: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ secrets.AZURE_CERTIFICATE_PROFILE }}
+          files-folder: ${{ github.workspace }}\release
+          files-folder-filter: exe,msi
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          exclude-environment-credential: true
+          exclude-workload-identity-credential: true
+          exclude-managed-identity-credential: true
+          exclude-shared-token-cache-credential: true
+          exclude-visual-studio-credential: true
+          exclude-visual-studio-code-credential: true
+          exclude-azure-cli-credential: false
+          exclude-azure-powershell-credential: true
+          exclude-azure-developer-cli-credential: true
+          exclude-interactive-browser-credential: true
+
+      - name: Check every installer's signature
+        id: verify
+        if: steps.gate.outputs.ready == 'true'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $files = @(Get-ChildItem -Path release -Recurse -Include *.msi,*-setup.exe -File)
+          if ($files.Count -ne 2) { Write-Host "::error::Expected the .msi and the setup .exe, found $($files.Count)."; exit 1 }
+          foreach ($file in $files) {
+            $signature = Get-AuthenticodeSignature -FilePath $file.FullName
+            Write-Host "$($file.Name): $($signature.Status)"
+            if ($signature.Status -ne 'Valid') { Write-Host "::error::$($file.Name) is not validly signed."; exit 1 }
+          }
+          "signed=true" >> $env:GITHUB_OUTPUT
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.verify.outputs.signed == 'true'
+        with:
+          name: signed-windows-azure
+          path: release
+          if-no-files-found: error
+          compression-level: 1
+          retention-days: 7
+
+  assemble:
+    name: Assemble the release files
+    needs: [prepare, desktop, android, sign-macos, sign-windows]
+    # Only when every build that was asked for succeeded; android is skipped only by android_signing=skip,
+    # and the signing jobs when no signing was asked for.
     if: >-
       ${{ !cancelled() && needs.prepare.result == 'success' && needs.desktop.result == 'success' &&
-      (needs.android.result == 'success' || (needs.android.result == 'skipped' && inputs.android_signing == 'skip')) }}
+      (needs.android.result == 'success' || (needs.android.result == 'skipped' && inputs.android_signing == 'skip')) &&
+      needs.sign-macos.result != 'failure' && needs.sign-windows.result != 'failure' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
-      contents: write
+      contents: read
     defaults:
       run:
         shell: bash
@@ -639,6 +897,18 @@ jobs:
           path: artifacts
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.sign-macos.outputs.signed == 'true'
+        with:
+          name: signed-macos-developer-id
+          path: signed/macos
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.sign-windows.outputs.signed == 'true'
+        with:
+          name: signed-windows-azure
+          path: signed/windows
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: inputs.android_signing != 'skip'
         with:
           name: android
@@ -650,10 +920,19 @@ jobs:
           path: notices
 
       - name: Assemble the release files
+        env:
+          MACOS_SIGNED: ${{ needs.sign-macos.outputs.signed }}
+          WINDOWS_SIGNED: ${{ needs.sign-windows.outputs.signed }}
         run: |
           set -euo pipefail
           mkdir -p dist
           cp artifacts/desktop-*/* dist/
+          # Signed files keep their release names and replace the unsigned ones.
+          macos=adhoc
+          windows=unsigned
+          if [ "$MACOS_SIGNED" = true ]; then cp -f signed/macos/* dist/; macos=developer-id; fi
+          if [ "$WINDOWS_SIGNED" = true ]; then cp -f signed/windows/* dist/; windows=azure; fi
+          printf 'macos=%s\nwindows=%s\n' "$macos" "$windows" > desktop-signing.txt
           from=(--from notices/web.json --from notices/assets.json --from notices/desktop.json)
           if [ -d artifacts/android ]; then
             cp artifacts/android/*.apk dist/
@@ -666,17 +945,66 @@ jobs:
           mv "$RUNNER_TEMP/SHA256SUMS.txt" dist/SHA256SUMS.txt
           ls -la dist
           cat dist/SHA256SUMS.txt
+          echo "Files: macOS $macos, Windows $windows, Linux unsigned." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Write the release notes
         run: |
           set -euo pipefail
-          signing=()
+          signing=(--desktop-signing desktop-signing.txt)
           if [ -f artifacts/android/android-signing.txt ]; then
-            signing=(--android-signing artifacts/android/android-signing.txt)
+            signing+=(--android-signing artifacts/android/android-signing.txt)
           fi
           node scripts/native-release-notes.mjs --dir dist --tag "$TAG" --version "$VERSION" \
-            --commit "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" "${signing[@]}" > "$RUNNER_TEMP/notes.md"
-          cat "$RUNNER_TEMP/notes.md"
+            --commit "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" "${signing[@]}" > notes.md
+          cat notes.md
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-files
+          path: |
+            dist
+            notes.md
+          if-no-files-found: error
+          compression-level: 1
+          retention-days: 7
+
+  publish:
+    name: Publish the pre-release
+    needs: [prepare, assemble, sign-macos, sign-windows]
+    if: ${{ !cancelled() && inputs.publish && needs.assemble.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - name: Publish only what was asked for
+        env:
+          MACOS_REQUESTED: ${{ inputs.macos_signing }}
+          MACOS_SIGNED: ${{ needs.sign-macos.outputs.signed }}
+          WINDOWS_REQUESTED: ${{ inputs.windows_signing }}
+          WINDOWS_SIGNED: ${{ needs.sign-windows.outputs.signed }}
+        run: |
+          set -euo pipefail
+          if [ "$MACOS_REQUESTED" != none ] && [ "$MACOS_SIGNED" != true ]; then
+            echo "::error::macOS signing was asked for and did not happen, so nothing is published."
+            exit 1
+          fi
+          if [ "$WINDOWS_REQUESTED" != none ] && [ "$WINDOWS_SIGNED" != true ]; then
+            echo "::error::Windows signing was asked for and did not happen, so nothing is published."
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-files
+          path: release-files
 
       - name: Create the pre-release
         env:
@@ -702,9 +1030,9 @@ jobs:
             echo "::error::A release for $TAG exists now, perhaps a draft left by an earlier attempt. Delete it or pick a new tag. Nothing was published."
             exit 1
           fi
-          gh release create "$TAG" dist/* \
+          gh release create "$TAG" release-files/dist/* \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --prerelease \
             --title "Avatar Companion $VERSION (pre-release)" \
-            --notes-file "$RUNNER_TEMP/notes.md"
+            --notes-file release-files/notes.md
