@@ -553,15 +553,17 @@ jobs:
 
       # The key lives in the runner's temp folder for this step only: decoded from the keystore
       # secret, or made here and never stored. build.gradle signs only when all four values are set.
+      # The secrets reach this step only when android_signing may use them, and Gradle is not handed
+      # the SECRET_ copies.
       - name: Build the release APK
         id: apk
         working-directory: apps/mobile/android
         env:
           MODE: ${{ inputs.android_signing }}
-          SECRET_KEYSTORE_BASE64: ${{ secrets.AVATAR_KEYSTORE_BASE64 }}
-          SECRET_KEYSTORE_PASSWORD: ${{ secrets.AVATAR_KEYSTORE_PASSWORD }}
-          SECRET_KEY_ALIAS: ${{ secrets.AVATAR_KEY_ALIAS }}
-          SECRET_KEY_PASSWORD: ${{ secrets.AVATAR_KEY_PASSWORD }}
+          SECRET_KEYSTORE_BASE64: ${{ (inputs.android_signing == 'auto' || inputs.android_signing == 'keystore') && secrets.AVATAR_KEYSTORE_BASE64 || '' }}
+          SECRET_KEYSTORE_PASSWORD: ${{ (inputs.android_signing == 'auto' || inputs.android_signing == 'keystore') && secrets.AVATAR_KEYSTORE_PASSWORD || '' }}
+          SECRET_KEY_ALIAS: ${{ (inputs.android_signing == 'auto' || inputs.android_signing == 'keystore') && secrets.AVATAR_KEY_ALIAS || '' }}
+          SECRET_KEY_PASSWORD: ${{ (inputs.android_signing == 'auto' || inputs.android_signing == 'keystore') && secrets.AVATAR_KEY_PASSWORD || '' }}
         run: |
           set -euo pipefail
           missing=""
@@ -615,6 +617,7 @@ jobs:
               ;;
           esac
 
+          unset SECRET_KEYSTORE_BASE64 SECRET_KEYSTORE_PASSWORD SECRET_KEY_ALIAS SECRET_KEY_PASSWORD
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon
           echo "mode=$mode" >> "$GITHUB_OUTPUT"

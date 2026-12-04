@@ -195,3 +195,39 @@ describe('mobile-release.yml: the Play upload', () => {
     expect(inputs).not.toMatch(/^ {10}[\w]+: .*production/m)
   })
 })
+
+describe('the Android signing steps', () => {
+  const asked = "(inputs.android_signing == 'auto' || inputs.android_signing == 'keystore')"
+  const steps = [
+    ['mobile-release.yml', 'Build the app bundle and the APK', "inputs.android_signing == 'keystore'", ['keystore', 'throwaway']],
+    ['native-release.yml', 'Build the release APK', asked, ['keystore', 'auto', 'throwaway']]
+  ]
+
+  it.each(steps)('%s reads the upload key only when it may sign with it', (file, name, condition) => {
+    const block = step(read(file), name)
+    for (const secret of ['KEYSTORE_BASE64', 'KEYSTORE_PASSWORD', 'KEY_ALIAS', 'KEY_PASSWORD']) {
+      expect(block).toContain(`SECRET_${secret}: \${{ ${condition} && secrets.AVATAR_${secret} || '' }}\n`)
+    }
+  })
+
+  it.skipIf(noBash).each(steps)('%s hands Gradle the signing values and none of the secret copies', (file, name, _, modes) => {
+    for (const mode of modes) {
+      const run = runStep(read(file), name, {
+        env: {
+          MODE: mode,
+          PUBLISH: 'false',
+          SECRET_KEYSTORE_BASE64: Buffer.from('a keystore').toString('base64'),
+          SECRET_KEYSTORE_PASSWORD: 'store-password',
+          SECRET_KEY_ALIAS: 'upload',
+          SECRET_KEY_PASSWORD: 'key-password'
+        },
+        files: { gradlew: '#!/usr/bin/env bash\nenv | grep -E "^(SECRET_|KEYSTORE_|KEY_)" >> "$LOG"' },
+        stubs: { keytool: ':' }
+      })
+      expect(run.status, run.output).toBe(0)
+      const seen = Object.fromEntries(run.log.trim().split('\n').map((line) => line.split(/=(.*)/s).slice(0, 2)))
+      expect(Object.keys(seen).sort(), mode).toEqual(['KEYSTORE_PASSWORD', 'KEYSTORE_PATH', 'KEY_ALIAS', 'KEY_PASSWORD'])
+      expect(seen.KEY_ALIAS, mode).toBe(mode === 'throwaway' ? 'throwaway' : 'upload')
+    }
+  })
+})
