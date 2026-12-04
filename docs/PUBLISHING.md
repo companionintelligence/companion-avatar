@@ -11,16 +11,19 @@ Store-by-store detail that predates this page stays where it is:
 [apps/mobile/STORE-PREP-ANDROID.md](../apps/mobile/STORE-PREP-ANDROID.md) and
 [store-readiness.md](store-readiness.md).
 
+The manual release workflows, their dry-run defaults and the secrets they read are in
+[RELEASE-PIPELINES.md](RELEASE-PIPELINES.md).
+
 ## Channels
 
 | Channel | What ships | Built by | Ready | Missing |
 | --- | --- | --- | --- | --- |
 | GitHub pre-release | Windows NSIS and MSI, macOS dmg, Linux deb and rpm, Android APK, notices, `SHA256SUMS.txt` | `native-release.yml` | v0.2.0 is published (2026-11-15) | Nothing is signed for distribution: Windows unsigned, macOS ad-hoc, APK on a throwaway key unless the keystore secrets are set |
-| macOS, direct | dmg, Developer ID signed, notarized, stapled | `apps/desktop/scripts/desktop-notarize.sh` | Script written, and its environment check runs (it reports what is missing and signs nothing). The build Mac's keychain holds the Developer ID Application identity | `APPLE_SIGNING_IDENTITY` set, and notary credentials: an App Store Connect API key, or an Apple ID with an app-specific password. Notarizing sends the app to Apple, so it waits for the owner |
+| macOS, direct | dmg, Developer ID signed, notarized, stapled | `apps/desktop/scripts/desktop-notarize.sh`, or `native-release.yml` with `macos_signing=developer-id` | Script written, and its environment check runs (it reports what is missing and signs nothing). The build Mac's keychain holds the Developer ID Application identity | `APPLE_SIGNING_IDENTITY` set, and notary credentials: an App Store Connect API key, or an Apple ID with an app-specific password. Notarizing sends the app to Apple, so it waits for the owner |
 | Mac App Store | Sandboxed `.pkg` | Not scripted | Entitlements file exists. The build Mac's keychain holds Apple Distribution and "3rd Party Mac Developer Installer" identities | A scripted `productbuild` and upload, a sandbox review, an App Store Connect record for the Mac app, and an answer to guideline 4.2 |
 | iOS | App Store or TestFlight build | `apps/mobile/scripts/ios-archive.sh` | Debug build runs on the simulator and on an iPhone; the unsigned release archive builds (checked 2026-11-24) | Team ID, App Store profile, listing, privacy answers, and a version above the live 1.0 (see below) |
 | Google Play | `.aab` | `apps/mobile/scripts/android-release.sh` | Release AAB and APK build, sign, pass the 16 KB check ([DEVICE-QA.md](DEVICE-QA.md)) | Upload keystore, Play App Signing, listing, data safety form, privacy policy |
-| Windows, direct | NSIS `.exe` and `.msi`, Authenticode signed | `apps/desktop/scripts/desktop-build-windows.mjs`, on Windows | CI builds both unsigned | A code-signing certificate (`WINDOWS_CERTIFICATE_THUMBPRINT`); without one SmartScreen warns |
+| Windows, direct | NSIS `.exe` and `.msi`, Authenticode signed | `native-release.yml` with `windows_signing=azure`, or `apps/desktop/scripts/desktop-build-windows.mjs` on Windows | CI builds both unsigned | Azure Artifact Signing or a code-signing certificate (`WINDOWS_CERTIFICATE_THUMBPRINT`); without either SmartScreen warns |
 | Microsoft Store | The signed `.exe` or `.msi`, submitted as a Win32 app | Not scripted | The installers exist | Signed installer, Partner Center account. No MSIX is produced |
 | Snap Store | `avatar-companion` snap, strict confinement | `snap-build.yml` | `snap/snapcraft.yaml` written and checked against the app. **Never built**: `snapcraft` does not run on macOS, so the first build is the workflow. The name `avatar-companion` was free on 2026-11-24 | `snapcraft register`, store credentials as a secret, a first build and a run on a real desktop |
 | Homebrew | Cask `avatar-companion` in `companionintelligence/homebrew-tap` | `package-manifests.yml` | Cask generated and loads in Homebrew | A notarized macOS build. Until then the file is marked NOT PUBLISHABLE |
@@ -43,13 +46,16 @@ Not prepared: Chocolatey, Flatpak and the AUR.
    version, so the next upload needs a higher number whatever the other apps say.
 2. Run `pnpm test`, `pnpm lint` and the shells' tests: `pnpm --filter @ci-avatar/desktop test:native`
    and `pnpm --filter @ci-avatar/mobile test:native`.
-3. Dispatch the release. It refuses a tag that exists, builds every installer from one commit and
-   publishes a pre-release:
+3. Dispatch the release with `publish=true`; without it the run is a dry run. It refuses a tag that
+   exists, builds every installer from one commit and publishes a pre-release:
 
    ```bash
    gh workflow run native-release.yml --repo companionintelligence/Companion-Avatar \
-     --ref main -f tag=v0.3.0 -f android_signing=auto
+     --ref main -f tag=v0.3.0 -f android_signing=auto -f publish=true
    ```
+
+   `-f macos_signing=developer-id` and `-f windows_signing=azure` sign the desktop installers
+   ([RELEASE-PIPELINES.md](RELEASE-PIPELINES.md#secrets)).
 
 4. Render the package-manager files from that release's checksums. Add `-f macos_notarized=true` only
    when the macOS app really was notarized:
@@ -75,7 +81,9 @@ Not prepared: Chocolatey, Flatpak and the AUR.
 `apps/desktop/src-tauri/target/release/bundle/` (with the Rust that `src-tauri/rust-toolchain.toml` pins). Add
 `--target universal-apple-darwin` for the build that runs on Apple silicon and Intel, as CI does. Then
 `apps/desktop/scripts/desktop-notarize.sh "<path to the .app>"` signs, notarizes and staples it. Run
-it with `--check` first. It never uploads to a store and never prints a credential.
+it with `--check` first. It never uploads to a store and never prints a credential. In CI,
+`native-release.yml` with `macos_signing=developer-id` signs, notarizes and staples both the app and its
+disk image.
 
 The Mac App Store is a different build (sandboxed, signed with the Apple Distribution identity,
 packaged with `productbuild` into a `.pkg` signed by an installer identity, which the build Mac has) and
@@ -114,11 +122,13 @@ That builds `app-release.aab`, which is what Google Play takes (the APK exceeds 
 `app-release.apk`, then checks 16 KB page alignment. Without the four variables the outputs are
 unsigned and Play rejects them. Start on the internal testing track and read the pre-launch report.
 The upload key stays outside the repository; enrol the app in Play App Signing so Google holds the
-signing key.
+signing key. `mobile-release.yml` builds the same two files and can upload the bundle to the internal
+testing track.
 
 ### Windows
 
-CI builds the unsigned installers. To sign, run
+CI builds the unsigned installers, and `native-release.yml` with `windows_signing=azure` signs them
+with Azure Artifact Signing. To sign on your own, run
 `node apps/desktop/scripts/desktop-build-windows.mjs` on a Windows machine with the certificate
 installed and `WINDOWS_CERTIFICATE_THUMBPRINT` set. The Microsoft Store accepts the signed `.exe` or
 `.msi` as a Win32 app, so no MSIX is needed; that route has not been tried.
