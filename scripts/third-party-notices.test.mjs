@@ -24,7 +24,8 @@ import {
   parsePnpmLock,
   render,
   snapshotKey,
-  splitKey
+  splitKey,
+  titleFor
 } from './third-party-notices.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -123,6 +124,13 @@ describe('reading pnpm-lock.yaml', () => {
     expect(names.has('@capacitor/core')).toBe(true)
     expect(names.has('@capacitor/ios')).toBe(false)
     expect(names.has('@capacitor/cli')).toBe(false)
+  })
+
+  it('leaves the Android runtime out of the iOS app', () => {
+    const real = parsePnpmLock(readFileSync(path.join(ROOT, 'pnpm-lock.yaml'), 'utf8'))
+    const names = new Set([...npmClosure(real, ['apps/mobile'], { exclude: ['@capacitor/android'] }).values()].map((p) => p.name))
+    for (const name of ['@capacitor/ios', '@capacitor/core', '@capacitor/browser']) expect(names.has(name), name).toBe(true)
+    expect(names.has('@capacitor/android')).toBe(false)
   })
 })
 
@@ -313,5 +321,36 @@ describe('the rendered notices', () => {
     const ids = text.match(/^\[T\d+\] /gm) ?? []
     expect(ids.length).toBeGreaterThan(10)
     expect(new Set(ids).size).toBe(ids.length)
+  })
+})
+
+describe('the iOS notices', () => {
+  const data = merge([collect(['web', 'assets', 'ios'])])
+  const text = render(data)
+
+  it('collect with no problems, under the iOS project\'s version', () => {
+    expect(data.problems).toEqual([])
+    const pbxproj = readFileSync(path.join(ROOT, 'apps/mobile/ios/App/App.xcodeproj/project.pbxproj'), 'utf8')
+    const version = /MARKETING_VERSION = ([^;]+);/.exec(pbxproj)[1]
+    expect(text.split('\n')[0]).toBe(`THIRD-PARTY NOTICES: Avatar Companion ${version} (iOS app)`)
+  })
+
+  it('carry Capacitor\'s iOS runtime, Cordova under Apache-2.0 with its NOTICE, and the assets', () => {
+    expect(text).toMatch(/^@capacitor\/ios \d/m)
+    expect(text).toMatch(/^Apache Cordova \(Cordova\.framework\) as shipped in @capacitor\/ios \d[\s\S]{0,200}Licence: Apache-2\.0/m)
+    expect(text).toContain('Copyright 2012 The Apache Software Foundation')
+    expect(text).toContain('This product includes software developed at\nThe Apache Software Foundation')
+    expect(text).toContain('Apache License')
+    expect(text).toContain('CC BY-NC 4.0')
+    expect(text).not.toMatch(/^@capacitor\/android \d/m)
+  })
+})
+
+describe('the heading', () => {
+  it('names the apps its parts belong to', () => {
+    expect(titleFor(['web', 'assets', 'desktop', 'android'])).toBe('desktop and Android apps')
+    expect(titleFor(['web', 'assets', 'desktop'])).toBe('desktop app')
+    expect(titleFor(['web', 'assets', 'ios'])).toBe('iOS app')
+    expect(titleFor(['web', 'assets', 'desktop', 'android', 'ios'])).toBe('desktop, Android and iOS apps')
   })
 })

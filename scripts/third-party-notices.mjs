@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * third-party-notices.mjs: THIRD-PARTY-NOTICES.txt for the desktop and Android apps.
+ * third-party-notices.mjs: THIRD-PARTY-NOTICES.txt for the desktop, Android and iOS apps.
  *
  * What each app carries is read from the lockfiles, not listed by hand:
  *
@@ -19,20 +19,24 @@
  *   android  Capacitor's npm packages (apps/mobile in pnpm-lock.yaml) and the Maven libraries
  *            Gradle resolves for the release APK (gradlew :app:dependencies; Gradle keeps no
  *            lockfile here). Each Maven group's licence comes from MAVEN_GROUPS below.
+ *   ios      Capacitor's npm packages (apps/mobile in pnpm-lock.yaml) without the Android
+ *            runtime, and Apache Cordova, whose framework @capacitor/ios brings into the app.
  *
  * Usage:
  *   node scripts/third-party-notices.mjs --parts web,assets,desktop --out <dir> [--json <file>]
  *   node scripts/third-party-notices.mjs --parts android --gradle apps/mobile/android --json <file>
  *   node scripts/third-party-notices.mjs --from a.json --from b.json --out <dir> [--title "all apps"]
  *
- *   --parts <list>        Parts to collect (web, assets, desktop, android).
+ *   --parts <list>        Parts to collect (web, assets, desktop, android, ios).
  *   --from <file>         Data written by an earlier --json; repeatable, merged with --parts.
  *   --out <dir>           Write THIRD-PARTY-NOTICES.txt and LICENSE.txt (the repository licence).
  *   --json <file>         Write the collected data, for a later --from.
  *   --gradle <dir>        Run Gradle in that Android project to list the APK's Maven libraries.
  *   --gradle-deps <file>  Read that list from a saved `gradlew :app:dependencies` report instead.
  *   --title <text>        What the file covers, in its heading. By default it follows the parts:
- *                         "desktop app", "Android app", or "desktop and Android apps".
+ *                         "desktop app", "iOS app", "desktop and Android apps" and so on.
+ *   --app-version <text>  The version in the heading. By default the desktop's, or the iOS project's
+ *                         for iOS alone.
  *   --strict              Fail on a component with no licence, a licence outside ALLOWED, or no
  *                         licence text. Without it these are warnings. Release builds use it.
  *
@@ -50,6 +54,7 @@ import { ASSET_DECISION, ASSET_FOLDERS, ASSET_GROUPS, catalogueFiles } from './t
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const LICENSE_DIR = path.join(ROOT, 'scripts', 'third-party', 'licenses')
 const TAURI_DIR = path.join(ROOT, 'apps', 'desktop', 'src-tauri')
+const IOS_PBXPROJ = path.join(ROOT, 'apps', 'mobile', 'ios', 'App', 'App.xcodeproj', 'project.pbxproj')
 
 /** The targets the release workflow builds the desktop app for. */
 export const DESKTOP_TARGETS = [
@@ -63,7 +68,8 @@ export const DESKTOP_TARGETS = [
 const NPM_ROOTS = {
   web: { importers: ['apps/web'], exclude: [] },
   // @capacitor/ios is the iOS runtime; the Android app does not contain it.
-  android: { importers: ['apps/mobile'], exclude: ['@capacitor/ios'] }
+  android: { importers: ['apps/mobile'], exclude: ['@capacitor/ios'] },
+  ios: { importers: ['apps/mobile'], exclude: ['@capacitor/android'] }
 }
 
 /** Our own workspace packages: under the repository licence, not third-party. */
@@ -105,6 +111,9 @@ const LINKED_CODE = {
 /**
  * A work an npm package carries that is not the package's own, under its own licence. vad-web (ISC)
  * holds Silero VAD's model, which every build of the app ships (scripts/vite-vad-assets.mjs).
+ * @capacitor/ios (MIT) holds Apache Cordova's iOS code (CapacitorCordova, Apache-2.0 headers), which
+ * CapApp-SPM/Package.swift builds into the app as Cordova.framework. The package ships no NOTICE
+ * file, so apache/cordova-ios's is reproduced (read 2026-12-04).
  */
 const BUNDLED_IN_NPM = {
   '@ricky0123/vad-web': {
@@ -112,6 +121,13 @@ const BUNDLED_IN_NPM = {
     url: 'https://github.com/snakers4/silero-vad',
     license: 'MIT',
     holder: 'Copyright (c) 2020-present Silero Team'
+  },
+  '@capacitor/ios': {
+    name: 'Apache Cordova (Cordova.framework)',
+    url: 'https://github.com/apache/cordova-ios',
+    license: 'Apache-2.0',
+    holder: 'Copyright 2012 The Apache Software Foundation',
+    notice: 'Apache Cordova\nCopyright 2012 The Apache Software Foundation\n\nThis product includes software developed at\nThe Apache Software Foundation (http://www.apache.org/).'
   }
 }
 
@@ -533,6 +549,7 @@ function collectNpm(part, problems) {
     })
     const bundled = BUNDLED_IN_NPM[name]
     if (bundled) {
+      const text = { file: bundled.license, text: cleanText(TEMPLATES[bundled.license](bundled.holder)) }
       components.push({
         part,
         kind: 'bundled',
@@ -540,8 +557,10 @@ function collectNpm(part, problems) {
         version: `as shipped in ${name} ${version}`,
         license: bundled.license,
         url: bundled.url,
+        // An Apache-2.0 text does not name its holder, so the entry and the NOTICE do.
+        ...(bundled.notice ? { holder: bundled.holder } : {}),
         templated: false,
-        texts: [{ file: bundled.license, text: cleanText(TEMPLATES[bundled.license](bundled.holder)) }]
+        texts: bundled.notice ? [text, { file: 'NOTICE', text: bundled.notice }] : [text]
       })
     }
   }
@@ -728,7 +747,7 @@ export function collect(parts, { gradle, gradleDeps } = {}) {
   const problems = []
   const components = []
   for (const part of parts) {
-    if (part === 'web') components.push(...collectNpm('web', problems))
+    if (part === 'web' || part === 'ios') components.push(...collectNpm(part, problems))
     else if (part === 'assets') components.push(...collectAssets(problems))
     else if (part === 'desktop') components.push(...collectDesktop(problems))
     else if (part === 'android') {
@@ -736,7 +755,7 @@ export function collect(parts, { gradle, gradleDeps } = {}) {
       const report = gradleDeps ? readFileSync(gradleDeps, 'utf8') : gradle ? gradleReport(gradle) : null
       if (report === null) problems.push('android: pass --gradle <dir> or --gradle-deps <file> for the Maven libraries')
       else components.push(...collectMaven(report, problems))
-    } else throw new Error(`unknown part "${part}" (expected web, assets, desktop or android)`)
+    } else throw new Error(`unknown part "${part}" (expected web, assets, desktop, android or ios)`)
   }
   for (const c of components) {
     if (c.kind === 'asset') continue
@@ -784,8 +803,12 @@ function heading(text, char = '=') {
   return `${text}\n${char.repeat(Math.min(78, text.length))}`
 }
 
-function appVersion() {
+/** The heading's version: the desktop's, or the iOS project's for iOS alone. */
+function appVersion(parts) {
   try {
+    if (!parts.includes('desktop') && !parts.includes('android') && parts.includes('ios')) {
+      return /MARKETING_VERSION = ([^;]+);/.exec(readFileSync(IOS_PBXPROJ, 'utf8'))[1].trim()
+    }
     return JSON.parse(readFileSync(path.join(TAURI_DIR, 'tauri.conf.json'), 'utf8')).version
   } catch {
     return 'unknown'
@@ -796,7 +819,8 @@ const PART_TITLES = {
   assets: 'Avatars, animations, props and studio lighting',
   web: 'npm packages in the web app (every app)',
   desktop: 'Rust crates in the desktop app',
-  android: 'Android libraries'
+  android: 'Android libraries',
+  ios: 'iOS libraries'
 }
 
 function renderAssets(components) {
@@ -832,17 +856,19 @@ function renderAssets(components) {
   return out
 }
 
-/** Render merged data into the text of THIRD-PARTY-NOTICES.txt. */
+/** The apps a part belongs to, as the heading names them. */
+const APP_NAMES = [['desktop', 'desktop'], ['android', 'Android'], ['ios', 'iOS']]
+
 /** What a notices file covers, from the parts it was made from. */
 export function titleFor(parts) {
-  const desktop = parts.includes('desktop')
-  const android = parts.includes('android')
-  if (desktop && !android) return 'desktop app'
-  if (android && !desktop) return 'Android app'
-  return 'desktop and Android apps'
+  const apps = APP_NAMES.filter(([part]) => parts.includes(part)).map(([, name]) => name)
+  if (!apps.length) return 'desktop and Android apps'
+  if (apps.length === 1) return `${apps[0]} app`
+  return `${apps.slice(0, -1).join(', ')} and ${apps.at(-1)} apps`
 }
 
-export function render(data, { title = titleFor(data.parts), version = appVersion() } = {}) {
+/** Render merged data into the text of THIRD-PARTY-NOTICES.txt. */
+export function render(data, { title = titleFor(data.parts), version = appVersion(data.parts) } = {}) {
   const textIds = new Map() // cleaned text -> { id, users: [] }
   const refFor = (component) =>
     component.texts.map((t) => {
@@ -866,19 +892,25 @@ export function render(data, { title = titleFor(data.parts), version = appVersio
   out.push('')
   out.push('Required Notice: Copyright LifeScope INC, DBA Companion Intelligence (https://ci.computer)')
   out.push('')
+  const sources = [
+    'pnpm-lock.yaml',
+    data.parts.includes('desktop') && 'apps/desktop/src-tauri/Cargo.lock',
+    data.parts.includes('android') && 'the Android build\'s resolved libraries',
+    data.parts.includes('assets') && 'the asset catalogue in scripts/third-party/assets.mjs'
+  ].filter(Boolean)
   out.push(
     wrap(
       'This file lists the third-party software and content in the app, with the licence each came ' +
         'under. It is generated by scripts/third-party-notices.mjs in ' +
-        'https://github.com/companionintelligence/Companion-Avatar from pnpm-lock.yaml, ' +
-        'apps/desktop/src-tauri/Cargo.lock, the Android build\'s resolved libraries and the asset ' +
-        'catalogue in scripts/third-party/assets.mjs. Licence texts that several components share ' +
-        'are printed once, at the end, and referred to as [T1], [T2] and so on.'
+        'https://github.com/companionintelligence/Companion-Avatar from ' +
+        `${sources.length > 1 ? `${sources.slice(0, -1).join(', ')} and ${sources.at(-1)}` : sources[0]}. ` +
+        'Licence texts that several components share are printed once, at the end, and referred to ' +
+        'as [T1], [T2] and so on.'
     )
   )
   out.push('')
 
-  const order = ['assets', 'web', 'desktop', 'android']
+  const order = ['assets', 'web', 'desktop', 'android', 'ios']
   const sections = order.filter((p) => data.components.some((c) => c.part === p))
   out.push('Contents')
   sections.forEach((p, i) => out.push(`  ${i + 1}. ${PART_TITLES[p]}`))
@@ -942,6 +974,16 @@ export function render(data, { title = titleFor(data.parts), version = appVersio
   return out.join('\n').replace(/\n{3,}/g, '\n\n')
 }
 
+/** Writes THIRD-PARTY-NOTICES.txt and LICENSE.txt (the repository licence) into `dir`. */
+export function writeNotices(data, dir, options = {}) {
+  const text = render(data, options)
+  const leak = text.split('\n').find((line) => LOCAL_PATH.test(line))
+  if (leak) throw new Error(`refusing to write a local path into the notices: ${leak.trim()}`)
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(path.join(dir, 'THIRD-PARTY-NOTICES.txt'), `${text}\n`)
+  copyFileSync(path.join(ROOT, 'LICENSE'), path.join(dir, 'LICENSE.txt'))
+}
+
 // ---- command line ----------------------------------------------------------------------------
 
 function parseArgs(argv) {
@@ -959,6 +1001,7 @@ function parseArgs(argv) {
     else if (a === '--gradle') args.gradle = next()
     else if (a === '--gradle-deps') args.gradleDeps = next()
     else if (a === '--title') args.title = next()
+    else if (a === '--app-version') args.appVersion = next()
     else if (a === '--strict') args.strict = true
     else throw new Error(`unknown argument ${a}`)
   }
@@ -980,14 +1023,8 @@ function main() {
     mkdirSync(path.dirname(path.resolve(args.json)), { recursive: true })
     writeFileSync(args.json, JSON.stringify(data, null, 1))
   }
-  if (args.out) {
-    mkdirSync(args.out, { recursive: true })
-    const text = render(data, args.title ? { title: args.title } : {})
-    const leak = text.split('\n').find((line) => LOCAL_PATH.test(line))
-    if (leak) throw new Error(`refusing to write a local path into the notices: ${leak.trim()}`)
-    writeFileSync(path.join(args.out, 'THIRD-PARTY-NOTICES.txt'), `${text}\n`)
-    copyFileSync(path.join(ROOT, 'LICENSE'), path.join(args.out, 'LICENSE.txt'))
-  }
+  // An empty --title or --app-version leaves the default, so a workflow can pass an empty input.
+  if (args.out) writeNotices(data, args.out, { title: args.title || undefined, version: args.appVersion || undefined })
   const counts = data.parts.map((p) => `${p} ${data.components.filter((c) => c.part === p).length}`).join(', ')
   console.log(`third-party-notices: ${counts}${args.out ? ` -> ${path.join(args.out, 'THIRD-PARTY-NOTICES.txt')}` : ''}`)
 }
