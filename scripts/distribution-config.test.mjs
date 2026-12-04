@@ -101,5 +101,6 @@ describe('.github/workflows/snap-build.yml', () => {
     expect(workflow).toMatch(/default: none/)
     expect(workflow).toMatch(/if: inputs\.publish != 'none'/)
     expect(workflow).toContain('SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}')
+    expect(workflow).toContain("HAS_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS != '' }}")
   })
 })
