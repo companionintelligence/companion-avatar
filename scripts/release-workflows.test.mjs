@@ -231,3 +231,40 @@ describe('the Android signing steps', () => {
     }
   })
 })
+
+describe('mobile-release.yml: the input check', () => {
+  const workflow = read('mobile-release.yml')
+  const defaults = { BUILD_NUMBER: '7', IOS_VERSION: '', XCODE_VERSION: '', PLATFORMS: 'both', PLAY_UPLOAD: 'none', TESTFLIGHT_UPLOAD: 'false' }
+  const check = (env) => runStep(workflow, 'Check the inputs', { env: { ...defaults, ...env } })
+
+  it('reads the platforms and the uploads', () => {
+    const block = step(workflow, 'Check the inputs')
+    for (const [name, input] of [['PLATFORMS', 'platforms'], ['PLAY_UPLOAD', 'play_upload'], ['TESTFLIGHT_UPLOAD', 'testflight_upload']]) {
+      expect(block).toContain(`${name}: \${{ inputs.${input} }}\n`)
+    }
+  })
+
+  it.skipIf(noBash)('fails a request to upload an app the run does not build', () => {
+    for (const env of [
+      { PLATFORMS: 'ios', PLAY_UPLOAD: 'internal-draft' },
+      { PLATFORMS: 'ios', PLAY_UPLOAD: 'internal' },
+      { PLATFORMS: 'android', TESTFLIGHT_UPLOAD: 'true', IOS_VERSION: '1.1' }
+    ]) {
+      const run = check(env)
+      expect(run.status, JSON.stringify(env)).toBe(1)
+      expect(run.output).toContain('::error::')
+    }
+  })
+
+  it.skipIf(noBash)('lets the defaults and matching uploads through', () => {
+    for (const env of [
+      {},
+      { PLATFORMS: 'android', PLAY_UPLOAD: 'internal' },
+      { PLATFORMS: 'ios', TESTFLIGHT_UPLOAD: 'true', IOS_VERSION: '1.1' },
+      { PLATFORMS: 'both', PLAY_UPLOAD: 'internal-draft', TESTFLIGHT_UPLOAD: 'true', IOS_VERSION: '1.1' }
+    ]) {
+      const run = check(env)
+      expect(run.status, `${JSON.stringify(env)} ${run.output}`).toBe(0)
+    }
+  })
+})
