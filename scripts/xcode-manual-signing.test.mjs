@@ -3,7 +3,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
-import { manualSigning } from './xcode-manual-signing.mjs'
+import { exportOptions, manualSigning } from './xcode-manual-signing.mjs'
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
 const project = readFileSync(path.join(root, 'apps/mobile/ios/App/App.xcodeproj/project.pbxproj'), 'utf8')
@@ -41,5 +41,22 @@ describe('manual signing for CI', () => {
     expect(() => manualSigning(project, { target: 'App', team: 'abc', profile: 'p' })).toThrow(/team ID/)
     expect(() => manualSigning(project, { target: 'App', team: 'ABCDE12345', profile: '' })).toThrow(/profile/)
     expect(() => manualSigning(project, { target: 'Nope', team: 'ABCDE12345', profile: 'p' })).toThrow(/no target/)
+  })
+})
+
+describe('App Store Connect export options', () => {
+  const options = exportOptions({ team: 'ABCDE12345', profile: "Owner's <store> & profile", bundleId: 'com.companionintelligence.avatar' })
+
+  it('exports for App Store Connect with the named profile and keeps our version numbers', () => {
+    expect(options).toContain('<key>method</key>\n\t<string>app-store-connect</string>')
+    expect(options).toContain('<key>destination</key>\n\t<string>export</string>')
+    expect(options).toContain('<key>com.companionintelligence.avatar</key>\n\t\t<string>Owner\'s &lt;store&gt; &amp; profile</string>')
+    expect(options).toContain('<key>manageAppVersionAndBuildNumber</key>\n\t<false/>')
+  })
+
+  it('uploads only when asked', () => {
+    const upload = exportOptions({ team: 'ABCDE12345', profile: 'p', bundleId: 'com.example.app', destination: 'upload' })
+    expect(upload).toContain('<string>upload</string>')
+    expect(() => exportOptions({ team: 'ABCDE12345', profile: 'p', bundleId: 'com.example.app', destination: 'submit' })).toThrow(/destination/)
   })
 })

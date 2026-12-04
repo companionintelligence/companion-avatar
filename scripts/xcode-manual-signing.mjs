@@ -7,21 +7,54 @@
  *   SIGNING_TEAM=ABCDE12345 SIGNING_PROFILE="profile name" \
  *     node scripts/xcode-manual-signing.mjs <project.pbxproj> <target>
  *
- * SIGNING_IDENTITY defaults to "Apple Distribution". The file is rewritten in place: callers that
- * keep the checkout restore it. Used by apps/mobile/scripts/ios-store-build.sh.
+ *   SIGNING_TEAM=... SIGNING_PROFILE=... \
+ *     node scripts/xcode-manual-signing.mjs --export-options <out.plist> <bundle id> <export|upload>
+ *
+ * The second form writes App Store Connect export options for the same manual signing, with
+ * Xcode's own version numbering turned off; `upload` sends the build to App Store Connect.
+ * SIGNING_IDENTITY defaults to "Apple Distribution". The project file is rewritten in place:
+ * callers that keep the checkout restore it. Used by apps/mobile/scripts/ios-store-build.sh.
  */
-import { readFileSync, writeFileSync } from 'node:fs'
-import path from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 
 const MANAGED = /^\t\t\t\t"?(?:CODE_SIGN_IDENTITY|CODE_SIGN_STYLE|DEVELOPMENT_TEAM|PROVISIONING_PROFILE|PROVISIONING_PROFILE_SPECIFIER)(?:\[[^\]]*\])?"? = .*;$/
 
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const quoted = (value) => `"${value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`
 
-export function manualSigning(pbxproj, { target, team, profile, identity = 'Apple Distribution', configuration = 'Release' }) {
+function checkSigning(team, profile) {
   if (!/^[A-Z0-9]{10}$/.test(team ?? '')) throw new Error('the team ID must be 10 characters, A-Z and 0-9')
   if (!profile || /[\r\n]/.test(profile)) throw new Error('a provisioning profile name is needed')
+}
+
+const xml = (value) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+
+export function exportOptions({ team, profile, bundleId, destination = 'export', identity = 'Apple Distribution' }) {
+  checkSigning(team, profile)
+  if (!/^[A-Za-z0-9.-]+$/.test(bundleId ?? '')) throw new Error('a bundle id is needed')
+  if (!['export', 'upload'].includes(destination)) throw new Error('the destination is export or upload')
+  const string = (key, value) => `\t<key>${key}</key>\n\t<string>${xml(value)}</string>`
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">',
+    '<plist version="1.0">',
+    '<dict>',
+    string('method', 'app-store-connect'),
+    string('destination', destination),
+    string('teamID', team),
+    string('signingStyle', 'manual'),
+    string('signingCertificate', identity),
+    `\t<key>provisioningProfiles</key>\n\t<dict>\n\t\t<key>${xml(bundleId)}</key>\n\t\t<string>${xml(profile)}</string>\n\t</dict>`,
+    '\t<key>manageAppVersionAndBuildNumber</key>\n\t<false/>',
+    '</dict>',
+    '</plist>',
+    ''
+  ].join('\n')
+}
+
+export function manualSigning(pbxproj, { target, team, profile, identity = 'Apple Distribution', configuration = 'Release' }) {
+  checkSigning(team, profile)
   const list = new RegExp(
     `/\\* Build configuration list for PBXNativeTarget "?${escapeRegExp(target)}"? \\*/ = \\{[\\s\\S]*?buildConfigurations = \\(([\\s\\S]*?)\\);`
   ).exec(pbxproj)
@@ -42,17 +75,32 @@ export function manualSigning(pbxproj, { target, team, profile, identity = 'Appl
   })
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
-  const [file, target] = process.argv.slice(2)
+// Compared by real path, so a run through a symlinked folder still runs (and still fails).
+function runDirectly() {
   try {
-    const signed = manualSigning(readFileSync(file, 'utf8'), {
-      target,
-      team: process.env.SIGNING_TEAM,
-      profile: process.env.SIGNING_PROFILE,
-      identity: process.env.SIGNING_IDENTITY || undefined
-    })
-    writeFileSync(file, signed)
-    console.log(`xcode-manual-signing: ${target} Release signs manually with the given profile.`)
+    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
+  } catch {
+    return false
+  }
+}
+
+if (runDirectly()) {
+  const args = process.argv.slice(2)
+  const signing = {
+    team: process.env.SIGNING_TEAM,
+    profile: process.env.SIGNING_PROFILE,
+    identity: process.env.SIGNING_IDENTITY || undefined
+  }
+  try {
+    if (args[0] === '--export-options') {
+      const [, out, bundleId, destination] = args
+      writeFileSync(out, exportOptions({ ...signing, bundleId, destination }))
+      console.log(`xcode-manual-signing: wrote App Store Connect export options (${destination}).`)
+    } else {
+      const [file, target] = args
+      writeFileSync(file, manualSigning(readFileSync(file, 'utf8'), { ...signing, target }))
+      console.log(`xcode-manual-signing: ${target} Release signs manually with the given profile.`)
+    }
   } catch (error) {
     console.error(`xcode-manual-signing: ${error.message}`)
     process.exitCode = 2
