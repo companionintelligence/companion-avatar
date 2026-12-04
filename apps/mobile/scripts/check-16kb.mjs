@@ -15,10 +15,10 @@
  * Needs `unzip`. Exit 0: ready. 1: not ready. 2: could not check.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, realpathSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 export const PAGE = 0x4000n;
 const BIG = { maxBuffer: 1024 * 1024 * 1024 };
@@ -128,7 +128,16 @@ function main(file) {
   return failed ? 1 : 0;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+// Compared by real path, so a run through a symlinked folder still runs (and still fails).
+function runDirectly() {
+  try {
+    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
+
+if (runDirectly()) {
   try {
     process.exitCode = main(process.argv[2]);
   } catch (error) {

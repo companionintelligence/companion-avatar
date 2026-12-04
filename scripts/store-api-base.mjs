@@ -11,9 +11,9 @@
  *
  * Exit 0: fine. 1: a preflight was refused. 2: the address cannot be used or did not answer.
  */
+import { realpathSync } from 'node:fs'
 import { isIP } from 'node:net'
-import path from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { fileURLToPath } from 'node:url'
 
 export const MOBILE_ORIGINS = ['capacitor://localhost', 'https://localhost']
 
@@ -77,6 +77,15 @@ export async function main(value, fetchImpl = fetch, log = console.log) {
   return code
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+// Compared by real path, so a run through a symlinked folder still runs (and still fails).
+function runDirectly() {
+  try {
+    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
+  } catch {
+    return false
+  }
+}
+
+if (runDirectly()) {
   process.exitCode = await main(process.argv[2])
 }

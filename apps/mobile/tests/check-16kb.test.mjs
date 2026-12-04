@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -98,5 +98,17 @@ test('passes an AAB without native libraries without needing bundletool, and fai
   } finally {
     rmSync(bare.dir, { recursive: true, force: true });
     rmSync(libs.dir, { recursive: true, force: true });
+  }
+});
+
+test('still checks when run through a symlinked folder', { skip: process.platform === 'win32' }, () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'avatar-16kb-link-'));
+  try {
+    symlinkSync(path.dirname(script), path.join(dir, 'scripts'));
+    const result = spawnSync(process.execPath, [path.join(dir, 'scripts/check-16kb.mjs')], { encoding: 'utf8' });
+    assert.equal(result.status, 2, 'a run that does nothing would pass every build');
+    assert.match(result.stderr, /usage/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });

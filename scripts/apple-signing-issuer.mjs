@@ -12,9 +12,8 @@
  * logs of this public repository are public.
  */
 import { X509Certificate } from 'node:crypto'
-import { readFileSync } from 'node:fs'
-import path from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { readFileSync, realpathSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 
 /** The issuer's fields of a DER or PEM certificate, and its expiry. */
 export function readIssuer(bytes) {
@@ -40,7 +39,16 @@ export function describeIssuer({ fields, validTo }) {
   return { lines, warning }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+// Compared by real path, so a run through a symlinked folder still runs (and still fails).
+function runDirectly() {
+  try {
+    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
+  } catch {
+    return false
+  }
+}
+
+if (runDirectly()) {
   try {
     const { lines, warning } = describeIssuer(readIssuer(readFileSync(process.argv[2])))
     for (const line of lines) console.log(line)
