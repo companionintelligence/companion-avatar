@@ -15,7 +15,8 @@ name: Mobile release
 #                      APP_ALLOWED_ORIGINS; a run that uploads refuses a proxy that does not answer.
 #   build_number       Android versionCode and iOS CFBundleVersion. Default: minutes since 2026-01-01
 #                      UTC, which every later run exceeds.
-#   ios_version        CFBundleShortVersionString. Default: the project's MARKETING_VERSION.
+#   ios_version        CFBundleShortVersionString. Default: the project's MARKETING_VERSION. Required
+#                      with testflight_upload, since only App Store Connect says which version is next.
 #   xcode_version      e.g. 27.0 selects /Applications/Xcode_27.0.app for the iOS job. A version
 #                      starting 27 runs that job on the xcode-27 runner, anything else on macos-26,
 #                      which has Xcode 26 only. Default: the macos-26 runner's Xcode.
@@ -56,7 +57,7 @@ on:
         required: false
         type: string
       ios_version:
-        description: iOS version, e.g. 1.0 (empty = the project's)
+        description: iOS version, e.g. 1.1 (empty = the project's; an upload needs it)
         required: false
         type: string
       xcode_version:
@@ -132,6 +133,10 @@ jobs:
           fi
           if [ "$PLATFORMS" = android ] && [ "$TESTFLIGHT_UPLOAD" = true ]; then
             echo "::error::testflight_upload needs the iOS build: set platforms to both or ios, or turn testflight_upload off."
+            exit 1
+          fi
+          if [ "$TESTFLIGHT_UPLOAD" = true ] && [ -z "$IOS_VERSION" ]; then
+            echo "::error::testflight_upload needs ios_version: check App Store Connect for the version to upload. The project's 1.0 may already be released."
             exit 1
           fi
           number="$BUILD_NUMBER"

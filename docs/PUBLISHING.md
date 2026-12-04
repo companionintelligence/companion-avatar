@@ -43,7 +43,8 @@ Not prepared: Chocolatey, Flatpak and the AUR.
    `snap/snapcraft.yaml` (a test fails if the snap differs from the desktop version).
    The iOS version is separate: `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in
    `apps/mobile/ios/App/App.xcodeproj/project.pbxproj` are 1.0 and 1 today, which is the live App Store
-   version, so the next upload needs a higher number whatever the other apps say.
+   version, so the next upload needs a higher number whatever the other apps say (`ios_version` in
+   `mobile-release.yml`, which a TestFlight upload requires).
 2. Run `pnpm test`, `pnpm lint` and the shells' tests: `pnpm --filter @ci-avatar/desktop test:native`
    and `pnpm --filter @ci-avatar/mobile test:native`.
 3. Dispatch the release with `publish=true`; without it the run is a dry run. It refuses a tag that

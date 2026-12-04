@@ -256,6 +256,14 @@ describe('mobile-release.yml: the input check', () => {
     }
   })
 
+  it.skipIf(noBash)('needs the version of a TestFlight upload to be given', () => {
+    for (const platforms of ['both', 'ios']) {
+      const run = check({ PLATFORMS: platforms, TESTFLIGHT_UPLOAD: 'true' })
+      expect(run.status, platforms).toBe(1)
+      expect(run.output).toContain('ios_version')
+    }
+  })
+
   it.skipIf(noBash)('lets the defaults and matching uploads through', () => {
     for (const env of [
       {},

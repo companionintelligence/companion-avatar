@@ -35,7 +35,7 @@ gh workflow run mobile-release.yml --repo $repo --ref main                   # d
 gh workflow run mobile-release.yml --repo $repo --ref main -f platforms=android \
   -f android_signing=keystore -f play_upload=internal-draft
 gh workflow run mobile-release.yml --repo $repo --ref main -f platforms=ios \
-  -f ios_signing=distribution -f testflight_upload=true
+  -f ios_version=1.1 -f ios_signing=distribution -f testflight_upload=true   # the version due next
 gh workflow run native-release.yml --repo $repo --ref main -f tag=v0.3.0 \
   -f android_signing=keystore -f macos_signing=developer-id -f windows_signing=azure -f publish=true
 gh workflow run snap-build.yml --repo $repo --ref main -f publish=edge
@@ -47,8 +47,9 @@ iOS runtime and the Cordova framework it ships, and `ios-store-build.sh` refuses
 screen of either app shows them.
 
 Each workflow file starts with its inputs. Build numbers default to the minutes since 2026-01-01 UTC,
-which every later run exceeds. TestFlight uploads go through `xcodebuild` with an App Store Connect API
-key, not `altool`, and nothing is submitted for review. Play uploads go to the internal track only.
+which every later run exceeds. A TestFlight upload from `mobile-release.yml` needs `ios_version`.
+TestFlight uploads go through `xcodebuild` with an App Store Connect API key, not `altool`, and nothing
+is submitted for review. Play uploads go to the internal track only.
 
 ## Secrets
 
