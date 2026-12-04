@@ -17,9 +17,9 @@ licence (MIT, Apache-2.0, ISC, BSD, Zlib, OFL-1.1 or similar).
 
 ## Notices inside the apps
 
-The desktop and Android apps each carry `THIRD-PARTY-NOTICES.txt` and
+The desktop, Android and iOS apps each carry `THIRD-PARTY-NOTICES.txt` and
 `LICENSE.txt`, and every native release attaches a `THIRD-PARTY-NOTICES.txt` that
-covers both.
+covers the desktop and Android apps.
 `scripts/third-party-notices.mjs` writes them from `pnpm-lock.yaml`,
 `apps/desktop/src-tauri/Cargo.lock` and the Android build's resolved
 libraries, with each licence text and, for the MPL-2.0 crates, where their

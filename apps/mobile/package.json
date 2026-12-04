@@ -8,11 +8,12 @@
     "build:web": "pnpm --filter @ci-avatar/web build",
     "sync": "cap sync",
     "sync:android": "cap sync android",
-    "sync:ios": "cap sync ios",
+    "sync:ios": "cap sync ios && npm run notices:ios",
     "open:android": "cap open android",
     "open:ios": "cap open ios",
     "test:native": "node --test tests/*.test.mjs",
-    "notices": "node ../../scripts/third-party-notices.mjs --parts web,assets,android --gradle android --out android/app/src/main/assets/licenses"
+    "notices": "node ../../scripts/third-party-notices.mjs --parts web,assets,android --gradle android --out android/app/src/main/assets/licenses",
+    "notices:ios": "node ../../scripts/third-party-notices.mjs --parts web,assets,ios --out ios/App/App/public/licenses"
   },
   "dependencies": {
     "@capacitor/browser": "^8.0.0",

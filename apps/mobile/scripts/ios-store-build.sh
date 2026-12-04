@@ -13,9 +13,10 @@
 #           with the API key, never altool. Nothing is submitted for review.
 #
 # IOS_BUILD_NUMBER is CFBundleVersion and must be new for each upload. IOS_VERSION replaces the
-# project's MARKETING_VERSION. Run `pnpm exec cap sync ios` first: this script does not build the web
-# app. Output lands in ios/DerivedData/store/, which is gitignored and emptied on each run. The
-# project file is changed only while a signed build runs, and restored when the script ends.
+# project's MARKETING_VERSION. Run `pnpm sync:ios` in apps/mobile first (cap sync and the third-party
+# notices): this script does not build the web app, and an app without the notices is refused. Output
+# lands in ios/DerivedData/store/, which is gitignored and emptied on each run. The project file is
+# changed only while a signed build runs, and restored when the script ends.
 set -euo pipefail
 
 die() { echo "ios-store-build: $*" >&2; exit 2; }
@@ -54,7 +55,8 @@ if [[ "$MODE" == upload ]]; then
 fi
 command -v xcodebuild >/dev/null 2>&1 || die "xcodebuild not found"
 command -v node >/dev/null 2>&1 || die "node not found"
-[[ -f "$IOS_DIR/App/App/public/index.html" ]] || die "web bundle missing: run 'pnpm exec cap sync ios' in apps/mobile first"
+[[ -f "$IOS_DIR/App/App/public/index.html" ]] || die "web bundle missing: run 'pnpm sync:ios' in apps/mobile first"
+[[ -f "$IOS_DIR/App/App/public/licenses/THIRD-PARTY-NOTICES.txt" ]] || die "third-party notices missing: run 'pnpm sync:ios' in apps/mobile first"
 
 XCODE_VERSION="$(xcodebuild -version | awk 'NR==1 {print $2}')"
 XCODE_MAJOR="${XCODE_VERSION%%.*}"
@@ -102,6 +104,7 @@ check_app() {
   plutil -extract UILaunchStoryboardName raw -o - "$plist" >/dev/null || die "no launch screen key"
   plutil -extract UIApplicationSceneManifest xml1 -o /dev/null "$plist" || die "no UIScene manifest"
   [[ -f "$app/public/index.html" ]] || die "the web bundle is missing from the app"
+  [[ -f "$app/public/licenses/THIRD-PARTY-NOTICES.txt" ]] || die "the app carries no third-party notices"
   APP_VERSION="$version"
   echo "ios-store-build: $id $version ($build), SDK $(plutil -extract DTSDKName raw -o - "$plist"), minimum iOS $(plutil -extract MinimumOSVersion raw -o - "$plist")"
 }

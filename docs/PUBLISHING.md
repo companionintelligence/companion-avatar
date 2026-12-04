@@ -94,10 +94,11 @@ only native behaviour is opening links in the system browser.
 
 ```bash
 pnpm --filter @ci-avatar/web build
-pnpm --filter @ci-avatar/mobile exec cap sync ios
+pnpm --filter @ci-avatar/mobile sync:ios
 APPLE_TEAM_ID=<10 characters> APPLE_APP_STORE_PROFILE="<profile name>" apps/mobile/scripts/ios-archive.sh
 ```
 
+`sync:ios` copies the web build into the project and writes the third-party notices the app carries.
 The script writes an `.xcarchive` and an exported `.ipa` under `apps/mobile/ios/DerivedData/`, and never
 uploads. Upload with Xcode's Organizer or Transporter. Run `apps/mobile/scripts/ios-archive.sh --unsigned`
 for a compile-only check that needs no team. The bundle ID `com.companionintelligence.avatar` is the

@@ -137,7 +137,7 @@ web build comes first.
 | Web | Vite, React, three.js | `pnpm --filter @ci-avatar/web build` | `apps/web/dist` | Deployed at [avatar.ci.computer](https://avatar.ci.computer) |
 | Docker | nginx, and the proxy | [Docker / CI Hub](#docker--ci-hub) | Two images on GHCR | Published |
 | macOS, Windows, Linux | Tauri 2 | `pnpm --filter @ci-avatar/desktop build` | dmg, NSIS and MSI, deb and rpm | v0.2.0 pre-release |
-| iOS | Capacitor 8, Xcode | `cap sync ios`, then `xcodebuild` | `.app`, `.xcarchive`, `.ipa` | Runs on the simulator and an iPhone; the App Store build is the owner's |
+| iOS | Capacitor 8, Xcode | `sync:ios`, then `xcodebuild` | `.app`, `.xcarchive`, `.ipa` | Runs on the simulator and an iPhone; the App Store build is the owner's |
 | Android | Capacitor 8, Gradle | `cap sync android`, then `./gradlew` | `.apk`, `.aab` | v0.2.0 pre-release APK |
 | Snap | snapcraft | [`snap-build.yml`](.github/workflows/snap-build.yml) | `.snap` | Written, not built yet |
 | Vision Pro | WebSpatial | `pnpm dev:vision` | | Needs visionOS |
@@ -194,7 +194,7 @@ More in [apps/desktop/README.md](apps/desktop/README.md).
 
 ```bash
 pnpm --filter @ci-avatar/web build
-pnpm --filter @ci-avatar/mobile exec cap sync ios
+pnpm --filter @ci-avatar/mobile sync:ios      # cap sync, and the third-party notices into the app
 cd apps/mobile/ios/App
 
 # the simulator

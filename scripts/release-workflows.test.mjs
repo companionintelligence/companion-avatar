@@ -1,4 +1,6 @@
-import { readFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
@@ -45,6 +47,56 @@ function secretJobs(workflow) {
   )
 }
 
+/** The block of the step with this name. */
+function step(workflow, name) {
+  const found = workflow.split(/^(?= {6}- )/m).find((block) => block.startsWith(`      - name: ${name}\n`))
+  if (!found) throw new Error(`no step named "${name}"`)
+  return found
+}
+
+/**
+ * Runs a step's script with the runner's bash options, in a new folder holding `files`, with only `env`
+ * and with `stubs` (bash bodies) as stand-in commands first on PATH. Returns the exit status, the output,
+ * what the stand-ins wrote to $LOG and the text of each file named in `keep` (null if there is none).
+ */
+function runStep(workflow, name, { env = {}, stubs = {}, files = {}, keep = [] } = {}) {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'avatar-step-'))
+  try {
+    const bin = path.join(dir, 'bin')
+    mkdirSync(bin)
+    for (const [command, body] of Object.entries(stubs)) {
+      writeFileSync(path.join(bin, command), `#!/usr/bin/env bash\n${body}\n`, { mode: 0o755 })
+    }
+    for (const [file, text] of Object.entries(files)) {
+      mkdirSync(path.join(dir, path.dirname(file)), { recursive: true })
+      writeFileSync(path.join(dir, file), text, { mode: 0o755 })
+    }
+    const log = path.join(dir, 'log')
+    writeFileSync(log, '')
+    const [script] = runScripts(step(workflow, name))
+    const run = spawnSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', '-c', script], {
+      cwd: dir,
+      encoding: 'utf8',
+      env: {
+        PATH: `${bin}${path.delimiter}${process.env.PATH}`,
+        HOME: dir,
+        LOG: log,
+        RUNNER_TEMP: dir,
+        GITHUB_OUTPUT: path.join(dir, 'output'),
+        GITHUB_STEP_SUMMARY: path.join(dir, 'summary'),
+        ...env
+      }
+    })
+    const kept = keep.map((file) => path.join(dir, file)).map((file) => (existsSync(file) ? readFileSync(file, 'utf8') : null))
+    return { status: run.status, output: `${run.stdout}${run.stderr}`, log: readFileSync(log, 'utf8'), kept }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+// The step scripts are bash.
+const noBash = process.platform === 'win32'
+
 describe.each(WORKFLOWS)('.github/workflows/%s', (file) => {
   const workflow = read(file)
 
@@ -90,5 +142,37 @@ describe('jobs that read secrets', () => {
     ['snap-build.yml', { publish: 'snap-store' }]
   ])('%s: these jobs, in these environments', (file, expected) => {
     expect(secretJobs(read(file))).toEqual(expected)
+  })
+})
+
+describe.skipIf(noBash)('mobile-release.yml: the iOS notices', () => {
+  const workflow = read('mobile-release.yml')
+
+  it('writes them with the iOS part and the version being built', () => {
+    const run = runStep(workflow, 'Third-party notices for the web app, the assets and the iOS app', {
+      env: { IOS_VERSION: '1.1' },
+      stubs: { node: 'printf "%s " "$@" >> "$LOG"; echo >> "$LOG"' }
+    })
+    expect(run.status, run.output).toBe(0)
+    expect(run.log.trim().split('\n').map((line) => line.trim())).toEqual([
+      'scripts/third-party-notices.mjs --parts web --json notices/web.json',
+      'scripts/third-party-notices.mjs --parts assets --json notices/assets.json',
+      'scripts/third-party-notices.mjs --from notices/web.json --from notices/assets.json --parts ios --app-version 1.1 --out notices/ios'
+    ])
+  })
+
+  it('puts them in the app, over any that came with the web build', () => {
+    const licenses = 'apps/mobile/ios/App/App/public/licenses'
+    const run = runStep(workflow, 'Copy the web app and its notices into the iOS project', {
+      files: {
+        'notices/ios/THIRD-PARTY-NOTICES.txt': 'the iOS app',
+        'notices/ios/LICENSE.txt': 'the licence',
+        [`${licenses}/THIRD-PARTY-NOTICES.txt`]: 'something older'
+      },
+      stubs: { pnpm: ':' },
+      keep: [`${licenses}/THIRD-PARTY-NOTICES.txt`, `${licenses}/LICENSE.txt`]
+    })
+    expect(run.status, run.output).toBe(0)
+    expect(run.kept).toEqual(['the iOS app', 'the licence'])
   })
 })

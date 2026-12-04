@@ -41,6 +41,11 @@ gh workflow run native-release.yml --repo $repo --ref main -f tag=v0.3.0 \
 gh workflow run snap-build.yml --repo $repo --ref main -f publish=edge
 ```
 
+Both phone apps carry `THIRD-PARTY-NOTICES.txt` and `LICENSE.txt`, in `assets/licenses/` on Android and
+`public/licenses/` on iOS. The iOS list covers the web app's packages, the asset credits, Capacitor's
+iOS runtime and the Cordova framework it ships, and `ios-store-build.sh` refuses an app without it. No
+screen of either app shows them.
+
 Each workflow file starts with its inputs. Build numbers default to the minutes since 2026-01-01 UTC,
 which every later run exceeds. TestFlight uploads go through `xcodebuild` with an App Store Connect API
 key, not `altool`, and nothing is submitted for review. Play uploads go to the internal track only.
