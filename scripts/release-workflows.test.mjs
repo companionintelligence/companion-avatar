@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -193,6 +193,19 @@ describe('mobile-release.yml: the Play upload', () => {
     // `track` is deprecated, and without either the pinned action releases to production.
     expect(inputs).not.toMatch(/^ {10}track:/m)
     expect(inputs).not.toMatch(/^ {10}[\w]+: .*production/m)
+  })
+})
+
+describe('the Azure signing steps', () => {
+  it('set cache-dependencies: false in every workflow', () => {
+    const steps = readdirSync(path.join(root, '.github/workflows')).flatMap((file) =>
+      read(file)
+        .split(/^(?= {6}- )/m)
+        .filter((block) => /^\s+(?:- )?uses: azure\/artifact-signing-action@/im.test(block))
+        .map((block) => ({ file, inputs: /^ {8}with:\n((?: {10}.*\n)+)/m.exec(block)?.[1] }))
+    )
+    expect(steps.length).toBeGreaterThan(0)
+    for (const { file, inputs } of steps) expect(inputs, file).toMatch(/^ {10}cache-dependencies: false$/m)
   })
 })
 

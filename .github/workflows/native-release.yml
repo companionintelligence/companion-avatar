@@ -845,6 +845,7 @@ jobs:
           exclude-azure-powershell-credential: true
           exclude-azure-developer-cli-credential: true
           exclude-interactive-browser-credential: true
+          cache-dependencies: false
 
       - name: Check every installer's signature
         id: verify
