@@ -17,8 +17,8 @@
  * into those repositories.
  *
  * The file names are the ones .github/workflows/native-release.yml gives each installer; a test keeps
- * the two in step. The Homebrew cask is marked unpublishable until the macOS build is notarized, which
- * the release workflow does not do yet (--macos-notarized says it was).
+ * the two in step. The Homebrew cask is marked unpublishable unless --macos-notarized says the macOS
+ * build was notarized (native-release.yml with macos_signing=developer-id).
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -87,8 +87,8 @@ export function renderCask({ tag, sums, repo = REPO, notarized = false }) {
     ? []
     : [
         '# NOT PUBLISHABLE YET. The macOS app in this release is ad-hoc signed and not notarized, and Homebrew',
-        '# refuses casks that fail Gatekeeper. Notarize first (apps/desktop/scripts/desktop-notarize.sh), cut a',
-        '# new release, and regenerate this file with --macos-notarized.',
+        '# refuses casks that fail Gatekeeper. Cut a release with macos_signing=developer-id (native-release.yml)',
+        '# and regenerate this file with --macos-notarized.',
         ''
       ]
   return [

@@ -31,6 +31,13 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 2
         versionName "0.2.0"
+        // Google Play takes each versionCode once and Android installs only upwards, so a store build
+        // (.github/workflows/mobile-release.yml) sets AVATAR_VERSION_CODE, minutes since 2026-01-01 UTC.
+        // Without it the number above applies, as in the GitHub pre-release APK.
+        def storeVersionCode = System.getenv('AVATAR_VERSION_CODE')
+        if (storeVersionCode) {
+            versionCode storeVersionCode.toInteger()
+        }
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

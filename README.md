@@ -41,6 +41,7 @@ Embodied AI Avatar framework with WebXR and Vision Pro support.
 | [WEBSPATIAL-PLAN.md](docs/WEBSPATIAL-PLAN.md) | WebSpatial / spatial-platform support (visionOS, Android XR, Pico) |
 | [TESTING-PIPELINE.md](docs/TESTING-PIPELINE.md) | The 5-layer test strategy (unit → visual WebP → E2E) |
 | [PUBLISHING.md](docs/PUBLISHING.md) | Where each build ships (stores, Snap, Homebrew, Scoop, winget), what is ready, and what only the owner can supply |
+| [RELEASE-PIPELINES.md](docs/RELEASE-PIPELINES.md) | The manual release workflows: dry-run defaults, signing inputs and the secrets they read |
 | [DEVICE-QA.md](docs/DEVICE-QA.md) | The 2026-11-24 run of web, desktop, iOS and Android against a backend, with its findings |
 | [Avatar catalog and UI/UX QA](docs/AVATAR-CATALOG-UX-QA-2026-12-01.md) | Cross-platform avatar catalog, Portal device-code login, voice/personality choices, 31 user stories, browser A* captures, and Unity Quest/XREAL runtime limits |
 | [operations/error-reporting.md](docs/operations/error-reporting.md) | Opt-out Sentry crash reporting — how to turn it off, what is scrubbed, and why prompts/replies can never reach it |
@@ -136,7 +137,7 @@ web build comes first.
 | Web | Vite, React, three.js | `pnpm --filter @ci-avatar/web build` | `apps/web/dist` | Deployed at [avatar.ci.computer](https://avatar.ci.computer) |
 | Docker | nginx, and the proxy | [Docker / CI Hub](#docker--ci-hub) | Two images on GHCR | Published |
 | macOS, Windows, Linux | Tauri 2 | `pnpm --filter @ci-avatar/desktop build` | dmg, NSIS and MSI, deb and rpm | v0.2.0 pre-release |
-| iOS | Capacitor 8, Xcode | `cap sync ios`, then `xcodebuild` | `.app`, `.xcarchive`, `.ipa` | Runs on the simulator and an iPhone; the App Store build is the owner's |
+| iOS | Capacitor 8, Xcode | `sync:ios`, then `xcodebuild` | `.app`, `.xcarchive`, `.ipa` | Runs on the simulator and an iPhone; the App Store build is the owner's |
 | Android | Capacitor 8, Gradle | `cap sync android`, then `./gradlew` | `.apk`, `.aab` | v0.2.0 pre-release APK |
 | Snap | snapcraft | [`snap-build.yml`](.github/workflows/snap-build.yml) | `.snap` | Written, not built yet |
 | Vision Pro | WebSpatial | `pnpm dev:vision` | | Needs visionOS |
@@ -193,7 +194,7 @@ More in [apps/desktop/README.md](apps/desktop/README.md).
 
 ```bash
 pnpm --filter @ci-avatar/web build
-pnpm --filter @ci-avatar/mobile exec cap sync ios
+pnpm --filter @ci-avatar/mobile sync:ios      # cap sync, and the third-party notices into the app
 cd apps/mobile/ios/App
 
 # the simulator
@@ -333,14 +334,16 @@ run in the desktop app yet); and a switch to the 1970s datacenter diorama, whose
 
 ```bash
 gh workflow run native-release.yml --repo companionintelligence/Companion-Avatar --ref main \
-  -f tag=v0.2.0 -f android_signing=auto
+  -f tag=v0.3.0 -f android_signing=auto -f publish=true
 ```
 
-`android_signing` is `auto` (the release keystore when its secrets are set, else a throwaway key), `keystore`,
-`throwaway` or `skip`. The keystore secrets are `AVATAR_KEYSTORE_BASE64`, `AVATAR_KEYSTORE_PASSWORD`,
-`AVATAR_KEY_ALIAS` and `AVATAR_KEY_PASSWORD`. The tag must be new and match the apps' version (0.2.0 in
-`tauri.conf.json`, `Cargo.toml`, the `package.json` files and the Android `versionName`). The workflow does not build
-iOS: see [iOS](#ios) and [docs/PUBLISHING.md](docs/PUBLISHING.md).
+Without `publish=true` the run is a dry run that only attaches the files to it. `android_signing` is `throwaway` (the
+default), `auto` (the release keystore when its secrets are set, else a throwaway key), `keystore` or `skip`.
+The keystore secrets are `AVATAR_KEYSTORE_BASE64`, `AVATAR_KEYSTORE_PASSWORD`, `AVATAR_KEY_ALIAS` and
+`AVATAR_KEY_PASSWORD`. `macos_signing=developer-id` and `windows_signing=azure` sign the desktop installers. The tag
+must be new and match the apps' version (0.2.0 today, in `tauri.conf.json`, `Cargo.toml`, the `package.json` files and
+the Android `versionName`: raise it first for v0.3.0). The store builds for Google Play and iOS are
+`mobile-release.yml`: see [docs/RELEASE-PIPELINES.md](docs/RELEASE-PIPELINES.md).
 
 ## Publishing
 
@@ -351,10 +354,10 @@ workflow with their own credentials. The runbook, with what every channel still 
 | Channel | Artifact | How | Where it stands |
 | --- | --- | --- | --- |
 | GitHub pre-release | Every desktop installer and the APK | [`native-release.yml`](.github/workflows/native-release.yml) | v0.2.0 published, unsigned |
-| macOS | dmg, Developer ID signed and notarized | `apps/desktop/scripts/desktop-notarize.sh` | Script ready; needs Apple notary credentials |
-| iOS | App Store and TestFlight build | `apps/mobile/scripts/ios-archive.sh` | Archive builds; needs team, profile and listing |
-| Android | `.aab` for Google Play | `apps/mobile/scripts/android-release.sh` | Builds and signs; needs the upload key and listing |
-| Windows | Signed NSIS and MSI | `apps/desktop/scripts/desktop-build-windows.mjs` | Needs a code-signing certificate |
+| macOS | dmg, Developer ID signed and notarized | `native-release.yml`, or `apps/desktop/scripts/desktop-notarize.sh` | Written; needs a Developer ID certificate and notary credentials |
+| iOS | App Store and TestFlight build | [`mobile-release.yml`](.github/workflows/mobile-release.yml), or `apps/mobile/scripts/ios-archive.sh` | Archive builds; needs certificate, profile, API key and listing |
+| Android | `.aab` for Google Play | `mobile-release.yml`, or `apps/mobile/scripts/android-release.sh` | Builds and signs; needs the upload key and listing |
+| Windows | Signed NSIS and MSI | `native-release.yml`, or `apps/desktop/scripts/desktop-build-windows.mjs` | Needs Azure Artifact Signing or a code-signing certificate |
 | Snap | `avatar-companion` | [`snap-build.yml`](.github/workflows/snap-build.yml) | Written, not built yet; needs `snapcraft register` |
 | Homebrew, Scoop, winget | Cask, manifest, YAML | [`package-manifests.yml`](.github/workflows/package-manifests.yml) | Generated and validated; the cask waits for notarization |
 

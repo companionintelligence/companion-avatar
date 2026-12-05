@@ -30,8 +30,8 @@ jobs:
         # Linux on 22.04: the oldest supported Ubuntu with WebKitGTK 4.1, so the packages run on it and later.
         os: [macos-latest, windows-latest, ubuntu-22.04]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ env.NODE_VERSION }}
       - name: WebKitGTK 4.1 and the other Linux build packages
@@ -56,7 +56,7 @@ jobs:
         run: pnpm --filter @ci-avatar/desktop test:native
       - name: Build desktop installer
         run: pnpm --filter @ci-avatar/desktop build
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: avatar-desktop-${{ matrix.os }}
           path: apps/desktop/src-tauri/target/release/bundle/**
@@ -68,14 +68,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ env.NODE_VERSION }}
       - uses: pnpm/action-setup@41ff72655975bd51cab0327fa583b6e92b6d3061 # v4.2.0
         with:
           version: 10.28.2
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
@@ -93,7 +93,10 @@ jobs:
           pnpm --filter @ci-avatar/mobile sync:android
           cd apps/mobile/android
           ./gradlew assembleDebug --no-daemon
-      - uses: actions/upload-artifact@v4
+      # Google Play refuses updates without 16 KB page support from 2027-02-01.
+      - name: Check 16 KB pages
+        run: node apps/mobile/scripts/check-16kb.mjs apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: avatar-android-debug-apk
           path: apps/mobile/android/app/build/outputs/apk/debug/*.apk
@@ -105,8 +108,8 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ env.NODE_VERSION }}
       - uses: pnpm/action-setup@41ff72655975bd51cab0327fa583b6e92b6d3061 # v4.2.0
@@ -131,7 +134,7 @@ jobs:
           APP=$(find apps/mobile/ios/App/build/Build/Products -name 'App.app' -type d | head -1)
           test -d "$APP"
           ditto -c -k --sequesterRsrc --keepParent "$APP" avatar-ios-simulator.app.zip
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: avatar-ios-simulator-app
           path: avatar-ios-simulator.app.zip

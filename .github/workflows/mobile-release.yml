@@ -1,0 +1,637 @@
+name: Mobile release
+
+# Builds the store versions of the Capacitor shells: the Android app bundle (and APK) and the iOS app.
+# Manual dispatch only, like every workflow in this repo (docs/CI.md).
+#
+#   gh workflow run mobile-release.yml --repo companionintelligence/Companion-Avatar --ref main
+#
+# Every default is a dry run: Android is signed with a throwaway key (the file names say so; Google
+# Play does not take them), iOS is an unsigned archive, and nothing is uploaded. Asking for signing or
+# an upload whose secrets are missing still builds, and the run says why it did not sign or upload.
+# Asking to upload an app that platforms leaves out fails before anything is built.
+#
+#   api_base           the public https address of the proxy the apps talk to (VITE_API_BASE). Empty
+#                      builds the keyless demo app. The proxy must list capacitor://localhost in
+#                      APP_ALLOWED_ORIGINS; a run that uploads refuses a proxy that does not answer.
+#   build_number       Android versionCode and iOS CFBundleVersion. Default: minutes since 2026-01-01
+#                      UTC, which every later run exceeds.
+#   ios_version        CFBundleShortVersionString. Default: the project's MARKETING_VERSION. Required
+#                      with testflight_upload, since only App Store Connect says which version is next.
+#   xcode_version      e.g. 27.0 selects /Applications/Xcode_27.0.app for the iOS job. A version
+#                      starting 27 runs that job on the xcode-27 runner, anything else on macos-26,
+#                      which has Xcode 26 only. Default: the macos-26 runner's Xcode.
+#                      From April 2027 App Store uploads need the iOS 27 SDK.
+#   android_signing    throwaway | keystore
+#   play_upload        none | internal-draft | internal   (keystore builds only; never production)
+#   ios_signing        unsigned | distribution
+#   testflight_upload  send the signed build to App Store Connect (distribution signing only)
+#
+# Secrets:
+#   keystore           AVATAR_KEYSTORE_BASE64, AVATAR_KEYSTORE_PASSWORD, AVATAR_KEY_ALIAS,
+#                      AVATAR_KEY_PASSWORD (the Play upload key)
+#   play_upload        PLAY_SERVICE_ACCOUNT_JSON (the job uses the production environment)
+#   distribution       APPLE_CERTIFICATE (base64 .p12 holding an Apple Distribution identity),
+#                      APPLE_CERTIFICATE_PASSWORD, APPLE_PROVISIONING_PROFILE_BASE64 (an App Store
+#                      profile for com.companionintelligence.avatar), APPLE_TEAM_ID
+#   testflight_upload  APPSTORE_API_KEY_ID, APPSTORE_API_ISSUER_ID, APPSTORE_API_PRIVATE_KEY_BASE64
+#
+# The repository and its logs are public. The builds carry no API key, token or Sentry DSN; the proxy
+# address, when given, is the only server setting in them. See docs/PUBLISHING.md for the store records
+# the owner has to create first.
+
+on:
+  workflow_dispatch:
+    inputs:
+      platforms:
+        description: Which apps to build
+        required: true
+        default: both
+        type: choice
+        options: [both, android, ios]
+      api_base:
+        description: Public https proxy address for the apps (empty builds the keyless demo app)
+        required: false
+        type: string
+      build_number:
+        description: Android versionCode and iOS build number (empty = minutes since 2026-01-01 UTC)
+        required: false
+        type: string
+      ios_version:
+        description: iOS version, e.g. 1.1 (empty = the project's; an upload needs it)
+        required: false
+        type: string
+      xcode_version:
+        description: Xcode to build iOS with, e.g. 27.0 (empty = Xcode 26)
+        required: false
+        type: string
+      android_signing:
+        description: Android signing key (throwaway is a dry run)
+        required: true
+        default: throwaway
+        type: choice
+        options: [throwaway, keystore]
+      play_upload:
+        description: Upload the bundle to Google Play's internal track
+        required: true
+        default: none
+        type: choice
+        options: [none, internal-draft, internal]
+      ios_signing:
+        description: iOS signing (unsigned is a dry run)
+        required: true
+        default: unsigned
+        type: choice
+        options: [unsigned, distribution]
+      testflight_upload:
+        description: Upload the signed iOS build to TestFlight
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-release
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: '22'
+  PNPM_VERSION: '10.28.2'
+  # scripts/third-party-notices.mjs fails on any licence it cannot account for.
+  AVATAR_NOTICES_STRICT: '1'
+  BUNDLETOOL_VERSION: '1.18.3'
+  BUNDLETOOL_SHA256: a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29
+
+jobs:
+  prepare:
+    name: Check the inputs, test and build the web app
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    outputs:
+      build_number: ${{ steps.inputs.outputs.build_number }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check the inputs
+        id: inputs
+        env:
+          BUILD_NUMBER: ${{ inputs.build_number }}
+          IOS_VERSION: ${{ inputs.ios_version }}
+          XCODE_VERSION: ${{ inputs.xcode_version }}
+          PLATFORMS: ${{ inputs.platforms }}
+          PLAY_UPLOAD: ${{ inputs.play_upload }}
+          TESTFLIGHT_UPLOAD: ${{ inputs.testflight_upload }}
+        run: |
+          set -euo pipefail
+          if [ "$PLATFORMS" = ios ] && [ "$PLAY_UPLOAD" != none ]; then
+            echo "::error::play_upload needs the Android build: set platforms to both or android, or play_upload to none."
+            exit 1
+          fi
+          if [ "$PLATFORMS" = android ] && [ "$TESTFLIGHT_UPLOAD" = true ]; then
+            echo "::error::testflight_upload needs the iOS build: set platforms to both or ios, or turn testflight_upload off."
+            exit 1
+          fi
+          if [ "$TESTFLIGHT_UPLOAD" = true ] && [ -z "$IOS_VERSION" ]; then
+            echo "::error::testflight_upload needs ios_version: check App Store Connect for the version to upload. The project's 1.0 may already be released."
+            exit 1
+          fi
+          number="$BUILD_NUMBER"
+          if [ -z "$number" ]; then number=$(( ($(date -u +%s) - 1767225600) / 60 )); fi
+          if ! [[ "$number" =~ ^[1-9][0-9]{0,8}$ ]]; then
+            echo "::error::build_number must be a whole number from 1 to 999999999."
+            exit 1
+          fi
+          if [ -n "$IOS_VERSION" ] && ! [[ "$IOS_VERSION" =~ ^[0-9]+(\.[0-9]+){0,2}$ ]]; then
+            echo "::error::ios_version must look like 1.1 or 1.1.0."
+            exit 1
+          fi
+          if [ -n "$XCODE_VERSION" ] && ! [[ "$XCODE_VERSION" =~ ^[0-9]{2}(\.[0-9]+){0,2}$ ]]; then
+            echo "::error::xcode_version must look like 27.0."
+            exit 1
+          fi
+          echo "build_number=$number" >> "$GITHUB_OUTPUT"
+          echo "Build number: $number" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keyless build
+        run: |
+          set -euo pipefail
+          names="$(env | cut -d= -f1 | grep -E '^(VITE|APP)_' || true)"
+          if [ -n "$names" ]; then
+            echo "::error::These build variables are set: $names. Only api_base may reach the build."
+            exit 1
+          fi
+          envfiles="$(git ls-files 'apps/web/.env*' | grep -v '\.example$' || true)"
+          if [ -n "$envfiles" ]; then
+            echo "::error::Vite would read these committed env files into the build: $envfiles"
+            exit 1
+          fi
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: pnpm
+        run: npm install --global "pnpm@$PNPM_VERSION"
+
+      - name: Install the workspace
+        run: pnpm install --frozen-lockfile
+
+      - name: Check the proxy address
+        if: inputs.api_base != ''
+        env:
+          API_BASE: ${{ inputs.api_base }}
+          UPLOADING: ${{ inputs.play_upload != 'none' || inputs.testflight_upload }}
+        run: |
+          set -euo pipefail
+          node --input-type=module -e "import { normalizeApiBase } from './scripts/store-api-base.mjs'; normalizeApiBase(process.env.API_BASE)"
+          status=0
+          node scripts/store-api-base.mjs "$API_BASE" || status=$?
+          if [ "$status" != 0 ]; then
+            if [ "$UPLOADING" = true ]; then
+              echo "::error::An upload needs a proxy that answers the apps' preflight."
+              exit 1
+            fi
+            echo "::warning::The proxy did not accept the apps' preflight. Fix that before any store upload."
+          fi
+
+      - name: Unit tests and the mobile shell's config tests
+        run: |
+          set -euo pipefail
+          pnpm test
+          pnpm --filter @ci-avatar/mobile test:native
+
+      - name: Build the web app
+        env:
+          API_BASE: ${{ inputs.api_base }}
+        run: |
+          set -euo pipefail
+          if [ -n "$API_BASE" ]; then export VITE_API_BASE="${API_BASE%/}"; fi
+          pnpm --filter @ci-avatar/web build
+
+      - name: Check the web app
+        env:
+          API_BASE: ${{ inputs.api_base }}
+        run: |
+          set -euo pipefail
+          dist=apps/web/dist
+          test -f "$dist/index.html"
+          if [ -e "$dist/config.json" ]; then
+            echo "::error::dist/config.json would override the apps' settings."
+            exit 1
+          fi
+          if grep -rlE "captureException|ingest\.sentry\.io" "$dist" --include='*.js'; then
+            echo "::error::The Sentry SDK is in the bundle."
+            exit 1
+          fi
+          for file in avatars/25-1-3_CI_model_male_Greg.glb avatars/humgen-aria-02.vrm avatars/vrm/yuki.vrm \
+            animations/Waving.glb animations/vrm/idle_loop.vrma props/xerox-alto.glb \
+            environments/studio_small_03_1k.hdr; do
+            test -f "$dist/assets/$file" || { echo "::error::assets/$file is not in the bundle."; exit 1; }
+          done
+          if [ -n "$API_BASE" ]; then
+            grep -rqF --include='*.js' -e "${API_BASE%/}" "$dist" || { echo "::error::The proxy address is not in the bundle."; exit 1; }
+            echo "The apps talk to the proxy given as api_base." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No api_base: the apps are the keyless demo build; users point them at a server in Settings." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      # The iOS app's are complete here; the Android job adds its Gradle libraries to the other two.
+      - name: Third-party notices for the web app, the assets and the iOS app
+        env:
+          IOS_VERSION: ${{ inputs.ios_version }}
+        run: |
+          set -euo pipefail
+          node scripts/third-party-notices.mjs --parts web --json notices/web.json
+          node scripts/third-party-notices.mjs --parts assets --json notices/assets.json
+          node scripts/third-party-notices.mjs --from notices/web.json --from notices/assets.json \
+            --parts ios --app-version "$IOS_VERSION" --out notices/ios
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-dist
+          path: apps/web/dist
+          if-no-files-found: error
+          compression-level: 1
+          retention-days: 3
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: notices
+          path: notices
+          if-no-files-found: error
+          retention-days: 3
+
+  android:
+    name: Android app bundle and APK
+    needs: prepare
+    if: inputs.platforms != 'ios'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    outputs:
+      mode: ${{ steps.build.outputs.mode }}
+    env:
+      AVATAR_VERSION_CODE: ${{ needs.prepare.outputs.build_number }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: web-dist
+          path: apps/web/dist
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: notices
+          path: notices
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Android SDK packages
+        run: |
+          set -euo pipefail
+          sdkmanager="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdkmanager" --licenses > /dev/null || true
+          "$sdkmanager" "platform-tools" "platforms;android-36" "build-tools;35.0.0"
+
+      - name: pnpm and Capacitor
+        run: |
+          set -euo pipefail
+          npm install --global "pnpm@$PNPM_VERSION"
+          pnpm install --frozen-lockfile --filter @ci-avatar/mobile
+
+      - name: Copy the web app into the Android project
+        run: pnpm --filter @ci-avatar/mobile exec cap sync android
+
+      - name: Third-party notices for the Android app
+        working-directory: apps/mobile
+        run: |
+          set -euo pipefail
+          chmod +x android/gradlew
+          node ../../scripts/third-party-notices.mjs --from ../../notices/web.json --from ../../notices/assets.json \
+            --parts android --gradle android --json ../../notices/android.json \
+            --out android/app/src/main/assets/licenses
+
+      # The key lives in the runner's temp folder for this step only: decoded from the keystore
+      # secret, or made here and never stored. build.gradle signs only when all four values are set.
+      # The secrets reach this step only when android_signing may use them, and Gradle is not handed
+      # the SECRET_ copies.
+      - name: Build the app bundle and the APK
+        id: build
+        working-directory: apps/mobile/android
+        env:
+          MODE: ${{ inputs.android_signing }}
+          SECRET_KEYSTORE_BASE64: ${{ inputs.android_signing == 'keystore' && secrets.AVATAR_KEYSTORE_BASE64 || '' }}
+          SECRET_KEYSTORE_PASSWORD: ${{ inputs.android_signing == 'keystore' && secrets.AVATAR_KEYSTORE_PASSWORD || '' }}
+          SECRET_KEY_ALIAS: ${{ inputs.android_signing == 'keystore' && secrets.AVATAR_KEY_ALIAS || '' }}
+          SECRET_KEY_PASSWORD: ${{ inputs.android_signing == 'keystore' && secrets.AVATAR_KEY_PASSWORD || '' }}
+        run: |
+          set -euo pipefail
+          missing=""
+          for name in AVATAR_KEYSTORE_BASE64 AVATAR_KEYSTORE_PASSWORD AVATAR_KEY_ALIAS AVATAR_KEY_PASSWORD; do
+            secret="SECRET_${name#AVATAR_}"
+            if [ -z "${!secret}" ]; then missing="$missing $name"; fi
+          done
+          mode="$MODE"
+          if [ "$mode" = keystore ] && [ -n "$missing" ]; then
+            echo "::warning::Not signed with the upload key, these secrets are missing:$missing. Using a throwaway key."
+            mode=throwaway
+          fi
+
+          keys="$RUNNER_TEMP/android-signing"
+          rm -rf "$keys"
+          mkdir -m 700 "$keys"
+          trap 'rm -rf "$keys"' EXIT
+          case "$mode" in
+            keystore)
+              printf '%s' "$SECRET_KEYSTORE_BASE64" | tr -d ' \r\n' | base64 --decode > "$keys/upload.keystore"
+              export KEYSTORE_PATH="$keys/upload.keystore"
+              export KEYSTORE_PASSWORD="$SECRET_KEYSTORE_PASSWORD"
+              export KEY_ALIAS="$SECRET_KEY_ALIAS"
+              export KEY_PASSWORD="$SECRET_KEY_PASSWORD"
+              ;;
+            throwaway)
+              THROWAWAY_PASSWORD="$(openssl rand -hex 32)"
+              echo "::add-mask::$THROWAWAY_PASSWORD"
+              export THROWAWAY_PASSWORD
+              keytool -genkeypair -noprompt -keystore "$keys/throwaway.p12" -storetype PKCS12 \
+                -alias throwaway -keyalg RSA -keysize 3072 -validity 9125 \
+                -dname "CN=Avatar Companion dry run (throwaway key)" \
+                -storepass:env THROWAWAY_PASSWORD -keypass:env THROWAWAY_PASSWORD
+              export KEYSTORE_PATH="$keys/throwaway.p12"
+              export KEYSTORE_PASSWORD="$THROWAWAY_PASSWORD"
+              export KEY_ALIAS=throwaway
+              export KEY_PASSWORD="$THROWAWAY_PASSWORD"
+              ;;
+            *)
+              echo "::error::Unknown android_signing '$MODE'."
+              exit 1
+              ;;
+          esac
+
+          unset SECRET_KEYSTORE_BASE64 SECRET_KEYSTORE_PASSWORD SECRET_KEY_ALIAS SECRET_KEY_PASSWORD
+          chmod +x gradlew
+          ./gradlew bundleRelease assembleRelease --no-daemon
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+
+      - name: bundletool
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/bundletool.jar" \
+            "https://github.com/google/bundletool/releases/download/$BUNDLETOOL_VERSION/bundletool-all-$BUNDLETOOL_VERSION.jar"
+          echo "$BUNDLETOOL_SHA256  $RUNNER_TEMP/bundletool.jar" | sha256sum --check
+
+      - name: Check the APK and the app bundle
+        working-directory: apps/mobile/android
+        run: |
+          set -euo pipefail
+          apk=app/build/outputs/apk/release/app-release.apk
+          aab=app/build/outputs/bundle/release/app-release.aab
+          test -f "$apk" || { echo "::error::No signed app-release.apk was built."; exit 1; }
+          test -f "$aab" || { echo "::error::No app-release.aab was built."; exit 1; }
+          tools="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/35.0.0"
+          "$tools/apksigner" verify --verbose --print-certs "$apk" | tee "$RUNNER_TEMP/apksigner.txt"
+          grep -qE 'Verified using v(2|3) scheme [^:]*: true' "$RUNNER_TEMP/apksigner.txt"
+          "$tools/aapt2" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
+          grep -q "package: name='com.companionintelligence.avatar' versionCode='$AVATAR_VERSION_CODE'" "$RUNNER_TEMP/badging.txt"
+          grep -q "targetSdkVersion:'36'" "$RUNNER_TEMP/badging.txt"
+          if grep -q 'application-debuggable' "$RUNNER_TEMP/badging.txt"; then
+            echo "::error::The APK is debuggable."
+            exit 1
+          fi
+          jarsigner -verify "$aab" > "$RUNNER_TEMP/jarsigner.txt"
+          grep -q 'jar verified' "$RUNNER_TEMP/jarsigner.txt"
+          code="$(java -jar "$RUNNER_TEMP/bundletool.jar" dump manifest --bundle="$aab" --xpath /manifest/@android:versionCode)"
+          test "$code" = "$AVATAR_VERSION_CODE"
+          export BUNDLETOOL="$RUNNER_TEMP/bundletool.jar"
+          node ../scripts/check-16kb.mjs "$apk"
+          node ../scripts/check-16kb.mjs "$aab"
+
+      - name: Collect the files
+        env:
+          MODE: ${{ steps.build.outputs.mode }}
+        run: |
+          set -euo pipefail
+          version="$(sed -nE 's/^[[:space:]]*versionName[[:space:]]+"([^"]+)".*/\1/p' apps/mobile/android/app/build.gradle)"
+          name="avatar-companion-android-$version-$AVATAR_VERSION_CODE-$MODE-signed"
+          mkdir -p release
+          cp apps/mobile/android/app/build/outputs/bundle/release/app-release.aab "release/$name.aab"
+          cp apps/mobile/android/app/build/outputs/apk/release/app-release.apk "release/$name.apk"
+          cert="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/apksigner.txt")"
+          test -n "$cert"
+          printf 'mode=%s\ncert=%s\n' "$MODE" "$cert" > release/android-signing.txt
+          cp notices/android.json release/android.json
+          (cd release && sha256sum ./* > SHA256SUMS.txt)
+          ls -la release
+          if [ "$MODE" = keystore ]; then
+            echo "Android: signed with the upload key (certificate SHA-256 $cert)." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Android: signed with a throwaway key. Google Play does not take these files." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-${{ steps.build.outputs.mode }}-signed
+          path: release
+          if-no-files-found: error
+          compression-level: 1
+          retention-days: 14
+
+  play-upload:
+    name: Google Play internal track
+    needs: android
+    if: inputs.play_upload != 'none'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Decide whether to upload
+        id: gate
+        env:
+          SIGNING: ${{ needs.android.outputs.mode }}
+          HAS_ACCOUNT: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
+        run: |
+          set -euo pipefail
+          ready=true
+          if [ "$SIGNING" != keystore ]; then
+            echo "::warning::Not uploaded: the bundle is signed with a throwaway key (android_signing=keystore and its secrets are needed)."
+            ready=false
+          elif [ "$HAS_ACCOUNT" != true ]; then
+            echo "::warning::Not uploaded: PLAY_SERVICE_ACCOUNT_JSON is not set."
+            ready=false
+          fi
+          echo "ready=$ready" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: steps.gate.outputs.ready == 'true'
+        with:
+          name: android-keystore-signed
+          path: android
+
+      # Internal testing only. internal-draft leaves the release unsent; a new app that has never been
+      # published takes only drafts.
+      - name: Upload to the internal track
+        if: steps.gate.outputs.ready == 'true'
+        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.companionintelligence.avatar
+          releaseFiles: android/*.aab
+          # `tracks`: v1.1.5 releases to production when neither it nor the deprecated `track` is given.
+          tracks: internal
+          status: ${{ inputs.play_upload == 'internal' && 'completed' || 'draft' }}
+
+  ios:
+    name: iOS app
+    needs: prepare
+    if: inputs.platforms != 'android'
+    # macos-26 carries Xcode 26 only; GitHub's xcode-27 image carries Xcode 27.
+    runs-on: ${{ startsWith(inputs.xcode_version, '27') && 'xcode-27' || 'macos-26' }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      IOS_BUILD_NUMBER: ${{ needs.prepare.outputs.build_number }}
+      IOS_VERSION: ${{ inputs.ios_version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: web-dist
+          path: apps/web/dist
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: notices
+          path: notices
+
+      - name: Xcode
+        env:
+          XCODE_VERSION: ${{ inputs.xcode_version }}
+        run: |
+          set -euo pipefail
+          if [ -n "$XCODE_VERSION" ]; then
+            app="/Applications/Xcode_$XCODE_VERSION.app"
+            if [ ! -d "$app" ]; then
+              ls -d /Applications/Xcode*.app || true
+              echo "::error::$app is not on this runner."
+              exit 1
+            fi
+            sudo xcode-select -s "$app"
+          fi
+          xcodebuild -version
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: pnpm and Capacitor
+        run: |
+          set -euo pipefail
+          npm install --global "pnpm@$PNPM_VERSION"
+          pnpm install --frozen-lockfile --filter @ci-avatar/mobile
+
+      - name: Copy the web app and its notices into the iOS project
+        run: |
+          set -euo pipefail
+          pnpm --filter @ci-avatar/mobile exec cap sync ios
+          licenses=apps/mobile/ios/App/App/public/licenses
+          mkdir -p "$licenses"
+          cp notices/ios/THIRD-PARTY-NOTICES.txt notices/ios/LICENSE.txt "$licenses/"
+
+      - name: Decide the signing
+        id: signing
+        env:
+          REQUESTED: ${{ inputs.ios_signing }}
+          UPLOAD: ${{ inputs.testflight_upload }}
+          HAS_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE != '' && secrets.APPLE_CERTIFICATE_PASSWORD != '' }}
+          HAS_PROFILE: ${{ secrets.APPLE_PROVISIONING_PROFILE_BASE64 != '' && secrets.APPLE_TEAM_ID != '' }}
+          HAS_API_KEY: ${{ secrets.APPSTORE_API_KEY_ID != '' && secrets.APPSTORE_API_ISSUER_ID != '' && secrets.APPSTORE_API_PRIVATE_KEY_BASE64 != '' }}
+        run: |
+          set -euo pipefail
+          mode=unsigned
+          if [ "$REQUESTED" = distribution ]; then
+            if [ "$HAS_CERTIFICATE" = true ] && [ "$HAS_PROFILE" = true ]; then
+              mode=signed
+            else
+              echo "::warning::Not signed: APPLE_CERTIFICATE, APPLE_CERTIFICATE_PASSWORD, APPLE_PROVISIONING_PROFILE_BASE64 and APPLE_TEAM_ID must all be set."
+            fi
+          fi
+          if [ "$UPLOAD" = true ]; then
+            if [ "$mode" != signed ]; then
+              echo "::warning::Not uploaded: TestFlight needs a distribution-signed build (ios_signing=distribution and its secrets)."
+            elif [ "$HAS_API_KEY" != true ]; then
+              echo "::warning::Not uploaded: APPSTORE_API_KEY_ID, APPSTORE_API_ISSUER_ID and APPSTORE_API_PRIVATE_KEY_BASE64 must all be set."
+            else
+              mode=upload
+            fi
+          fi
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+          echo "iOS: $mode build." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Unsigned archive
+        if: steps.signing.outputs.mode == 'unsigned'
+        run: apps/mobile/scripts/ios-store-build.sh unsigned
+
+      - name: Import the distribution certificate and profile
+        if: steps.signing.outputs.mode != 'unsigned'
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_PROVISIONING_PROFILE_BASE64: ${{ secrets.APPLE_PROVISIONING_PROFILE_BASE64 }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          scripts/apple-ci-signing.sh keychain
+          scripts/apple-ci-signing.sh profile com.companionintelligence.avatar
+
+      - name: Signed build
+        if: steps.signing.outputs.mode != 'unsigned'
+        env:
+          MODE: ${{ steps.signing.outputs.mode }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPSTORE_API_KEY_ID: ${{ steps.signing.outputs.mode == 'upload' && secrets.APPSTORE_API_KEY_ID || '' }}
+          APPSTORE_API_ISSUER_ID: ${{ steps.signing.outputs.mode == 'upload' && secrets.APPSTORE_API_ISSUER_ID || '' }}
+          APPSTORE_API_PRIVATE_KEY_BASE64: ${{ steps.signing.outputs.mode == 'upload' && secrets.APPSTORE_API_PRIVATE_KEY_BASE64 || '' }}
+        run: |
+          set -euo pipefail
+          export IOS_PROFILE_NAME="$APPLE_PROFILE_NAME"
+          if [ "$MODE" = upload ]; then
+            export APPSTORE_API_KEY_PATH="$RUNNER_TEMP/apple-signing/appstore-api-key.p8"
+            printf '%s' "$APPSTORE_API_PRIVATE_KEY_BASE64" | tr -d ' \r\n' | base64 --decode > "$APPSTORE_API_KEY_PATH"
+            unset APPSTORE_API_PRIVATE_KEY_BASE64
+          fi
+          apps/mobile/scripts/ios-store-build.sh "$MODE"
+
+      - name: Remove the signing material
+        if: always() && steps.signing.outputs.mode != 'unsigned'
+        run: scripts/apple-ci-signing.sh cleanup
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && steps.signing.outputs.mode != '' }}
+        with:
+          name: ios-${{ steps.signing.outputs.mode == 'unsigned' && 'unsigned' || 'distribution-signed' }}
+          path: |
+            apps/mobile/ios/DerivedData/store/*.ipa
+            apps/mobile/ios/DerivedData/store/*-unsigned.xcarchive.zip
+          if-no-files-found: warn
+          compression-level: 1
+          retention-days: 14

@@ -1,0 +1,107 @@
+# Release pipelines
+
+The manual workflows that build this repository's apps for the stores and for direct download, and
+what the owner has to supply before they sign or upload. Channel status and runbooks are in
+[PUBLISHING.md](PUBLISHING.md). Store dates below were checked on 2026-12-04.
+
+## Dry run by default
+
+Every workflow starts only by hand ([CI.md](CI.md)). Every default builds and attaches the files to the
+run, signs with no release key, and uploads and publishes nothing; actions are pinned to commits, and
+inputs reach scripts only through the environment (`scripts/release-workflows.test.mjs` checks the
+build and release workflows below, except `package-manifests.yml`). Asking for signing or an upload
+whose secrets are missing still builds, and the run says why. A publishing `native-release.yml` run that
+cannot sign as asked publishes nothing.
+
+| Platform | Workflow | By default | With the inputs and secrets |
+| --- | --- | --- | --- |
+| Android, Google Play | `mobile-release.yml` | `.aab` and `.apk` signed with a throwaway key | Signed with the upload key; the internal testing track, as a draft or released to testers |
+| iOS | `mobile-release.yml` | Unsigned Release archive | App Store `.ipa`; TestFlight |
+| macOS | `native-release.yml` | Ad-hoc signed universal `.dmg` | Developer ID signed, notarized and stapled |
+| Windows | `native-release.yml` | Unsigned NSIS and MSI | The two installers signed with Azure Artifact Signing; [not Microsoft Store ready](#windows) |
+| Linux | `native-release.yml` | Unsigned `.deb` and `.rpm` | The same |
+| Android, direct | `native-release.yml` | `.apk` signed with a throwaway key | Signed with the upload key |
+| Snap | `snap-build.yml` | `.snap` attached to the run | Released to a Snap Store channel |
+| Homebrew, Scoop, winget | `package-manifests.yml` | Manifests rendered from a published release | |
+
+`native-build.yml` builds unsigned desktop installers, a debug APK (checked for 16 KB pages) and an iOS
+Simulator app for QA.
+
+## Run them
+
+```bash
+repo=companionintelligence/Companion-Avatar
+gh workflow run mobile-release.yml --repo $repo --ref main                   # dry run, both phone apps
+gh workflow run mobile-release.yml --repo $repo --ref main -f platforms=android \
+  -f android_signing=keystore -f play_upload=internal-draft
+gh workflow run mobile-release.yml --repo $repo --ref main -f platforms=ios \
+  -f ios_version=1.1 -f ios_signing=distribution -f testflight_upload=true   # the version due next
+gh workflow run native-release.yml --repo $repo --ref main -f tag=v0.3.0 \
+  -f android_signing=keystore -f macos_signing=developer-id -f windows_signing=azure -f publish=true
+gh workflow run snap-build.yml --repo $repo --ref main -f publish=edge
+```
+
+Both phone apps carry `THIRD-PARTY-NOTICES.txt` and `LICENSE.txt`, in `assets/licenses/` on Android and
+`public/licenses/` on iOS. The iOS list covers the web app's packages, the asset credits, Capacitor's
+iOS runtime and the Cordova framework it ships, and both iOS archive scripts (`ios-store-build.sh` and
+the local `ios-archive.sh`) refuse a web bundle without it. No screen of either app shows them.
+
+Each workflow file starts with its inputs. Build numbers default to the minutes since 2026-01-01 UTC,
+which every later run exceeds. A TestFlight upload from `mobile-release.yml` needs `ios_version`.
+TestFlight uploads go through `xcodebuild` with an App Store Connect API key, not `altool`, and nothing
+is submitted for review. Play uploads go to the internal track only.
+
+## Secrets
+
+| Secret | Used by | What it holds |
+| --- | --- | --- |
+| `AVATAR_KEYSTORE_BASE64`, `AVATAR_KEYSTORE_PASSWORD`, `AVATAR_KEY_ALIAS`, `AVATAR_KEY_PASSWORD` | `mobile-release`, `native-release` | The Play upload keystore, base64, and its passwords |
+| `PLAY_SERVICE_ACCOUNT_JSON` | `mobile-release` upload (`production` environment) | A Google Play service account allowed to release `com.companionintelligence.avatar` to testing tracks |
+| `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD` | `mobile-release`, `native-release` macOS | A base64 `.p12`. The store builds need an Apple Distribution identity. macOS needs a Developer ID Application identity from Apple's G2 authority: give the `production` environment its own pair, since an environment secret overrides the repository's |
+| `APPLE_TEAM_ID` | The Apple jobs | The 10-character team ID |
+| `APPLE_PROVISIONING_PROFILE_BASE64` | `mobile-release` iOS | An App Store profile for `com.companionintelligence.avatar` |
+| `APPSTORE_API_KEY_ID`, `APPSTORE_API_ISSUER_ID`, `APPSTORE_API_PRIVATE_KEY_BASE64` | TestFlight uploads, macOS notarization | An App Store Connect API key |
+| `APPLE_ID`, `APPLE_PASSWORD` | macOS notarization, instead of the API key | An Apple ID and an app-specific password (with `APPLE_TEAM_ID`) |
+| `APPLE_SIGNING_IDENTITY` | macOS, optional | The identity to sign with, else the certificate's first |
+| `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_SUBSCRIPTION_ID`, `AZURE_SIGNING_ENDPOINT`, `AZURE_SIGNING_ACCOUNT`, `AZURE_CERTIFICATE_PROFILE` | `native-release` Windows (`production` environment) | Azure Artifact Signing, with a federated credential for `environment:production`; the names Companion-Hub uses |
+| `SNAPCRAFT_STORE_CREDENTIALS` | `snap-build` publish | `snapcraft export-login` output ([PUBLISHING.md](PUBLISHING.md#snap)) |
+
+macOS and Windows signing and the Play upload run in the `production` environment, and the Snap release
+in `snap-store`: add required reviewers to both. Android keystore signing and the iOS signing and
+TestFlight job name no environment and read repository secrets
+(`scripts/release-workflows.test.mjs` holds which job uses which).
+
+## The proxy address
+
+`api_base` (in `mobile-release.yml`) is the public HTTPS address of the proxy, built in as
+`VITE_API_BASE`; without it the apps start in demo mode and users point them at a server in Settings.
+The iOS app needs `capacitor://localhost` in the proxy's `APP_ALLOWED_ORIGINS`. `mobile-release.yml`
+sends both mobile origins' preflight to the proxy, and an upload is refused when it fails
+(`scripts/store-api-base.test.mjs`).
+
+## Windows
+
+`windows_signing=azure` signs the finished `.msi` and setup `.exe` and nothing inside them, so the app's
+own executable stays unsigned. **The output is not Microsoft Store ready.** For an MSI or EXE app the
+Store wants the installer and every executable (PE) file in it signed, a silent install, and an
+installer that downloads nothing while it runs
+([Microsoft's requirements](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msi/app-package-requirements),
+read on 2026-12-04). These installers also fetch the WebView2 runtime when a PC lacks it (Tauri's
+default, `downloadBootstrapper`), where Tauri's
+[Store guide](https://v2.tauri.app/distribute/microsoft-store/) asks for `offlineInstaller`. A Store
+build needs the executable signed while Tauri bundles it (`bundle.windows.signCommand`, which means the
+signing credentials in the job that bundles) and a configuration with the offline installer. Neither is
+set up.
+
+## Dates
+
+- From April 2027, App Store uploads need the iOS 27 SDK, and iOS apps a deployment target of 15 or
+  later (the project's is 15.0). Pick Xcode 27 with `xcode_version` (for example `27.0`): a version
+  starting 27 runs the iOS job on GitHub's `xcode-27` runner, since `macos-26` has Xcode 26 only. On
+  2026-12-04 [that image](https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md)
+  listed Xcode 27.0, 27.1 (its default) and 27.2. No run here has used it yet.
+- Developer ID certificates from Apple's previous authority stop signing on 2027-02-01. The signing
+  steps print the certificate's issuer and warn when a Developer ID certificate is not from the G2
+  authority (`scripts/apple-signing-issuer.test.mjs`).
+- From 2027-02-01 Google Play refuses updates without 16 KB page support. The Android builds check zip
+  and ELF alignment and fail otherwise (`apps/mobile/tests/check-16kb.test.mjs`).

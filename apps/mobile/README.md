@@ -84,10 +84,13 @@ Store preparation (Play listing, data safety, upload key and Play App Signing) i
 
 ## iOS
 
-The iOS project builds in Xcode on a Mac; it is not part of the release workflow. The commands for the
-simulator and for a paired iPhone are in the root README ([iOS](../../README.md#ios)), and
-`scripts/ios-archive.sh` makes the App Store archive. Signing, App Store Connect and review are in
-`STORE-PREP-IOS.md`; where each build ships is in [docs/PUBLISHING.md](../../docs/PUBLISHING.md).
+The iOS project builds in Xcode on a Mac. `pnpm --filter @ci-avatar/mobile sync:ios` copies the web
+build into it with `THIRD-PARTY-NOTICES.txt` and `LICENSE.txt`. The commands for the simulator and for a
+paired iPhone are in the root README ([iOS](../../README.md#ios)). `scripts/ios-archive.sh` makes an App
+Store archive on your Mac; `.github/workflows/mobile-release.yml` makes one with
+`scripts/ios-store-build.sh`. Both refuse a web bundle without the notices
+([docs/RELEASE-PIPELINES.md](../../docs/RELEASE-PIPELINES.md)). Signing, App Store Connect and review are
+in `STORE-PREP-IOS.md`; where each build ships is in [docs/PUBLISHING.md](../../docs/PUBLISHING.md).
 
 The iOS app's origin is `capacitor://localhost`, which the BFF does not allow by default: add it to
 `APP_ALLOWED_ORIGINS`. Without it **Check connection** fails with "Load failed"

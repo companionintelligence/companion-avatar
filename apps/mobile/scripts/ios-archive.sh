@@ -12,8 +12,9 @@
 # Compile-only archive, no team and no signing, no export:
 #   apps/mobile/scripts/ios-archive.sh --unsigned
 #
-# Run `pnpm exec cap sync ios` first, so ios/App/App/public holds the web build. This script never
-# builds apps/web.
+# Run `pnpm sync:ios` in apps/mobile first (cap sync, then the third-party notices), so
+# ios/App/App/public holds the web build and its notices. `cap sync` alone empties that folder and
+# writes no notices, and an app without them is not archived. This script never builds apps/web.
 set -euo pipefail
 
 MODE="signed"
@@ -43,7 +44,12 @@ if ! command -v xcodebuild >/dev/null 2>&1; then
 fi
 
 if [[ ! -f "$IOS_DIR/App/App/public/index.html" ]]; then
-  echo "ios-archive: web bundle missing at ios/App/App/public. Run 'pnpm exec cap sync ios' from apps/mobile." >&2
+  echo "ios-archive: web bundle missing at ios/App/App/public. Run 'pnpm sync:ios' in apps/mobile." >&2
+  exit 2
+fi
+
+if [[ ! -f "$IOS_DIR/App/App/public/licenses/THIRD-PARTY-NOTICES.txt" ]]; then
+  echo "ios-archive: third-party notices missing at ios/App/App/public/licenses. Run 'pnpm sync:ios' in apps/mobile." >&2
   exit 2
 fi
 

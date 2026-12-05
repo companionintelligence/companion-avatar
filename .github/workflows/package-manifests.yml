@@ -10,7 +10,8 @@ name: Package manifests
 #     --ref main -f tag=v0.2.0
 #
 # The cask is marked NOT PUBLISHABLE unless macos_notarized is set. Set it only for a release whose
-# macOS app was Developer ID signed and notarized, which native-release.yml does not do yet.
+# macOS app was Developer ID signed and notarized (native-release.yml with macos_signing=developer-id;
+# the release notes say whether it was).
 
 on:
   workflow_dispatch:
