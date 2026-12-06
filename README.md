@@ -43,7 +43,7 @@ Embodied AI Avatar framework with WebXR and Vision Pro support.
 | [PUBLISHING.md](docs/PUBLISHING.md) | Where each build ships (stores, Snap, Homebrew, Scoop, winget), what is ready, and what only the owner can supply |
 | [RELEASE-PIPELINES.md](docs/RELEASE-PIPELINES.md) | The manual release workflows: dry-run defaults, signing inputs and the secrets they read |
 | [DEVICE-QA.md](docs/DEVICE-QA.md) | The 2026-11-24 run of web, desktop, iOS and Android against a backend, with its findings |
-| [Avatar catalog and UI/UX QA](docs/AVATAR-CATALOG-UX-QA-2026-12-01.md) | Cross-platform avatar catalog, Portal device-code login, voice/personality choices, 31 user stories, browser A* captures, and Unity Quest/XREAL runtime limits |
+| [Avatar catalog and UI/UX QA](docs/AVATAR-CATALOG-UX-QA-2026-12-01.md) | Cross-platform avatar catalog, Portal device-code login, voice/personality choices, 31 user stories, browser A* captures, and current-state refresh through 2026-12-06; Unity Quest/XREAL runtime limits |
 | [operations/error-reporting.md](docs/operations/error-reporting.md) | Opt-out Sentry crash reporting — how to turn it off, what is scrubbed, and why prompts/replies can never reach it |
 | [ASSET-PIPELINE.md](docs/ASSET-PIPELINE.md) · [DEPLOYMENT.md](docs/DEPLOYMENT.md) · [PRODUCT-PLAN.md](docs/PRODUCT-PLAN.md) · [BUTTON-AUDIT.md](docs/BUTTON-AUDIT.md) | Asset packaging · container deployment · product/launch plan · control-bar audit |
 
