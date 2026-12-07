@@ -73,6 +73,24 @@ export interface SpeechTimings {
 
 let globalId = 0
 
+type LegacyVoiceGender = 'male' | 'female'
+
+/**
+ * Older saved browser-voice settings used a gender hint instead of a device
+ * voice URI. Treat punctuation (including the underscores in Piper voice IDs)
+ * as a token boundary so "female" is never mistaken for "male".
+ */
+function legacyVoiceGenderHint(voice: string): LegacyVoiceGender | undefined {
+  const normalized = voice.toLowerCase()
+  if (/(?:^|[^a-z])female(?:$|[^a-z])/.test(normalized)) return 'female'
+  if (/(?:^|[^a-z])male(?:$|[^a-z])/.test(normalized)) return 'male'
+  return undefined
+}
+
+function voiceNameHasGender(voiceName: string, gender: LegacyVoiceGender): boolean {
+  return new RegExp(`(?:^|[^a-z])${gender}(?:$|[^a-z])`, 'i').test(voiceName)
+}
+
 export const useTTSService = (options: TTSServiceOptions = {}) => {
   const { config: configPartial = {}, onSpeechStart, onSpeechEnd } = options
   const config = useMemo(() => ({ ...defaultTTSConfig, ...configPartial }), [configPartial])
@@ -576,36 +594,21 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
                 utterance.voice = exactVoice
                 console.log('TTS: Using selected voice:', exactVoice.name, exactVoice.lang)
               }
-              const isMale = voice.toLowerCase().includes('male')
-              const isFemale = voice.toLowerCase().includes('female')
-
-              const findVoiceByLang = (lang: string, isMale?: boolean, name?: string) => {
-                let filtered = voices.filter(voice => voice.lang === lang)
-                if (typeof isMale === 'boolean') {
-                  filtered = filtered.filter(voice =>
-                    isMale
-                      ? voice.name.toLowerCase().includes('male')
-                      : voice.name.toLowerCase().includes('female')
-                  )
-                }
-                if (name) {
-                  filtered = filtered.filter(voice =>
-                    voice.name.toLowerCase().includes(name.toLowerCase())
-                  )
-                }
-                return filtered[0] || voices.find(voice => voice.lang === lang)
-              }
+              const genderHint = legacyVoiceGenderHint(voice)
 
               const preferredLangs = ['en-US', 'en-IN', 'en-GB'];
               let selectedVoice = undefined;
 
-              if (!exactVoice && (isMale || isFemale)) {
-                const gender = isMale ? 'male' : 'female';
-                selectedVoice = preferredLangs.map(lang => findVoiceByLang(lang, isMale)).find(Boolean)
-                  || voices.find(v => v.name.toLowerCase().includes(gender));
+              if (!exactVoice && genderHint) {
+                selectedVoice = preferredLangs
+                  .map(lang => voices.find(candidate =>
+                    candidate.lang === lang && voiceNameHasGender(candidate.name, genderHint)
+                  ))
+                  .find(Boolean)
+                  || voices.find(candidate => voiceNameHasGender(candidate.name, genderHint))
                 if (selectedVoice) {
-                  utterance.voice = selectedVoice;
-                  console.log(`TTS: Using ${gender} voice:`, selectedVoice.name, selectedVoice.lang);
+                  utterance.voice = selectedVoice
+                  console.log(`TTS: Using ${genderHint} voice:`, selectedVoice.name, selectedVoice.lang)
                 }
               }
               // Tier C lip-sync. `speechSynthesis` exposes no audio graph, so

@@ -62,8 +62,8 @@ export type TTSConfigOverrides = Omit<Partial<TTSConfig>, 'pocketTts'> & {
    * uses its own APP_TTS_VOICE, or else its upstream's default. They used to be sent 'marius' too, which overrode
    * APP_TTS_VOICE and which no Kokoro server has: on 2026-11-26 Speaches answered 422 to it, so nothing was said.
    *
-   * Browser speech only looks for "male" or "female" in the name, finds neither in 'marius', and uses the system
-   * voice.
+   * Browser speech treats delimited "male" and "female" strings as legacy hints. It will not interpret the
+   * "male" substring inside "female" as a male hint; an unrecognized hint falls back to the system voice.
    */
   // A Map, not an object: `mode` comes from config.json too, and a lookup must not find 'constructor' on it.
   const ENGINE_DEFAULT_VOICES: ReadonlyMap<TTSMode, string> = new Map<TTSMode, string>([

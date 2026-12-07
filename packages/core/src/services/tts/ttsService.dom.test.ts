@@ -455,6 +455,57 @@ describe('the voice each engine is asked for', () => {
     expect(utterances[0]?.voice).toBe(voice)
   })
 
+  it.each([
+    ['female', 'Female Voice'],
+    ['en_US-female-medium', 'Female Voice'],
+    ['male', 'Male Voice']
+  ])('uses the %s legacy hint to select the %s', async (hint, expectedName) => {
+    class MockUtterance {
+      voice: SpeechSynthesisVoice | null = null
+      onboundary: ((event: unknown) => void) | null = null
+      onend: ((event: unknown) => void) | null = null
+      onerror: ((event: unknown) => void) | null = null
+      constructor(readonly text: string) {}
+    }
+
+    const voices = [
+      {
+        name: 'Male Voice',
+        lang: 'en-US',
+        voiceURI: 'male-voice-uri',
+        default: false,
+        localService: true
+      },
+      {
+        name: 'Female Voice',
+        lang: 'en-US',
+        voiceURI: 'female-voice-uri',
+        default: false,
+        localService: true
+      }
+    ] as SpeechSynthesisVoice[]
+    const utterances: MockUtterance[] = []
+    vi.stubGlobal('SpeechSynthesisUtterance', MockUtterance)
+    vi.stubGlobal('speechSynthesis', {
+      speak: (utterance: MockUtterance) => {
+        utterances.push(utterance)
+        setTimeout(() => utterance.onend?.({} as SpeechSynthesisEvent), 0)
+      },
+      cancel: () => {},
+      getVoices: () => voices,
+      addEventListener: () => {},
+      removeEventListener: () => {}
+    })
+    const { result } = renderHook(() => useTTSService({ config: { mode: 'browser', voice: hint } }))
+
+    await act(async () => {
+      await result.current.actions.speak('hello there')
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+
+    expect(utterances[0]?.voice?.name).toBe(expectedName)
+  })
+
   /** Each request to the BFF, in order: its path and its JSON body. */
   const sentToBff = () =>
     vi.mocked(globalThis.fetch).mock.calls.map(([url, init]) => ({
