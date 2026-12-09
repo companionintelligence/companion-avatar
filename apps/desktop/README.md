@@ -24,8 +24,8 @@ by the system loader. `RUSTUP_TOOLCHAIN=<version>` overrides the pin for one bui
 
 `build` writes the third-party notices (`npm run notices`, below) and runs `tauri build`, whose
 `beforeBuildCommand` builds the web app first. The bundle icons are the committed files in
-`src-tauri/icons`. When the mark in `apps/web/public/icons/icon-512.png` changes, run
-`pnpm --filter @ci-avatar/desktop icons` and commit what it writes. It produces, under
+`src-tauri/icons`, drawn with every other app icon by `pnpm gen-icons` at the repository root (from `app-icon.png`,
+which it also writes). It produces, under
 `src-tauri/target/release/bundle/`:
 
 | OS | Bundles | Notes |

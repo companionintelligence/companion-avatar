@@ -73,7 +73,7 @@ Item 11 and the licence question in item 12, plus the size choice in item 13. No
 
 - `pnpm exec cap sync android` in apps/mobile: exit 0.
 - `./gradlew assembleDebug` in android/: exit 0.
-- `apps/mobile/scripts/android-icons.sh [play-icon-out.png]`: regenerates the launcher icons, and the Play icon when given a path. Needs ImageMagick.
+- `pnpm gen-icons` at the repository root: draws the launcher icons and the 512 px Play icon (`apps/mobile/icon/play-store-512.png`) with every other app icon. Needs librsvg and ImageMagick.
 - `apps/mobile/scripts/android-release.sh`: builds the release bundle and APK, then runs `zipalign -c -P 16 4`. Signs only when keystore settings are present. It never uploads and never creates a keystore.
 
 Evidence was kept locally and is not in the repo. Relevant files: `android-cap-sync.log`, `gradle-assembleDebug-final.log`, `gradle-release-signed.log`, `verify-signed-and-align.log`, `android-release-final.log`, `jarsigner-final.log`, `android-splash-6.png` (splash), `android-launch-7.png` (main screen), `android-home-icons.png` (launcher icon), and the `android-cdp` folder (microphone checks).

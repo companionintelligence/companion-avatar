@@ -40,7 +40,7 @@ test('the iOS launch screen shows the app mark on the app background colour', as
 
 test('Avatar mobile config embeds the app and does not load the hosted site', () => {
   assert.match(config, /appId:\s*'com\.companionintelligence\.avatar'/);
-  assert.match(config, /appName:\s*'Avatar Companion'/);
+  assert.match(config, /appName:\s*'Avatar'/);
   assert.match(config, /webDir:\s*'\.\.\/web\/dist'/);
   assert.doesNotMatch(config, /server:\s*\{[^}]*url:/s);
 });

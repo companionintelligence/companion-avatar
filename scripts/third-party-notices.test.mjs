@@ -332,7 +332,7 @@ describe('the iOS notices', () => {
     expect(data.problems).toEqual([])
     const pbxproj = readFileSync(path.join(ROOT, 'apps/mobile/ios/App/App.xcodeproj/project.pbxproj'), 'utf8')
     const version = /MARKETING_VERSION = ([^;]+);/.exec(pbxproj)[1]
-    expect(text.split('\n')[0]).toBe(`THIRD-PARTY NOTICES: Avatar Companion ${version} (iOS app)`)
+    expect(text.split('\n')[0]).toBe(`THIRD-PARTY NOTICES: Companion Avatar ${version} (iOS app)`)
   })
 
   it('carry Capacitor\'s iOS runtime, Cordova under Apache-2.0 with its NOTICE, and the assets', () => {

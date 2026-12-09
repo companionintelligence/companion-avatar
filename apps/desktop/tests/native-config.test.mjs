@@ -14,11 +14,27 @@ const toolchainToml = await readFile(path.join(here, '../src-tauri/rust-toolchai
 const releaseWorkflow = await readFile(path.join(here, '../../../.github/workflows/native-release.yml'), 'utf8');
 
 test('Avatar desktop loads its bundled web app and not the hosted website', () => {
-  assert.equal(config.productName, 'Avatar Companion');
+  assert.equal(config.productName, 'Companion Avatar');
   assert.equal(config.identifier, 'computer.ci.avatar');
   assert.equal(config.build.devUrl, 'http://localhost:5173');
   assert.equal(path.basename(config.build.frontendDist), 'dist');
   assert.equal(config.build.serverUrl, undefined);
+});
+
+// The app was "Avatar Companion" up to 0.2.0. These keep its installers upgrading one another under the new name: the
+// MSI by the upgrade code Tauri derived from the old name (a UUID v5 of "Avatar Companion.exe.app.x64" in the DNS
+// namespace), deb and rpm by replacing the old package.
+test('a build under the new name replaces an installed Avatar Companion', () => {
+  assert.equal(config.app.windows[0].title, 'Companion Avatar');
+  assert.equal(config.bundle.windows.wix.upgradeCode, '0397ee2b-2605-507b-a936-a7e28d873cf2');
+  assert.deepEqual(config.bundle.linux.deb.conflicts, ['avatar-companion']);
+  assert.deepEqual(config.bundle.linux.deb.replaces, ['avatar-companion']);
+  assert.deepEqual(config.bundle.linux.rpm.conflicts, ['avatar-companion']);
+  assert.deepEqual(config.bundle.linux.rpm.obsoletes, ['avatar-companion']);
+});
+
+test('the desktop icons come from app-icon.png, which pnpm gen-icons draws', () => {
+  assert.equal(pkg.scripts.icons, 'tauri icon app-icon.png --output src-tauri/icons');
 });
 
 test('Avatar desktop CSP allows the WebAssembly and media required by the scene', () => {

@@ -369,7 +369,7 @@ jobs:
               export THROWAWAY_PASSWORD
               keytool -genkeypair -noprompt -keystore "$keys/throwaway.p12" -storetype PKCS12 \
                 -alias throwaway -keyalg RSA -keysize 3072 -validity 9125 \
-                -dname "CN=Avatar Companion dry run (throwaway key)" \
+                -dname "CN=Companion Avatar dry run (throwaway key)" \
                 -storepass:env THROWAWAY_PASSWORD -keypass:env THROWAWAY_PASSWORD
               export KEYSTORE_PATH="$keys/throwaway.p12"
               export KEYSTORE_PASSWORD="$THROWAWAY_PASSWORD"

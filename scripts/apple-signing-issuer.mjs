@@ -5,7 +5,7 @@
  * stop signing on 2027-02-01; replacements come from the G2 Sub-CA, which the issuer's OU names
  * (https://developer.apple.com/help/account/certificates/replace-developer-id-certificates/).
  *
- *   codesign -d --extract-certificates="$dir/cert" "Avatar Companion.app"
+ *   codesign -d --extract-certificates="$dir/cert" "Companion Avatar.app"
  *   node scripts/apple-signing-issuer.mjs "$dir/cert0"
  *
  * Only the issuer and the expiry date are printed. The subject names the account holder, and build

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * package-manifests.mjs: the package-manager manifests for one Avatar Companion release, from the
+ * package-manifests.mjs: the package-manager manifests for one Companion Avatar release, from the
  * release's SHA256SUMS.txt.
  *
  *   node scripts/package-manifests.mjs --tag v0.2.0 --sums SHA256SUMS.txt --out manifests \
@@ -93,13 +93,13 @@ export function renderCask({ tag, sums, repo = REPO, notarized = false }) {
       ]
   return [
     ...banner,
-    '# Homebrew Cask for the Avatar Companion desktop app (universal macOS build)',
+    '# Homebrew Cask for the Companion Avatar desktop app (universal macOS build)',
     'cask "avatar-companion" do',
     `  version "${version}"`,
     `  sha256 "${sha}"`,
     '',
     `  url "https://github.com/${repo}/releases/download/v#{version}/${file}"`,
-    '  name "Avatar Companion"',
+    '  name "Companion Avatar"',
     `  desc "${DESCRIPTION}"`,
     `  homepage "${HOMEPAGE}"`,
     '',
@@ -124,7 +124,7 @@ export function renderCask({ tag, sums, repo = REPO, notarized = false }) {
     '',
     '  depends_on macos: :monterey',
     '',
-    '  app "Avatar Companion.app"',
+    '  app "Companion Avatar.app"',
     '',
     '  zap trash: [',
     `    "~/Library/Application Support/${BUNDLE_ID}",`,
@@ -135,7 +135,7 @@ export function renderCask({ tag, sums, repo = REPO, notarized = false }) {
     '  ]',
     '',
     '  caveats <<~EOS',
-    '    Avatar Companion starts in demo mode, with a scripted avatar. To talk to a language model, open',
+    '    Companion Avatar starts in demo mode, with a scripted avatar. To talk to a language model, open',
     "    Settings, choose Proxy or Ollama, enter your server's address and press Check connection.",
     '  EOS',
     'end',
@@ -153,7 +153,7 @@ export function renderScoop({ tag, sums, repo = REPO }) {
     homepage: HOMEPAGE,
     license: { identifier: LICENSE_ID, url: LICENSE_URL },
     notes:
-      'Avatar Companion starts in demo mode, with a scripted avatar. To talk to a language model, open Settings, ' +
+      'Companion Avatar starts in demo mode, with a scripted avatar. To talk to a language model, open Settings, ' +
       "choose Proxy or Ollama, enter your server's address and press Check connection.",
     architecture: {
       '64bit': {
@@ -164,8 +164,8 @@ export function renderScoop({ tag, sums, repo = REPO }) {
     installer: { file: 'dl.exe', args: ['/S'] },
     uninstaller: {
       script:
-        "Write-Host 'Avatar Companion was installed by its own setup program, so Scoop cannot remove it. " +
-        "To uninstall it, use Windows Settings > Apps > Avatar Companion.'"
+        "Write-Host 'Companion Avatar was installed by its own setup program, so Scoop cannot remove it. " +
+        "To uninstall it, use Windows Settings > Apps > Companion Avatar.'"
     },
     checkver: {
       url: `https://github.com/${repo}/releases`,
@@ -221,13 +221,13 @@ export function renderWinget({ tag, sums, repo = REPO, released = null }) {
     ...head('defaultLocale'),
     `Publisher: ${PUBLISHER}`,
     `PublisherUrl: ${PUBLISHER_URL}`,
-    'PackageName: Avatar Companion',
+    'PackageName: Companion Avatar',
     `PackageUrl: ${HOMEPAGE}`,
     `License: ${LICENSE_ID}`,
     `LicenseUrl: ${LICENSE_URL}`,
     `ShortDescription: ${DESCRIPTION}`,
     'Description: >-',
-    '  Avatar Companion is a 3D avatar you talk to. It starts in demo mode, with a scripted avatar, and',
+    '  Companion Avatar is a 3D avatar you talk to. It starts in demo mode, with a scripted avatar, and',
     '  connects to a language model server you choose in Settings.',
     'Tags:',
     '  - ai',

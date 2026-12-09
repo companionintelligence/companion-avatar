@@ -44,15 +44,15 @@ function rig() {
 test('signs, notarizes and staples the app with the hardened runtime', { skip }, () => {
   const { dir, run, calls } = rig();
   try {
-    const app = path.join(dir, 'Avatar Companion.app');
+    const app = path.join(dir, 'Companion Avatar.app');
     mkdirSync(app);
     const result = run(app);
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /issuer: CN=Developer ID Certification Authority, OU=Apple Certification Authority/);
     assert.match(result.stdout, /warning: .*2027-02-01/);
     assert.match(calls(), /codesign --force --options runtime --timestamp --entitlements .*Entitlements\.plist/);
-    assert.match(calls(), /xcrun notarytool submit .*Avatar Companion\.zip --key /);
-    assert.match(calls(), /xcrun stapler staple .*Avatar Companion\.app/);
+    assert.match(calls(), /xcrun notarytool submit .*Companion Avatar\.zip --key /);
+    assert.match(calls(), /xcrun stapler staple .*Companion Avatar\.app/);
     assert.match(calls(), /spctl --assess --type execute/);
   } finally {
     rmSync(dir, { recursive: true, force: true });

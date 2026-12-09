@@ -1,4 +1,4 @@
-// Avatar Companion's service worker.
+// Companion Avatar's service worker.
 //
 // It does two things and nothing else:
 //
@@ -39,7 +39,7 @@
 // the files in apps/web/public and fails with the name to paste here. The CRs are left
 // out so a CRLF checkout (git on Windows, an editor that saves CRLF) asks for the same name.
 
-const CACHE = 'ci-avatar-offline-9431baaa533c'
+const CACHE = 'ci-avatar-offline-f551aa2cbab3'
 const OFFLINE_URL = '/offline/'
 const PRECACHE = [OFFLINE_URL, '/offline/offline.css', '/offline/mark.svg']
 

@@ -1,23 +1,44 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/companionintelligence/.github/main/profile/assets/icons/avatar-companion.png" width="96" height="96" alt="Avatar Companion icon">
+  <img src="docs/images/builds/avatar.png" width="96" height="96" alt="Companion Avatar icon">
 </p>
 
-<h1 align="center">CI Spatial Companion</h1>
+<h1 align="center">Companion Avatar</h1>
 
-<p align="center"><strong>WebXR and WebSpatial</strong></p>
+<p align="center"><strong>A 3D AI companion you talk to, on the web, phones, desktops and headsets</strong></p>
 
 [![release](https://img.shields.io/github/v/release/companionintelligence/Companion-Avatar?include_prereleases&style=flat-square&label=release)](https://github.com/companionintelligence/Companion-Avatar/releases)
 [![platform](https://img.shields.io/badge/platform-Web%20%C2%B7%20WebXR%20%C2%B7%20visionOS%20%C2%B7%20Windows%20%C2%B7%20macOS%20%C2%B7%20Linux%20%C2%B7%20Android-0a6358?style=flat-square)](https://github.com/companionintelligence/Companion-Avatar)
 [![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-0a6358?style=flat-square)](LICENSE)
 [![Discord](https://img.shields.io/badge/chat-Discord-5865F2?style=flat-square&logo=discord&logoColor=white)](https://discord.com/invite/yQp9hwpzAa)
 
-<p align="center"><a href="#documentation">Documentation</a> · <a href="#build-targets">Build targets</a> · <a href="#test-with-a-backend">Test with a backend</a> · <a href="#publishing">Publishing</a> · <a href="#license">License</a> · <a href="https://docs.ci.computer/docs/reference/open-source-systems">Systems map</a></p>
+<p align="center"><a href="#documentation">Documentation</a> · <a href="#builds">Builds</a> · <a href="#build-targets">Build targets</a> · <a href="#test-with-a-backend">Test with a backend</a> · <a href="#publishing">Publishing</a> · <a href="#license">License</a> · <a href="https://docs.ci.computer/docs/reference/open-source-systems">Systems map</a></p>
 
 <p align="center">
   <a href="#docker--ci-hub"><img src="https://img.shields.io/badge/Run%20with%20Docker-Run%20with%20Docker-0a6358?style=for-the-badge&logo=docker&logoColor=white" alt="Run with Docker" height="30"></a>
 </p>
 
 Embodied AI Avatar framework with WebXR and Vision Pro support.
+
+## Builds
+
+Each Avatar app is named **Avatar**, plus what sets it apart from the other Avatar apps on that device, and wears a
+matching badge. A store listing says **Companion Avatar**. On a desktop the name is also the package and the menu
+entry, so it is the full one. `pnpm gen-icons` draws every icon ([apps/mobile/icon/README.md](apps/mobile/icon/README.md)).
+
+| Icon | Name | Runs on | Made from | Where it stands |
+|---|---|---|---|---|
+| <img src="docs/images/builds/avatar.png" width="44" alt="Avatar icon"> | **Avatar** | iPhone and iPad | `apps/mobile` (Capacitor 8), [iOS](#ios) | Runs on the simulator and an iPhone; never submitted. The App Store record `com.companionintelligence.avatar` holds the Vision Pro app |
+| <img src="docs/images/builds/avatar.png" width="44" alt="Avatar icon"> | **Avatar** | Android phones and tablets | `apps/mobile` (Capacitor 8), [Android](#android) | v0.2.0 pre-release APK; not on Google Play |
+| <img src="docs/images/builds/avatar.png" width="44" alt="Avatar icon"> | **Avatar** | Apple Vision Pro | `apps/vision-pro` (WebSpatial) | Version 1.0 on the App Store came from an older upload |
+| <img src="docs/images/builds/avatar.png" width="44" alt="Companion Avatar icon"> | **Companion Avatar** | macOS, Windows, Linux | `apps/desktop` (Tauri 2), `snap/` | v0.2.0 pre-release, as "Avatar Companion" |
+| <img src="docs/images/builds/avatar-web.png" width="44" alt="Avatar Web icon"> | **Avatar Web** | Any browser, installed as an app | `apps/web` | Live at [avatar.ci.computer](https://avatar.ci.computer) |
+| <img src="docs/images/builds/avatar-unity.png" width="44" alt="Avatar Unity icon"> | **Avatar Unity** | iPhone, iPad, Android, Quest 3, PICO 4 Pro, XREAL Aura, macOS | [companion-unity](https://github.com/companionintelligence/companion-unity/blob/main/Assets/Apps/Avatar/README.md) | Test builds |
+| | **Avatar server** | Linux, Apple silicon Macs | `apps/proxy` and the web app, as containers | [Docker / CI Hub](#docker--ci-hub) |
+
+App IDs did not change with the names: `com.companionintelligence.avatar` (phones, Vision Pro),
+`computer.ci.avatar` (desktop) and `com.companionintelligence.avatar.unity` (Unity). The desktop installers keep
+upgrading an installed "Avatar Companion" 0.2.0, and the release files, the snap and the package-manager names
+stay `avatar-companion`.
 
 ## Documentation
 
@@ -534,7 +555,7 @@ The README documents several client targets. Choose the Vision Pro dev server, v
 
 ## License
 
-CI Spatial Companion is free for noncommercial use under the [PolyForm Noncommercial License 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0). The full text is in [`LICENSE`](LICENSE); common questions are answered in the [License FAQ](docs/License-FAQ.md), or email support@companionintelligence.com.
+Companion Avatar is free for noncommercial use under the [PolyForm Noncommercial License 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0). The full text is in [`LICENSE`](LICENSE); common questions are answered in the [License FAQ](docs/License-FAQ.md), or email support@companionintelligence.com.
 
 The bundled avatars, animations and props are third-party content with their own terms; [NOTICE.md](NOTICE.md) credits each one. On 2026-11-14 the owner stated that Companion Intelligence has permission to redistribute them, and the desktop and Android apps ship them. That permission is Companion Intelligence's; it does not extend to reusing the files elsewhere.
 

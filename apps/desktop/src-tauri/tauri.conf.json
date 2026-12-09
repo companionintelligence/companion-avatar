@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Avatar Companion",
+  "productName": "Companion Avatar",
   "version": "0.2.0",
   "identifier": "computer.ci.avatar",
   "build": {
@@ -14,7 +14,7 @@
       {
         "label": "main",
         "create": false,
-        "title": "Avatar Companion",
+        "title": "Companion Avatar",
         "width": 1280,
         "height": 800,
         "minWidth": 800,
@@ -38,12 +38,27 @@
       "notices/THIRD-PARTY-NOTICES.txt": "THIRD-PARTY-NOTICES.txt",
       "notices/LICENSE.txt": "LICENSE.txt"
     },
-    "shortDescription": "Avatar Companion desktop shell",
+    "shortDescription": "Talk to a 3D AI companion",
     "macOS": {
       "infoPlist": "Info.plist",
       "entitlements": "Entitlements.plist",
       "signingIdentity": "-",
       "minimumSystemVersion": "12.0"
+    },
+    "windows": {
+      "wix": {
+        "upgradeCode": "0397ee2b-2605-507b-a936-a7e28d873cf2"
+      }
+    },
+    "linux": {
+      "deb": {
+        "conflicts": ["avatar-companion"],
+        "replaces": ["avatar-companion"]
+      },
+      "rpm": {
+        "conflicts": ["avatar-companion"],
+        "obsoletes": ["avatar-companion"]
+      }
     },
     "icon": [
       "icons/32x32.png",

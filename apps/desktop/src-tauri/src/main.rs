@@ -1,4 +1,4 @@
-//! Avatar Companion desktop shell.
+//! Companion Avatar desktop shell.
 //!
 //! A native window around the web app that `apps/web` builds (`frontendDist`, embedded at
 //! compile time). The shell's one native behaviour is where links go. In an app window a
@@ -88,7 +88,7 @@ fn main() {
             Ok(())
         })
         .run(tauri::generate_context!())
-        .expect("error while running the Avatar Companion desktop shell");
+        .expect("error while running the Companion Avatar desktop shell");
 }
 
 #[cfg(test)]

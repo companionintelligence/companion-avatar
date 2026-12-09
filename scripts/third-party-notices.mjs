@@ -880,11 +880,11 @@ export function render(data, { title = titleFor(data.parts), version = appVersio
     })
 
   const out = []
-  out.push(heading(`THIRD-PARTY NOTICES: Avatar Companion ${version} (${title})`))
+  out.push(heading(`THIRD-PARTY NOTICES: Companion Avatar ${version} (${title})`))
   out.push('')
   out.push(
     wrap(
-      'Avatar Companion is Copyright LifeScope INC, DBA Companion Intelligence (https://ci.computer), ' +
+      'Companion Avatar is Copyright LifeScope INC, DBA Companion Intelligence (https://ci.computer), ' +
         'and is licensed under the PolyForm Noncommercial License 1.0.0 (LICENSE.txt, ' +
         'https://polyformproject.org/licenses/noncommercial/1.0.0).'
     )

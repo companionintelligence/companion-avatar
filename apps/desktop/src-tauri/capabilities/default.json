@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Capabilities for the Avatar Companion main window",
+  "description": "Capabilities for the Companion Avatar main window",
   "windows": ["main"],
   "permissions": ["core:default"]
 }

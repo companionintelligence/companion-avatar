@@ -68,10 +68,18 @@ describe('the web manifest', () => {
     expect(manifest.start_url?.startsWith(manifest.scope ?? '/')).toBe(true)
   })
 
-  it('names the app, with a short label that is not the name said twice', () => {
-    expect(manifest.name).toBe('Avatar Companion')
-    expect(manifest.short_name).toBe('Avatar')
-    expect(manifest.short_name).not.toBe(manifest.name)
+  it('names the installed app "Avatar Web", so it can be told from the Avatar apps beside it', () => {
+    // README.md, "Builds": each build's name is "Avatar" plus what sets it apart on the device.
+    expect(manifest.name).toBe('Avatar Web')
+    expect(manifest.short_name).toBe('Avatar Web')
+  })
+
+  it("wears the WEB badge on its own icons, and keeps the plain mark for the browser tab", () => {
+    const icons = (manifest.icons ?? []).map((icon) => icon.src)
+    expect(icons).toEqual(['/icons/icon-web-192.png', '/icons/icon-web-512.png', '/icons/icon-maskable-512.png'])
+    expect(linkHref(indexHtml, 'icon')).toBe('/icons/avatar-icon.svg')
+    const plain = readFileSync(join(WEB_PUBLIC, 'icons/icon-512.png'))
+    expect(readFileSync(join(WEB_PUBLIC, 'icons/icon-web-512.png')).equals(plain)).toBe(false)
   })
 
   it('does not lock the orientation: tablets, headsets and desktop windows rotate and resize', () => {
@@ -264,10 +272,10 @@ describe('response headers', () => {
 })
 
 describe('the Vision Pro manifest', () => {
-  it('has the short name "Avatar", not the doubled "Avatar Avatar"', () => {
+  it('names the app "Avatar", not the doubled "Avatar Avatar"', () => {
     const visionPro = JSON.parse(read('apps/vision-pro/public/manifest.json')) as Manifest
 
-    expect(visionPro.name).toBe('Avatar Companion')
+    expect(visionPro.name).toBe('Avatar')
     expect(visionPro.short_name).toBe('Avatar')
   })
 })

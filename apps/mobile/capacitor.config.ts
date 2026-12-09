@@ -1,6 +1,6 @@
 import type { CapacitorConfig } from '@capacitor/cli'
 
-// Native shells for Avatar Companion. `cap sync` copies the web build (apps/web/dist) into the
+// Native shells for Companion Avatar. `cap sync` copies the web build (apps/web/dist) into the
 // Android and iOS projects, so the app runs from its own origin. There is deliberately no
 // `server.url`: a shell that loads the website instead would repeat the visionOS pattern the
 // App Store review flags. A store build must never set one.
@@ -10,7 +10,7 @@ import type { CapacitorConfig } from '@capacitor/cli'
 // permanent once an app is uploaded to Google Play.
 const config: CapacitorConfig = {
   appId: 'com.companionintelligence.avatar',
-  appName: 'Avatar Companion',
+  appName: 'Avatar',
   webDir: '../web/dist',
   android: {
     allowMixedContent: false
