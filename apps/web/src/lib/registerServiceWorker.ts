@@ -1,4 +1,4 @@
-// Registers public/sw.js, the service worker that makes Avatar Companion installable and
+// Registers public/sw.js, the service worker that makes Companion Avatar installable and
 // gives a page load with no network the /offline/ page. What the worker does and does not
 // do is written at the top of that file.
 //
@@ -21,7 +21,7 @@ export interface RegistrationHost {
 
 /** Not worth interrupting the visitor for: the app is an ordinary web page without the worker. */
 function warn(err: unknown) {
-  console.warn('Avatar Companion: could not register the service worker', err)
+  console.warn('Companion Avatar: could not register the service worker', err)
 }
 
 /**

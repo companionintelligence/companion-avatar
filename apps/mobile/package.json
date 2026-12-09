@@ -3,7 +3,7 @@
   "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "Avatar Companion iOS and Android shells (Capacitor 8) around the web app",
+  "description": "Companion Avatar iOS and Android shells (Capacitor 8) around the web app",
   "scripts": {
     "build:web": "pnpm --filter @ci-avatar/web build",
     "sync": "cap sync",

@@ -390,7 +390,7 @@ serves the manifest as `application/manifest+json`, which stock nginx has no typ
 | File | What it is |
 | --- | --- |
 | `apps/web/public/manifest.webmanifest` | Name, `display: standalone`, the canon dark `#041620` for theme and background, 192 and 512 icons plus a maskable one |
-| `apps/web/public/icons/` | The visionOS app icon set from `apps/vision-pro/public/icons`: 192 and 512 copied as they are, the 512 maskable and the 180 apple-touch-icon are `sips -z` resizes of `icon1024maskable.png` and `icon512.png` |
+| `apps/web/public/icons/` | Drawn by `pnpm gen-icons`: the plain mark for the browser tab (`icon-192.png`, `icon-512.png`, `avatar-icon.svg`), and the installed app's "Avatar Web" icons with the WEB badge (`icon-web-*.png`, the maskable 512 and the 180 apple-touch-icon) |
 | `apps/web/public/sw.js` | The service worker. Its cache is named after a fingerprint of the files it precaches (below) |
 | `apps/web/public/offline/` | The page the worker shows when a page load cannot reach the network |
 | `apps/web/src/lib/registerServiceWorker.ts` | Registers the worker from the bundle, in production builds only. It catches its own errors, so the registration can no longer be what stops the app from starting |

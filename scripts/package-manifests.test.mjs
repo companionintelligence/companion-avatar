@@ -90,7 +90,7 @@ describe('generate', () => {
       'url "https://github.com/companionintelligence/Companion-Avatar/releases/download/v#{version}/avatar-companion-v#{version}-macos-universal.dmg"'
     )
     expect(cask).toContain('depends_on macos: :monterey')
-    expect(cask).toContain('app "Avatar Companion.app"')
+    expect(cask).toContain('app "Companion Avatar.app"')
     expect(cask).toContain('"~/Library/Application Support/computer.ci.avatar"')
   })
 

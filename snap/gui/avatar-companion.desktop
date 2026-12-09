@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=Avatar Companion
+Name=Companion Avatar
 Comment=Embodied AI companion with a 3D avatar, voice and chat
 Exec=avatar-companion
 Icon=${SNAP}/meta/gui/icon.png

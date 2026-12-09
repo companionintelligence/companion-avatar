@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Sign, notarize and staple Avatar Companion for direct (Developer ID) distribution on macOS: the
+# Sign, notarize and staple Companion Avatar for direct (Developer ID) distribution on macOS: the
 # app, or the disk image (.dmg) it ships in. Prints who issued the signing certificate and warns when
 # it is not from Apple's G2 authority (scripts/apple-signing-issuer.mjs, needs Node).
 # .github/workflows/native-release.yml runs it when macos_signing is developer-id.
@@ -10,7 +10,7 @@
 # to a store, and it never creates certificates or keys.
 #
 # Usage:
-#   apps/desktop/scripts/desktop-notarize.sh [--check] [path/to/Avatar Companion.app | image.dmg]
+#   apps/desktop/scripts/desktop-notarize.sh [--check] [path/to/Companion Avatar.app | image.dmg]
 #
 #   --check   Validate the environment and tools, then exit without signing or contacting Apple.
 #
@@ -29,7 +29,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DESKTOP_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 ENTITLEMENTS="$DESKTOP_DIR/src-tauri/Entitlements.plist"
 ISSUER_SCRIPT="$DESKTOP_DIR/../../scripts/apple-signing-issuer.mjs"
-DEFAULT_APP="$DESKTOP_DIR/src-tauri/target/release/bundle/macos/Avatar Companion.app"
+DEFAULT_APP="$DESKTOP_DIR/src-tauri/target/release/bundle/macos/Companion Avatar.app"
 
 die() {
   echo "desktop-notarize: $1" >&2

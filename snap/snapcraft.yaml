@@ -1,11 +1,11 @@
 name: avatar-companion
-title: Avatar Companion
+title: Companion Avatar
 base: core24
 # Keep in step with apps/desktop/src-tauri/tauri.conf.json: scripts/snap-config.test.mjs fails when they differ.
 version: '0.2.0'
 summary: Embodied AI companion with a 3D avatar, voice and chat
 description: |
-  Avatar Companion is a 3D avatar you talk to. It starts in demo mode, with a scripted avatar, and
+  Companion Avatar is a 3D avatar you talk to. It starts in demo mode, with a scripted avatar, and
   connects to the language model server you choose in Settings: an Ollama server, or the Avatar
   Companion proxy in front of one.
 

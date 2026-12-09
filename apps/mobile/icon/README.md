@@ -1,26 +1,40 @@
-# Avatar Companion icon
+# Companion Avatar icons
 
-`background.svg` and `mark.svg` are the source of the app icon. The mark is a head-and-shoulders
-figure with two orbit rings. It is the same avatar design as the icon on the README and the org
-profile. It is not the Companion Intelligence logo.
+`background.svg` and `mark.svg` are the source of every Companion Avatar app icon. The mark is a head-and-shoulders
+figure with two orbit rings, on a teal gradient. It is not the Companion Intelligence logo.
 
-Render the master first, from this folder, with librsvg and ImageMagick:
+Draw them all, from the repository root:
 
-    rsvg-convert -w 1024 -h 1024 background.svg -o background.png
-    rsvg-convert -w 1024 -h 1024 mark.svg -o mark.png
-    magick background.png mark.png -composite -alpha off master.png
+    pnpm gen-icons                                # every icon in this repository
+    pnpm gen-icons --unity <path>/avatar.png      # also the Unity builds' icon (companion-unity, Assets/Build/Icons)
 
-Then:
+`scripts/generate-icons.mjs` needs librsvg (`rsvg-convert`) and ImageMagick (`magick`), plus the desktop app's Tauri
+CLI from `pnpm install`. Store icons come out opaque, and the PNGs carry no metadata, so the same sources give the same
+files.
 
-- **iOS:** copy `master.png` to `apps/mobile/ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png`.
-  It must stay 1024 x 1024 and opaque.
-- **iOS launch screen:** run `apps/mobile/scripts/ios-launch-mark.sh`. It writes the mark, cropped to
-  its drawn area, into `Assets.xcassets/LaunchMark.imageset`. `LaunchScreen.storyboard` centres it,
-  144 pt square, on `#041620`, which `capacitor.config.ts` also gives the web view.
-- **Android:** run `apps/mobile/scripts/android-icons.sh`. The adaptive background colour lives in
+## One name and icon per build
+
+The name under the icon is **Avatar**, plus what sets the build apart from the other Avatar apps on that device. A
+badge under the mark says the same (`scripts/icon-source/badges.mjs`, which uses Companion Scan's pills):
+
+| Icon | Name | Builds |
+| --- | --- | --- |
+| <img src="../../../docs/images/builds/avatar.png" width="44" alt=""> | **Avatar** | iPhone and iPad, Android, Vision Pro |
+| <img src="../../../docs/images/builds/avatar.png" width="44" alt=""> | **Companion Avatar** | macOS, Windows and Linux: on a desktop the name is also the package and the menu entry, so it is the full one |
+| <img src="../../../docs/images/builds/avatar-web.png" width="44" alt=""> | **Avatar Web** | The web app installed from a browser |
+| <img src="../../../docs/images/builds/avatar-unity.png" width="44" alt=""> | **Avatar Unity** | The Unity builds (companion-unity): iPhone, iPad, Android, Quest 3, PICO 4 Pro, XREAL Aura, macOS |
+
+A store listing says **Companion Avatar**.
+
+## What it writes
+
+- **iOS:** `Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png`, 1024 x 1024 and opaque. The launch screen's mark
+  comes from `apps/mobile/scripts/ios-launch-mark.sh`.
+- **Android:** the legacy square and round launcher icons and the adaptive foreground in every density, and the 512 px
+  Google Play icon `play-store-512.png` here. The adaptive background colour is in
   `android/app/src/main/res/values/ic_launcher_background.xml`.
-- **Desktop:** round the corners of `master.png` (radius 229 px, transparent outside), then resize into
-  `apps/desktop/src-tauri/icons/`. Build `icon.icns` with `iconutil` from an `.iconset` folder, and
-  `icon.ico` with ImageMagick's `icon:auto-resize`.
-- **Web:** `apps/web/public/icons/` has the rounded PWA icons, an opaque 180 px apple-touch icon, a
-  maskable icon with the mark at 70 %, and `avatar-icon.svg` as the favicon.
+- **Vision Pro:** `apps/vision-pro/public/icons/`, opaque; visionOS masks them to a circle.
+- **Desktop:** `apps/desktop/app-icon.png`, then the Tauri CLI's sizes, `.icns` and `.ico` into
+  `apps/desktop/src-tauri/icons/`, and the snap's `snap/gui/icon.png`.
+- **Web:** the plain browser-tab icons and the installed app's badged ones in `apps/web/public/icons/`.
+- **README:** the pictures in its table of builds, `docs/images/builds/`.

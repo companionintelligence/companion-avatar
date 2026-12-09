@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Archive the Avatar Companion iOS app (Release) for App Store Connect.
+# Archive the Companion Avatar iOS app (Release) for App Store Connect.
 #
 # Signed archive and export:
 #   APPLE_TEAM_ID=<10-character team ID> [APPLE_APP_STORE_PROFILE=<profile name>] \

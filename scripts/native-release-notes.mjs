@@ -58,7 +58,7 @@ export function releaseNotes({ files, tag, version, commit, repo, server = 'http
   const line = (text = '') => out.push(text)
 
   line(
-    `Avatar Companion ${version} is a **pre-release** of the ${apps}, built from ` +
+    `Companion Avatar ${version} is a **pre-release** of the ${apps}, built from ` +
       `[\`${short}\`](${server}/${repo}/commit/${commit}) by the Native release workflow. ` +
       'It is for trying the apps, not a store build: nothing here went through the Microsoft Store, ' +
       `the Mac App Store or Google Play, and ${desktopSigning}.`
@@ -106,7 +106,7 @@ export function releaseNotes({ files, tag, version, commit, repo, server = 'http
   line()
   line(
     '- **No language model is built in.** For real answers, open Settings and pick **Proxy** with the chat URL of ' +
-      'your own Avatar Companion server (`https://<your-server>/api/chat`), or **Ollama** with your Ollama server\'s ' +
+      'your own Companion Avatar server (`https://<your-server>/api/chat`), or **Ollama** with your Ollama server\'s ' +
       'address, then press **Check connection**. The desktop app reaches servers over HTTPS, or over plain HTTP on ' +
       'the same computer (`localhost`, `127.0.0.1`); the Android app over HTTPS only. Ollama must allow the app: on ' +
       'Windows set `OLLAMA_ORIGINS=http://tauri.localhost`. A server built from this release accepts the apps without ' +
@@ -147,9 +147,9 @@ export function releaseNotes({ files, tag, version, commit, repo, server = 'http
       ? 'The app is signed with a Developer ID certificate and notarized by Apple. Open the .dmg, drag **Avatar ' +
           'Companion** to Applications and open it; macOS asks once whether to open an app from the internet.'
       : 'The app is ad-hoc signed and not notarized, so macOS will not open it with a double-click the first time. ' +
-          'Open the .dmg and drag **Avatar Companion** to Applications. Then right-click (or Control-click) it in ' +
+          'Open the .dmg and drag **Companion Avatar** to Applications. Then right-click (or Control-click) it in ' +
           'Applications, choose **Open**, and click **Open** again. If macOS still refuses (on macOS 15 and later it ' +
-          'will), open **System Settings > Privacy & Security**, scroll to the message about Avatar Companion and ' +
+          'will), open **System Settings > Privacy & Security**, scroll to the message about Companion Avatar and ' +
           'click **Open Anyway**.'
   )
   line()
@@ -195,7 +195,7 @@ export function releaseNotes({ files, tag, version, commit, repo, server = 'http
   line('## Licences')
   line()
   line(
-    'Avatar Companion is licensed under the PolyForm Noncommercial License 1.0.0 (`LICENSE`, ' +
+    'Companion Avatar is licensed under the PolyForm Noncommercial License 1.0.0 (`LICENSE`, ' +
       'https://polyformproject.org/licenses/noncommercial/1.0.0).'
   )
   line()

@@ -175,7 +175,7 @@ function loadWorker({ network = {}, offline = false }: LoadOptions = {}) {
 }
 
 const SITE: Record<string, string> = {
-  '/offline/': '<h1>Avatar Companion is offline</h1>',
+  '/offline/': '<h1>Companion Avatar is offline</h1>',
   '/offline/offline.css': 'body{}',
   '/offline/mark.svg': '<svg/>',
   '/': '<div id="root"></div>',

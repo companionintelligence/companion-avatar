@@ -127,7 +127,7 @@ async function requestDeviceCode(
     body: JSON.stringify({
       client_id: AVATAR_CLIENT_ID,
       scope: "openid profile email",
-      device_name: "Avatar Companion",
+      device_name: "Companion Avatar",
       device_platform: runtimePlatformName(),
     }),
   });

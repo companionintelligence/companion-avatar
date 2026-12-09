@@ -3,6 +3,6 @@
 <plist version="1.0">
 <dict>
   <key>NSMicrophoneUsageDescription</key>
-  <string>Avatar Companion uses the microphone when you talk to your companion.</string>
+  <string>Companion Avatar uses the microphone when you talk to your companion.</string>
 </dict>
 </plist>
