@@ -83,6 +83,14 @@ internet as it is.
 `proxy:8787` with buffering off (see `nginx/default.conf`). See `marketplace/` for the
 runtipi manifest wiring both.
 
+### Reported replies
+
+`POST /api/report` takes `{ reason, reply, note? }` when someone reports a reply from inside the app, and
+answers `{ "received": true }`. Set `APP_REPORT_FILE` to append each report to that file as one JSON
+line; unset, the proxy writes it to standard output (not through `console`, which error reporting
+records). Nothing forwards reports anywhere else: whoever runs the proxy reads them. It keeps at most
+60 reports in ten minutes and answers 429 beyond that.
+
 ## Runtime configuration (no rebuild)
 
 The SPA reads `/config.json` at boot, which the nginx entrypoint (`nginx/40-render-config.sh`)

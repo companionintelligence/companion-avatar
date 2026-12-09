@@ -2,7 +2,41 @@
 
 Checked 2026-11-02 on branch `feat/native-shells-face-to-voice` in the native-shells worktree. Nothing was signed, uploaded or submitted. No certificates, profiles or accounts were created.
 
+Updated 2026-12-08 with the review changes and the data flows below. They were checked with unit tests only: nothing was built, signed or uploaded for this update.
+
 The bundle ID `com.companionintelligence.avatar` is final. It matches the live App Store app (Avatar Companion 1.0, released 2026-01-30), so it cannot change.
+
+## Review changes
+
+- **Guideline 5.1.1(i), privacy policy.** In the apps, Settings has an **About** section right after the Companion account. It links `https://ci.computer/privacy-policy` and `https://ci.computer/support` (`PRIVACY_POLICY_URL` and `SUPPORT_URL` in `SettingsPanel.tsx`), which open in the system browser. In the iOS app, **Licences and notices** there shows `THIRD-PARTY-NOTICES.txt`, `LICENSE.txt` and the voice detector's licences, read from the app's own files.
+- **Guideline 5.1.2(i), sharing with AI services.** Nothing the person types or says leaves the app until they allow it, per destination (`packages/core/src/services/consent/remoteConsent.ts`): chat to a proxy, Ollama or OpenAI-compatible server; reply text to a server voice; audio to server transcription, live talk or Apple's speech recognition. A sheet names the host (or Apple) and what is sent. A refused message is not sent later with the history. Settings, **Sharing**, lists what was allowed and withdraws it. Sends do not follow redirects.
+- **Reporting replies** (Google Play's AI-content policy; see item 14). Each reply, demo ones included, has **Report**: a reason and an optional note. The app's own notices ("Not sent", "not connected", "couldn't reach") do not. The reply is hidden at once. With a proxy to chat with, the report goes to its `POST /api/report` ([docs/DEPLOYMENT.md](../../docs/DEPLOYMENT.md#reported-replies)); otherwise the sheet says nothing is sent.
+- **Local network.** `NSLocalNetworkUsageDescription` gives the app's own reason when iOS asks before the app reaches a server on the person's network.
+- **Demo mode says what it is.** Onboarding, the empty chat and the scripted replies say the replies are scripted, and Settings names the provider "Demo (scripted, no server)". An avatar that fails to load is replaced by the default, and Settings names the one that failed.
+- **Not offered in the apps:** "OpenAI-compatible" (there is no field for its key) and "On-device (WebLLM)" (a model picked in Settings loads only after a restart, and has not been run on iOS). A saved choice of either still shows. XR buttons are hidden unless the web view offers WebXR.
+
+## What leaves the device
+
+For the App Privacy answers. Read from the code on 2026-12-08. Rows marked "observed" match what was seen on the iOS 27.0 simulator on 2026-11-29, for an earlier build of these changes with no server built in and its traffic sent through a logging proxy.
+
+| When | To | What | Basis |
+| --- | --- | --- | --- |
+| Launch, demo chat, a bundled avatar, Settings, Report with no server | nowhere | nothing | observed |
+| Microphone on, after the person allows it | Apple, through iOS speech recognition | audio while they speak; whether iOS processes it on the device or on Apple's servers is not known | code; not observable on the simulator |
+| Check connection, and at launch for a server checked before | the server the person entered | `GET /api/health` (proxy) or `GET /api/tags` (Ollama): no content | observed (proxy) |
+| Sending a message, after **Allow** | that server | `POST /api/chat`: the system prompt, every message of this launch (demo replies included), the model name if set, a random conversation ID. Ollama gets the same messages and model, no ID | observed (proxy) |
+| A spoken reply with a server voice (Settings, Voice), after **Allow** | the proxy the app chats with, or the Pocket TTS server | the reply's text | code |
+| Server transcription (`VITE_STT_REMOTE=true`) or live talk (`VITE_TALK_ENABLED=true`), after **Allow** | the proxy the app chats with | audio while they speak | code |
+| **Report** | the proxy the app chats with | `POST /api/report`: the reply, the reason, the note | observed |
+| Companion account sign-in | `hub.ci.computer`, Companion Intelligence's Portal | a device-code request with the app's client ID, the scope `openid profile email`, the device name "Avatar Companion" and the platform, then token polls. The account's name, email and picture come back and are held in memory only | code |
+| Local neural voice (Settings, Voice) | `huggingface.co`, `cdnjs.cloudflare.com`, `cdn.jsdelivr.net` | downloads of the voice, onnxruntime's WebAssembly and the phonemizer (`services/tts/vits.worker.ts`); the reply text stays on the device | code |
+| A custom avatar address, or a CC0 avatar | that host; `arweave.net` for CC0 | a download request for the model file and any file it links to | observed (`arweave.net`) |
+| **Privacy Policy** or **Support** | `ci.computer`, in the system browser | the browser's own page requests | observed |
+| **Licences and notices** | nowhere | files inside the app | code |
+
+Every request reveals the device's IP address to the host it goes to. Kept on the device only: the settings (server address and model, voice, avatar, personality), which servers were checked, the sharing answers, the onboarding flag and the theme. The conversation is held in memory and goes when the app closes.
+
+**App Privacy answer: open, for the owner.** On 2026-11-29 the owner confirmed Data Not Collected for a build in which nothing reached the developer: no server of its own, no analytics, no crash reporting and no account. Companion account sign-in has been added since. Signing in links this device's session to the person's Companion Intelligence account on the developer's Portal, so a store build that offers it has the developer receiving data linked to the person (at least an identifier). The answer also depends on whether the store build has a server of the developer's built in (`VITE_API_BASE`, [docs/PUBLISHING.md](../../docs/PUBLISHING.md#ios)) and whether reports go to an address of the developer's (item 14). Until the owner decides, `PrivacyInfo.xcprivacy` stays as below.
 
 ## Ready
 
@@ -21,17 +55,21 @@ The bundle ID `com.companionintelligence.avatar` is final. It matches the live A
 2. **Team ID.** The 10-character Apple Developer team ID, passed as `APPLE_TEAM_ID`.
 3. **Distribution certificate.** An Apple Distribution certificate, created by the owner on the signing Mac.
 4. **Provisioning.** An App Store distribution profile for `com.companionintelligence.avatar`, passed as `APPLE_APP_STORE_PROFILE` or written into `ios/ExportOptions.plist`. Automatic signing is the alternative: change `signingStyle` and remove `provisioningProfiles`.
-5. **App Store Connect listing.** Name (check availability), subtitle, description, keywords, support URL, privacy policy URL and category.
+5. **App Store Connect listing.** Name (check availability), subtitle, description, keywords, support URL, privacy policy URL and category. The app links `https://ci.computer/privacy-policy` and `https://ci.computer/support`; use the same two, or change the constants in `SettingsPanel.tsx`. Checked 2026-12-08: both load, and `https://ci.computer/support-faqs`, which an earlier draft linked, returns 404. The privacy policy has a general part and an app section for another product (the Embodied Agent app: US only, 18 and over, location and usage analytics). It does not name this app, and could be read against this app's App Privacy answers.
 6. **Age rating.** The bundle references `ollama.com/api/web_search` and `/api/web_fetch`. If those tools are reachable in the store build, answer the unrestricted web access question accordingly.
-7. **App Privacy answers.** Start from the provisional manifest: Other User Content, not linked to the user, not used for tracking, purpose App Functionality. Add Audio Data only if the production build sets `VITE_STT_REMOTE=true`. Add diagnostics only if a Sentry DSN is baked in.
+7. **App Privacy answers.** See [What leaves the device](#what-leaves-the-device) and the open answer under it. The provisional manifest declares Other User Content, not linked to the user, not used for tracking, purpose App Functionality. Add Audio Data only if the production build sets `VITE_STT_REMOTE=true`. Add diagnostics only if a Sentry DSN is baked in.
 8. **Export compliance.** Confirm that the app uses only HTTPS and operating-system cryptography. The web bundle was not audited for custom cryptography.
 9. **Screenshots.** iPhone and iPad sets. The app is universal (`TARGETED_DEVICE_FAMILY = 1,2`), so iPad screenshots are required too. Use the sizes App Store Connect asks for at submission. No store-ready screenshots exist yet. The simulator captures listed under Evidence are for debugging only.
 10. **Review notes and reviewer access.** Give a demo path and a reachable live backend.
     - Demo path, verified on the iPhone 17 Pro simulator with the placeholder backend: launch, then the "Start your companion" sheet, then "Check connection" (which reports `Session: Demo-only`), then Skip, then type a message. The avatar answers from the local demo responder.
     - Live path: the store build needs a production `VITE_API_BASE`, and the proxy's `APP_ALLOWED_ORIGINS` must include `capacitor://localhost` (see `packages/core/src/config/apiBase.ts`).
+    - A build with no server built in starts in demo mode, with no Check connection: launch, **Skip**, type "Hello". **Report** is on the reply; **Controls**, then **Settings**, adds a server. A reviewer sees the sharing question only with a server, so give one if the notes mention it.
 11. **Guideline 4.2 (minimum functionality).** The owner has to make the argument. The honest material is: the 3D avatar renders on the device, the app has its own microphone permission text, it has a Demo-only mode that works without a server, and it has a native icon and launch screen. The shell loads its bundled web app, not a website. Do not overstate this, because reviewers will try the demo path.
-12. **Guideline 5.1.2(i) (sharing data with AI services).** Chat text goes to the owner's BFF (`/api/chat`) and text-to-speech input to `/api/tts`. The BFF can forward to an LLM provider; the bundle also names `api.openai.com` and `ollama.com`. Name the providers in the privacy policy. If a third-party AI provider receives personal data, add in-app disclosure and consent.
-13. **Account deletion.** Not triggered. A search of `apps/web/src` and `packages/core/src` found no sign-in code (`oidc`, `login`, `signin`, `logout`). Revisit if the store build requires CI-Hub sign-in.
+12. **Guideline 5.1.2(i) (sharing data with AI services).** In-app disclosure and consent are built (see [Review changes](#review-changes)). Chat text goes to the server in Settings (`/api/chat`) and text-to-speech input to `/api/tts`. The BFF can forward to an LLM provider; the bundle also names `api.openai.com` and `ollama.com`. Name the providers in the privacy policy.
+13. **Account deletion.** Companion account sign-in now exists (`packages/core/src/components/control/AccountSettings.tsx`): the app signs in to an existing Companion Intelligence account through the Portal at `hub.ci.computer`, with a device code, and has no sign-up form of its own. Guideline 5.1.1(v) asks for deletion inside the app when an app supports account creation. The owner decides whether the Portal page the app opens counts, and if it does, how deletion is reached from the app.
+14. **Reports do not reach Companion Intelligence.** A report goes to the proxy the app chats with, and with none it is not sent. Google Play's AI-Generated Content policy asks for flags that reach the developer ([STORE-PREP-ANDROID.md](STORE-PREP-ANDROID.md), item 11), and App Review may ask how reports are acted on. A report address of the developer's own would close this; none exists.
+15. **Local neural voice downloads code.** Choosing it in Settings downloads onnxruntime's WebAssembly and the phonemizer from CDNs at run time. Check that against guideline 2.5.2, or ship those files, or leave the choice out of the iOS app.
+16. **Redistribution wording.** The app's notices give the 2026-11-14 avatar decision as `scripts/third-party/assets.mjs` words it, naming the desktop and Android apps, while this document records the native builds. Confirm it covers iOS, and align the wording there and in `NOTICE.md`.
 
 ## Blockers (owner or counsel decisions, not code)
 
@@ -68,6 +106,8 @@ Not declared, on purpose:
 
 Not confirmed: Apple revises the required-reason list, so recheck it before each submission. The manifest covers native code only. WebKit's own storage APIs, which the web code uses, are not declared by the app.
 
+A 2026-11-29 draft emptied `NSPrivacyCollectedDataTypes` to match the owner's Data Not Collected answer for a build with no server and no sign-in. It was not carried over: see the open answer under [What leaves the device](#what-leaves-the-device).
+
 ## Signing and archive commands
 
 ```
@@ -92,6 +132,8 @@ Compile-only check, with no team and no signing: `apps/mobile/scripts/ios-archiv
 - Microphone permission and speech input. "Enable Mic" was not tapped.
 - Signed archive, export and App Store validation. These need a team, certificates and profiles, which were deliberately not used.
 - Any backend behaviour. Only the placeholder backend was exercised.
+- The 2026-12-08 review changes on a simulator or device: the sharing sheet, Report, the About links and the local-network prompt.
+- Two hangs seen on 2026-11-29, only on new or erased simulators on a very busy Mac: a first launch that stayed blank until relaunched (the web view waiting in Capacitor's startup `prompt()`, before any of the app's code), and a spoken reply that froze the app for minutes (inside iOS speech synthesis). Rule both out on a device.
 
 ## Web-side changes for the lead
 

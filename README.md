@@ -331,7 +331,9 @@ brightness instead of going blank). No API key, server address or analytics ID i
 
 **With a server**: open Settings, pick **Proxy** and enter your BFF's chat URL (`https://<host>/api/chat`), or
 **Ollama** and your Ollama server's address, then press **Check connection**. The check goes to the server you
-picked, and chat goes only there.
+picked, and chat goes only there. Before the first message, or the first spoken word, the app names where it
+goes and what is sent, and sends nothing until you allow it; Settings withdraws that. Every reply has
+**Report** (the app's own notices do not), which the proxy you chat with receives at `/api/report`.
 
 - The BFF (`apps/proxy`) accepts the apps' origins without configuration: `tauri://localhost` (desktop on macOS
   and Linux), `http://tauri.localhost` and `https://tauri.localhost` (desktop on Windows) and `https://localhost`
@@ -343,11 +345,12 @@ picked, and chat goes only there.
 - Companion memory works when the BFF you pick has `APP_CISERVER_URL` set
   ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#companion-memory)).
 
-**Not in the apps yet:** WebXR and immersive mode (the system WebViews do not offer it); server-side voices, speech
-recognition and live talk (they need a server address built into the app, and the release builds have none);
-On-device models in the desktop app (switched off: the WebLLM engine now ships with the app, but no model has been
-run in the desktop app yet); and a switch to the 1970s datacenter diorama, whose props are bundled but which only the website's
-`?env=datacenter-1970s` opens.
+**Not in the apps yet:** WebXR and immersive mode (the system WebViews do not offer it); server speech recognition
+and live talk (a build switches them on with `VITE_STT_REMOTE` and `VITE_TALK_ENABLED`, and the release builds set
+neither); on-device models and the OpenAI-compatible provider (Settings does not offer them in the apps: the WebLLM
+engine ships with the desktop app, but no model has been run in a desktop or mobile app yet, and there is no field for
+an API key); and a switch to the 1970s datacenter diorama, whose props are bundled but which only the website's
+`?env=datacenter-1970s` opens. Server voices work with the proxy in Settings.
 
 **Build them yourself:** see [Build targets](#build-targets). iOS has no download: build it with Xcode, as described there.
 

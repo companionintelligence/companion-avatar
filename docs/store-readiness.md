@@ -7,6 +7,15 @@ Per-platform detail: [apps/mobile/STORE-PREP-IOS.md](../apps/mobile/STORE-PREP-I
 [apps/mobile/STORE-PREP-ANDROID.md](../apps/mobile/STORE-PREP-ANDROID.md),
 [apps/desktop/STORE-PREP.md](../apps/desktop/STORE-PREP.md).
 
+## Store review changes, 2026-12-08
+
+The apps ask before anything typed or said is sent (guideline 5.1.2(i)). Every build has a Report action
+on replies (Google Play's AI-content policy). In the apps, Settings links the privacy policy and support
+pages, and the iOS app shows its licences there. The iOS app gives its own local-network reason, and
+demo mode and the layouts the store screenshots showed are fixed. Checked with unit tests, not yet on a
+device. Details, what leaves the device and what is still open:
+[STORE-PREP-IOS.md](../apps/mobile/STORE-PREP-IOS.md). The rest of this page is the 2026-11-02 status.
+
 ## Build and test status
 
 | Check | Result |

@@ -109,7 +109,10 @@ A store build needs `VITE_API_BASE` set to the production proxy, and that proxy 
 `capacitor://localhost` in `APP_ALLOWED_ORIGINS`, or the app cannot reach it (finding 2 in
 [DEVICE-QA.md](DEVICE-QA.md)). A user can point the app at their own proxy in Settings; chat,
 speech output, transcription and talk all follow that address, and their proxy needs the same
-origin listed.
+origin listed. Left unset (`api_base` in `mobile-release.yml`), the app starts in demo mode. Which of
+the two the store build is decides the App Privacy answers ([STORE-PREP-IOS.md](../apps/mobile/STORE-PREP-IOS.md#what-leaves-the-device)).
+Either way the app asks before anything typed or said goes to a server, and Report sends to the proxy
+the app chats with.
 
 ### Android
 
@@ -179,7 +182,11 @@ user, and neither has been run.
   Android's and the desktop's? Today its tests require the refusal.
 - **iOS version.** Which number follows the live 1.0.
 - **Updates.** Direct downloads have no updater; Tauri's needs a signing key the owner generates.
-- **Privacy policy.** A URL and the store privacy answers for microphone use and for chat text sent to
-  the proxy.
+- **Privacy policy.** The apps link `https://ci.computer/privacy-policy` and `https://ci.computer/support`
+  from Settings (`SettingsPanel.tsx`); its app section describes another product. The store privacy
+  answers for microphone use, chat text sent to the proxy and Companion account sign-in.
+- **Reports.** Report sends to the proxy the app chats with, so a report reaches Companion Intelligence
+  only from a store build with a server of its own. Google Play asks for in-app flags that reach the
+  developer.
 - **Snap confinement.** Strict, as written, needs the microphone connected by hand until the store grants
   auto-connection for `audio-record`.
