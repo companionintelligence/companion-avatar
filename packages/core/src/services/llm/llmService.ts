@@ -39,6 +39,7 @@ import { llmDirected } from './models/llmDirected'
 import { llmLocal } from './models/llmLocal'
 import { llmOllama } from './models/llmOllama'
 import { llmProxy } from './models/llmProxy'
+import { askToSend, ConsentDeclinedError, consentApplies, serverDestination } from '../consent/remoteConsent'
 import { defaultLLMConfig, type LLMConfig, AVAILABLE_LOCAL_MODELS } from './config/llmConfig'
 import { getSystemPrompt } from './config/systemPrompt'
 import type { LLMStatusUpdate, LLMResponse, LLMState, LLMPerformRequest } from './llmTypes'
@@ -58,6 +59,20 @@ function pickConservativeLocalModel(cfg: LLMConfig): string {
 // an appliance reached by its LAN address.
 function newConversationId(): string {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('')
+}
+
+/** Where a turn is sent, or null for the providers that run in the app. */
+function chatServerUrl(config: LLMConfig): string | null {
+  if (config.llm_provider === 'proxy') return config.proxy_url || '/api/chat'
+  if (config.llm_provider === 'ollama' && config.ollama_model) {
+    const host = config.ollama_url?.trim()
+    // The Ollama client adds http:// to a bare host:port.
+    return host ? (host.includes('://') ? host : `http://${host}`) : null
+  }
+  if (config.llm_provider === 'openai' && config.openai_api_key && config.openai_model) {
+    return config.openai_api_url || null
+  }
+  return null
 }
 
 type LLMServiceProps = {
@@ -83,6 +98,8 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
 
   // The conversation the history in `state.messages` belongs to. Made at its first turn and dropped with the history.
   const conversationIdRef = useRef('')
+
+  const serverUrl = chatServerUrl(config)
 
   // Live "newest turn" marker. Adapters receive a getter over this ref (not a copy),
   // so an in-flight stream from a previous turn observes the latest interrupt and
@@ -308,7 +325,8 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
           breath: 'I am not connected yet. Open Settings and run Check connection before we talk.',
           ready: true,
           final: true,
-          interrupt: request.interrupt
+          interrupt: request.interrupt,
+          notice: true
         })
         return
       }
@@ -324,7 +342,8 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
             breath: 'Your connection is verified, but the language model is still starting. I will not use a scripted answer; please try again shortly.',
             ready: true,
             final: true,
-            interrupt: request.interrupt
+            interrupt: request.interrupt,
+            notice: true
           })
           return
         }
@@ -384,6 +403,26 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
         return
       }
 
+      // Said in the chat instead of a reply when the person has not allowed the send.
+      const notSent = (name: string) => {
+        statusCallback({ color: 'error', text: 'Not sent' })
+        responseCallback({
+          text: '',
+          breath: `Not sent. You haven’t allowed sharing your chat with ${name}.`,
+          ready: true,
+          final: true,
+          interrupt: request.interrupt,
+          notice: true
+        })
+      }
+
+      // In the apps, ask before the conversation goes to a server (remoteConsent.ts). Asked here, before the
+      // turn is recorded, so a refused message never enters the history that later turns send.
+      if (serverUrl && consentApplies() && !(await askToSend(serverUrl, 'chat', signal))) {
+        if (!signal.aborted) notSent(serverDestination(serverUrl)?.name ?? serverUrl)
+        return
+      }
+
       setState((prev) => ({ ...prev, _latest_interrupt: request.interrupt }))
 
       const baseParams = {
@@ -404,6 +443,10 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
       const surfaceBackendFailure = (backend: string, error: Error) => {
         // An adapter reports a cancelled request as a failure. The backend did nothing wrong.
         if (signal.aborted) return
+        if (error instanceof ConsentDeclinedError) {
+          notSent(error.destinationName)
+          return
+        }
         console.error(`LLM: ${backend} reasoning failed:`, error)
         onStatus?.({
           color: 'error',
@@ -414,7 +457,8 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
           breath: `I couldn't reach my ${backend} language model backend. Please check that it is running and that this app is configured to point at it.`,
           ready: true,
           final: true,
-          interrupt: request.interrupt
+          interrupt: request.interrupt,
+          notice: true
         })
       }
 
@@ -514,7 +558,8 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
       config.ollama_url,
       config.proxy_url,
       config.proxy_model,
-      config.activation_state
+      config.activation_state,
+      serverUrl
     ]
   )
 

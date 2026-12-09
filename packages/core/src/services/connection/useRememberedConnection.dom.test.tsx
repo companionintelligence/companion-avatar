@@ -112,6 +112,21 @@ describe('useRememberedConnection', () => {
     answer(healthResponse({ status: 'ok', reachable: true }))
 
     await new Promise((resolve) => setTimeout(resolve, 0))
-    expect(onActivationStateChange).not.toHaveBeenCalled()
+    expect(onActivationStateChange).not.toHaveBeenCalledWith('chat-only')
+    expect(onActivationStateChange).toHaveBeenLastCalledWith('unverified')
+  })
+
+  // The demo's Demo-only used to stay on the label while chat went to a server saved without a check.
+  it('drops what the demo established when a server that was never checked is saved', () => {
+    vi.stubGlobal('fetch', vi.fn())
+    const onActivationStateChange = vi.fn()
+
+    const { rerender } = renderHook(({ settings }) => useRememberedConnection(settings, onActivationStateChange), {
+      initialProps: { settings: { llm_provider: 'script' } as LLMConfig }
+    })
+    expect(onActivationStateChange).toHaveBeenLastCalledWith('demo-only')
+
+    rerender({ settings: PROXY })
+    expect(onActivationStateChange).toHaveBeenLastCalledWith('unverified')
   })
 })

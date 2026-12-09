@@ -151,7 +151,7 @@ export interface AgentService {
 
     // Chat actions
     addMessage: (text: string, isUser: boolean) => void
-    streamMessage: (fragment: string, finished: boolean) => void
+    streamMessage: (fragment: string, finished: boolean, notice?: boolean) => void
     clearAllMessages: () => void
     getMessagebyId: (id: ConversationId) => ConversationMessage
 
@@ -491,7 +491,7 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
         }
       }
 
-      conversation.actions.streamMessage(breath, response.final)
+      conversation.actions.streamMessage(breath, response.final, response.notice)
       reply.streaming = !response.final
       callbacks.onLLMResponse?.(response)
     }

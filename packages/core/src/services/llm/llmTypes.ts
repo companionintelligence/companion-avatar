@@ -62,6 +62,8 @@ export interface LLMResponse {
   activationState?: ActivationState
   rcounter?: number
   bcounter?: number
+  /** The app's own words (not sent, not reachable), not a reply from the model. */
+  notice?: boolean
 }
 
 export interface LLMStatusUpdate {

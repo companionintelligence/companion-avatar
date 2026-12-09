@@ -26,6 +26,8 @@
 	<string>Avatar uses the microphone when you talk to your companion.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Avatar uses speech recognition to turn what you say into messages to your companion.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Avatar connects to a server you set up on your network, to chat with it.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>LSRequiresIPhoneOS</key>

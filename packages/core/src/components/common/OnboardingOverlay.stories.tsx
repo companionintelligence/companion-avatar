@@ -32,3 +32,13 @@ export const SkipFires: Story = {
     await expect(args.onEnableMic).not.toHaveBeenCalled()
   }
 }
+
+/** In demo mode the card says what the demo is, and offers no check. */
+export const Demo: Story = {
+  args: { llmProvider: 'script' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(canvas.getByText(/This is demo mode/)).toBeInTheDocument()
+    await expect(canvas.queryByRole('button', { name: 'Check connection' })).toBeNull()
+  }
+}

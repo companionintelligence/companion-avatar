@@ -14,6 +14,7 @@ import { createSimpleStore } from '@hexafield/simple-store'
 import { Room, RoomEvent, Track, type RemoteTrack } from 'livekit-client'
 
 import { voiceRouteUrl } from '../../config/proxyRoute'
+import { askToSend, consentApplies } from '../consent/remoteConsent'
 import { getAudioGraph, resumeAudioGraph } from '../tts/audioGraph'
 
 export type TalkState = 'idle' | 'connecting' | 'live' | 'ended' | 'error'
@@ -37,6 +38,7 @@ export type TalkReason =
   | 'agent_absent' // the character agent did not join the room in time
   | 'microphone_denied' // the visitor refused the microphone
   | 'microphone_unavailable' // there is no usable microphone
+  | 'not_allowed' // in the apps, the visitor did not allow their voice to be sent
 
 export interface TalkSnapshot {
   state: TalkState
@@ -152,6 +154,8 @@ export function describeTalkReason(reason: TalkReason | null): string {
       return 'Allow microphone access to talk.'
     case 'microphone_unavailable':
       return 'No usable microphone was found.'
+    case 'not_allowed':
+      return 'Your voice was not sent. Allow it to talk live.'
   }
 }
 
@@ -164,6 +168,10 @@ export async function __resetTalkForTests(): Promise<void> {
 async function connectAttempt(attempt: Attempt): Promise<void> {
   try {
     const { serverUrl, token } = await requestToken()
+    if (attempt.cancelled) return
+
+    // In the apps the microphone is published to this room only once the visitor has allowed it.
+    if (consentApplies() && !(await askToSend(serverUrl, 'audio'))) throw new TalkError('not_allowed')
     if (attempt.cancelled) return
 
     const room = new Room()

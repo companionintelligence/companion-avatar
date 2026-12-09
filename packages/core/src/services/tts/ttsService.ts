@@ -11,11 +11,21 @@ import { createSyntheticSpeechWav, syntheticSpeechDuration, syntheticWordTimings
 import { type TTSConfig, type WhisperData, defaultTTSConfig, voiceFor } from './ttsConfig'
 import { LOCAL_TTS_SILENCE_MS, type VitsCancel, type VitsReply, type VitsRequest } from './vitsMessages'
 import { voiceRouteUrl } from '../../config/proxyRoute'
+import { askToSend, ConsentDeclinedError, consentApplies, serverDestination } from '../consent/remoteConsent'
 
 // Local TTS (vits-web) runs in a worker. Vite bundles vits.worker.ts with vits-web, and the browser loads it
 // from the app's own origin.
 const createTTSWorker = (): Worker => new Worker(new URL('./vits.worker.ts', import.meta.url), { type: 'module' })
 
+
+/** In the apps a reply is sent to a server to be spoken only once the person has allowed it (remoteConsent.ts). */
+async function allowSpeech(url: string, signal: AbortSignal): Promise<void> {
+  if (await askToSend(url, 'speech', signal)) return
+  throw new ConsentDeclinedError(serverDestination(url)?.name ?? url)
+}
+
+/** A redirect would pass the reply on to a host the person was not asked about. */
+const noRedirects = (): RequestInit => (consentApplies() ? { redirect: 'error' } : {})
 
 declare global {
   interface Window {
@@ -347,11 +357,13 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
         format: 'mp3'
       }
 
+      if (consentApplies()) await allowSpeech(url, message.controller.signal)
       const response = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(requestBody),
-        signal: message.controller.signal
+        signal: message.controller.signal,
+        ...noRedirects()
       })
 
       if (!response.ok) {
@@ -377,12 +389,16 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
    */
   const generateTimedAudio = useCallback(
     async (message: QueuedMessage) => {
-      const response = await fetch(voiceRouteUrl('/api/tts/timed'), {
+      // The address is read once, so the person is asked about the server the reply is sent to.
+      const url = voiceRouteUrl('/api/tts/timed')
+      if (consentApplies()) await allowSpeech(url, message.controller.signal)
+      const response = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         // As in remote mode: no voice unless one is configured, so the proxy's APP_TTS_VOICE decides.
         body: JSON.stringify({ text: message.text, ...(voice ? { voice } : {}), format: 'wav' }),
-        signal: message.controller.signal
+        signal: message.controller.signal,
+        ...noRedirects()
       })
 
       if (response.status === 501) {
@@ -428,12 +444,15 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
         throw new Error('POCKET_TTS_UNREACHABLE')
       }
 
+      if (consentApplies()) await allowSpeech(`${serverUrl}/tts`, message.controller.signal)
+
       let response: Response
       try {
         response = await fetch(`${serverUrl}/tts`, {
           method: 'POST',
           body: formData,
-          signal: message.controller.signal
+          signal: message.controller.signal,
+          ...noRedirects()
         })
       } catch (error) {
         // A stop aborted the request, which says nothing about the server.
@@ -492,7 +511,11 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
         // The unreachable-server case is already warned about once; don't spam
         // the console for every queued message. A request a stop aborted is not
         // an error either.
-        if (errMessage !== 'POCKET_TTS_UNREACHABLE' && !message.controller.signal.aborted) {
+        if (
+          errMessage !== 'POCKET_TTS_UNREACHABLE' &&
+          !(error instanceof ConsentDeclinedError) &&
+          !message.controller.signal.aborted
+        ) {
           console.error(`Error generating audio for message ${message.id}:`, error)
         }
         message.status = 'error'

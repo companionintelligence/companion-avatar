@@ -5,6 +5,10 @@ export interface ConversationMessage {
   text: string
   isUser: boolean
   timestamp: number
+  /** The person reported this reply, so the chat no longer shows its words. */
+  reported?: boolean
+  /** The app's own words (not sent, not reachable), so there is nothing to report. */
+  notice?: boolean
   audioData?: ArrayBuffer
   visemeData?: unknown[]
 }

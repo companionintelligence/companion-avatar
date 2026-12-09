@@ -1,6 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useSimpleStore } from '@hexafield/simple-store/react'
-import { AudioLines, MonitorCog, Server, Settings as SettingsIcon, SlidersHorizontal, Sparkles, UserRound } from 'lucide-react'
+import {
+  AudioLines,
+  ChevronRight,
+  ExternalLink,
+  Info,
+  MonitorCog,
+  Server,
+  Settings as SettingsIcon,
+  ShieldCheck,
+  SlidersHorizontal,
+  Sparkles,
+  UserRound
+} from 'lucide-react'
 import { resolveAvatarSource } from '@ci-avatar/engine'
 
 import {
@@ -11,7 +23,15 @@ import {
   type LLMProvider
 } from '../../services/llm/config/llmConfig'
 import { useConnectionCheck } from '../../services/connection/useConnectionCheck'
+import {
+  consentApplies,
+  useConsentState,
+  withdrawConsent,
+  type ConsentKind
+} from '../../services/consent/remoteConsent'
+import { isIOSShell, isNativeShell } from '../../config/nativeShell'
 import { ConnectionStatusPanel } from '../common/ConnectionStatusPanel'
+import { LicencesSheet } from '../common/LicencesSheet'
 import { LLMSettingsState, TTSSettingsState } from '../../config/settingsStore'
 import {
   clearLocalOverrides,
@@ -49,6 +69,32 @@ const identifierInputProps = {
   autoComplete: 'off',
   spellCheck: false
 } as const
+
+/**
+ * Pages the apps link to, which the shells open in the system browser. App Review wants the privacy
+ * policy reachable inside the app (guideline 5.1.1(i)); the App Store listing names the same two.
+ */
+const PRIVACY_POLICY_URL = 'https://ci.computer/privacy-policy'
+const SUPPORT_URL = 'https://ci.computer/support'
+
+/** A row of the About section: a full-width, thumb-sized link or button. */
+const aboutRowStyle: React.CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: '0.75rem',
+  width: '100%',
+  minHeight: '2.75rem',
+  padding: 0,
+  background: 'transparent',
+  border: 'none',
+  color: 'var(--card-foreground)',
+  fontFamily: 'inherit',
+  fontSize: '0.9rem',
+  textAlign: 'left',
+  textDecoration: 'none',
+  cursor: 'pointer'
+}
 
 /** Keep the picker aligned with Unity: the two labels for one Mixamo asset are a single choice. */
 const PICKER_MODEL_AVATARS: Readonly<Record<string, string>> = {
@@ -153,8 +199,27 @@ const PROVIDERS: { value: LLMProvider; label: string }[] = [
   { value: 'ollama', label: 'Ollama (direct)' },
   { value: 'openai', label: 'OpenAI-compatible' },
   { value: 'mlc', label: 'On-device (WebLLM)' },
-  { value: 'script', label: 'Scripted' }
+  { value: 'script', label: 'Demo (scripted, no server)' }
 ]
+
+/**
+ * Not offered in the apps, where neither can work as it stands: OpenAI-compatible needs a key the
+ * panel has no field for, and an on-device model picked here loads only after a restart. A saved
+ * choice of one still shows.
+ */
+const NOT_IN_APPS: ReadonlySet<LLMProvider> = new Set(['openai', 'mlc'])
+
+/** What an allowed kind of data is called. */
+const SHARED: Record<ConsentKind, string> = { chat: 'your chat', speech: 'replies to be spoken', audio: 'your voice' }
+
+/**
+ * A saved address as the form shows it. An app's default is a bare path on its own origin, which
+ * reaches no server, so the field starts empty there.
+ */
+const shownUrl = (value: unknown): string => {
+  const url = String(value ?? '')
+  return isNativeShell() && !url.includes('://') && url.startsWith('/') ? '' : url
+}
 
 // Which config keys the URL/model inputs map to, per provider.
 const FIELD_MAP: Record<LLMProvider, { urlKey?: keyof LLMConfig; modelKey?: keyof LLMConfig }> = {
@@ -241,6 +306,8 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
   }, [isOpen, ttsSettings.mode])
 
   const hasWebGPU = useHasWebGPU()
+  const { grants } = useConsentState()
+  const [showLicences, setShowLicences] = useState(false)
 
   const [provider, setProvider] = useState<LLMProvider>(settings.llm_provider ?? 'proxy')
   const [url, setUrl] = useState('')
@@ -255,13 +322,18 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
   const activeTtsMode = TTS_MODES.find((mode) => mode.value === ttsSettings.mode) ?? TTS_MODES[0]
   const selectedVoice = ttsSettings.mode === 'pocket' ? (ttsSettings.pocketTts?.voice ?? 'marius') : ttsSettings.voice
 
+  // Settings opens on its fields, not on a licence list left open when it was last closed.
+  useEffect(() => {
+    if (!isOpen) setShowLicences(false)
+  }, [isOpen])
+
   // Re-hydrate the form whenever it opens or the resolved settings change.
   useEffect(() => {
     if (!isOpen) return
     const p = settings.llm_provider ?? 'proxy'
     setProvider(p)
     const map = FIELD_MAP[p]
-    setUrl(map.urlKey ? String(settings[map.urlKey] ?? '') : '')
+    setUrl(map.urlKey ? shownUrl(settings[map.urlKey]) : '')
     setModel(map.modelKey ? String(settings[map.modelKey] ?? '') : '')
   }, [isOpen, settings])
 
@@ -270,7 +342,7 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
     (next: LLMProvider) => {
       setProvider(next)
       const map = FIELD_MAP[next]
-      setUrl(map.urlKey ? String(settings[map.urlKey] ?? '') : '')
+      setUrl(map.urlKey ? shownUrl(settings[map.urlKey]) : '')
       setModel(map.modelKey ? String(settings[map.modelKey] ?? '') : '')
     },
     [settings]
@@ -377,8 +449,9 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
           width: isXR ? '30rem' : '24rem',
           maxWidth: '92vw',
           // Never taller than the surface it floats on; scroll the overflow
-          // instead of clipping it.
-          maxHeight: 'calc(100% - 2rem)',
+          // instead of clipping it. Centred, so leaving out both safe areas keeps
+          // the title clear of an iPhone's status bar and the footer of its home bar.
+          maxHeight: 'calc(100% - 2rem - env(safe-area-inset-top) - env(safe-area-inset-bottom))',
           // Header / scrolling body / pinned footer. Scrolling the WHOLE card
           // kept Save reachable but not visible: on a 360x640 phone the card
           // filled the screen, the fold landed mid-sentence in the Graphics
@@ -426,6 +499,30 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
           }}
         >
           <AccountSettings isXR={isXR} />
+          {/* Beside the account, whose sign-in the privacy policy covers too. */}
+          {isNativeShell() && (
+            <section aria-label="About" style={{ marginBottom: '1rem' }}>
+              <div style={{ ...sectionHeaderStyle, paddingTop: 0, borderTop: 'none', marginTop: 0 }}>
+                <Info size={13} aria-hidden />
+                <span>About</span>
+              </div>
+              <a href={PRIVACY_POLICY_URL} target="_blank" rel="noopener noreferrer" style={aboutRowStyle}>
+                Privacy Policy
+                <ExternalLink size={15} aria-hidden />
+              </a>
+              <a href={SUPPORT_URL} target="_blank" rel="noopener noreferrer" style={aboutRowStyle}>
+                Support
+                <ExternalLink size={15} aria-hidden />
+              </a>
+              {/* Only the iOS build writes these files into the app (apps/mobile sync:ios). */}
+              {isIOSShell() && (
+                <button type="button" onClick={() => setShowLicences(true)} style={aboutRowStyle}>
+                  Licences and notices
+                  <ChevronRight size={15} aria-hidden />
+                </button>
+              )}
+            </section>
+          )}
         <div style={{ ...sectionHeaderStyle, paddingTop: 0, borderTop: 'none', marginTop: 0 }}>
           <Server size={13} aria-hidden />
           <span>Connection</span>
@@ -441,11 +538,13 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
             onChange={(e) => onProviderChange(e.target.value as LLMProvider)}
             style={inputStyle}
           >
-            {PROVIDERS.map((p) => (
-              <option key={p.value} value={p.value}>
-                {p.label}
-              </option>
-            ))}
+            {PROVIDERS.filter((p) => !isNativeShell() || !NOT_IN_APPS.has(p.value) || p.value === provider).map(
+              (p) => (
+                <option key={p.value} value={p.value}>
+                  {p.label}
+                </option>
+              )
+            )}
           </select>
         </div>
 
@@ -460,7 +559,15 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
               inputMode="url"
               {...identifierInputProps}
               value={url}
-              placeholder={provider === 'proxy' ? '/api/chat' : 'http://localhost:11434'}
+              placeholder={
+                isNativeShell()
+                  ? provider === 'proxy'
+                    ? 'https://example.com/api/chat'
+                    : 'https://example.com'
+                  : provider === 'proxy'
+                    ? '/api/chat'
+                    : 'http://localhost:11434'
+              }
               onChange={(e) => setUrl(e.target.value)}
               style={inputStyle}
             />
@@ -545,6 +652,52 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
           />
         </div>
 
+        {consentApplies() && (
+          <>
+            <SectionHeader icon={<ShieldCheck size={13} aria-hidden />}>Sharing</SectionHeader>
+            {grants.length === 0 ? (
+              <p style={{ fontSize: '0.78rem', lineHeight: 1.5, color: 'var(--muted-foreground)', margin: '0 0 0.75rem' }}>
+                Nothing you type or say is shared. The app asks before it sends anything to a server or to a
+                speech service.
+              </p>
+            ) : (
+              <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 0.75rem' }}>
+                {grants.map((grant) => (
+                  <li
+                    key={grant.id}
+                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', padding: '0.35rem 0' }}
+                  >
+                    <div style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+                      <div style={{ fontSize: '0.9rem', color: 'var(--card-foreground)' }}>{grant.name}</div>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--muted-foreground)' }}>
+                        Allowed: {grant.kinds.map((kind) => SHARED[kind]).join(', ')}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      aria-label={`Withdraw sharing with ${grant.name}`}
+                      onClick={() => withdrawConsent(grant.id)}
+                      style={{
+                        flexShrink: 0,
+                        minHeight: '2.5rem',
+                        border: '0.0625rem solid color-mix(in srgb, var(--card-foreground) 35%, transparent)',
+                        borderRadius: 'var(--radius-md)',
+                        background: 'transparent',
+                        color: 'var(--card-foreground)',
+                        padding: '0.45rem 0.6rem',
+                        fontSize: '0.75rem',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      Withdraw
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
+
         <SectionHeader icon={<SlidersHorizontal size={13} aria-hidden />}>Behavior</SectionHeader>
         <ToggleRow
           label="Barge-in"
@@ -607,9 +760,9 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
             }}
             onBlur={() => avatarUrlDraft.trim() && applyAvatar(avatarUrlDraft)}
           />
-          {avatarError && (
-            <div role="alert" style={{ fontSize: 11, color: 'var(--destructive, #f87171)' }}>
-              {avatarError}
+          {(avatarError || avatarState.failedModel) && (
+            <div role="alert" style={{ fontSize: 11, color: 'var(--destructive, #f87171)', overflowWrap: 'anywhere' }}>
+              {avatarError ?? `Could not load ${avatarState.failedModel}, so the default avatar is shown.`}
             </div>
           )}
           {facialRig && (
@@ -807,6 +960,7 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
           </div>
         </div>
       </div>
+      {showLicences && <LicencesSheet onClose={() => setShowLicences(false)} />}
     </div>
   )
 }

@@ -19,6 +19,12 @@ test('iOS says why it uses the microphone and speech recognition', () => {
   }
 });
 
+test('iOS says why it reaches a server on the local network', () => {
+  // A person's own server is often on their network. iOS asks before the app reaches it, with this reason.
+  const reason = infoPlist.match(/<key>NSLocalNetworkUsageDescription<\/key>\s*<string>([^<]*)<\/string>/)?.[1];
+  assert.ok(reason && reason.trim().length > 0, 'Info.plist has no NSLocalNetworkUsageDescription');
+});
+
 test('the iOS launch screen shows the app mark on the app background colour', async () => {
   const ios = path.join(here, '../ios/App/App');
   const storyboard = await readFile(path.join(ios, 'Base.lproj/LaunchScreen.storyboard'), 'utf8');

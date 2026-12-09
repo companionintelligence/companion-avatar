@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 
 import { ChatPanel } from './ChatPanel'
 import type { ConversationMessage } from '../../services/conversation/conversationType'
@@ -47,6 +48,41 @@ describe('ChatPanel', () => {
     expect(panel.style.maxHeight).toBe('40%')
   })
 
+  // Seen in the store screenshots: on an iPad the rail's collapse button covered its header.
+  it('starts the desktop rail below the status bar', () => {
+    setViewportWidth(1440)
+    const { container } = render(<ChatPanel messages={[]} />)
+    const panel = container.firstElementChild as HTMLElement
+    expect(panel.style.top).toBe('calc(1rem + env(safe-area-inset-top))')
+  })
+
+  // Collapsed to nothing, the phone sheet's border still drew a line across the screen.
+  it('draws no edge while collapsed', async () => {
+    setViewportWidth(360)
+    const { container } = render(<ChatPanel messages={[]} />)
+    const panel = container.firstElementChild as HTMLElement
+    expect(panel.style.border).toContain('solid')
+
+    await userEvent.click(screen.getByRole('button', { name: /^Hide / }))
+
+    // jsdom reads a border of none back as its default width, so the style is what is checked.
+    expect(panel.style.border).not.toContain('solid')
+    expect(panel.style.boxShadow).toBe('none')
+  })
+
+  // The history's percentage max-height did not resolve against the auto-height sheet, so new
+  // messages were cut off below its edge and could not be scrolled to.
+  it('lets the phone sheet\'s history shrink and scroll inside the sheet', () => {
+    setViewportWidth(360)
+    const { container } = render(<ChatPanel messages={[message('1', 'Hello', true)]} />)
+    const panel = container.firstElementChild as HTMLElement
+    expect(panel.style.display).toBe('flex')
+    expect(panel.style.flexDirection).toBe('column')
+    const history = screen.getByRole('region', { name: 'Chat log' })
+    expect(history.style.minHeight).toBe('0px')
+    expect(history.style.overflowY).toBe('auto')
+  })
+
   // An empty glass panel labelled "Chat Log" reads as a failed load, not as a
   // conversation that has not started.
   it('says something in the empty state', () => {
@@ -54,6 +90,13 @@ describe('ChatPanel', () => {
     render(<ChatPanel messages={[]} activationState="chat-only" />)
     expect(screen.getByText(/Nothing here yet/i)).toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent('Session: Chat-only')
+  })
+
+  // Scripted replies must not pass for a model's: the empty demo says what it is.
+  it('says the demo is scripted before its first turn', () => {
+    setViewportWidth(1440)
+    render(<ChatPanel messages={[]} activationState="demo-only" />)
+    expect(screen.getByText(/^Demo mode: replies are scripted, with no AI model or server\./)).toBeInTheDocument()
   })
 
   // The browser's speech recognition sends audio to the browser vendor, so the panel cannot promise otherwise.

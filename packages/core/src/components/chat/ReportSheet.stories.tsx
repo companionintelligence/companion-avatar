@@ -1,0 +1,40 @@
+import type { Meta, StoryObj } from '@storybook/react-vite'
+import { expect, fn, userEvent, within } from 'storybook/test'
+
+import { ReportSheet } from './ReportSheet'
+
+const meta = {
+  title: 'Chat/ReportSheet',
+  component: ReportSheet,
+  parameters: { layout: 'fullscreen' },
+  args: {
+    reply: 'Here is the full rundown: your standup is confirmed and the design review moved to the afternoon.',
+    destination: { url: 'https://box.example/api/report', host: 'box.example' },
+    onHide: fn(),
+    onClose: fn(),
+    send: fn(async () => {})
+  }
+} satisfies Meta<typeof ReportSheet>
+
+export default meta
+type Story = StoryObj<typeof meta>
+
+export const WithServer: Story = {}
+
+/** With no server the sheet says so before the person confirms. */
+export const WithoutServer: Story = {
+  args: { destination: null },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByRole('dialog')).toHaveTextContent('No server is set up')
+  }
+}
+
+export const Sends: Story = {
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.click(canvas.getByRole('radio', { name: 'Harmful or dangerous' }))
+    await userEvent.click(canvas.getByRole('button', { name: 'Send report' }))
+    await expect(args.onHide).toHaveBeenCalledTimes(1)
+    await expect(await canvas.findByRole('status')).toHaveTextContent('Report sent to box.example')
+  }
+}

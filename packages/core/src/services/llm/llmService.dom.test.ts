@@ -31,7 +31,8 @@ describe('useLLMService activation gate', () => {
     expect(onResponse).toHaveBeenCalledWith(
       expect.objectContaining({
         activationState: 'unverified',
-        breath: expect.stringContaining('not connected')
+        breath: expect.stringContaining('not connected'),
+        notice: true
       })
     )
   })
@@ -55,7 +56,8 @@ describe('useLLMService activation gate', () => {
     expect(onResponse).toHaveBeenCalledWith(
       expect.objectContaining({
         activationState: 'chat-only',
-        breath: expect.stringContaining('will not use a scripted answer')
+        breath: expect.stringContaining('will not use a scripted answer'),
+        notice: true
       })
     )
   })

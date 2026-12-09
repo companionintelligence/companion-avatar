@@ -9,6 +9,7 @@ import { ControlPanel } from './ControlPanel'
 import { SettingsPanel } from './SettingsPanel'
 import type { SceneActions } from '../scene/Scene3D'
 import { useXRLayout } from '../../utils/useXRLayout'
+import { isNativeShell } from '../../config/nativeShell'
 import { describeTalkReason } from '../../services/talk/talkService'
 import { useTalkService } from '../../services/talk/useTalkService'
 
@@ -128,6 +129,9 @@ export const ControlOverlay = memo(({
     }
   }, [])
 
+  // The apps' web views mostly have no WebXR, where these buttons could only ever do nothing.
+  const showXRControls = !isNativeShell() || xrSupport.ar || xrSupport.vr || xrSessionActive
+
   const xrStatusText = useMemo(() => {
     if (xrSessionActive) return `XR: active (${xrMode || 'unknown'})`
     if (xrSupport.ar || xrSupport.vr) return 'XR: ready'
@@ -140,9 +144,9 @@ export const ControlOverlay = memo(({
         config={config} 
         isRecording={config.microphone}
         handleAppStateChange={handleAppStateChange}
-        onEnterARMode={handleEnterARMode}
-        onEnterVRMode={handleEnterVRMode}
-        onExitXR={handleExitXR}
+        onEnterARMode={showXRControls ? handleEnterARMode : undefined}
+        onEnterVRMode={showXRControls ? handleEnterVRMode : undefined}
+        onExitXR={showXRControls ? handleExitXR : undefined}
         onRecenter={handleRecenter}
         onScaleUp={handleScaleUp}
         onScaleDown={handleScaleDown}

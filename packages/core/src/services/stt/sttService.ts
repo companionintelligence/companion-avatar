@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { defaultSTTConfig, type STTConfig } from './sttConfig'
+import { useVoiceBlocked } from '../consent/remoteConsent'
 
 
 interface STTPerformResult {
@@ -94,6 +95,9 @@ export function collectRecognitionResults(event: SpeechRecognitionEventType): Re
  * Speech input through the browser's SpeechRecognition. On Chromium it sends the microphone audio to the
  * browser vendor's servers. With `config.remote` the app transcribes through its own server instead
  * (remoteStt.ts), and this service never makes or starts a recognizer.
+ *
+ * In the apps the recognizer's audio can reach whoever runs it (Apple on iOS), so it is not started
+ * until the person has allowed that (remoteConsent.ts).
  */
 export const useSTTService = ({
   config: configPartial = {},
@@ -104,6 +108,8 @@ export const useSTTService = ({
   const [isListening, setIsListening] = useState(false)
   const [allowed, setAllowed] = useState(true)
   const [desired, setDesired] = useState(false)
+  // True while the person has not allowed the recognizer to hear them.
+  const blocked = useVoiceBlocked(false)
 
   const recognitionRef = useRef<ExtendedSpeechRecognition | null>(null)
   const rcounterRef = useRef(1)
@@ -116,15 +122,15 @@ export const useSTTService = ({
   // The recognizer is made once and its handlers live as long as it does, while the caller passes new
   // callbacks on every render, closing over that render's settings and conversation. What the handlers call
   // and read is kept here, committed after each render, so a result always goes to the current ones.
-  const latestRef = useRef({ allowed, desired, remote: config.remote, onPerform, onInterimTranscript })
+  const latestRef = useRef({ allowed, desired, blocked, remote: config.remote, onPerform, onInterimTranscript })
   useLayoutEffect(() => {
-    latestRef.current = { allowed, desired, remote: config.remote, onPerform, onInterimTranscript }
+    latestRef.current = { allowed, desired, blocked, remote: config.remote, onPerform, onInterimTranscript }
   })
 
   /** Whether the recognizer should be running now. */
   const wanted = useCallback(() => {
-    const { allowed, desired, remote } = latestRef.current
-    return allowed && desired && !remote
+    const { allowed, desired, blocked, remote } = latestRef.current
+    return allowed && desired && !blocked && !remote
   }, [])
 
   const clearRetry = useCallback(() => {
@@ -266,8 +272,9 @@ export const useSTTService = ({
     }
 
     recognition.onresult = (event: SpeechRecognitionEventType) => {
-      // Dropped: a result after discard(), or still on its way when the app moved to remote transcription.
-      if (droppedRef.current || latestRef.current.remote) return
+      // Dropped: a result after discard(), or still on its way when the app moved to remote transcription
+      // or the person withdrew their consent.
+      if (droppedRef.current || latestRef.current.remote || latestRef.current.blocked) return
       for (const { text, final, confidence } of collectRecognitionResults(event)) {
         const comment = `User vocalization ${bcounterRef.current} final ${final}`
 
@@ -308,12 +315,12 @@ export const useSTTService = ({
   const updateListening = useCallback(() => {
     if (!recognitionRef.current) return
 
-    if (allowed && desired && !config.remote) {
+    if (allowed && desired && !blocked && !config.remote) {
       recognitionRef.current.start2()
     } else {
       recognitionRef.current.stop2()
     }
-  }, [allowed, desired, config.remote])
+  }, [allowed, desired, blocked, config.remote])
 
   /**
    * Drops whatever the recognizer has heard and not yet reported, so it never becomes a turn. Chromium ignores
@@ -350,10 +357,11 @@ export const useSTTService = ({
     updateListening()
   }, [updateListening])
 
-  // Moving to remote transcription ends the browser's recognizer, if one was already running.
+  // Moving to remote transcription ends the browser's recognizer, if one was already running, and so
+  // does withdrawing consent for it.
   useEffect(() => {
-    if (config.remote) discard()
-  }, [config.remote, discard])
+    if (config.remote || blocked) discard()
+  }, [config.remote, blocked, discard])
 
   useEffect(() => {
     return () => {

@@ -30,7 +30,15 @@ import {
   type EnvironmentPreset,
   type ActivationState,
   setConversationStatus,
-  type AvatarConversationStatus
+  type AvatarConversationStatus,
+  askConsent,
+  consentApplies,
+  ConsentSheet,
+  useVoiceBlocked,
+  voiceDestination,
+  reportDestination,
+  ReportSheet,
+  type ConversationMessage
 } from '@ci-avatar/core'
 
 import { rememberOnboarded, wasOnboarded } from './lib/onboardingFlag'
@@ -91,13 +99,17 @@ export const App = () => {
     xrStore.current = store
   }, [])
 
+  // The demo is the demo whatever the last check said: a check run on a server that was then not
+  // saved must not relabel scripted replies.
+  const sessionState: ActivationState = llmSettings.llm_provider === 'script' ? 'demo-only' : activationState
+
   const agentConfig = useMemo(
     () => ({
       ...config,
       // Live LLM config resolved from runtime /config.json + user overrides.
       llm: {
         ...llmSettings,
-        activation_state: activationState
+        activation_state: sessionState
       },
       // Live voice config, same precedence as the LLM: an appliance pointed at
       // its HeadTTS sidecar gets phoneme-accurate lip-sync with no rebuild.
@@ -110,7 +122,7 @@ export const App = () => {
         microphoneEnabled: appState.microphone
       }
     }),
-    [activationState, appState.autoSubmitEnabled, appState.bargeInEnabled, appState.microphone, llmSettings, ttsSettings, sttSettings]
+    [sessionState, appState.autoSubmitEnabled, appState.bargeInEnabled, appState.microphone, llmSettings, ttsSettings, sttSettings]
   )
 
   const agent = useAgent(agentConfig, {
@@ -119,9 +131,44 @@ export const App = () => {
     onMicUnavailable: () => AppConfigState.set((prev) => ({ ...prev, microphone: false }))
   })
 
+  // In the apps the microphone turns on only once the person has allowed where its audio goes: the
+  // system's speech recognition, or their server's transcription.
+  const voiceBlocked = useVoiceBlocked(sttSettings.remote)
+  const withVoiceConsent = useCallback(
+    (turnOn: () => void) => {
+      if (!consentApplies()) {
+        turnOn()
+        return
+      }
+      void askConsent(voiceDestination(sttSettings.remote), 'audio').then((allowed) => {
+        if (allowed) turnOn()
+      })
+    },
+    [sttSettings.remote]
+  )
+  // Withdrawn in Settings: the microphone goes off.
+  useEffect(() => {
+    if (voiceBlocked && appState.microphone) AppConfigState.set((prev) => ({ ...prev, microphone: false }))
+  }, [voiceBlocked, appState.microphone])
+
   const handleAppStateChange = useCallback((newAppState: AppConfig) => {
+    if (newAppState.microphone && !appState.microphone) {
+      withVoiceConsent(() => AppConfigState.set((prev) => ({ ...prev, microphone: true })))
+      return
+    }
     setAppState(newAppState)
-  }, [setAppState])
+  }, [appState.microphone, setAppState, withVoiceConsent])
+
+  // The reply being reported. It stops being spoken while the sheet is open.
+  const [reportingId, setReportingId] = useState<string | null>(null)
+  const reporting = reportingId ? agent.services.conversation.actions.getMessagebyId(reportingId) : undefined
+  const handleReport = useCallback(
+    (message: ConversationMessage) => {
+      agent.actions.stopSpeaking()
+      setReportingId(message.id)
+    },
+    [agent.actions]
+  )
 
   const hasWebGPU = useHasWebGPU()
   const webGPUEnabled = appState.webGPUEnabled && hasWebGPU
@@ -192,14 +239,21 @@ export const App = () => {
   }, [])
 
   const handleEnableMic = useCallback(() => {
-    // Ask from this tap, so the permission prompt answers the button. A declined prompt still opens
-    // the app, on text chat with the microphone off.
-    void requestMicrophone().then((granted) => {
-      AppConfigState.set((prev) => ({ ...prev, microphone: granted }))
+    const open = (microphone: boolean) => {
+      AppConfigState.set((prev) => ({ ...prev, microphone }))
       setShowOnboarding(false)
       rememberOnboarded()
-    })
-  }, [])
+    }
+    // Ask from this tap, so the permission prompt answers the button. A declined prompt still opens
+    // the app, on text chat with the microphone off.
+    if (!consentApplies()) {
+      void requestMicrophone().then(open)
+      return
+    }
+    void askConsent(voiceDestination(sttSettings.remote), 'audio')
+      .then((allowed) => (allowed ? requestMicrophone() : false))
+      .then(open)
+  }, [sttSettings.remote])
 
   const handleSkipOnboarding = useCallback(() => {
     setShowOnboarding(false)
@@ -232,11 +286,13 @@ export const App = () => {
           style={controlsOpen ? { display: 'none' } : { left: 'calc(10rem + env(safe-area-inset-left))', bottom: 'calc(1.25rem + env(safe-area-inset-bottom))', maxWidth: 'calc(100% - 10rem - 1.25rem)' }}
           // The pill and its Stop turn the same setting as the Mic button, so the button never reads
           // off while the microphone is open, or on after Stop.
-          onPillClick={() => {
-            AppConfigState.set((prev) => ({ ...prev, microphone: true }))
-            agent.actions.toggleMicrophone(true)
-            agent.actions.startVADListening()
-          }}
+          onPillClick={() =>
+            withVoiceConsent(() => {
+              AppConfigState.set((prev) => ({ ...prev, microphone: true }))
+              agent.actions.toggleMicrophone(true)
+              agent.actions.startVADListening()
+            })
+          }
           onStopClick={() => {
             AppConfigState.set((prev) => ({ ...prev, microphone: false }))
             agent.actions.stopSpeaking()
@@ -248,6 +304,16 @@ export const App = () => {
           visible={voiceStatus === 'listening' || voiceStatus === 'speaking'}
           text={voiceCaption}
           speaker={voiceStatus === 'listening' ? 'user' : 'avatar'}
+          // The open control bar covers the caption's usual place, so it moves above the chat input. Up there
+          // a wide caption would run under the chat rail, so it keeps the rail's width clear on both sides.
+          style={
+            controlsOpen
+              ? {
+                  bottom: `calc(${isMobile ? '14.25rem' : '11.25rem'} + env(safe-area-inset-bottom))`,
+                  ...(isMobile ? {} : { width: 'clamp(16rem, calc(100% - 37rem), 42rem)' })
+                }
+              : undefined
+          }
         />
         <LogoOverlay />
         <ChatOverlay config={appState} agent={agent} />
@@ -266,17 +332,29 @@ export const App = () => {
           messages={agent.state.messages.map((id) => 
             agent.services.conversation.actions.getMessagebyId(id)
           )}
-          activationState={activationState}
+          activationState={sessionState}
+          onReport={handleReport}
         />
         <OnboardingOverlay
           isOpen={showOnboarding && !appState.microphone}
           onEnableMic={handleEnableMic}
           onSkip={handleSkipOnboarding}
-          activationState={activationState}
+          activationState={sessionState}
           llmProvider={llmSettings.llm_provider}
           llmTarget={connectionTargetFor(llmSettings)}
           onActivationStateChange={setActivationState}
         />
+        {reporting && (
+          <ReportSheet
+            key={reporting.id}
+            reply={reporting.text}
+            destination={reportDestination(llmSettings)}
+            serverTakesNoReports={llmSettings.llm_provider === 'ollama' || llmSettings.llm_provider === 'openai'}
+            onHide={() => agent.services.conversation.actions.markReported(reporting.id)}
+            onClose={() => setReportingId(null)}
+          />
+        )}
+        <ConsentSheet />
       </div>
     </div>
   )

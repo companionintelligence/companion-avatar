@@ -1,10 +1,10 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { SettingsPanel } from './SettingsPanel'
 import { AvatarState, AVATAR_SELECTION_STORAGE_KEY } from '../scene/avatar/avatarState'
-import { TTSSettingsState } from '../../config/settingsStore'
+import { LLMSettingsState, TTSSettingsState } from '../../config/settingsStore'
 import { TTS_OVERRIDES_KEY } from '../../config/appConfigService'
 import { PersonalitySettingsState } from '../../services/animation/personalityState'
 import { PERSONALITY_STORAGE_KEY } from '../../services/animation/personalityState'
@@ -158,6 +158,25 @@ describe('SettingsPanel layout', () => {
     }
   })
 
+  // A custom avatar that could not load is replaced by the default (AvatarBoundary); Settings says why.
+  it('says which avatar could not load, until another is chosen', async () => {
+    const before = AvatarState.get()
+    try {
+      act(() => AvatarState.set((state) => ({ ...state, failedModel: 'https://example.invalid/missing.vrm' })))
+      render(<SettingsPanel isOpen onClose={vi.fn()} />)
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'Could not load https://example.invalid/missing.vrm, so the default avatar is shown.'
+      )
+
+      await userEvent.selectOptions(screen.getByLabelText('Character') as HTMLSelectElement, 'Green Orb')
+      expect(AvatarState.get().failedModel).toBeNull()
+      expect(screen.queryByRole('alert')).toBeNull()
+    } finally {
+      act(() => AvatarState.set(before))
+      localStorage.removeItem(AVATAR_SELECTION_STORAGE_KEY)
+    }
+  })
+
   it('merges the two Mixamo labels that point to one avatar asset', () => {
     render(<SettingsPanel isOpen onClose={vi.fn()} />)
     const character = screen.getByLabelText('Character') as HTMLSelectElement
@@ -214,6 +233,60 @@ describe('SettingsPanel layout', () => {
       act(() => TTSSettingsState.set(original))
       localStorage.removeItem(TTS_OVERRIDES_KEY)
     }
+  })
+})
+
+/** App Review 5.1.1(i): the privacy policy is reachable inside the app, and the licences can be read there. */
+describe('SettingsPanel About section', () => {
+  const inApp = (platform: 'ios' | 'android') =>
+    vi.stubGlobal('Capacitor', { isNativePlatform: () => true, getPlatform: () => platform })
+
+  it('links to the privacy policy and support pages, for the system browser', () => {
+    inApp('ios')
+    render(<SettingsPanel isOpen onClose={vi.fn()} />)
+
+    const privacy = screen.getByRole('link', { name: 'Privacy Policy' })
+    const support = screen.getByRole('link', { name: 'Support' })
+    expect(privacy).toHaveAttribute('href', 'https://ci.computer/privacy-policy')
+    expect(support).toHaveAttribute('href', 'https://ci.computer/support')
+    // A new window is what makes the shells hand the page to the system browser.
+    for (const link of [privacy, support]) expect(link).toHaveAttribute('target', '_blank')
+  })
+
+  it('sits beside the account section, above the connection', () => {
+    inApp('ios')
+    render(<SettingsPanel isOpen onClose={vi.fn()} />)
+
+    const account = screen.getByRole('region', { name: 'Companion account' })
+    expect(account.nextElementSibling).toBe(screen.getByRole('region', { name: 'About' }))
+  })
+
+  it('opens the licences over Settings in the iOS app, and closing them leaves Settings open', async () => {
+    inApp('ios')
+    const onClose = vi.fn()
+    render(<SettingsPanel isOpen onClose={onClose} />)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Licences and notices' }))
+    const sheet = screen.getByRole('dialog', { name: 'Licences and notices' })
+    await userEvent.click(sheet.parentElement as HTMLElement)
+
+    expect(screen.queryByRole('dialog', { name: 'Licences and notices' })).toBeNull()
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('offers the licences only where the build writes them', () => {
+    inApp('android')
+    render(<SettingsPanel isOpen onClose={vi.fn()} />)
+
+    expect(screen.getByRole('link', { name: 'Privacy Policy' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Licences and notices' })).toBeNull()
+  })
+
+  it('is left out of the web app', () => {
+    render(<SettingsPanel isOpen onClose={vi.fn()} />)
+
+    expect(screen.queryByRole('link', { name: 'Privacy Policy' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Licences and notices' })).toBeNull()
   })
 })
 
@@ -291,5 +364,57 @@ describe('SettingsPanel and a visual viewport shorter than the layout', () => {
 
     render(<SettingsPanel isOpen onClose={vi.fn()} />)
     expect(screen.getByRole('dialog').style.paddingBottom).toBe('0px')
+  })
+})
+
+/** In the apps, Settings offers only what works there, and no address that reaches nothing. */
+describe('SettingsPanel in the apps', () => {
+  const inApp = () => vi.stubGlobal('Capacitor', { isNativePlatform: () => true, getPlatform: () => 'ios' })
+  const providers = () =>
+    [...(screen.getByLabelText('LLM provider') as HTMLSelectElement).options].map((option) => option.value)
+  let saved: ReturnType<typeof LLMSettingsState.get>
+
+  beforeEach(() => {
+    saved = LLMSettingsState.get()
+  })
+  afterEach(() => {
+    LLMSettingsState.set(saved)
+  })
+
+  it('leaves out the providers an app cannot use', () => {
+    inApp()
+    LLMSettingsState.set({ ...saved, llm_provider: 'proxy', proxy_url: '/api/chat' })
+    render(<SettingsPanel isOpen onClose={vi.fn()} />)
+
+    expect(providers()).not.toContain('openai')
+    expect(providers()).not.toContain('mlc')
+    expect(providers()).toContain('script')
+  })
+
+  it('still shows a saved choice it no longer offers', () => {
+    inApp()
+    LLMSettingsState.set({ ...saved, llm_provider: 'openai' })
+    render(<SettingsPanel isOpen onClose={vi.fn()} />)
+
+    expect(screen.getByLabelText('LLM provider')).toHaveValue('openai')
+    expect(providers()).not.toContain('mlc')
+  })
+
+  it('starts the proxy address empty, not on a path inside the app', () => {
+    inApp()
+    LLMSettingsState.set({ ...saved, llm_provider: 'proxy', proxy_url: '/api/chat' })
+    render(<SettingsPanel isOpen onClose={vi.fn()} />)
+
+    const address = screen.getByLabelText('Proxy URL')
+    expect(address).toHaveValue('')
+    expect(address).toHaveAttribute('placeholder', 'https://example.com/api/chat')
+  })
+
+  it('keeps the web build as it was', () => {
+    LLMSettingsState.set({ ...saved, llm_provider: 'proxy', proxy_url: '/api/chat' })
+    render(<SettingsPanel isOpen onClose={vi.fn()} />)
+
+    expect(providers()).toContain('openai')
+    expect(screen.getByLabelText('Proxy URL')).toHaveValue('/api/chat')
   })
 })

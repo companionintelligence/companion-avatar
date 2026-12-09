@@ -1,6 +1,6 @@
 import type { ActivationState, LLMConfig, LLMProvider } from '../llm/config/llmConfig'
 import { apiUrl } from '../../config/apiBase'
-import { isDesktopShell } from '../../config/nativeShell'
+import { isDesktopShell, isNativeShell } from '../../config/nativeShell'
 import { proxyRouteUrl } from '../../config/proxyRoute'
 
 export type { ActivationState }
@@ -150,10 +150,23 @@ export async function fetchConnectionHealth(
   }
   if (provider === 'ollama') return fetchOllamaHealth(target)
 
-  const response = await fetch(provider === 'proxy' ? bffHealthUrl(target.url) : apiUrl('/api/health'), {
-    cache: 'no-store',
-    headers: { accept: 'application/json' }
-  })
+  // An app has no server of its own: a bare path would reach its bundled files, not a server.
+  const nativeProxy = provider === 'proxy' && isNativeShell()
+  if (nativeProxy && !/^https?:\/\//i.test((target.url ?? '').trim())) {
+    throw new Error('Enter your server’s chat address, such as https://example.com/api/chat')
+  }
+  const url = provider === 'proxy' ? bffHealthUrl(target.url) : apiUrl('/api/health')
+  let response: Response
+  try {
+    response = await fetch(url, { cache: 'no-store', headers: { accept: 'application/json' } })
+  } catch (error) {
+    if (!nativeProxy) throw error
+    // A web view says only "Load failed" for a refused connection, a bad certificate and CORS alike.
+    throw new Error(
+      `Could not reach ${new URL(url).host}. Check the address and that the server is running. It needs https, ` +
+        `and must allow this app: add ${window.location.origin} to the proxy’s APP_ALLOWED_ORIGINS.`
+    )
+  }
   if (!response.ok) {
     throw new Error(`Health check failed (${response.status})`)
   }
