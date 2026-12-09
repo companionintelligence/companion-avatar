@@ -52,6 +52,7 @@ interface ImportMetaEnv {
   readonly VITE_DIRECTED_MODE?: string
   readonly VITE_USE_SSL?: string
   readonly VITE_TALK_ENABLED?: string
+  readonly VITE_MEMORY_HISTORY_ENABLED?: string
 }
 
 interface ImportMeta {

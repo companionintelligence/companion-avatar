@@ -37,6 +37,13 @@ export interface PortalProfile {
 export interface PortalDeviceSession {
   accessToken: string;
   expiresAt: number;
+  /**
+   * The Portal's one-time refresh token (it lasts 7 days and is replaced by each renewal), or null
+   * when the answer had none. Only a native shell can use it: see httpTransport.ts.
+   */
+  refreshToken: string | null;
+  /** The scope the Portal granted, space-separated; null when it said none. */
+  scope: string | null;
   profile: PortalProfile;
 }
 
@@ -52,6 +59,8 @@ interface DeviceCodeResponse {
 interface TokenResponse {
   access_token?: string;
   expires_in?: number;
+  refresh_token?: string;
+  scope?: string;
   error?: string;
   error_description?: string;
 }
@@ -210,8 +219,9 @@ async function readProfile(
 }
 
 /**
- * Signs the app in with the Portal's RFC 8628 device grant. Access tokens stay
- * in the returned in-memory session and never enter browser storage or prefs.
+ * Signs the app in with the Portal's RFC 8628 device grant. The tokens stay in
+ * the returned in-memory session and never enter browser storage or prefs; the
+ * account session (portalAccountSession.ts) decides what it keeps.
  */
 export async function signInWithPortalDeviceCode(
   signal: AbortSignal,
@@ -247,6 +257,14 @@ export async function signInWithPortalDeviceCode(
     return {
       accessToken: token.access_token,
       expiresAt: Date.now() + Math.max(1, token.expires_in || 900) * 1000,
+      refreshToken:
+        typeof token.refresh_token === "string" && token.refresh_token
+          ? token.refresh_token
+          : null,
+      scope:
+        typeof token.scope === "string" && token.scope.trim()
+          ? token.scope.trim()
+          : null,
       profile,
     };
   }

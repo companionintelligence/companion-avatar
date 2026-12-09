@@ -111,8 +111,21 @@ export function AccountSettings({ isXR }: { isXR: boolean }) {
                   color: "var(--muted-foreground)",
                 }}
               >
-                Signed in for this app session.
+                {account.renews
+                  ? "Signed in for this app session, renewed while the app is open."
+                  : "Signed in for this app session."}
               </div>
+              {account.message && (
+                <div
+                  style={{
+                    marginTop: "0.25rem",
+                    fontSize: "0.75rem",
+                    color: "var(--muted-foreground)",
+                  }}
+                >
+                  {account.message}
+                </div>
+              )}
             </div>
             <button
               type="button"
