@@ -73,68 +73,84 @@ export const OnboardingOverlay = ({
         >
           Start your companion
         </div>
-        <div
-          style={{
-            fontSize: isXR ? '1.05rem' : '0.95rem',
-            lineHeight: 1.5,
-            opacity: 0.9,
-            marginBottom: '1.25rem'
-          }}
-        >
-          Microphone permission and service connection are separate. Check the connection before
-          your first answer; you can skip the mic and use text chat.
-        </div>
-
-        <div
-          style={{
-            marginBottom: '1.25rem',
-            padding: '0.75rem',
-            borderRadius: '0.75rem',
-            border: '0.0625rem solid rgba(255,255,255,0.14)',
-            background: 'rgba(0,0,0,0.16)'
-          }}
-        >
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '0.75rem',
-              marginBottom: '0.45rem'
-            }}
-          >
-            <div>
-              <div style={{ fontSize: '0.9rem', fontWeight: 600 }}>Connection truth</div>
-              <div style={{ fontSize: '0.75rem', opacity: 0.75 }}>Know what kind of session you are starting.</div>
-            </div>
-            <button
-              type="button"
-              onClick={() => void checkConnection()}
-              disabled={healthState === 'checking'}
+        {llmProvider === 'script' ? (
+          // The demo needs no check, and saying what it is matters more: its replies are scripted.
+          <div style={{ fontSize: isXR ? '1.05rem' : '0.95rem', lineHeight: 1.5, opacity: 0.9, marginBottom: '1.25rem' }}>
+            <p style={{ margin: '0 0 0.75rem' }}>
+              This is demo mode. The avatar answers with a few scripted lines on this device: there is no AI model
+              and no server behind it.
+            </p>
+            <p style={{ margin: '0 0 0.75rem' }}>
+              To talk with a real model, add your own server: open Controls, then Settings.
+            </p>
+            <p style={{ margin: 0 }}>The microphone is optional. You can type instead.</p>
+          </div>
+        ) : (
+          <>
+            <div
               style={{
-                flexShrink: 0,
-                background: 'transparent',
-                border: '0.0625rem solid rgba(255,255,255,0.25)',
-                color: '#FFFFFF',
-                padding: '0.45rem 0.6rem',
-                borderRadius: '0.55rem',
-                fontSize: '0.75rem',
-                cursor: healthState === 'checking' ? 'wait' : 'pointer',
-                opacity: healthState === 'checking' ? 0.65 : 1
+                fontSize: isXR ? '1.05rem' : '0.95rem',
+                lineHeight: 1.5,
+                opacity: 0.9,
+                marginBottom: '1.25rem'
               }}
             >
-              {healthState === 'checking' ? 'Checking…' : 'Check connection'}
-            </button>
-          </div>
+              Microphone permission and service connection are separate. Check the connection before
+              your first answer; you can skip the mic and use text chat.
+            </div>
 
-          <ConnectionStatusPanel
-            activationState={activationState}
-            healthState={healthState}
-            health={health}
-            healthError={healthError}
-            textStyle={{ fontSize: '0.78rem', opacity: 0.85 }}
-          />
-        </div>
+            <div
+              style={{
+                marginBottom: '1.25rem',
+                padding: '0.75rem',
+                borderRadius: '0.75rem',
+                border: '0.0625rem solid rgba(255,255,255,0.14)',
+                background: 'rgba(0,0,0,0.16)'
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '0.75rem',
+                  marginBottom: '0.45rem'
+                }}
+              >
+                <div>
+                  <div style={{ fontSize: '0.9rem', fontWeight: 600 }}>Connection truth</div>
+                  <div style={{ fontSize: '0.75rem', opacity: 0.75 }}>Know what kind of session you are starting.</div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void checkConnection()}
+                  disabled={healthState === 'checking'}
+                  style={{
+                    flexShrink: 0,
+                    background: 'transparent',
+                    border: '0.0625rem solid rgba(255,255,255,0.25)',
+                    color: '#FFFFFF',
+                    padding: '0.45rem 0.6rem',
+                    borderRadius: '0.55rem',
+                    fontSize: '0.75rem',
+                    cursor: healthState === 'checking' ? 'wait' : 'pointer',
+                    opacity: healthState === 'checking' ? 0.65 : 1
+                  }}
+                >
+                  {healthState === 'checking' ? 'Checking…' : 'Check connection'}
+                </button>
+              </div>
+
+              <ConnectionStatusPanel
+                activationState={activationState}
+                healthState={healthState}
+                health={health}
+                healthError={healthError}
+                textStyle={{ fontSize: '0.78rem', opacity: 0.85 }}
+              />
+            </div>
+          </>
+        )}
 
         <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end' }}>
           <button

@@ -13,6 +13,7 @@ import type { GLTFParser } from 'three/examples/jsm/Addons.js'
 
 import { AvatarOptions } from './AvatarOptions'
 import { AvatarState } from './avatarState'
+import { AvatarBoundary } from './AvatarBoundary'
 import { locateAvatarHead } from './headLocate'
 import { OrbAvatar } from './orb/OrbAvatar'
 import { isOrbAvatarSource } from './orb/orbCatalog'
@@ -875,7 +876,18 @@ export const AvatarModel = (props: AvatarModelProps) => {
       />
     )
   }
-  return <AvatarModelMemo key={state.selectedModel} {...props} />
+  return (
+    <AvatarBoundary key={state.selectedModel} source={state.selectedModel} onFail={showDefaultAvatar}>
+      <AvatarModelMemo {...props} />
+    </AvatarBoundary>
+  )
+}
+
+/** Goes back to the default model after one failed, and forgets the failure so it can be tried again. */
+function showDefaultAvatar(source: string) {
+  if (source === AVATAR_MODEL) return
+  useLoader.clear(GLTFLoader, source)
+  AvatarState.set((prev) => ({ ...prev, selectedModel: AVATAR_MODEL, failedModel: source }))
 }
 
 useGLTF.preload(AVATAR_MODEL)

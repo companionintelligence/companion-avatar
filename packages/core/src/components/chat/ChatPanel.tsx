@@ -198,7 +198,9 @@ export const ChatPanel = ({ messages, activationState = 'unverified' }: ChatPane
                   lineHeight: 1.5
                 }}
               >
-                Nothing here yet. Say hello, or type below.
+                {activationState === 'demo-only'
+                  ? 'Demo mode: replies are scripted, with no AI model or server. Say hello, or type below.'
+                  : 'Nothing here yet. Say hello, or type below.'}
               </p>
             ) : (
               messages.map((message) => <ChatBubble key={message.id} message={message} />)

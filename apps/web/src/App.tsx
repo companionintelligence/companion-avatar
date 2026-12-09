@@ -91,13 +91,17 @@ export const App = () => {
     xrStore.current = store
   }, [])
 
+  // The demo is the demo whatever the last check said: a check run on a server that was then not
+  // saved must not relabel scripted replies.
+  const sessionState: ActivationState = llmSettings.llm_provider === 'script' ? 'demo-only' : activationState
+
   const agentConfig = useMemo(
     () => ({
       ...config,
       // Live LLM config resolved from runtime /config.json + user overrides.
       llm: {
         ...llmSettings,
-        activation_state: activationState
+        activation_state: sessionState
       },
       // Live voice config, same precedence as the LLM: an appliance pointed at
       // its HeadTTS sidecar gets phoneme-accurate lip-sync with no rebuild.
@@ -110,7 +114,7 @@ export const App = () => {
         microphoneEnabled: appState.microphone
       }
     }),
-    [activationState, appState.autoSubmitEnabled, appState.bargeInEnabled, appState.microphone, llmSettings, ttsSettings, sttSettings]
+    [sessionState, appState.autoSubmitEnabled, appState.bargeInEnabled, appState.microphone, llmSettings, ttsSettings, sttSettings]
   )
 
   const agent = useAgent(agentConfig, {
@@ -266,13 +270,13 @@ export const App = () => {
           messages={agent.state.messages.map((id) => 
             agent.services.conversation.actions.getMessagebyId(id)
           )}
-          activationState={activationState}
+          activationState={sessionState}
         />
         <OnboardingOverlay
           isOpen={showOnboarding && !appState.microphone}
           onEnableMic={handleEnableMic}
           onSkip={handleSkipOnboarding}
-          activationState={activationState}
+          activationState={sessionState}
           llmProvider={llmSettings.llm_provider}
           llmTarget={connectionTargetFor(llmSettings)}
           onActivationStateChange={setActivationState}

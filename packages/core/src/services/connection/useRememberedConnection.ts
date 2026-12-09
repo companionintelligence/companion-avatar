@@ -12,7 +12,8 @@ import { isRememberedConnection, verifiedConnectionKey } from './verifiedConnect
  * - A server the user has checked before (see `verifiedConnections`) is checked again, quietly,
  *   with the same check the button runs. Only a passing check changes the state; a failure leaves
  *   it Unverified, and the user can run Check connection as before.
- * - Anything else stays Unverified until the user checks it.
+ * - Anything else stays Unverified until the user checks it. When the saved settings move to such a
+ *   server, the state drops to Unverified: what a check or the demo established was about another.
  *
  * It runs again when the saved provider, server or model changes. An answer that arrives after the
  * settings moved on is dropped, because it is about another server.
@@ -30,15 +31,22 @@ export function useRememberedConnection(
   // The key of the settings as they are now, for answers that arrive late.
   const currentKey = useRef(key)
   currentKey.current = key
+  // The key the effect below last ran for, to tell a change of server from the first run.
+  const seenKey = useRef(key)
 
   useEffect(() => {
+    const moved = seenKey.current !== currentKey.current
+    seenKey.current = currentKey.current
     if (!provider) return
     if (provider === 'script') {
       onActivationStateChange?.('demo-only')
       return
     }
     const checked = { url: targetUrl, model: targetModel }
-    if (!isRememberedConnection(provider, checked)) return
+    if (!isRememberedConnection(provider, checked)) {
+      if (moved) onActivationStateChange?.('unverified')
+      return
+    }
 
     let cancelled = false
     const checkedKey = verifiedConnectionKey(provider, checked)

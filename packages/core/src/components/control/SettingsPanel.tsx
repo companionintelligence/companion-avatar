@@ -153,7 +153,7 @@ const PROVIDERS: { value: LLMProvider; label: string }[] = [
   { value: 'ollama', label: 'Ollama (direct)' },
   { value: 'openai', label: 'OpenAI-compatible' },
   { value: 'mlc', label: 'On-device (WebLLM)' },
-  { value: 'script', label: 'Scripted' }
+  { value: 'script', label: 'Demo (scripted, no server)' }
 ]
 
 // Which config keys the URL/model inputs map to, per provider.
@@ -607,9 +607,9 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
             }}
             onBlur={() => avatarUrlDraft.trim() && applyAvatar(avatarUrlDraft)}
           />
-          {avatarError && (
-            <div role="alert" style={{ fontSize: 11, color: 'var(--destructive, #f87171)' }}>
-              {avatarError}
+          {(avatarError || avatarState.failedModel) && (
+            <div role="alert" style={{ fontSize: 11, color: 'var(--destructive, #f87171)', overflowWrap: 'anywhere' }}>
+              {avatarError ?? `Could not load ${avatarState.failedModel}, so the default avatar is shown.`}
             </div>
           )}
           {facialRig && (

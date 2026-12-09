@@ -1,0 +1,50 @@
+import { readFileSync } from 'node:fs'
+
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+
+import { llmDirected, type DirectedConfig } from './llmDirected'
+
+/** The catalogue the apps and the website ship for demo mode. */
+const catalogue = JSON.parse(
+  readFileSync(new URL('../../../../../../apps/web/public/assets/directed-responses.json', import.meta.url), 'utf8')
+) as DirectedConfig
+
+/** The ids of the group whose triggers include `trigger`, as the replies that group can give. */
+const repliesFor = (trigger: string) =>
+  catalogue.triggers.find((group) => group.triggers?.includes(trigger))!.responses.map((reply) => reply.response)
+
+async function ask(userMessage: string): Promise<string> {
+  const result = await llmDirected({ userMessage, interrupt: 1, latestInterrupt: 1, messages: [] })
+  // The adapter joins its sentences with ". "; the first one is enough to tell the groups apart.
+  return result.fullResponse ?? ''
+}
+
+const startsWithOneOf = (replies: string[]) => (said: string) =>
+  replies.some((reply) => said.startsWith(reply.match(/^[^.!?]+[.!?]+/)![0]))
+
+beforeAll(() => {
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(catalogue))))
+})
+
+afterAll(() => vi.unstubAllGlobals())
+
+describe('the demo’s scripted replies', () => {
+  // Substrings used to count, so "yo" in "you" and "hi" in "this" answered most messages with a greeting.
+  it.each([
+    ['What can you do?', 'can you'],
+    ['Hello', 'hello'],
+    ['yo', 'yo'],
+    ['Thanks, that helped', 'thanks']
+  ])('matches %s by whole words', async (message, trigger) => {
+    await expect(ask(message)).resolves.toSatisfy(startsWithOneOf(repliesFor(trigger)))
+  })
+
+  it('says it is only a demo when nothing matches', async () => {
+    await expect(ask('Tell me about this jacket.')).resolves.toSatisfy(startsWithOneOf(repliesFor('default')))
+  })
+
+  it('never claims a model is on its way', () => {
+    const everything = catalogue.triggers.flatMap((group) => group.responses.map((reply) => reply.response)).join(' ')
+    expect(everything).not.toMatch(/loading|still thinking|I'm your AI|AI assistant/i)
+  })
+})

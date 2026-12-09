@@ -56,6 +56,13 @@ describe('ChatPanel', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Session: Chat-only')
   })
 
+  // Scripted replies must not pass for a model's: the empty demo says what it is.
+  it('says the demo is scripted before its first turn', () => {
+    setViewportWidth(1440)
+    render(<ChatPanel messages={[]} activationState="demo-only" />)
+    expect(screen.getByText(/^Demo mode: replies are scripted, with no AI model or server\./)).toBeInTheDocument()
+  })
+
   // The browser's speech recognition sends audio to the browser vendor, so the panel cannot promise otherwise.
   it('does not claim that the conversation stays on this machine', () => {
     setViewportWidth(1440)

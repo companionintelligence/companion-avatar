@@ -138,6 +138,11 @@ export const ControlPanel = memo(({
   // bottom edge.
   const showXrStatus = Boolean(xrStatusText) && xrStatusText !== 'XR: unavailable'
 
+  // The mic button, plus one for every action given.
+  const actionCount =
+    1 +
+    [onEnterVRMode, onEnterARMode, onExitXR, onRecenter, onScaleDown, onScaleUp, onOpenSettings].filter(Boolean).length
+
   return (
     <div
       style={{
@@ -196,8 +201,9 @@ export const ControlPanel = memo(({
           // Mobile is capped to exactly four controls per row (4 x 44 px + 3 x
           // 12 px gap + 2 x 20 px padding = 15.75rem), so eight actions land as
           // a tidy 4 + 4 grid instead of a ragged 5 + 3. Two rows is 124 px
-          // tall, which is what the mobile chat input is raised to clear.
-          maxWidth: isXR ? '38rem' : isMobile ? '15.75rem' : '32rem'
+          // tall, which is what the mobile chat input is raised to clear. Six
+          // or fewer, as in the apps without XR, go three to a row.
+          maxWidth: isXR ? '38rem' : isMobile ? (actionCount > 6 ? '15.75rem' : '12.25rem') : '32rem'
         }}
       >
         <LabeledControl

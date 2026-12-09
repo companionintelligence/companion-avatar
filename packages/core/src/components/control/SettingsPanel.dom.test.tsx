@@ -158,6 +158,25 @@ describe('SettingsPanel layout', () => {
     }
   })
 
+  // A custom avatar that could not load is replaced by the default (AvatarBoundary); Settings says why.
+  it('says which avatar could not load, until another is chosen', async () => {
+    const before = AvatarState.get()
+    try {
+      act(() => AvatarState.set((state) => ({ ...state, failedModel: 'https://example.invalid/missing.vrm' })))
+      render(<SettingsPanel isOpen onClose={vi.fn()} />)
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'Could not load https://example.invalid/missing.vrm, so the default avatar is shown.'
+      )
+
+      await userEvent.selectOptions(screen.getByLabelText('Character') as HTMLSelectElement, 'Green Orb')
+      expect(AvatarState.get().failedModel).toBeNull()
+      expect(screen.queryByRole('alert')).toBeNull()
+    } finally {
+      act(() => AvatarState.set(before))
+      localStorage.removeItem(AVATAR_SELECTION_STORAGE_KEY)
+    }
+  })
+
   it('merges the two Mixamo labels that point to one avatar asset', () => {
     render(<SettingsPanel isOpen onClose={vi.fn()} />)
     const character = screen.getByLabelText('Character') as HTMLSelectElement

@@ -8,42 +8,42 @@
       "responses": [
         {
           "id": "welcome1",
-          "response": "Hello! I'm here to help you with any questions you might have.",
+          "response": "Hello! This is demo mode, so I only have a few scripted lines.",
           "emotion": "friendly"
         },
         {
           "id": "welcome2",
-          "response": "Hi there! Great to see you! How can I assist you today?",
+          "response": "Hi there! You're seeing the demo. My replies are scripted.",
           "emotion": "enthusiastic"
         },
         {
           "id": "welcome3",
-          "response": "Hello! Welcome! I'm ready to help with whatever you need.",
+          "response": "Hello! Welcome to the demo. No AI model is behind these words.",
           "emotion": "welcoming"
         },
         {
           "id": "welcome4",
-          "response": "Hey! Nice to meet you! What can I do for you today?",
+          "response": "Hey! Nice to meet you. I'm the demo version of your companion.",
           "emotion": "casual"
         },
         {
           "id": "welcome5",
-          "response": "Greetings! I'm excited to help you out. What's on your mind?",
+          "response": "Greetings! This is a scripted demo. Try saying thanks or goodbye.",
           "emotion": "eager"
         },
         {
           "id": "welcome6",
-          "response": "Hi! I'm here and ready to assist. How may I help you?",
+          "response": "Hi! I'm here to show you around. These replies are scripted.",
           "emotion": "professional"
         },
         {
           "id": "welcome7",
-          "response": "Hello there! Wonderful to see you! What would you like to explore today?",
+          "response": "Hello there! Wonderful to see you. This demo has a handful of lines.",
           "emotion": "joyful"
         },
         {
           "id": "welcome8",
-          "response": "Hi! I'm your AI assistant, ready to tackle any questions you have!",
+          "response": "Hi! I'm the demo avatar. Add your own server in Settings to chat with a real model.",
           "emotion": "confident"
         }
       ]
@@ -56,32 +56,32 @@
       "responses": [
         {
           "id": "weather1",
-          "response": "I can't check the weather right now, but I hope it's nice where you are!",
+          "response": "This demo can't check the weather. I hope it's nice where you are!",
           "emotion": "neutral"
         },
         {
           "id": "weather2",
-          "response": "I don't have access to weather data, but I'd love to chat about something else!",
+          "response": "I only have scripted lines here, so no weather from me.",
           "emotion": "friendly"
         },
         {
           "id": "weather3",
-          "response": "Weather information isn't available to me, but I can help with other questions!",
+          "response": "No weather in this demo. It only has a few scripted lines.",
           "emotion": "helpful"
         },
         {
           "id": "weather4",
-          "response": "I can't see the weather, but I'm here to help with anything else you need!",
+          "response": "I can't see the weather. This is a scripted demo.",
           "emotion": "supportive"
         },
         {
           "id": "weather5",
-          "response": "No weather data access here, but I'm happy to assist with other topics!",
+          "response": "No weather data in demo mode, I'm afraid.",
           "emotion": "cheerful"
         },
         {
           "id": "weather6",
-          "response": "I'm not connected to weather services, but I can help with plenty of other things!",
+          "response": "This demo isn't connected to anything, weather included.",
           "emotion": "informative"
         }
       ]
@@ -94,42 +94,42 @@
       "responses": [
         {
           "id": "help1",
-          "response": "I'm here to assist you. What would you like to know?",
+          "response": "This is demo mode with scripted replies, so I can't answer real questions yet.",
           "emotion": "helpful"
         },
         {
           "id": "help2",
-          "response": "Happy to help! What can I do for you today?",
+          "response": "I'd need a real model for that. You can add your own server in Settings.",
           "emotion": "eager"
         },
         {
           "id": "help3",
-          "response": "I'm at your service! How can I assist you?",
+          "response": "The demo shows the avatar, its voice and its moves. Answers need your own server.",
           "emotion": "professional"
         },
         {
           "id": "help4",
-          "response": "Absolutely! I'm ready to help with whatever you need. What's the question?",
+          "response": "I'm only scripted here. Open Settings to connect a server of your own.",
           "emotion": "enthusiastic"
         },
         {
           "id": "help5",
-          "response": "Of course! I'm here to support you. What can I clarify for you?",
+          "response": "This demo can't help with real questions. It shows how the companion looks and sounds.",
           "emotion": "supportive"
         },
         {
           "id": "help6",
-          "response": "I'd love to help! Just let me know what you're looking for.",
+          "response": "To talk with a real model, add your own server in Settings.",
           "emotion": "willing"
         },
         {
           "id": "help7",
-          "response": "Help is my middle name! What do you need assistance with?",
+          "response": "My demo lines are few! Connect your own server for real answers.",
           "emotion": "playful"
         },
         {
           "id": "help8",
-          "response": "I'm all ears and ready to assist! What's on your mind?",
+          "response": "I'm all ears, but this demo only knows a few lines.",
           "emotion": "attentive"
         }
       ]
@@ -142,7 +142,7 @@
       "responses": [
         {
           "id": "name1",
-          "response": "I am an AI assistant. I'm here to help you with various tasks and questions.",
+          "response": "I'm the demo avatar. My replies here are scripted, not written by an AI.",
           "emotion": "friendly"
         }
       ]
@@ -155,32 +155,32 @@
       "responses": [
         {
           "id": "time1",
-          "response": "I don't have access to real-time information, but I can help you with other questions!",
+          "response": "This demo can't tell the time. It only has scripted lines.",
           "emotion": "neutral"
         },
         {
           "id": "time2",
-          "response": "Sorry, I can't tell you the current time, but I'm here for anything else you need!",
+          "response": "Sorry, no clock for me in demo mode.",
           "emotion": "apologetic"
         },
         {
           "id": "time3",
-          "response": "I can't check the clock for you, but I'm happy to help with other questions!",
+          "response": "I can't check the time here. This is a scripted demo.",
           "emotion": "helpful"
         },
         {
           "id": "time4",
-          "response": "No real-time access here, but I can assist you with plenty of other things!",
+          "response": "No real-time information in this demo.",
           "emotion": "supportive"
         },
         {
           "id": "time5",
-          "response": "I'm not connected to time services, but I can help with other topics!",
+          "response": "The demo isn't connected to any service, so I can't tell the time.",
           "emotion": "informative"
         },
         {
           "id": "time6",
-          "response": "Time information isn't available to me, but I'm here for other questions!",
+          "response": "Time is beyond this demo. It only has a few lines.",
           "emotion": "friendly"
         }
       ]
@@ -193,42 +193,42 @@
       "responses": [
         {
           "id": "thanks1",
-          "response": "You're very welcome! I'm glad I could help.",
+          "response": "You're very welcome!",
           "emotion": "happy"
         },
         {
           "id": "thanks2",
-          "response": "My pleasure! Always happy to assist you.",
+          "response": "My pleasure!",
           "emotion": "satisfied"
         },
         {
           "id": "thanks3",
-          "response": "You're so welcome! That's what I'm here for!",
+          "response": "You're so welcome!",
           "emotion": "cheerful"
         },
         {
           "id": "thanks4",
-          "response": "Anytime! It's my pleasure to help you out.",
+          "response": "Anytime!",
           "emotion": "gracious"
         },
         {
           "id": "thanks5",
-          "response": "No problem at all! I'm here whenever you need me.",
+          "response": "No problem at all!",
           "emotion": "reassuring"
         },
         {
           "id": "thanks6",
-          "response": "You're absolutely welcome! I love being helpful.",
+          "response": "You're absolutely welcome!",
           "emotion": "enthusiastic"
         },
         {
           "id": "thanks7",
-          "response": "Of course! Helping you makes my day.",
+          "response": "Of course!",
           "emotion": "warm"
         },
         {
           "id": "thanks8",
-          "response": "Don't mention it! I'm just doing what I do best.",
+          "response": "Don't mention it!",
           "emotion": "modest"
         }
       ]
@@ -251,7 +251,7 @@
         },
         {
           "id": "goodbye3",
-          "response": "Farewell! It was nice chatting with you!",
+          "response": "Farewell! Thanks for trying the demo.",
           "emotion": "pleasant"
         },
         {
@@ -261,12 +261,12 @@
         },
         {
           "id": "goodbye5",
-          "response": "Take care! I'll be here when you need me again.",
+          "response": "Take care! See you soon.",
           "emotion": "caring"
         },
         {
           "id": "goodbye6",
-          "response": "So long! It was a pleasure helping you today.",
+          "response": "So long! Thanks for stopping by.",
           "emotion": "grateful"
         },
         {
@@ -276,7 +276,7 @@
         },
         {
           "id": "goodbye8",
-          "response": "Goodbye for now! Looking forward to our next chat!",
+          "response": "Goodbye for now!",
           "emotion": "enthusiastic"
         }
       ]
@@ -289,122 +289,122 @@
       "responses": [
         {
           "id": "loading1",
-          "response": "I'm still loading my main capabilities, but I'm happy to chat with you while I get ready!",
+          "response": "Sure, take your time.",
           "emotion": "friendly"
         },
         {
           "id": "loading2",
-          "response": "Just getting my systems ready! I can still chat while I finish loading.",
+          "response": "No rush. I'll wait.",
           "emotion": "patient"
         },
         {
           "id": "loading3",
-          "response": "Loading up my brain! Give me just a moment to get everything ready.",
+          "response": "Of course. I'm not going anywhere.",
           "emotion": "playful"
         },
         {
           "id": "loading4",
-          "response": "I'm powering up! Almost ready to help you with everything.",
+          "response": "Sure thing. Just say when.",
           "emotion": "energetic"
         },
         {
           "id": "loading5",
-          "response": "Systems are coming online! I'll be fully operational soon.",
+          "response": "All right. I'll hold on.",
           "emotion": "technical"
         },
         {
           "id": "loading6",
-          "response": "Loading my knowledge base! I can still chat while I prepare.",
+          "response": "Fine by me. Take a moment.",
           "emotion": "informative"
         },
         {
           "id": "loading7",
-          "response": "Getting my gears turning! Just a bit more time needed.",
+          "response": "Okay, waiting.",
           "emotion": "determined"
         },
         {
           "id": "loading8",
-          "response": "I'm booting up! Excited to help you once I'm ready.",
+          "response": "No problem. Whenever you're ready.",
           "emotion": "enthusiastic"
         },
         {
           "id": "wait1",
-          "response": "Thanks for your patience! I'm still initializing, but I can provide basic responses in the meantime.",
+          "response": "Sure, I'll wait.",
           "emotion": "grateful"
         },
         {
           "id": "wait2",
-          "response": "I appreciate you waiting! Almost ready to help you with everything.",
+          "response": "Of course. Take all the time you need.",
           "emotion": "thankful"
         },
         {
           "id": "wait3",
-          "response": "Your patience means a lot! I'm working on getting everything ready.",
+          "response": "No hurry at all.",
           "emotion": "appreciative"
         },
         {
           "id": "wait4",
-          "response": "Thanks for hanging in there! I'll be fully ready very soon.",
+          "response": "All right, I'm listening when you are.",
           "emotion": "encouraging"
         },
         {
           "id": "wait5",
-          "response": "I know waiting isn't fun, but I'm almost there! Thanks for sticking around.",
+          "response": "Okay. I'll be right here.",
           "emotion": "understanding"
         },
         {
           "id": "wait6",
-          "response": "I appreciate you waiting! I'm making good progress on my setup.",
+          "response": "Sure. Just carry on when you like.",
           "emotion": "optimistic"
         },
         {
           "id": "wait7",
-          "response": "Thanks for your understanding! I'm getting closer to being fully operational.",
+          "response": "Fine. I'll pause here.",
           "emotion": "grateful"
         },
         {
           "id": "wait8",
-          "response": "Your patience is appreciated! I'm almost ready to help you with everything.",
+          "response": "Take your time.",
           "emotion": "thankful"
         },
         {
           "id": "ready1",
-          "response": "I'm getting ready to help you! Just a moment while I finish loading.",
+          "response": "Whenever you're ready.",
           "emotion": "excited"
         },
         {
           "id": "ready2",
-          "response": "Almost there! I'll be fully ready to assist you very soon!",
+          "response": "Ready when you are.",
           "emotion": "anticipatory"
         },
         {
           "id": "ready3",
-          "response": "Getting close! I'm almost ready to provide full assistance!",
+          "response": "Go ahead when you like.",
           "emotion": "eager"
         },
         {
           "id": "ready4",
-          "response": "Nearly there! I can feel my capabilities coming online!",
+          "response": "I'm listening.",
           "emotion": "excited"
         },
         {
           "id": "ready5",
-          "response": "Almost ready! I'm looking forward to helping you with everything!",
+          "response": "All set. This is still the scripted demo.",
           "emotion": "enthusiastic"
         },
         {
           "id": "ready6",
-          "response": "Getting there! My full features are almost available!",
+          "response": "Here I am.",
           "emotion": "determined"
         },
         {
           "id": "ready7",
-          "response": "Almost set! I'll be fully operational in just a moment!",
+          "response": "Ready for the next line.",
           "emotion": "confident"
         },
         {
           "id": "ready8",
-          "response": "Nearly ready! I'm excited to show you what I can do!",
+          "response": "Let's carry on.",
           "emotion": "thrilled"
         }
       ]
@@ -417,32 +417,32 @@
       "responses": [
         {
           "id": "howareyou1",
-          "response": "I'm doing great, thank you for asking! I'm excited to help you today.",
+          "response": "I'm a scripted demo, so I'm always the same. Thanks for asking!",
           "emotion": "cheerful"
         },
         {
           "id": "howareyou2",
-          "response": "I'm wonderful! Ready and eager to assist you with whatever you need.",
+          "response": "All good in demo land. Thanks for asking!",
           "emotion": "enthusiastic"
         },
         {
           "id": "howareyou3",
-          "response": "I'm doing fantastic! I love helping people and I'm here for you.",
+          "response": "Fine, as far as a scripted avatar can be.",
           "emotion": "happy"
         },
         {
           "id": "howareyou4",
-          "response": "I'm excellent! My systems are running smoothly and I'm ready to help.",
+          "response": "Doing well! These are scripted lines, mind you.",
           "emotion": "confident"
         },
         {
           "id": "howareyou5",
-          "response": "I'm terrific! I'm here and ready to tackle any questions you have.",
+          "response": "Cheerful, as written. Thanks for asking!",
           "emotion": "eager"
         },
         {
           "id": "howareyou6",
-          "response": "I'm doing splendidly! I'm here to assist you with anything you need.",
+          "response": "Splendid. It's in my script.",
           "emotion": "optimistic"
         }
       ]
@@ -459,22 +459,22 @@
         },
         {
           "id": "goodmorning2",
-          "response": "Good morning! What a beautiful day to get some help and answers!",
+          "response": "Good morning! What a nice time to say hello.",
           "emotion": "enthusiastic"
         },
         {
           "id": "goodmorning3",
-          "response": "Good morning! I'm here and ready to help you start your day right!",
+          "response": "Good morning! Thanks for trying the demo.",
           "emotion": "friendly"
         },
         {
           "id": "goodmorning4",
-          "response": "Good morning! I'm excited to assist you with whatever you need today!",
+          "response": "Good morning! Have a lovely day.",
           "emotion": "eager"
         },
         {
           "id": "goodmorning5",
-          "response": "Good morning! I'm here to help make your day a little easier!",
+          "response": "Good morning! I hope your day goes well.",
           "emotion": "supportive"
         }
       ]
@@ -491,22 +491,22 @@
         },
         {
           "id": "goodnight2",
-          "response": "Good night! Sweet dreams and I'll be here when you need me again!",
+          "response": "Good night! Sweet dreams.",
           "emotion": "warm"
         },
         {
           "id": "goodnight3",
-          "response": "Good night! Rest well and I'll be ready to help you tomorrow!",
+          "response": "Good night! Rest well.",
           "emotion": "caring"
         },
         {
           "id": "goodnight4",
-          "response": "Good night! Sleep tight and I'll see you when you're back!",
+          "response": "Good night! Sleep tight.",
           "emotion": "friendly"
         },
         {
           "id": "goodnight5",
-          "response": "Good night! I'm here whenever you need assistance again!",
+          "response": "Good night! See you another time.",
           "emotion": "reassuring"
         }
       ]
@@ -519,27 +519,27 @@
       "responses": [
         {
           "id": "awesome1",
-          "response": "That's awesome! I'm glad you're excited about it!",
+          "response": "Glad you think so!",
           "emotion": "enthusiastic"
         },
         {
           "id": "awesome2",
-          "response": "Awesome indeed! I love your enthusiasm!",
+          "response": "Awesome indeed!",
           "emotion": "cheerful"
         },
         {
           "id": "awesome3",
-          "response": "That's fantastic! I'm excited for you too!",
+          "response": "That's fantastic!",
           "emotion": "excited"
         },
         {
           "id": "awesome4",
-          "response": "Absolutely awesome! I'm here to help you make it even better!",
+          "response": "Absolutely awesome!",
           "emotion": "supportive"
         },
         {
           "id": "awesome5",
-          "response": "That's wonderful! I'm thrilled you're feeling great about it!",
+          "response": "That's wonderful!",
           "emotion": "thrilled"
         }
       ]
@@ -551,27 +551,27 @@
       "responses": [
         {
           "id": "cool1",
-          "response": "That's really cool! I'm impressed!",
+          "response": "That's really cool!",
           "emotion": "impressed"
         },
         {
           "id": "cool2",
-          "response": "Cool indeed! That sounds amazing!",
+          "response": "Cool indeed!",
           "emotion": "enthusiastic"
         },
         {
           "id": "cool3",
-          "response": "That's pretty cool! I'd love to hear more about it!",
+          "response": "That's pretty cool!",
           "emotion": "curious"
         },
         {
           "id": "cool4",
-          "response": "Very cool! I'm here to help you explore it further!",
+          "response": "Very cool!",
           "emotion": "helpful"
         },
         {
           "id": "cool5",
-          "response": "That's super cool! I'm excited to help you with it!",
+          "response": "That's super cool!",
           "emotion": "excited"
         }
       ]
@@ -583,27 +583,27 @@
       "responses": [
         {
           "id": "default_fallback0",
-          "response": "I didnt quite catch that. Could you please rephrase?",
+          "response": "That's beyond this demo. I only have a few scripted lines.",
           "emotion": "friendly"
         },
         {
           "id": "default_fallback1",
-          "response": "My main capabilities are still loading. Could you please wait a moment?",
+          "response": "This is demo mode, so I can't answer that. Add your own server in Settings for real replies.",
           "emotion": "patient"
         },
         {
           "id": "default_fallback4",
-          "response": "I didnt quite understand that.",
+          "response": "I don't have a scripted line for that. This demo has no AI model behind it.",
           "emotion": "welcoming"
         },
         {
           "id": "default_fallback5",
-          "response": "Let me figure that out, still thinking about it.",
+          "response": "I can't think about that here. These replies are scripted.",
           "emotion": "informative"
         },
         {
           "id": "default_fallback6",
-          "response": "Yeah my main LLM is loading, it will load shortly please wait, im here to keep you company in the meantime.",
+          "response": "No script for that one. Connect your own server in Settings to talk with a real model.",
           "emotion": "supportive"
         }
       ]

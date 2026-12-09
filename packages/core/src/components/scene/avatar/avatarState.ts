@@ -31,6 +31,8 @@ function readSelectedModel(): string {
 export const AvatarState = createSimpleStore({
   /** A catalog path or any user-supplied GLB/VRM URL. See resolveAvatarSource. */
   selectedModel: readSelectedModel() as string,
+  /** The model that could not be loaded last, until another is chosen. The default is shown instead. */
+  failedModel: null as string | null,
   visemesEnabled: true,
   selectedAnimation: '',
   emotesEnabled: true,
@@ -38,9 +40,9 @@ export const AvatarState = createSimpleStore({
   dynamicsEnabled: true
 })
 
-/** Applies and remembers a catalog selection or a validated custom avatar source. */
+/** Applies and remembers a catalog selection or a validated custom avatar source. Choosing one clears a failure. */
 export function setSelectedAvatarModel(selectedModel: string): void {
-  AvatarState.set((previous) => ({ ...previous, selectedModel }))
+  AvatarState.set((previous) => ({ ...previous, selectedModel, failedModel: null }))
   try {
     if (typeof localStorage !== 'undefined') localStorage.setItem(AVATAR_SELECTION_STORAGE_KEY, selectedModel)
   } catch {

@@ -47,6 +47,12 @@ function getTriggerList(group: TriggerGroup): string[] {
   return []
 }
 
+/** Whether `trigger` occurs in `message` as words of their own: "yo" is not in "you", nor "hi" in "this". */
+function says(message: string, trigger: string): boolean {
+  const escaped = trigger.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}($|[^\\p{L}\\p{N}])`, 'u').test(message)
+}
+
 function findResponse(userMessage: string, config: DirectedConfig): DirectedResponse | null {
   const lowerMessage = userMessage.toLowerCase().trim()
 
@@ -60,10 +66,10 @@ function findResponse(userMessage: string, config: DirectedConfig): DirectedResp
     return exactMatch.responses[randomIndex]
   }
 
-  // Find partial trigger match (message contains any trigger)
+  // Find partial trigger match (message contains any trigger as whole words)
   const partialMatch = config.triggers.find((group) => {
     const triggers = getTriggerList(group).map((t) => t.toLowerCase())
-    return triggers.some((t) => lowerMessage.includes(t))
+    return triggers.some((t) => says(lowerMessage, t))
   })
   if (partialMatch) {
     const randomIndex = Math.floor(Math.random() * partialMatch.responses.length)
