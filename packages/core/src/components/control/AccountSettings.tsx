@@ -7,6 +7,13 @@ import {
   PORTAL_ORIGIN,
 } from "../../services/account/portalDeviceAuth";
 
+/**
+ * The Portal's account settings, whose General tab deletes the account and its data. The apps let
+ * people sign in to an account they can create on the Portal, so they link here (App Store
+ * guideline 5.1.1(v), Google Play's account deletion rule).
+ */
+export const ACCOUNT_DELETION_URL = `${PORTAL_ORIGIN}/user-settings`;
+
 export function AccountSettings({ isXR }: { isXR: boolean }) {
   const account = useSyncExternalStore(
     portalAccountSession.subscribe,
@@ -134,6 +141,30 @@ export function AccountSettings({ isXR }: { isXR: boolean }) {
             >
               Sign out
             </button>
+            <div>
+              <a
+                href={ACCOUNT_DELETION_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{
+                  ...quietButtonStyle,
+                  display: "inline-block",
+                  textDecoration: "none",
+                }}
+              >
+                Delete account
+              </a>
+              <div
+                style={{
+                  marginTop: "0.35rem",
+                  fontSize: "0.75rem",
+                  color: "var(--muted-foreground)",
+                }}
+              >
+                Opens your account settings on the Portal, where you can delete the account and
+                its data.
+              </div>
+            </div>
           </>
         ) : account.status === "pending" && account.devicePrompt ? (
           <>

@@ -25,6 +25,8 @@ name: Mobile release
 #   play_upload        none | internal-draft | internal   (keystore builds only; never production)
 #   ios_signing        unsigned | distribution
 #   testflight_upload  send the signed build to App Store Connect (distribution signing only)
+#   memory_history     build with VITE_MEMORY_HISTORY_ENABLED, so Settings shows Memory history. It needs
+#                      ci-memory 2026.12.5 or later in the production catalog
 #
 # Secrets:
 #   keystore           AVATAR_KEYSTORE_BASE64, AVATAR_KEYSTORE_PASSWORD, AVATAR_KEY_ALIAS,
@@ -84,6 +86,11 @@ on:
         options: [unsigned, distribution]
       testflight_upload:
         description: Upload the signed iOS build to TestFlight
+        required: true
+        default: false
+        type: boolean
+      memory_history:
+        description: Show Memory history in Settings (needs Memory 2026.12.5 or later in the catalog)
         required: true
         default: false
         type: boolean
@@ -207,6 +214,7 @@ jobs:
       - name: Build the web app
         env:
           API_BASE: ${{ inputs.api_base }}
+          VITE_MEMORY_HISTORY_ENABLED: ${{ inputs.memory_history && 'true' || 'false' }}
         run: |
           set -euo pipefail
           if [ -n "$API_BASE" ]; then export VITE_API_BASE="${API_BASE%/}"; fi

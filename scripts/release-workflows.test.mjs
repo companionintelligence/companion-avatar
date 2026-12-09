@@ -124,7 +124,7 @@ describe.each(WORKFLOWS)('.github/workflows/%s', (file) => {
 
 describe('by default', () => {
   it.each([
-    ['mobile-release.yml', { android_signing: 'throwaway', play_upload: 'none', ios_signing: 'unsigned', testflight_upload: 'false' }],
+    ['mobile-release.yml', { android_signing: 'throwaway', play_upload: 'none', ios_signing: 'unsigned', testflight_upload: 'false', memory_history: 'false' }],
     ['native-release.yml', { publish: 'false', android_signing: 'throwaway', macos_signing: 'none', windows_signing: 'none' }],
     ['snap-build.yml', { publish: 'none' }]
   ])('%s signs, publishes and uploads nothing', (file, defaults) => {
