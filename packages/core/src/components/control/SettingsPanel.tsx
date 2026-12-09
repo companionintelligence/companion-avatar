@@ -2,6 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { useSimpleStore } from '@hexafield/simple-store/react'
 import {
   AudioLines,
+  ChevronRight,
+  ExternalLink,
+  Info,
   MonitorCog,
   Server,
   Settings as SettingsIcon,
@@ -26,8 +29,9 @@ import {
   withdrawConsent,
   type ConsentKind
 } from '../../services/consent/remoteConsent'
-import { isNativeShell } from '../../config/nativeShell'
+import { isIOSShell, isNativeShell } from '../../config/nativeShell'
 import { ConnectionStatusPanel } from '../common/ConnectionStatusPanel'
+import { LicencesSheet } from '../common/LicencesSheet'
 import { LLMSettingsState, TTSSettingsState } from '../../config/settingsStore'
 import {
   clearLocalOverrides,
@@ -65,6 +69,32 @@ const identifierInputProps = {
   autoComplete: 'off',
   spellCheck: false
 } as const
+
+/**
+ * Pages the apps link to, which the shells open in the system browser. App Review wants the privacy
+ * policy reachable inside the app (guideline 5.1.1(i)); the App Store listing names the same two.
+ */
+const PRIVACY_POLICY_URL = 'https://ci.computer/privacy-policy'
+const SUPPORT_URL = 'https://ci.computer/support'
+
+/** A row of the About section: a full-width, thumb-sized link or button. */
+const aboutRowStyle: React.CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: '0.75rem',
+  width: '100%',
+  minHeight: '2.75rem',
+  padding: 0,
+  background: 'transparent',
+  border: 'none',
+  color: 'var(--card-foreground)',
+  fontFamily: 'inherit',
+  fontSize: '0.9rem',
+  textAlign: 'left',
+  textDecoration: 'none',
+  cursor: 'pointer'
+}
 
 /** Keep the picker aligned with Unity: the two labels for one Mixamo asset are a single choice. */
 const PICKER_MODEL_AVATARS: Readonly<Record<string, string>> = {
@@ -277,6 +307,7 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
 
   const hasWebGPU = useHasWebGPU()
   const { grants } = useConsentState()
+  const [showLicences, setShowLicences] = useState(false)
 
   const [provider, setProvider] = useState<LLMProvider>(settings.llm_provider ?? 'proxy')
   const [url, setUrl] = useState('')
@@ -290,6 +321,11 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
   const fields = FIELD_MAP[provider]
   const activeTtsMode = TTS_MODES.find((mode) => mode.value === ttsSettings.mode) ?? TTS_MODES[0]
   const selectedVoice = ttsSettings.mode === 'pocket' ? (ttsSettings.pocketTts?.voice ?? 'marius') : ttsSettings.voice
+
+  // Settings opens on its fields, not on a licence list left open when it was last closed.
+  useEffect(() => {
+    if (!isOpen) setShowLicences(false)
+  }, [isOpen])
 
   // Re-hydrate the form whenever it opens or the resolved settings change.
   useEffect(() => {
@@ -463,6 +499,30 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
           }}
         >
           <AccountSettings isXR={isXR} />
+          {/* Beside the account, whose sign-in the privacy policy covers too. */}
+          {isNativeShell() && (
+            <section aria-label="About" style={{ marginBottom: '1rem' }}>
+              <div style={{ ...sectionHeaderStyle, paddingTop: 0, borderTop: 'none', marginTop: 0 }}>
+                <Info size={13} aria-hidden />
+                <span>About</span>
+              </div>
+              <a href={PRIVACY_POLICY_URL} target="_blank" rel="noopener noreferrer" style={aboutRowStyle}>
+                Privacy Policy
+                <ExternalLink size={15} aria-hidden />
+              </a>
+              <a href={SUPPORT_URL} target="_blank" rel="noopener noreferrer" style={aboutRowStyle}>
+                Support
+                <ExternalLink size={15} aria-hidden />
+              </a>
+              {/* Only the iOS build writes these files into the app (apps/mobile sync:ios). */}
+              {isIOSShell() && (
+                <button type="button" onClick={() => setShowLicences(true)} style={aboutRowStyle}>
+                  Licences and notices
+                  <ChevronRight size={15} aria-hidden />
+                </button>
+              )}
+            </section>
+          )}
         <div style={{ ...sectionHeaderStyle, paddingTop: 0, borderTop: 'none', marginTop: 0 }}>
           <Server size={13} aria-hidden />
           <span>Connection</span>
@@ -900,6 +960,7 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
           </div>
         </div>
       </div>
+      {showLicences && <LicencesSheet onClose={() => setShowLicences(false)} />}
     </div>
   )
 }

@@ -236,6 +236,60 @@ describe('SettingsPanel layout', () => {
   })
 })
 
+/** App Review 5.1.1(i): the privacy policy is reachable inside the app, and the licences can be read there. */
+describe('SettingsPanel About section', () => {
+  const inApp = (platform: 'ios' | 'android') =>
+    vi.stubGlobal('Capacitor', { isNativePlatform: () => true, getPlatform: () => platform })
+
+  it('links to the privacy policy and support pages, for the system browser', () => {
+    inApp('ios')
+    render(<SettingsPanel isOpen onClose={vi.fn()} />)
+
+    const privacy = screen.getByRole('link', { name: 'Privacy Policy' })
+    const support = screen.getByRole('link', { name: 'Support' })
+    expect(privacy).toHaveAttribute('href', 'https://ci.computer/privacy-policy')
+    expect(support).toHaveAttribute('href', 'https://ci.computer/support')
+    // A new window is what makes the shells hand the page to the system browser.
+    for (const link of [privacy, support]) expect(link).toHaveAttribute('target', '_blank')
+  })
+
+  it('sits beside the account section, above the connection', () => {
+    inApp('ios')
+    render(<SettingsPanel isOpen onClose={vi.fn()} />)
+
+    const account = screen.getByRole('region', { name: 'Companion account' })
+    expect(account.nextElementSibling).toBe(screen.getByRole('region', { name: 'About' }))
+  })
+
+  it('opens the licences over Settings in the iOS app, and closing them leaves Settings open', async () => {
+    inApp('ios')
+    const onClose = vi.fn()
+    render(<SettingsPanel isOpen onClose={onClose} />)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Licences and notices' }))
+    const sheet = screen.getByRole('dialog', { name: 'Licences and notices' })
+    await userEvent.click(sheet.parentElement as HTMLElement)
+
+    expect(screen.queryByRole('dialog', { name: 'Licences and notices' })).toBeNull()
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('offers the licences only where the build writes them', () => {
+    inApp('android')
+    render(<SettingsPanel isOpen onClose={vi.fn()} />)
+
+    expect(screen.getByRole('link', { name: 'Privacy Policy' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Licences and notices' })).toBeNull()
+  })
+
+  it('is left out of the web app', () => {
+    render(<SettingsPanel isOpen onClose={vi.fn()} />)
+
+    expect(screen.queryByRole('link', { name: 'Privacy Policy' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Licences and notices' })).toBeNull()
+  })
+})
+
 /**
  * DEVICE-QA finding 4: after a text field had focus on iOS, `visualViewport.height` stayed 88 px
  * short of the 874 px layout, and the dialog, centred on the full layout, put Save and Cancel below
