@@ -87,6 +87,25 @@ export function unreachableMessage(
   return `Couldn't reach your Memory at ${host}${networkError ? `: ${networkError}` : "."}`;
 }
 
+/**
+ * True when a proxy in front of Memory answered for it because Memory did not: Bad Gateway, Service
+ * Unavailable or Gateway Timeout from the Hub, or one of Cloudflare's origin errors (520 to 530; a
+ * tunnel whose Hub is offline answers 530).
+ */
+function proxyAnsweredForMemory(status: number): boolean {
+  return (
+    status === 502 ||
+    status === 503 ||
+    status === 504 ||
+    (status >= 520 && status <= 530)
+  );
+}
+
+/** Words for a Memory that a proxy answered for (proxyAnsweredForMemory). */
+export function notAnsweringMessage(memory: PortalMemory, status: number): string {
+  return `Couldn't reach your Memory at ${hostOf(memory.url)}: it did not answer (HTTP ${status}). Its Hub may be off or offline.`;
+}
+
 function failure<T>(problem: MemoryProblem, error: string): MemoryReading<T> {
   return { value: null, error, problem };
 }
@@ -219,6 +238,12 @@ export class PortalMemoryClient {
       return failure(
         "unreachable",
         unreachableMessage(this.memory, reply.networkError),
+      );
+    // A Memory that answers with its own GraphQL errors keeps them (below), whatever the status.
+    if (proxyAnsweredForMemory(reply.status) && !readErrors(reply.body))
+      return failure(
+        "unreachable",
+        notAnsweringMessage(this.memory, reply.status),
       );
     if (unauthorized(reply) || reply.status === 403)
       return failure("refused", MEMORY_TOO_OLD);

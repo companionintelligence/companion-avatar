@@ -210,13 +210,43 @@ describe("PortalMemoryClient", () => {
     expect(transport.requests).toHaveLength(0);
   });
 
+  it.each([
+    [502, "Bad gateway"],
+    [504, ""],
+    // Cloudflare's answer when the tunnel's Hub is offline (seen 8 December 2026).
+    [530, "error code: 1033"],
+  ])("calls a Memory that a proxy answered for (HTTP %i) unreachable, so it can be tried again", async (status, body) => {
+    const { client } = setUp(() => ({ status, body }));
+    await expect(
+      client.activityDays("2026-11-09", "2026-12-08"),
+    ).resolves.toEqual({
+      value: null,
+      error: `Couldn't reach your Memory at memory.example.com: it did not answer (HTTP ${status}). Its Hub may be off or offline.`,
+      problem: "unreachable",
+    });
+  });
+
+  it("keeps Memory's own error when it answers a gateway status with one", async () => {
+    const { client } = setUp(() => ({
+      status: 503,
+      body: { errors: [{ message: "Memory is starting up" }] },
+    }));
+    await expect(
+      client.activityDays("2026-11-09", "2026-12-08"),
+    ).resolves.toEqual({
+      value: null,
+      error: "Memory is starting up",
+      problem: "failed",
+    });
+  });
+
   it("reports other failures, and keeps a partial answer with its error", async () => {
-    const broken = setUp(() => ({ status: 502, body: "Bad gateway" }));
+    const broken = setUp(() => ({ status: 500, body: "Internal error" }));
     await expect(
       broken.client.activityDays("2026-11-09", "2026-12-08"),
     ).resolves.toEqual({
       value: null,
-      error: "Your Memory answered HTTP 502.",
+      error: "Your Memory answered HTTP 500.",
       problem: "failed",
     });
 
