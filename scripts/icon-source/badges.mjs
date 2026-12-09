@@ -28,13 +28,18 @@ const GLYPHS = {
 const STROKE = 2
 const SPACE = 1.2
 
-// The design on the mark's own 1024-unit canvas. The mark (apps/mobile/icon/mark.svg) draws the head's top at y 248
-// and the shoulders' base at y 840. Badged, it shrinks to MARK.scale and its head moves up to MARK.headTop; the pill
-// sits just under the shoulders, like a nameplate. Everything stays inside a centred circle, so a round launcher mask
-// cuts nothing: the farthest point, the small orbiting dot, is 0.42 of the side from the centre.
-const MARK = { scale: 0.86, headTop: 102 }
-const SOURCE_HEAD_TOP = 248
-const PILL = { width: 450, height: 174, top: 635, outline: 12 }
+// The design on the mark's own 1024-unit canvas. The mark (apps/mobile/icon/mark.svg) reaches highest at the top of
+// the small orbiting dot, y 258, and ends at the shoulders' base, y 840. Badged, it shrinks to MARK.scale and the pill
+// sits PILL.gap under the shoulders, like a nameplate. Everything stays inside a centred circle, so a round launcher
+// mask cuts nothing: the farthest point, the small orbiting dot, is 0.405 of the side from the centre.
+const MARK = { scale: 0.86, top: 258, base: 840 }
+const PILL = { width: 450, height: 174, gap: 23.88, outline: 12 }
+// Mark and pill move as one, centred top to bottom on what shows: as much room above the dot as under the foot of the
+// pill's fill. The outline is the colour behind the pill, so the foot that shows is the fill's, half an outline inside
+// the pill's edge.
+const MARK_HEIGHT = (MARK.base - MARK.top) * MARK.scale
+const DESIGN_TOP = (1024 - (MARK_HEIGHT + PILL.gap + PILL.height - PILL.outline / 2)) / 2
+const PILL_TOP = DESIGN_TOP + MARK_HEIGHT + PILL.gap
 // The background gradient's colour behind the pill, so the outline only shows where the pill meets the mark.
 const PILL_OUTLINE = '#0d5c65'
 
@@ -63,9 +68,9 @@ export function badgedDesign(mark, name) {
   const badge = BADGES[name]
   if (!badge) throw new Error(`badges: no badge named "${name}"`)
   const x = 512 - 512 * MARK.scale
-  const y = MARK.headTop - SOURCE_HEAD_TOP * MARK.scale
+  const y = DESIGN_TOP - MARK.top * MARK.scale
   return `<g transform="translate(${x.toFixed(3)} ${y.toFixed(3)}) scale(${MARK.scale})">${mark}</g>`
-    + `<rect x="${(1024 - PILL.width) / 2}" y="${PILL.top}" width="${PILL.width}" height="${PILL.height}" rx="${PILL.height / 2}"`
+    + `<rect x="${(1024 - PILL.width) / 2}" y="${PILL_TOP.toFixed(3)}" width="${PILL.width}" height="${PILL.height}" rx="${PILL.height / 2}"`
     + ` fill="${badge.fill}" stroke="${PILL_OUTLINE}" stroke-width="${PILL.outline}"/>`
-    + word(badge.text, 512, PILL.top + PILL.height / 2, PILL.width, PILL.height, badge.ink)
+    + word(badge.text, 512, PILL_TOP + PILL.height / 2, PILL.width, PILL.height, badge.ink)
 }

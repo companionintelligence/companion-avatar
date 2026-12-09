@@ -1,12 +1,15 @@
 /**
  * The app icons scripts/generate-icons.mjs draws: each is where its app looks for it and as large as it says, the
  * store icons carry no alpha channel, and the builds that share a device wear their own badge
- * (scripts/icon-source/badges.mjs): "Avatar Web" WEB, "Avatar Unity" UNITY. README.md, "Builds", names them.
+ * (scripts/icon-source/badges.mjs): "Avatar Web" WEB, "Avatar Unity" UNITY, the mark and its pill centred top to
+ * bottom. README.md, "Builds", names them.
  */
+import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { BADGES, badgedDesign } from './icon-source/badges.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const bytes = (path) => readFileSync(join(ROOT, path))
@@ -19,6 +22,34 @@ function png(path) {
   const colourType = data[25]
   return { width: data.readUInt32BE(16), height: data.readUInt32BE(20), alpha: colourType === 4 || colourType === 6 }
 }
+
+// generate-icons.mjs draws with librsvg and ImageMagick. Without them, the check of the drawn design is skipped.
+const CAN_DRAW = ['rsvg-convert', 'magick'].every((tool) => {
+  try {
+    execFileSync(tool, ['--version'], { stdio: 'ignore' })
+    return true
+  } catch {
+    return false
+  }
+})
+
+/** A source SVG's markup without its <svg> wrapper, as generate-icons.mjs places it on its canvas. */
+function inner(file) {
+  const svg = readFileSync(join(ROOT, 'apps/mobile/icon', file), 'utf8')
+  return svg.slice(svg.indexOf('>', svg.indexOf('<svg')) + 1, svg.lastIndexOf('</svg>'))
+}
+
+/** Markup on the 1024-unit canvas, drawn `side` px square as generate-icons.mjs draws it: RGBA, 4 bytes a pixel. */
+function draw(markup, side) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${side}" height="${side}" viewBox="0 0 1024 1024">${markup}</svg>`
+  const drawn = execFileSync('rsvg-convert', ['-w', String(side), '-h', String(side), '-f', 'png'], { input: svg })
+  return execFileSync('magick', ['png:-', '-depth', '8', 'rgba:-'], { input: drawn, maxBuffer: 5 * side * side })
+}
+
+// A pixel of a design shows when, drawn over the background, its colour is more than this far from the background's
+// (RGB distance, 255 a channel). The pill's outline is the colour behind the pill and comes within about 22 of it; the
+// faintest part that shows, the UNITY pill, is more than 70 away.
+const SHOWS = 40
 
 const ANDROID_RES = 'apps/mobile/android/app/src/main/res'
 const LEGACY = { mdpi: 48, hdpi: 72, xhdpi: 96, xxhdpi: 144, xxxhdpi: 192 }
@@ -74,6 +105,36 @@ describe('the app icons', () => {
     expect(unity.equals(web)).toBe(false)
     expect(bytes('apps/web/public/icons/icon-web-512.png').equals(bytes('apps/web/public/icons/icon-512.png'))).toBe(false)
   })
+
+  it.skipIf(!CAN_DRAW)('centre what shows of each badged design top to bottom, and keep all of it inside the circle a round mask leaves', () => {
+    const side = 1024
+    const background = draw(inner('background.svg'), side)
+    for (const badge of Object.keys(BADGES)) {
+      const design = draw(badgedDesign(inner('mark.svg'), badge), side)
+      expect(design.length).toBe(4 * side * side)
+      let top = side
+      let bottom = -1
+      let farthest = 0
+      for (let i = 0; i < side * side; i++) {
+        const alpha = design[4 * i + 3] / 255
+        if (!alpha) continue
+        const x = i % side
+        const y = (i - x) / side
+        farthest = Math.max(farthest, Math.hypot(Math.max(x + 1 - side / 2, side / 2 - x), Math.max(y + 1 - side / 2, side / 2 - y)))
+        // Over the background, the pixel moves from the background's colour by its alpha times their difference.
+        const at = 4 * i
+        const away = alpha * Math.hypot(design[at] - background[at], design[at + 1] - background[at + 1], design[at + 2] - background[at + 2])
+        if (away <= SHOWS) continue
+        top = Math.min(top, y)
+        bottom = Math.max(bottom, y)
+      }
+      // As much room above the mark's highest point, the orbiting dot, as under the foot of the pill's fill.
+      const above = top
+      const below = side - 1 - bottom
+      expect(Math.abs(above - below), `${badge}: ${above} px above what shows, ${below} px under it`).toBeLessThanOrEqual(1)
+      expect(farthest, `${badge}: drawn ${farthest.toFixed(1)} px from the centre`).toBeLessThan(side / 2)
+    }
+  }, 30_000)
 
   it('show the phone apps, Vision Pro and the desktop app the plain mark: each is the one "Avatar" on its device', () => {
     // The same 512 px design, drawn square for Google Play and Vision Pro.
