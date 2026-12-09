@@ -304,6 +304,16 @@ export const App = () => {
           visible={voiceStatus === 'listening' || voiceStatus === 'speaking'}
           text={voiceCaption}
           speaker={voiceStatus === 'listening' ? 'user' : 'avatar'}
+          // The open control bar covers the caption's usual place, so it moves above the chat input. Up there
+          // a wide caption would run under the chat rail, so it keeps the rail's width clear on both sides.
+          style={
+            controlsOpen
+              ? {
+                  bottom: `calc(${isMobile ? '14.25rem' : '11.25rem'} + env(safe-area-inset-bottom))`,
+                  ...(isMobile ? {} : { width: 'clamp(16rem, calc(100% - 37rem), 42rem)' })
+                }
+              : undefined
+          }
         />
         <LogoOverlay />
         <ChatOverlay config={appState} agent={agent} />

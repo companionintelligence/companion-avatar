@@ -74,12 +74,17 @@ export const ChatPanel = ({ messages, activationState = 'unverified', onReport }
         // the resting size.
         height: 'auto',
         maxHeight: isVisible ? '40%' : '0',
+        // A column, so the history inside can only be as tall as the sheet and scrolls. A percentage
+        // max-height on it does not resolve against an auto-height sheet: new messages were cut off.
+        display: 'flex',
+        flexDirection: 'column' as const,
         width: 'auto',
         borderRadius: '0 0 var(--radius-lg) var(--radius-lg)',
         transition: 'max-height 0.3s cubic-bezier(0.4, 0, 0.2, 1)'
       }
     : {
-        top: isXR ? '2rem' : '1rem',
+        // Below the status bar on an iPad, which also keeps the header clear of the toggle.
+        top: isXR ? '2rem' : 'calc(1rem + env(safe-area-inset-top))',
         right: 0,
         height: '80%',
         width: isVisible ? (isXR ? '22rem' : '17.5rem') : '0',
@@ -96,9 +101,10 @@ export const ChatPanel = ({ messages, activationState = 'unverified', onReport }
           zIndex: 999,
           background: 'var(--xr-glass-bg)',
           backdropFilter: 'blur(var(--xr-glass-blur))',
-          border: '0.0625rem solid var(--xr-glass-border)',
+          // Collapsed to nothing, the border would still draw a line across the screen.
+          border: isVisible ? '0.0625rem solid var(--xr-glass-border)' : 'none',
           overflow: 'hidden',
-          boxShadow: '0 0.125rem 0.25rem rgba(0,0,0,0.04)',
+          boxShadow: isVisible ? '0 0.125rem 0.25rem rgba(0,0,0,0.04)' : 'none',
           margin: '0'
         }}
       >
@@ -111,6 +117,7 @@ export const ChatPanel = ({ messages, activationState = 'unverified', onReport }
             transition: 'opacity 0.3s ease',
             height: isMobile ? 'auto' : '100%',
             maxHeight: '100%',
+            minHeight: 0,
             paddingTop: isXR ? '3rem' : isMobile ? '0.75rem' : '3.75rem',
             paddingLeft: isXR ? '1.5rem' : isMobile ? '0.75rem' : '1.25rem',
             paddingRight: isXR ? '1.5rem' : isMobile ? '0.75rem' : '1.25rem',
@@ -175,6 +182,7 @@ export const ChatPanel = ({ messages, activationState = 'unverified', onReport }
             tabIndex={0}
             style={{
               flex: 1,
+              minHeight: 0,
               overflowY: 'auto',
               color: '#FFFFFF',
               fontFamily:
