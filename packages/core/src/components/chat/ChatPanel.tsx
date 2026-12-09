@@ -9,9 +9,11 @@ import { ChatBubble } from './ChatBubble'
 interface ChatPanelProps {
   messages: ConversationMessage[]
   activationState?: ActivationState
+  /** Given, every reply offers a Report button. */
+  onReport?: (message: ConversationMessage) => void
 }
 
-export const ChatPanel = ({ messages, activationState = 'unverified' }: ChatPanelProps) => {
+export const ChatPanel = ({ messages, activationState = 'unverified', onReport }: ChatPanelProps) => {
   const isMobile = window.innerWidth <= 768
   const { isXR } = useXRLayout()
   const scrollContainerRef = useRef<HTMLDivElement>(null)
@@ -203,7 +205,9 @@ export const ChatPanel = ({ messages, activationState = 'unverified' }: ChatPane
                   : 'Nothing here yet. Say hello, or type below.'}
               </p>
             ) : (
-              messages.map((message) => <ChatBubble key={message.id} message={message} />)
+              messages.map((message) => (
+                <ChatBubble key={message.id} message={message} onReport={onReport && (() => onReport(message))} />
+              ))
             )}
             {/* Keeps the last bubble clear of the rail's bottom edge. On the
                 auto-sized mobile sheet it would just be 5rem of empty glass. */}

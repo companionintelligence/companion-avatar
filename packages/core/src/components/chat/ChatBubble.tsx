@@ -1,12 +1,20 @@
+import { Flag } from 'lucide-react'
+
 interface ChatBubbleProps {
   message: {
     id: string
     text: string
     isUser: boolean
+    reported?: boolean
+    notice?: boolean
   }
+  /** Given, a reply offers a Report button. The person's own messages and the app's notices never do. */
+  onReport?: () => void
 }
 
-export const ChatBubble = ({ message }: ChatBubbleProps) => {
+export const ChatBubble = ({ message, onReport }: ChatBubbleProps) => {
+  const canReport = !message.isUser && !message.reported && !message.notice && Boolean(onReport)
+
   return (
     // data-chat-message and data-chat-text are what the e2e suite reads a conversation by
     // (tests/agent.spec.ts); the bubbles have no other stable hook.
@@ -45,6 +53,7 @@ export const ChatBubble = ({ message }: ChatBubbleProps) => {
       {/* Message Content */}
       <div
         style={{
+          position: 'relative',
           maxWidth: '70%',
           padding: '0.5rem 0.75rem',
           borderRadius: '0.75rem',
@@ -57,10 +66,52 @@ export const ChatBubble = ({ message }: ChatBubbleProps) => {
           lineHeight: '1.4'
         }}
       >
-        <div style={{ marginBottom: '0.125rem', fontSize: '0.75em', opacity: 0.7 }}>
+        {/* The e2e scenarios read a reply as the element right after this label, so the body stays there. */}
+        <div
+          style={{
+            marginBottom: '0.125rem',
+            fontSize: '0.75em',
+            opacity: 0.7,
+            // Keeps the bubble wide enough for the Report button beside the label.
+            paddingRight: canReport ? '5rem' : 0
+          }}
+        >
           {message.isUser ? 'You' : 'Assistant'}
         </div>
-        <div data-chat-text>{message.text}</div>
+        {message.reported ? (
+          <div data-chat-hidden style={{ color: 'var(--muted-foreground)', fontStyle: 'italic' }}>
+            You reported this reply, so it is hidden.
+          </div>
+        ) : (
+          <div data-chat-text>{message.text}</div>
+        )}
+        {canReport && (
+          <button
+            type="button"
+            onClick={onReport}
+            aria-label="Report this reply"
+            style={{
+              // In the corner, level with the label: a thumb-sized target that adds no height.
+              position: 'absolute',
+              top: 0,
+              right: 0,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.3rem',
+              padding: '0.5rem 0.75rem',
+              background: 'transparent',
+              border: 'none',
+              color: 'var(--muted-foreground)',
+              fontFamily: 'inherit',
+              fontSize: '0.75em',
+              lineHeight: 'inherit',
+              cursor: 'pointer'
+            }}
+          >
+            <Flag size={12} aria-hidden />
+            Report
+          </button>
+        )}
       </div>
     </div>
   )

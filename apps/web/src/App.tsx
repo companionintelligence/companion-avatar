@@ -35,7 +35,10 @@ import {
   consentApplies,
   ConsentSheet,
   useVoiceBlocked,
-  voiceDestination
+  voiceDestination,
+  reportDestination,
+  ReportSheet,
+  type ConversationMessage
 } from '@ci-avatar/core'
 
 import { rememberOnboarded, wasOnboarded } from './lib/onboardingFlag'
@@ -155,6 +158,17 @@ export const App = () => {
     }
     setAppState(newAppState)
   }, [appState.microphone, setAppState, withVoiceConsent])
+
+  // The reply being reported. It stops being spoken while the sheet is open.
+  const [reportingId, setReportingId] = useState<string | null>(null)
+  const reporting = reportingId ? agent.services.conversation.actions.getMessagebyId(reportingId) : undefined
+  const handleReport = useCallback(
+    (message: ConversationMessage) => {
+      agent.actions.stopSpeaking()
+      setReportingId(message.id)
+    },
+    [agent.actions]
+  )
 
   const hasWebGPU = useHasWebGPU()
   const webGPUEnabled = appState.webGPUEnabled && hasWebGPU
@@ -309,6 +323,7 @@ export const App = () => {
             agent.services.conversation.actions.getMessagebyId(id)
           )}
           activationState={sessionState}
+          onReport={handleReport}
         />
         <OnboardingOverlay
           isOpen={showOnboarding && !appState.microphone}
@@ -319,6 +334,16 @@ export const App = () => {
           llmTarget={connectionTargetFor(llmSettings)}
           onActivationStateChange={setActivationState}
         />
+        {reporting && (
+          <ReportSheet
+            key={reporting.id}
+            reply={reporting.text}
+            destination={reportDestination(llmSettings)}
+            serverTakesNoReports={llmSettings.llm_provider === 'ollama' || llmSettings.llm_provider === 'openai'}
+            onHide={() => agent.services.conversation.actions.markReported(reporting.id)}
+            onClose={() => setReportingId(null)}
+          />
+        )}
         <ConsentSheet />
       </div>
     </div>

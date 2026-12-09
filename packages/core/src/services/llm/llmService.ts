@@ -325,7 +325,8 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
           breath: 'I am not connected yet. Open Settings and run Check connection before we talk.',
           ready: true,
           final: true,
-          interrupt: request.interrupt
+          interrupt: request.interrupt,
+          notice: true
         })
         return
       }
@@ -341,7 +342,8 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
             breath: 'Your connection is verified, but the language model is still starting. I will not use a scripted answer; please try again shortly.',
             ready: true,
             final: true,
-            interrupt: request.interrupt
+            interrupt: request.interrupt,
+            notice: true
           })
           return
         }
@@ -409,7 +411,8 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
           breath: `Not sent. You haven’t allowed sharing your chat with ${name}.`,
           ready: true,
           final: true,
-          interrupt: request.interrupt
+          interrupt: request.interrupt,
+          notice: true
         })
       }
 
@@ -454,7 +457,8 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
           breath: `I couldn't reach my ${backend} language model backend. Please check that it is running and that this app is configured to point at it.`,
           ready: true,
           final: true,
-          interrupt: request.interrupt
+          interrupt: request.interrupt,
+          notice: true
         })
       }
 

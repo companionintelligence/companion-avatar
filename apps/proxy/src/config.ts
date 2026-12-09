@@ -59,6 +59,8 @@ export interface ResolvedConfig {
   sttUrl: string
   sttModel: string
   ciServerApiKey: string
+  /** Where `/api/report` appends reports, one JSON line each (env APP_REPORT_FILE). '' writes them to stdout. */
+  reportFile: string
   /** How many knowledge-graph hits to pull per turn. */
   memoryMaxResults: number
   /** Which upstream generates replies when APP_UPSTREAM=ci-server (env APP_MEMORY_GENERATION_UPSTREAM). */
@@ -225,6 +227,7 @@ export function resolveConfig(env: NodeJS.ProcessEnv = process.env): ResolvedCon
     sttUrl: stripTrailingSlash(env.APP_STT_URL ?? 'http://host.docker.internal:8081'),
     sttModel: env.APP_STT_MODEL ?? 'Systran/faster-whisper-small',
     ciServerApiKey: (env.APP_CI_SERVER_API_KEY ?? '').trim(),
+    reportFile: (env.APP_REPORT_FILE ?? '').trim(),
     memoryMaxResults: Number(env.APP_MEMORY_MAX_RESULTS ?? '6'),
     memoryGenerationUpstream,
     port: Number(env.PORT ?? 8787),

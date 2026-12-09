@@ -73,6 +73,10 @@ export {
 } from './services/consent/remoteConsent'
 export { ConsentSheet } from './components/common/ConsentSheet'
 
+// Services - Reporting a reply
+export { reportDestination, sendReport, REPORT_REASONS, type Report, type ReportDestination, type ReportReason } from './services/report/reportReply'
+export { ReportSheet } from './components/chat/ReportSheet'
+
 // Services - Agent
 export { useAgent } from './services/useAgent'
 export type { AgentService, AgentConfig, AgentCallbacks } from './services/useAgent'

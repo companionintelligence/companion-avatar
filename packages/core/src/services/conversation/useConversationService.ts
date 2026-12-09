@@ -33,7 +33,7 @@ export const useConversationService = () => {
   )
 
   const streamMessage = useCallback(
-    (fragment: string, finished: boolean) => {
+    (fragment: string, finished: boolean, notice?: boolean) => {
       setState((prev) => {
         const lastLLMStreamingMessage = prev.messageMap[prev.lastAgentResponseId]
         if (lastLLMStreamingMessage?.text.endsWith('...')) {
@@ -47,7 +47,8 @@ export const useConversationService = () => {
             id: nextId(),
             text: fragment + (finished ? '' : '...'),
             isUser: false,
-            timestamp: Date.now()
+            timestamp: Date.now(),
+            ...(notice ? { notice } : {})
           }
           return {  ...prev,
             messages: [...prev.messages, newMessage.id],
@@ -59,6 +60,17 @@ export const useConversationService = () => {
       })
     },
     [setState, state.messageMap]
+  )
+
+  const markReported = useCallback(
+    (id: string) => {
+      setState((prev) => {
+        const message = prev.messageMap[id]
+        if (!message) return prev
+        return { ...prev, messageMap: { ...prev.messageMap, [id]: { ...message, reported: true } } }
+      })
+    },
+    [setState]
   )
 
   const clearAllMessages = useCallback(() => {
@@ -73,10 +85,11 @@ export const useConversationService = () => {
     () => ({
       addMessage,
       streamMessage,
+      markReported,
       clearAllMessages,
       getMessagebyId
     }),
-    [addMessage, streamMessage, clearAllMessages, getMessagebyId]
+    [addMessage, streamMessage, markReported, clearAllMessages, getMessagebyId]
   )
 
   return useMemo(

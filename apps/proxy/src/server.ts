@@ -11,6 +11,7 @@ import { resolveAllowedOrigin, resolveConfig, resolveTalkConfig } from './config
 import { chatRoutes } from './routes/chat.js'
 import { configRoutes } from './routes/config.js'
 import { healthRoutes } from './routes/health.js'
+import { reportRoutes } from './routes/report.js'
 import { sttRoutes } from './routes/stt.js'
 import { talkRoutes } from './routes/talk.js'
 import { ttsRoutes } from './routes/tts.js'
@@ -70,6 +71,7 @@ export function createApp(): Hono {
   app.route('/api', ttsRoutes)
   app.route('/api', sttRoutes)
   app.route('/api', talkRoutes)
+  app.route('/api', reportRoutes)
 
   // Report unexpected route failures. The two branches below are a line-for-line
   // copy of Hono's own default error handler (`hono/dist/hono-base.js`), down to

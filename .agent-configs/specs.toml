@@ -23,6 +23,7 @@ artefacts = [
   "packages/core/src/components/chat/ChatBubble.stories.tsx",
   "packages/core/src/components/chat/ChatInput.stories.tsx",
   "packages/core/src/components/chat/ChatPanel.stories.tsx",
+  "packages/core/src/components/chat/ReportSheet.stories.tsx",
   "packages/core/src/components/common/ConsentSheet.stories.tsx",
   "packages/core/src/components/common/ControlButton.stories.tsx",
   "packages/core/src/components/common/LogoOverlay.stories.tsx",

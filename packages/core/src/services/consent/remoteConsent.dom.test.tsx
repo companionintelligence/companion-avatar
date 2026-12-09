@@ -265,7 +265,7 @@ describe('the chat in the app', () => {
 
     expect(bodies).toEqual([])
     expect(onResponse).toHaveBeenCalledWith(
-      expect.objectContaining({ breath: 'Not sent. You haven’t allowed sharing your chat with box.example:8787.' })
+      expect.objectContaining({ breath: 'Not sent. You haven’t allowed sharing your chat with box.example:8787.', notice: true })
     )
     expect(result.current.state.messages).toHaveLength(1)
 

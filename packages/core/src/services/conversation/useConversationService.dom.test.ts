@@ -20,4 +20,14 @@ describe('useConversationService', () => {
     expect(new Set(messages).size).toBe(3)
     expect(messages.map((id) => result.current.actions.getMessagebyId(id).text)).toEqual(['set a timer', 'please', 'Sure'])
   })
+
+  it("marks the app's own notices, and no replies", () => {
+    const { result } = renderHook(() => useConversationService())
+
+    act(() => result.current.actions.streamMessage('Sure', true))
+    act(() => result.current.actions.streamMessage('Not sent.', true, true))
+
+    const { messages, messageMap } = result.current.state
+    expect(messages.map((id) => Boolean(messageMap[id].notice))).toEqual([false, true])
+  })
 })
