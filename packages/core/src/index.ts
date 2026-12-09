@@ -57,6 +57,22 @@ export type { AnimationState, AnimationClip, AnimationPerformanceData } from './
 export { useConversationService } from './services/conversation/useConversationService'
 export type { ConversationMessage, ConversationState } from './services/conversation/conversationType'
 
+// Services - Consent before anything typed or said leaves a native app
+export {
+  askConsent,
+  consentApplies,
+  useVoiceBlocked,
+  voiceDestination,
+  withdrawConsent,
+  useConsentState,
+  ConsentStore,
+  SYSTEM_SPEECH_ID,
+  type ConsentDestination,
+  type ConsentGrant,
+  type ConsentKind
+} from './services/consent/remoteConsent'
+export { ConsentSheet } from './components/common/ConsentSheet'
+
 // Services - Agent
 export { useAgent } from './services/useAgent'
 export type { AgentService, AgentConfig, AgentCallbacks } from './services/useAgent'

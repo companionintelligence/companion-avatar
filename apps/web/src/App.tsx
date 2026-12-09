@@ -30,7 +30,12 @@ import {
   type EnvironmentPreset,
   type ActivationState,
   setConversationStatus,
-  type AvatarConversationStatus
+  type AvatarConversationStatus,
+  askConsent,
+  consentApplies,
+  ConsentSheet,
+  useVoiceBlocked,
+  voiceDestination
 } from '@ci-avatar/core'
 
 import { rememberOnboarded, wasOnboarded } from './lib/onboardingFlag'
@@ -123,9 +128,33 @@ export const App = () => {
     onMicUnavailable: () => AppConfigState.set((prev) => ({ ...prev, microphone: false }))
   })
 
+  // In the apps the microphone turns on only once the person has allowed where its audio goes: the
+  // system's speech recognition, or their server's transcription.
+  const voiceBlocked = useVoiceBlocked(sttSettings.remote)
+  const withVoiceConsent = useCallback(
+    (turnOn: () => void) => {
+      if (!consentApplies()) {
+        turnOn()
+        return
+      }
+      void askConsent(voiceDestination(sttSettings.remote), 'audio').then((allowed) => {
+        if (allowed) turnOn()
+      })
+    },
+    [sttSettings.remote]
+  )
+  // Withdrawn in Settings: the microphone goes off.
+  useEffect(() => {
+    if (voiceBlocked && appState.microphone) AppConfigState.set((prev) => ({ ...prev, microphone: false }))
+  }, [voiceBlocked, appState.microphone])
+
   const handleAppStateChange = useCallback((newAppState: AppConfig) => {
+    if (newAppState.microphone && !appState.microphone) {
+      withVoiceConsent(() => AppConfigState.set((prev) => ({ ...prev, microphone: true })))
+      return
+    }
     setAppState(newAppState)
-  }, [setAppState])
+  }, [appState.microphone, setAppState, withVoiceConsent])
 
   const hasWebGPU = useHasWebGPU()
   const webGPUEnabled = appState.webGPUEnabled && hasWebGPU
@@ -196,14 +225,21 @@ export const App = () => {
   }, [])
 
   const handleEnableMic = useCallback(() => {
-    // Ask from this tap, so the permission prompt answers the button. A declined prompt still opens
-    // the app, on text chat with the microphone off.
-    void requestMicrophone().then((granted) => {
-      AppConfigState.set((prev) => ({ ...prev, microphone: granted }))
+    const open = (microphone: boolean) => {
+      AppConfigState.set((prev) => ({ ...prev, microphone }))
       setShowOnboarding(false)
       rememberOnboarded()
-    })
-  }, [])
+    }
+    // Ask from this tap, so the permission prompt answers the button. A declined prompt still opens
+    // the app, on text chat with the microphone off.
+    if (!consentApplies()) {
+      void requestMicrophone().then(open)
+      return
+    }
+    void askConsent(voiceDestination(sttSettings.remote), 'audio')
+      .then((allowed) => (allowed ? requestMicrophone() : false))
+      .then(open)
+  }, [sttSettings.remote])
 
   const handleSkipOnboarding = useCallback(() => {
     setShowOnboarding(false)
@@ -236,11 +272,13 @@ export const App = () => {
           style={controlsOpen ? { display: 'none' } : { left: 'calc(10rem + env(safe-area-inset-left))', bottom: 'calc(1.25rem + env(safe-area-inset-bottom))', maxWidth: 'calc(100% - 10rem - 1.25rem)' }}
           // The pill and its Stop turn the same setting as the Mic button, so the button never reads
           // off while the microphone is open, or on after Stop.
-          onPillClick={() => {
-            AppConfigState.set((prev) => ({ ...prev, microphone: true }))
-            agent.actions.toggleMicrophone(true)
-            agent.actions.startVADListening()
-          }}
+          onPillClick={() =>
+            withVoiceConsent(() => {
+              AppConfigState.set((prev) => ({ ...prev, microphone: true }))
+              agent.actions.toggleMicrophone(true)
+              agent.actions.startVADListening()
+            })
+          }
           onStopClick={() => {
             AppConfigState.set((prev) => ({ ...prev, microphone: false }))
             agent.actions.stopSpeaking()
@@ -281,6 +319,7 @@ export const App = () => {
           llmTarget={connectionTargetFor(llmSettings)}
           onActivationStateChange={setActivationState}
         />
+        <ConsentSheet />
       </div>
     </div>
   )

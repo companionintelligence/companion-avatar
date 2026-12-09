@@ -5,6 +5,7 @@
  * Supports both standard chat completions and Flowise integration.
  */
 
+import { askToSend, ConsentDeclinedError, consentApplies, serverDestination } from '../../consent/remoteConsent'
 import { linkSignals, readLatestInterrupt } from '../llmInterrupt'
 import type { LLMParams, LLMResult } from '../llmTypes'
 
@@ -43,6 +44,12 @@ export async function llmCloud(params: LLMParams): Promise<LLMResult> {
     return { success: false, error: new Error('LLM URL is required') }
   }
 
+  // In the apps nothing is sent to this server until the person has allowed it (remoteConsent.ts).
+  if (consentApplies() && !(await askToSend(llmUrl, 'chat', signal))) {
+    if (signal?.aborted) return { success: false, error: new Error('interrupted') }
+    return { success: false, error: new ConsentDeclinedError(serverDestination(llmUrl)?.name ?? llmUrl) }
+  }
+
   const allMessages = [...messages, { role: 'user' as const, content: userMessage }]
 
   const body = JSON.stringify({
@@ -71,7 +78,8 @@ export async function llmCloud(params: LLMParams): Promise<LLMResult> {
       ...(llmAuth && { Authorization: `Bearer ${llmAuth}` })
     },
     body,
-    signal: linkSignals(controller.signal, signal)
+    signal: linkSignals(controller.signal, signal),
+    ...(consentApplies() && { redirect: 'error' as const })
   }
 
   try {

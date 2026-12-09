@@ -10,6 +10,7 @@
  * A cancelled turn aborts the request, which cancels the upstream generation.
  */
 
+import { askToSend, ConsentDeclinedError, consentApplies, serverDestination } from '../../consent/remoteConsent'
 import { linkSignals, readLatestInterrupt } from '../llmInterrupt'
 import type { LLMParams, LLMResult } from '../llmTypes'
 import { createBreathSplitter } from './breathSplit'
@@ -31,6 +32,15 @@ export async function llmProxy(params: LLMParams): Promise<LLMResult> {
 
   // Re-read on every guard so a newer user turn cancels this stream mid-flight.
   const latest = () => readLatestInterrupt(latestInterrupt)
+
+  const controller = new AbortController()
+  const requestSignal = linkSignals(controller.signal, signal)
+
+  // In the apps nothing is sent to this server until the person has allowed it (remoteConsent.ts).
+  if (consentApplies() && !(await askToSend(llmUrl, 'chat', requestSignal))) {
+    if (requestSignal.aborted) return { success: false, error: new Error('interrupted') }
+    return { success: false, error: new ConsentDeclinedError(serverDestination(llmUrl)?.name ?? llmUrl) }
+  }
 
   setThinking?.(true)
 
@@ -79,9 +89,6 @@ export async function llmProxy(params: LLMParams): Promise<LLMResult> {
     }
   }
 
-  const controller = new AbortController()
-  const requestSignal = linkSignals(controller.signal, signal)
-
   try {
     const allMessages = [...messages, { role: 'user' as const, content: userMessage }]
 
@@ -93,7 +100,9 @@ export async function llmProxy(params: LLMParams): Promise<LLMResult> {
         model: llmModel || undefined,
         sessionId
       }),
-      signal: requestSignal
+      signal: requestSignal,
+      // A redirect would pass the conversation on to a host the person was not asked about.
+      ...(consentApplies() && { redirect: 'error' as const })
     })
 
     if (!response.ok || !response.body) {

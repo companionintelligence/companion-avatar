@@ -1,5 +1,5 @@
 type ShellGlobals = {
-  Capacitor?: { isNativePlatform?: () => boolean }
+  Capacitor?: { isNativePlatform?: () => boolean; getPlatform?: () => string }
   __TAURI_INTERNALS__?: unknown
 }
 
@@ -11,6 +11,12 @@ export function isNativeShell(): boolean {
   if (typeof window === 'undefined') return false
   const shell = window as Window & ShellGlobals
   return Boolean(shell.Capacitor?.isNativePlatform?.() || shell.__TAURI_INTERNALS__)
+}
+
+/** True inside the iPhone and iPad app. */
+export function isIOSShell(): boolean {
+  if (typeof window === 'undefined') return false
+  return (window as Window & ShellGlobals).Capacitor?.getPlatform?.() === 'ios'
 }
 
 /** True inside the Tauri desktop app only. Its content security policy differs from the web's. */

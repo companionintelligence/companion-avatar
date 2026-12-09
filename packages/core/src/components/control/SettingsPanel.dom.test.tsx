@@ -1,10 +1,10 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { SettingsPanel } from './SettingsPanel'
 import { AvatarState, AVATAR_SELECTION_STORAGE_KEY } from '../scene/avatar/avatarState'
-import { TTSSettingsState } from '../../config/settingsStore'
+import { LLMSettingsState, TTSSettingsState } from '../../config/settingsStore'
 import { TTS_OVERRIDES_KEY } from '../../config/appConfigService'
 import { PersonalitySettingsState } from '../../services/animation/personalityState'
 import { PERSONALITY_STORAGE_KEY } from '../../services/animation/personalityState'
@@ -310,5 +310,57 @@ describe('SettingsPanel and a visual viewport shorter than the layout', () => {
 
     render(<SettingsPanel isOpen onClose={vi.fn()} />)
     expect(screen.getByRole('dialog').style.paddingBottom).toBe('0px')
+  })
+})
+
+/** In the apps, Settings offers only what works there, and no address that reaches nothing. */
+describe('SettingsPanel in the apps', () => {
+  const inApp = () => vi.stubGlobal('Capacitor', { isNativePlatform: () => true, getPlatform: () => 'ios' })
+  const providers = () =>
+    [...(screen.getByLabelText('LLM provider') as HTMLSelectElement).options].map((option) => option.value)
+  let saved: ReturnType<typeof LLMSettingsState.get>
+
+  beforeEach(() => {
+    saved = LLMSettingsState.get()
+  })
+  afterEach(() => {
+    LLMSettingsState.set(saved)
+  })
+
+  it('leaves out the providers an app cannot use', () => {
+    inApp()
+    LLMSettingsState.set({ ...saved, llm_provider: 'proxy', proxy_url: '/api/chat' })
+    render(<SettingsPanel isOpen onClose={vi.fn()} />)
+
+    expect(providers()).not.toContain('openai')
+    expect(providers()).not.toContain('mlc')
+    expect(providers()).toContain('script')
+  })
+
+  it('still shows a saved choice it no longer offers', () => {
+    inApp()
+    LLMSettingsState.set({ ...saved, llm_provider: 'openai' })
+    render(<SettingsPanel isOpen onClose={vi.fn()} />)
+
+    expect(screen.getByLabelText('LLM provider')).toHaveValue('openai')
+    expect(providers()).not.toContain('mlc')
+  })
+
+  it('starts the proxy address empty, not on a path inside the app', () => {
+    inApp()
+    LLMSettingsState.set({ ...saved, llm_provider: 'proxy', proxy_url: '/api/chat' })
+    render(<SettingsPanel isOpen onClose={vi.fn()} />)
+
+    const address = screen.getByLabelText('Proxy URL')
+    expect(address).toHaveValue('')
+    expect(address).toHaveAttribute('placeholder', 'https://example.com/api/chat')
+  })
+
+  it('keeps the web build as it was', () => {
+    LLMSettingsState.set({ ...saved, llm_provider: 'proxy', proxy_url: '/api/chat' })
+    render(<SettingsPanel isOpen onClose={vi.fn()} />)
+
+    expect(providers()).toContain('openai')
+    expect(screen.getByLabelText('Proxy URL')).toHaveValue('/api/chat')
   })
 })

@@ -7,6 +7,7 @@
 
 import { Ollama } from 'ollama/browser'
 
+import { askToSend, ConsentDeclinedError, consentApplies, serverDestination } from '../../consent/remoteConsent'
 import { linkSignals, readLatestInterrupt } from '../llmInterrupt'
 import type { LLMParams, LLMResult } from '../llmTypes'
 import { createBreathSplitter } from './breathSplit'
@@ -85,7 +86,21 @@ export async function llmOllama(params: LLMParams): Promise<LLMResult> {
       host: llmUrl,
       // The client's own abort() reaches only a request whose headers have arrived, and a model that is still
       // loading sends none. The turn's signal goes on the request itself.
-      fetch: (input, init) => fetch(input, { ...init, signal: linkSignals(init?.signal, signal) })
+      fetch: async (input, init) => {
+        const requestSignal = linkSignals(init?.signal, signal)
+        // In the apps nothing is sent until the person has allowed it. `input` is the address the client
+        // really uses: it adds the scheme a bare `host:port` lacks.
+        const url = input instanceof Request ? input.url : String(input)
+        if (consentApplies() && !(await askToSend(url, 'chat', requestSignal))) {
+          if (requestSignal.aborted) throw new DOMException('aborted', 'AbortError')
+          throw new ConsentDeclinedError(serverDestination(url)?.name ?? url)
+        }
+        return fetch(input, {
+          ...init,
+          signal: requestSignal,
+          ...(consentApplies() && { redirect: 'error' as const })
+        })
+      }
     })
 
     const allMessages = [...messages, { role: 'user' as const, content: userMessage }]

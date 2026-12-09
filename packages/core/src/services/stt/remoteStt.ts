@@ -8,6 +8,7 @@
  */
 
 import { voiceRouteUrl } from '../../config/proxyRoute'
+import { askToSend, consentApplies } from '../consent/remoteConsent'
 
 export interface RemoteSttResult {
   text: string
@@ -29,11 +30,17 @@ export async function transcribeRemote(
   if (options.language) params.set('language', options.language)
 
   try {
-    const response = await fetch(`${options.url ?? voiceRouteUrl('/api/stt')}?${params.toString()}`, {
+    const url = options.url ?? voiceRouteUrl('/api/stt')
+    // In the apps no audio is sent until the person has allowed it (remoteConsent.ts).
+    if (consentApplies() && !(await askToSend(url, 'audio', options.signal))) {
+      return { ok: false, text: '', error: 'Sharing your voice with this server is not allowed' }
+    }
+    const response = await fetch(`${url}?${params.toString()}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/octet-stream' },
       body: audio,
-      signal: options.signal
+      signal: options.signal,
+      ...(consentApplies() && { redirect: 'error' as const })
     })
     if (!response.ok) {
       return { ok: false, text: '', error: `STT responded ${response.status}` }
