@@ -28,7 +28,7 @@ For the App Privacy answers. Read from the code on 2026-12-08. Rows marked "obse
 | A spoken reply with a server voice (Settings, Voice), after **Allow** | the proxy the app chats with, or the Pocket TTS server | the reply's text | code |
 | Server transcription (`VITE_STT_REMOTE=true`) or live talk (`VITE_TALK_ENABLED=true`), after **Allow** | the proxy the app chats with | audio while they speak | code |
 | **Report** | the proxy the app chats with | `POST /api/report`: the reply, the reason, the note | observed |
-| Companion account sign-in | `hub.ci.computer`, Companion Intelligence's Portal | a device-code request with the app's client ID, the scope `openid profile email`, the device name "Avatar Companion" and the platform, then token polls. The account's name, email and picture come back and are held in memory only | code |
+| Companion account sign-in | `hub.ci.computer`, Companion Intelligence's Portal | a device-code request with the app's client ID, the scope `openid profile email`, the device name "Companion Avatar" and the platform, then token polls. The account's name, email and picture come back and are held in memory only | code |
 | Local neural voice (Settings, Voice) | `huggingface.co`, `cdnjs.cloudflare.com`, `cdn.jsdelivr.net` | downloads of the voice, onnxruntime's WebAssembly and the phonemizer (`services/tts/vits.worker.ts`); the reply text stays on the device | code |
 | A custom avatar address, or a CC0 avatar | that host; `arweave.net` for CC0 | a download request for the model file and any file it links to | observed (`arweave.net`) |
 | **Privacy Policy** or **Support** | `ci.computer`, in the system browser | the browser's own page requests | observed |
