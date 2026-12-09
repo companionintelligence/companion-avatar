@@ -36,7 +36,9 @@ For the App Privacy answers. Read from the code on 2026-12-08. Rows marked "obse
 
 Every request reveals the device's IP address to the host it goes to. Kept on the device only: the settings (server address and model, voice, avatar, personality), which servers were checked, the sharing answers, the onboarding flag and the theme. The conversation is held in memory and goes when the app closes.
 
-**App Privacy answer: open, for the owner.** On 2026-11-29 the owner confirmed Data Not Collected for a build in which nothing reached the developer: no server of its own, no analytics, no crash reporting and no account. Companion account sign-in has been added since. Signing in links this device's session to the person's Companion Intelligence account on the developer's Portal, so a store build that offers it has the developer receiving data linked to the person (at least an identifier). The answer also depends on whether the store build has a server of the developer's built in (`VITE_API_BASE`, [docs/PUBLISHING.md](../../docs/PUBLISHING.md#ios)) and whether reports go to an address of the developer's (item 14). Until the owner decides, `PrivacyInfo.xcprivacy` stays as below.
+**App Privacy answer.** On 2026-11-29 the owner confirmed Data Not Collected for a build in which nothing reached the developer: no server of its own, no analytics, no crash reporting and no account. Companion account sign-in has been added since, and on 2026-12-08 the owner chose to keep it in the store builds. Signing in links this device's session to the person's Companion Intelligence account on the developer's Portal, and the Portal sends the app the person's name and email. So the answer declares, under Contact Info, **Name** and **Email Address**, and under Identifiers, **User ID**: each linked to the person, used for App Functionality, not for tracking. `PrivacyInfo.xcprivacy` declares the same. Memory history goes from the person's own Memory server to their device and is not collected by the developer. The answer still depends on whether the store build has a server of the developer's built in (`VITE_API_BASE`, [docs/PUBLISHING.md](../../docs/PUBLISHING.md#ios)) and whether reports go to an address of the developer's (item 14).
+
+**Account deletion (guideline 5.1.1(v)).** People create Companion Intelligence accounts on the Portal, and the sign-in page the app opens offers that. Settings, Companion account, **Delete account** opens the Portal's account settings (`https://hub.ci.computer/user-settings`), whose General tab deletes the account and its data. App Review needs a demo account that can sign in: give its email and password in App Review Information.
 
 ## Ready
 
@@ -106,7 +108,7 @@ Not declared, on purpose:
 
 Not confirmed: Apple revises the required-reason list, so recheck it before each submission. The manifest covers native code only. WebKit's own storage APIs, which the web code uses, are not declared by the app.
 
-A 2026-11-29 draft emptied `NSPrivacyCollectedDataTypes` to match the owner's Data Not Collected answer for a build with no server and no sign-in. It was not carried over: see the open answer under [What leaves the device](#what-leaves-the-device).
+A 2026-11-29 draft emptied `NSPrivacyCollectedDataTypes` to match the owner's Data Not Collected answer for a build with no server and no sign-in. It was not carried over: the store builds keep sign-in, so the manifest declares name, email address and user ID (see [What leaves the device](#what-leaves-the-device)).
 
 ## Signing and archive commands
 

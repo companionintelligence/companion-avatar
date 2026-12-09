@@ -77,3 +77,18 @@ test('Android release signing comes from the environment and applies only when c
   assert.match(gradle, /if \(releaseSigning\) \{\s*signingConfig signingConfigs\.release/);
   assert.doesNotMatch(gradle, /debuggable\s+true/);
 });
+
+test('the iOS privacy manifest declares what the Companion account sign-in collects', async () => {
+  // The CI Portal keeps the device's sign-in on the person's account and sends the app their name
+  // and email, so the store's App Privacy answers and this manifest list all three, linked.
+  const privacy = await readFile(path.join(here, '../ios/App/App/PrivacyInfo.xcprivacy'), 'utf8');
+  assert.match(privacy, /<key>NSPrivacyTracking<\/key>\s*<false\/>/);
+  for (const type of ['Name', 'EmailAddress', 'UserID']) {
+    const entry = new RegExp(
+      `<string>NSPrivacyCollectedDataType${type}</string>\\s*` +
+        '<key>NSPrivacyCollectedDataTypeLinked</key>\\s*<true/>\\s*' +
+        '<key>NSPrivacyCollectedDataTypeTracking</key>\\s*<false/>'
+    );
+    assert.match(privacy, entry, `PrivacyInfo.xcprivacy does not declare ${type} as linked and not tracking`);
+  }
+});
