@@ -10,7 +10,7 @@ import type { CapacitorConfig } from '@capacitor/cli'
 // permanent once an app is uploaded to Google Play.
 const config: CapacitorConfig = {
   appId: 'com.companionintelligence.avatar',
-  appName: 'Avatar',
+  appName: 'Companion Avatar',
   webDir: '../web/dist',
   android: {
     allowMixedContent: false

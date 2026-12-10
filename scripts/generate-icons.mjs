@@ -7,9 +7,9 @@
  *   pnpm gen-icons --unity <file.png>    # also the Unity builds' icon, for companion-unity's Assets/Build/Icons/avatar.png
  *
  * The sources are apps/mobile/icon/background.svg (the teal gradient) and mark.svg (the head and shoulders with two
- * orbit rings). The phone, Vision Pro and desktop apps are plain "Avatar" and wear the mark alone. Each other build
- * adds a badge (scripts/icon-source/badges.mjs), so builds on one device can be told apart: the installed web app is
- * "Avatar Web" and the Unity builds are "Avatar Unity". README.md, "Builds", names each of them.
+ * orbit rings). The phone and desktop apps ("Companion Avatar") and Vision Pro ("Avatar") wear the mark alone. Each
+ * other build adds a badge (scripts/icon-source/badges.mjs), so builds on one device can be told apart: the installed
+ * web app is "Avatar Web" and the Unity builds are "Avatar Unity". README.md, "Builds", names each of them.
  *
  * Needs librsvg (rsvg-convert) and ImageMagick (magick), which the icons always needed, and the desktop app's Tauri
  * CLI for the .icns and .ico. Store icons carry no alpha channel, and every PNG is written without metadata, so the

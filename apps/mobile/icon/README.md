@@ -14,13 +14,14 @@ files.
 
 ## One name and icon per build
 
-The name under the icon is **Avatar**, plus what sets the build apart from the other Avatar apps on that device. A
-badge under the mark says the same (`scripts/icon-source/badges.mjs`, which uses Companion Scan's pills):
+The name under the icon is **Companion Avatar** for the store apps (iPhone, iPad, Android) and the desktop app. Each
+other build is **Avatar**, plus what sets it apart from the other Avatar apps on that device. A badge under the mark
+says the same (`scripts/icon-source/badges.mjs`, which uses Companion Scan's pills):
 
 | Icon | Name | Builds |
 | --- | --- | --- |
-| <img src="../../../docs/images/builds/avatar.png" width="44" alt=""> | **Avatar** | iPhone and iPad, Android, Vision Pro |
-| <img src="../../../docs/images/builds/avatar.png" width="44" alt=""> | **Companion Avatar** | macOS, Windows and Linux: on a desktop the name is also the package and the menu entry, so it is the full one |
+| <img src="../../../docs/images/builds/avatar.png" width="44" alt=""> | **Companion Avatar** | iPhone and iPad, Android, and macOS, Windows and Linux (on a desktop the name is also the package and the menu entry) |
+| <img src="../../../docs/images/builds/avatar.png" width="44" alt=""> | **Avatar** | Vision Pro |
 | <img src="../../../docs/images/builds/avatar-web.png" width="44" alt=""> | **Avatar Web** | The web app installed from a browser |
 | <img src="../../../docs/images/builds/avatar-unity.png" width="44" alt=""> | **Avatar Unity** | The Unity builds (companion-unity): iPhone, iPad, Android, Quest 3, PICO 4 Pro, XREAL Aura, macOS |
 
