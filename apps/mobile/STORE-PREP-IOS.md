@@ -115,11 +115,13 @@ A 2026-11-29 draft emptied `NSPrivacyCollectedDataTypes` to match the owner's Da
 ## Signing and archive commands
 
 ```
-pnpm --filter @ci-avatar/web build
+pnpm --filter @ci-avatar/mobile build:web:store
 pnpm --filter @ci-avatar/mobile sync:ios
 APPLE_TEAM_ID=ABCDE12345 APPLE_APP_STORE_PROFILE="Avatar Companion App Store" \
   apps/mobile/scripts/ios-archive.sh
 ```
+
+`build:web:store` is the web build with `VITE_MOBILE_STORE_BUILD=true` (item 13); a plain web build puts Local neural voice and its CDN-loading worker into the app. Neither `ios-archive.sh` nor `ios-store-build.sh` builds the web app, so run the first two commands before every archive, or it carries whatever was synced last.
 
 `sync:ios` (`pnpm sync:ios` in `apps/mobile`) copies the web build into the project and writes `THIRD-PARTY-NOTICES.txt` and `LICENSE.txt` into `ios/App/App/public/licenses`. `cap sync ios` alone empties `ios/App/App/public` and writes no notices, and the script refuses to archive without them.
 
