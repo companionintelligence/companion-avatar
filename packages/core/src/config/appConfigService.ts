@@ -1,6 +1,6 @@
 import { defaultLLMConfig, type LLMConfig } from '../services/llm/config/llmConfig'
 import type { RuntimeAppConfig } from './runtimeConfig'
-import { defaultTTSConfig, type TTSConfig, type TTSConfigOverrides } from '../services/tts/ttsConfig'
+import { defaultTTSConfig, MOBILE_STORE_BUILD, type TTSConfig, type TTSConfigOverrides } from '../services/tts/ttsConfig'
 import { defaultSTTConfig, type STTConfig } from '../services/stt/sttConfig'
 
 /**
@@ -110,7 +110,7 @@ export function resolveTTSConfig(
   const runtimePocket: Partial<NonNullable<TTSConfig['pocketTts']>> = stripEmpty(
     runtime.tts?.pocketTts ?? {}
   )
-  return {
+  const resolved: TTSConfig = {
     ...defaultTTSConfig,
     ...runtimeTts,
     ...overrides,
@@ -127,6 +127,10 @@ export function resolveTTSConfig(
         'marius'
     }
   }
+  // A saved or server-provided mode must not re-enable code the mobile store build omits.
+  return MOBILE_STORE_BUILD && resolved.mode === 'local'
+    ? { ...resolved, mode: 'browser', voice: '' }
+    : resolved
 }
 
 /** Speech-input config, resolved like the others. */

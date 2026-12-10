@@ -2,8 +2,9 @@
 
 Where each build goes, what is ready, and what only the owner can supply. Nothing in this repository
 signs with a release key, notarizes, uploads or submits anything on its own: every step below that
-does is a person running a command or a workflow with their own credentials. Checked on 2026-11-24
-against `main` at `308b94d`; [DEVICE-QA.md](DEVICE-QA.md) says what was run on devices.
+does is a person running a command or a workflow with their own credentials. Checked on 2026-12-09
+against `main` at `9877d8a`; the iOS store build was prepared in the 2026-12-09 release worktree.
+[DEVICE-QA.md](DEVICE-QA.md) says what was run on devices.
 
 Store-by-store detail that predates this page stays where it is:
 [apps/desktop/STORE-PREP.md](../apps/desktop/STORE-PREP.md),
@@ -21,7 +22,7 @@ The manual release workflows, their dry-run defaults and the secrets they read a
 | GitHub pre-release | Windows NSIS and MSI, macOS dmg, Linux deb and rpm, Android APK, notices, `SHA256SUMS.txt` | `native-release.yml` | v0.2.0 is published (2026-11-15) | Nothing is signed for distribution: Windows unsigned, macOS ad-hoc, APK on a throwaway key unless the keystore secrets are set |
 | macOS, direct | dmg, Developer ID signed, notarized, stapled | `apps/desktop/scripts/desktop-notarize.sh`, or `native-release.yml` with `macos_signing=developer-id` | Script written, and its environment check runs (it reports what is missing and signs nothing). The build Mac's keychain holds the Developer ID Application identity | `APPLE_SIGNING_IDENTITY` set, and notary credentials: an App Store Connect API key, or an Apple ID with an app-specific password. Notarizing sends the app to Apple, so it waits for the owner |
 | Mac App Store | Sandboxed `.pkg` | Not scripted | Entitlements file exists. The build Mac's keychain holds Apple Distribution and "3rd Party Mac Developer Installer" identities | A scripted `productbuild` and upload, a sandbox review, an App Store Connect record for the Mac app, and an answer to guideline 4.2 |
-| iOS | App Store or TestFlight build | `apps/mobile/scripts/ios-archive.sh` | Debug build runs on the simulator and on an iPhone; the unsigned release archive builds (checked 2026-11-24) | Team ID, App Store profile, listing, privacy answers, and a version above the live 1.0 (see below) |
+| iOS | App Store or TestFlight build | `apps/mobile/scripts/ios-store-build.sh` | Signed build 494202 uploaded and attached to iOS 1.0 in App Store Connect | App Privacy, app-specific privacy policy, iPhone and iPad validation, screenshots, and review submission |
 | Google Play | `.aab` | `apps/mobile/scripts/android-release.sh` | Release AAB and APK build, sign, pass the 16 KB check ([DEVICE-QA.md](DEVICE-QA.md)) | Upload keystore, Play App Signing, listing, data safety form, privacy policy |
 | Windows, direct | NSIS `.exe` and `.msi`, Authenticode signed | `native-release.yml` with `windows_signing=azure`, or `apps/desktop/scripts/desktop-build-windows.mjs` on Windows | CI builds both unsigned | Azure Artifact Signing or a code-signing certificate (`WINDOWS_CERTIFICATE_THUMBPRINT`); without either SmartScreen warns |
 | Microsoft Store | A signed `.exe` or `.msi`, submitted as a Win32 app. No MSIX is produced | Not scripted | Not ready: the app executable inside the installers is unsigned, and they download WebView2 ([RELEASE-PIPELINES.md](RELEASE-PIPELINES.md#windows)) | A build with every executable signed and the offline WebView2 installer, then a Partner Center account |
@@ -41,10 +42,11 @@ Not prepared: Chocolatey, Flatpak and the AUR.
    `versionCode`, which must go up for every build installed over an earlier one), then
    `apps/desktop/src-tauri/Cargo.toml`, `apps/desktop/package.json`, `apps/mobile/package.json` and
    `snap/snapcraft.yaml` (a test fails if the snap differs from the desktop version).
-   The iOS version is separate: `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in
-   `apps/mobile/ios/App/App.xcodeproj/project.pbxproj` are 1.0 and 1 today, which is the live App Store
-   version, so the next upload needs a higher number whatever the other apps say (`ios_version` in
-   `mobile-release.yml`, which a TestFlight upload requires).
+   The iOS version is separate. App Store Connect's iOS 1.0 is still **Prepare for Submission**; the
+   released 1.0 record is visionOS. iOS build 494202 (`1.0`) has been uploaded and attached to the
+   iOS 1.0 draft, but has not been submitted to App Review. Keep `MARKETING_VERSION=1.0` for this
+   submission and use a new `CURRENT_PROJECT_VERSION` for every later upload. Raise the marketing version after 1.0 is
+   released (`ios_version` in `mobile-release.yml` is required for TestFlight uploads).
 2. Run `pnpm test`, `pnpm lint` and the shells' tests: `pnpm --filter @ci-avatar/desktop test:native`
    and `pnpm --filter @ci-avatar/mobile test:native`.
 3. Dispatch the release with `publish=true`; without it the run is a dry run. It refuses a tag that
@@ -94,16 +96,19 @@ only native behaviour is opening links in the system browser.
 ### iOS
 
 ```bash
-pnpm --filter @ci-avatar/web build
+pnpm --filter @ci-avatar/mobile build:web:store
 pnpm --filter @ci-avatar/mobile sync:ios
-APPLE_TEAM_ID=<10 characters> APPLE_APP_STORE_PROFILE="<profile name>" apps/mobile/scripts/ios-archive.sh
+IOS_BUILD_NUMBER=<new integer> IOS_VERSION=1.0 APPLE_TEAM_ID=<10 characters> \
+  IOS_PROFILE_NAME="<installed App Store profile>" apps/mobile/scripts/ios-store-build.sh signed
 ```
 
 `sync:ios` copies the web build into the project and writes the third-party notices the app carries.
-The script writes an `.xcarchive` and an exported `.ipa` under `apps/mobile/ios/DerivedData/`, and never
-uploads. Upload with Xcode's Organizer or Transporter. Run `apps/mobile/scripts/ios-archive.sh --unsigned`
-for a compile-only check that needs no team. The bundle ID `com.companionintelligence.avatar` is the
-live app's and cannot change.
+The store script writes a signed `.xcarchive` and an exported `.ipa` under
+`apps/mobile/ios/DerivedData/store/`. `signed` never uploads; `upload` additionally needs an App Store
+Connect API key. For an already signed build, Xcode Organizer can upload it after the archive is
+opened in Xcode and the Apple Account is signed in. Run `apps/mobile/scripts/ios-archive.sh --unsigned`
+for a separate compile-only check that needs no team. The bundle ID
+`com.companionintelligence.avatar` is the live app's and cannot change.
 
 A store build needs `VITE_API_BASE` set to the production proxy, and that proxy must list
 `capacitor://localhost` in `APP_ALLOWED_ORIGINS`, or the app cannot reach it (finding 2 in
@@ -117,7 +122,7 @@ the app chats with.
 ### Android
 
 ```bash
-pnpm --filter @ci-avatar/web build
+pnpm --filter @ci-avatar/mobile build:web:store
 pnpm --filter @ci-avatar/mobile exec cap sync android
 pnpm --filter @ci-avatar/mobile run notices
 KEYSTORE_PATH=... KEYSTORE_PASSWORD=... KEY_ALIAS=... KEY_PASSWORD=... apps/mobile/scripts/android-release.sh

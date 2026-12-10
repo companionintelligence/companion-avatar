@@ -56,7 +56,7 @@ import { AccountSettings } from './AccountSettings'
 import { MemoryHistorySection } from './MemoryHistorySection'
 import { PERSONALITY_OPTIONS } from '../../services/animation/config/personalityConfig'
 import { PersonalitySettingsState, setPersonalityPreference } from '../../services/animation/personalityState'
-import { defaultTTSConfig, type TTSConfigOverrides, type TTSMode } from '../../services/tts/ttsConfig'
+import { defaultTTSConfig, MOBILE_STORE_BUILD, type TTSConfigOverrides, type TTSMode } from '../../services/tts/ttsConfig'
 
 /**
  * Server addresses and model names are identifiers, not prose. Without these, a phone keyboard
@@ -113,13 +113,16 @@ const PICKER_AVATARS: Readonly<Record<string, string>> = {
 const AVATAR_KEYS = Object.keys(PICKER_AVATARS)
 /** What the avatar box accepts by name: the Character list, and CC0 avatars that are fetched when they are chosen. */
 const AVATAR_SOURCES = { ...PICKER_AVATARS, ...CC0_AVATAR_SOURCES }
-const TTS_MODES: { value: TTSMode; label: string; hint: string }[] = [
+const ALL_TTS_MODES: { value: TTSMode; label: string; hint: string }[] = [
   { value: 'browser', label: 'Device voice', hint: 'Uses voices installed on this device.' },
   { value: 'local', label: 'Local neural voice', hint: 'Downloads the selected Piper voice on first use.' },
   { value: 'remote', label: 'Remote voice service', hint: 'Uses the configured speech backend.' },
   { value: 'headtts', label: 'HeadTTS', hint: 'Uses a configured HeadTTS backend and its optional voice ID.' },
   { value: 'pocket', label: 'Pocket TTS', hint: 'Uses the configured Pocket TTS server.' }
 ]
+const TTS_MODES = MOBILE_STORE_BUILD
+  ? ALL_TTS_MODES.filter((mode) => mode.value !== 'local')
+  : ALL_TTS_MODES
 const OPENAI_TTS_VOICE_SUGGESTIONS = ['alloy', 'ash', 'coral', 'echo', 'fable', 'nova', 'onyx', 'sage', 'shimmer']
 const POCKET_VOICES = ['marius', 'javert', 'jean', 'alba', 'fantine', 'cosette', 'eponine', 'azelma']
 
@@ -268,6 +271,7 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
   }, [])
 
   const updateTTSSettings = useCallback((patch: TTSConfigOverrides) => {
+    if (MOBILE_STORE_BUILD && patch.mode === 'local') return
     const previous = TTSSettingsState.get()
     TTSSettingsState.set({
       ...previous,
@@ -292,7 +296,7 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
   }, [isOpen, ttsSettings.mode])
 
   useEffect(() => {
-    if (!isOpen || ttsSettings.mode !== 'local') return
+    if (!isOpen || ttsSettings.mode !== 'local' || MOBILE_STORE_BUILD) return
     let active = true
     void import('@diffusionstudio/vits-web')
       .then(({ PATH_MAP }) => {

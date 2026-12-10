@@ -218,7 +218,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ -n "$API_BASE" ]; then export VITE_API_BASE="${API_BASE%/}"; fi
-          pnpm --filter @ci-avatar/web build
+          pnpm --filter @ci-avatar/mobile build:web:store
 
       - name: Check the web app
         env:
