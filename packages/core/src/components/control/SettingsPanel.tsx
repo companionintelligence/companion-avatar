@@ -75,7 +75,7 @@ const identifierInputProps = {
  * Pages the apps link to, which the shells open in the system browser. App Review wants the privacy
  * policy reachable inside the app (guideline 5.1.1(i)); the App Store listing names the same two.
  */
-const PRIVACY_POLICY_URL = 'https://ci.computer/privacy-policy'
+const PRIVACY_POLICY_URL = 'https://ci.computer/privacy/companion-avatar'
 const SUPPORT_URL = 'https://ci.computer/support'
 
 /** A row of the About section: a full-width, thumb-sized link or button. */

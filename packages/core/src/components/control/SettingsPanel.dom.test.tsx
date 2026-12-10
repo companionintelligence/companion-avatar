@@ -247,7 +247,7 @@ describe('SettingsPanel About section', () => {
 
     const privacy = screen.getByRole('link', { name: 'Privacy Policy' })
     const support = screen.getByRole('link', { name: 'Support' })
-    expect(privacy).toHaveAttribute('href', 'https://ci.computer/privacy-policy')
+    expect(privacy).toHaveAttribute('href', 'https://ci.computer/privacy/companion-avatar')
     expect(support).toHaveAttribute('href', 'https://ci.computer/support')
     // A new window is what makes the shells hand the page to the system browser.
     for (const link of [privacy, support]) expect(link).toHaveAttribute('target', '_blank')
