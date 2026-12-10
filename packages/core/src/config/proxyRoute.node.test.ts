@@ -15,6 +15,7 @@ describe('proxyRouteUrl', () => {
     ['  https://hub.example/api/chat/  ', 'https://hub.example/api/tts'],
     // A proxy mounted under a path keeps it.
     ['https://hub.example/avatar/api/chat', 'https://hub.example/avatar/api/tts'],
+    ['https://hub.example/a/long/path/prefix/for/one/server/api/chat/', 'https://hub.example/a/long/path/prefix/for/one/server/api/tts'],
     ['http://192.168.1.20:8787/api/chat', 'http://192.168.1.20:8787/api/tts'],
     // An absolute URL with another path: the route sits on its origin.
     ['https://hub.example', 'https://hub.example/api/tts'],

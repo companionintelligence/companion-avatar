@@ -20,6 +20,14 @@ describe('reportDestination', () => {
     expect(reportDestination({ llm_provider: 'proxy', proxy_url: 'https://box.example/api/chat' })).toEqual(destination)
   })
 
+  it('keeps a long path prefix before /api/chat', () => {
+    const proxy_url = 'https://box.example/a/long/path/prefix/for/one/server/api/chat'
+    expect(reportDestination({ llm_provider: 'proxy', proxy_url })).toEqual({
+      url: 'https://box.example/a/long/path/prefix/for/one/server/api/report',
+      host: 'box.example'
+    })
+  })
+
   it('is the web build’s own proxy when the chat path is bare', () => {
     expect(reportDestination({ llm_provider: 'proxy', proxy_url: '/api/chat' })).toEqual({
       url: '/api/report',
@@ -55,6 +63,7 @@ describe('sendReport', () => {
 
   it.each([
     ['an error status', () => new Response('no', { status: 502 })],
+    ['a server without the report route', () => new Response('404 Not Found', { status: 404 })],
     ['a static host’s page in place of an answer', () => new Response('<!doctype html>', { status: 200 })],
     ['an answer that does not say it was received', () => json({ ok: true })]
   ])('fails on %s', async (_name, response) => {

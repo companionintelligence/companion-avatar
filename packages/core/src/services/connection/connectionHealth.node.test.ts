@@ -51,6 +51,9 @@ describe('the server a check goes to', () => {
     expect(bffHealthUrl('https://hub.example/api/chat')).toBe('https://hub.example/api/health')
     expect(bffHealthUrl('https://hub.example:8787/api/chat/')).toBe('https://hub.example:8787/api/health')
     expect(bffHealthUrl('https://hub.example/avatar/api/chat')).toBe('https://hub.example/avatar/api/health')
+    expect(bffHealthUrl('https://hub.example/a/long/path/prefix/for/one/server/api/chat')).toBe(
+      'https://hub.example/a/long/path/prefix/for/one/server/api/health'
+    )
   })
 
   it('falls back to the origin for an absolute URL with another path', () => {

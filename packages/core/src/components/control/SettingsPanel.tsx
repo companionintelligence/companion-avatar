@@ -369,7 +369,9 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
 
   const handleSave = useCallback(() => {
     const patch: Partial<LLMConfig> = { llm_provider: provider }
-    if (fields.urlKey) patch[fields.urlKey] = url.trim() as never
+    // A pasted address keeps its path, minus a trailing slash: chat posts to it as saved, and the proxy
+    // answers /api/chat, not /api/chat/.
+    if (fields.urlKey) patch[fields.urlKey] = url.trim().replace(/\/+$/, '') as never
     if (fields.modelKey) patch[fields.modelKey] = model.trim() as never
     writeLocalOverrides(patch)
     LLMSettingsState.set((prev) => ({ ...prev, ...patch }))
