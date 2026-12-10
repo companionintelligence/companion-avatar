@@ -24,6 +24,7 @@ import { CC0_AVATAR_SOURCES } from '../scene/avatar/cc0Avatars'
 import { ORB_AVATAR_OPTIONS } from '../scene/avatar/orb/orbCatalog'
 import { AvatarState } from '../scene/avatar/avatarState'
 import { getActiveFacialRig } from '../../services/face/faceCompositorRegistry'
+import { AccountSettings } from './AccountSettings'
 
 /**
  * Server addresses and model names are identifiers, not prose. Without these, a phone keyboard
@@ -343,6 +344,7 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
             paddingRight: '0.15rem'
           }}
         >
+        <AccountSettings isXR={isXR} />
         <div style={{ ...sectionHeaderStyle, paddingTop: 0, borderTop: 'none', marginTop: 0 }}>
           <Server size={13} aria-hidden />
           <span>Connection</span>
