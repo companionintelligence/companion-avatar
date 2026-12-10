@@ -6,6 +6,7 @@
   "description": "Companion Avatar iOS and Android shells (Capacitor 8) around the web app",
   "scripts": {
     "build:web": "pnpm --filter @ci-avatar/web build",
+    "build:web:store": "node scripts/build-store-web.mjs",
     "sync": "cap sync",
     "sync:android": "cap sync android",
     "sync:ios": "cap sync ios && npm run notices:ios",

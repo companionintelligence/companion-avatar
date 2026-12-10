@@ -25,6 +25,9 @@ multilingual: false
 // synthetic = deterministic render-probe PCM through the real analyser path
 export type TTSMode = 'browser' | 'local' | 'remote' | 'pocket' | 'synthetic' | 'headtts'
 
+/** Mobile store builds omit local neural voice because its worker downloads executable WASM at run time. */
+export const MOBILE_STORE_BUILD = import.meta.env.VITE_MOBILE_STORE_BUILD === 'true'
+
 export interface TTSConfig {
     /**
      * The voice for the engine in `mode`. Empty means that engine's own default; see voiceFor().
@@ -91,7 +94,9 @@ export type TTSConfigOverrides = Omit<Partial<TTSConfig>, 'pocketTts'> & {
     // described itself as "an AI with a face, a voice and a body". Every richer
     // backend (pocket / local / remote) stays available as an opt-in upgrade via
     // VITE_TTS_MODE; only the fallback position changed.
-    mode: (import.meta.env.VITE_TTS_MODE || 'browser') as TTSMode,
+    mode: (MOBILE_STORE_BUILD && import.meta.env.VITE_TTS_MODE === 'local'
+      ? 'browser'
+      : import.meta.env.VITE_TTS_MODE || 'browser') as TTSMode,
     apiKey: import.meta.env.VITE_TTS_API_KEY,
     url: import.meta.env.VITE_TTS_URL || 'https://api.openai.com/v1/audio/speech',
     model: import.meta.env.VITE_TTS_MODEL || 'tts-1',

@@ -82,9 +82,33 @@ function checkDistSecrets(): Plugin {
   }
 }
 
+/** Replace the CDN-loaded neural TTS worker before Vite scans new URL() worker entries. */
+function mobileStoreVoiceWorker(): Plugin {
+  const original = "new Worker(new URL('./vits.worker.ts', import.meta.url), { type: 'module' })"
+  const replacement = "new Worker(new URL('./vits.worker.store.ts', import.meta.url), { type: 'module' })"
+  return {
+    name: 'ci-avatar-mobile-store-voice-worker',
+    enforce: 'pre',
+    transform(code, id) {
+      if (process.env.VITE_MOBILE_STORE_BUILD !== 'true') return null
+      if (id.endsWith('/packages/core/src/services/tts/ttsService.ts')) {
+        if (!code.includes(original)) throw new Error('The mobile store voice-worker source changed; update this replacement.')
+        return code.replace(original, replacement)
+      }
+      if (id.endsWith('/packages/core/src/components/control/SettingsPanel.tsx')) {
+        const catalogImport = "void import('@diffusionstudio/vits-web')"
+        if (!code.includes(catalogImport)) throw new Error('The mobile store voice catalog source changed; update this replacement.')
+        return code.replace(catalogImport, 'void Promise.resolve({ PATH_MAP: {} })')
+      }
+      return null
+    }
+  }
+}
+
 export default defineConfig({
   plugins: [
     ...(process.env.VITE_USE_SSL === 'true' ? [basicSsl()] : []),
+    mobileStoreVoiceWorker(),
     react(),
     // The voice-activity detector's worklet, model and onnxruntime files, from the app's own origin.
     vadAssets(),
