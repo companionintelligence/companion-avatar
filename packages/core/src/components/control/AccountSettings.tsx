@@ -6,11 +6,13 @@ import {
   openPortalApprovalPage,
   PORTAL_ORIGIN,
 } from "../../services/account/portalDeviceAuth";
+import { openInAppBrowser } from "../../utils/inAppBrowser";
 
 /**
  * The Portal's account settings, whose General tab deletes the account and its data. The apps let
  * people sign in to an account they can create on the Portal, so they link here (App Store
- * guideline 5.1.1(v), Google Play's account deletion rule).
+ * guideline 5.1.1(v), Google Play's account deletion rule). In the phone apps the page opens in
+ * the in-app browser.
  */
 export const ACCOUNT_DELETION_URL = `${PORTAL_ORIGIN}/user-settings`;
 
@@ -21,6 +23,7 @@ export function AccountSettings({ isXR }: { isXR: boolean }) {
     portalAccountSession.getSnapshot,
   );
   const [openError, setOpenError] = useState<string | null>(null);
+  const [deletionPageFailed, setDeletionPageFailed] = useState(false);
 
   const openApproval = useCallback(async () => {
     if (!account.devicePrompt) return;
@@ -146,6 +149,10 @@ export function AccountSettings({ isXR }: { isXR: boolean }) {
                 href={ACCOUNT_DELETION_URL}
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={(event) => {
+                  setDeletionPageFailed(false);
+                  openInAppBrowser(event, () => setDeletionPageFailed(true));
+                }}
                 style={{
                   ...quietButtonStyle,
                   display: "inline-block",
@@ -164,6 +171,14 @@ export function AccountSettings({ isXR }: { isXR: boolean }) {
                 Opens your account settings on the Portal, where you can delete the account and
                 its data.
               </div>
+              {deletionPageFailed && (
+                <div
+                  role="alert"
+                  style={{ fontSize: "0.75rem", color: "var(--destructive)" }}
+                >
+                  Could not open the page. Visit hub.ci.computer/user-settings in a browser.
+                </div>
+              )}
             </div>
           </>
         ) : account.status === "pending" && account.devicePrompt ? (
@@ -260,6 +275,15 @@ export function AccountSettings({ isXR }: { isXR: boolean }) {
               >
                 {account.message ||
                   "Sign in with your Companion Intelligence account."}
+              </div>
+              <div
+                style={{
+                  marginTop: "0.2rem",
+                  fontSize: "0.75rem",
+                  color: "var(--muted-foreground)",
+                }}
+              >
+                Optional: chat, reports and settings work without an account.
               </div>
               {account.status === "expired" && account.profile?.email && (
                 <div
