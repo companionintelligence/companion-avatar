@@ -26,12 +26,13 @@ export const ContinueCloses: Story = {
   }
 }
 
-/** In demo mode the card says what the demo is, and offers no check. */
-export const Demo: Story = {
+/** With scripted replies the card says what they are, and offers no check. */
+export const Scripted: Story = {
   args: { llmProvider: 'script' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await expect(canvas.getByText(/This is demo mode/)).toBeInTheDocument()
+    await expect(canvas.getByText(/answers with a few scripted lines/)).toBeInTheDocument()
+    await expect(canvasElement).not.toHaveTextContent(/demo/i)
     await expect(canvas.queryByRole('button', { name: 'Check connection' })).toBeNull()
   }
 }

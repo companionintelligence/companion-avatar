@@ -17,13 +17,13 @@ import { expect, type Page } from '@playwright/test'
  * Unverified the app answers every turn with one canned "I am not connected yet" reply
  * and never reaches the directed responses (processUserInput in llmService.ts). So
  * bootApp() leaves the onboarding overlay up and clicks its "Continue", which is how a
- * visitor enters the demo: in script mode it makes the session Demo-only
- * (handleContinue in apps/web/src/App.tsx). bootApp() then asserts Demo-only.
+ * visitor enters: in script mode it makes the session Scripted
+ * (handleContinue in apps/web/src/App.tsx). bootApp() then asserts Scripted.
  */
 
 export const DIRECTED_SCRIPT_INIT = `
   try { localStorage.removeItem('ci_avatar_llm_overrides') } catch {}
-  // Show the onboarding overlay: bootApp() clicks its "Continue" to make the session Demo-only.
+  // Show the onboarding overlay: bootApp() clicks its "Continue" to make the session Scripted.
   try { localStorage.removeItem('ci_avatar_onboarded') } catch {}
   window.__APP_CONFIG__ = { llm: { llm_provider: 'script' } };
 `
@@ -37,8 +37,8 @@ export interface BootedApp {
 
 /**
  * Boot the real app in script mode, wait for the avatar canvas to come up, and close
- * onboarding so the session is Demo-only (see the top of this file). Fails the test if
- * the session does not become Demo-only.
+ * onboarding so the session is Scripted (see the top of this file). Fails the test if
+ * the session does not become Scripted.
  */
 export async function bootApp(page: Page): Promise<BootedApp> {
   const errors: string[] = []
@@ -58,8 +58,8 @@ export async function bootApp(page: Page): Promise<BootedApp> {
 
   // The chat log's status names the session.
   await expect(
-    page.getByRole('status', { name: 'Session: Demo-only', exact: true }),
-    'the session is not Demo-only, so every turn would get the "not connected" reply'
+    page.getByRole('status', { name: 'Session: Scripted', exact: true }),
+    'the session is not Scripted, so every turn would get the "not connected" reply'
   ).toBeVisible()
 
   // Give the avatar its greet→idle startup a beat to begin animating.

@@ -205,7 +205,7 @@ const PROVIDERS: { value: LLMProvider; label: string }[] = [
   { value: 'ollama', label: 'Ollama (direct)' },
   { value: 'openai', label: 'OpenAI-compatible' },
   { value: 'mlc', label: 'On-device (WebLLM)' },
-  { value: 'script', label: 'Demo (scripted, no server)' }
+  { value: 'script', label: 'Scripted replies (no server)' }
 ]
 
 /**

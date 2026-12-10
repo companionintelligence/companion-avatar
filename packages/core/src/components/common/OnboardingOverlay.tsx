@@ -73,11 +73,11 @@ export const OnboardingOverlay = ({
           Start your companion
         </div>
         {llmProvider === 'script' ? (
-          // The demo needs no check, and saying what it is matters more: its replies are scripted.
+          // No server means nothing to check. Saying what the replies are matters more: they are scripted.
           <div style={{ fontSize: isXR ? '1.05rem' : '0.95rem', lineHeight: 1.5, opacity: 0.9, marginBottom: '1.25rem' }}>
             <p style={{ margin: '0 0 0.75rem' }}>
-              This is demo mode. The avatar answers with a few scripted lines on this device: there is no AI model
-              and no server behind it.
+              The avatar answers with a few scripted lines on this device: there is no AI model and no server
+              behind them.
             </p>
             <p style={{ margin: '0 0 0.75rem' }}>
               To talk with a real model, add your own server: open Controls, then Settings.

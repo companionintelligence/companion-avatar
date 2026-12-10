@@ -92,11 +92,13 @@ describe('ChatPanel', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Session: Chat-only')
   })
 
-  // Scripted replies must not pass for a model's: the empty demo says what it is.
-  it('says the demo is scripted before its first turn', () => {
+  // Scripted replies must not pass for a model's, and App Review reads "demo" as a beta build (2.2).
+  it('says the replies are scripted before the first turn, without calling it a demo', () => {
     setViewportWidth(1440)
-    render(<ChatPanel messages={[]} activationState="demo-only" />)
-    expect(screen.getByText(/^Demo mode: replies are scripted, with no AI model or server\./)).toBeInTheDocument()
+    const { container } = render(<ChatPanel messages={[]} activationState="demo-only" />)
+    expect(screen.getByText(/^Replies are scripted, with no AI model or server\./)).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Session: Scripted')
+    expect(container.textContent).not.toMatch(/demo/i)
   })
 
   // The browser's speech recognition sends audio to the browser vendor, so the panel cannot promise otherwise.

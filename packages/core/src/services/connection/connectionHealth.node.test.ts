@@ -39,7 +39,8 @@ describe('activation state', () => {
 
   it('provides stable labels for the user-facing state', () => {
     expect(activationStateLabel('unverified')).toBe('Unverified')
-    expect(activationStateLabel('demo-only')).toBe('Demo-only')
+    // The label says what the replies are: App Review reads "demo" as a beta build (guideline 2.2).
+    expect(activationStateLabel('demo-only')).toBe('Scripted')
     expect(activationStateLabel('chat-only')).toBe('Chat-only')
     expect(activationStateLabel('memory-ready')).toBe('Memory-ready')
   })
