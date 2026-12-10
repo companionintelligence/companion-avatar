@@ -16,14 +16,14 @@ import { expect, type Page } from '@playwright/test'
  * Script mode alone is not enough. A session starts Unverified, and while it is
  * Unverified the app answers every turn with one canned "I am not connected yet" reply
  * and never reaches the directed responses (processUserInput in llmService.ts). So
- * bootApp() leaves the onboarding overlay up and clicks its "Skip", which is how a
+ * bootApp() leaves the onboarding overlay up and clicks its "Continue", which is how a
  * visitor enters the demo: in script mode it makes the session Demo-only
- * (handleSkipOnboarding in apps/web/src/App.tsx). bootApp() then asserts Demo-only.
+ * (handleContinue in apps/web/src/App.tsx). bootApp() then asserts Demo-only.
  */
 
 export const DIRECTED_SCRIPT_INIT = `
   try { localStorage.removeItem('ci_avatar_llm_overrides') } catch {}
-  // Show the onboarding overlay: bootApp() clicks its "Skip" to make the session Demo-only.
+  // Show the onboarding overlay: bootApp() clicks its "Continue" to make the session Demo-only.
   try { localStorage.removeItem('ci_avatar_onboarded') } catch {}
   window.__APP_CONFIG__ = { llm: { llm_provider: 'script' } };
 `
@@ -36,7 +36,7 @@ export interface BootedApp {
 }
 
 /**
- * Boot the real app in script mode, wait for the avatar canvas to come up, and skip
+ * Boot the real app in script mode, wait for the avatar canvas to come up, and close
  * onboarding so the session is Demo-only (see the top of this file). Fails the test if
  * the session does not become Demo-only.
  */
@@ -51,11 +51,10 @@ export async function bootApp(page: Page): Promise<BootedApp> {
   await page.waitForSelector('.app-container, div[class*="min-h-screen"]', { timeout: 45_000 })
   await page.waitForSelector('canvas', { timeout: 45_000 })
 
-  // "Skip", not "Enable Mic": Enable Mic leaves the session Unverified and turns the
-  // microphone on, which makes the chat input read-only.
-  const skip = page.getByRole('button', { name: 'Skip', exact: true })
-  await skip.click({ timeout: 45_000 })
-  await expect(skip, 'the onboarding overlay did not close after "Skip"').toBeHidden()
+  // Continue only closes the card: the microphone stays off, so the chat input stays editable.
+  const close = page.getByRole('button', { name: 'Continue', exact: true })
+  await close.click({ timeout: 45_000 })
+  await expect(close, 'the onboarding overlay did not close after "Continue"').toBeHidden()
 
   // The chat log's status names the session.
   await expect(

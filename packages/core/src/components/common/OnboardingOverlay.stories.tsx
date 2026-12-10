@@ -7,7 +7,7 @@ const meta = {
   title: 'Common/OnboardingOverlay',
   component: OnboardingOverlay,
   parameters: { layout: 'fullscreen' },
-  args: { isOpen: true, onEnableMic: fn(), onSkip: fn() }
+  args: { isOpen: true, onContinue: fn() }
 } satisfies Meta<typeof OnboardingOverlay>
 
 export default meta
@@ -15,21 +15,14 @@ type Story = StoryObj<typeof meta>
 
 export const Open: Story = {}
 
-export const EnableMicFires: Story = {
+/** The card ends with one neutral button, which only closes it. */
+export const ContinueCloses: Story = {
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement)
-    await userEvent.click(canvas.getByText('Enable Mic'))
-    await expect(args.onEnableMic).toHaveBeenCalled()
-  }
-}
-
-/** Skip calls onSkip and never onEnableMic, so the mic stays off. */
-export const SkipFires: Story = {
-  play: async ({ args, canvasElement }) => {
-    const canvas = within(canvasElement)
-    await userEvent.click(canvas.getByRole('button', { name: 'Skip' }))
-    await expect(args.onSkip).toHaveBeenCalledTimes(1)
-    await expect(args.onEnableMic).not.toHaveBeenCalled()
+    await userEvent.click(canvas.getByRole('button', { name: 'Continue' }))
+    await expect(args.onContinue).toHaveBeenCalledTimes(1)
+    await expect(canvas.queryByRole('button', { name: 'Enable Mic' })).toBeNull()
+    await expect(canvas.queryByRole('button', { name: 'Skip' })).toBeNull()
   }
 }
 

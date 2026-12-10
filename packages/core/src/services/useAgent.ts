@@ -91,6 +91,11 @@ export interface AgentCallbacks {
    * start. Nothing is listening and nothing retries, so an app turns its mic setting off here.
    */
   onMicUnavailable?: (error: unknown) => void
+  /**
+   * The browser's speech recognizer was refused, so the microphone is open but nothing will be transcribed.
+   * An app turns its mic setting off here and says why.
+   */
+  onSpeechRecognitionDenied?: () => void
 }
 
 // Return type for the hook
@@ -667,7 +672,8 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
     onInterimTranscript: (text) => {
       setCurrentInterimTranscript(text)
       callbacks.onInterimTranscript?.(text)
-    }
+    },
+    onDenied: () => callbacks.onSpeechRecognitionDenied?.()
   })
 
   // Transcriptions still pending when the app goes away are not turns.

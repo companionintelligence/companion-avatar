@@ -20,6 +20,8 @@ interface UseSTTServiceProps {
   config?: Partial<STTConfig>
   onPerform?: (result: STTPerformResult) => void
   onInterimTranscript?: (text: string) => void
+  /** The recognizer was refused (`not-allowed`, `service-not-allowed`): speech will not be transcribed. */
+  onDenied?: () => void
 }
 
 interface SpeechRecognitionAlternative {
@@ -102,7 +104,8 @@ export function collectRecognitionResults(event: SpeechRecognitionEventType): Re
 export const useSTTService = ({
   config: configPartial = {},
   onPerform,
-  onInterimTranscript
+  onInterimTranscript,
+  onDenied
 }: UseSTTServiceProps = {}) => {
   const config = { ...defaultSTTConfig, ...configPartial }
   const [isListening, setIsListening] = useState(false)
@@ -122,9 +125,9 @@ export const useSTTService = ({
   // The recognizer is made once and its handlers live as long as it does, while the caller passes new
   // callbacks on every render, closing over that render's settings and conversation. What the handlers call
   // and read is kept here, committed after each render, so a result always goes to the current ones.
-  const latestRef = useRef({ allowed, desired, blocked, remote: config.remote, onPerform, onInterimTranscript })
+  const latestRef = useRef({ allowed, desired, blocked, remote: config.remote, onPerform, onInterimTranscript, onDenied })
   useLayoutEffect(() => {
-    latestRef.current = { allowed, desired, blocked, remote: config.remote, onPerform, onInterimTranscript }
+    latestRef.current = { allowed, desired, blocked, remote: config.remote, onPerform, onInterimTranscript, onDenied }
   })
 
   /** Whether the recognizer should be running now. */
@@ -210,6 +213,7 @@ export const useSTTService = ({
           setAllowed(false)
           activeRef.current = false
           shouldRestart = false
+          latestRef.current.onDenied?.()
           break
         case 'audio-capture':
           // No microphone available

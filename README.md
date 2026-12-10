@@ -90,11 +90,14 @@ runtime and are **not** exercised in these captures (the dock reports
 
 ### First-run onboarding
 
-The microphone-permission modal shown on first load (before `ci_avatar_onboarded`
-is set in `localStorage`), layered over the live avatar scene. "Skip" drops
-straight into text chat.
+The card shown on first load (before `ci_avatar_onboarded` is set in
+`localStorage`), layered over the live avatar scene. **Continue** closes it, into
+text chat. It asks for nothing: the microphone is asked for when voice input is
+first turned on, with the Mic button.
 
-![First-run onboarding — dark](docs/media/webxr-onboarding-dark.png)
+![First-run onboarding, as it looked while it had Skip and Enable Mic buttons — dark](docs/media/webxr-onboarding-dark.png)
+
+The screenshot is from before the card's two buttons became one.
 
 ### HUD shell
 

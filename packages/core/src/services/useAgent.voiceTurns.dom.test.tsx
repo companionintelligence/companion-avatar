@@ -1103,6 +1103,29 @@ describe('a microphone that cannot be opened', () => {
   })
 })
 
+describe('speech recognition that is refused', () => {
+  it.each([
+    ['not-allowed', 1],
+    ['service-not-allowed', 1],
+    ['audio-capture', 0],
+    ['no-speech', 0]
+  ])('%s is reported to the app %i time(s)', async (error, reports) => {
+    const onSpeechRecognitionDenied = vi.fn()
+    await mountAgent(config(), { onSpeechRecognitionDenied })
+    await act(async () => {
+      mic().options.onSpeechStart()
+    })
+    await flush()
+    await act(async () => {
+      FakeRecognition.instances[0].onerror?.({ error })
+      mic().options.onSpeechEnd(new Float32Array(160))
+    })
+    await flush()
+
+    expect(onSpeechRecognitionDenied).toHaveBeenCalledTimes(reports)
+  })
+})
+
 describe('a microphone error', () => {
   it.each([
     ['audio-capture', true],

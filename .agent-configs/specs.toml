@@ -28,6 +28,7 @@ artefacts = [
   "packages/core/src/components/common/LicencesSheet.stories.tsx",
   "packages/core/src/components/common/ControlButton.stories.tsx",
   "packages/core/src/components/common/LogoOverlay.stories.tsx",
+  "packages/core/src/components/common/MicrophoneNotice.stories.tsx",
   "packages/core/src/components/common/OnboardingOverlay.stories.tsx",
   "packages/core/src/components/common/ToggleButton.stories.tsx",
   "packages/core/src/components/common/Tooltip.stories.tsx",

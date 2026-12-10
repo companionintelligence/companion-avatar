@@ -7,21 +7,19 @@ import ts from 'typescript'
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
-test('onboarding mic enable relies on config state instead of directly initializing VAD', async () => {
+test('onboarding never asks for the microphone or turns it on: voice input does when it is used', async () => {
   const appSource = await readFile(`${repoRoot}/apps/web/src/App.tsx`, 'utf8')
   const sourceFile = ts.createSourceFile('App.tsx', appSource, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
 
-  let handleEnableMicDeclaration = null
-  let setsMicrophoneFromGrant = false
-  let referencesInitializeVAD = false
+  let handleContinueDeclaration = null
 
   const visit = (node) => {
     if (
       ts.isVariableDeclaration(node) &&
       ts.isIdentifier(node.name) &&
-      node.name.text === 'handleEnableMic'
+      node.name.text === 'handleContinue'
     ) {
-      handleEnableMicDeclaration = node
+      handleContinueDeclaration = node
     }
 
     ts.forEachChild(node, visit)
@@ -29,31 +27,13 @@ test('onboarding mic enable relies on config state instead of directly initializ
 
   visit(sourceFile)
 
-  assert.ok(handleEnableMicDeclaration, 'expected to find handleEnableMic callback')
-
-  const inspectHandleEnableMic = (node) => {
-    if (
-      ts.isCallExpression(node) &&
-      ts.isPropertyAccessExpression(node.expression) &&
-      ts.isIdentifier(node.expression.expression) &&
-      node.expression.expression.text === 'AppConfigState' &&
-      node.expression.name.text === 'set'
-    ) {
-      const setCallText = node.getText(sourceFile)
-      setsMicrophoneFromGrant = /microphone:\s*granted/.test(setCallText)
-    }
-
-    if (ts.isIdentifier(node) && node.text === 'initializeVAD') {
-      referencesInitializeVAD = true
-    }
-
-    ts.forEachChild(node, inspectHandleEnableMic)
-  }
-
-  inspectHandleEnableMic(handleEnableMicDeclaration)
-
-  assert.equal(setsMicrophoneFromGrant, true, 'expected handleEnableMic to set microphone from the permission result via AppConfigState.set')
-  assert.equal(referencesInitializeVAD, false, 'expected handleEnableMic to avoid direct initializeVAD calls')
+  assert.ok(handleContinueDeclaration, 'expected to find handleContinue callback')
+  assert.doesNotMatch(
+    handleContinueDeclaration.getText(sourceFile),
+    /microphone|initializeVAD|startVADListening/,
+    'expected closing the onboarding card to leave the microphone alone'
+  )
+  assert.doesNotMatch(appSource, /getUserMedia/, 'expected only the voice pipeline to open the microphone')
 })
 
 test('toggle button uses the resolved size for right-side offsets and accessibility labels', async () => {

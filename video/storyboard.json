@@ -107,7 +107,7 @@
           "_pointerNote": "The caption is \"Skip goes straight to text\" and Skip is the one control on screen the film ever asks anyone to press, so this is the shot that has to show it being pressed rather than described.\n\nBoth points are the centre of the Skip button, read off the committed plate rather than computed: on the 3840x2160 landscape plate the button box is centred at (1958, 1231) px = (0.510, 0.570); on the 1080x1920 phone plate at (581, 1110) px = (0.538, 0.578). They differ because the modal is a fixed-width card centred in a 1280px page and a near-full-width card in a 360px one, so the button pair sits at a different fraction of the image in each cut — this is exactly the case the per-format form exists for.\n\nPortrait renders as a tap, not a cursor, and that is not a choice made here: `pointerStyle` reads the DEVICE FRAME, and the portrait cut's default frame is the phone. A mouse arrow gliding across a phone screen would be a lie about how this is used.",
           "capture": {
             "path": "/",
-            "waitFor": "button:has-text(\"Enable Mic\")",
+            "waitFor": "button:has-text(\"Continue\")",
             "waitUntil": "networkidle",
             "settle": 3000
           }
@@ -441,7 +441,7 @@
             "settle": 900,
             "before": [
               {
-                "eval": "[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Skip')?.click()"
+                "eval": "[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Continue')?.click()"
               },
               {
                 "waitFor": "textarea.chat-input"
@@ -494,7 +494,7 @@
             "settle": 4000,
             "before": [
               {
-                "eval": "[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Skip')?.click()"
+                "eval": "[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Continue')?.click()"
               },
               {
                 "waitFor": "textarea.chat-input"
@@ -533,7 +533,7 @@
             "settle": 4000,
             "before": [
               {
-                "eval": "[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Skip')?.click()"
+                "eval": "[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Continue')?.click()"
               },
               {
                 "waitFor": "textarea.chat-input"
