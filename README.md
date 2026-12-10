@@ -325,7 +325,7 @@ first. `SHA256SUMS.txt` comes with every release.
 **Without a server** the apps run in demo mode, with no account:
 
 - the 3D avatar, every bundled avatar to pick from in Settings, its body animations, expressions and lip-sync;
-- text chat with the built-in demo responder: scripted answers, not a language model (the session says Demo-only);
+- text chat with the built-in demo responder: scripted answers, not a language model (the session says Scripted);
 - spoken replies with the system voice, where the app's WebView offers speech synthesis.
 
 They start with no connection: the scene's studio lighting is a file that ships with each app, not something
