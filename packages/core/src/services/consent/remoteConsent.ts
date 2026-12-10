@@ -5,7 +5,8 @@
  * they have allowed it for that destination: a server they set up, shown by its host, or the
  * system's speech recognition. Every sender asks here just before its request, so a path that
  * forgot to ask earlier is still stopped. A yes is kept in localStorage per destination and kind of
- * data, and Settings withdraws it. A no is not kept: the next send asks again.
+ * data, and Settings withdraws it. A no is not kept: the next send asks again. The exception is Apple's
+ * recognizer on iOS, which iOS asks about itself (askedByIOS).
  *
  * The web build is unchanged: `consentApplies()` is false outside a native shell. Senders check it
  * first, so a build it does not apply to takes no extra step.
@@ -66,6 +67,16 @@ function storage(): Storage | undefined {
   }
 }
 
+/**
+ * True where iOS asks the question itself: before the app first uses Apple's recognizer, the system's
+ * alert says that speech data will be sent to Apple. A sheet of ours ahead of that alert is a custom
+ * message before a permission request (App Review guideline 5.1.1(iv)), so none is shown and no answer is
+ * kept. It is turned off in the device's Settings.
+ */
+export function askedByIOS(id: string): boolean {
+  return id === SYSTEM_SPEECH_ID && isIOSShell()
+}
+
 function isGrant(value: unknown): value is ConsentGrant {
   const grant = value as Partial<ConsentGrant> | null
   return (
@@ -79,7 +90,8 @@ function isGrant(value: unknown): value is ConsentGrant {
 function readGrants(): ConsentGrant[] {
   try {
     const parsed: unknown = JSON.parse(storage()?.getItem(CONSENT_STORAGE_KEY) ?? '[]')
-    return Array.isArray(parsed) ? parsed.filter(isGrant) : []
+    // An earlier build asked about Apple's recognizer here. That answer would offer a Withdraw that does nothing.
+    return Array.isArray(parsed) ? parsed.filter(isGrant).filter((grant) => !askedByIOS(grant.id)) : []
   } catch {
     return []
   }
@@ -146,16 +158,16 @@ export function hasConsent(id: string, kind: ConsentKind): boolean {
 }
 
 /**
- * Resolves true when `kind` may be sent to `destination`: it stays in the app, it was allowed
- * before, or the person allows it now. Resolves false when they refuse, when nothing can ask them,
- * or when `signal` aborts first. Nothing may be sent unless this resolved true.
+ * Resolves true when `kind` may be sent to `destination`: it stays in the app, iOS asks about it
+ * itself, it was allowed before, or the person allows it now. Resolves false when they refuse, when
+ * nothing can ask them, or when `signal` aborts first. Nothing may be sent unless this resolved true.
  */
 export function askConsent(
   destination: ConsentDestination | null,
   kind: ConsentKind,
   signal?: AbortSignal
 ): Promise<boolean> {
-  if (!destination || hasConsent(destination.id, kind)) return Promise.resolve(true)
+  if (!destination || askedByIOS(destination.id) || hasConsent(destination.id, kind)) return Promise.resolve(true)
   if (presenters === 0 || signal?.aborted) return Promise.resolve(false)
 
   return new Promise<boolean>((resolve) => {
@@ -234,12 +246,15 @@ export function useConsentState(): ConsentState {
   return useSyncExternalStore(subscribe, snapshot, snapshot)
 }
 
-/** True while voice input must wait for a yes: consent applies, the audio would leave, and none is given. */
+/**
+ * True while voice input must wait for a yes of ours: consent applies, the audio would leave, iOS does not
+ * ask about it itself, and none is given.
+ */
 export function useVoiceBlocked(remoteStt: boolean): boolean {
   const { grants } = useConsentState()
   if (!consentApplies()) return false
   const destination = voiceDestination(remoteStt)
-  return destination !== null && !allows(grants, destination.id, 'audio')
+  return destination !== null && !askedByIOS(destination.id) && !allows(grants, destination.id, 'audio')
 }
 
 /** Test hook: forget pending questions and read the stored answers again. */

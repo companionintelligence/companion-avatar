@@ -20,6 +20,7 @@ import {
   registerConsentPresenter,
   serverDestination,
   SYSTEM_SPEECH_ID,
+  useVoiceBlocked,
   voiceDestination,
   withdrawConsent
 } from './remoteConsent'
@@ -98,6 +99,43 @@ describe('where a request goes', () => {
     expect(voiceDestination(false)).toBeNull()
     ;(window as Shell).webkitSpeechRecognition = class {}
     expect(voiceDestination(false)).toEqual({ id: SYSTEM_SPEECH_ID, name: 'Apple' })
+  })
+})
+
+// A sheet of ours before the system's alert would be a custom message ahead of a permission request (App
+// Review guideline 5.1.1(iv)), so iOS is left to ask about Apple's recognizer.
+describe('Apple’s recognizer on iOS', () => {
+  beforeEach(() => {
+    inTheIPhoneApp()
+    ;(window as Shell).webkitSpeechRecognition = class {}
+  })
+
+  it('is not asked about in the app, and voice input does not wait for an answer', async () => {
+    const { result } = renderHook(() => useVoiceBlocked(false))
+    expect(result.current).toBe(false)
+
+    await expect(askConsent(voiceDestination(false), 'audio')).resolves.toBe(true)
+    expect(ConsentStore.get().question).toBeNull()
+    expect(localStorage.getItem(CONSENT_STORAGE_KEY)).toBeNull()
+  })
+
+  it('leaves a server’s transcription to be asked about', async () => {
+    const answered = askConsent(destination, 'audio')
+    await expect(answer(false)).resolves.toEqual({ destination, kind: 'audio' })
+    await expect(answered).resolves.toBe(false)
+  })
+
+  // A build that still showed the sheet stored a yes. Withdraw could not take that back from iOS.
+  it('is not listed from an answer an earlier build stored', () => {
+    localStorage.setItem(
+      CONSENT_STORAGE_KEY,
+      JSON.stringify([
+        { id: SYSTEM_SPEECH_ID, name: 'Apple', kinds: ['audio'] },
+        { ...destination, kinds: ['chat'] }
+      ])
+    )
+    __resetConsentForTests()
+    expect(ConsentStore.get().grants).toEqual([{ ...destination, kinds: ['chat'] }])
   })
 })
 

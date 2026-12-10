@@ -15,10 +15,11 @@ function wording({ destination, kind }: ConsentQuestion) {
   const { id, name } = destination
   const operator = 'Whoever runs that server decides what happens to it. It may keep it or pass it to an AI provider.'
 
+  // Never asked on iOS, where the system's own alert does (askedByIOS).
   if (id === SYSTEM_SPEECH_ID) {
     return {
       title: `Send your voice to ${name}?`,
-      lead: `Voice input uses ${name === 'Apple' ? 'iOS' : 'your device’s'} speech recognition to turn what you say into text. It sends:`,
+      lead: 'Voice input uses your device’s speech recognition to turn what you say into text. It sends:',
       items: [`Audio from your microphone while you speak, to ${name}`],
       after: 'Companion Avatar does not record or keep the audio. You can type instead.',
       refuse: 'Not now'

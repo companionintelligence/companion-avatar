@@ -133,8 +133,9 @@ export const App = () => {
     if (appState.microphone) setMicProblem(null)
   }, [appState.microphone])
 
-  // In the apps the microphone turns on only once the person has allowed where its audio goes: the
-  // system's speech recognition, or their server's transcription.
+  // In the apps the microphone turns on only once the person has allowed where its audio goes: their
+  // server's transcription, or the system's speech recognition. iOS asks about its own recognizer with
+  // its alert, so there the Mic turns on at once, with no sheet of ours first.
   const voiceBlocked = useVoiceBlocked(sttSettings.remote)
   const withVoiceConsent = useCallback(
     (turnOn: () => void) => {

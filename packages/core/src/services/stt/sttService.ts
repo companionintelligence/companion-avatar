@@ -98,8 +98,8 @@ export function collectRecognitionResults(event: SpeechRecognitionEventType): Re
  * browser vendor's servers. With `config.remote` the app transcribes through its own server instead
  * (remoteStt.ts), and this service never makes or starts a recognizer.
  *
- * In the apps the recognizer's audio can reach whoever runs it (Apple on iOS), so it is not started
- * until the person has allowed that (remoteConsent.ts).
+ * In the apps the recognizer's audio can reach whoever runs it, so it is not started until the person
+ * has allowed that (remoteConsent.ts). On iOS the system asks that itself, with its own alert.
  */
 export const useSTTService = ({
   config: configPartial = {},

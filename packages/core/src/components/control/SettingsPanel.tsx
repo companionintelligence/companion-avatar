@@ -24,15 +24,17 @@ import {
 } from '../../services/llm/config/llmConfig'
 import { useConnectionCheck } from '../../services/connection/useConnectionCheck'
 import {
+  askedByIOS,
   consentApplies,
   useConsentState,
+  voiceDestination,
   withdrawConsent,
   type ConsentKind
 } from '../../services/consent/remoteConsent'
 import { isIOSShell, isNativeShell } from '../../config/nativeShell'
 import { ConnectionStatusPanel } from '../common/ConnectionStatusPanel'
 import { LicencesSheet } from '../common/LicencesSheet'
-import { LLMSettingsState, TTSSettingsState } from '../../config/settingsStore'
+import { LLMSettingsState, STTSettingsState, TTSSettingsState } from '../../config/settingsStore'
 import {
   clearLocalOverrides,
   clearTTSLocalOverrides,
@@ -216,6 +218,13 @@ const NOT_IN_APPS: ReadonlySet<LLMProvider> = new Set(['openai', 'mlc'])
 /** What an allowed kind of data is called. */
 const SHARED: Record<ConsentKind, string> = { chat: 'your chat', speech: 'replies to be spoken', audio: 'your voice' }
 
+const sharingNoteStyle: React.CSSProperties = {
+  fontSize: '0.78rem',
+  lineHeight: 1.5,
+  color: 'var(--muted-foreground)',
+  margin: '0 0 0.75rem'
+}
+
 /**
  * A saved address as the form shows it. An app's default is a bare path on its own origin, which
  * reaches no server, so the field starts empty there.
@@ -312,6 +321,10 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
 
   const hasWebGPU = useHasWebGPU()
   const { grants } = useConsentState()
+  const [sttSettings] = useSimpleStore(STTSettingsState)
+  // Voice that goes to Apple is not in the list below: iOS asks about it and keeps the answer.
+  const voice = voiceDestination(sttSettings.remote)
+  const voiceIsAskedByIOS = voice !== null && askedByIOS(voice.id)
   const [showLicences, setShowLicences] = useState(false)
 
   const [provider, setProvider] = useState<LLMProvider>(settings.llm_provider ?? 'proxy')
@@ -662,9 +675,10 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
           <>
             <SectionHeader icon={<ShieldCheck size={13} aria-hidden />}>Sharing</SectionHeader>
             {grants.length === 0 ? (
-              <p style={{ fontSize: '0.78rem', lineHeight: 1.5, color: 'var(--muted-foreground)', margin: '0 0 0.75rem' }}>
-                Nothing you type or say is shared. The app asks before it sends anything to a server or to a
-                speech service.
+              <p style={sharingNoteStyle}>
+                {voiceIsAskedByIOS
+                  ? 'Nothing you type or say is sent to a server until you allow it.'
+                  : 'Nothing you type or say is shared. The app asks before it sends anything to a server or to a speech service.'}
               </p>
             ) : (
               <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 0.75rem' }}>
@@ -700,6 +714,13 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
                   </li>
                 ))}
               </ul>
+            )}
+            {voiceIsAskedByIOS && (
+              <p style={sharingNoteStyle}>
+                Voice input uses iOS speech recognition, which can send your audio to Apple. iOS asks you before the
+                first use. You can turn it off in your device’s Settings, under Privacy &amp; Security, Speech
+                Recognition.
+              </p>
             )}
           </>
         )}

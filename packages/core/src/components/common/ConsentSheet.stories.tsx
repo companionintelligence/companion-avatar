@@ -34,10 +34,11 @@ export const Chat: Story = {
   }
 }
 
-export const AppleSpeech: Story = {
+/** The desktop app, before the system's speech recognition gets the microphone. iOS asks that itself. */
+export const DeviceSpeech: Story = {
   play: async ({ canvasElement }) => {
-    void askConsent({ id: SYSTEM_SPEECH_ID, name: 'Apple' }, 'audio')
-    await within(canvasElement).findByRole('alertdialog', { name: 'Send your voice to Apple?' })
+    void askConsent({ id: SYSTEM_SPEECH_ID, name: 'your device’s speech service' }, 'audio')
+    await within(canvasElement).findByRole('alertdialog', { name: 'Send your voice to your device’s speech service?' })
   }
 }
 
