@@ -20,14 +20,14 @@ function wording({ destination, kind }: ConsentQuestion) {
       title: `Send your voice to ${name}?`,
       lead: `Voice input uses ${name === 'Apple' ? 'iOS' : 'your device’s'} speech recognition to turn what you say into text. It sends:`,
       items: [`Audio from your microphone while you speak, to ${name}`],
-      after: 'Avatar does not record or keep the audio. You can type instead.',
+      after: 'Companion Avatar does not record or keep the audio. You can type instead.',
       refuse: 'Not now'
     }
   }
   if (kind === 'audio') {
     return {
       title: `Send your voice to ${name}?`,
-      lead: `To turn your speech into text, Avatar sends this to the server at ${name}:`,
+      lead: `To turn your speech into text, Companion Avatar sends this to the server at ${name}:`,
       items: ['A recording of what you say while the microphone is on'],
       after: operator,
       refuse: 'Don’t send'
@@ -36,7 +36,7 @@ function wording({ destination, kind }: ConsentQuestion) {
   if (kind === 'speech') {
     return {
       title: `Send replies to ${name}?`,
-      lead: `To speak the replies, Avatar sends this to the server at ${name}:`,
+      lead: `To speak the replies, Companion Avatar sends this to the server at ${name}:`,
       items: ['The text of each reply'],
       after: operator,
       refuse: 'Don’t send'
@@ -44,7 +44,7 @@ function wording({ destination, kind }: ConsentQuestion) {
   }
   return {
     title: `Send your chat to ${name}?`,
-    lead: `To get replies, Avatar sends this to the server at ${name}:`,
+    lead: `To get replies, Companion Avatar sends this to the server at ${name}:`,
     items: [
       'What you type, and the text of what you say',
       'The earlier messages of this conversation, and the app’s instructions to the model',

@@ -1,10 +1,10 @@
-# iOS store prep: Avatar Companion
+# iOS store prep: Companion Avatar
 
 Checked 2026-11-02 on branch `feat/native-shells-face-to-voice` in the native-shells worktree. Nothing was signed, uploaded or submitted. No certificates, profiles or accounts were created.
 
 Updated 2026-12-09 with the review changes and the data flows below. The store-only voice gate was built into signed iOS build 494202, uploaded through Xcode Organizer, and attached to the App Store Connect iOS 1.0 draft. TestFlight lists it as **Ready to Submit**; the upload row still says **Processing**. It has not been submitted to App Review. `simctl` eventually rendered the demo onboarding on iPhone 17 after a slow first launch. The app was not tapped through, iPad and physical-device behavior remain unverified, and no store-ready screenshots were produced. See [the release-readiness handoff](../../docs/STORE-RELEASE-READINESS-2026-12-09.md).
 
-The bundle ID `com.companionintelligence.avatar` is final. It matches the live App Store app (Avatar Companion 1.0, released 2026-01-30), so it cannot change.
+The bundle ID `com.companionintelligence.avatar` is final. It matches the live App Store app (released 2026-01-30 as "Avatar Companion" 1.0; the product is now named Companion Avatar), so it cannot change.
 
 ## Review changes
 
@@ -55,7 +55,7 @@ Every request reveals the device's IP address to the host it goes to. Kept on th
 
 1. **Bundle ID — done for this build.** `com.companionintelligence.avatar` matches the existing App Store record and the signed build; it cannot change now that the app is live. Android uses the same application ID.
 2. **Team ID, distribution certificate, and profile — done for this build.** Xcode signed build 494202 with the configured Apple Developer team, Apple Distribution identity, and App Store profile. The profile expires August 13, 2027. Keep these credentials local and renew the profile before it expires.
-3. **App Store Connect listing — mostly saved.** The iOS 1.0 draft contains the description, promotional text, keywords, support and marketing URLs, reviewer notes, 18+ rating, and manual release setting. The current privacy-policy URL is `https://ci.computer/privacy-policy`; it loads, but the policy does not describe Avatar Companion and includes language for another product. Replace it with an owner-reviewed, live app-specific policy before submission. The earlier `https://ci.computer/support-faqs` URL returned 404; the listing uses `https://ci.computer/support`.
+3. **App Store Connect listing — mostly saved.** The iOS 1.0 draft contains the description, promotional text, keywords, support and marketing URLs, reviewer notes, 18+ rating, and manual release setting. The current privacy-policy URL is `https://ci.computer/privacy-policy`; it loads, but the policy does not describe Companion Avatar and includes language for another product. Replace it with an owner-reviewed, live app-specific policy before submission. The earlier `https://ci.computer/support-faqs` URL returned 404; the listing uses `https://ci.computer/support`.
 4. **Age rating — saved as 18+.** Recheck the unrestricted web-access answers against the store build if its referenced `ollama.com/api/web_search` or `/api/web_fetch` tools are reachable.
 5. **App Privacy answers — blocked.** See [What leaves the device](#what-leaves-the-device). App Store Connect still says Data Not Collected. The code-based draft is Name, Email Address, and User ID, but the owner must verify the account and any developer-operated server/report flows before replacing the current answer. The provisional manifest declares Other User Content; reconcile it with the final disclosure. Add Audio Data only if the production build sets `VITE_STT_REMOTE=true`; add diagnostics only if a Sentry DSN is baked in.
 6. **Export compliance.** `ITSAppUsesNonExemptEncryption` is false in `Info.plist`. Confirm that the app uses only HTTPS and operating-system cryptography; the web bundle was not audited for custom cryptography.

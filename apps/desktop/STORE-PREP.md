@@ -1,4 +1,4 @@
-# Avatar Companion desktop: store prep
+# Companion Avatar desktop: store prep
 
 Written 2026-11-02 by the desktop track in the `native-shells` worktree of this repository.
 Nothing here has been signed for distribution, notarized, uploaded or submitted to a store.
@@ -133,7 +133,7 @@ From `apps/desktop`:
 ```sh
 pnpm exec tauri build --debug --bundles app --config '{"build":{"beforeBuildCommand":""}}'   # debug .app, web bundle not rebuilt
 scripts/desktop-notarize.sh --check                                                         # environment check only, nothing signed
-scripts/desktop-notarize.sh "src-tauri/target/release/bundle/macos/Avatar Companion.app"    # sign, notarize, staple (needs owner credentials)
+scripts/desktop-notarize.sh "src-tauri/target/release/bundle/macos/Companion Avatar.app"    # sign, notarize, staple (needs owner credentials)
 node scripts/desktop-build-windows.mjs                                                      # Windows NSIS and MSI, on Windows, needs WINDOWS_CERTIFICATE_THUMBPRINT
 pnpm exec tauri build --bundles deb,rpm                                                     # Linux, on Linux (not run here)
 ```
@@ -164,7 +164,7 @@ Not verified:
   (`CGSSessionScreenIsLocked` = `Yes`). In the runs that were probed, WebKit reported the page as
   hidden (`document.visibilityState` was `hidden`, `requestAnimationFrame` did not run) and painted
   nothing. The app is not known to be at fault. Repeat the check from an unlocked session: launch
-  `Avatar Companion.app` from `src-tauri/target/debug/bundle/macos/`, keep the window on screen and
+  `Companion Avatar.app` from `src-tauri/target/debug/bundle/macos/`, keep the window on screen and
   in front, and take a screenshot.
 - Windows and Linux builds. There is no Windows or Linux host here.
 - Developer ID signing, notarization and stapling. Not run, to avoid sending the app to Apple.

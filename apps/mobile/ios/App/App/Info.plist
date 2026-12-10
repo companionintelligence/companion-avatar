@@ -23,11 +23,11 @@
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Avatar uses the microphone when you talk to your companion.</string>
+	<string>Companion Avatar uses the microphone when you talk to your companion.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Avatar uses speech recognition to turn what you say into messages to your companion.</string>
+	<string>Companion Avatar uses speech recognition to turn what you say into messages to your companion.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Avatar connects to a server you set up on your network, to chat with it.</string>
+	<string>Companion Avatar connects to a server you set up on your network, to chat with it.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>LSRequiresIPhoneOS</key>

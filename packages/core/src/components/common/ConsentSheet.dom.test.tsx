@@ -35,6 +35,7 @@ describe('ConsentSheet', () => {
     })
     const sheet = screen.getByRole('alertdialog')
     expect(sheet).toHaveAccessibleName('Send your chat to box.example?')
+    expect(sheet).toHaveTextContent('Companion Avatar sends this to the server at box.example')
     expect(sheet).toHaveTextContent('The earlier messages of this conversation')
     expect(sheet).not.toHaveTextContent('not encrypted')
 
@@ -62,6 +63,7 @@ describe('ConsentSheet', () => {
     })
     expect(screen.getByRole('alertdialog')).toHaveAccessibleName('Send your voice to Apple?')
     expect(screen.getByRole('alertdialog')).toHaveTextContent('Audio from your microphone while you speak, to Apple')
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('Companion Avatar does not record or keep the audio')
 
     await userEvent.click(screen.getByRole('button', { name: 'Not now' }))
     expect(hasConsent(SYSTEM_SPEECH_ID, 'audio')).toBe(false)

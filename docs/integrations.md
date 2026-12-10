@@ -1,6 +1,6 @@
 # Integrations: face-to-voice, AIAvatarKit and OpenSourceAvatars
 
-Three outside projects connect to Avatar Companion in different ways. Each one is optional and off by default.
+Three outside projects connect to Companion Avatar in different ways. Each one is optional and off by default.
 
 ## face-to-voice (live talk)
 

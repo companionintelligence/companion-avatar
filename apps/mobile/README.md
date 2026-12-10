@@ -1,4 +1,4 @@
-# Avatar Companion mobile apps
+# Companion Avatar mobile apps
 
 Capacitor 8 shells around the web app that `apps/web` builds: an Android project in `android/` and an
 iOS project in `ios/`. `cap sync` copies the web build (`../web/dist`) into each project, so the apps

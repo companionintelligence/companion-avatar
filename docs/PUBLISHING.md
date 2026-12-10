@@ -1,4 +1,4 @@
-# Publishing Avatar Companion
+# Publishing Companion Avatar
 
 Where each build goes, what is ready, and what only the owner can supply. Nothing in this repository
 signs with a release key, notarizes, uploads or submits anything on its own: every step below that
@@ -80,7 +80,7 @@ Not prepared: Chocolatey, Flatpak and the AUR.
 
 ### macOS
 
-`pnpm --filter @ci-avatar/desktop build` produces `Avatar Companion.app` and the dmg under
+`pnpm --filter @ci-avatar/desktop build` produces `Companion Avatar.app` and the dmg under
 `apps/desktop/src-tauri/target/release/bundle/` (with the Rust that `src-tauri/rust-toolchain.toml` pins). Add
 `--target universal-apple-darwin` for the build that runs on Apple silicon and Intel, as CI does. Then
 `apps/desktop/scripts/desktop-notarize.sh "<path to the .app>"` signs, notarizes and staples it. Run
