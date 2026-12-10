@@ -3,7 +3,11 @@ import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { SettingsPanel } from './SettingsPanel'
-import { AvatarState } from '../scene/avatar/avatarState'
+import { AvatarState, AVATAR_SELECTION_STORAGE_KEY } from '../scene/avatar/avatarState'
+import { TTSSettingsState } from '../../config/settingsStore'
+import { TTS_OVERRIDES_KEY } from '../../config/appConfigService'
+import { PersonalitySettingsState } from '../../services/animation/personalityState'
+import { PERSONALITY_STORAGE_KEY } from '../../services/animation/personalityState'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -137,6 +141,78 @@ describe('SettingsPanel layout', () => {
       expect(character.value).toBe('Green Orb')
     } finally {
       act(() => AvatarState.set((state) => ({ ...state, selectedModel: before })))
+    }
+  })
+
+  it('offers online CC0 avatars in the Character list and remembers the chosen source', async () => {
+    const before = AvatarState.get().selectedModel
+    try {
+      render(<SettingsPanel isOpen onClose={vi.fn()} />)
+      const character = screen.getByLabelText('Character') as HTMLSelectElement
+      await userEvent.selectOptions(character, 'osa: Devil')
+      expect(AvatarState.get().selectedModel).toBe('https://arweave.net/gfVzs1oH_aPaHVxpQK86HT_rqzyrFPOUKUrDJ30yprs')
+      expect(localStorage.getItem(AVATAR_SELECTION_STORAGE_KEY)).toBe(AvatarState.get().selectedModel)
+    } finally {
+      act(() => AvatarState.set((state) => ({ ...state, selectedModel: before })))
+      localStorage.removeItem(AVATAR_SELECTION_STORAGE_KEY)
+    }
+  })
+
+  it('merges the two Mixamo labels that point to one avatar asset', () => {
+    render(<SettingsPanel isOpen onClose={vi.fn()} />)
+    const character = screen.getByLabelText('Character') as HTMLSelectElement
+    const builtIn = [...character.querySelectorAll('optgroup[label="Built-in GLB and VRM"] option')]
+    expect(builtIn.map((option) => option.textContent)).toContain('Anselm / RPM Mixamo T-Pose')
+    expect(builtIn.map((option) => option.textContent)).not.toContain('RPM Mixamo T-Pose')
+    expect(builtIn).toHaveLength(24)
+  })
+
+  it('saves a selected conversation personality for animation and LLM guidance', async () => {
+    const before = PersonalitySettingsState.get().selected
+    try {
+      render(<SettingsPanel isOpen onClose={vi.fn()} />)
+      await userEvent.selectOptions(screen.getByLabelText('Conversation and motion style'), 'energetic')
+      expect(PersonalitySettingsState.get().selected).toBe('energetic')
+      expect(localStorage.getItem(PERSONALITY_STORAGE_KEY)).toBe('energetic')
+    } finally {
+      act(() => PersonalitySettingsState.set({ selected: before }))
+      localStorage.removeItem(PERSONALITY_STORAGE_KEY)
+    }
+  })
+
+  it('offers common OpenAI-compatible voice IDs while keeping arbitrary backend IDs editable', async () => {
+    render(<SettingsPanel isOpen onClose={vi.fn()} />)
+    await userEvent.selectOptions(screen.getByLabelText('Speech engine'), 'remote')
+    const input = screen.getByLabelText('Backend voice ID (optional)') as HTMLInputElement
+    expect(input.getAttribute('list')).toBe('settings-openai-tts-voice-suggestions')
+    expect(document.querySelector('#settings-openai-tts-voice-suggestions option[value="coral"]')).toBeTruthy()
+    await userEvent.clear(input)
+    await userEvent.type(input, 'custom-server-voice')
+    expect(input.value).toBe('custom-server-voice')
+  })
+
+  it('shows installed device voices and saves the selected browser voice URI', async () => {
+    const original = TTSSettingsState.get()
+    const voice = {
+      name: 'Samantha',
+      lang: 'en-US',
+      voiceURI: 'com.apple.voice.samantha',
+      default: false,
+      localService: true
+    } as SpeechSynthesisVoice
+    const synth = new EventTarget() as SpeechSynthesis
+    Object.assign(synth, { getVoices: () => [voice] })
+    vi.stubGlobal('speechSynthesis', synth)
+
+    try {
+      TTSSettingsState.set({ ...original, mode: 'browser', voice: '' })
+      render(<SettingsPanel isOpen onClose={vi.fn()} />)
+      await userEvent.selectOptions(screen.getByLabelText('Device voice'), 'com.apple.voice.samantha')
+      expect(TTSSettingsState.get().voice).toBe('com.apple.voice.samantha')
+      expect(JSON.parse(localStorage.getItem(TTS_OVERRIDES_KEY) ?? '{}')).toMatchObject({ voice: 'com.apple.voice.samantha' })
+    } finally {
+      act(() => TTSSettingsState.set(original))
+      localStorage.removeItem(TTS_OVERRIDES_KEY)
     }
   })
 })

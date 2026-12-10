@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useSimpleStore } from '@hexafield/simple-store/react'
-import { MonitorCog, Server, Settings as SettingsIcon, SlidersHorizontal, UserRound } from 'lucide-react'
+import { AudioLines, MonitorCog, Server, Settings as SettingsIcon, SlidersHorizontal, Sparkles, UserRound } from 'lucide-react'
 import { resolveAvatarSource } from '@ci-avatar/engine'
 
 import {
@@ -12,8 +12,15 @@ import {
 } from '../../services/llm/config/llmConfig'
 import { useConnectionCheck } from '../../services/connection/useConnectionCheck'
 import { ConnectionStatusPanel } from '../common/ConnectionStatusPanel'
-import { LLMSettingsState } from '../../config/settingsStore'
-import { clearLocalOverrides, resolveLLMConfig, writeLocalOverrides } from '../../config/appConfigService'
+import { LLMSettingsState, TTSSettingsState } from '../../config/settingsStore'
+import {
+  clearLocalOverrides,
+  clearTTSLocalOverrides,
+  resolveLLMConfig,
+  resolveTTSConfig,
+  writeLocalOverrides,
+  writeTTSLocalOverrides
+} from '../../config/appConfigService'
 import { loadRuntimeConfig } from '../../config/runtimeConfig'
 import { AppConfigState } from '../../app/appConfig'
 import { useHasWebGPU } from '../../utils/useHasWebGPU'
@@ -23,7 +30,11 @@ import { AvatarOptions } from '../scene/avatar/AvatarOptions'
 import { CC0_AVATAR_SOURCES } from '../scene/avatar/cc0Avatars'
 import { ORB_AVATAR_OPTIONS } from '../scene/avatar/orb/orbCatalog'
 import { AvatarState } from '../scene/avatar/avatarState'
+import { setSelectedAvatarModel } from '../scene/avatar/avatarState'
 import { getActiveFacialRig } from '../../services/face/faceCompositorRegistry'
+import { PERSONALITY_OPTIONS } from '../../services/animation/config/personalityConfig'
+import { PersonalitySettingsState, setPersonalityPreference } from '../../services/animation/personalityState'
+import { defaultTTSConfig, type TTSConfigOverrides, type TTSMode } from '../../services/tts/ttsConfig'
 
 /**
  * Server addresses and model names are identifiers, not prose. Without these, a phone keyboard
@@ -38,11 +49,31 @@ const identifierInputProps = {
   spellCheck: false
 } as const
 
-/** The avatars the Character list offers: the built-in models, then the drawn orbs. */
-const PICKER_AVATARS: Readonly<Record<string, string>> = { ...AvatarOptions, ...ORB_AVATAR_OPTIONS }
+/** Keep the picker aligned with Unity: the two labels for one Mixamo asset are a single choice. */
+const PICKER_MODEL_AVATARS: Readonly<Record<string, string>> = {
+  'Anselm / RPM Mixamo T-Pose': AvatarOptions.Anselm,
+  ...Object.fromEntries(
+    Object.entries(AvatarOptions).filter(([name]) => name !== 'Anselm' && name !== 'RPM Mixamo T-Pose')
+  )
+}
+/** The avatars the Character list offers: unique model assets, drawn orbs, and online CC0 models. */
+const PICKER_AVATARS: Readonly<Record<string, string>> = {
+  ...PICKER_MODEL_AVATARS,
+  ...ORB_AVATAR_OPTIONS,
+  ...CC0_AVATAR_SOURCES
+}
 const AVATAR_KEYS = Object.keys(PICKER_AVATARS)
 /** What the avatar box accepts by name: the Character list, and CC0 avatars that are fetched when they are chosen. */
 const AVATAR_SOURCES = { ...PICKER_AVATARS, ...CC0_AVATAR_SOURCES }
+const TTS_MODES: { value: TTSMode; label: string; hint: string }[] = [
+  { value: 'browser', label: 'Device voice', hint: 'Uses voices installed on this device.' },
+  { value: 'local', label: 'Local neural voice', hint: 'Downloads the selected Piper voice on first use.' },
+  { value: 'remote', label: 'Remote voice service', hint: 'Uses the configured speech backend.' },
+  { value: 'headtts', label: 'HeadTTS', hint: 'Uses a configured HeadTTS backend and its optional voice ID.' },
+  { value: 'pocket', label: 'Pocket TTS', hint: 'Uses the configured Pocket TTS server.' }
+]
+const OPENAI_TTS_VOICE_SUGGESTIONS = ['alloy', 'ash', 'coral', 'echo', 'fable', 'nova', 'onyx', 'sage', 'shimmer']
+const POCKET_VOICES = ['marius', 'javert', 'jean', 'alba', 'fantine', 'cosette', 'eponine', 'azelma']
 
 interface SettingsPanelProps {
   isOpen: boolean
@@ -148,8 +179,12 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
   // a module constant — so a user could not change or supply an avatar, and the
   // engine's "any GLB/VRM" support was untestable by anyone but a developer.
   const [avatarState] = useSimpleStore(AvatarState)
+  const [ttsSettings] = useSimpleStore(TTSSettingsState)
+  const [personalitySettings] = useSimpleStore(PersonalitySettingsState)
   const [avatarUrlDraft, setAvatarUrlDraft] = useState('')
   const [avatarError, setAvatarError] = useState<string | null>(null)
+  const [browserVoices, setBrowserVoices] = useState<SpeechSynthesisVoice[]>([])
+  const [localVoices, setLocalVoices] = useState<string[]>([])
   const facialRig = getActiveFacialRig()
   const avatarLabel =
     AVATAR_KEYS.find((key) => PICKER_AVATARS[key] === avatarState.selectedModel) ??
@@ -162,8 +197,47 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
       return
     }
     setAvatarError(null)
-    AvatarState.set((prev) => ({ ...prev, selectedModel: resolved.url! }))
+    setSelectedAvatarModel(resolved.url!)
   }, [])
+
+  const updateTTSSettings = useCallback((patch: TTSConfigOverrides) => {
+    const previous = TTSSettingsState.get()
+    TTSSettingsState.set({
+      ...previous,
+      ...patch,
+      pocketTts: patch.pocketTts
+        ? { ...defaultTTSConfig.pocketTts!, ...previous.pocketTts, ...patch.pocketTts }
+        : previous.pocketTts
+    })
+    writeTTSLocalOverrides(patch)
+  }, [])
+
+  useEffect(() => {
+    if (!isOpen || ttsSettings.mode !== 'browser' || typeof window === 'undefined' || !window.speechSynthesis) {
+      setBrowserVoices([])
+      return
+    }
+    const synth = window.speechSynthesis
+    const refreshVoices = () => setBrowserVoices(synth.getVoices())
+    refreshVoices()
+    synth.addEventListener('voiceschanged', refreshVoices)
+    return () => synth.removeEventListener('voiceschanged', refreshVoices)
+  }, [isOpen, ttsSettings.mode])
+
+  useEffect(() => {
+    if (!isOpen || ttsSettings.mode !== 'local') return
+    let active = true
+    void import('@diffusionstudio/vits-web')
+      .then(({ PATH_MAP }) => {
+        if (active) setLocalVoices(Object.keys(PATH_MAP).sort())
+      })
+      .catch(() => {
+        if (active) setLocalVoices([])
+      })
+    return () => {
+      active = false
+    }
+  }, [isOpen, ttsSettings.mode])
 
   const hasWebGPU = useHasWebGPU()
 
@@ -177,6 +251,8 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
   })
 
   const fields = FIELD_MAP[provider]
+  const activeTtsMode = TTS_MODES.find((mode) => mode.value === ttsSettings.mode) ?? TTS_MODES[0]
+  const selectedVoice = ttsSettings.mode === 'pocket' ? (ttsSettings.pocketTts?.voice ?? 'marius') : ttsSettings.voice
 
   // Re-hydrate the form whenever it opens or the resolved settings change.
   useEffect(() => {
@@ -210,8 +286,13 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
 
   const handleReset = useCallback(async () => {
     clearLocalOverrides()
+    clearTTSLocalOverrides()
     const runtime = await loadRuntimeConfig()
     LLMSettingsState.set(resolveLLMConfig(runtime, {}))
+    TTSSettingsState.set(resolveTTSConfig(runtime, {}))
+    setPersonalityPreference('friendly')
+    setSelectedAvatarModel(AvatarOptions.Greg)
+    setAvatarUrlDraft('')
     onClose()
   }, [onClose])
 
@@ -490,11 +571,21 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
               applyAvatar(e.target.value)
             }}
           >
-            {AVATAR_KEYS.map((key) => (
-              <option key={key} value={key}>
-                {key}
-              </option>
-            ))}
+            <optgroup label="Built-in GLB and VRM">
+              {Object.keys(PICKER_MODEL_AVATARS).map((key) => (
+                <option key={key} value={key}>{key}</option>
+              ))}
+            </optgroup>
+            <optgroup label="Procedural avatar">
+              {Object.keys(ORB_AVATAR_OPTIONS).map((key) => (
+                <option key={key} value={key}>{key}</option>
+              ))}
+            </optgroup>
+            <optgroup label="Online CC0 models">
+              {Object.keys(CC0_AVATAR_SOURCES).map((key) => (
+                <option key={key} value={key}>{key}</option>
+              ))}
+            </optgroup>
             <option value="custom">Custom URL…</option>
           </select>
 
@@ -524,6 +615,117 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
               Facial rig: <strong>{facialRig.info.label}</strong> · {facialRig.names.length} channels
               {facialRig.tier === 'none' && ' — body animation only'}
             </div>
+          )}
+        </div>
+
+        <SectionHeader icon={<Sparkles size={13} aria-hidden />}>Personality</SectionHeader>
+        <div style={{ display: 'grid', gap: 8, marginBottom: 12 }}>
+          <label style={labelStyle} htmlFor="settings-personality">Conversation and motion style</label>
+          <select
+            id="settings-personality"
+            style={inputStyle}
+            value={personalitySettings.selected}
+            onChange={(event) => setPersonalityPreference(event.target.value)}
+          >
+            {PERSONALITY_OPTIONS.map((option) => (
+              <option key={option.id} value={option.id}>{option.label} — {option.description}</option>
+            ))}
+          </select>
+          <div style={{ fontSize: 11, opacity: 0.7 }}>
+            Applies to the avatar’s idle gesture mix and the next assistant response.
+          </div>
+        </div>
+
+        <SectionHeader icon={<AudioLines size={13} aria-hidden />}>Voice</SectionHeader>
+        <div style={{ display: 'grid', gap: 8, marginBottom: 12 }}>
+          <label style={labelStyle} htmlFor="settings-tts-mode">Speech engine</label>
+          <select
+            id="settings-tts-mode"
+            style={inputStyle}
+            value={ttsSettings.mode}
+            onChange={(event) => updateTTSSettings({ mode: event.target.value as TTSMode, voice: '' })}
+          >
+            {TTS_MODES.map((mode) => <option key={mode.value} value={mode.value}>{mode.label}</option>)}
+          </select>
+          <div style={{ fontSize: 11, opacity: 0.7 }}>{activeTtsMode.hint}</div>
+
+          {ttsSettings.mode === 'browser' && (
+            <>
+              <label style={labelStyle} htmlFor="settings-tts-voice">Device voice</label>
+              <select
+                id="settings-tts-voice"
+                style={inputStyle}
+                value={selectedVoice}
+                onChange={(event) => updateTTSSettings({ voice: event.target.value })}
+              >
+                <option value="">Device default</option>
+                {browserVoices.map((voice) => {
+                  const value = voice.voiceURI || voice.name
+                  return <option key={value} value={value}>{voice.name} · {voice.lang}</option>
+                })}
+              </select>
+              {browserVoices.length === 0 && <div style={{ fontSize: 11, opacity: 0.7 }}>No installed voices are exposed by this browser.</div>}
+            </>
+          )}
+
+          {ttsSettings.mode === 'local' && (
+            <>
+              <label style={labelStyle} htmlFor="settings-tts-voice">Piper voice</label>
+              <select
+                id="settings-tts-voice"
+                style={inputStyle}
+                value={localVoices.includes(selectedVoice) ? selectedVoice : ''}
+                onChange={(event) => updateTTSSettings({ voice: event.target.value })}
+              >
+                <option value="">Engine default ({'en_US-hfc_male-medium'})</option>
+                {localVoices.map((voice) => <option key={voice} value={voice}>{voice}</option>)}
+              </select>
+              {localVoices.length === 0 && <div style={{ fontSize: 11, opacity: 0.7 }}>Voice IDs load when the local voice catalog is available.</div>}
+            </>
+          )}
+
+          {ttsSettings.mode === 'pocket' && (
+            <>
+              <label style={labelStyle} htmlFor="settings-tts-voice">Pocket TTS voice</label>
+              <select
+                id="settings-tts-voice"
+                style={inputStyle}
+                value={POCKET_VOICES.includes(selectedVoice) ? selectedVoice : 'marius'}
+                onChange={(event) => updateTTSSettings({
+                  pocketTts: {
+                    serverUrl: ttsSettings.pocketTts?.serverUrl ?? defaultTTSConfig.pocketTts!.serverUrl,
+                    voice: event.target.value
+                  }
+                })}
+              >
+                {POCKET_VOICES.map((voice) => <option key={voice} value={voice}>{voice}</option>)}
+              </select>
+            </>
+          )}
+
+          {(ttsSettings.mode === 'remote' || ttsSettings.mode === 'headtts') && (
+            <>
+              <label style={labelStyle} htmlFor="settings-tts-voice">Backend voice ID (optional)</label>
+              <input
+                id="settings-tts-voice"
+                {...identifierInputProps}
+                style={inputStyle}
+                placeholder="Use the backend default"
+                list={ttsSettings.mode === 'remote' ? 'settings-openai-tts-voice-suggestions' : undefined}
+                value={ttsSettings.voice}
+                onChange={(event) => updateTTSSettings({ voice: event.target.value })}
+              />
+              {ttsSettings.mode === 'remote' && (
+                <>
+                  <datalist id="settings-openai-tts-voice-suggestions">
+                    {OPENAI_TTS_VOICE_SUGGESTIONS.map((voice) => <option key={voice} value={voice} />)}
+                  </datalist>
+                  <div style={{ fontSize: 11, opacity: 0.7 }}>
+                    Suggestions for OpenAI-compatible TTS; the configured server decides which voices it supports.
+                  </div>
+                </>
+              )}
+            </>
           )}
         </div>
 

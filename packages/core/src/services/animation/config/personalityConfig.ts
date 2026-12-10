@@ -1,5 +1,14 @@
 import type { PersonalityConfiguration } from '../animationTypes'
 
+export const PERSONALITY_OPTIONS = [
+  { id: 'friendly', label: 'Friendly', description: 'Warm and encouraging' },
+  { id: 'energetic', label: 'Energetic', description: 'Upbeat with more expressive movement' },
+  { id: 'calm', label: 'Calm', description: 'Measured and patient' },
+  { id: 'professional', label: 'Professional', description: 'Polished and direct' },
+  { id: 'playful', label: 'Playful', description: 'Light and witty when appropriate' },
+  { id: 'thoughtful', label: 'Thoughtful', description: 'Reflective and considerate' }
+] as const
+
 export const personalityConfigurations: Record<string, PersonalityConfiguration> = {
   friendly: {
     defaultCycleInterval: 8000,

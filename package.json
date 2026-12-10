@@ -39,6 +39,8 @@
     "test:l4": "playwright test -c playwright.config.capture.ts tests/scenarios",
     "test:capture": "playwright test -c playwright.config.capture.ts",
     "generate:avatar-media": "node scripts/generate-avatar-video.mjs",
+    "capture:astar-walk": "node scripts/capture-astar-walk.mjs",
+    "capture:avatar-ux": "node scripts/capture-avatar-ux.mjs",
     "generate:system-demo": "node scripts/generate-system-demo.mjs",
     "test:report": "playwright show-report playwright-report",
     "smoke:live": "node scripts/smoke-live.mjs"

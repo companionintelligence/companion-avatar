@@ -568,8 +568,14 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
               // Use global volume if available, otherwise fall back to config volume
               utterance.volume = window.globalTTSVolume ?? config.volume
 
-              // Parse voice gender from config and select appropriate voice
+              // Prefer an exact device voice selected in Settings. Older gender hints remain a
+              // compatibility fallback for saved configurations from before voice selection.
               const voices = cachedVoicesRef.current.length > 0 ? cachedVoicesRef.current : speechSynthesis.getVoices()
+              const exactVoice = voices.find((candidate) => candidate.voiceURI === voice || candidate.name === voice)
+              if (exactVoice) {
+                utterance.voice = exactVoice
+                console.log('TTS: Using selected voice:', exactVoice.name, exactVoice.lang)
+              }
               const isMale = voice.toLowerCase().includes('male')
               const isFemale = voice.toLowerCase().includes('female')
 
@@ -593,7 +599,7 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
               const preferredLangs = ['en-US', 'en-IN', 'en-GB'];
               let selectedVoice = undefined;
 
-              if (isMale || isFemale) {
+              if (!exactVoice && (isMale || isFemale)) {
                 const gender = isMale ? 'male' : 'female';
                 selectedVoice = preferredLangs.map(lang => findVoiceByLang(lang, isMale)).find(Boolean)
                   || voices.find(v => v.name.toLowerCase().includes(gender));
