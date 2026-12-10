@@ -21,11 +21,16 @@ type Story = StoryObj<typeof meta>
 
 export const WithServer: Story = {}
 
-/** With no server the sheet says so before the person confirms. */
+/** With no server the sheet says so before the person confirms, and still links the developer. */
 export const WithoutServer: Story = {
   args: { destination: null },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('dialog')).toHaveTextContent('No server is set up')
+    const canvas = within(canvasElement)
+    await expect(canvas.getByRole('dialog')).toHaveTextContent('No server is set up')
+    await expect(canvas.getByRole('link', { name: 'ci.computer/support' })).toHaveAttribute(
+      'href',
+      'https://ci.computer/support'
+    )
   }
 }
 

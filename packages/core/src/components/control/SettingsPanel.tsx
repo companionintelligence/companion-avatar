@@ -32,6 +32,7 @@ import {
   type ConsentKind
 } from '../../services/consent/remoteConsent'
 import { isIOSShell, isNativeShell } from '../../config/nativeShell'
+import { SUPPORT_URL } from '../../config/links'
 import { ConnectionStatusPanel } from '../common/ConnectionStatusPanel'
 import { LicencesSheet } from '../common/LicencesSheet'
 import { LLMSettingsState, STTSettingsState, TTSSettingsState } from '../../config/settingsStore'
@@ -75,10 +76,10 @@ const identifierInputProps = {
 
 /**
  * Pages the apps link to, which the shells open in the system browser. App Review wants the privacy
- * policy reachable inside the app (guideline 5.1.1(i)); the App Store listing names the same two.
+ * policy reachable inside the app (guideline 5.1.1(i)); the App Store listing names it and
+ * SUPPORT_URL.
  */
 const PRIVACY_POLICY_URL = 'https://ci.computer/privacy/companion-avatar'
-const SUPPORT_URL = 'https://ci.computer/support'
 
 /** A row of the About section: a full-width, thumb-sized link or button. */
 const aboutRowStyle: React.CSSProperties = {

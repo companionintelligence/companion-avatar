@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 
+import { SUPPORT_URL } from '../../config/links'
 import {
   REPORT_NOTE_MAX,
   REPORT_REASONS,
@@ -8,6 +9,7 @@ import {
   type ReportDestination,
   type ReportReason
 } from '../../services/report/reportReply'
+import { openInAppBrowser } from '../../utils/inAppBrowser'
 import { useVisibleViewportInsets } from '../../utils/useVisibleViewportInsets'
 import { sheetButtonStyle, sheetCardStyle, sheetOverlayStyle, sheetPrimaryButtonStyle } from '../common/sheetStyles'
 
@@ -174,6 +176,22 @@ export const ReportSheet = ({
             </p>
           )}
         </div>
+
+        {/* Outside the scrolling part, so it stays in view at every step: the developer can be reached with
+            no server set up, and when sending fails. */}
+        <p style={{ ...textStyle, margin: '0.5rem 0 0' }}>
+          To reach the developer, Companion Intelligence, visit{' '}
+          <a
+            href={SUPPORT_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={openInAppBrowser}
+            style={{ color: 'inherit', textDecoration: 'underline' }}
+          >
+            ci.computer/support
+          </a>
+          .
+        </p>
 
         <div style={{ display: 'flex', gap: '0.6rem', justifyContent: 'flex-end', marginTop: '0.75rem' }}>
           {step === 'form' ? (
