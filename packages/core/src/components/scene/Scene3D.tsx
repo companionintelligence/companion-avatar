@@ -16,6 +16,7 @@ import { DatacenterDiorama } from './environment/DatacenterDiorama'
 import { StudioEnvironment } from './environment/StudioEnvironment'
 import { GraphicsFallback } from './GraphicsFallback'
 import { WebGLGate } from './WebGLGate'
+import { useCameraFraming } from './useCameraFraming'
 import { useRendererConfig } from './rendering/useRendererConfig'
 import { configureRenderer, createWebGLContext } from './rendering/RendererConfig'
 import type { DeviceCapabilities, RenderQuality } from './rendering/RendererConfig'
@@ -30,7 +31,7 @@ import { XREnhancements } from './rendering/XREnhancements'
  *
  * `cameraDistance` — how far in front of the located head bone the camera parks.
  *   `sceneConfig.cameraPosition` is NOT where the camera ends up: AvatarModel finds the
- *   head bone on load and calls onHeadLocated, and handleHeadLocated below overwrites both
+ *   head bone on load and calls onHeadLocated, and useCameraFraming overwrites both
  *   position and target with it. So this distance is the only real framing control.
  *   MEASURED at 0.5 m against the real render (fov 50, aspect 1.78, camera ending up at
  *   [0, 1.638, 1.008] looking down -Z): 0 of the diorama's 11 props and 0 of its 3 walls
@@ -133,8 +134,7 @@ const SceneContent = ({
 }: Scene3DProps & { store: XRStore; quality: RenderQuality; capabilities: DeviceCapabilities; worldGroupRef: React.RefObject<THREE.Group | null>; worldScale: number; setRecenterHandler?: (fn: () => void) => void }) => {
   const controlsRef = useRef<React.ComponentRef<typeof OrbitControls> | null>(null)
   const { camera, gl, size: viewportSize } = useThree()
-  const [camTarget, setCamTarget] = useState<[number, number, number]>(sceneConfig.cameraTarget)
-  const [camPos, setCamPos] = useState<[number, number, number]>(sceneConfig.cameraPosition)
+  const { target: camTarget, frameHead, recenter } = useCameraFraming(camera, controlsRef, worldGroupRef, sceneConfig)
 
   // Configure renderer on mount with quality settings.
   //
@@ -151,30 +151,15 @@ const SceneContent = ({
   }, [gl, quality, webGPUEnabled, capabilities])
 
   useEffect(() => {
-    camera.position.set(camPos[0], camPos[1], camPos[2])
-    camera.lookAt(new THREE.Vector3(camTarget[0], camTarget[1], camTarget[2]))
-    if (controlsRef.current) {
-      controlsRef.current.target.set(camTarget[0], camTarget[1], camTarget[2])
-      controlsRef.current.update()
-    }
-  }, [camPos, camTarget, camera])
-
-  useEffect(() => {
     if (!setRecenterHandler) return
     setRecenterHandler(() => {
-      setCamTarget(sceneConfig.cameraTarget)
-      setCamPos(sceneConfig.cameraPosition)
+      recenter()
       if (worldGroupRef.current) {
         worldGroupRef.current.position.set(0, 0, 0)
         worldGroupRef.current.rotation.set(0, 0, 0)
       }
     })
-  }, [sceneConfig.cameraTarget, sceneConfig.cameraPosition, setRecenterHandler, worldGroupRef])
-
-  const handleHeadLocated = (target: [number, number, number], position: [number, number, number]) => {
-    setCamTarget(target)
-    setCamPos(position)
-  }
+  }, [recenter, setRecenterHandler, worldGroupRef])
 
   // Determine shadow settings based on quality
   const shadowMapSize = quality?.shadowMapSize || 1024
@@ -250,7 +235,7 @@ const SceneContent = ({
             emoteService={emoteService}
             animationService={animationService}
             ttsService={ttsService}
-            onHeadLocated={handleHeadLocated}
+            onHeadLocated={frameHead}
             cameraDistance={isPortrait ? look.portraitCameraDistance : look.cameraDistance}
             cameraTargetDrop={isPortrait ? look.portraitCameraTargetDrop : look.cameraTargetDrop}
             // NOTE: webGPUEnabled is deliberately NOT passed. It reports device
