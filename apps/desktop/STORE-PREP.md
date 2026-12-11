@@ -40,28 +40,21 @@ notarization for apps distributed through the Mac App Store; its store review al
 security checks. The direct route still needs notarization. See [Apple's notarization requirements](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)
 and [Tauri's Mac App Store guide](https://v2.tauri.app/distribute/app-store/).
 
-## Web-side changes the lead needs
+## Web runtime integration
 
-These are not in the desktop track and were not made here.
-
-1. **The WebXR emulator starts inside the desktop webview.** `createXRStore()` in
-   `packages/core/src/components/scene/Scene3D.tsx` (line 279) takes the `@pmndrs/xr` defaults. Its
-   `emulate` option defaults to `'metaQuest3'`, and the emulator is injected when
-   `location.hostname` is `localhost`. The Tauri origin is `tauri://localhost`, so the emulator
-   starts in the desktop webview. The probe found `navigator.xr` present and `navigator.userAgent`
-   replaced by a Quest 3 string. `useXRLayout` (`packages/core/src/utils/useXRLayout.ts`) can then
-   set `isXR` to true without a coarse pointer, and `detectSurfaceSync` reads the same string. The
-   browser harness at `127.0.0.1` did not start the emulator, which fits the hostname rule. Suggested
-   fix: pass `emulate: false` to `createXRStore` (and to any other call site) when
-   `'__TAURI_INTERNALS__' in window`, or behind a native-shell build flag.
-2. **Chat and voice calls go to the wrong origin.** `apiUrl()` in `packages/core/src/config/apiBase.ts`
-   prefixes `VITE_API_BASE` when it is set. The `apps/web/dist` snapshot was built without it, so
-   `/api/chat`, `/api/stt`, `/api/tts`, `/api/talk/token` and `/api/config/telemetry` resolve against
-   `tauri://localhost`. Build the bundle the shell loads with `VITE_API_BASE` set to the BFF's absolute
-   origin. The BFF now allows `tauri://localhost`, `http://tauri.localhost` and
-   `https://tauri.localhost` by default (`APP_ORIGINS` in `apps/proxy/src/config.ts`). The first of
-   these was not exercised at runtime.
-3. No web change is needed for the CSP. The desktop CSP now allows `blob:` in `connect-src`.
+1. **The WebXR emulator is already disabled in native shells.**
+   `Scene3D.tsx` calls `createXRStore({ emulate: false })` when `isNativeShell()` detects Tauri or
+   Capacitor. Confirm the desktop layout in runtime QA; no source change is outstanding for this
+   item.
+2. **Hosted chat and voice need a product decision.** `apiUrl()` in
+   `packages/core/src/config/apiBase.ts` prefixes `VITE_API_BASE` when set. The public native release
+   workflow intentionally builds without `VITE_API_BASE` or another server address, so it starts in
+   demo mode and relative `/api/*` requests cannot reach a hosted BFF from `tauri://localhost`. If the
+   Mac store build should include Companion-hosted chat and voice, set `VITE_API_BASE` to the public
+   HTTPS BFF origin and verify its CORS allowlist for `tauri://localhost`. If it remains a demo and
+   user-configured-server build, verify those promised paths and make the limitation clear in the
+   listing. This setting must not contain API credentials.
+3. No web change is needed for the CSP. The desktop CSP already allows `blob:` in `connect-src`.
 
 ## Distribution routes
 
@@ -146,8 +139,10 @@ store listing.
    wraps a website. The shell currently adds link handling and microphone access; Chat/voice runtime
    configuration still needs verification. Confirm the Mac app's native value, test it under the
    sandbox, and prepare real Mac screenshots before submitting.
-9. **Emulator and API base.** Decide with the web owner that the desktop build skips the WebXR
-   emulator and sets `VITE_API_BASE` (see Web-side changes).
+9. **Web runtime.** Native shells already disable the WebXR emulator. Decide whether the store build
+   includes Companion-hosted chat and voice: the current public release workflow omits `VITE_API_BASE`
+   and starts in demo mode. Set a public HTTPS BFF origin only if those hosted features are part of
+   this release, and verify CORS and the store build at runtime.
 
 ## Mac App Store setup
 
