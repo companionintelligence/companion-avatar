@@ -34,6 +34,28 @@ export const WithoutServer: Story = {
   }
 }
 
+/**
+ * An iPhone held sideways with the keyboard up for the note shows 166 of its 375 px. Cancel and Send
+ * report stay on the card, which cuts off whatever does not fit.
+ */
+export const KeyboardUpLandscape: Story = {
+  decorators: [
+    (Story) => (
+      <div style={{ position: 'relative', width: '100%', height: 166 }}>
+        <Story />
+      </div>
+    )
+  ],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const card = canvas.getByRole('dialog').getBoundingClientRect()
+    for (const name of ['Cancel', 'Send report']) {
+      const button = canvas.getByRole('button', { name }).getBoundingClientRect()
+      await expect(button.bottom).toBeLessThanOrEqual(card.bottom)
+    }
+  }
+}
+
 export const Sends: Story = {
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement)

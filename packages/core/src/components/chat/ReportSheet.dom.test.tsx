@@ -132,6 +132,21 @@ describe('reaching the developer from the report sheet', () => {
     expect(contact()).toBeInTheDocument()
   })
 
+  // Fixed above the buttons, it pushed them off an iPhone held sideways with the keyboard up (the
+  // KeyboardUpLandscape story measures that).
+  it('scrolls with the rest, and comes first in the form so it is in view as the sheet opens', async () => {
+    const send = vi.fn().mockRejectedValue(new Error('offline'))
+    render(<ReportSheet reply="Something." destination={destination} onHide={vi.fn()} onClose={vi.fn()} send={send} />)
+    const details = screen.getByRole('region', { name: 'Report details' })
+    expect(details.firstElementChild).toContainElement(contact())
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Violence' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Send report' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('could not be delivered')
+    expect(details).toContainElement(contact())
+  })
+
   it('opens it in the in-app browser inside the iPhone app', () => {
     vi.stubGlobal('Capacitor', { isNativePlatform: () => true, getPlatform: () => 'ios' })
     render(<ReportSheet reply="Something." destination={null} onHide={vi.fn()} onClose={vi.fn()} />)
