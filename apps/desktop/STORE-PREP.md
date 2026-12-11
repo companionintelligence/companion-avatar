@@ -27,7 +27,7 @@ made on 2026-11-14: all of them (see Payload).
 
 | Route | Current state | Remaining gate |
 | --- | --- | --- |
-| Direct download | The workflow and local script support Developer ID signing, hardened runtime, notarization and stapling. This Mac has a valid Developer ID Application identity. | The prior credential audit found no local notary credentials and no production GitHub environment/secrets. Add the API key and signing certificate securely, then run a signed dry run and inspect Gatekeeper/notary results. |
+| Direct download | The workflow and local script support Developer ID signing, hardened runtime, notarization and stapling. This Mac has a valid Developer ID Application identity. The GitHub `production` environment now exists and is restricted to the `main` branch. | No Apple release secrets are set in `production` yet. Add the API key and Developer ID signing certificate securely, then run a signed dry run and inspect Gatekeeper/notary results. |
 | Mac App Store | A separate local builder now configures App Sandbox, app/team entitlements, the embedded profile, a universal app, and a signed installer .pkg. The existing Apple Distribution and legacy Mac Installer Distribution identities are available on this Mac. | Create a Mac App Store Connect provisioning profile matching computer.ci.avatar; create a Mac app record/listing; then build, test sandbox behaviour and upload. |
 
 The signed-in App Store Connect page currently shows **iOS App Version 1.0**, Waiting for Review,
