@@ -30,9 +30,10 @@ made on 2026-11-14: all of them (see Payload).
 | Direct download | The workflow and local script support Developer ID signing, hardened runtime, notarization and stapling. This Mac has a valid Developer ID Application identity. The GitHub `production` environment now exists and is restricted to the `main` branch. | No Apple release secrets are set in `production` yet. Add the API key and Developer ID signing certificate securely, then run a signed dry run and inspect Gatekeeper/notary results. |
 | Mac App Store | A separate local builder now configures App Sandbox, app/team entitlements, the embedded profile, a universal app, and a signed installer .pkg. The existing Apple Distribution and legacy Mac Installer Distribution identities are available on this Mac. | Create a Mac App Store Connect provisioning profile matching computer.ci.avatar; create a Mac app record/listing; then build, test sandbox behaviour and upload. |
 
-The signed-in App Store Connect page currently shows **iOS App Version 1.0**, Waiting for Review,
-with build 494203 attached. The app selector search did not show a separate Mac listing for Companion
-Avatar. That iOS version is not a macOS submission.
+The App Store Connect tab selected during the 2026-12-11 check was **Companion Scan**, iOS version
+0.2.2. No App Store Connect changes were made from that page. Switch to the Companion Avatar app
+record before creating its macOS listing; an iOS version for another app cannot be used for this
+submission.
 
 The Developer ID and Mac App Store routes use different certificates and packages. Apple does not require
 notarization for apps distributed through the Mac App Store; its store review already performs equivalent
