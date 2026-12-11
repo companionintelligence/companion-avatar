@@ -1,7 +1,8 @@
 # Avatar Companion desktop: store prep
 
-Updated 2026-12-10 in the attached macos-store-prep-2026-12-10 worktree.
-No artifact has been signed, notarized, uploaded or submitted during this preparation.
+Updated 2026-12-11 in the attached macos-store-prep-2026-12-10 worktree.
+The local universal 0.2.0 direct-download app and DMG were signed, notarized, stapled, and accepted
+by Gatekeeper. They have not been uploaded to a public release or submitted to a store.
 Read the owner decisions at the end. Decision 5, which avatars, animations and props may ship, was
 made on 2026-11-14: all of them (see Payload).
 
@@ -17,7 +18,7 @@ made on 2026-11-14: all of them (see Payload).
 | CSP `connect-src` allows `blob:` (embedded GLTF textures load through blob URLs) | Changed. Checked in a browser against the same policy |
 | Window centred on the primary display (`center: true`) | Changed. Not shown to fix anything |
 | `src-tauri/Entitlements.plist` wired as `bundle.macOS.entitlements` | Wired. Debug build passes. Unsigned debug builds do not carry it |
-| `scripts/desktop-notarize.sh` | Signs, notarizes and staples direct-download builds; auto-selects one unambiguous Developer ID identity and accepts a notarytool Keychain profile. No notary credentials are configured here |
+| `scripts/desktop-notarize.sh` | Signs, notarizes and staples direct-download builds; auto-selects one unambiguous Developer ID identity and accepts a notarytool Keychain profile. On LiamBook, `CompanionAvatarNotary` validated and the 0.2.0 universal app and DMG passed notarization, stapling and Gatekeeper |
 | `scripts/macos-appstore.sh` | Added a separate universal, sandboxed .pkg path with profile, entitlement, app-signature and package-signature checks. A matching Mac App Store profile is still missing |
 | Windows NSIS target and thumbprint from the environment | Written. `scripts/desktop-build-windows.mjs` env checks tested on macOS. No Windows build |
 | Linux `deb` and `rpm` targets (AppImage dropped in v0.2.0) | Written in `src-tauri/tauri.linux.conf.json`. Built by `native-release.yml` on ubuntu-22.04, not on a local host |
@@ -27,7 +28,7 @@ made on 2026-11-14: all of them (see Payload).
 
 | Route | Current state | Remaining gate |
 | --- | --- | --- |
-| Direct download | The workflow and local script support Developer ID signing, hardened runtime, notarization and stapling. This Mac has a valid Developer ID Application identity. The GitHub `production` environment now exists and is restricted to the `main` branch. | No Apple release secrets are set in `production` yet. Add the API key and Developer ID signing certificate securely, then run a signed dry run and inspect Gatekeeper/notary results. |
+| Direct download | Local universal 0.2.0 app and DMG signed, notarized, stapled, and accepted by Gatekeeper on 2026-12-11. GitHub `production` exists and is restricted to `main`. | The local Developer ID cert is from the original authority, which stops signing on 2027-02-01. Obtain a G2 Developer ID certificate for ongoing releases. Add signing and notarization secrets to `production` if CI notarization is needed, then run a signed dry run. |
 | Mac App Store | A separate local builder now configures App Sandbox, app/team entitlements, the embedded profile, a universal app, and a signed installer .pkg. The existing Apple Distribution and legacy Mac Installer Distribution identities are available on this Mac. | Create a Mac App Store Connect provisioning profile matching computer.ci.avatar; create a Mac app record/listing; then build, test sandbox behaviour and upload. |
 
 The App Store Connect tab selected during the 2026-12-11 check was **Companion Scan**, iOS version
@@ -37,7 +38,8 @@ submission.
 
 The Developer ID and Mac App Store routes use different certificates and packages. Apple does not require
 notarization for apps distributed through the Mac App Store; its store review already performs equivalent
-security checks. The direct route still needs notarization. See [Apple's notarization requirements](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)
+security checks. Direct downloads require notarization; the local 0.2.0 artifact has passed. See
+[Apple's notarization requirements](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)
 and [Tauri's Mac App Store guide](https://v2.tauri.app/distribute/app-store/).
 
 ## Web runtime integration
@@ -223,10 +225,12 @@ Not verified:
   `Avatar Companion.app` from `src-tauri/target/debug/bundle/macos/`, keep the window on screen and
   in front, and take a screenshot.
 - Windows and Linux builds. There is no Windows or Linux host here.
-- Developer ID signing, notarization and stapling. Not run, to avoid sending the app to Apple.
+- The local universal 0.2.0 app and DMG passed Developer ID signing, Apple's notarization, stapling,
+  Gatekeeper assessment, universal-architecture inspection, and `hdiutil verify`. This does not verify
+  the Mac App Store package or end-user runtime behaviour.
 - Mac App Store sandbox behaviour under a real signature. The entitlements were checked only by
   ad-hoc signing a scratch copy.
 - WebXR in WKWebView or WebView2.
-- Chat and voice against a BFF. Not tested. The `/api/*` calls resolve against `tauri://localhost`
-  (web-side change 2).
+- Chat and voice against a hosted BFF. Not tested; the public build intentionally starts in demo mode
+  without `VITE_API_BASE` (see Web runtime integration).
 - Store acceptance by Apple or Microsoft.
