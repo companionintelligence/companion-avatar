@@ -1,11 +1,19 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ChatPanel } from './ChatPanel'
 import { ReportSheet } from './ReportSheet'
 
+const browser = vi.hoisted(() => ({ open: vi.fn(async (_options: unknown) => {}) }))
+vi.mock('@capacitor/browser', () => ({ Browser: browser }))
+
 const destination = { url: 'https://box.example/api/report', host: 'box.example' }
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  browser.open.mockClear()
+})
 
 describe('reporting from the chat', () => {
   const messages = [
@@ -94,5 +102,58 @@ describe('ReportSheet', () => {
   it('says a server that takes no reports gets none', () => {
     render(<ReportSheet reply="x" destination={null} serverTakesNoReports onHide={vi.fn()} onClose={vi.fn()} />)
     expect(screen.getByRole('dialog')).toHaveTextContent('The server you set up takes no reports')
+  })
+})
+
+describe('reaching the developer from the report sheet', () => {
+  const contact = () => screen.getByRole('link', { name: 'ci.computer/support' })
+
+  it('links the support page with no server set up, before and after the reply is hidden', async () => {
+    render(<ReportSheet reply="Something." destination={null} onHide={vi.fn()} onClose={vi.fn()} />)
+    expect(contact()).toHaveAttribute('href', 'https://ci.computer/support')
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Something else' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Hide reply' }))
+
+    expect(screen.getByRole('status')).toHaveTextContent('Nothing was sent.')
+    expect(contact()).toBeInTheDocument()
+  })
+
+  // A server without /api/report answers 404: the sheet says so and still names the developer.
+  it('still links it when the server cannot take the report', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('404 Not Found', { status: 404 })))
+    render(<ReportSheet reply="Something." destination={destination} onHide={vi.fn()} onClose={vi.fn()} />)
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Violence' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Send report' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('could not be delivered to box.example')
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+    expect(contact()).toBeInTheDocument()
+  })
+
+  // Fixed above the buttons, it pushed them off an iPhone held sideways with the keyboard up (the
+  // KeyboardUpLandscape story measures that).
+  it('scrolls with the rest, and comes first in the form so it is in view as the sheet opens', async () => {
+    const send = vi.fn().mockRejectedValue(new Error('offline'))
+    render(<ReportSheet reply="Something." destination={destination} onHide={vi.fn()} onClose={vi.fn()} send={send} />)
+    const details = screen.getByRole('region', { name: 'Report details' })
+    expect(details.firstElementChild).toContainElement(contact())
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Violence' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Send report' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('could not be delivered')
+    expect(details).toContainElement(contact())
+  })
+
+  it('opens it in the in-app browser inside the iPhone app', () => {
+    vi.stubGlobal('Capacitor', { isNativePlatform: () => true, getPlatform: () => 'ios' })
+    render(<ReportSheet reply="Something." destination={null} onHide={vi.fn()} onClose={vi.fn()} />)
+
+    const followed = fireEvent.click(contact())
+
+    expect(followed).toBe(false)
+    expect(browser.open).toHaveBeenCalledWith({ url: 'https://ci.computer/support', presentationStyle: 'fullscreen' })
   })
 })

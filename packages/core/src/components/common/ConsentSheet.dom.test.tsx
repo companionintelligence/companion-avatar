@@ -11,7 +11,7 @@ import {
 import { SettingsPanel } from '../control/SettingsPanel'
 import { ConsentSheet } from './ConsentSheet'
 
-type Shell = Window & { Capacitor?: unknown }
+type Shell = Window & { Capacitor?: unknown; webkitSpeechRecognition?: unknown }
 
 const server = { id: 'https://box.example', name: 'box.example' }
 
@@ -22,6 +22,7 @@ beforeEach(() => {
 
 afterEach(() => {
   delete (window as Shell).Capacitor
+  delete (window as Shell).webkitSpeechRecognition
 })
 
 describe('ConsentSheet', () => {
@@ -35,6 +36,7 @@ describe('ConsentSheet', () => {
     })
     const sheet = screen.getByRole('alertdialog')
     expect(sheet).toHaveAccessibleName('Send your chat to box.example?')
+    expect(sheet).toHaveTextContent('Companion Avatar sends this to the server at box.example')
     expect(sheet).toHaveTextContent('The earlier messages of this conversation')
     expect(sheet).not.toHaveTextContent('not encrypted')
 
@@ -58,10 +60,13 @@ describe('ConsentSheet', () => {
   it('says whose speech recognition gets the audio', async () => {
     render(<ConsentSheet />)
     act(() => {
-      void askConsent({ id: SYSTEM_SPEECH_ID, name: 'Apple' }, 'audio')
+      void askConsent({ id: SYSTEM_SPEECH_ID, name: 'your device’s speech service' }, 'audio')
     })
-    expect(screen.getByRole('alertdialog')).toHaveAccessibleName('Send your voice to Apple?')
-    expect(screen.getByRole('alertdialog')).toHaveTextContent('Audio from your microphone while you speak, to Apple')
+    expect(screen.getByRole('alertdialog')).toHaveAccessibleName('Send your voice to your device’s speech service?')
+    expect(screen.getByRole('alertdialog')).toHaveTextContent(
+      'Audio from your microphone while you speak, to your device’s speech service'
+    )
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('Companion Avatar does not record or keep the audio')
 
     await userEvent.click(screen.getByRole('button', { name: 'Not now' }))
     expect(hasConsent(SYSTEM_SPEECH_ID, 'audio')).toBe(false)
@@ -86,6 +91,19 @@ describe('Settings in the app', () => {
 
     expect(hasConsent(server.id, 'chat')).toBe(false)
     expect(screen.getByText(/Nothing you type or say is shared/)).toBeInTheDocument()
+  })
+
+  // iOS asks about Apple's recognizer with its own alert and keeps the answer, so it is not in the list.
+  it('says where voice goes on iPhone, and where to turn that off', async () => {
+    ;(window as Shell).Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios' }
+    ;(window as Shell).webkitSpeechRecognition = class {}
+    render(<SettingsPanel isOpen onClose={() => {}} />)
+
+    expect(screen.getByText(/uses iOS speech recognition, which can send your audio to Apple/)).toHaveTextContent(
+      'Privacy & Security, Speech Recognition'
+    )
+    expect(screen.getByText('Nothing you type or say is sent to a server until you allow it.')).toBeInTheDocument()
+    expect(screen.queryByText(/Nothing you type or say is shared/)).toBeNull()
   })
 
   it('offers only what works in an app, and starts a server address empty', () => {

@@ -21,7 +21,7 @@ try {
   await page.getByText('Start your companion').waitFor({ timeout: 20_000 })
   await page.screenshot({ path: join(outputDir, 'web-first-run-onboarding.png') })
 
-  await page.getByRole('button', { name: 'Skip', exact: true }).click()
+  await page.getByRole('button', { name: 'Continue', exact: true }).click()
   await page.getByText('Nothing here yet. Say hello, or type below.').waitFor({ timeout: 10_000 })
   await page.screenshot({ path: join(outputDir, 'web-chat-main.png') })
 

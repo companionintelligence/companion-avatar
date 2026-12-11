@@ -1,4 +1,4 @@
-# Avatar Companion mobile apps
+# Companion Avatar mobile apps
 
 Capacitor 8 shells around the web app that `apps/web` builds: an Android project in `android/` and an
 iOS project in `ios/`. `cap sync` copies the web build (`../web/dist`) into each project, so the apps
@@ -92,8 +92,9 @@ Store archive on your Mac; `.github/workflows/mobile-release.yml` makes one with
 ([docs/RELEASE-PIPELINES.md](../../docs/RELEASE-PIPELINES.md)). Signing, App Store Connect and review are
 in `STORE-PREP-IOS.md`; where each build ships is in [docs/PUBLISHING.md](../../docs/PUBLISHING.md).
 
-The iOS app, like the Android one, asks before it sends anything typed or said: to a server, or to the
-system's speech recognition. Each reply has **Report**; the app's own notices do not.
+The iOS app, like the Android one, asks before it sends anything typed or said to a server. Apple's speech
+recognition is asked about by iOS itself, with its own alert, so the app shows no sheet of its own for it.
+Each reply has **Report**; the app's own notices do not.
 
 **Settings → About** links the privacy policy and support pages, which open in the system browser. In the
 iOS app, **Licences and notices** also shows `THIRD-PARTY-NOTICES.txt`, `LICENSE.txt` and the voice

@@ -274,6 +274,8 @@ describe('the asset catalogue', () => {
   it('records the owner\'s decision with its date', () => {
     expect(ASSET_DECISION).toContain('2026-11-14')
     expect(ASSET_DECISION).toContain('permission to redistribute')
+    // NOTICE.md and the notes disagree on which apps the decision named, and the iOS app shows this text.
+    expect(ASSET_DECISION).not.toMatch(/\b(desktop|android|native|ios|iphone)\b/i)
   })
 
   it('credits the studio HDRI to Greg Zaal at Poly Haven under CC0', () => {

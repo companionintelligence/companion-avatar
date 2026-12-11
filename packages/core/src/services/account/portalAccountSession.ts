@@ -110,9 +110,9 @@ const INITIAL_STATE: PortalAccountSnapshot = {
 };
 
 export const SIGN_IN_ENDED =
-  "Your sign-in has ended. Sign in again to continue.";
+  "Your sign-in has ended. Sign in again to use your account.";
 export const SIGN_IN_EXPIRED =
-  "Your sign-in expired. Sign in again to continue.";
+  "Your sign-in expired. Sign in again to use your account.";
 
 function describeReply(reply: HttpReply): string {
   if (reply.status === 0) return reply.networkError || "no answer";

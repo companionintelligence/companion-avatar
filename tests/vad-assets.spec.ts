@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 
 /**
  * Voice input starts: turning the microphone on initialises MicVAD from the files the build ships
@@ -7,6 +7,13 @@ import { test, expect } from '@playwright/test'
  *
  *   pnpm exec playwright test tests/vad-assets.spec.ts --project chromium
  */
+
+/** Closes the onboarding card, then turns the microphone on with the Mic button, which is when it is asked for. */
+async function turnMicOn(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Continue', exact: true }).click({ timeout: 60_000 })
+  await page.getByRole('button', { name: 'Mic', exact: true }).click()
+}
+
 test('turning the microphone on starts the voice-activity detector with its own files', async ({ page }) => {
   const answers: { file: string; status: number; type: string }[] = []
   page.on('response', (response) => {
@@ -19,7 +26,7 @@ test('turning the microphone on starts the voice-activity detector with its own 
   })
 
   await page.goto('/')
-  await page.getByText('Enable Mic').click({ timeout: 60_000 })
+  await turnMicOn(page)
 
   // The status pill says "Listening" only once the detector's start() has resolved: the worklet, the model and
   // onnxruntime loaded. The open control panel hides the pill, so it is read, not looked at. (The
@@ -93,7 +100,7 @@ test('turning the microphone off leaves no track live, also after taps while the
   }
 
   await page.goto('/')
-  await page.getByText('Enable Mic').click({ timeout: 60_000 })
+  await turnMicOn(page)
   await expect.poll(() => modelRequests, { timeout: 45_000 }).toBeGreaterThan(0)
 
   // Off and on again, the controls hidden and shown (each a re-render), then off: all mid-load.
@@ -140,7 +147,7 @@ test("the status pill's Stop leaves the microphone off, and a tap on the pill tu
   const pill = (name: string) => page.locator(`[role="status"][aria-label="${name}"]`)
 
   await page.goto('/')
-  await page.getByText('Enable Mic').click({ timeout: 60_000 })
+  await turnMicOn(page)
   await expect(pill('Listening')).toBeAttached({ timeout: 45_000 })
   await expect.poll(liveTracks).toBe(1)
 
@@ -164,14 +171,8 @@ test("the status pill's Stop leaves the microphone off, and a tap on the pill tu
 
 /** A refused mic leaves the setting off, so the Mic button does not read on with nothing listening. */
 test('a microphone the browser then refuses leaves the Mic button off', async ({ page }) => {
-  // The first request is Enable Mic's own permission check. The detector's, which follows, is refused.
   await page.addInitScript(() => {
-    const getUserMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices)
-    let requests = 0
-    navigator.mediaDevices.getUserMedia = (constraints) =>
-      ++requests === 1
-        ? getUserMedia(constraints)
-        : Promise.reject(new DOMException('Permission denied', 'NotAllowedError'))
+    navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('Permission denied', 'NotAllowedError'))
   })
   const refused: string[] = []
   page.on('console', (message) => {
@@ -179,10 +180,11 @@ test('a microphone the browser then refuses leaves the Mic button off', async ({
   })
 
   await page.goto('/')
-  await page.getByText('Enable Mic').click({ timeout: 60_000 })
+  await turnMicOn(page)
 
   await expect.poll(() => refused.length, { timeout: 45_000 }).toBe(1)
   await expect(page.getByRole('button', { name: 'Mic', exact: true })).toBeVisible()
+  await expect(page.getByRole('alert')).toContainText('The microphone is blocked')
   // Off, and not tried again on its own.
   await page.waitForTimeout(2_000)
   expect(refused).toHaveLength(1)

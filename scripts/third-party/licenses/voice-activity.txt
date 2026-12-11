@@ -2,7 +2,7 @@ Licences of the voice-activity files in this folder
 ===================================================
 
 These files are shipped unmodified from the npm packages @ricky0123/vad-web
-and onnxruntime-web. They are not covered by Avatar Companion's own licence.
+and onnxruntime-web. They are not covered by Companion Avatar's own licence.
 
   vad.worklet.bundle.min.js     @ricky0123/vad-web, ISC
                                 https://github.com/ricky0123/vad

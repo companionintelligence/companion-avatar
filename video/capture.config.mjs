@@ -101,14 +101,13 @@
  * 5. Onboarding state is localStorage, and shot order matters.
  *    App.tsx shows OnboardingOverlay when `ci_avatar_onboarded` is unset. Each
  *    viewport gets one fresh context, and shots are captured in storyboard order,
- *    so `first-run` is filmed with the key unset and `hud-shell` clicks "Skip"
+ *    so `first-run` is filmed with the key unset and `hud-shell` clicks "Continue"
  *    (which persists the key) for every later shot. Deliberately do NOT seed
  *    `ci_avatar_onboarded` in the init script the way tests/scenarios/_scenario.ts
  *    does — that would make the FTUE beat unfilmable. Reordering the storyboard
  *    so `first-run` is not first will silently break that beat.
- *    We use "Skip", not "Enable Mic": Enable Mic sets microphone=true, which puts
- *    ChatInput into readOnly with a "🎤 Starting..." placeholder and would make
- *    the chat beat unfillable.
+ *    "Continue" only closes the card. The microphone stays off, so ChatInput stays
+ *    editable and the chat beat can be filled.
  *
  * 6. XR status text is environment-derived, AND IT IS AN OPEN POLICY QUESTION.
  *    ControlOverlay derives xrStatusText from navigator.xr.isSessionSupported()

@@ -55,9 +55,10 @@ export default defineConfig({
         }
       },
       {
-        // Component + browser-API logic — jsdom.
+        // Component + browser-API logic — jsdom. three is not deduped here: a deduped package resolves
+        // from the repo root, which does not depend on three, so a test could not import it at all.
         plugins: [react()],
-        resolve: { dedupe: ['react', 'react-dom', 'three'] },
+        resolve: { dedupe: ['react', 'react-dom'] },
         test: {
           name: 'core-dom',
           environment: 'jsdom',

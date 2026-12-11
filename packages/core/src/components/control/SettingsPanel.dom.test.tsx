@@ -6,6 +6,7 @@ import { SettingsPanel } from './SettingsPanel'
 import { AvatarState, AVATAR_SELECTION_STORAGE_KEY } from '../scene/avatar/avatarState'
 import { LLMSettingsState, TTSSettingsState } from '../../config/settingsStore'
 import { TTS_OVERRIDES_KEY } from '../../config/appConfigService'
+import { reportDestination } from '../../services/report/reportReply'
 import { PersonalitySettingsState } from '../../services/animation/personalityState'
 import { PERSONALITY_STORAGE_KEY } from '../../services/animation/personalityState'
 
@@ -379,6 +380,30 @@ describe('SettingsPanel in the apps', () => {
   })
   afterEach(() => {
     LLMSettingsState.set(saved)
+    localStorage.clear()
+  })
+
+  // A reviewer has one address to paste. Its path prefix must survive the check, the save and a report.
+  it('takes a pasted proxy address with a long path prefix, for health, chat and reports', async () => {
+    inApp()
+    LLMSettingsState.set({ ...saved, llm_provider: 'script' })
+    const fetchMock = vi.fn(
+      async () => new Response(JSON.stringify({ reachable: true }), { headers: { 'content-type': 'application/json' } })
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    const base = 'https://box.example/a/long/path/prefix/for/one/server'
+    render(<SettingsPanel isOpen onClose={vi.fn()} />)
+
+    await userEvent.selectOptions(screen.getByLabelText('LLM provider'), 'proxy')
+    await userEvent.click(screen.getByLabelText('Proxy URL'))
+    await userEvent.paste(` ${base}/api/chat/ `)
+    await userEvent.click(screen.getByRole('button', { name: 'Check connection' }))
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Chat: reachable'))
+    expect(fetchMock).toHaveBeenCalledWith(`${base}/api/health`, expect.anything())
+
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(LLMSettingsState.get().proxy_url).toBe(`${base}/api/chat`)
+    expect(reportDestination(LLMSettingsState.get())?.url).toBe(`${base}/api/report`)
   })
 
   it('leaves out the providers an app cannot use', () => {

@@ -17,6 +17,7 @@ import { AvatarBoundary } from './AvatarBoundary'
 import { locateAvatarHead } from './headLocate'
 import { OrbAvatar } from './orb/OrbAvatar'
 import { isOrbAvatarSource } from './orb/orbCatalog'
+import { setAvatarShadows } from './avatarShadows'
 import { addBoneOffsets, removeBoneOffsets, type AddedOffsets } from './boneOffsets'
 import { updateVrmFrameMotion } from './vrmFrameMotion'
 import { bindTracksToRawBones, captureBoneRests } from './vrmaRetarget'
@@ -119,6 +120,8 @@ interface AvatarModelProps {
    * correct in XR and in a room, wrong for a bust on a flat viewport.
    */
   spatialAudio?: boolean
+  /** Whether the avatar's meshes receive shadows. On by default; see RenderQuality.avatarSelfShadows. */
+  selfShadows?: boolean
 }
 
 // Custom hook to load external animation files, including VRMA animations.
@@ -212,7 +215,8 @@ const AvatarModelComponent = ({
   onHeadLocated,
   cameraDistance = 0.5,
   cameraTargetDrop = 0,
-  spatialAudio = false
+  spatialAudio = false,
+  selfShadows = true
 }: AvatarModelProps) => {
   const { camera: viewerCamera, gl: renderer } = useThree()
 
@@ -423,15 +427,7 @@ const AvatarModelComponent = ({
     // browser use) that is not "slower" — measured, it froze the render loop at
     // five frames and never recovered. `quality.useShadows` is already false on
     // those paths; this just respects it.
-    if (renderer.shadowMap?.enabled) {
-      avatarScene.traverse((child) => {
-        const mesh = child as THREE.Mesh
-        if (mesh.isMesh) {
-          mesh.castShadow = true
-          mesh.receiveShadow = true
-        }
-      })
-    }
+    if (renderer.shadowMap?.enabled) setAvatarShadows(avatarScene, selfShadows)
 
     morphTargetsRef.current = morphTargets
 
@@ -579,7 +575,7 @@ const AvatarModelComponent = ({
       setActiveFaceCompositor(null)
       setActiveFacialRig(null)
     }
-  }, [avatarScene, visemesEnabled, emotesEnabled, visemeService, emoteService, isVRM, vrm, viewerCamera, renderer, actions])
+  }, [avatarScene, visemesEnabled, emotesEnabled, visemeService, emoteService, isVRM, vrm, viewerCamera, renderer, actions, selfShadows])
 
   // Startup animation sequence
   useEffect(() => {

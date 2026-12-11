@@ -9,6 +9,10 @@ const IPHONE_UA =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148'
 const ANDROID_TABLET_UA =
   'Mozilla/5.0 (Linux; Android 15; SM-X900) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+const IPAD_UA =
+  'Mozilla/5.0 (iPad; CPU OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148'
+const QUEST_UA =
+  'Mozilla/5.0 (X11; Linux x86_64; Quest 3) AppleWebKit/537.36 (KHTML, like Gecko) OculusBrowser/35.0 Chrome/126.0.0.0 VR Safari/537.36'
 
 /** A WebGL2 context that reports a real GPU, so the tier is decided by the device class alone. */
 const gpuContext = {
@@ -18,8 +22,8 @@ const gpuContext = {
 }
 
 /** The globals detectCapabilities reads, as one device would report them. */
-const asDevice = (userAgent: string, maxTouchPoints: number | undefined, innerWidth: number) => {
-  vi.stubGlobal('navigator', { userAgent, maxTouchPoints })
+const asDevice = (userAgent: string, maxTouchPoints: number | undefined, innerWidth: number, webXR = false) => {
+  vi.stubGlobal('navigator', { userAgent, maxTouchPoints, ...(webXR ? { xr: {} } : {}) })
   vi.stubGlobal('window', { innerWidth, devicePixelRatio: 2 })
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => gpuContext }) })
 }
@@ -41,6 +45,26 @@ describe('device tier', () => {
     const quality = getRenderQuality(capabilities)
     expect(quality.shadowMapSize).toBe(1024)
     expect(quality.useSSAO).toBe(false)
+  })
+
+  // Its unfiltered 1024 shadow map draws a figure shading itself as square patches on the face and clothes.
+  it.each([
+    ['an iPad that browses as a Mac, as the app does', MAC_UA],
+    ['an iPad that says so', IPAD_UA]
+  ])('keeps shadows on %s, but the avatar does not shade itself', async (_label, userAgent) => {
+    asDevice(userAgent, 5, 1032)
+    const quality = getRenderQuality(await detectCapabilities())
+    expect(quality).toMatchObject({ useShadows: true, avatarSelfShadows: false })
+  })
+
+  it.each([
+    ['a desktop', MAC_UA, 0, false],
+    ['an Android tablet', ANDROID_TABLET_UA, 5, false],
+    ['a Quest', QUEST_UA, 0, true],
+    ['Vision Pro, which reads like an iPad but has WebXR', MAC_UA, 5, true]
+  ])('leaves %s shading its avatar as before', async (_label, userAgent, touchPoints, webXR) => {
+    asDevice(userAgent, touchPoints, 1280, webXR)
+    expect(getRenderQuality(await detectCapabilities()).avatarSelfShadows).toBe(true)
   })
 
   it.each([

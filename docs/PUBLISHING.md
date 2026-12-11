@@ -1,4 +1,4 @@
-# Publishing Avatar Companion
+# Publishing Companion Avatar
 
 Where each build goes, what is ready, and what only the owner can supply. Nothing in this repository
 signs with a release key, notarizes, uploads or submits anything on its own: every step below that
@@ -80,7 +80,7 @@ Not prepared: Chocolatey, Flatpak and the AUR.
 
 ### macOS
 
-`pnpm --filter @ci-avatar/desktop build` produces `Avatar Companion.app` and the dmg under
+`pnpm --filter @ci-avatar/desktop build` produces `Companion Avatar.app` and the dmg under
 `apps/desktop/src-tauri/target/release/bundle/` (with the Rust that `src-tauri/rust-toolchain.toml` pins). Add
 `--target universal-apple-darwin` for the build that runs on Apple silicon and Intel, as CI does. Then
 `apps/desktop/scripts/desktop-notarize.sh "<path to the .app>"` signs, notarizes and staples it. Run
@@ -187,9 +187,10 @@ user, and neither has been run.
   Android's and the desktop's? Today its tests require the refusal.
 - **iOS version.** Which number follows the live 1.0.
 - **Updates.** Direct downloads have no updater; Tauri's needs a signing key the owner generates.
-- **Privacy policy.** The apps link `https://ci.computer/privacy-policy` and `https://ci.computer/support`
-  from Settings (`SettingsPanel.tsx`); its app section describes another product. The store privacy
-  answers for microphone use, chat text sent to the proxy and Companion account sign-in.
+- **Privacy policy.** The apps link `https://ci.computer/privacy/companion-avatar` and
+  `https://ci.computer/support` from Settings (`SettingsPanel.tsx`); the policy page must be live before a
+  submission. The store privacy answers for microphone use, chat text sent to the proxy and Companion
+  account sign-in.
 - **Reports.** Report sends to the proxy the app chats with, so a report reaches Companion Intelligence
   only from a store build with a server of its own. Google Play asks for in-app flags that reach the
   developer.

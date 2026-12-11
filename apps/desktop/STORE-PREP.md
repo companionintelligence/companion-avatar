@@ -1,4 +1,4 @@
-# Avatar Companion desktop: store prep
+# Companion Avatar desktop: store prep
 
 Updated 2026-12-11 in the attached macos-store-prep-2026-12-10 worktree.
 The local universal 0.2.0 direct-download app and DMG were signed, notarized, stapled, and accepted
@@ -222,7 +222,7 @@ Not verified:
   (`CGSSessionScreenIsLocked` = `Yes`). In the runs that were probed, WebKit reported the page as
   hidden (`document.visibilityState` was `hidden`, `requestAnimationFrame` did not run) and painted
   nothing. The app is not known to be at fault. Repeat the check from an unlocked session: launch
-  `Avatar Companion.app` from `src-tauri/target/debug/bundle/macos/`, keep the window on screen and
+  `Companion Avatar.app` from `src-tauri/target/debug/bundle/macos/`, keep the window on screen and
   in front, and take a screenshot.
 - Windows and Linux builds. There is no Windows or Linux host here.
 - The local universal 0.2.0 app and DMG passed Developer ID signing, Apple's notarization, stapling,

@@ -12,6 +12,9 @@ import {
   LogoOverlay,
   ControlOverlay,
   OnboardingOverlay,
+  MicrophoneNotice,
+  microphoneProblem,
+  type MicrophoneProblem,
   connectionTargetFor,
   useAgent,
   useRememberedConnection,
@@ -50,18 +53,6 @@ const config = {
   llm: defaultLLMConfig
 }
 
-// Opens the microphone once, so the OS permission prompt appears from the Enable Mic tap. The
-// stream is released at once: the voice pipeline opens its own later. False if declined or no mic.
-async function requestMicrophone(): Promise<boolean> {
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
-    stream.getTracks().forEach((track) => track.stop())
-    return true
-  } catch {
-    return false
-  }
-}
-
 // ?env=datacenter-1970s opts into the 1970s research-datacenter environment around the
 // avatar (see @ci-avatar/core's DatacenterDiorama). Default stays the plain studio view.
 function resolveEnvironmentOverride(): EnvironmentPreset | undefined {
@@ -91,6 +82,8 @@ export const App = () => {
   const [sttSettings] = useSimpleStore(STTSettingsState)
   const [sceneActions, setSceneActions] = useState<SceneActions | null>(null)
   const [showOnboarding, setShowOnboarding] = useState(false)
+  // Why voice input last failed to start, until the person dismisses it or tries again.
+  const [micProblem, setMicProblem] = useState<MicrophoneProblem | null>(null)
   const [activationState, setActivationState] = useState<ActivationState>('unverified')
   // A relaunch no longer needs Check connection: the demo starts Demo-only, and a server checked
   // here before is checked again quietly (see useRememberedConnection).
@@ -125,14 +118,24 @@ export const App = () => {
     [sessionState, appState.autoSubmitEnabled, appState.bargeInEnabled, appState.microphone, llmSettings, ttsSettings, sttSettings]
   )
 
+  // The mic is asked for only when voice input is turned on. When it cannot be had, the setting goes off,
+  // so the Mic button does not read on while nothing is listening, and a notice says why. Turning it on
+  // again retries; after a .wasm that did not load, only a reload does.
+  const stopListeningBecause = (problem: MicrophoneProblem) => {
+    AppConfigState.set((prev) => ({ ...prev, microphone: false }))
+    setMicProblem(problem)
+  }
   const agent = useAgent(agentConfig, {
-    // So the Mic button does not read on while nothing is listening. Turning it on again retries; after a
-    // .wasm that did not load, only a reload does.
-    onMicUnavailable: () => AppConfigState.set((prev) => ({ ...prev, microphone: false }))
+    onMicUnavailable: (error) => stopListeningBecause(microphoneProblem(error)),
+    onSpeechRecognitionDenied: () => stopListeningBecause('speech-denied')
   })
+  useEffect(() => {
+    if (appState.microphone) setMicProblem(null)
+  }, [appState.microphone])
 
-  // In the apps the microphone turns on only once the person has allowed where its audio goes: the
-  // system's speech recognition, or their server's transcription.
+  // In the apps the microphone turns on only once the person has allowed where its audio goes: their
+  // server's transcription, or the system's speech recognition. iOS asks about its own recognizer with
+  // its alert, so there the Mic turns on at once, with no sheet of ours first.
   const voiceBlocked = useVoiceBlocked(sttSettings.remote)
   const withVoiceConsent = useCallback(
     (turnOn: () => void) => {
@@ -238,27 +241,10 @@ export const App = () => {
     }
   }, [])
 
-  const handleEnableMic = useCallback(() => {
-    const open = (microphone: boolean) => {
-      AppConfigState.set((prev) => ({ ...prev, microphone }))
-      setShowOnboarding(false)
-      rememberOnboarded()
-    }
-    // Ask from this tap, so the permission prompt answers the button. A declined prompt still opens
-    // the app, on text chat with the microphone off.
-    if (!consentApplies()) {
-      void requestMicrophone().then(open)
-      return
-    }
-    void askConsent(voiceDestination(sttSettings.remote), 'audio')
-      .then((allowed) => (allowed ? requestMicrophone() : false))
-      .then(open)
-  }, [sttSettings.remote])
-
-  const handleSkipOnboarding = useCallback(() => {
+  const handleContinue = useCallback(() => {
     setShowOnboarding(false)
-    // Skipping the microphone must not undo a check: onboarding has its own Check connection
-    // button, and a session it verified used to drop back to Unverified here.
+    // Closing the card must not undo a check: onboarding has its own Check connection button, and a
+    // session it verified used to drop back to Unverified here.
     setActivationState((current) =>
       current === 'unverified' && llmSettings.llm_provider === 'script' ? 'demo-only' : current
     )
@@ -337,8 +323,7 @@ export const App = () => {
         />
         <OnboardingOverlay
           isOpen={showOnboarding && !appState.microphone}
-          onEnableMic={handleEnableMic}
-          onSkip={handleSkipOnboarding}
+          onContinue={handleContinue}
           activationState={sessionState}
           llmProvider={llmSettings.llm_provider}
           llmTarget={connectionTargetFor(llmSettings)}
@@ -354,6 +339,7 @@ export const App = () => {
             onClose={() => setReportingId(null)}
           />
         )}
+        <MicrophoneNotice problem={micProblem} onDismiss={() => setMicProblem(null)} />
         <ConsentSheet />
       </div>
     </div>

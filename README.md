@@ -21,14 +21,14 @@ Embodied AI Avatar framework with WebXR and Vision Pro support.
 
 ## Builds
 
-Each Avatar app is named **Avatar**, plus what sets it apart from the other Avatar apps on that device, and wears a
-matching badge. A store listing says **Companion Avatar**. On a desktop the name is also the package and the menu
-entry, so it is the full one. `pnpm gen-icons` draws every icon ([apps/mobile/icon/README.md](apps/mobile/icon/README.md)).
+The store listings and the iPhone, iPad, Android and desktop apps are named **Companion Avatar**. Each other build
+is named **Avatar**, plus what sets it apart from the other Avatar apps on that device, and wears a matching badge.
+`pnpm gen-icons` draws every icon ([apps/mobile/icon/README.md](apps/mobile/icon/README.md)).
 
 | Icon | Name | Runs on | Made from | Where it stands |
 |---|---|---|---|---|
-| <img src="docs/images/builds/avatar.png" width="44" alt="Avatar icon"> | **Avatar** | iPhone and iPad | `apps/mobile` (Capacitor 8), [iOS](#ios) | Runs on the simulator and an iPhone; never submitted. The App Store record `com.companionintelligence.avatar` holds the Vision Pro app |
-| <img src="docs/images/builds/avatar.png" width="44" alt="Avatar icon"> | **Avatar** | Android phones and tablets | `apps/mobile` (Capacitor 8), [Android](#android) | v0.2.0 pre-release APK; not on Google Play |
+| <img src="docs/images/builds/avatar.png" width="44" alt="Companion Avatar icon"> | **Companion Avatar** | iPhone and iPad | `apps/mobile` (Capacitor 8), [iOS](#ios) | Runs on the simulator and an iPhone; never submitted. The App Store record `com.companionintelligence.avatar` holds the Vision Pro app |
+| <img src="docs/images/builds/avatar.png" width="44" alt="Companion Avatar icon"> | **Companion Avatar** | Android phones and tablets | `apps/mobile` (Capacitor 8), [Android](#android) | v0.2.0 pre-release APK; not on Google Play |
 | <img src="docs/images/builds/avatar.png" width="44" alt="Avatar icon"> | **Avatar** | Apple Vision Pro | `apps/vision-pro` (WebSpatial) | Version 1.0 on the App Store came from an older upload |
 | <img src="docs/images/builds/avatar.png" width="44" alt="Companion Avatar icon"> | **Companion Avatar** | macOS, Windows, Linux | `apps/desktop` (Tauri 2), `snap/` | v0.2.0 pre-release, as "Avatar Companion" |
 | <img src="docs/images/builds/avatar-web.png" width="44" alt="Avatar Web icon"> | **Avatar Web** | Any browser, installed as an app | `apps/web` | Live at [avatar.ci.computer](https://avatar.ci.computer) |
@@ -90,11 +90,14 @@ runtime and are **not** exercised in these captures (the dock reports
 
 ### First-run onboarding
 
-The microphone-permission modal shown on first load (before `ci_avatar_onboarded`
-is set in `localStorage`), layered over the live avatar scene. "Skip" drops
-straight into text chat.
+The card shown on first load (before `ci_avatar_onboarded` is set in
+`localStorage`), layered over the live avatar scene. **Continue** closes it, into
+text chat. It asks for nothing: the microphone is asked for when voice input is
+first turned on, with the Mic button.
 
-![First-run onboarding — dark](docs/media/webxr-onboarding-dark.png)
+![First-run onboarding, as it looked while it had Skip and Enable Mic buttons — dark](docs/media/webxr-onboarding-dark.png)
+
+The screenshot is from before the card's two buttons became one.
 
 ### HUD shell
 
@@ -322,7 +325,7 @@ first. `SHA256SUMS.txt` comes with every release.
 **Without a server** the apps run in demo mode, with no account:
 
 - the 3D avatar, every bundled avatar to pick from in Settings, its body animations, expressions and lip-sync;
-- text chat with the built-in demo responder: scripted answers, not a language model (the session says Demo-only);
+- text chat with the built-in demo responder: scripted answers, not a language model (the session says Scripted);
 - spoken replies with the system voice, where the app's WebView offers speech synthesis.
 
 They start with no connection: the scene's studio lighting is a file that ships with each app, not something

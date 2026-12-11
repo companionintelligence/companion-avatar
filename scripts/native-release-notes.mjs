@@ -91,7 +91,7 @@ export function releaseNotes({ files, tag, version, commit, repo, server = 'http
   line('- The 3D avatar, with every bundled avatar to pick from in Settings, its body animations, expressions and lip-sync.')
   line(
     '- Text chat with the built-in demo responder. Its answers are scripted, not from a language model, and the ' +
-      'session says **Demo-only**. If a first message is answered with "run Check connection", open Settings and ' +
+      'session says **Scripted**. If a first message is answered with "run Check connection", open Settings and ' +
       'press **Check connection** once.'
   )
   line('- Spoken replies, with the system voice, where the app\'s WebView offers speech synthesis.')

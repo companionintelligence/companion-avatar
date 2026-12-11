@@ -34,8 +34,8 @@ export function sessionStatus(page: Page) {
 
 /**
  * Pass the app's connection gate the way a person does on first launch: press Check connection in
- * the onboarding card, wait for the session to read Chat-only (or Memory-ready), then Skip the
- * microphone. Until a check has passed, the app answers every message with "I am not connected
+ * the onboarding card, wait for the session to read Chat-only (or Memory-ready), then Continue, which
+ * closes the card. Until a check has passed, the app answers every message with "I am not connected
  * yet" ("connection truth"), which is why the agent suite failed before it did this.
  */
 export async function passConnectionGate(page: Page): Promise<void> {
@@ -47,8 +47,8 @@ export async function passConnectionGate(page: Page): Promise<void> {
     const said = await page.getByRole('status').allInnerTexts()
     throw new Error(`Check connection did not pass. The page says: ${said.join(' | ').replace(/\s+/g, ' ')}`)
   }
-  await page.getByRole('button', { name: 'Skip' }).click()
-  // Skipping the microphone keeps the session the check established.
+  await page.getByRole('button', { name: 'Continue', exact: true }).click()
+  // Closing the card keeps the session the check established.
   await expect(sessionStatus(page)).toHaveAccessibleName(/^Session: (Chat-only|Memory-ready)$/)
 }
 

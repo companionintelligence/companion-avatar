@@ -13,6 +13,8 @@ export interface DeviceCapabilities {
   isDesktop: boolean
   isMobile: boolean
   isTablet: boolean
+  /** An iPad, whether it says so or browses as a Mac. Not a headset that passes for one. */
+  isIPad: boolean
   hasWebGPU: boolean
   hasWebGL2: boolean
   devicePixelRatio: number
@@ -46,6 +48,8 @@ export interface RenderQuality {
   outputColorSpace: THREE.ColorSpace
   maxLights: number
   useShadows: boolean
+  /** Whether the avatar's own meshes receive shadows. With shadows on, they cast onto the floor either way. */
+  avatarSelfShadows: boolean
   useFXAA: boolean
   useSSAO: boolean
 }
@@ -63,6 +67,8 @@ export const detectCapabilities = async (): Promise<DeviceCapabilities> => {
     isIPadAsMac || /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)
   const isTablet = isIPadAsMac || (/iPad|Android/i.test(navigator.userAgent) && window.innerWidth > 768)
   const isDesktop = !isMobile && !isTablet
+  // Vision Pro's Safari reads like an iPad too. It has WebXR, which iPadOS does not.
+  const isIPad = (isIPadAsMac || /iPad/i.test(navigator.userAgent)) && !('xr' in navigator)
 
   // Check WebGPU support
   let hasWebGPU = false
@@ -108,6 +114,7 @@ export const detectCapabilities = async (): Promise<DeviceCapabilities> => {
     isDesktop,
     isMobile,
     isTablet,
+    isIPad,
     hasWebGPU,
     hasWebGL2,
     devicePixelRatio,
@@ -146,7 +153,7 @@ export const getRenderQuality = (capabilities: DeviceCapabilities, forceQuality?
   }
 
   // Base settings
-  const settings: Record<'low' | 'medium' | 'high', RenderQuality> = {
+  const settings: Record<'low' | 'medium' | 'high', Omit<RenderQuality, 'avatarSelfShadows'>> = {
     low: {
       shadowMapSize: 512,
       antialiasing: false,
@@ -185,7 +192,9 @@ export const getRenderQuality = (capabilities: DeviceCapabilities, forceQuality?
     }
   }
 
-  return settings[quality]
+  // An iPad's shadows are unfiltered (BasicShadowMap) and its 1024 map covers 10 m, about a centimetre a
+  // texel, so a figure that shades itself shows square patches on the face, hair and clothes.
+  return { ...settings[quality], avatarSelfShadows: !capabilities.isIPad }
 }
 
 /**

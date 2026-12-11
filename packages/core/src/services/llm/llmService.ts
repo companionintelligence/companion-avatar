@@ -355,7 +355,7 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
             color: 'loading',
             text:
               activationState === 'demo-only'
-                ? 'Demo mode — no private memory'
+                ? 'Scripted replies — no private memory'
                 : state.loading
                   ? 'Model loading, using fallback responses...'
                   : 'Model not ready, using fallback responses...'

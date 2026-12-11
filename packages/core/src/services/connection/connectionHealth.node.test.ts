@@ -39,7 +39,8 @@ describe('activation state', () => {
 
   it('provides stable labels for the user-facing state', () => {
     expect(activationStateLabel('unverified')).toBe('Unverified')
-    expect(activationStateLabel('demo-only')).toBe('Demo-only')
+    // The label says what the replies are: App Review reads "demo" as a beta build (guideline 2.2).
+    expect(activationStateLabel('demo-only')).toBe('Scripted')
     expect(activationStateLabel('chat-only')).toBe('Chat-only')
     expect(activationStateLabel('memory-ready')).toBe('Memory-ready')
   })
@@ -50,6 +51,9 @@ describe('the server a check goes to', () => {
     expect(bffHealthUrl('https://hub.example/api/chat')).toBe('https://hub.example/api/health')
     expect(bffHealthUrl('https://hub.example:8787/api/chat/')).toBe('https://hub.example:8787/api/health')
     expect(bffHealthUrl('https://hub.example/avatar/api/chat')).toBe('https://hub.example/avatar/api/health')
+    expect(bffHealthUrl('https://hub.example/a/long/path/prefix/for/one/server/api/chat')).toBe(
+      'https://hub.example/a/long/path/prefix/for/one/server/api/health'
+    )
   })
 
   it('falls back to the origin for an absolute URL with another path', () => {

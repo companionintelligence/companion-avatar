@@ -10,6 +10,17 @@ const gradle = await readFile(path.join(here, '../android/app/build.gradle'), 'u
 const pkg = JSON.parse(await readFile(path.join(here, '../package.json'), 'utf8'));
 const manifest = await readFile(path.join(here, '../android/app/src/main/AndroidManifest.xml'), 'utf8');
 const infoPlist = await readFile(path.join(here, '../ios/App/App/Info.plist'), 'utf8');
+const strings = await readFile(path.join(here, '../android/app/src/main/res/values/strings.xml'), 'utf8');
+
+test('the phone apps are named Companion Avatar on the home screen and in their permission prompts', () => {
+  assert.match(infoPlist, /<key>CFBundleDisplayName<\/key>\s*<string>Companion Avatar<\/string>/);
+  for (const name of ['app_name', 'title_activity_main']) {
+    assert.match(strings, new RegExp(`<string name="${name}">Companion Avatar</string>`));
+  }
+  const reasons = [...infoPlist.matchAll(/<key>NS\w+UsageDescription<\/key>\s*<string>([^<]*)<\/string>/g)];
+  assert.equal(reasons.length, 3);
+  for (const [, reason] of reasons) assert.match(reason, /^Companion Avatar /);
+});
 
 test('iOS says why it uses the microphone and speech recognition', () => {
   // WKWebView refuses speech input without both, and App Review rejects an empty reason.
@@ -44,9 +55,9 @@ test('the iOS launch screen shows the app mark on the app background colour', as
   for (const { filename } of images) await access(path.join(set, filename));
 });
 
-test('Avatar mobile config embeds the app and does not load the hosted site', () => {
+test('Companion Avatar mobile config embeds the app and does not load the hosted site', () => {
   assert.match(config, /appId:\s*'com\.companionintelligence\.avatar'/);
-  assert.match(config, /appName:\s*'Avatar'/);
+  assert.match(config, /appName:\s*'Companion Avatar'/);
   assert.match(config, /webDir:\s*'\.\.\/web\/dist'/);
   assert.doesNotMatch(config, /server:\s*\{[^}]*url:/s);
 });

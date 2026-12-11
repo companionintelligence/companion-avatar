@@ -11,7 +11,7 @@ import {
 } from '../consent/remoteConsent'
 import { useSTTService } from './sttService'
 
-type Shell = Window & { Capacitor?: unknown; webkitSpeechRecognition?: unknown }
+type Shell = Window & { Capacitor?: unknown; __TAURI_INTERNALS__?: unknown; webkitSpeechRecognition?: unknown }
 
 /** Records what is asked of the system recognizer. */
 const calls: string[] = []
@@ -42,31 +42,32 @@ beforeEach(() => {
   localStorage.clear()
   __resetConsentForTests()
   unregister = registerConsentPresenter()
-  ;(window as Shell).Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios' }
   ;(window as Shell).webkitSpeechRecognition = FakeRecognition
 })
 
 afterEach(() => {
   unregister()
   delete (window as Shell).Capacitor
+  delete (window as Shell).__TAURI_INTERNALS__
   delete (window as Shell).webkitSpeechRecognition
   vi.restoreAllMocks()
 })
 
-const allowApple = async () => {
-  const answered = askConsent({ id: SYSTEM_SPEECH_ID, name: 'Apple' }, 'audio')
+const allowSystemSpeech = async () => {
+  const answered = askConsent({ id: SYSTEM_SPEECH_ID, name: 'your device’s speech service' }, 'audio')
   act(() => answerConsent(true))
   await answered
 }
 
 describe('the system recognizer in the app', () => {
   it('is not started until its audio is allowed, and is dropped when that is withdrawn', async () => {
+    ;(window as Shell).__TAURI_INTERNALS__ = {}
     const { result } = renderHook(() => useSTTService())
 
     act(() => result.current.actions.startListening())
     expect(calls).not.toContain('start')
 
-    await allowApple()
+    await allowSystemSpeech()
     expect(calls).toContain('start')
 
     calls.length = 0
@@ -75,8 +76,16 @@ describe('the system recognizer in the app', () => {
     expect(calls).not.toContain('start')
   })
 
+  it('starts at once on iOS, whose own alert asks', () => {
+    ;(window as Shell).Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios' }
+    const { result } = renderHook(() => useSTTService())
+
+    act(() => result.current.actions.startListening())
+
+    expect(calls).toContain('start')
+  })
+
   it('starts at once on the web, where no consent applies', () => {
-    delete (window as Shell).Capacitor
     const { result } = renderHook(() => useSTTService())
 
     act(() => result.current.actions.startListening())

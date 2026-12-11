@@ -209,14 +209,7 @@ export const App = () => {
     }
   }, [])
 
-  const handleEnableMic = useCallback(() => {
-    AppConfigState.set((prev) => ({ ...prev, microphone: true }))
-    agent.actions.initializeVAD()
-    setShowOnboarding(false)
-    markOnboarded()
-  }, [agent.actions])
-
-  const handleSkipOnboarding = useCallback(() => {
+  const handleContinue = useCallback(() => {
     setActivationState((current) =>
       current === 'unverified' && llmSettings.llm_provider === 'script' ? 'demo-only' : current
     )
@@ -270,8 +263,7 @@ export const App = () => {
         </div>
         <OnboardingOverlay
           isOpen={showOnboarding && !appState.microphone}
-          onEnableMic={handleEnableMic}
-          onSkip={handleSkipOnboarding}
+          onContinue={handleContinue}
           activationState={activationState}
           llmProvider={llmSettings.llm_provider}
           onActivationStateChange={setActivationState}

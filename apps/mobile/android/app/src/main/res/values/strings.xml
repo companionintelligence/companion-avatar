@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Avatar</string>
-    <string name="title_activity_main">Avatar</string>
+    <string name="app_name">Companion Avatar</string>
+    <string name="title_activity_main">Companion Avatar</string>
     <string name="package_name">com.companionintelligence.avatar</string>
     <string name="custom_url_scheme">com.companionintelligence.avatar</string>
 </resources>

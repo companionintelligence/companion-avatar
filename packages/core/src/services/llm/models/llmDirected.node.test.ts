@@ -39,8 +39,14 @@ describe('the demo’s scripted replies', () => {
     await expect(ask(message)).resolves.toSatisfy(startsWithOneOf(repliesFor(trigger)))
   })
 
-  it('says it is only a demo when nothing matches', async () => {
+  it('falls back to the default replies when nothing matches', async () => {
     await expect(ask('Tell me about this jacket.')).resolves.toSatisfy(startsWithOneOf(repliesFor('default')))
+  })
+
+  // App Review reads "demo" as a beta build (guideline 2.2). The replies say they are scripted instead.
+  it('never calls the app a demo', () => {
+    const everything = catalogue.triggers.flatMap((group) => group.responses.map((reply) => reply.response))
+    expect(everything.filter((reply) => /demo/i.test(reply))).toEqual([])
   })
 
   it('never claims a model is on its way', () => {

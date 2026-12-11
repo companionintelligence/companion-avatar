@@ -197,7 +197,7 @@ export function deriveActivationState(health: ConnectionHealth, provider?: LLMPr
 export function activationStateLabel(state: ActivationState): string {
   switch (state) {
     case 'demo-only':
-      return 'Demo-only'
+      return 'Scripted'
     case 'chat-only':
       return 'Chat-only'
     case 'memory-ready':

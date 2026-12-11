@@ -136,7 +136,7 @@ describe('the app icons', () => {
     }
   }, 30_000)
 
-  it('show the phone apps, Vision Pro and the desktop app the plain mark: each is the one "Avatar" on its device', () => {
+  it('show the phone apps, Vision Pro and the desktop app the plain mark: each is the main app on its device', () => {
     // The same 512 px design, drawn square for Google Play and Vision Pro.
     expect(bytes('apps/vision-pro/public/icons/icon512.png').equals(bytes('apps/mobile/icon/play-store-512.png'))).toBe(true)
     // The same rounded design for the desktop app's Linux snap and the browser tab.

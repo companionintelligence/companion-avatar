@@ -209,7 +209,7 @@ export const ChatPanel = ({ messages, activationState = 'unverified', onReport }
                 }}
               >
                 {activationState === 'demo-only'
-                  ? 'Demo mode: replies are scripted, with no AI model or server. Say hello, or type below.'
+                  ? 'Replies are scripted, with no AI model or server. Say hello, or type below.'
                   : 'Nothing here yet. Say hello, or type below.'}
               </p>
             ) : (

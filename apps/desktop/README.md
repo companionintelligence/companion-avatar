@@ -1,4 +1,4 @@
-# Avatar Companion desktop app
+# Companion Avatar desktop app
 
 A Tauri 2 window around the web app that `apps/web` builds, for Windows, macOS and Linux. The web
 build is compiled into the binary (`frontendDist`), so the app loads no remote URL. The shell's one

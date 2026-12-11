@@ -24,15 +24,18 @@ import {
 } from '../../services/llm/config/llmConfig'
 import { useConnectionCheck } from '../../services/connection/useConnectionCheck'
 import {
+  askedByIOS,
   consentApplies,
   useConsentState,
+  voiceDestination,
   withdrawConsent,
   type ConsentKind
 } from '../../services/consent/remoteConsent'
 import { isIOSShell, isNativeShell } from '../../config/nativeShell'
+import { SUPPORT_URL } from '../../config/links'
 import { ConnectionStatusPanel } from '../common/ConnectionStatusPanel'
 import { LicencesSheet } from '../common/LicencesSheet'
-import { LLMSettingsState, TTSSettingsState } from '../../config/settingsStore'
+import { LLMSettingsState, STTSettingsState, TTSSettingsState } from '../../config/settingsStore'
 import {
   clearLocalOverrides,
   clearTTSLocalOverrides,
@@ -73,10 +76,10 @@ const identifierInputProps = {
 
 /**
  * Pages the apps link to, which the shells open in the system browser. App Review wants the privacy
- * policy reachable inside the app (guideline 5.1.1(i)); the App Store listing names the same two.
+ * policy reachable inside the app (guideline 5.1.1(i)); the App Store listing names it and
+ * SUPPORT_URL.
  */
 const PRIVACY_POLICY_URL = 'https://ci.computer/privacy/companion-avatar'
-const SUPPORT_URL = 'https://ci.computer/support'
 
 /** A row of the About section: a full-width, thumb-sized link or button. */
 const aboutRowStyle: React.CSSProperties = {
@@ -203,7 +206,7 @@ const PROVIDERS: { value: LLMProvider; label: string }[] = [
   { value: 'ollama', label: 'Ollama (direct)' },
   { value: 'openai', label: 'OpenAI-compatible' },
   { value: 'mlc', label: 'On-device (WebLLM)' },
-  { value: 'script', label: 'Demo (scripted, no server)' }
+  { value: 'script', label: 'Scripted replies (no server)' }
 ]
 
 /**
@@ -215,6 +218,13 @@ const NOT_IN_APPS: ReadonlySet<LLMProvider> = new Set(['openai', 'mlc'])
 
 /** What an allowed kind of data is called. */
 const SHARED: Record<ConsentKind, string> = { chat: 'your chat', speech: 'replies to be spoken', audio: 'your voice' }
+
+const sharingNoteStyle: React.CSSProperties = {
+  fontSize: '0.78rem',
+  lineHeight: 1.5,
+  color: 'var(--muted-foreground)',
+  margin: '0 0 0.75rem'
+}
 
 /**
  * A saved address as the form shows it. An app's default is a bare path on its own origin, which
@@ -312,6 +322,10 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
 
   const hasWebGPU = useHasWebGPU()
   const { grants } = useConsentState()
+  const [sttSettings] = useSimpleStore(STTSettingsState)
+  // Voice that goes to Apple is not in the list below: iOS asks about it and keeps the answer.
+  const voice = voiceDestination(sttSettings.remote)
+  const voiceIsAskedByIOS = voice !== null && askedByIOS(voice.id)
   const [showLicences, setShowLicences] = useState(false)
 
   const [provider, setProvider] = useState<LLMProvider>(settings.llm_provider ?? 'proxy')
@@ -355,7 +369,9 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
 
   const handleSave = useCallback(() => {
     const patch: Partial<LLMConfig> = { llm_provider: provider }
-    if (fields.urlKey) patch[fields.urlKey] = url.trim() as never
+    // A pasted address keeps its path, minus a trailing slash: chat posts to it as saved, and the proxy
+    // answers /api/chat, not /api/chat/.
+    if (fields.urlKey) patch[fields.urlKey] = url.trim().replace(/\/+$/, '') as never
     if (fields.modelKey) patch[fields.modelKey] = model.trim() as never
     writeLocalOverrides(patch)
     LLMSettingsState.set((prev) => ({ ...prev, ...patch }))
@@ -662,9 +678,10 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
           <>
             <SectionHeader icon={<ShieldCheck size={13} aria-hidden />}>Sharing</SectionHeader>
             {grants.length === 0 ? (
-              <p style={{ fontSize: '0.78rem', lineHeight: 1.5, color: 'var(--muted-foreground)', margin: '0 0 0.75rem' }}>
-                Nothing you type or say is shared. The app asks before it sends anything to a server or to a
-                speech service.
+              <p style={sharingNoteStyle}>
+                {voiceIsAskedByIOS
+                  ? 'Nothing you type or say is sent to a server until you allow it.'
+                  : 'Nothing you type or say is shared. The app asks before it sends anything to a server or to a speech service.'}
               </p>
             ) : (
               <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 0.75rem' }}>
@@ -700,6 +717,13 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
                   </li>
                 ))}
               </ul>
+            )}
+            {voiceIsAskedByIOS && (
+              <p style={sharingNoteStyle}>
+                Voice input uses iOS speech recognition, which can send your audio to Apple. iOS asks you before the
+                first use. You can turn it off in your device’s Settings, under Privacy &amp; Security, Speech
+                Recognition.
+              </p>
             )}
           </>
         )}

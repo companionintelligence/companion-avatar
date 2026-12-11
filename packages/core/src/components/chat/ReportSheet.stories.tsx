@@ -21,11 +21,38 @@ type Story = StoryObj<typeof meta>
 
 export const WithServer: Story = {}
 
-/** With no server the sheet says so before the person confirms. */
+/** With no server the sheet says so before the person confirms, and still links the developer. */
 export const WithoutServer: Story = {
   args: { destination: null },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('dialog')).toHaveTextContent('No server is set up')
+    const canvas = within(canvasElement)
+    await expect(canvas.getByRole('dialog')).toHaveTextContent('No server is set up')
+    await expect(canvas.getByRole('link', { name: 'ci.computer/support' })).toHaveAttribute(
+      'href',
+      'https://ci.computer/support'
+    )
+  }
+}
+
+/**
+ * An iPhone held sideways with the keyboard up for the note shows 166 of its 375 px. Cancel and Send
+ * report stay on the card, which cuts off whatever does not fit.
+ */
+export const KeyboardUpLandscape: Story = {
+  decorators: [
+    (Story) => (
+      <div style={{ position: 'relative', width: '100%', height: 166 }}>
+        <Story />
+      </div>
+    )
+  ],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const card = canvas.getByRole('dialog').getBoundingClientRect()
+    for (const name of ['Cancel', 'Send report']) {
+      const button = canvas.getByRole('button', { name }).getBoundingClientRect()
+      await expect(button.bottom).toBeLessThanOrEqual(card.bottom)
+    }
   }
 }
 

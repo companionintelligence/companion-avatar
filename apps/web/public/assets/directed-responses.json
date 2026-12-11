@@ -8,27 +8,27 @@
       "responses": [
         {
           "id": "welcome1",
-          "response": "Hello! This is demo mode, so I only have a few scripted lines.",
+          "response": "Hello! My replies are scripted, so I only have a few lines.",
           "emotion": "friendly"
         },
         {
           "id": "welcome2",
-          "response": "Hi there! You're seeing the demo. My replies are scripted.",
+          "response": "Hi there! My replies are scripted, not written by an AI.",
           "emotion": "enthusiastic"
         },
         {
           "id": "welcome3",
-          "response": "Hello! Welcome to the demo. No AI model is behind these words.",
+          "response": "Hello! Welcome. No AI model is behind these words.",
           "emotion": "welcoming"
         },
         {
           "id": "welcome4",
-          "response": "Hey! Nice to meet you. I'm the demo version of your companion.",
+          "response": "Hey! Nice to meet you. For now my replies are scripted.",
           "emotion": "casual"
         },
         {
           "id": "welcome5",
-          "response": "Greetings! This is a scripted demo. Try saying thanks or goodbye.",
+          "response": "Greetings! These replies are scripted. Try saying thanks or goodbye.",
           "emotion": "eager"
         },
         {
@@ -38,12 +38,12 @@
         },
         {
           "id": "welcome7",
-          "response": "Hello there! Wonderful to see you. This demo has a handful of lines.",
+          "response": "Hello there! Wonderful to see you. I have a handful of scripted lines.",
           "emotion": "joyful"
         },
         {
           "id": "welcome8",
-          "response": "Hi! I'm the demo avatar. Add your own server in Settings to chat with a real model.",
+          "response": "Hi! I speak from a script. Add your own server in Settings to chat with a real model.",
           "emotion": "confident"
         }
       ]
@@ -56,7 +56,7 @@
       "responses": [
         {
           "id": "weather1",
-          "response": "This demo can't check the weather. I hope it's nice where you are!",
+          "response": "I can't check the weather. I hope it's nice where you are!",
           "emotion": "neutral"
         },
         {
@@ -66,22 +66,22 @@
         },
         {
           "id": "weather3",
-          "response": "No weather in this demo. It only has a few scripted lines.",
+          "response": "No weather from me. I only have a few scripted lines.",
           "emotion": "helpful"
         },
         {
           "id": "weather4",
-          "response": "I can't see the weather. This is a scripted demo.",
+          "response": "I can't see the weather. These lines are scripted.",
           "emotion": "supportive"
         },
         {
           "id": "weather5",
-          "response": "No weather data in demo mode, I'm afraid.",
+          "response": "No weather data in my script, I'm afraid.",
           "emotion": "cheerful"
         },
         {
           "id": "weather6",
-          "response": "This demo isn't connected to anything, weather included.",
+          "response": "My script isn't connected to anything, weather included.",
           "emotion": "informative"
         }
       ]
@@ -94,7 +94,7 @@
       "responses": [
         {
           "id": "help1",
-          "response": "This is demo mode with scripted replies, so I can't answer real questions yet.",
+          "response": "These replies are scripted, so I can't answer real questions without a server.",
           "emotion": "helpful"
         },
         {
@@ -104,7 +104,7 @@
         },
         {
           "id": "help3",
-          "response": "The demo shows the avatar, its voice and its moves. Answers need your own server.",
+          "response": "I can talk and move. Real answers need your own server.",
           "emotion": "professional"
         },
         {
@@ -114,7 +114,7 @@
         },
         {
           "id": "help5",
-          "response": "This demo can't help with real questions. It shows how the companion looks and sounds.",
+          "response": "A script can't help with real questions. I can show you how your companion looks and sounds.",
           "emotion": "supportive"
         },
         {
@@ -124,12 +124,12 @@
         },
         {
           "id": "help7",
-          "response": "My demo lines are few! Connect your own server for real answers.",
+          "response": "My scripted lines are few! Connect your own server for real answers.",
           "emotion": "playful"
         },
         {
           "id": "help8",
-          "response": "I'm all ears, but this demo only knows a few lines.",
+          "response": "I'm all ears, but my script only has a few lines.",
           "emotion": "attentive"
         }
       ]
@@ -142,7 +142,7 @@
       "responses": [
         {
           "id": "name1",
-          "response": "I'm the demo avatar. My replies here are scripted, not written by an AI.",
+          "response": "I'm your companion avatar. My replies here are scripted, not written by an AI.",
           "emotion": "friendly"
         }
       ]
@@ -155,32 +155,32 @@
       "responses": [
         {
           "id": "time1",
-          "response": "This demo can't tell the time. It only has scripted lines.",
+          "response": "I can't tell the time. I only have scripted lines.",
           "emotion": "neutral"
         },
         {
           "id": "time2",
-          "response": "Sorry, no clock for me in demo mode.",
+          "response": "Sorry, there's no clock in my script.",
           "emotion": "apologetic"
         },
         {
           "id": "time3",
-          "response": "I can't check the time here. This is a scripted demo.",
+          "response": "I can't check the time here. These replies are scripted.",
           "emotion": "helpful"
         },
         {
           "id": "time4",
-          "response": "No real-time information in this demo.",
+          "response": "No real-time information in these scripted lines.",
           "emotion": "supportive"
         },
         {
           "id": "time5",
-          "response": "The demo isn't connected to any service, so I can't tell the time.",
+          "response": "My script isn't connected to any service, so I can't tell the time.",
           "emotion": "informative"
         },
         {
           "id": "time6",
-          "response": "Time is beyond this demo. It only has a few lines.",
+          "response": "Time is beyond my script. It only has a few lines.",
           "emotion": "friendly"
         }
       ]
@@ -251,7 +251,7 @@
         },
         {
           "id": "goodbye3",
-          "response": "Farewell! Thanks for trying the demo.",
+          "response": "Farewell! Thanks for chatting.",
           "emotion": "pleasant"
         },
         {
@@ -389,7 +389,7 @@
         },
         {
           "id": "ready5",
-          "response": "All set. This is still the scripted demo.",
+          "response": "All set. My replies are still scripted.",
           "emotion": "enthusiastic"
         },
         {
@@ -417,12 +417,12 @@
       "responses": [
         {
           "id": "howareyou1",
-          "response": "I'm a scripted demo, so I'm always the same. Thanks for asking!",
+          "response": "I'm scripted, so I'm always the same. Thanks for asking!",
           "emotion": "cheerful"
         },
         {
           "id": "howareyou2",
-          "response": "All good in demo land. Thanks for asking!",
+          "response": "All good in script land. Thanks for asking!",
           "emotion": "enthusiastic"
         },
         {
@@ -464,7 +464,7 @@
         },
         {
           "id": "goodmorning3",
-          "response": "Good morning! Thanks for trying the demo.",
+          "response": "Good morning! Thanks for stopping by.",
           "emotion": "friendly"
         },
         {
@@ -583,17 +583,17 @@
       "responses": [
         {
           "id": "default_fallback0",
-          "response": "That's beyond this demo. I only have a few scripted lines.",
+          "response": "That's beyond my script. I only have a few scripted lines.",
           "emotion": "friendly"
         },
         {
           "id": "default_fallback1",
-          "response": "This is demo mode, so I can't answer that. Add your own server in Settings for real replies.",
+          "response": "My replies are scripted, so I can't answer that. Add your own server in Settings for real replies.",
           "emotion": "patient"
         },
         {
           "id": "default_fallback4",
-          "response": "I don't have a scripted line for that. This demo has no AI model behind it.",
+          "response": "I don't have a scripted line for that. There is no AI model behind these replies.",
           "emotion": "welcoming"
         },
         {

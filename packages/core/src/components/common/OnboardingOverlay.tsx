@@ -7,8 +7,8 @@ import { ConnectionStatusPanel } from './ConnectionStatusPanel'
 
 interface OnboardingOverlayProps {
   isOpen: boolean
-  onEnableMic: () => void
-  onSkip: () => void
+  /** Closes the card. It asks for nothing: the microphone is asked for when voice input is first used. */
+  onContinue: () => void
   activationState?: ActivationState
   llmProvider?: LLMProvider
   /** The server and model saved for that provider; see `connectionTargetFor`. */
@@ -18,8 +18,7 @@ interface OnboardingOverlayProps {
 
 export const OnboardingOverlay = ({
   isOpen,
-  onEnableMic,
-  onSkip,
+  onContinue,
   activationState = 'unverified',
   llmProvider = 'proxy',
   llmTarget,
@@ -74,16 +73,16 @@ export const OnboardingOverlay = ({
           Start your companion
         </div>
         {llmProvider === 'script' ? (
-          // The demo needs no check, and saying what it is matters more: its replies are scripted.
+          // No server means nothing to check. Saying what the replies are matters more: they are scripted.
           <div style={{ fontSize: isXR ? '1.05rem' : '0.95rem', lineHeight: 1.5, opacity: 0.9, marginBottom: '1.25rem' }}>
             <p style={{ margin: '0 0 0.75rem' }}>
-              This is demo mode. The avatar answers with a few scripted lines on this device: there is no AI model
-              and no server behind it.
+              The avatar answers with a few scripted lines on this device: there is no AI model and no server
+              behind them.
             </p>
             <p style={{ margin: '0 0 0.75rem' }}>
               To talk with a real model, add your own server: open Controls, then Settings.
             </p>
-            <p style={{ margin: 0 }}>The microphone is optional. You can type instead.</p>
+            <p style={{ margin: 0 }}>Type a message, or turn on the microphone whenever you want to talk.</p>
           </div>
         ) : (
           <>
@@ -95,8 +94,8 @@ export const OnboardingOverlay = ({
                 marginBottom: '1.25rem'
               }}
             >
-              Microphone permission and service connection are separate. Check the connection before
-              your first answer; you can skip the mic and use text chat.
+              Check the connection before your first answer. You can type a message, or turn on the
+              microphone whenever you want to talk.
             </div>
 
             <div
@@ -152,23 +151,11 @@ export const OnboardingOverlay = ({
           </>
         )}
 
-        <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end' }}>
+        {/* One neutral button, and no permission request behind it (App Review guideline 5.1.1(iv)). */}
+        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
           <button
-            onClick={onSkip}
-            style={{
-              background: 'transparent',
-              border: '0.0625rem solid rgba(255,255,255,0.2)',
-              color: '#FFFFFF',
-              padding: isXR ? '0.75rem 1.25rem' : '0.6rem 1rem',
-              borderRadius: '0.75rem',
-              fontSize: isXR ? '1rem' : '0.9rem',
-              cursor: 'pointer'
-            }}
-          >
-            Skip
-          </button>
-          <button
-            onClick={onEnableMic}
+            type="button"
+            onClick={onContinue}
             style={{
               background: 'linear-gradient(135deg, rgba(0,131,145,0.6) 0%, rgba(15,113,122,0.6) 100%)',
               border: '0.0625rem solid rgba(0,131,145,0.4)',
@@ -180,7 +167,7 @@ export const OnboardingOverlay = ({
               boxShadow: '0 0.25rem 0.5rem rgba(0,0,0,0.2)'
             }}
           >
-            Enable Mic
+            Continue
           </button>
         </div>
       </div>

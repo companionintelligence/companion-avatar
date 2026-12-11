@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 
+import { SUPPORT_URL } from '../../config/links'
 import {
   REPORT_NOTE_MAX,
   REPORT_REASONS,
@@ -8,6 +9,7 @@ import {
   type ReportDestination,
   type ReportReason
 } from '../../services/report/reportReply'
+import { openInAppBrowser } from '../../utils/inAppBrowser'
 import { useVisibleViewportInsets } from '../../utils/useVisibleViewportInsets'
 import { sheetButtonStyle, sheetCardStyle, sheetOverlayStyle, sheetPrimaryButtonStyle } from '../common/sheetStyles'
 
@@ -75,6 +77,24 @@ export const ReportSheet = ({
     delivery = 'No server is set up, so this report is not sent to anyone. The reply is hidden on this device.'
   }
 
+  // At every step, so the developer can be reached with no server set up and when sending fails. It
+  // scrolls with the rest: fixed above the buttons, it pushed them off a short screen.
+  const contact = (
+    <p style={textStyle}>
+      To reach the developer, Companion Intelligence, visit{' '}
+      <a
+        href={SUPPORT_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        onClick={openInAppBrowser}
+        style={{ color: 'inherit', textDecoration: 'underline' }}
+      >
+        ci.computer/support
+      </a>
+      .
+    </p>
+  )
+
   return (
     <div
       ref={overlayRef}
@@ -97,6 +117,8 @@ export const ReportSheet = ({
 
         {/* Scrolls on its own, so the buttons below stay on screen. Focusable, to scroll it from a keyboard. */}
         <div role="region" aria-label="Report details" tabIndex={0} style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto' }}>
+          {/* First in the form, so it is in view as the sheet opens. */}
+          {step === 'form' && contact}
           {step === 'form' ? (
             <>
               <blockquote
@@ -173,6 +195,7 @@ export const ReportSheet = ({
               {step === 'hidden' && 'The reply is hidden. Nothing was sent.'}
             </p>
           )}
+          {step !== 'form' && contact}
         </div>
 
         <div style={{ display: 'flex', gap: '0.6rem', justifyContent: 'flex-end', marginTop: '0.75rem' }}>
