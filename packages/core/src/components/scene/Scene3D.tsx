@@ -261,6 +261,7 @@ const SceneContent = ({
             // On the flat studio bust there is nowhere for it to come from, and
             // HRTF just makes a centred figure sound off-axis.
             spatialAudio={sceneConfig.environment === 'datacenter-1970s'}
+            selfShadows={quality.avatarSelfShadows}
           />
         </group>
       </group>
