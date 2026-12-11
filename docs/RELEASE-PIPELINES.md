@@ -17,7 +17,8 @@ cannot sign as asked publishes nothing.
 | --- | --- | --- | --- |
 | Android, Google Play | `mobile-release.yml` | `.aab` and `.apk` signed with a throwaway key | Signed with the upload key; the internal testing track, as a draft or released to testers |
 | iOS | `mobile-release.yml` | Unsigned Release archive | App Store `.ipa`; TestFlight |
-| macOS | `native-release.yml` | Ad-hoc signed universal `.dmg` | Developer ID signed, notarized and stapled |
+| macOS direct download | `native-release.yml` | Ad-hoc signed universal `.dmg` | Developer ID signed, notarized and stapled |
+| Mac App Store | `apps/desktop/scripts/macos-appstore.sh` | Not built by the GitHub release workflow | Sandboxed universal app in a Mac Installer Distribution-signed `.pkg`; upload with Transporter |
 | Windows | `native-release.yml` | Unsigned NSIS and MSI | The two installers signed with Azure Artifact Signing; [not Microsoft Store ready](#windows) |
 | Linux | `native-release.yml` | Unsigned `.deb` and `.rpm` | The same |
 | Android, direct | `native-release.yml` | `.apk` signed with a throwaway key | Signed with the upload key |

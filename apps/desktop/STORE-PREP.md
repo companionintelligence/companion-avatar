@@ -1,7 +1,7 @@
 # Avatar Companion desktop: store prep
 
-Written 2026-11-02 by the desktop track in the `native-shells` worktree of this repository.
-Nothing here has been signed for distribution, notarized, uploaded or submitted to a store.
+Updated 2026-12-10 in the attached macos-store-prep-2026-12-10 worktree.
+No artifact has been signed, notarized, uploaded or submitted during this preparation.
 Read the owner decisions at the end. Decision 5, which avatars, animations and props may ship, was
 made on 2026-11-14: all of them (see Payload).
 
@@ -17,10 +17,27 @@ made on 2026-11-14: all of them (see Payload).
 | CSP `connect-src` allows `blob:` (embedded GLTF textures load through blob URLs) | Changed. Checked in a browser against the same policy |
 | Window centred on the primary display (`center: true`) | Changed. Not shown to fix anything |
 | `src-tauri/Entitlements.plist` wired as `bundle.macOS.entitlements` | Wired. Debug build passes. Unsigned debug builds do not carry it |
-| `scripts/desktop-notarize.sh` | Written. Missing-config and identity checks tested. Nothing signed, nothing sent to Apple |
+| `scripts/desktop-notarize.sh` | Signs, notarizes and staples direct-download builds; auto-selects one unambiguous Developer ID identity and accepts a notarytool Keychain profile. No notary credentials are configured here |
+| `scripts/macos-appstore.sh` | Added a separate universal, sandboxed .pkg path with profile, entitlement, app-signature and package-signature checks. A matching Mac App Store profile is still missing |
 | Windows NSIS target and thumbprint from the environment | Written. `scripts/desktop-build-windows.mjs` env checks tested on macOS. No Windows build |
 | Linux `deb` and `rpm` targets (AppImage dropped in v0.2.0) | Written in `src-tauri/tauri.linux.conf.json`. Built by `native-release.yml` on ubuntu-22.04, not on a local host |
 | Icons | Validated: PNG sizes, ICNS and ICO structure, `iconutil` parses the ICNS |
+
+## Current release readiness
+
+| Route | Current state | Remaining gate |
+| --- | --- | --- |
+| Direct download | The workflow and local script support Developer ID signing, hardened runtime, notarization and stapling. This Mac has a valid Developer ID Application identity. | The prior credential audit found no local notary credentials and no production GitHub environment/secrets. Add the API key and signing certificate securely, then run a signed dry run and inspect Gatekeeper/notary results. |
+| Mac App Store | A separate local builder now configures App Sandbox, app/team entitlements, the embedded profile, a universal app, and a signed installer .pkg. The existing Apple Distribution and legacy Mac Installer Distribution identities are available on this Mac. | Create a Mac App Store Connect provisioning profile matching computer.ci.avatar; create a Mac app record/listing; then build, test sandbox behaviour and upload. |
+
+The signed-in App Store Connect page currently shows **iOS App Version 1.0**, Waiting for Review,
+with build 494203 attached. The app selector search did not show a separate Mac listing for Companion
+Avatar. That iOS version is not a macOS submission.
+
+The Developer ID and Mac App Store routes use different certificates and packages. Apple does not require
+notarization for apps distributed through the Mac App Store; its store review already performs equivalent
+security checks. The direct route still needs notarization. See [Apple's notarization requirements](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)
+and [Tauri's Mac App Store guide](https://v2.tauri.app/distribute/app-store/).
 
 ## Web-side changes the lead needs
 
@@ -50,7 +67,7 @@ These are not in the desktop track and were not made here.
 | | Direct (macOS Developer ID, Windows NSIS, Linux packages) | Mac App Store | Microsoft Store |
 | --- | --- | --- | --- |
 | Package | `.app` (in a DMG if wanted), NSIS `.exe` and `.msi`, `.deb`, `.rpm` | `.pkg` from `productbuild`, sandboxed | MSIX (not verified here) |
-| Signing | Developer ID Application, hardened runtime, notarized and stapled by `scripts/desktop-notarize.sh`. Authenticode for Windows via `WINDOWS_CERTIFICATE_THUMBPRINT` | Apple Distribution for the app and Mac Installer Distribution for the `.pkg`. The older "3rd Party Mac Developer" names also work. App Sandbox required | Partner Center signs MSIX for the store (not verified here) |
+| Signing | Developer ID Application, hardened runtime, notarized and stapled by `scripts/desktop-notarize.sh`. Authenticode for Windows via `WINDOWS_CERTIFICATE_THUMBPRINT` | Mac App Distribution/Apple Distribution for the app, a matching Mac App Store Connect provisioning profile, and Mac Installer Distribution for the `.pkg`. The older "3rd Party Mac Developer" names also work. App Sandbox required; notarization is not used | Partner Center signs MSIX for the store (not verified here) |
 | Review | None by Apple or Microsoft. Gatekeeper and SmartScreen warn on unsigned or unnotarized builds | Apple App Review. Guideline 4.2 (Minimum Functionality) is a rejection risk for a plain web wrapper | Microsoft Store certification |
 | Updates | Needs an updater and its own signing key (owner decision) | Store updates | Store updates |
 | Fees | Not applicable | Apple program terms | Partner Center terms |
@@ -97,17 +114,19 @@ store listing.
 
 ## Owner decisions
 
-1. **Bundle identifier.** `computer.ci.avatar` in `tauri.conf.json` is provisional. It becomes the
-   App Store Connect and Partner Center identity, and changing it later creates a new app. Pick the
-   final value before any signed build.
-2. **Signing identities.** The login keychain of the build Mac holds one Developer ID Application
-   identity and one Apple Distribution identity. Neither was used. Decide which identities the
-   owner intends to use for each route, and where their private keys are held. For Windows, an
-   Authenticode certificate's SHA-1 thumbprint goes in `WINDOWS_CERTIFICATE_THUMBPRINT`.
-3. **Notarization.** Choose the notary credential: an App Store Connect API key (`APPLE_API_KEY`,
-   `APPLE_API_ISSUER`, `APPLE_API_KEY_PATH`) or an Apple ID with an app-specific password
-   (`APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID`). The API key is preferred because no secret
-   goes on the command line.
+1. **Bundle identifier.** `computer.ci.avatar` is the identifier shipped by the v0.2.0 desktop app.
+   Keep it for upgrade compatibility unless the Apple account shows it cannot be registered for the
+   Mac App Store. Confirm the Mac app record and profile use this exact ID before the first store
+   build; changing it later creates a separate app and data folder.
+2. **Signing identities.** The local keychain has valid Developer ID Application and Apple
+   Distribution identities. The Mac App Store builder also needs a valid Mac Installer Distribution
+   identity for the same team. Add signing material to the GitHub `production` environment for CI;
+   do not put certificates, passwords or API key contents in chat or source control.
+3. **Notarization.** For local direct builds, store App Store Connect API key credentials in the
+   Keychain with `xcrun notarytool store-credentials` and set `APPLE_NOTARY_PROFILE`. For GitHub,
+   set `APPSTORE_API_KEY_ID`, `APPSTORE_API_ISSUER_ID` and
+   `APPSTORE_API_PRIVATE_KEY_BASE64` as environment secrets. The workflow also supports Apple ID
+   and app-specific-password secrets, but the API key route is preferred.
 4. **Licence.** The repository licence is PolyForm Noncommercial 1.0.0, which restricts commercial
    use. Decide whether store distribution is allowed under it, paid or free, or whether a separate
    store licence is needed.
@@ -117,14 +136,54 @@ store listing.
    no commercial use) are kept in `NOTICE.md` as credit, beside that permission.
 6. **Updates.** Decide whether direct builds ship an updater. Tauri's updater needs a signing key that
    the owner generates and holds.
-7. **Privacy.** Decide the privacy policy URL and the store privacy answers for microphone use.
-   `NSMicrophoneUsageDescription` is already in `Info.plist`. Check whether Apple's privacy manifest
-   rules apply to this build.
+7. **Privacy and export compliance.** `NSMicrophoneUsageDescription` is already in `Info.plist`.
+   The Mac plist now declares `ITSAppUsesNonExemptEncryption=false`: the source audit found the
+   browser's `crypto.getRandomValues` call for random IDs, but no custom encryption implementation;
+   network encryption uses the system HTTPS/TLS stack. Confirm this classification in App Store
+   Connect's export-compliance flow when submitting, and complete microphone privacy answers.
 8. **Store review risk.** Apple Guideline 4.2 (Minimum Functionality) can reject an app that mainly
-   wraps a website, and the shell's only native behaviour so far is opening links in the system
-   browser. Decide what native value the Mac App Store build adds before submitting.
+   wraps a website. The shell currently adds link handling and microphone access; Chat/voice runtime
+   configuration still needs verification. Confirm the Mac app's native value, test it under the
+   sandbox, and prepare real Mac screenshots before submitting.
 9. **Emulator and API base.** Decide with the web owner that the desktop build skips the WebXR
    emulator and sets `VITE_API_BASE` (see Web-side changes).
+
+## Mac App Store setup
+
+1. Create or confirm a Mac app record in App Store Connect for bundle ID computer.ci.avatar. The
+   currently open Companion Avatar record is iOS App Version 1.0, not a macOS version. If the Mac
+   bundle ID is already registered to another app or unavailable, decide the final ID before making
+   a profile.
+2. In Certificates, Identifiers & Profiles, create a Mac App Distribution certificate and a
+   Mac App Store Connect provisioning profile for that explicit bundle ID. Create a
+   Mac Installer Distribution certificate too. Import both certificates, including private keys,
+   into the build Mac's login keychain.
+3. Save the profile outside Git or at the ignored default
+   apps/desktop/src-tauri/MacAppStore.provisionprofile.
+4. Choose a new numeric build number for every upload. Run the preflight with
+   MACOS_APPSTORE_BUILD_NUMBER=1 pnpm run build:appstore -- --check; replace 1 with a value newer
+   than the latest uploaded build.
+5. Build with MACOS_APPSTORE_BUILD_NUMBER=<new number> pnpm run build:appstore. The script checks
+   the profile, bundle ID, signing team, App Sandbox entitlements and universal architectures, then
+   writes src-tauri/target/appstore/Companion-Avatar-<number>.pkg.
+6. Install and exercise the signed app under its sandbox. Then use Transporter or App Store Connect
+   to upload the .pkg; wait for processing, attach the build to the Mac version, finish metadata,
+   privacy/export-compliance answers, screenshots, age rating and pricing, then submit for review.
+   The script does not upload or submit.
+
+For a local direct build, create a Keychain profile once (replace placeholders locally; never paste a
+private key or password into chat):
+
+    xcrun notarytool store-credentials CompanionAvatarNotary \
+      --key /secure/path/AuthKey_<KEY_ID>.p8 --key-id <KEY_ID> --issuer <ISSUER_ID>
+    APPLE_NOTARY_PROFILE=CompanionAvatarNotary scripts/desktop-notarize.sh --check
+
+The notary script auto-selects the only valid Developer ID Application identity. If the keychain has
+more than one, set APPLE_SIGNING_IDENTITY. For CI, create the GitHub production environment and set
+APPLE_CERTIFICATE (base64 PKCS#12), APPLE_CERTIFICATE_PASSWORD, APPSTORE_API_KEY_ID,
+APPSTORE_API_ISSUER_ID and APPSTORE_API_PRIVATE_KEY_BASE64. Use a Developer ID Application
+certificate for direct downloads; a Mac App Distribution certificate or provisioning profile cannot
+replace it.
 
 ## Commands
 
@@ -133,13 +192,14 @@ From `apps/desktop`:
 ```sh
 pnpm exec tauri build --debug --bundles app --config '{"build":{"beforeBuildCommand":""}}'   # debug .app, web bundle not rebuilt
 scripts/desktop-notarize.sh --check                                                         # environment check only, nothing signed
-scripts/desktop-notarize.sh "src-tauri/target/release/bundle/macos/Avatar Companion.app"    # sign, notarize, staple (needs owner credentials)
+scripts/desktop-notarize.sh "src-tauri/target/release/bundle/macos/Companion Avatar.app"    # sign, notarize, staple (needs owner credentials)
 node scripts/desktop-build-windows.mjs                                                      # Windows NSIS and MSI, on Windows, needs WINDOWS_CERTIFICATE_THUMBPRINT
 pnpm exec tauri build --bundles deb,rpm                                                     # Linux, on Linux (not run here)
 ```
 
-`scripts/desktop-notarize.sh` exits 2 and names the missing variables when they are not set, and it
-signs nothing in that case. It never prints values.
+`scripts/desktop-notarize.sh --check` now auto-selects the single valid Developer ID identity on
+this Mac and reports that notary credentials are missing. It does not print values or sign anything
+in check mode.
 
 ## Verified and not verified
 

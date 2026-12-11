@@ -31,7 +31,7 @@ which it also writes). It produces, under
 | OS | Bundles | Notes |
 | --- | --- | --- |
 | Windows | `nsis/*-setup.exe`, `msi/*.msi` | Not code-signed. NSIS installs for the current user; the MSI for all users. Both fetch WebView2 if it is missing. |
-| macOS | `dmg/*.dmg`, `macos/Avatar Companion.app` | Ad-hoc signed (`signingIdentity: "-"`), not notarized. Pass `--target universal-apple-darwin` for one app for Apple silicon and Intel. |
+| macOS | `dmg/*.dmg`, `macos/Companion Avatar.app` | Default build is ad-hoc signed and not notarized. The direct-download route uses Developer ID plus notarization. The Mac App Store route produces a sandboxed, signed `.pkg`; see [STORE-PREP.md](STORE-PREP.md). |
 | Linux | `deb/*.deb`, `rpm/*.rpm` | Build on Ubuntu 22.04 with `libwebkit2gtk-4.1-dev`. No AppImage: it would bundle the LGPL WebKitGTK and GTK libraries. |
 
 ## What every build carries
