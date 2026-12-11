@@ -15,9 +15,10 @@
 #   --check   Validate the environment and tools, then exit without signing or contacting Apple.
 #
 # Environment. Values are never printed; only the names of missing variables are.
-#   APPLE_SIGNING_IDENTITY   Developer ID Application identity, for example
-#                            "Developer ID Application: Name (TEAMID)". It must be in the keychain.
+#   APPLE_SIGNING_IDENTITY   Optional Developer ID Application identity. If unset, the script uses
+#                            the only valid Developer ID Application identity in the keychain.
 #   Notary credentials, one of:
+#     APPLE_NOTARY_PROFILE                 notarytool Keychain profile (recommended for local builds)
 #     APPLE_API_KEY, APPLE_API_ISSUER, APPLE_API_KEY_PATH   App Store Connect API key (preferred:
 #                                                            no secret goes on the command line)
 #     APPLE_ID, APPLE_PASSWORD, APPLE_TEAM_ID               Apple ID with an app-specific password
@@ -56,13 +57,30 @@ xcrun --find notarytool >/dev/null 2>&1 || die "xcrun cannot find notarytool (ne
 xcrun --find stapler >/dev/null 2>&1 || die "xcrun cannot find stapler (needs Xcode 13 or later)." 2
 
 # Collect every missing setting first, so one run reports all of them.
+IDENTITIES="$(security find-identity -v -p codesigning 2>/dev/null || true)"
+if [ -z "${APPLE_SIGNING_IDENTITY:-}" ]; then
+  developer_id_identities="$(printf '%s\n' "$IDENTITIES" | sed -nE 's/^[[:space:]]*[0-9]+\) [A-Fa-f0-9]+ "(Developer ID Application:.*)"$/\1/p')"
+  identity_count="$(printf '%s\n' "$developer_id_identities" | sed '/^$/d' | wc -l | tr -d ' ')"
+  if [ "$identity_count" -eq 1 ]; then
+    APPLE_SIGNING_IDENTITY="$developer_id_identities"
+  fi
+fi
+if [ -n "${APPLE_SIGNING_IDENTITY:-}" ]; then
+  case "$APPLE_SIGNING_IDENTITY" in
+    "Developer ID Application:"*) ;;
+    *) die "APPLE_SIGNING_IDENTITY must be a Developer ID Application identity for notarization." 2 ;;
+  esac
+fi
+
 missing_identity=0
 missing_notary=0
 if [ -z "${APPLE_SIGNING_IDENTITY:-}" ]; then
   missing_identity=1
 fi
 NOTARY=""
-if [ -n "${APPLE_API_KEY:-}" ] && [ -n "${APPLE_API_ISSUER:-}" ] && [ -n "${APPLE_API_KEY_PATH:-}" ]; then
+if [ -n "${APPLE_NOTARY_PROFILE:-}" ]; then
+  NOTARY="keychain-profile"
+elif [ -n "${APPLE_API_KEY:-}" ] && [ -n "${APPLE_API_ISSUER:-}" ] && [ -n "${APPLE_API_KEY_PATH:-}" ]; then
   NOTARY="api-key"
 elif [ -n "${APPLE_ID:-}" ] && [ -n "${APPLE_PASSWORD:-}" ] && [ -n "${APPLE_TEAM_ID:-}" ]; then
   NOTARY="apple-id"
@@ -76,15 +94,17 @@ if [ "$missing_identity" -eq 1 ] || [ "$missing_notary" -eq 1 ]; then
     echo "  missing: APPLE_SIGNING_IDENTITY (Developer ID Application identity)" >&2
   fi
   if [ "$missing_notary" -eq 1 ]; then
-    echo "  missing: notary credentials. Set APPLE_API_KEY, APPLE_API_ISSUER and APPLE_API_KEY_PATH," >&2
+    echo "  missing: notary credentials. Set APPLE_NOTARY_PROFILE, or APPLE_API_KEY, APPLE_API_ISSUER and APPLE_API_KEY_PATH," >&2
     echo "           or APPLE_ID, APPLE_PASSWORD and APPLE_TEAM_ID." >&2
+  fi
+  if [ -z "${APPLE_SIGNING_IDENTITY:-}" ] && [ "$identity_count" -gt 1 ]; then
+    echo "  multiple Developer ID Application identities are present; set APPLE_SIGNING_IDENTITY explicitly." >&2
   fi
   echo "  Owner decisions are listed in apps/desktop/STORE-PREP.md." >&2
   exit 2
 fi
 
 # Check that the identity is present and valid in the keychain. The listing holds no secrets.
-IDENTITIES="$(security find-identity -v -p codesigning 2>/dev/null || true)"
 case "$IDENTITIES" in
   *"$APPLE_SIGNING_IDENTITY"*) ;;
   *) die "APPLE_SIGNING_IDENTITY is not a valid code-signing identity in this keychain (security find-identity -v -p codesigning)." 2 ;;
@@ -122,7 +142,9 @@ else
   RESULT="$(dirname "$APP")/notarytool-result-dmg.json"
 fi
 
-if [ "$NOTARY" = "api-key" ]; then
+if [ "$NOTARY" = "keychain-profile" ]; then
+  AUTH=(--keychain-profile "$APPLE_NOTARY_PROFILE")
+elif [ "$NOTARY" = "api-key" ]; then
   AUTH=(--key "$APPLE_API_KEY_PATH" --key-id "$APPLE_API_KEY" --issuer "$APPLE_API_ISSUER")
 else
   AUTH=(--apple-id "$APPLE_ID" --password "$APPLE_PASSWORD" --team-id "$APPLE_TEAM_ID")
