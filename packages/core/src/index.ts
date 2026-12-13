@@ -61,6 +61,7 @@ export type { ConversationMessage, ConversationState } from './services/conversa
 export {
   askConsent,
   consentApplies,
+  requireConsent,
   useVoiceBlocked,
   voiceDestination,
   withdrawConsent,
@@ -74,7 +75,15 @@ export {
 export { ConsentSheet } from './components/common/ConsentSheet'
 
 // Services - Reporting a reply
-export { reportDestination, sendReport, REPORT_REASONS, type Report, type ReportDestination, type ReportReason } from './services/report/reportReply'
+export {
+  appReportDestination,
+  reportDestination,
+  sendReport,
+  REPORT_REASONS,
+  type Report,
+  type ReportDestination,
+  type ReportReason
+} from './services/report/reportReply'
 export { ReportSheet } from './components/chat/ReportSheet'
 
 // Services - Agent

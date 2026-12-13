@@ -13,11 +13,13 @@ import {
   __resetConsentForTests,
   answerConsent,
   askConsent,
+  consentApplies,
   CONSENT_STORAGE_KEY,
   ConsentDeclinedError,
   ConsentStore,
   hasConsent,
   registerConsentPresenter,
+  requireConsent,
   serverDestination,
   SYSTEM_SPEECH_ID,
   useVoiceBlocked,
@@ -331,6 +333,64 @@ describe('the chat in the app', () => {
 
     expect(result.current.state.messages).toHaveLength(1)
     expect(fetch).not.toHaveBeenCalled()
+  })
+})
+
+// The visionOS build calls requireConsent(). Its bundle comes from a server, so that server is a destination too.
+describe('the visionOS build', () => {
+  const own = { id: window.location.origin, name: window.location.host }
+
+  beforeEach(() => {
+    requireConsent()
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+  })
+
+  it('counts its own server as a destination, where a native shell does not', () => {
+    expect(serverDestination(`${window.location.origin}/api/chat`)).toEqual(own)
+    expect(consentApplies()).toBe(true)
+  })
+
+  it('asks before a request to its own server, and sends once allowed', async () => {
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => sse())
+    vi.stubGlobal('fetch', fetchMock)
+
+    const sent = llmProxy(params(`${window.location.origin}/api/chat`))
+    await waitFor(() => expect(ConsentStore.get().question?.destination).toEqual(own))
+    expect(fetchMock).not.toHaveBeenCalled()
+    await answer(true)
+    await expect(sent).resolves.toMatchObject({ success: true })
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(fetchMock.mock.calls[0][1]?.redirect).toBe('error')
+  })
+
+  it('remembers a yes for that server and kind, and asks again once it is withdrawn', async () => {
+    const first = askConsent(own, 'chat')
+    await answer(true)
+    await expect(first).resolves.toBe(true)
+    await expect(askConsent(own, 'chat')).resolves.toBe(true)
+    expect(ConsentStore.get().question).toBeNull()
+
+    act(() => withdrawConsent(own.id))
+    const again = askConsent(own, 'chat')
+    await expect(answer(false)).resolves.toEqual({ destination: own, kind: 'chat' })
+    await expect(again).resolves.toBe(false)
+  })
+
+  it('keeps the microphone off until the server’s transcription is allowed', async () => {
+    const saved = LLMSettingsState.get()
+    try {
+      LLMSettingsState.set({ ...saved, llm_provider: 'proxy', proxy_url: `${window.location.origin}/api/chat` })
+      const { result } = renderHook(() => useVoiceBlocked(true))
+      expect(result.current).toBe(true)
+
+      const asked = askConsent(own, 'audio')
+      await answer(true)
+      await expect(asked).resolves.toBe(true)
+      expect(result.current).toBe(false)
+    } finally {
+      LLMSettingsState.set(saved)
+    }
   })
 })
 

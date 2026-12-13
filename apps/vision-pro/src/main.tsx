@@ -8,6 +8,7 @@ import {
   ThemeProvider,
   detectSurfaceSync,
   loadRuntimeConfig,
+  requireConsent,
   resolveLLMConfig,
   resolveSTTConfig,
   resolveTTSConfig
@@ -78,5 +79,8 @@ async function bootstrap() {
     </React.StrictMode>
   )
 }
+
+// The visionOS build asks before anything leaves for a server, as the native shells do (remoteConsent.ts).
+requireConsent()
 
 void bootstrap()
