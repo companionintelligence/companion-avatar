@@ -1,6 +1,6 @@
 # Publishing to App Store for Apple Vision Pro
 
-This guide walks you through publishing your CI Agent WebSpatial app to the App Store for Apple Vision Pro.
+This guide walks you through publishing your Companion Avatar WebSpatial app to the App Store for Apple Vision Pro.
 
 ## Prerequisites
 
@@ -15,7 +15,7 @@ This guide walks you through publishing your CI Agent WebSpatial app to the App 
    - Click **"My Apps"** → **"+"** → **"New App"**
    - Select **"Apple Vision Pro"** as the platform
    - Fill in app information:
-     - **Name**: "CI Agent" (or your preferred name)
+     - **Name**: "Companion Avatar" (or your preferred name)
      - **Primary Language**: English (or your choice)
      - **Bundle ID**: `com.companionintel.agent` (must match your .env.local)
      - **SKU**: Unique identifier (e.g., `ci-agent-001`)
@@ -153,7 +153,7 @@ dotenv -e .env.local -- sh -c 'webspatial-builder publish \
 In App Store Connect, configure:
 
 1. **App Information**:
-   - App Name: "CI Agent"
+   - App Name: "Companion Avatar"
    - Subtitle: Brief description
    - Category: Productivity / Utilities / Entertainment
    - Privacy Policy URL: (required)
@@ -173,7 +173,7 @@ In App Store Connect, configure:
 
 2. **Description**:
    ```
-   CI Agent is a spatial computing app featuring an AI-powered 3D avatar 
+   Companion Avatar is a spatial computing app featuring an AI-powered 3D avatar 
    with conversational capabilities. Interact with your AI assistant in 
    immersive 3D space on Apple Vision Pro.
    ```
