@@ -342,4 +342,4 @@ When adding new rendering features:
 
 ## License
 
-MIT - See LICENSE file for details.
+This repository is public. Its code is licensed under the PolyForm Noncommercial License 1.0.0 ([LICENSE](LICENSE)); the bundled third-party avatars, animations and props keep their own terms ([NOTICE.md](NOTICE.md)).
