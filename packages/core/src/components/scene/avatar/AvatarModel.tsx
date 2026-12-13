@@ -9,9 +9,10 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/Addons.js'
 import type { GLTFParser } from 'three/examples/jsm/Addons.js'
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 
 
-import { AvatarOptions } from './AvatarOptions'
+import { AvatarOptions, isRocketboxAvatar } from './AvatarOptions'
 import { AvatarState } from './avatarState'
 import { AvatarBoundary } from './AvatarBoundary'
 import { locateAvatarHead } from './headLocate'
@@ -21,7 +22,7 @@ import { setAvatarShadows } from './avatarShadows'
 import { addBoneOffsets, removeBoneOffsets, type AddedOffsets } from './boneOffsets'
 import { updateVrmFrameMotion } from './vrmFrameMotion'
 import { bindTracksToRawBones, captureBoneRests } from './vrmaRetarget'
-import { bindAnimationClipToModel } from './animationTrackBinding'
+import { bindAnimationClipToModel, bipedBodyTracks } from './animationTrackBinding'
 import { ConversationStatusState } from '../../../services/conversation/conversationStatus'
 import {
   VRMA_CLIPS,
@@ -52,6 +53,7 @@ import {
   FaceCompositor,
   MOUTH_REGIONS,
   VRM_HUMAN_BONES,
+  canonicalMorphName,
   resolveBones,
   type FaceRig,
   type NodeLike
@@ -137,11 +139,13 @@ export const useExternalAnimations = (
   // A single loader hook accepts a changing URL list without changing hook order.
   // Request only the active rig's catalog; the other rig's clips cannot bind here.
   const catalogClips = useMemo(() => Object.values(catalog), [catalog])
-  const clipPaths = useMemo(() => catalogClips.map((clip) => clip.path), [catalogClips])
+  // One request per file: the Rocketbox entries of a set share their file.
+  const clipPaths = useMemo(() => [...new Set(catalogClips.map((clip) => clip.path))], [catalogClips])
   const isVrmCatalog = Boolean(vrm)
   const extendLoader = useCallback(
     (loader: GLTFLoader) => {
       if (isVrmCatalog) loader.register((parser: GLTFParser) => new VRMAnimationLoaderPlugin(parser))
+      loader.setMeshoptDecoder(MeshoptDecoder)
     },
     [isVrmCatalog]
   )
@@ -152,19 +156,22 @@ export const useExternalAnimations = (
   // Collect all animations
   const allAnimations = useMemo(() => {
     const animations: THREE.AnimationClip[] = []
+    const gltfFor = (entry: AnimationClip) => stableGLTFs[clipPaths.indexOf(entry.path)]
 
     if (vrm) {
       // The rests each clip is carried over onto the real bones, read once per model (see vrmaRetarget.ts)
       const boneRests = captureBoneRests(vrm)
 
       // Process VRMA
-      stableGLTFs.forEach((gltf, index) => {
+      catalogClips.forEach((entry) => {
+        const gltf = gltfFor(entry)
+        if (!gltf) return
         const vrmAnimation: VRMAnimation | undefined = (gltf as { userData?: { vrmAnimations?: VRMAnimation[] } })
           .userData?.vrmAnimations?.[0]
 
         if (vrmAnimation && vrm) {
           const clip = createVRMAnimationClip(vrmAnimation, vrm)
-          clip.name = catalogClips[index].name
+          clip.name = entry.name
           // The clip is made for the normalized skeleton and the mixer drives the real bones: bind
           // the tracks to their names and carry each rotation over its bone's rest. Neck and head
           // tracks are dropped; the gaze service owns those.
@@ -178,20 +185,24 @@ export const useExternalAnimations = (
       })
     } else {
       // Process GLTF/GLB
-      stableGLTFs.forEach((gltf, index) => {
-        if (gltf.animations && gltf.animations.length > 0) {
-          gltf.animations.forEach((animation) => {
-            const name = catalogClips[index].name
-            const clip = animationRoot
-              ? bindAnimationClipToModel(animation, animationRoot, name, {
-                  dropHeadAndNeck: true,
-                  sourceRoot: gltf.scene
-                })
-              : animation.clone()
-            clip.name = name
-            animations.push(clip)
-          })
-        }
+      catalogClips.forEach((entry) => {
+        const gltf = gltfFor(entry)
+        if (!gltf) return
+        const sources = entry.fileAnimation
+          ? gltf.animations.filter((animation) => animation.name === entry.fileAnimation)
+          : gltf.animations
+        sources.forEach((animation) => {
+          const name = entry.name
+          const clip = animationRoot
+            ? bindAnimationClipToModel(animation, animationRoot, name, {
+                dropHeadAndNeck: true,
+                sourceRoot: gltf.scene
+              })
+            : animation.clone()
+          clip.name = name
+          if (entry.fileAnimation) clip.tracks = bipedBodyTracks(clip.tracks)
+          animations.push(clip)
+        })
       })
     }
 
@@ -199,7 +210,7 @@ export const useExternalAnimations = (
     updateAnimationDurations(animations)
 
     return animations
-  }, [stableGLTFs, vrm, catalogClips, animationRoot])
+  }, [stableGLTFs, vrm, catalogClips, clipPaths, animationRoot])
 
   // Hook into R3F's animation system
 
@@ -274,6 +285,7 @@ const AvatarModelComponent = ({
   )
 
   const gltf = useLoader(GLTFLoader, selectedModel, (loader) => {
+    loader.setMeshoptDecoder(MeshoptDecoder)
     loader.register((parser: GLTFParser) => {
       if (!rendererIsNodeBased) return new VRMLoaderPlugin(parser)
       const mtoonMaterialPlugin = new MToonMaterialLoaderPlugin(parser, {
@@ -287,7 +299,7 @@ const AvatarModelComponent = ({
   const vrm = isVRM ? (gltf.userData.vrm as VRM) : undefined
 
   const isFeminine = /female|woman/i.test(selectedModel)
-  const avatarCatalog = getAvatarCatalog(isVRM, isFeminine)
+  const avatarCatalog = getAvatarCatalog(isVRM, isFeminine, isRocketboxAvatar(selectedModel))
   const idleClip = getIdleClip(avatarCatalog)
   const greetClip = getGreetClip(avatarCatalog)
   const avatarScene = isVRM ? vrm?.scene : gltf.scene
@@ -390,7 +402,8 @@ const AvatarModelComponent = ({
     avatarScene.traverse((child) => {
       if (child instanceof THREE.Mesh && child.morphTargetDictionary && child.morphTargetInfluences) {
         morphTargets.push(child)
-        Object.entries(child.morphTargetDictionary).forEach(([name, index]) => {
+        Object.entries(child.morphTargetDictionary).forEach(([rawName, index]) => {
+          const name = canonicalMorphName(rawName)
           if (name.startsWith('viseme_') || (ARKIT_LIP_SYNC_TARGETS as readonly string[]).includes(name) || name === 'jawOpen' || name === 'mouthOpen') {
             if (!visemeDict[name]) visemeDict[name] = []
             visemeDict[name].push(index)

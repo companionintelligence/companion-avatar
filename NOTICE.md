@@ -73,6 +73,31 @@ re-exported with Blender with a Mixamo animation track added.
 Generator Asset License. Its embedded VRM 1.0 terms: author only, personal
 non-profit use, credit required, no redistribution, no modification.
 
+### Microsoft Rocketbox avatars and clips
+
+The Rocketbox avatars and animation clips come from the Microsoft Rocketbox library, copyright (c) 2020 Microsoft, and are licensed under the MIT licence. The licence text is reproduced below, as the library's `LICENSE-ROCKETBOX.md` gives it. The owner's decision of 2026-11-14 above does not apply to these files: their MIT licence is what permits their use.
+
+`assets/avatars/rocketbox/` holds eight avatars at the `mid` level (`Female_Adult_01`, `Female_Adult_02`, `Female_Adult_09`, `Female_Adult_13`, `Male_Adult_01`, `Male_Adult_05`, `Male_Adult_09` and `Male_Adult_13`), and `assets/animations/rocketbox/` holds the female and male clip sets, `rocketbox-anims-female.glb` and `rocketbox-anims-male.glb`. The files are unchanged from release v0.1.3 of [ch-bas/rocketbox-threejs](https://github.com/ch-bas/rocketbox-threejs) (tag commit `2ab4d4908ca0ec177dc9ff1c1b867de57c997c6f`), which converted the library to glTF. The library is [microsoft/Microsoft-Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) at commit `0943055db6ec570bcef9f2c8b41c9e5467c808f9`. The sha256 of each file is in [`scripts/third-party/assets.mjs`](scripts/third-party/assets.mjs). The conversion pipeline and loader of rocketbox-threejs are MIT licensed too; this app ships none of their code.
+
+This project is not affiliated with or endorsed by Microsoft. The original authors ask researchers who use the avatars to consider citing: Gonzalez-Franco M, et al. (2020). *The Rocketbox Library and the Utility of Freely Available Rigged Avatars.* Frontiers in Virtual Reality 1:561558. doi:10.3389/frvir.2020.561558
+
+<details>
+<summary>MIT License (Microsoft Rocketbox)</summary>
+
+```
+MIT License
+
+Copyright (c) 2020 Microsoft
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+```
+
+</details>
+
 ### Animation clips
 
 - **Mixamo**: the 39 clips `assets/animations/*.glb` are Adobe Mixamo

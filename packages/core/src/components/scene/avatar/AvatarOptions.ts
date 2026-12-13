@@ -32,7 +32,20 @@ export const AvatarOptions = {
   Scout: '/assets/avatars/vrm/scout.vrm',
   Maya: '/assets/avatars/vrm/maya.vrm',
   'Sport Boy': '/assets/avatars/vrm/sportboy.vrm',
-  Kenji: '/assets/avatars/vrm/kenji.vrm'
+  Kenji: '/assets/avatars/vrm/kenji.vrm',
+  // Microsoft Rocketbox (MIT), the 'mid' level of ch-bas/rocketbox-threejs v0.1.3. Their clips are
+  // ROCKETBOX_FEMALE_CLIPS and ROCKETBOX_MALE_CLIPS; credits are in NOTICE.md and under the picker.
+  'Rocketbox Female 01': '/assets/avatars/rocketbox/Female_Adult_01.mid.glb',
+  'Rocketbox Female 02': '/assets/avatars/rocketbox/Female_Adult_02.mid.glb',
+  'Rocketbox Female 09': '/assets/avatars/rocketbox/Female_Adult_09.mid.glb',
+  'Rocketbox Female 13': '/assets/avatars/rocketbox/Female_Adult_13.mid.glb',
+  'Rocketbox Male 01': '/assets/avatars/rocketbox/Male_Adult_01.mid.glb',
+  'Rocketbox Male 05': '/assets/avatars/rocketbox/Male_Adult_05.mid.glb',
+  'Rocketbox Male 09': '/assets/avatars/rocketbox/Male_Adult_09.mid.glb',
+  'Rocketbox Male 13': '/assets/avatars/rocketbox/Male_Adult_13.mid.glb'
 }
+
+/** Whether an avatar source is one of the Microsoft Rocketbox avatars, which have a Biped skeleton and their own clips. */
+export const isRocketboxAvatar = (source: string): boolean => source.includes('/rocketbox/')
 
 export const AnimationOptions = {}

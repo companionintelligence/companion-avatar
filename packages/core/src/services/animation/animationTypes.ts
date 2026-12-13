@@ -16,6 +16,9 @@ export interface AnimationClip {
   // Loop configuration
   loopCount: number // Infinity = infinite loops, 1 = once, 2+ = specific count (defaults to Infinity for idle, 1 for others)
 
+  // The animation to take from `path` when the file holds several (the Rocketbox clip sets). Absent: every animation in the file.
+  fileAnimation?: string
+
   // Blending configuration
   blendCurve?: BlendCurve // Advisory easing hint (native crossFadeTo ramps linearly; reserved for future additive layering)
 

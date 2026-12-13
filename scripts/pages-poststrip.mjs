@@ -7,7 +7,7 @@
  * humgen-aria-01.vrm (~38 MB, the HumGen-pipeline VRM) — exceeds it, which made the
  * whole deploy no-op ("deploy —"). It can't be safely recompressed in-repo (the VRM
  * extension stack — VRMC_vrm / MToon / node_constraint — doesn't round-trip through
- * gltf-transform, and the loader registers no Draco/meshopt/KTX2 decoder), so until
+ * gltf-transform, and the loader registers no Draco or KTX2 decoder), so until
  * it's re-exported smaller via VRM-aware tooling we simply omit it from the STATIC
  * Pages demo. Every other deployment (Docker/GHCR → nginx → CI-Hub) keeps it: this
  * script is a no-op unless CF_PAGES is set, so the Docker and local builds are untouched.

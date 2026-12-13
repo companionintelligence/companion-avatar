@@ -109,8 +109,9 @@ flowchart LR
 
 ## The avatar catalog
 
-`AvatarOptions` (24 selectable): **14 GLB pro/RPM models** (default `Greg`), **10 legacy
-VRMs**, and the **HumGen pipeline avatar `Aria`** (native VRM).
+`AvatarOptions` (32 selectable): **14 GLB pro/RPM models** (default `Greg`), **10 legacy
+VRMs**, the **HumGen pipeline avatar `Aria`** (native VRM), and **8 Microsoft Rocketbox GLB
+avatars** (MIT, see [NOTICE.md](../NOTICE.md)).
 
 | Family | Examples | Facial tier |
 |---|---|---|
@@ -119,6 +120,15 @@ VRMs**, and the **HumGen pipeline avatar `Aria`** (native VRM).
 | GLB — one-morph | Brit, Liam, Liam CES | none (two morphs: `mouthOpen`, `mouthSmile`) |
 | VRM — legacy | Work Boy, Casual Person, Erik, Yuki, Sport Woman, Casual Man, Scout, Maya, Sport Boy, Kenji | vrm-basic |
 | HumGen — native VRM | **Aria** | arkit (ARKit-52 as VRM custom expressions) |
+| GLB — Microsoft Rocketbox (Biped) | Rocketbox Female 01, 02, 09, 13 and Male 01, 05, 09, 13 (`mid` level) | arkit with the 15 visemes |
+
+The Rocketbox avatars are the only ones with a Biped skeleton (`Bip01_Spine1`, `Bip01_L_UpperArm`, …)
+and morph names with a prefix (`AK_25_JawOpen`, `AA_VI_10_aa`). `canonicalMorphName` reads those as
+`jawOpen` and `viseme_aa`, and `resolveBones` matches the Biped names. They play the two Rocketbox clip
+files (`ROCKETBOX_FEMALE_CLIPS` and `ROCKETBOX_MALE_CLIPS`): each entry takes one animation from its
+file (`fileAnimation`), and only its body joints drive the avatar (`bipedBodyTracks`), so the head,
+neck and face stay with the gaze and face services. The rotation keys are normalised, because the
+quantised clips are a little short of unit length.
 
 `Greg` is the default because it is fully rigged (ARKit morphs + Oculus visemes), so the
 out-of-box companion lip-syncs and emotes.

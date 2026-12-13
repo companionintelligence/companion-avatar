@@ -124,6 +124,87 @@ export const ASSET_GROUPS = [
     files: ['avatars/humgen-aria-02.vrm']
   },
   {
+    title: 'Microsoft Rocketbox avatars (MIT)',
+    author: 'Microsoft (the Rocketbox library); converted to glTF by ch-bas (rocketbox-threejs, MIT)',
+    source:
+      'Microsoft Rocketbox library, github.com/microsoft/Microsoft-Rocketbox, at commit 0943055db6ec570bcef9f2c8b41c9e5467c808f9 (archived). ' +
+      'The files are the "mid" level of github.com/ch-bas/rocketbox-threejs release v0.1.3 (tag commit 2ab4d4908ca0ec177dc9ff1c1b867de57c997c6f), ' +
+      'from rocketbox-threejs-mid.zip, sha256 6b212909b4dc295462f95c3d6dd925f50e13116224373fec84e5a43d35b8ada7. Each file has its own sha256 below.',
+    license: 'MIT',
+    licenseText: 'MIT',
+    holder: 'Copyright (c) 2020 Microsoft',
+    credit:
+      'Rocketbox avatars: the Microsoft Rocketbox library, copyright (c) 2020 Microsoft, MIT licence. Converted to glTF by ch-bas/rocketbox-threejs. ' +
+      'Not affiliated with or endorsed by Microsoft.',
+    changes:
+      'Converted by ch-bas/rocketbox-threejs (Blender for the FBX to glTF step, then glTF-Transform with meshopt-compressed geometry and WebP textures). ' +
+      'Not changed here: each file is the release file, and its sha256 matches the release index.json.',
+    notes: [
+      'Each file carries asset.copyright "Copyright (c) 2020 Microsoft. Microsoft Rocketbox, MIT License" in its glTF header.',
+      'Permission to reuse these files comes from their MIT licence, not from the ASSET_DECISION above, which does not apply to them.',
+      'The original authors ask researchers who use the avatars to consider citing Gonzalez-Franco M, et al. (2020), The Rocketbox Library and the Utility of Freely Available Rigged Avatars, Frontiers in Virtual Reality 1:561558, doi:10.3389/frvir.2020.561558.',
+      'The conversion pipeline and the loader of rocketbox-threejs are MIT licensed (copyright 2026 bassem chagra). This app ships none of their code.'
+    ],
+    items: [
+      {
+        file: 'avatars/rocketbox/Female_Adult_01.mid.glb',
+        title: 'Rocketbox Female 01 (Female_Adult_01)',
+        author: 'Microsoft (Rocketbox)',
+        license: 'MIT',
+        source: 'release v0.1.3, Female_Adult_01.mid.glb, sha256 7babb8654de360c819570a4e0ebf81484e23e81b00811f5ecd22917986fa83e7'
+      },
+      {
+        file: 'avatars/rocketbox/Female_Adult_02.mid.glb',
+        title: 'Rocketbox Female 02 (Female_Adult_02)',
+        author: 'Microsoft (Rocketbox)',
+        license: 'MIT',
+        source: 'release v0.1.3, Female_Adult_02.mid.glb, 1,229,428 bytes, sha256 52c777f370ffa82fff0ab5ddebdfd23fd14a57076386a9d273af8304431621d6'
+      },
+      {
+        file: 'avatars/rocketbox/Female_Adult_09.mid.glb',
+        title: 'Rocketbox Female 09 (Female_Adult_09)',
+        author: 'Microsoft (Rocketbox)',
+        license: 'MIT',
+        source: 'release v0.1.3, Female_Adult_09.mid.glb, 1,288,636 bytes, sha256 4f134160c319b3f5c620f743236c1fcf7a6fe58f02a23a19aa591eeff3144d7c'
+      },
+      {
+        file: 'avatars/rocketbox/Female_Adult_13.mid.glb',
+        title: 'Rocketbox Female 13 (Female_Adult_13)',
+        author: 'Microsoft (Rocketbox)',
+        license: 'MIT',
+        source: 'release v0.1.3, Female_Adult_13.mid.glb, 1,316,744 bytes, sha256 cf5167689114bf5422266311d2f54eab03db9570f8e2ed2d969df8d487794a5c'
+      },
+      {
+        file: 'avatars/rocketbox/Male_Adult_01.mid.glb',
+        title: 'Rocketbox Male 01 (Male_Adult_01)',
+        author: 'Microsoft (Rocketbox)',
+        license: 'MIT',
+        source: 'release v0.1.3, Male_Adult_01.mid.glb, 1,169,500 bytes, sha256 3573078d5b3dbb76eb9f3ea17f702324b0df018bacf182680bde04884ea1c183'
+      },
+      {
+        file: 'avatars/rocketbox/Male_Adult_05.mid.glb',
+        title: 'Rocketbox Male 05 (Male_Adult_05)',
+        author: 'Microsoft (Rocketbox)',
+        license: 'MIT',
+        source: 'release v0.1.3, Male_Adult_05.mid.glb, 1,383,044 bytes, sha256 eff0654ea5cd7bdc45eb3fa0ebbae12c15b55660e6e4d6c66bd71b826505ea22'
+      },
+      {
+        file: 'avatars/rocketbox/Male_Adult_09.mid.glb',
+        title: 'Rocketbox Male 09 (Male_Adult_09)',
+        author: 'Microsoft (Rocketbox)',
+        license: 'MIT',
+        source: 'release v0.1.3, Male_Adult_09.mid.glb, 1,112,096 bytes, sha256 771fc45c454df61dcc72efd3da75f3a08fee8b44f06048849aae23557567ec19'
+      },
+      {
+        file: 'avatars/rocketbox/Male_Adult_13.mid.glb',
+        title: 'Rocketbox Male 13 (Male_Adult_13)',
+        author: 'Microsoft (Rocketbox)',
+        license: 'MIT',
+        source: 'release v0.1.3, Male_Adult_13.mid.glb, 950,120 bytes, sha256 a6cb818a17e852538f4430b3ea98bd2cb5cc860174078846bfeb8cc722add3cb'
+      }
+    ]
+  },
+  {
     title: 'Mixamo animation clips',
     author: 'Adobe (Mixamo)',
     source: 'Adobe Mixamo, https://www.mixamo.com. Each file holds the track "Armature|mixamo.com|Layer0" and was exported with Blender (Khronos glTF Blender I/O)',
@@ -144,6 +225,39 @@ export const ASSET_GROUPS = [
       'animations/rpm/feminine/F_Standing_Idle_Variations_002.glb',
       'animations/rpm/feminine/F_Talking_Variations_001.glb',
       'animations/rpm/feminine/F_Talking_Variations_002.glb'
+    ]
+  },
+  {
+    title: 'Microsoft Rocketbox animation clips (MIT)',
+    author: 'Microsoft (the Rocketbox library); converted by ch-bas (rocketbox-threejs, MIT)',
+    source:
+      'The Rocketbox clips converted in github.com/ch-bas/rocketbox-threejs release v0.1.3 (rocketbox-threejs-animations.zip, ' +
+      'sha256 5d55aadd98c6e9eec288f8513334283c7e5680623bb18357aaa2f377cafebf0f), made on the Rocketbox female and male skeletons ' +
+      '(Female_Adult_01 and Male_Adult_01), from the Microsoft Rocketbox library at commit 0943055db6ec570bcef9f2c8b41c9e5467c808f9.',
+    license: 'MIT',
+    licenseText: 'MIT',
+    holder: 'Copyright (c) 2020 Microsoft',
+    credit:
+      'Rocketbox animations: the Microsoft Rocketbox library, copyright (c) 2020 Microsoft, MIT licence. Converted by ch-bas/rocketbox-threejs. ' +
+      'Not affiliated with or endorsed by Microsoft.',
+    changes:
+      'Unchanged files. Each file holds 25 clips; the app plays seven of them and keeps only their body joints (the spine, arms and legs). ' +
+      'The head, the neck and the face are left to the gaze and face services.',
+    items: [
+      {
+        file: 'animations/rocketbox/rocketbox-anims-female.glb',
+        title: 'Rocketbox female clip set (Female_Adult_01 skeleton)',
+        author: 'Microsoft (Rocketbox)',
+        license: 'MIT',
+        source: 'release v0.1.3, rocketbox-anims-female.glb, 1,379,516 bytes, sha256 27a7c5b08461ce8c714f4377c0464efb49f9240f8cb609933fc07d65c110f389'
+      },
+      {
+        file: 'animations/rocketbox/rocketbox-anims-male.glb',
+        title: 'Rocketbox male clip set (Male_Adult_01 skeleton)',
+        author: 'Microsoft (Rocketbox)',
+        license: 'MIT',
+        source: 'release v0.1.3, rocketbox-anims-male.glb, 1,532,664 bytes, sha256 10d4eafc626f2791940b88f623143c50ee03769095601f5177f6b361b3574583'
+      }
     ]
   },
   {

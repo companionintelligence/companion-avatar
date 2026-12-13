@@ -13,6 +13,36 @@ const isHeadOrNeck = (name: string): boolean => {
   return normalized.startsWith('head') || normalized.startsWith('neck')
 }
 
+const BIPED_BODY_JOINT = /^Bip01_(Pelvis|Spine\d?|[LR]_(Clavicle|UpperArm|Forearm|Hand|Finger\d+|Thigh|Calf|Foot|Toe0))$/
+
+/**
+ * Whether a track drives a body joint of a Biped skeleton (the Rocketbox avatars): the spine, the arms
+ * and the legs, with their fingers and toes. The head, the neck and the face are left out, because the
+ * gaze and face services own them. Track names read `Bip01_L_UpperArm.quaternion` once GLTFLoader has
+ * replaced the spaces.
+ */
+export const isBipedBodyJoint = (trackName: string): boolean => {
+  const dot = trackName.lastIndexOf('.')
+  return dot > 0 && BIPED_BODY_JOINT.test(trackName.slice(0, dot))
+}
+
+/**
+ * Unit quaternions for a rotation track. The Rocketbox clips are quantised, and some of their rotation keys
+ * come out a little short of unit length, which makes a pose compare as a turn of about a degree. A glTF
+ * rotation key is a unit quaternion, so each one is normalised here.
+ */
+const normalizeRotationKeys = (track: THREE.KeyframeTrack): THREE.KeyframeTrack => {
+  if (!track.name.endsWith('.quaternion')) return track
+  const { values } = track
+  const rotation = new THREE.Quaternion()
+  for (let i = 0; i < values.length; i += 4) rotation.fromArray(values, i).normalize().toArray(values, i)
+  return track
+}
+
+/** The tracks of a Biped clip that drive the body, with their rotation keys normalised (see isBipedBodyJoint). */
+export const bipedBodyTracks = (tracks: THREE.KeyframeTrack[]): THREE.KeyframeTrack[] =>
+  tracks.filter((track) => isBipedBodyJoint(track.name)).map(normalizeRotationKeys)
+
 /** The transform from a node's parent space into `root`'s space: everything between the two. */
 const parentTransform = (node: THREE.Object3D, root: THREE.Object3D): THREE.Matrix4 => {
   const transform = new THREE.Matrix4()

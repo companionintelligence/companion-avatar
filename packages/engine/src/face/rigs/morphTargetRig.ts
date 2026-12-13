@@ -1,5 +1,6 @@
 import { VISEME_KEY_PREFIX } from '../regions'
 import type { FaceRig } from '../types'
+import { canonicalMorphName } from './morphNames'
 import { VISEME_FOLD_KEYS, VISEME_IDS, foldedWeights } from './visemeFold'
 
 /**
@@ -90,7 +91,8 @@ export class MorphTargetFaceRig implements FaceRig {
       const dictionary = mesh.morphTargetDictionary
       const influences = mesh.morphTargetInfluences
       if (!dictionary || !influences) continue
-      for (const [name, index] of Object.entries(dictionary)) {
+      for (const [raw, index] of Object.entries(dictionary)) {
+        const name = canonicalMorphName(raw)
         this.available.add(name)
         const list = this.targets.get(name)
         const target: Target = { influences, index }
