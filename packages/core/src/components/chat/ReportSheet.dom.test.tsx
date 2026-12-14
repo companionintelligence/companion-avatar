@@ -71,6 +71,14 @@ describe('ReportSheet', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('Report sent to box.example.')
   })
 
+  it('names the report server the build sets up, not one the person set up', () => {
+    const named = { url: 'https://reports.example/api/report', host: 'reports.example', description: 'the report server for this app' }
+    render(<ReportSheet reply="Something." destination={named} onHide={vi.fn()} onClose={vi.fn()} send={vi.fn()} />)
+
+    expect(screen.getByRole('dialog')).toHaveTextContent('are sent to reports.example, the report server for this app')
+    expect(screen.getByRole('dialog')).not.toHaveTextContent('the server you set up')
+  })
+
   it('says plainly that nothing is sent without a server, and only hides the reply', async () => {
     const onHide = vi.fn()
     const send = vi.fn()

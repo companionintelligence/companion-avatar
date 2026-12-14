@@ -18,8 +18,8 @@
     "lint": "eslint .",
     "format": "prettier --write \"**/*.{ts,tsx}\"",
     "run:avp": "dotenv -e .env.local -- sh -c 'XR_ENV=avp webspatial-builder run --base=$XR_DEV_SERVER'",
-    "build:avp": "dotenv -e .env.local -- sh -c 'XR_ENV=avp webspatial-builder build --base=$XR_PRE_SERVER --bundle-id=$XR_BUNDLE_ID --teamId=$XR_TEAM_ID'",
-    "publish:avp": "dotenv -e .env.local -- sh -c 'XR_ENV=avp webspatial-builder publish --base=$XR_PROD_SERVER --bundle-id=$XR_BUNDLE_ID --teamId=$XR_TEAM_ID --version=$XR_VERSION --u=$XR_DEV_NAME --p=$XR_DEV_PASSWORD'"
+    "build:avp": "dotenv -e .env.local -- sh -c 'node ../../scripts/report-endpoint.mjs && XR_ENV=avp webspatial-builder build --base=$XR_PRE_SERVER --bundle-id=$XR_BUNDLE_ID --teamId=$XR_TEAM_ID'",
+    "publish:avp": "dotenv -e .env.local -- sh -c 'node ../../scripts/report-endpoint.mjs && XR_ENV=avp webspatial-builder publish --base=$XR_PROD_SERVER --bundle-id=$XR_BUNDLE_ID --teamId=$XR_TEAM_ID --version=$XR_VERSION --u=$XR_DEV_NAME --p=$XR_DEV_PASSWORD'"
   },
   "dependencies": {
     "@ci-avatar/core": "workspace:*",

@@ -1,18 +1,31 @@
 import react from '@vitejs/plugin-react'
 import webspatial from '@webspatial/vite-plugin'
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import { createHtmlPlugin } from 'vite-plugin-html'
 import basicSsl from '@vitejs/plugin-basic-ssl';
 
 import { vadAssets } from '../../scripts/vite-vad-assets.mjs'
+import { checkReportEndpoint } from '../../scripts/report-endpoint.mjs'
 
 // `XR_ENV=avp` marks a build destined for the WebSpatial/visionOS container.
 // The dev:avp, build:avp and publish:avp scripts all set it; a plain `build` or
 // `preview` does not, and gets a self-contained browser bundle.
 const isSpatialBuild = process.env.XR_ENV === 'avp'
 
+/**
+ * The REPORT_ENDPOINT build key, compiled in as __REPORT_ENDPOINT__ (src/App.tsx). A visionOS release build
+ * with no usable address does not build (scripts/report-endpoint.mjs).
+ */
+function reportEndpointFor(mode: string, command: string): string {
+  const { REPORT_ENDPOINT } = loadEnv(mode, process.cwd(), 'REPORT_')
+  return checkReportEndpoint(REPORT_ENDPOINT, { release: isSpatialBuild && command === 'build' })
+}
+
 // https://vite.dev/config/
-export default defineConfig({
+export default defineConfig(({ command, mode }) => ({
+  define: {
+    __REPORT_ENDPOINT__: JSON.stringify(reportEndpointFor(mode, command))
+  },
   plugins: [
     // SSL is optional for dev - Cloudflare tunnel handles HTTPS termination
     // Set VITE_USE_SSL=true if you need direct HTTPS access (e.g., for visionOS testing)
@@ -92,4 +105,4 @@ export default defineConfig({
     // Note: Proxy removed - Cloudflare Tunnel handles API routing
     // For local development without tunnel, set VITE_LLM_OLLAMA_API_URL=http://localhost:11434
   }
-})
+}))

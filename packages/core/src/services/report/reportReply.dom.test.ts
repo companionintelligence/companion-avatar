@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { reportDestination, sendReport } from './reportReply'
+import { __resetConsentForTests, requireConsent } from '../consent/remoteConsent'
+import { appReportDestination, REPORT_NOTE_MAX, REPORT_REPLY_MAX, reportDestination, sendReport } from './reportReply'
 
 type Shell = Window & { Capacitor?: unknown }
 
@@ -12,6 +13,7 @@ const json = (body: unknown) =>
 
 afterEach(() => {
   delete (window as Shell).Capacitor
+  __resetConsentForTests()
   vi.unstubAllGlobals()
 })
 
@@ -69,5 +71,72 @@ describe('sendReport', () => {
   ])('fails on %s', async (_name, response) => {
     vi.stubGlobal('fetch', vi.fn(async () => response()))
     await expect(sendReport(destination, report)).rejects.toThrow()
+  })
+})
+
+describe('appReportDestination', () => {
+  it('is the address the build names, with its host', () => {
+    expect(appReportDestination('https://reports.example/api/report')).toEqual({
+      url: 'https://reports.example/api/report',
+      host: 'reports.example',
+      description: 'the report server for this app'
+    })
+  })
+
+  it('is nowhere when the build names none, or names something that is not a web address', () => {
+    for (const endpoint of ['', '   ', 'reports.example/api/report', 'ftp://reports.example/api/report']) {
+      expect(appReportDestination(endpoint)).toBeNull()
+    }
+  })
+
+  // The visionOS build is served from a server, so its report route can sit on the same origin.
+  it('keeps the app’s own origin, which is a server in the visionOS build', () => {
+    expect(appReportDestination(`${window.location.origin}/api/report`)).toEqual({
+      url: `${window.location.origin}/api/report`,
+      host: window.location.host,
+      description: 'the report server for this app'
+    })
+  })
+})
+
+describe('the visionOS report', () => {
+  const endpoint = appReportDestination('https://reports.example/api/report')!
+
+  it('posts exactly the reason, the note and the reply to the address the build names', async () => {
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => json({ received: true }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await sendReport(endpoint, { reason: 'privacy', note: '  my name is in it  ', reply: 'A reply.' })
+
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('https://reports.example/api/report')
+    expect(init).toMatchObject({ method: 'POST', headers: { 'Content-Type': 'application/json' } })
+    expect(JSON.parse(String(init?.body))).toEqual({ reason: 'privacy', note: 'my name is in it', reply: 'A reply.' })
+  })
+
+  it('keeps the note and the reply within their limits', async () => {
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => json({ received: true }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await sendReport(endpoint, {
+      reason: 'other',
+      note: 'n'.repeat(REPORT_NOTE_MAX + 50),
+      reply: 'r'.repeat(REPORT_REPLY_MAX + 50)
+    })
+
+    const body = JSON.parse(String(fetchMock.mock.calls[0][1]?.body))
+    expect(body.note).toHaveLength(REPORT_NOTE_MAX)
+    expect(body.reply).toHaveLength(REPORT_REPLY_MAX)
+  })
+
+  // The person was told which host gets the report, so a redirect to another one is refused.
+  it('does not follow a redirect once consent applies', async () => {
+    requireConsent()
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => json({ received: true }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await sendReport(endpoint, report)
+
+    expect(fetchMock.mock.calls[0][1]?.redirect).toBe('error')
   })
 })

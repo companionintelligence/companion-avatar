@@ -1,6 +1,6 @@
 {
-  "name": "Avatar",
-  "short_name": "Avatar",
+  "name": "Companion Avatar",
+  "short_name": "Companion Avatar",
   "description": "A XR AI agent with 3D avatars and conversational capabilities",
   "version": "0.0.0",
   "start_url": "/",

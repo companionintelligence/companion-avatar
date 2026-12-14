@@ -272,10 +272,10 @@ describe('response headers', () => {
 })
 
 describe('the Vision Pro manifest', () => {
-  it('names the app "Avatar", not the doubled "Avatar Avatar"', () => {
+  it('names the app "Companion Avatar" in its name and its short name', () => {
     const visionPro = JSON.parse(read('apps/vision-pro/public/manifest.json')) as Manifest
 
-    expect(visionPro.name).toBe('Avatar')
-    expect(visionPro.short_name).toBe('Avatar')
+    expect(visionPro.name).toBe('Companion Avatar')
+    expect(visionPro.short_name).toBe('Companion Avatar')
   })
 })

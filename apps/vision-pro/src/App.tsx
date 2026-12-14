@@ -9,6 +9,12 @@ import {
   LogoOverlay,
   ControlOverlay,
   OnboardingOverlay,
+  ConsentSheet,
+  ReportSheet,
+  appReportDestination,
+  askConsent,
+  useVoiceBlocked,
+  voiceDestination,
   useAgent,
   useRememberedConnection,
   useResponsiveLayout,
@@ -32,7 +38,8 @@ import {
   type ConversationStatus,
   type LLMConfig,
   type TTSConfig,
-  type STTConfig
+  type STTConfig,
+  type ConversationMessage
 } from '@ci-avatar/core'
 
 // Surface-aware render budget: on the WebSpatial Vision Pro container the UA matches
@@ -59,7 +66,10 @@ const config = {
  * turns overlays into panels you can look past. Off-device the attribute is inert
  * and the CSS variable is unused, so the browser build is unchanged.
  */
-const PANEL_DEPTH = { chat: 24, controls: 40, logo: 8 } as const
+const PANEL_DEPTH = { chat: 24, controls: 40, logo: 8, sheet: 56 } as const
+
+/** Where the Report control posts: the address the build names in REPORT_ENDPOINT (vite.config.ts). */
+const reportTarget = appReportDestination(__REPORT_ENDPOINT__)
 
 const ONBOARDED_KEY = 'ci_avatar_onboarded'
 
@@ -150,12 +160,45 @@ export const App = () => {
     onMicUnavailable: () => AppConfigState.set((prev) => ({ ...prev, microphone: false }))
   })
 
+  // In the app the microphone turns on only once the person has allowed where its audio goes, as in apps/web:
+  // their server's transcription, or the system's speech recognition.
+  const voiceBlocked = useVoiceBlocked(sttSettings.remote)
+  const withVoiceConsent = useCallback(
+    (turnOn: () => void) => {
+      void askConsent(voiceDestination(sttSettings.remote), 'audio').then((allowed) => {
+        if (allowed) turnOn()
+      })
+    },
+    [sttSettings.remote]
+  )
+  // Withdrawn in Settings: the microphone goes off.
+  useEffect(() => {
+    if (voiceBlocked && appState.microphone) AppConfigState.set((prev) => ({ ...prev, microphone: false }))
+  }, [voiceBlocked, appState.microphone])
+
   const handleAppStateChange = useCallback(
     (newAppState: AppConfig) => {
+      if (newAppState.microphone && !appState.microphone) {
+        withVoiceConsent(() => AppConfigState.set((prev) => ({ ...prev, microphone: true })))
+        return
+      }
       setAppState(newAppState)
     },
-    [setAppState]
+    [appState.microphone, setAppState, withVoiceConsent]
   )
+
+  // The reply being reported. It stops being spoken while the sheet is open, as in apps/web.
+  const [reportingId, setReportingId] = useState<string | null>(null)
+  const reporting = reportingId ? agent.services.conversation.actions.getMessagebyId(reportingId) : undefined
+  const handleReport = useCallback(
+    (message: ConversationMessage) => {
+      agent.actions.stopSpeaking()
+      setReportingId(message.id)
+    },
+    [agent.actions]
+  )
+  // The demo's lines are written in advance. Only a model's replies are generated, so only those can be reported.
+  const repliesAreGenerated = llmSettings.llm_provider !== 'script'
 
   const hasWebGPU = useHasWebGPU()
   // Honor the platform preset: some surfaces (e.g. Quest browser) have immature WebGPU,
@@ -259,6 +302,7 @@ export const App = () => {
               agent.services.conversation.actions.getMessagebyId(id)
             )}
             activationState={activationState}
+            onReport={repliesAreGenerated ? handleReport : undefined}
           />
         </div>
         <OnboardingOverlay
@@ -268,6 +312,20 @@ export const App = () => {
           llmProvider={llmSettings.llm_provider}
           onActivationStateChange={setActivationState}
         />
+        <div {...spatial(PANEL_DEPTH.sheet)}>
+          <ConsentSheet generatedNotice />
+        </div>
+        {reporting && (
+          <div {...spatial(PANEL_DEPTH.sheet)}>
+            <ReportSheet
+              key={reporting.id}
+              reply={reporting.text}
+              destination={reportTarget}
+              onHide={() => agent.services.conversation.actions.markReported(reporting.id)}
+              onClose={() => setReportingId(null)}
+            />
+          </div>
+        )}
       </div>
     </div>
   )

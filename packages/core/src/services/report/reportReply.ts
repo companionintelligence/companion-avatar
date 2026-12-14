@@ -2,8 +2,10 @@
  * Reporting a reply as offensive or harmful, from inside the app (Google Play's policy for
  * AI-generated content). A report goes to the server the person set up, on the proxy's
  * `/api/report`. With no such server it is not sent anywhere; the app only hides the reply, and
- * says so before the person confirms.
+ * says so before the person confirms. The visionOS build names its own report server instead
+ * (appReportDestination).
  */
+import { isNativeShell } from '../../config/nativeShell'
 import { proxyRouteUrl } from '../../config/proxyRoute'
 import { consentApplies } from '../consent/remoteConsent'
 import type { LLMConfig } from '../llm/config/llmConfig'
@@ -37,6 +39,8 @@ export interface ReportDestination {
   url: string
   /** The server's host, as the person is shown it. */
   host: string
+  /** What the person is told the server is, after its host. Without it, the server they set up. */
+  description?: string
 }
 
 /**
@@ -53,9 +57,26 @@ export function reportDestination(config: Partial<LLMConfig>): ReportDestination
     return null
   }
   if (target.protocol !== 'http:' && target.protocol !== 'https:') return null
-  // In the apps, an address on the app's own origin is the app's bundle, not a server.
-  if (consentApplies() && target.origin === window.location.origin) return null
+  // In the native shells, an address on the app's own origin is the app's bundle, not a server.
+  if (isNativeShell() && target.origin === window.location.origin) return null
   return { url, host: target.host }
+}
+
+/**
+ * Where a report goes in a build that names its report server itself: the visionOS build, from its
+ * REPORT_ENDPOINT build key (apps/vision-pro/vite.config.ts). Null when none is named.
+ */
+export function appReportDestination(endpoint: string): ReportDestination | null {
+  const trimmed = endpoint.trim()
+  if (!trimmed) return null
+  let target: URL
+  try {
+    target = new URL(trimmed)
+  } catch {
+    return null
+  }
+  if (target.protocol !== 'http:' && target.protocol !== 'https:') return null
+  return { url: target.href, host: target.host, description: 'the report server for this app' }
 }
 
 /** Delivers a report. Rejects unless the server says it has it. */

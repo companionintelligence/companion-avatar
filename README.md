@@ -21,15 +21,15 @@ Embodied AI Avatar framework with WebXR and Vision Pro support.
 
 ## Builds
 
-The store listings and the iPhone, iPad, Android and desktop apps are named **Companion Avatar**. Each other build
-is named **Avatar**, plus what sets it apart from the other Avatar apps on that device, and wears a matching badge.
+The store listings and the iPhone, iPad, Apple Vision Pro, Android and desktop apps are named **Companion Avatar**.
+Each other build is named **Avatar**, plus what sets it apart from the other Avatar apps on that device, and wears a matching badge.
 `pnpm gen-icons` draws every icon ([apps/mobile/icon/README.md](apps/mobile/icon/README.md)).
 
 | Icon | Name | Runs on | Made from | Where it stands |
 |---|---|---|---|---|
 | <img src="docs/images/builds/avatar.png" width="44" alt="Companion Avatar icon"> | **Companion Avatar** | iPhone and iPad | `apps/mobile` (Capacitor 8), [iOS](#ios) | Runs on the simulator and an iPhone; never submitted. The App Store record `com.companionintelligence.avatar` holds the Vision Pro app |
 | <img src="docs/images/builds/avatar.png" width="44" alt="Companion Avatar icon"> | **Companion Avatar** | Android phones and tablets | `apps/mobile` (Capacitor 8), [Android](#android) | v0.2.0 pre-release APK; not on Google Play |
-| <img src="docs/images/builds/avatar.png" width="44" alt="Avatar icon"> | **Avatar** | Apple Vision Pro | `apps/vision-pro` (WebSpatial) | Version 1.0 on the App Store came from an older upload |
+| <img src="docs/images/builds/avatar.png" width="44" alt="Companion Avatar icon"> | **Companion Avatar** | Apple Vision Pro | `apps/vision-pro` (WebSpatial) | Version 1.0 on the App Store came from an older upload |
 | <img src="docs/images/builds/avatar.png" width="44" alt="Companion Avatar icon"> | **Companion Avatar** | macOS, Windows, Linux | `apps/desktop` (Tauri 2), `snap/` | v0.2.0 pre-release, as "Avatar Companion" |
 | <img src="docs/images/builds/avatar-web.png" width="44" alt="Avatar Web icon"> | **Avatar Web** | Any browser, installed as an app | `apps/web` | Live at [avatar.ci.computer](https://avatar.ci.computer) |
 | <img src="docs/images/builds/avatar-unity.png" width="44" alt="Avatar Unity icon"> | **Avatar Unity** | iPhone, iPad, Android, Quest 3, PICO 4 Pro, XREAL Aura, macOS | [companion-unity](https://github.com/companionintelligence/companion-unity/blob/main/Assets/Apps/Avatar/README.md) | Test builds |
