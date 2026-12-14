@@ -48,7 +48,10 @@ for (const avatar of ROCKETBOX) {
     const clip = `rocketbox-${set}-idle`
     const clips = await page.evaluate(() => (window as unknown as HarnessWindow).__harness.listClips())
     expect(clips).toContain(clip)
-    expect(await page.evaluate((name) => (window as unknown as HarnessWindow).__harness.captureClip(name), clip)).toBeGreaterThan(0)
+    // The head can be located before the mixer has registered its actions.
+    await expect
+      .poll(() => page.evaluate((name) => (window as unknown as HarnessWindow).__harness.captureClip(name), clip))
+      .toBeGreaterThan(0)
 
     const drivable = await page.evaluate(() =>
       (window as unknown as HarnessWindow).__harness.setMorph({ jawOpen: 0.8, viseme_aa: 0.6 })
