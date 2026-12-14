@@ -637,7 +637,7 @@ jobs:
           grep -E "^(package|application-label|uses-permission):" "$RUNNER_TEMP/badging.txt"
           grep -q "package: name='com.companionintelligence.avatar'" "$RUNNER_TEMP/badging.txt"
           grep -q "versionName='$VERSION'" "$RUNNER_TEMP/badging.txt"
-          grep -q "application-label:'Avatar'" "$RUNNER_TEMP/badging.txt"
+          grep -Fxq "application-label:'Companion Avatar'" "$RUNNER_TEMP/badging.txt"
           if grep -q 'application-debuggable' "$RUNNER_TEMP/badging.txt"; then
             echo "::error::The APK is debuggable."
             exit 1
