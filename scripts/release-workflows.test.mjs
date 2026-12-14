@@ -289,3 +289,10 @@ describe('mobile-release.yml: the input check', () => {
     }
   })
 })
+
+it('checks the release APK against the current Android launcher label', () => {
+  const strings = readFileSync(path.join(root, 'apps/mobile/android/app/src/main/res/values/strings.xml'), 'utf8')
+  const label = /<string name="app_name">([^<]+)<\/string>/.exec(strings)?.[1]
+  expect(label).toBeTruthy()
+  expect(read('native-release.yml')).toContain(`grep -Fxq "application-label:'${label}'"`)
+})
