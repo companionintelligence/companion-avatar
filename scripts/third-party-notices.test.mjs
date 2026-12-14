@@ -309,6 +309,14 @@ describe('the rendered notices', () => {
     expect(text).toContain('Required Notice: Copyright LifeScope INC')
   })
 
+  it('preserves the source credit for the voice avatar animation code outside the npm graph', () => {
+    const credit = readFileSync(new URL('../apps/web/public/credits/react-ai-voice-avatar.txt', import.meta.url), 'utf8').trim()
+    expect(credit).toContain('Copyright (c) 2026 Tanmay (927tanmay) and contributors')
+    expect(credit).toContain('Permission is hereby granted')
+    expect(text).toContain(credit)
+    expect(text).toContain('https://github.com/927tanmay/react-ai-voice-avatar')
+  })
+
   it('credits the Silero model inside @ricky0123/vad-web, which every build ships', () => {
     expect(text).toMatch(/^Silero VAD model \(silero_vad_v5\.onnx\) as shipped in @ricky0123\/vad-web \d/m)
     expect(text).toContain('Copyright (c) 2020-present Silero Team')
