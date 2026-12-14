@@ -1,6 +1,6 @@
 import { OrbitControls } from '@react-three/drei'
 import { Canvas, useThree } from '@react-three/fiber'
-import { createXRStore, XR, type XRStore } from '@react-three/xr'
+import { createXRStore, XR, XROrigin, type XRStore } from '@react-three/xr'
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import type { SceneConfig } from './sceneTypes'
@@ -134,7 +134,10 @@ const SceneContent = ({
 }: Scene3DProps & { store: XRStore; quality: RenderQuality; capabilities: DeviceCapabilities; worldGroupRef: React.RefObject<THREE.Group | null>; worldScale: number; setRecenterHandler?: (fn: () => void) => void }) => {
   const controlsRef = useRef<React.ComponentRef<typeof OrbitControls> | null>(null)
   const { camera, gl, size: viewportSize } = useThree()
-  const { target: camTarget, frameHead, recenter } = useCameraFraming(camera, controlsRef, worldGroupRef, sceneConfig)
+  const inXR = camera === gl.xr?.getCamera()
+  const { target: camTarget, frameHead, recenter, origin } = useCameraFraming(
+    inXR ? null : camera, controlsRef, worldGroupRef, sceneConfig
+  )
 
   // Configure renderer on mount with quality settings.
   //
@@ -173,15 +176,18 @@ const SceneContent = ({
 
   return (
     <XR store={store}>
-      <OrbitControls
-        ref={controlsRef}
-        target={camTarget}
-        enablePan={true}
-        enableZoom={true}
-        enableRotate={true}
-        minDistance={1}
-        maxDistance={10}
-      />
+      <XROrigin {...origin} />
+      {!inXR && (
+        <OrbitControls
+          ref={controlsRef}
+          target={camTarget}
+          enablePan={true}
+          enableZoom={true}
+          enableRotate={true}
+          minDistance={1}
+          maxDistance={10}
+        />
+      )}
 
       {sceneConfig.lightingPreset ? (
         <AvatarLightingRig preset={sceneConfig.lightingPreset} />
@@ -284,11 +290,7 @@ const Scene3DComponent = ({ sceneConfig, visemeService, emoteService, animationS
     const actions: SceneActions = {
       recenter: () => {
         recenterSceneRef.current?.()
-        const origin = store.getState().origin
-        if (origin) {
-          origin.position.set(0, 0, 0)
-          origin.rotation.set(0, 0, 0)
-        }
+        // XROrigin follows the reset view. Zeroing it would put the viewer inside the rig.
         setWorldScale(1)
       },
       scaleBy: (delta: number) => {
@@ -302,7 +304,7 @@ const Scene3DComponent = ({ sceneConfig, visemeService, emoteService, animationS
       }
     }
     onSceneActionsReady(actions)
-  }, [onSceneActionsReady, store])
+  }, [onSceneActionsReady])
 
   // Show loading state while detecting capabilities
   if (isLoading || !capabilities || !quality) {

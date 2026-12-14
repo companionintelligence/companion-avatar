@@ -107,3 +107,22 @@ describe('camera framing', () => {
     expect(opened).toEqual([...sceneConfig.cameraPosition, ...sceneConfig.cameraTarget])
   })
 })
+
+it('keeps XR at floor height on recenter and restores portrait framing when leaving XR', () => {
+  const camera = new THREE.PerspectiveCamera()
+  const controls = { current: null }
+  const world = { current: new THREE.Group() }
+  const { result, rerender } = renderHook(
+    ({ immersive }) => useCameraFraming(immersive ? null : camera, controls, world, sceneConfig),
+    { initialProps: { immersive: false } }
+  )
+  act(() => result.current.frameHead([0, 1.6, 0], [0, 1.6, 0.5]))
+  rerender({ immersive: true })
+  act(() => result.current.recenter())
+  expect(result.current.origin.position).toEqual([0, 0, 1.8])
+  act(() => result.current.frameHead([0, 1.7, 0], [0, 1.7, -0.5]))
+  expect(camera.position.toArray()).toEqual([0, 1.6, 0.5])
+  expect(result.current.origin.position[2]).toBeCloseTo(-1.8)
+  rerender({ immersive: false })
+  expect(camera.position.toArray()).toEqual([0, 1.7, -0.5])
+})

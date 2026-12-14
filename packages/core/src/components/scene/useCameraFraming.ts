@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import type * as THREE from 'three'
 
+import { xrFraming } from './xrFraming'
 import type { SceneConfig } from './sceneTypes'
 
 type Vec3 = [number, number, number]
@@ -36,7 +37,7 @@ const atScaleOne = ({ target, position }: CameraView, scale: number): CameraView
  * camera only stands in until then: it is behind a GLB avatar.
  */
 export function useCameraFraming(
-  camera: THREE.Camera,
+  camera: THREE.Camera | null,
   controlsRef: RefObject<FramingControls | null>,
   worldGroupRef: RefObject<THREE.Group | null>,
   { cameraTarget, cameraPosition }: SceneConfig
@@ -45,6 +46,8 @@ export function useCameraFraming(
   const headViewRef = useRef<CameraView | null>(null)
 
   useEffect(() => {
+    // Never position the runtime-owned headset camera. Reapply the flat view on exit.
+    if (!camera) return
     const controls = controlsRef.current
     if (controls) {
       // Damping still owes the rest of the last drag, and would carry it on from the new view.
@@ -75,5 +78,8 @@ export function useCameraFraming(
     setView({ ...(headViewRef.current ?? { target: cameraTarget, position: cameraPosition }) })
   }, [cameraTarget, cameraPosition])
 
-  return { target: view.target, frameHead, recenter }
+  const origin = headViewRef.current
+    ? xrFraming(view.target, view.position)
+    : xrFraming([0, 0, 0], [0, 0, 1])
+  return { target: view.target, frameHead, recenter, origin }
 }
