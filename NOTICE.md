@@ -5,6 +5,14 @@ upstream projects legally require us to reproduce. It is not a full dependency
 list — see [THIRD_PARTY.md](THIRD_PARTY.md) for that, and [CREDITS.md](CREDITS.md)
 for acknowledgements.
 
+## Voice avatar animation
+
+The audio lip sync and avatar motion code draws on
+[react-ai-voice-avatar](https://github.com/927tanmay/react-ai-voice-avatar).
+Copyright (c) 2026 Tanmay (927tanmay) and contributors.
+The [MIT notice](apps/web/public/credits/react-ai-voice-avatar.txt) is included
+in the web distribution and the generated native app notices.
+
 ## Copyleft and reciprocal-licence dependencies
 
 The desktop app links a few Rust crates under the Mozilla Public License 2.0

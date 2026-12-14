@@ -564,6 +564,20 @@ function collectNpm(part, problems) {
       })
     }
   }
+  // Adapted source has no npm dependency edge. Use the same MIT text that the site serves.
+  if (part === 'web') {
+    const file = 'react-ai-voice-avatar.txt'
+    components.push({
+      part,
+      kind: 'bundled',
+      name: 'react-ai-voice-avatar',
+      version: '(lip sync and motion source)',
+      license: 'MIT',
+      url: 'https://github.com/927tanmay/react-ai-voice-avatar',
+      templated: false,
+      texts: [{ file, text: cleanText(readFileSync(path.join(ROOT, 'apps/web/public/credits', file), 'utf8')) }]
+    })
+  }
   return components
 }
 
