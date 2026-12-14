@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 const script = fileURLToPath(new URL('../scripts/desktop-notarize.sh', import.meta.url));
 const skip = process.platform === 'win32' ? 'the script is macOS only' : false;
 
-function rig() {
+function rig({ identity = true } = {}) {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'avatar-notarize-'));
   const bin = path.join(dir, 'bin');
   mkdirSync(bin);
@@ -25,7 +25,7 @@ function rig() {
     chmodSync(file, 0o755);
   };
   stub('uname', 'echo Darwin');
-  stub('security', 'echo \'  1) 0000 "Developer ID Application: Test (TEAM000000)"\'');
+  stub('security', identity ? 'echo \'  1) 0000 "Developer ID Application: Test (TEAM000000)"\'' : ':');
   stub('codesign', `for a in "$@"; do case "$a" in --extract-certificates=*) cp "${dir}/cert.der" "\${a#*=}0" ;; esac; done`);
   stub('xcrun', 'case "$*" in "notarytool submit"*) echo \'{"status": "Accepted"}\' ;; esac');
   stub('spctl', ':');
@@ -75,12 +75,26 @@ test('signs, notarizes and staples a disk image', { skip }, () => {
 });
 
 test('names what is missing and signs nothing without credentials', { skip }, () => {
-  const { dir, calls } = rig();
+  const { dir, calls } = rig({ identity: false });
   try {
     const result = spawnSync('bash', [script, '--check'], { env: { PATH: `${path.join(dir, 'bin')}${path.delimiter}${process.env.PATH}` }, encoding: 'utf8' });
     assert.equal(result.status, 2);
     assert.match(result.stderr, /APPLE_SIGNING_IDENTITY/);
-    assert.doesNotMatch(calls(), /codesign/);
+    assert.doesNotMatch(calls(), /^codesign /m);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('discovers a single identity and asks only for missing notary credentials', { skip }, () => {
+  const { dir, calls } = rig();
+  try {
+    const env = { PATH: `${path.join(dir, 'bin')}${path.delimiter}${process.env.PATH}` };
+    const result = spawnSync('bash', [script, '--check'], { env, encoding: 'utf8' });
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /missing: notary credentials/);
+    assert.doesNotMatch(result.stderr, /missing: APPLE_SIGNING_IDENTITY/);
+    assert.doesNotMatch(calls(), /^codesign /m);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
