@@ -37,10 +37,14 @@ export const AvatarOptions = {
   // ROCKETBOX_FEMALE_CLIPS and ROCKETBOX_MALE_CLIPS; credits are in NOTICE.md and under the picker.
   'Rocketbox Female 01': '/assets/avatars/rocketbox/Female_Adult_01.mid.glb',
   'Rocketbox Female 02': '/assets/avatars/rocketbox/Female_Adult_02.mid.glb',
+  'Rocketbox Female 04': '/assets/avatars/rocketbox/Female_Adult_04.mid.glb',
+  'Rocketbox Female 07': '/assets/avatars/rocketbox/Female_Adult_07.mid.glb',
   'Rocketbox Female 09': '/assets/avatars/rocketbox/Female_Adult_09.mid.glb',
   'Rocketbox Female 13': '/assets/avatars/rocketbox/Female_Adult_13.mid.glb',
   'Rocketbox Male 01': '/assets/avatars/rocketbox/Male_Adult_01.mid.glb',
   'Rocketbox Male 05': '/assets/avatars/rocketbox/Male_Adult_05.mid.glb',
+  'Rocketbox Male 04': '/assets/avatars/rocketbox/Male_Adult_04.mid.glb',
+  'Rocketbox Male 07': '/assets/avatars/rocketbox/Male_Adult_07.mid.glb',
   'Rocketbox Male 09': '/assets/avatars/rocketbox/Male_Adult_09.mid.glb',
   'Rocketbox Male 13': '/assets/avatars/rocketbox/Male_Adult_13.mid.glb'
 }

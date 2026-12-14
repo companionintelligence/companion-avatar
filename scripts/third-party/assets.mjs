@@ -161,6 +161,20 @@ export const ASSET_GROUPS = [
         source: 'release v0.1.3, Female_Adult_02.mid.glb, 1,229,428 bytes, sha256 52c777f370ffa82fff0ab5ddebdfd23fd14a57076386a9d273af8304431621d6'
       },
       {
+        file: 'avatars/rocketbox/Female_Adult_04.mid.glb',
+        title: 'Rocketbox Female 04 (Female_Adult_04)',
+        author: 'Microsoft (Rocketbox)',
+        license: 'MIT',
+        source: 'release v0.1.3, Female_Adult_04.mid.glb, 1,319,032 bytes, sha256 09bab770b3138479cc70554a63b25cc2c4813cc2b589e9eb1008098c0052ef2d'
+      },
+      {
+        file: 'avatars/rocketbox/Female_Adult_07.mid.glb',
+        title: 'Rocketbox Female 07 (Female_Adult_07)',
+        author: 'Microsoft (Rocketbox)',
+        license: 'MIT',
+        source: 'release v0.1.3, Female_Adult_07.mid.glb, 1,341,984 bytes, sha256 4554979fe7d925fbf98639dc2bec988846918c300c9c3434b5b42ffd975ab8d1'
+      },
+      {
         file: 'avatars/rocketbox/Female_Adult_09.mid.glb',
         title: 'Rocketbox Female 09 (Female_Adult_09)',
         author: 'Microsoft (Rocketbox)',
@@ -187,6 +201,20 @@ export const ASSET_GROUPS = [
         author: 'Microsoft (Rocketbox)',
         license: 'MIT',
         source: 'release v0.1.3, Male_Adult_05.mid.glb, 1,383,044 bytes, sha256 eff0654ea5cd7bdc45eb3fa0ebbae12c15b55660e6e4d6c66bd71b826505ea22'
+      },
+      {
+        file: 'avatars/rocketbox/Male_Adult_04.mid.glb',
+        title: 'Rocketbox Male 04 (Male_Adult_04)',
+        author: 'Microsoft (Rocketbox)',
+        license: 'MIT',
+        source: 'release v0.1.3, Male_Adult_04.mid.glb, 1,310,556 bytes, sha256 c72120a146114550aa5fe6fe601465c94e1da01cb23eb2c212ffedd46f59773f'
+      },
+      {
+        file: 'avatars/rocketbox/Male_Adult_07.mid.glb',
+        title: 'Rocketbox Male 07 (Male_Adult_07)',
+        author: 'Microsoft (Rocketbox)',
+        license: 'MIT',
+        source: 'release v0.1.3, Male_Adult_07.mid.glb, 1,118,276 bytes, sha256 fea541d04fd4d62a656fc49ba9b88aa8f254dbbffc85af888fa9a7b932246ca3'
       },
       {
         file: 'avatars/rocketbox/Male_Adult_09.mid.glb',

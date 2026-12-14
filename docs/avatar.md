@@ -109,8 +109,8 @@ flowchart LR
 
 ## The avatar catalog
 
-`AvatarOptions` (32 selectable): **14 GLB pro/RPM models** (default `Greg`), **10 legacy
-VRMs**, the **HumGen pipeline avatar `Aria`** (native VRM), and **8 Microsoft Rocketbox GLB
+`AvatarOptions` (37 picker entries, 36 distinct files, checked by `idlePose.node.test.ts`) includes **14 GLB pro/RPM entries** (default `Greg`), **10 legacy
+VRMs**, the **HumGen pipeline avatar `Aria`** (native VRM), and **12 Microsoft Rocketbox GLB
 avatars** (MIT, see [NOTICE.md](../NOTICE.md)).
 
 | Family | Examples | Facial tier |
