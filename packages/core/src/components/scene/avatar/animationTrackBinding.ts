@@ -119,8 +119,11 @@ export const bindAnimationClipToModel = (
     const targetName = sourceTrack.name.slice(0, separator)
     const propertyPath = sourceTrack.name.slice(separator)
     const isHips = normalizeAnimationNodeName(targetName) === 'hips'
+    // Matched Rocketbox sets share a metre-scale Biped parent. Their weight shifts
+    // live on the pelvis, which needs no Mixamo parent-space conversion.
+    const isPelvis = targetName === 'Bip01_Pelvis'
     if (aboveHips.has(targetName)) continue
-    if (propertyPath === '.scale' || (propertyPath === '.position' && !isHips)) continue
+    if (propertyPath === '.scale' || (propertyPath === '.position' && !isHips && !isPelvis)) continue
     if (options.dropHeadAndNeck && isHeadOrNeck(targetName)) continue
 
     const matchingBone = bones.get(normalizeAnimationNodeName(targetName))

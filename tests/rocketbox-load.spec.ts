@@ -23,8 +23,8 @@ const ROCKETBOX = Object.keys(AvatarOptions).filter((name) =>
   isRocketboxAvatar(AvatarOptions[name as keyof typeof AvatarOptions])
 )
 
-test('the picker holds eight Rocketbox avatars', () => {
-  expect(ROCKETBOX).toHaveLength(8)
+test('the picker holds twelve Rocketbox avatars', () => {
+  expect(ROCKETBOX).toHaveLength(12)
 })
 
 for (const avatar of ROCKETBOX) {

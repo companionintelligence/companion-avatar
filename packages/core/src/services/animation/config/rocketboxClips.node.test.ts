@@ -68,8 +68,8 @@ describe('Rocketbox clip catalogues', () => {
 describe('Rocketbox picker entries', () => {
   const rocketbox = Object.entries(AvatarOptions).filter(([, source]) => isRocketboxAvatar(source))
 
-  it('are eight avatars, each a file the app packs', () => {
-    expect(rocketbox).toHaveLength(8)
+  it('are twelve avatars, each a file the app packs', () => {
+    expect(rocketbox).toHaveLength(12)
     for (const [name, source] of rocketbox) {
       expect(existsSync(`${ASSETS}${source.slice('/assets/'.length)}`), name).toBe(true)
     }

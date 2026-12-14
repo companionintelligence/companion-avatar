@@ -230,3 +230,23 @@ describe('bipedBodyTracks', () => {
   })
 })
 
+
+describe('Biped weight shifts', () => {
+  it('keeps the authored pelvis path without translating the spine or changing the cached clip', () => {
+    const root = new THREE.Group()
+    const pelvis = new THREE.Bone()
+    pelvis.name = 'Bip01_Pelvis'
+    const spine = new THREE.Bone()
+    spine.name = 'Bip01_Spine'
+    root.add(pelvis.add(spine))
+    const translation = (name: string) =>
+      new THREE.VectorKeyframeTrack(name + '.position', [0, 1], [0, 0.9, 0, 0.04, 0.88, 0])
+    const source = new THREE.AnimationClip('wave', 1, [translation(pelvis.name), translation(spine.name)])
+    const bound = bindAnimationClipToModel(source, root, 'wave', { sourceRoot: root.clone() })
+    expect(bound.tracks.map((track) => track.name)).toEqual(['Bip01_Pelvis.position'])
+    pose(root, bound, 0.5)
+    expect(pelvis.position.x).toBeCloseTo(0.02)
+    expect(pelvis.position.y).toBeCloseTo(0.89)
+    expect(source.tracks).toHaveLength(2)
+  })
+})

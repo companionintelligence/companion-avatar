@@ -57,6 +57,8 @@ const ARKIT_TO_OCULUS: Readonly<Record<string, readonly [string, number]>> = {
 /** Canonical key → legacy single-morph aliases some heads ship instead. */
 const LEGACY_ALIASES: Readonly<Record<string, readonly string[]>> = {
   jawOpen: ['mouthOpen'],
+  mouthSmileLeft: ['mouthSmile'],
+  mouthSmileRight: ['mouthSmile'],
   eyeBlinkLeft: ['Blink', 'eyesClosed'],
   eyeBlinkRight: ['Blink', 'eyesClosed']
 }
@@ -69,6 +71,8 @@ interface Target {
 export class MorphTargetFaceRig implements FaceRig {
   /** Canonical (or raw morph) name → every mesh slot it drives. */
   private readonly targets = new Map<string, Target[]>()
+  // A single smile or lid can serve both sides. The compositor only sends changes.
+  private readonly legacyLevels = new Map<string, number>()
   private readonly available = new Set<string>()
 
   /**
@@ -155,8 +159,15 @@ export class MorphTargetFaceRig implements FaceRig {
       if (mapped) this.writeRaw(mapped[0], value * mapped[1])
     }
 
-    if (!wroteCanonical) {
-      for (const alias of LEGACY_ALIASES[key] ?? []) this.writeRaw(alias, value)
+    if (!wroteCanonical && this.hasLegacyAlias(key)) {
+      this.legacyLevels.set(key, value)
+      for (const alias of LEGACY_ALIASES[key]) {
+        let level = 0
+        for (const [channel, weight] of this.legacyLevels) {
+          if (LEGACY_ALIASES[channel].includes(alias)) level = Math.max(level, weight)
+        }
+        this.writeRaw(alias, level)
+      }
     }
   }
 
