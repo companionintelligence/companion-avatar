@@ -111,7 +111,7 @@ export {
   setConversationStatus,
   type ConversationStatus
 } from './services/conversation/conversationStatus'
-export { AvatarOptions } from './components/scene/avatar/AvatarOptions'
+export { AvatarOptions, isRocketboxAvatar } from './components/scene/avatar/AvatarOptions'
 export {
   GREEN_ORB_PALETTE,
   ORB_AVATAR_OPTIONS,

@@ -35,6 +35,7 @@ import { isIOSShell, isNativeShell } from '../../config/nativeShell'
 import { SUPPORT_URL } from '../../config/links'
 import { ConnectionStatusPanel } from '../common/ConnectionStatusPanel'
 import { LicencesSheet } from '../common/LicencesSheet'
+import { RocketboxCredits } from '../common/RocketboxCredits'
 import { LLMSettingsState, STTSettingsState, TTSSettingsState } from '../../config/settingsStore'
 import {
   clearLocalOverrides,
@@ -49,7 +50,7 @@ import { AppConfigState } from '../../app/appConfig'
 import { useHasWebGPU } from '../../utils/useHasWebGPU'
 import { useXRLayout } from '../../utils/useXRLayout'
 import { useVisibleViewportInsets } from '../../utils/useVisibleViewportInsets'
-import { AvatarOptions } from '../scene/avatar/AvatarOptions'
+import { AvatarOptions, isRocketboxAvatar } from '../scene/avatar/AvatarOptions'
 import { CC0_AVATAR_SOURCES } from '../scene/avatar/cc0Avatars'
 import { ORB_AVATAR_OPTIONS } from '../scene/avatar/orb/orbCatalog'
 import { AvatarState } from '../scene/avatar/avatarState'
@@ -107,6 +108,9 @@ const PICKER_MODEL_AVATARS: Readonly<Record<string, string>> = {
     Object.entries(AvatarOptions).filter(([name]) => name !== 'Anselm' && name !== 'RPM Mixamo T-Pose')
   )
 }
+/** The Rocketbox avatars have a group of their own in the Character list, with their credit under it. */
+const ROCKETBOX_MODEL_KEYS = Object.keys(PICKER_MODEL_AVATARS).filter((key) => isRocketboxAvatar(PICKER_MODEL_AVATARS[key]))
+const BUILT_IN_MODEL_KEYS = Object.keys(PICKER_MODEL_AVATARS).filter((key) => !isRocketboxAvatar(PICKER_MODEL_AVATARS[key]))
 /** The avatars the Character list offers: unique model assets, drawn orbs, and online CC0 models. */
 const PICKER_AVATARS: Readonly<Record<string, string>> = {
   ...PICKER_MODEL_AVATARS,
@@ -757,7 +761,12 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
             }}
           >
             <optgroup label="Built-in GLB and VRM">
-              {Object.keys(PICKER_MODEL_AVATARS).map((key) => (
+              {BUILT_IN_MODEL_KEYS.map((key) => (
+                <option key={key} value={key}>{key}</option>
+              ))}
+            </optgroup>
+            <optgroup label="Microsoft Rocketbox (MIT)">
+              {ROCKETBOX_MODEL_KEYS.map((key) => (
                 <option key={key} value={key}>{key}</option>
               ))}
             </optgroup>
@@ -773,6 +782,7 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
             </optgroup>
             <option value="custom">Custom URL…</option>
           </select>
+          <RocketboxCredits />
 
           <label style={labelStyle} htmlFor="settings-avatar-url">
             Custom avatar URL

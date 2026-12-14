@@ -5,10 +5,11 @@ import { VRMHumanoid, type VRMCore, type VRMHumanBones } from '@pixiv/three-vrm'
 import { VRMAnimationLoaderPlugin, createVRMAnimationClip, type VRMAnimation } from '@pixiv/three-vrm-animation'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { describe, expect, it } from 'vitest'
 
-import { AvatarOptions } from './AvatarOptions'
-import { bindAnimationClipToModel } from './animationTrackBinding'
+import { AvatarOptions, isRocketboxAvatar } from './AvatarOptions'
+import { bindAnimationClipToModel, bipedBodyTracks } from './animationTrackBinding'
 import { addBoneOffsets, removeBoneOffsets, type AddedOffsets, type BoneOffsets } from './boneOffsets'
 import { bindTracksToRawBones, captureBoneRests } from './vrmaRetarget'
 import { getAvatarCatalog, getIdleClip } from '../../../services/animation/config/animationClips'
@@ -76,6 +77,7 @@ const loadSkeleton = (url: string) => {
 const parse = (path: string) => {
   const bytes = readFileSync(`${ASSETS}${path.slice('/assets/'.length)}`)
   const loader = new GLTFLoader()
+  loader.setMeshoptDecoder(MeshoptDecoder)
   if (path.endsWith('.vrma')) loader.register((parser) => new VRMAnimationLoaderPlugin(parser))
   return loader.parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer, '')
 }
@@ -84,7 +86,7 @@ const parse = (path: string) => {
 const loadAtIdle = async (url: string) => {
   const { gltf, scene, nodes } = loadSkeleton(url)
   const isVRM = url.endsWith('.vrm')
-  const idle = getIdleClip(getAvatarCatalog(isVRM, /female|woman/i.test(url)))
+  const idle = getIdleClip(getAvatarCatalog(isVRM, /female|woman/i.test(url), isRocketboxAvatar(url)))
   const source = await parse(idle.path)
 
   let clip: THREE.AnimationClip
@@ -109,10 +111,15 @@ const loadAtIdle = async (url: string) => {
     // VRMUtils.rotateVRM0
     if (VRM) scene.rotation.y = Math.PI
   } else {
-    clip = bindAnimationClipToModel(source.animations[0], scene, idle.name, {
+    const animation = idle.fileAnimation
+      ? source.animations.find((candidate) => candidate.name === idle.fileAnimation)
+      : source.animations[0]
+    if (!animation) throw new Error(`${idle.path} has no ${idle.fileAnimation}`)
+    clip = bindAnimationClipToModel(animation, scene, idle.name, {
       sourceRoot: source.scene,
       dropHeadAndNeck: true
     })
+    if (idle.fileAnimation) clip.tracks = bipedBodyTracks(clip.tracks)
   }
 
   const all: THREE.Object3D[] = []

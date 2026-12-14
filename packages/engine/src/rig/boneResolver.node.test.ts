@@ -18,6 +18,36 @@ describe('resolveBones', () => {
     expect(found.leftForeArm?.name).toBe('mixamorigLeftForeArm')
   })
 
+  it('resolves a Rocketbox Biped skeleton through its bip01 prefix', () => {
+    const found = resolveBones([
+      bone('Bip01_Pelvis'), bone('Bip01_Spine'), bone('Bip01_Spine1'), bone('Bip01_Spine2'),
+      bone('Bip01_Neck'), bone('Bip01_Head'), bone('Bip01_LEye'), bone('Bip01_REye'),
+      bone('Bip01_L_Clavicle'), bone('Bip01_R_Clavicle'), bone('Bip01_L_UpperArm'), bone('Bip01_L_Forearm'),
+      bone('Bip01_L_Hand'), bone('Bip01_R_UpperArm'), bone('Bip01_R_Forearm'), bone('Bip01_R_Hand')
+    ])
+    expect(found.hips?.name).toBe('Bip01_Pelvis')
+    expect(found.spine1?.name).toBe('Bip01_Spine1')
+    expect(found.head?.name).toBe('Bip01_Head')
+    expect(found.leftEye?.name).toBe('Bip01_LEye')
+    expect(found.rightEye?.name).toBe('Bip01_REye')
+    expect(found.leftShoulder?.name).toBe('Bip01_L_Clavicle')
+    expect(found.rightArm?.name).toBe('Bip01_R_UpperArm')
+    expect(found.leftForeArm?.name).toBe('Bip01_L_Forearm')
+    expect(found.rightHand?.name).toBe('Bip01_R_Hand')
+  })
+
+  it('resolves Biped names as they are written before GLTFLoader replaces the spaces', () => {
+    const found = resolveBones([bone('Bip01 Head'), bone('Bip01 L UpperArm'), bone('Bip01 LEye'), bone('Bip01 R Hand')])
+    expect(found.head?.name).toBe('Bip01 Head')
+    expect(found.leftArm?.name).toBe('Bip01 L UpperArm')
+    expect(found.leftEye?.name).toBe('Bip01 LEye')
+    expect(found.rightHand?.name).toBe('Bip01 R Hand')
+  })
+
+  it('leaves the Biped root and the face bones unbound', () => {
+    expect(resolveBones([bone('Bip01'), bone('Bip01_LEyeBlinkTop'), bone('Bip01_LCheek')])).toEqual({})
+  })
+
   it('resolves underscore/side-suffix naming', () => {
     const found = resolveBones([bone('Hand_L'), bone('Hand_R'), bone('eye_L')])
     expect(found.leftHand?.name).toBe('Hand_L')

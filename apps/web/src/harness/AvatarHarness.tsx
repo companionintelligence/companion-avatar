@@ -38,10 +38,12 @@ import {
   getFaceOverride,
   getFaceSpeechDebug,
   getOrbSnapshot,
+  isRocketboxAvatar,
   setConversationStatus,
   setFaceOverride,
   StudioEnvironment
 } from '@ci-avatar/core'
+import { canonicalMorphName } from '@ci-avatar/engine'
 import { needsSilencedOutput, speechModeFromParams } from './speechMode'
 import { findAStarWalkPath, type WalkPoint } from './astarWalk'
 
@@ -120,10 +122,24 @@ function isVRMSelected() {
   return AvatarState.get().selectedModel.toLowerCase().endsWith('.vrm')
 }
 
-/** Catalog for the active avatar — feminine-aware, mirroring AvatarModel. */
+/** Catalog for the active avatar — feminine-aware and Rocketbox-aware, mirroring AvatarModel. */
 function activeCatalog() {
   const model = AvatarState.get().selectedModel
-  return getAvatarCatalog(isVRMSelected(), /female|woman/i.test(model))
+  return getAvatarCatalog(isVRMSelected(), /female|woman/i.test(model), isRocketboxAvatar(model))
+}
+
+const morphIndexCache = new WeakMap<THREE.Mesh, Record<string, number>>()
+
+/** A mesh's morph indices by canonical name, so the Rocketbox AK_ and AA_VI_ morphs read as ARKit and viseme names. */
+function morphIndices(mesh: THREE.Mesh): Record<string, number> {
+  let indices = morphIndexCache.get(mesh)
+  if (!indices) {
+    indices = Object.fromEntries(
+      Object.entries(mesh.morphTargetDictionary ?? {}).map(([name, index]) => [canonicalMorphName(name), index])
+    )
+    morphIndexCache.set(mesh, indices)
+  }
+  return indices
 }
 
 /** Translate a model root so its rig anchor lands at a world-space point. */
@@ -627,7 +643,7 @@ function HarnessScene() {
               maxMorph = Math.max(maxMorph, Math.abs(value))
             })
             for (const key of ['jawOpen', 'mouthOpen', 'viseme_aa']) {
-              const index = mesh.morphTargetDictionary[key]
+              const index = morphIndices(mesh)[key]
               if (index !== undefined) {
                 const value = mesh.morphTargetInfluences[index] ?? 0
                 mouth[key] = Math.max(mouth[key] ?? 0, value)
@@ -635,7 +651,7 @@ function HarnessScene() {
               }
             }
             for (const key of ['eyeBlinkLeft', 'eyeBlinkRight', 'Blink', 'blink']) {
-              const index = mesh.morphTargetDictionary[key]
+              const index = morphIndices(mesh)[key]
               if (index !== undefined) blink = Math.max(blink, mesh.morphTargetInfluences[index] ?? 0)
             }
             for (const key of [
@@ -648,7 +664,7 @@ function HarnessScene() {
               'eyeLookDownLeft',
               'eyeLookDownRight'
             ]) {
-              const index = mesh.morphTargetDictionary[key]
+              const index = morphIndices(mesh)[key]
               if (index !== undefined) gaze = Math.max(gaze, mesh.morphTargetInfluences[index] ?? 0)
             }
           }
@@ -749,7 +765,7 @@ function HarnessScene() {
           const mesh = o as THREE.Mesh
           if (!mesh.morphTargetDictionary) return
           for (const name of Object.keys(entries)) {
-            if (mesh.morphTargetDictionary[name] !== undefined) drivable++
+            if (morphIndices(mesh)[name] !== undefined) drivable++
           }
         })
         return drivable

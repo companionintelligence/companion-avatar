@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { describe, expect, it } from 'vitest'
 
-import { bindAnimationClipToModel, normalizeAnimationNodeName } from './animationTrackBinding'
+import { bindAnimationClipToModel, bipedBodyTracks, isBipedBodyJoint, normalizeAnimationNodeName } from './animationTrackBinding'
 
 const ASSETS = fileURLToPath(new URL('../../../../../../assets/', import.meta.url))
 
@@ -200,3 +200,33 @@ describe('bindAnimationClipToModel: the clips and avatars that ship', () => {
     }
   })
 })
+
+describe('bipedBodyTracks', () => {
+  const track = (name: string, values: number[]) => new THREE.QuaternionKeyframeTrack(name, [0], values)
+
+  it('keeps the body joints of a Biped clip and leaves out the head, the neck and the face', () => {
+    const kept = bipedBodyTracks([
+      track('Bip01_L_UpperArm.quaternion', [0, 0, 0, 1]),
+      track('Bip01_Spine1.quaternion', [0, 0, 0, 1]),
+      track('Bip01_L_Finger01.quaternion', [0, 0, 0, 1]),
+      track('Bip01_Head.quaternion', [0, 0, 0, 1]),
+      track('Bip01_Neck.quaternion', [0, 0, 0, 1]),
+      track('Bip01_LEye.quaternion', [0, 0, 0, 1]),
+      track('Bip01_MJaw.quaternion', [0, 0, 0, 1])
+    ]).map((t) => t.name)
+    expect(kept).toEqual(['Bip01_L_UpperArm.quaternion', 'Bip01_Spine1.quaternion', 'Bip01_L_Finger01.quaternion'])
+  })
+
+  it('reads a track name by its joint and its property', () => {
+    expect(isBipedBodyJoint('Bip01_Pelvis.position')).toBe(true)
+    expect(isBipedBodyJoint('Bip01_R_Toe0.quaternion')).toBe(true)
+    expect(isBipedBodyJoint('Bip01.quaternion')).toBe(false)
+    expect(isBipedBodyJoint('Bip01_REyeBlinkTop.quaternion')).toBe(false)
+  })
+
+  it('normalises the rotation keys it keeps', () => {
+    const [body] = bipedBodyTracks([track('Bip01_L_Hand.quaternion', [0, 0, 0, 0.99])])
+    expect(Math.hypot(...Array.from(body.values as ArrayLike<number>))).toBeCloseTo(1, 10)
+  })
+})
+
