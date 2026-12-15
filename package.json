@@ -67,6 +67,7 @@
     "prettier": "^3.6.2",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
+    "storybook": "10.6.9",
     "typescript": "^5.8.3",
     "typescript-eslint": "^8.65.0",
     "vitest": "^4.1.12"

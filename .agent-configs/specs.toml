@@ -53,7 +53,7 @@ covers = [
   "scripts/check-stories.mjs",
 ]
 docs = ["TESTING.md", "docs/TESTING-PIPELINE.md"]
-requires = ["node"]
+requires = ["node", "storybook"]
 check = ["pnpm", "run", "--silent", "check:stories"]
 properties = ["everyStoryRenders", "everyPlayFunctionPasses", "noAxeViolations", "everyStoryTypechecks"]
 conformance = "The stories render the shipped components from packages/core/src in headless Chromium; there is no separate model."
@@ -65,7 +65,7 @@ axe runs its default rules (WCAG 2.0 and 2.1 A and AA, and best practices). Stor
 
 Gaps against AV-4. Exported DOM components with no story: ChatOverlay and ControlOverlay, and AvatarStatusPill and AvatarCaptionOverlay in components/avatar, outside covers. ConnectionStatusPanel renders only inside the SettingsPanel stories. AvatarControls, not exported and outside covers, has none. The WebGL and React Three Fiber components (components/scene, XRControlPanel, AvatarLightingRig) have no stories, and axe cannot see into a canvas. Every story runs at the addon's 1200 by 900 viewport, so the phone layouts (window.innerWidth of 768 or less) in ChatPanel, ChatInput and SettingsPanel never render.
 
-requires lists node only. The frozen install provides Storybook 10.6.9 to the package scripts, which set STORYBOOK_DISABLE_TELEMETRY=1. Agent-Sync's storybook probe looks in the repository root's node_modules/.bin, and pnpm links the storybook bin in apps/web only.
+The frozen install provides Storybook 10.6.9 at the repository root for the version probe and in apps/web for the check. The check sets STORYBOOK_DISABLE_TELEMETRY=1.
 
 The first run needs Playwright's Chromium: pnpm --filter @ci-avatar/web exec playwright install chromium.
 '''
