@@ -7,18 +7,20 @@ import { ToggleButton } from '../common/ToggleButton'
 import { ChatBubble } from './ChatBubble'
 
 interface ChatPanelProps {
+  characterName?: string
+  startCollapsed?: boolean
   messages: ConversationMessage[]
   activationState?: ActivationState
   /** Given, every reply offers a Report button. */
   onReport?: (message: ConversationMessage) => void
 }
 
-export const ChatPanel = ({ messages, activationState = 'unverified', onReport }: ChatPanelProps) => {
+export const ChatPanel = ({ messages, characterName, startCollapsed = false, activationState = 'unverified', onReport }: ChatPanelProps) => {
   const isMobile = window.innerWidth <= 768
   const { isXR } = useXRLayout()
   const scrollContainerRef = useRef<HTMLDivElement>(null)
 
-  const [isVisible, setVisible] = useState(true)
+  const [isVisible, setVisible] = useState(!startCollapsed)
 
   // Auto-scroll to bottom when new messages are added
   useEffect(() => {
@@ -214,7 +216,7 @@ export const ChatPanel = ({ messages, activationState = 'unverified', onReport }
               </p>
             ) : (
               messages.map((message) => (
-                <ChatBubble key={message.id} message={message} onReport={onReport && (() => onReport(message))} />
+                <ChatBubble characterName={characterName} key={message.id} message={message} onReport={onReport && (() => onReport(message))} />
               ))
             )}
             {/* Keeps the last bubble clear of the rail's bottom edge. On the
@@ -231,7 +233,7 @@ export const ChatPanel = ({ messages, activationState = 'unverified', onReport }
         position="right"
         isMobile={isMobile}
         panelWidth={{ mobile: '2.625rem', desktop: isXR ? '22rem' : '17.5rem' }}
-        size={isXR ? 44 : 32}
+        size={44}
       />
     </>
   )

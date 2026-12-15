@@ -26,7 +26,7 @@ export const ConnectionStatusPanel = ({
     {healthState === 'idle' && 'Not checked yet.'}
     {healthState === 'checking' && 'Checking the configured services…'}
     {healthState === 'healthy' && 'Chat and voice are reachable.'}
-    {healthState === 'degraded' && 'Chat is reachable, but voice is unavailable.'}
+    {healthState === 'degraded' && 'Chat is connected. Server speech is unavailable. Device voices can still work.'}
     {healthState === 'error' && (healthError || 'Chat is unreachable. Check the service and try again.')}
     {healthState === 'demo' && 'Scripted replies: there is no server to check.'}
     {health && (

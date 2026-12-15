@@ -1,3 +1,4 @@
+import { Bay07 } from './environment/Bay07'
 import { OrbitControls } from '@react-three/drei'
 import { Canvas, useThree } from '@react-three/fiber'
 import { createXRStore, XR, XROrigin, type XRStore } from '@react-three/xr'
@@ -83,6 +84,14 @@ interface EnvironmentLook {
 }
 
 const ENVIRONMENT_LOOK: Record<NonNullable<SceneConfig['environment']>, EnvironmentLook> = {
+  retrofutura: {
+    cameraDistance: 2.09,
+    portraitCameraDistance: 2.85,
+    cameraTargetDrop: 0.17,
+    portraitCameraTargetDrop: 0.12,
+    iblIntensity: 0.36,
+    rigScale: 0.63
+  },
   none: {
     cameraDistance: 0.5,
     portraitCameraDistance: 0.5,
@@ -234,6 +243,7 @@ const SceneContent = ({
       )}
 
       <group ref={worldGroupRef} scale={worldScale}>
+        {sceneConfig.environment === 'retrofutura' && <Bay07 />}
         {sceneConfig.environment === 'datacenter-1970s' && <DatacenterDiorama />}
         <group scale={resolveAvatarScale(sceneConfig.avatarSize)}>
           <AvatarModel
@@ -251,7 +261,7 @@ const SceneContent = ({
             // Spatialise the voice only in a room — an XR session or the diorama.
             // On the flat studio bust there is nowhere for it to come from, and
             // HRTF just makes a centred figure sound off-axis.
-            spatialAudio={sceneConfig.environment === 'datacenter-1970s'}
+            spatialAudio={sceneConfig.environment === 'datacenter-1970s' || sceneConfig.environment === 'retrofutura'}
             selfShadows={quality.avatarSelfShadows}
           />
         </group>

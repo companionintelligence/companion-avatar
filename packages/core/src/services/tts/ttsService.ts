@@ -6,6 +6,7 @@ import { BoundaryTimeline } from '@ci-avatar/engine'
 import { getAudioGraph } from './audioGraph'
 import { mark as markLatency } from '../telemetry/latency'
 
+import { juneRecording } from '../llm/config/bay07'
 import { cleanText } from './textUtils'
 import { createSyntheticSpeechWav, syntheticSpeechDuration, syntheticWordTimings } from './syntheticSpeech'
 import { type TTSConfig, type WhisperData, defaultTTSConfig, voiceFor } from './ttsConfig'
@@ -486,7 +487,18 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
         if (config.mode === 'remote') {
           await generateRemoteAudio(message)
         } else if (config.mode === 'browser') {
-          await generateBrowserAudio(message)
+          const recording = config.bayTour && juneRecording(message.text)
+          if (recording) {
+            try {
+              const res = await fetch(recording, { signal: message.controller.signal })
+              if (res.ok && res.headers.get('Content-Type')?.startsWith('audio/')) {
+                message.audio = await res.arrayBuffer()
+              }
+            } catch (error) {
+              if (message.controller.signal.aborted) throw error
+            }
+          }
+          if (!message.audio?.byteLength) await generateBrowserAudio(message)
         } else if (config.mode === 'local') {
           await generateLocalAudio(message)
         } else if (config.mode === 'pocket') {
@@ -522,7 +534,7 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
         message.error = errMessage
       }
     },
-    [config.mode, generateRemoteAudio, generateBrowserAudio, generateLocalAudio, generatePocketAudio, generateSyntheticAudio, generateTimedAudio]
+    [config.bayTour, config.mode, generateRemoteAudio, generateBrowserAudio, generateLocalAudio, generatePocketAudio, generateSyntheticAudio, generateTimedAudio]
   )
 
   const startGeneration = useCallback(
@@ -601,7 +613,7 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
 
         try {
           // Handle different TTS modes for playback
-          if (config.mode === 'browser') {
+          if (config.mode === 'browser' && !nextMessage.audio?.byteLength) {
             await new Promise<void>((resolve, reject) => {
               const utterance = new SpeechSynthesisUtterance(nextMessage.text)
               utterance.rate = config.speed
@@ -629,6 +641,8 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
                   ))
                   .find(Boolean)
                   || voices.find(candidate => voiceNameHasGender(candidate.name, genderHint))
+                  || (genderHint === 'female' ? voices.find(candidate => /^en[-_]/i.test(candidate.lang) &&
+                    /\b(Samantha|Victoria|Ava|Karen|Serena|Zira|Aria|Moira)\b/i.test(candidate.name)) : undefined)
                 if (selectedVoice) {
                   utterance.voice = selectedVoice
                   console.log(`TTS: Using ${genderHint} voice:`, selectedVoice.name, selectedVoice.lang)

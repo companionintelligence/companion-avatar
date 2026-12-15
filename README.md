@@ -19,6 +19,26 @@
 
 Embodied AI Avatar framework with WebXR and Vision Pro support.
 
+## Night Shift
+
+[Meet June in Bay 07](https://avatar.ci.computer/?env=retrofutura) or select **Night Shift with June** in Settings. Choose **Tape drives** or **Green screen**, then ask about the room. Room sound is optional. Open **Chat** for the transcript. **Studio** returns to your saved character. The tour uses scripted answers until a chat service is configured.
+
+To try a private Companion Hub pool session, install the workspace dependencies, then run the following from the repository root. Replace the example origin with the HTTPS address listed for your Hub in Portal.
+
+```sh
+pnpm --filter @ci-avatar/web build
+cd apps/proxy
+node --import tsx/esm hub-demo.mjs https://your-hub.example gemma3:4b
+```
+
+Approve the Portal device code and open [the loopback session](http://127.0.0.1:5387/?env=retrofutura) in a fresh browser profile. A previously saved provider can override deployment settings. Select **Check connection** and look for **Model chat**. Set `AVATAR_EXPECT_ACCOUNT` in the environment to require a specific Portal account. The launcher checks the selected model and keeps the session key in memory. Ctrl+C ends the session and requests revocation. The same cleanup runs after an hour. Check the revocation message before leaving. A force quit or network failure can require manual revocation in Hub.
+
+Only use the launcher on a trusted computer. Other local processes can use the inference session while it runs. Do not expose it on a public interface. The browser uses same-origin chat. Native clients on the same host can use `http://127.0.0.1:5387/pool` as an Ollama base URL or append `/v1` for OpenAI-compatible chat. Configure speech separately. The launcher does not provision models or disable model safety checks.
+
+### Build the room and operator
+
+`node packages/core/retrofutura.mjs` generates the room in metres. `python3 scripts/bay07-audio.py` creates the room loop. With Pillow and glTF-Transform CLI 4.2.1 on PATH, `python3 scripts/bay07-operator.py /tmp/June.glb` prepares the Unity and Unreal input. Retain the Rocketbox notice with derivatives. The web scene loads Female 07 directly from the catalog.
+
 ## Builds
 
 The store listings and the iPhone, iPad, Apple Vision Pro, Android and desktop apps are named **Companion Avatar**.

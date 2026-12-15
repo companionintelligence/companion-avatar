@@ -1,6 +1,4 @@
-
-
-
+import { inBay07, operatorPrompt } from './bay07'
 
 const PERSONALITY_GUIDANCE: Readonly<Record<string, string>> = {
   friendly: 'Use a warm, approachable tone. Show curiosity and encouragement without being overly familiar.',
@@ -10,6 +8,7 @@ const PERSONALITY_GUIDANCE: Readonly<Record<string, string>> = {
   playful: 'Use light wit and a playful tone when the context invites it. Never let a joke obscure accuracy or respect.',
   thoughtful: 'Use a reflective, considerate tone. Surface relevant nuance and ask a focused question when context is missing.'
 }
+
 
 export const buildSystemPrompt = (personality = 'friendly'): string => {
 
@@ -29,7 +28,7 @@ You are an AI companion designed to provide professional, educational, and helpf
 Remember: Your responses will be spoken aloud, so write in a way that sounds natural when spoken.`
 
   const guidance = PERSONALITY_GUIDANCE[personality] ?? PERSONALITY_GUIDANCE.friendly
-  return `${roleSection}\n\n## Conversation style:\n${guidance}`
+  return `${roleSection}${inBay07() ? '\n' + operatorPrompt : ''}\n\n## Conversation style:\n${guidance}`
 }
 
 // Export the system prompt builder for use in LLM service

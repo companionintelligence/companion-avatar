@@ -84,14 +84,15 @@ export const ChatInput = memo(({
           >
             <textarea
               className="chat-input"
+              aria-label="Message"
               style={{
                 width: '100%',
-                padding: isXR ? '0.9rem 3.5rem 0.9rem 1.5rem' : '0.75rem 3.125rem 0.75rem 1.25rem',
+                padding: isXR ? '0.9rem 3.5rem 0.9rem 1.5rem' : '0.75rem 3.6rem 0.75rem 1.25rem',
                 borderRadius: '9999px',
                 resize: 'none',
                 border: 'none',
-                outline: 'none',
-                background: 'rgba(255,255,255,0.02)',
+                outlineOffset: '3px',
+                background: 'rgba(16,35,37,0.94)',
                 backdropFilter: 'blur(1.25rem)',
                 color: '#FFFFFF',
                 overflow: 'auto',
@@ -101,8 +102,8 @@ export const ChatInput = memo(({
                 lineHeight: isXR ? '1.6' : '1.5',
                 boxShadow: '0 0.0625rem 0.125rem rgba(0,0,0,0.03)',
                 boxSizing: 'border-box',
-                ...(vadDetecting && { background: 'rgba(15,113,122,0.15)' }),
-                ...(sttListening && !vadDetecting && { background: 'rgba(255,107,53,0.15)' })
+                ...(vadDetecting && { background: '#134749' }),
+                ...(sttListening && !vadDetecting && { background: '#562e21' })
               }}
               rows={1}
               placeholder={placeholder}
@@ -117,19 +118,20 @@ export const ChatInput = memo(({
               style={{
                 position: 'absolute',
                 right: '0.375rem',
-                top: '45%',
+                top: '46%',
                 transform: 'translateY(-50%)',
                 zIndex: 1
               }}
             >
               <button
+                aria-label="Send message"
                 onClick={handleSubmit}
                 style={{
                   background: 'var(--primary)',
                   border: '0.0625rem solid var(--primary)',
                   borderRadius: '50%',
-                  width: isXR ? '2.5rem' : '2rem',
-                  height: isXR ? '2.5rem' : '2rem',
+                  width: '2.75rem',
+                  height: '2.75rem',
                   cursor: 'pointer',
                   color: 'var(--primary-foreground)',
                   fontSize: isXR ? '1rem' : '0.875rem',

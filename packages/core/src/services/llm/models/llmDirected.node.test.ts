@@ -15,7 +15,7 @@ const repliesFor = (trigger: string) =>
 
 async function ask(userMessage: string): Promise<string> {
   const result = await llmDirected({ userMessage, interrupt: 1, latestInterrupt: 1, messages: [] })
-  // The adapter joins its sentences with ". "; the first one is enough to tell the groups apart.
+  // The first sentence identifies the reply group.
   return result.fullResponse ?? ''
 }
 
@@ -53,4 +53,20 @@ describe('the demo’s scripted replies', () => {
     const everything = catalogue.triggers.flatMap((group) => group.responses.map((reply) => reply.response)).join(' ')
     expect(everything).not.toMatch(/loading|still thinking|I'm your AI|AI assistant/i)
   })
+})
+
+
+it('plays the tour without contacting a server and preserves sentence punctuation', async () => {
+  vi.stubGlobal('window', {location:{search:'?env=retrofutura'}})
+  try {
+    let transcript = ''
+    const { fullResponse: line } = await llmDirected({
+      userMessage: 'Show me the tape drives', interrupt: 1, latestInterrupt: 1, messages: [],
+      responseCallback: response => { transcript += response.breath }
+    })
+    expect(transcript).toBe(line)
+    expect(line).toBe('Those reels hold magnetic tape. To reach the last record, we have to wind past every record before it.')
+  } finally {
+    vi.unstubAllGlobals()
+  }
 })

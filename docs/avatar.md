@@ -116,9 +116,10 @@ avatars** (MIT, see [NOTICE.md](../NOTICE.md)).
 | Family | Examples | Facial tier |
 |---|---|---|
 | GLB — CI pro (`25-1-3_*`) | Greg (default), Ash, Cara, Jack, Courtney, Shanee, Brad, … | arkit |
-| GLB — RPM / misc | Anselm / RPM-Mixamo-T-Pose, Unbranded Woman | oculus-viseme / arkit |
+| GLB — RPM / misc | RPM-Mixamo-T-Pose, Unbranded Woman | oculus-viseme / arkit |
 | GLB — one-morph | Brit, Liam, Liam CES | none (two morphs: `mouthOpen`, `mouthSmile`) |
-| VRM — legacy | Work Boy, Casual Person, Erik, Yuki, Sport Woman, Casual Man, Scout, Maya, Sport Boy, Kenji | vrm-basic |
+| VRM — legacy | Work Boy, Casual Person, Yuki, Sport Woman, Casual Man, Sport Boy, Kenji | vrm-basic |
+| VRM — unbound expressions | Erik, Maya, Scout | body motion only |
 | HumGen — native VRM | **Aria** | arkit (ARKit-52 as VRM custom expressions) |
 | GLB — Microsoft Rocketbox (Biped) | Rocketbox Female 01, 02, 09, 13 and Male 01, 05, 09, 13 (`mid` level) | arkit with the 15 visemes |
 
