@@ -92,7 +92,7 @@ describe('SettingsPanel layout', () => {
     screen.getByRole('button', { name: 'Check connection' }).click()
 
     await waitFor(() =>
-      expect(screen.getByRole('status')).toHaveTextContent('Chat is reachable, but voice is unavailable.')
+      expect(screen.getByRole('status')).toHaveTextContent('Chat is connected. Server speech is unavailable. Device voices can still work.')
     )
     expect(screen.getByRole('status')).toHaveTextContent('Chat: reachable')
     expect(screen.getByRole('status')).toHaveTextContent('Memory: not configured')
@@ -128,6 +128,15 @@ describe('SettingsPanel layout', () => {
     // The address fields also ask for the URL keyboard, with its slash and dot keys.
     expect(screen.getByLabelText('Proxy URL')).toHaveAttribute('inputmode', 'url')
     expect(screen.getByLabelText('Custom avatar URL')).toHaveAttribute('inputmode', 'url')
+  })
+
+  it('describes limited face rigs without changing the selection identifiers', () => {
+    render(<SettingsPanel isOpen onClose={vi.fn()} />)
+    const select = screen.getByLabelText('Character') as HTMLSelectElement
+    const labels = Object.fromEntries([...select.options].map((option) => [option.value, option.text]))
+    for (const name of ['Erik', 'Maya', 'Scout']) expect(labels[name]).toBe(name + ' · body motion only')
+    for (const name of ['Liam', 'Liam CES', 'Brit']) expect(labels[name]).toBe(name + ' · basic mouth motion')
+    expect(labels['Rocketbox Female 07']).toBe('Rocketbox Female 07')
   })
 
   it('offers the Green Orb in the Character list, and choosing it selects the orb', async () => {
@@ -178,12 +187,11 @@ describe('SettingsPanel layout', () => {
     }
   })
 
-  it('merges the two Mixamo labels that point to one avatar asset', () => {
+  it('lists the Mixamo asset once under its catalog name', () => {
     render(<SettingsPanel isOpen onClose={vi.fn()} />)
     const character = screen.getByLabelText('Character') as HTMLSelectElement
     const builtIn = [...character.querySelectorAll('optgroup[label="Built-in GLB and VRM"] option')]
-    expect(builtIn.map((option) => option.textContent)).toContain('Anselm / RPM Mixamo T-Pose')
-    expect(builtIn.map((option) => option.textContent)).not.toContain('RPM Mixamo T-Pose')
+    expect(builtIn.filter((option) => option.textContent === 'RPM Mixamo T-Pose')).toHaveLength(1)
     expect(builtIn).toHaveLength(24)
   })
 

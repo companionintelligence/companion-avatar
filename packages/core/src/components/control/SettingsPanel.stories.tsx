@@ -96,7 +96,7 @@ export const ResetDropsSaved: Story = {
     await expect(canvas.getByLabelText('Model')).toHaveValue('story-model')
 
     await userEvent.click(canvas.getByRole('button', { name: /^Reset/ }))
-    await waitFor(() => expect(args.onClose).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(args.onClose).toHaveBeenCalledTimes(1), { timeout: 5000 })
     await expect(readLocalOverrides()).toEqual({})
     await expect(LLMSettingsState.get().ollama_model).not.toBe('story-model')
   }

@@ -1,5 +1,4 @@
 export const AvatarOptions = {
-  Anselm: '/assets/avatars/rpm-mixamo-t-posed.glb',
   // The HumGen pipeline avatar — exported as native VRM 1.0 (VRM humanoid + expression
   // manager keep the head/teeth/eyes coherent; ARKit-52 as custom expressions). The
   // earlier RPM re-skin/retarget GLB was broken (floating teeth); this VRM stands,
@@ -19,9 +18,8 @@ export const AvatarOptions = {
   'RPM Mixamo T-Pose': '/assets/avatars/rpm-mixamo-t-posed.glb',
   Brad: '/assets/avatars/25-1-3_CI_model_male_Brad.glb',
   'Unbranded Woman Short Hair': '/assets/avatars/unbranded-woman-short-hair.glb',
-  // Legacy VRoid / Reallusion / Mixamo VRM avatars — all validated against the
-  // rig contract: humanoid (head/neck/hips) + mouth visemes (aa/ee/ih/oh/ou) +
-  // emotion presets. VRM0 files are auto-migrated to VRM1 expression names by
+  // Legacy VRoid / Reallusion / Mixamo VRM avatars. Erik, Maya and Scout have
+  // no bound expression presets. The picker labels those as body motion only. VRM0 files are auto-migrated to VRM1 expression names by
   // @pixiv/three-vrm (a->aa, i->ih, u->ou, e->ee, o->oh).
   'Work Boy': '/assets/avatars/vrm/workboy.vrm', // VRM1 native
   'Casual Person': '/assets/avatars/vrm/casualperson.vrm', // VRM1 native

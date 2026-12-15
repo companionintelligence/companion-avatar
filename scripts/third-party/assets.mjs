@@ -379,6 +379,21 @@ export const ASSET_GROUPS = [
     ]
   },
   {
+    title: 'Night Shift room and ambience',
+    author: 'Companion Intelligence',
+    source: 'Generated with packages/core/retrofutura.mjs and scripts/bay07-audio.py.',
+    license: 'PolyForm Noncommercial License 1.0.0, as the rest of the app',
+    files: ['environments/bay07.glb', 'environments/bay07.wav']
+  },
+  {
+    title: 'Night Shift tour recordings',
+    author: 'Companion Intelligence',
+    source: 'Original tour script in packages/core/src/services/llm/config/bay07.ts, rendered with https://huggingface.co/hexgrad/Kokoro-82M using bf_emma.',
+    license: 'PolyForm Noncommercial License 1.0.0 for the app tour script and bundled recordings',
+    notes: ['Synthetic speech. No model weights or voice embeddings are bundled with these recordings.'],
+    files: Array.from({ length: 11 }, (_, i) => 'environments/bay07/june-' + String(i).padStart(2, '0') + '.mp3')
+  },
+  {
     title: 'Studio lighting (HDRI)',
     author: 'Greg Zaal (Poly Haven)',
     source:

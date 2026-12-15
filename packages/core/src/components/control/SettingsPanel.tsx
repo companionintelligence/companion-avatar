@@ -101,13 +101,17 @@ const aboutRowStyle: React.CSSProperties = {
   cursor: 'pointer'
 }
 
-/** Keep the picker aligned with Unity: the two labels for one Mixamo asset are a single choice. */
-const PICKER_MODEL_AVATARS: Readonly<Record<string, string>> = {
-  'Anselm / RPM Mixamo T-Pose': AvatarOptions.Anselm,
-  ...Object.fromEntries(
-    Object.entries(AvatarOptions).filter(([name]) => name !== 'Anselm' && name !== 'RPM Mixamo T-Pose')
-  )
+// The VRM0 files below declare preset names without binding the presets to any mesh.
+const faceLimitations: Readonly<Record<string, string>> = {
+  Scout: 'body motion only',
+  Erik: 'body motion only',
+  Maya: 'body motion only',
+  Brit: 'basic mouth motion',
+  Liam: 'basic mouth motion',
+  'Liam CES': 'basic mouth motion'
 }
+
+const PICKER_MODEL_AVATARS: Readonly<Record<string, string>> = AvatarOptions
 /** The Rocketbox avatars have a group of their own in the Character list, with their credit under it. */
 const ROCKETBOX_MODEL_KEYS = Object.keys(PICKER_MODEL_AVATARS).filter((key) => isRocketboxAvatar(PICKER_MODEL_AVATARS[key]))
 const BUILT_IN_MODEL_KEYS = Object.keys(PICKER_MODEL_AVATARS).filter((key) => !isRocketboxAvatar(PICKER_MODEL_AVATARS[key]))
@@ -748,6 +752,12 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
 
         <SectionHeader icon={<UserRound size={13} aria-hidden />}>Avatar</SectionHeader>
         <div style={{ display: 'grid', gap: 8, marginBottom: 12 }}>
+          <nav aria-label="Start a scene" style={{display:'flex', gap:12, flexWrap:'wrap'}}>
+            <a href="?env=retrofutura" style={{color:'inherit', paddingBlock:12}}>Night Shift with June</a>
+            <a href="?env=datacenter-1970s" style={{color:'inherit', paddingBlock:12}}>Research lab</a>
+            <a href="?env=none" style={{color:'inherit', paddingBlock:12}}>Studio</a>
+          </nav>
+          <small>Opening a scene starts a new session. Save changes first.</small>
           <label style={labelStyle} htmlFor="settings-avatar">
             Character
           </label>
@@ -762,7 +772,9 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
           >
             <optgroup label="Built-in GLB and VRM">
               {BUILT_IN_MODEL_KEYS.map((key) => (
-                <option key={key} value={key}>{key}</option>
+                <option key={key} value={key}>
+                  {faceLimitations[key] ? `${key} · ${faceLimitations[key]}` : key}
+                </option>
               ))}
             </optgroup>
             <optgroup label="Microsoft Rocketbox (MIT)">

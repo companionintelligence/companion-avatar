@@ -1,0 +1,80 @@
+.bay-console {
+  --bay-face: #ffe8b3;
+  --bay-panel: #202c2b;
+  --bay-lamp: #ffb168;
+  position: absolute;
+  top: calc(1rem + env(safe-area-inset-top));
+  left: calc(1rem + env(safe-area-inset-left));
+  z-index: 5;
+  width: max-content;
+  max-width: calc(100% - 2rem);
+  background: var(--bay-panel);
+  color: var(--bay-face);
+  padding: 0.65rem;
+  border-bottom: 4px solid #ad431f;
+  border-radius: 4px;
+}
+.bay-label,
+.bay-switches {
+  display: flex;
+  align-items: center;
+  gap: 0.42rem;
+  flex-wrap: wrap;
+}
+.bay-label {
+  justify-content: space-between;
+  margin: 0 0.16rem 0.55rem;
+}
+.bay-label strong {
+  font-size: 1.1rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.bay-label span {
+  font-size: 0.875rem;
+  color: var(--bay-lamp);
+}
+.bay-switches button {
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 650;
+  border: 0;
+  min-height: 44px;
+  border-radius: 3px;
+  padding: 0.4rem 0.6rem;
+  background: var(--bay-face);
+  color: var(--bay-panel);
+  box-shadow: inset 0 -3px #ba9766;
+  cursor: pointer;
+  flex: 1 1 auto;
+}
+.bay-switches button:hover,
+.bay-switches button[aria-pressed='true'] {
+  background: var(--bay-lamp);
+}
+.bay-switches button:focus-visible {
+  outline: 3px solid var(--bay-lamp);
+  outline-offset: 2px;
+}
+@media (max-width: 800px) {
+  .bay-console {
+    top: calc(0.5rem + env(safe-area-inset-top));
+    left: 0.5rem;
+    max-width: calc(100% - 4.75rem);
+    padding: 0.36rem;
+  }
+  .bay-label {
+    margin-bottom: 0.25rem;
+  }
+  .bay-label strong,
+  .bay-label span,
+  .bay-switches button {
+    font-size: 0.78rem;
+  }
+  .bay-switches {
+    gap: 0.22rem;
+  }
+  .bay-switches button {
+    padding: 0.22rem;
+  }
+}

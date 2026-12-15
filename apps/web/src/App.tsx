@@ -1,3 +1,4 @@
+import { BayControls } from './BayControls'
 import type { XRStore } from '@react-three/xr'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSimpleStore } from '@hexafield/simple-store/react'
@@ -58,6 +59,7 @@ const config = {
 function resolveEnvironmentOverride(): EnvironmentPreset | undefined {
   const raw = new URLSearchParams(location.search).get('env')
   if (raw === 'datacenter-1970s' || raw === 'datacenter1970s') return 'datacenter-1970s'
+  if (raw === 'retrofutura') return 'retrofutura'
   if (raw === 'none') return 'none'
   return undefined
 }
@@ -70,13 +72,14 @@ export const App = () => {
     return environment ? { ...sceneConfig, environment } : sceneConfig
   }, [])
 
+  const tour = activeSceneConfig.environment === 'retrofutura'
   const xrStore = useRef<XRStore | null>(null)
   const [appState, setAppState] = useSimpleStore(AppConfigState)
   // Phones start with the controls collapsed, so the voice status pill has room beside the Controls toggle. The
   // open control bar covers that corner at every width, so the pill hides while the bar is open. Once the user
   // toggles the bar, their choice wins over the default.
   const [controlsOverride, setControlsOverride] = useState<boolean | null>(null)
-  const controlsOpen = controlsOverride ?? !isMobile
+  const controlsOpen = controlsOverride ?? (!isMobile && !tour)
   const [llmSettings] = useSimpleStore(LLMSettingsState)
   const [ttsSettings] = useSimpleStore(TTSSettingsState)
   const [sttSettings] = useSimpleStore(STTSettingsState)
@@ -106,7 +109,8 @@ export const App = () => {
       },
       // Live voice config, same precedence as the LLM: an appliance pointed at
       // its HeadTTS sidecar gets phoneme-accurate lip-sync with no rebuild.
-      tts: ttsSettings,
+      tts: tour && ttsSettings.mode === 'browser' && !ttsSettings.voice
+        ? { ...ttsSettings, voice: 'female', bayTour: llmSettings.llm_provider === 'script' } : ttsSettings,
       stt: sttSettings,
       autoSubmitEnabled: appState.autoSubmitEnabled,
       bargeInEnabled: appState.bargeInEnabled,
@@ -115,7 +119,7 @@ export const App = () => {
         microphoneEnabled: appState.microphone
       }
     }),
-    [sessionState, appState.autoSubmitEnabled, appState.bargeInEnabled, appState.microphone, llmSettings, ttsSettings, sttSettings]
+    [tour, sessionState, appState.autoSubmitEnabled, appState.bargeInEnabled, appState.microphone, llmSettings, ttsSettings, sttSettings]
   )
 
   // The mic is asked for only when voice input is turned on. When it cannot be had, the setting goes off,
@@ -241,6 +245,9 @@ export const App = () => {
     }
   }, [])
 
+  const lastReply = agent.state.messages.length
+    ? agent.services.conversation.actions.getMessagebyId(agent.state.messages[agent.state.messages.length - 1])
+    : null
   const handleContinue = useCallback(() => {
     setShowOnboarding(false)
     // Closing the card must not undo a check: onboarding has its own Check connection button, and a
@@ -287,8 +294,9 @@ export const App = () => {
           }}
         />
         <AvatarCaptionOverlay
-          visible={voiceStatus === 'listening' || voiceStatus === 'speaking'}
-          text={voiceCaption}
+          characterName={tour ? 'June' : undefined}
+          visible={voiceStatus === 'listening' || voiceStatus === 'speaking' || Boolean(tour && lastReply && !lastReply.isUser && !lastReply.reported && !controlsOpen)}
+          text={voiceStatus === 'listening' || voiceStatus === 'speaking' ? voiceCaption : tour && !lastReply?.reported ? lastReply?.text ?? '' : ''}
           speaker={voiceStatus === 'listening' ? 'user' : 'avatar'}
           // The open control bar covers the caption's usual place, so it moves above the chat input. Up there
           // a wide caption would run under the chat rail, so it keeps the rail's width clear on both sides.
@@ -301,7 +309,11 @@ export const App = () => {
               : undefined
           }
         />
-        <LogoOverlay />
+        {tour ? !controlsOpen && <BayControls scripted={llmSettings.llm_provider === 'script'} talking={voiceStatus === 'speaking'}
+          ask={(question) => {
+            agent.actions.submitMessage(question)
+            agent.actions.setEmotion(question.includes('tape') ? 'happy' : 'alert')
+          }} /> : <LogoOverlay />}
         <ChatOverlay config={appState} agent={agent} />
         <ControlOverlay
           config={appState}
@@ -315,6 +327,8 @@ export const App = () => {
           onActivationStateChange={setActivationState}
         />
         <ChatPanel
+          characterName={tour ? 'June' : undefined}
+          startCollapsed={tour}
           messages={agent.state.messages.map((id) => 
             agent.services.conversation.actions.getMessagebyId(id)
           )}
