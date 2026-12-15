@@ -54,12 +54,12 @@ env:
   DAFNY_VERSION: "4.11.0"
   # CI Agent Sync is not published to npm yet (`npm view @companionintelligence/agent-sync
   # version` answers 404), so this job runs agentctl from source: the public repository at
-  # this full commit, checked after the fetch. The pin must be a commit on main (here #66), so
+  # this full commit, checked after the fetch. The pin must be a commit on main (here #75), so
   # it stays fetchable; move it deliberately, to another commit on main. Once the package is
   # published, the "Fetch CI Agent Sync" and "Run the frozen spec check" steps become one:
   # npx --yes @companionintelligence/agent-sync@<version> spec check --repo . --frozen
   AGENT_SYNC_REPOSITORY: https://github.com/companionintelligence/CI-Agent-Sync.git
-  AGENT_SYNC_COMMIT: f11070328693448224c90c17bdbd6a8ae647f9c8
+  AGENT_SYNC_COMMIT: 854f23a066daa49d1caa0da7da209c7f7b67347f
   DOTNET_CLI_TELEMETRY_OPTOUT: "1"
   DOTNET_NOLOGO: "1"
   # Corepack fetches the pnpm or Yarn that package.json names without asking, and never
@@ -77,15 +77,6 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      # Runs before setup-node on purpose: this composite action installs Node 16 and .NET
-      # for itself, and the Node 22 set up next must come first on PATH. Its own steps use
-      # actions/setup-dotnet@v4 and actions/setup-node@v4 by tag, which pinning this SHA
-      # does not pin.
-      - name: Install Dafny
-        uses: dafny-lang/setup-dafny-action@be023fc606339d46ed6b077dcb8614d0279ded31 # v1.9.1
-        with:
-          dafny-version: ${{ env.DAFNY_VERSION }}
 
       - name: Set up Node 22
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -150,7 +141,6 @@ jobs:
           node --version
           java -version 2>&1 | grep -E 'version "21'
           quint --version | grep -F "$QUINT_VERSION"
-          dafny --version | grep -F "$DAFNY_VERSION"
           bombadil --version 2>&1 | grep -F "$BOMBADIL_VERSION"
           test "$(node -p 'require(process.argv[1]).version' "$RUNNER_TEMP/spec-tools/node_modules/lemmascript/package.json")" = "$LEMMASCRIPT_VERSION"
 
@@ -268,6 +258,9 @@ jobs:
             npm ci --prefix spec --ignore-scripts --no-audit --no-fund
           fi
 
+      - name: Install Chromium for the Storybook conformance check
+        run: pnpm --filter @ci-avatar/web exec playwright install --with-deps chromium
+
       - name: Fetch CI Agent Sync at the pinned commit
         run: |
           set -euo pipefail
@@ -280,4 +273,16 @@ jobs:
           npm ci --omit=dev --ignore-scripts --no-audit --no-fund
 
       - name: Run the frozen spec check
-        run: node --experimental-strip-types --no-warnings "$RUNNER_TEMP/agent-sync/src/cli.ts" spec check --repo . --frozen
+        run: |
+          set -euo pipefail
+          export CI_AGENT_SYNC_TOOLCHAINS="$RUNNER_TEMP/agent-sync-toolchains"
+          export CI_AGENT_SYNC_BIN_DIR="$RUNNER_TEMP/agent-sync-bin"
+          bash "$RUNNER_TEMP/agent-sync/scripts/setup-toolchains.sh" install --tool dafny --apply
+          "$CI_AGENT_SYNC_BIN_DIR/dafny" --version | grep -F "$DAFNY_VERSION"
+          mkdir -p "$RUNNER_TEMP/agent-sync-bin"
+          cat > "$RUNNER_TEMP/agent-sync-bin/agentctl" <<'SH'
+          #!/usr/bin/env bash
+          exec node --experimental-strip-types --no-warnings "$RUNNER_TEMP/agent-sync/src/cli.ts" "$@"
+          SH
+          chmod +x "$RUNNER_TEMP/agent-sync-bin/agentctl"
+          PATH="$RUNNER_TEMP/agent-sync-bin:$PATH" agentctl spec check --repo . --frozen

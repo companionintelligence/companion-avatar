@@ -31,6 +31,12 @@ export const storiesConfig = (configDir: string, name: string) =>
         // import, so resolve it from this app.
         dedupe: ['storybook']
       },
+      optimizeDeps: {
+        // Runtime discovery can reload the browser while Vitest registers suites.
+        // Prebundle the CommonJS entry points that the stories import.
+        noDiscovery: true,
+        include: ['react', 'react-dom/client', 'react/jsx-dev-runtime', 'react/jsx-runtime']
+      },
       test: {
         name,
         browser: {
