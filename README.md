@@ -47,10 +47,10 @@ Each other build is named **Avatar**, plus what sets it apart from the other Ava
 
 | Icon | Name | Runs on | Made from | Where it stands |
 |---|---|---|---|---|
-| <img src="docs/images/builds/avatar.png" width="44" alt="Companion Avatar icon"> | **Companion Avatar** | iPhone and iPad | `apps/mobile` (Capacitor 8), [iOS](#ios) | Runs on the simulator and an iPhone; never submitted. The App Store record `com.companionintelligence.avatar` holds the Vision Pro app |
-| <img src="docs/images/builds/avatar.png" width="44" alt="Companion Avatar icon"> | **Companion Avatar** | Android phones and tablets | `apps/mobile` (Capacitor 8), [Android](#android) | v0.2.0 pre-release APK; not on Google Play |
+| <img src="docs/images/builds/avatar.png" width="44" alt="Companion Avatar icon"> | **Companion Avatar** | iPhone and iPad | `apps/mobile` (Capacitor 8), [iOS](#ios) | Signed iOS 1.0 build 494202 was uploaded to App Store Connect on 2026-12-09; check its current review status there. The App Store record `com.companionintelligence.avatar` also holds the Vision Pro app ([release handoff](docs/STORE-RELEASE-READINESS-2026-12-09.md)) |
+| <img src="docs/images/builds/avatar.png" width="44" alt="Companion Avatar icon"> | **Companion Avatar** | Android phones and tablets | `apps/mobile` (Capacitor 8), [Android](#android) | v0.3.0 pre-release APK uses a temporary key; not on Google Play ([release](https://github.com/companionintelligence/Companion-Avatar/releases/tag/v0.3.0)) |
 | <img src="docs/images/builds/avatar.png" width="44" alt="Companion Avatar icon"> | **Companion Avatar** | Apple Vision Pro | `apps/vision-pro` (WebSpatial) | Version 1.0 on the App Store came from an older upload |
-| <img src="docs/images/builds/avatar.png" width="44" alt="Companion Avatar icon"> | **Companion Avatar** | macOS, Windows, Linux | `apps/desktop` (Tauri 2), `snap/` | v0.2.0 pre-release, as "Avatar Companion" |
+| <img src="docs/images/builds/avatar.png" width="44" alt="Companion Avatar icon"> | **Companion Avatar** | macOS, Windows, Linux | `apps/desktop` (Tauri 2), `snap/` | v0.3.0 pre-release; macOS DMG signed and notarized, Windows and Linux unsigned ([release](https://github.com/companionintelligence/Companion-Avatar/releases/tag/v0.3.0)) |
 | <img src="docs/images/builds/avatar-web.png" width="44" alt="Avatar Web icon"> | **Avatar Web** | Any browser, installed as an app | `apps/web` | Live at [avatar.ci.computer](https://avatar.ci.computer) |
 | <img src="docs/images/builds/avatar-unity.png" width="44" alt="Avatar Unity icon"> | **Avatar Unity** | iPhone, iPad, Android, Quest 3, PICO 4 Pro, XREAL Aura, macOS | [companion-unity](https://github.com/companionintelligence/companion-unity/blob/main/Assets/Apps/Avatar/README.md) | Test builds |
 | | **Avatar server** | Linux, Apple silicon Macs | `apps/proxy` and the web app, as containers | [Docker / CI Hub](#docker--ci-hub) |
@@ -180,9 +180,9 @@ web build comes first.
 | --- | --- | --- | --- | --- |
 | Web | Vite, React, three.js | `pnpm --filter @ci-avatar/web build` | `apps/web/dist` | Deployed at [avatar.ci.computer](https://avatar.ci.computer) |
 | Docker | nginx, and the proxy | [Docker / CI Hub](#docker--ci-hub) | Two images on GHCR | Published |
-| macOS, Windows, Linux | Tauri 2 | `pnpm --filter @ci-avatar/desktop build` | dmg, NSIS and MSI, deb and rpm | v0.2.0 pre-release |
+| macOS, Windows, Linux | Tauri 2 | `pnpm --filter @ci-avatar/desktop build` | dmg, NSIS and MSI, deb and rpm | v0.3.0 pre-release |
 | iOS | Capacitor 8, Xcode | `sync:ios`, then `xcodebuild` | `.app`, `.xcarchive`, `.ipa` | Runs on the simulator and an iPhone; the App Store build is the owner's |
-| Android | Capacitor 8, Gradle | `cap sync android`, then `./gradlew` | `.apk`, `.aab` | v0.2.0 pre-release APK |
+| Android | Capacitor 8, Gradle | `cap sync android`, then `./gradlew` | `.apk`, `.aab` | v0.3.0 pre-release APK |
 | Snap | snapcraft | [`snap-build.yml`](.github/workflows/snap-build.yml) | `.snap` | Written, not built yet |
 | Vision Pro | WebSpatial | `pnpm dev:vision` | | Needs visionOS |
 | Vanilla client | Three.js, WebXR | `pnpm build:vanilla` | | |
@@ -230,8 +230,9 @@ pnpm exec tauri build --bundles nsis,msi                                   # Win
 pnpm exec tauri build --bundles deb,rpm                                    # Linux
 ```
 
-Everything lands under `apps/desktop/src-tauri/target/release/bundle/`. The macOS app is ad-hoc signed and not
-notarized, and the Windows installers are not code-signed; signing is in [docs/PUBLISHING.md](docs/PUBLISHING.md).
+Everything lands under `apps/desktop/src-tauri/target/release/bundle/`. A local macOS build is ad-hoc
+signed until you sign and notarize it; the v0.3.0 release DMG passed those steps. Windows installers
+remain unsigned. Signing is in [docs/PUBLISHING.md](docs/PUBLISHING.md).
 More in [apps/desktop/README.md](apps/desktop/README.md).
 
 ### iOS
@@ -337,10 +338,11 @@ starting with v0.2.0:
 | Fedora, RHEL, openSUSE | `avatar-companion-<tag>-linux-x86_64.rpm` |
 | Android 7.0 or later | `avatar-companion-<tag>-android-keystore-signed.apk` or `…-throwaway-signed.apk` |
 
-These are pre-releases, not store builds. The desktop installers are not code-signed (Windows) or notarized (macOS,
-which gets an ad-hoc signature), and the APK is sideloaded. Each release's notes explain how to get past SmartScreen
-and Gatekeeper, how to sideload the APK, and that an APK signed with a different key needs the old one uninstalled
-first. `SHA256SUMS.txt` comes with every release.
+These are pre-releases, not store builds. The v0.3.0 macOS DMG is Developer ID signed, notarized and
+stapled; the Windows and Linux downloads are unsigned, and the APK is sideloaded with a temporary
+key ([release](https://github.com/companionintelligence/Companion-Avatar/releases/tag/v0.3.0)). Read
+each release's notes before installing: an APK signed with a different key needs the old one
+uninstalled first. `SHA256SUMS.txt` comes with every release.
 
 **Without a server** the apps run in demo mode, with no account:
 
@@ -381,15 +383,15 @@ an API key); and a switch to the 1970s datacenter diorama, whose props are bundl
 
 ```bash
 gh workflow run native-release.yml --repo companionintelligence/Companion-Avatar --ref main \
-  -f tag=v0.3.0 -f android_signing=auto -f publish=true
+  -f tag=vX.Y.Z -f android_signing=auto -f publish=true
 ```
 
 Without `publish=true` the run is a dry run that only attaches the files to it. `android_signing` is `throwaway` (the
 default), `auto` (the release keystore when its secrets are set, else a throwaway key), `keystore` or `skip`.
 The keystore secrets are `AVATAR_KEYSTORE_BASE64`, `AVATAR_KEYSTORE_PASSWORD`, `AVATAR_KEY_ALIAS` and
 `AVATAR_KEY_PASSWORD`. `macos_signing=developer-id` and `windows_signing=azure` sign the desktop installers. The tag
-must be new and match the apps' version (0.2.0 today, in `tauri.conf.json`, `Cargo.toml`, the `package.json` files and
-the Android `versionName`: raise it first for v0.3.0). The store builds for Google Play and iOS are
+must be new and match the apps' version (0.3.0 today, in `tauri.conf.json`, `Cargo.toml`, the `package.json` files and
+the Android `versionName`: raise it before the next release). The store builds for Google Play and iOS are
 `mobile-release.yml`: see [docs/RELEASE-PIPELINES.md](docs/RELEASE-PIPELINES.md).
 
 ## Publishing
@@ -400,16 +402,16 @@ workflow with their own credentials. The runbook, with what every channel still 
 
 | Channel | Artifact | How | Where it stands |
 | --- | --- | --- | --- |
-| GitHub pre-release | Every desktop installer and the APK | [`native-release.yml`](.github/workflows/native-release.yml) | v0.2.0 published, unsigned |
-| macOS | dmg, Developer ID signed and notarized | `native-release.yml`, or `apps/desktop/scripts/desktop-notarize.sh` | Written; needs a Developer ID certificate and notary credentials |
-| iOS | App Store and TestFlight build | [`mobile-release.yml`](.github/workflows/mobile-release.yml), or `apps/mobile/scripts/ios-archive.sh` | Archive builds; needs certificate, profile, API key and listing |
+| GitHub pre-release | Every desktop installer and the APK | [`native-release.yml`](.github/workflows/native-release.yml) | v0.3.0 published; see its signing details above |
+| macOS | dmg, Developer ID signed and notarized | `native-release.yml`, or `apps/desktop/scripts/desktop-notarize.sh` | v0.3.0 DMG signed, notarized and stapled |
+| iOS | App Store and TestFlight build | [`mobile-release.yml`](.github/workflows/mobile-release.yml), or `apps/mobile/scripts/ios-archive.sh` | Signed build 494202 uploaded on 2026-12-09; check current review status in App Store Connect |
 | Android | `.aab` for Google Play | `mobile-release.yml`, or `apps/mobile/scripts/android-release.sh` | Builds and signs; needs the upload key and listing |
 | Windows | Signed NSIS and MSI | `native-release.yml`, or `apps/desktop/scripts/desktop-build-windows.mjs` | Needs Azure Artifact Signing or a code-signing certificate |
 | Snap | `avatar-companion` | [`snap-build.yml`](.github/workflows/snap-build.yml) | Written, not built yet; needs `snapcraft register` |
 | Homebrew, Scoop, winget | Cask, manifest, YAML | [`package-manifests.yml`](.github/workflows/package-manifests.yml) | Generated and validated; the cask waits for notarization |
 
 ```bash
-gh workflow run package-manifests.yml --repo companionintelligence/Companion-Avatar --ref main -f tag=v0.2.0
+gh workflow run package-manifests.yml --repo companionintelligence/Companion-Avatar --ref main -f tag=v0.3.0 -f macos_notarized=true
 ```
 
 The files are in the run's artifact, to review and copy into the tap, the bucket and a `winget-pkgs` pull request.
