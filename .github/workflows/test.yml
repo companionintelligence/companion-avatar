@@ -65,3 +65,11 @@ jobs:
 
       - name: Build Storybook (smoke)
         run: pnpm build-storybook
+
+      - name: Summarize web verification
+        run: |
+          {
+            printf '### Avatar web evidence\n\n'
+            printf -- '- Commit `%s`\n' "$(git rev-parse HEAD)"
+            printf -- '- Lint, unit and component tests, web build, telemetry bundle gate, and Storybook build passed\n'
+          } >> "$GITHUB_STEP_SUMMARY"
