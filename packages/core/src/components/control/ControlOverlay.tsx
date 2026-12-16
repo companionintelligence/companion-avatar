@@ -187,7 +187,7 @@ export const ControlOverlay = memo(({
             onClick={talk.state === 'live' || talk.state === 'connecting' ? talk.stop : talk.start}
             style={{
               padding: '0.5rem 0.875rem',
-              borderRadius: '9999px',
+              borderRadius: 'var(--radius-sm, 3px)',
               cursor: 'pointer',
               fontSize: '0.8125rem',
               fontWeight: 600,

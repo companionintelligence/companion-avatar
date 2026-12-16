@@ -33,6 +33,7 @@ import {
 } from '@ci-avatar/core'
 
 import { rememberOnboarded, wasOnboarded } from './lib/onboardingFlag'
+import { moveXREmulatorButton } from './moveXREmulatorButton'
 
 // Module-local: only `App` is imported from this file (see main.tsx).
 const config = {
@@ -64,6 +65,9 @@ function resolveEnvironmentOverride(): EnvironmentPreset | undefined {
 
 export const App = () => {
   const { isMobile } = useResponsiveLayout()
+
+  // The localhost WebXR emulator's "Enter XR" button goes to the top left, off the logo.
+  useEffect(() => moveXREmulatorButton(), [])
 
   const activeSceneConfig = useMemo(() => {
     const environment = resolveEnvironmentOverride()
@@ -217,7 +221,9 @@ export const App = () => {
           analyser={voiceAnalyser}
           micError={!agent.state.sttAllowed ? 'Microphone access is unavailable' : null}
           showWaveform={!isMobile}
-          style={controlsOpen ? { display: 'none' } : { left: 'calc(10rem + env(safe-area-inset-left))', bottom: 'calc(1.25rem + env(safe-area-inset-bottom))', maxWidth: 'calc(100% - 10rem - 1.25rem)' }}
+          style={controlsOpen ? { display: 'none' } : (window.innerWidth >= 900
+              ? { left: 'auto', right: 'calc(50% + 12.5rem + 0.5rem)', bottom: 'calc(1.25rem + env(safe-area-inset-bottom))', maxWidth: 'calc(50% - 12.5rem - 11rem)' }
+              : { left: 'calc(10rem + env(safe-area-inset-left))', bottom: 'calc(1.25rem + env(safe-area-inset-bottom))', maxWidth: 'calc(100% - 10rem - 1.25rem)' })}
           onPillClick={() => {
             agent.actions.toggleMicrophone(true)
             agent.actions.startVADListening()
@@ -234,7 +240,7 @@ export const App = () => {
           speaker={voiceStatus === 'listening' ? 'user' : 'avatar'}
         />
         <LogoOverlay />
-        <ChatOverlay config={appState} agent={agent} />
+        <ChatOverlay config={appState} agent={agent} controlsOpen={controlsOpen} />
         <ControlOverlay
           config={appState}
           handleAppStateChange={handleAppStateChange}

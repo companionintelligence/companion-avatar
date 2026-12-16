@@ -40,7 +40,7 @@ const viewport3DComponent = ({
         background: 'linear-gradient(180deg, var(--background) 0%, var(--card) 100%)',
         backdropFilter: 'blur(16px)',
         border: '1px solid rgba(255,255,255,0.10)',
-        borderRadius: '16px',
+        borderRadius: 'var(--radius-lg, 5px)',
         overflow: 'hidden',
         boxShadow: '0 2px 4px rgba(0,0,0,0.07)'
       }}

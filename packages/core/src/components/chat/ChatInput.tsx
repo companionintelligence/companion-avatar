@@ -10,6 +10,8 @@ interface ChatInputProps {
   vadDetecting?: boolean
   sttTranscript?: string
   sttListening?: boolean
+  /** Whether the control bar is open. Collapsed, the bar leaves the bottom row, and the box drops down into it. */
+  controlsOpen?: boolean
 }
 
 export const ChatInput = memo(({
@@ -20,9 +22,13 @@ export const ChatInput = memo(({
   isRecording,
   vadDetecting = false,
   sttTranscript = '',
-  sttListening = false
+  sttListening = false,
+  controlsOpen = true
 }: ChatInputProps) => {
   const isMobile = window.innerWidth <= 768
+  // Collapsed, the bottom row holds only the Controls button and the voice pill at the left. A wide screen has room for the
+  // centred box beside them; a narrower one keeps it just above them, so the box never covers the pill.
+  const lowRow = !controlsOpen && window.innerWidth >= 900
   const { isXR } = useXRLayout()
 
   const displayValue = useMemo(() => {
@@ -52,7 +58,7 @@ export const ChatInput = memo(({
         // eight controls wrap to two 44 px rows — 124 px of bar, topping out at
         // 9rem — and the input at 7.5rem was underneath it. 10.75rem leaves a
         // 28 px gap between the two, which is what the mobile capture wanted.
-        bottom: `calc(${isXR ? '9rem' : isMobile ? '10.75rem' : '7.5rem'} + env(safe-area-inset-bottom))`,
+        bottom: `calc(${isXR ? '9rem' : !controlsOpen ? (lowRow ? '1.25rem' : '5.5rem') : isMobile ? '10.75rem' : '7.5rem'} + env(safe-area-inset-bottom))`,
         // `left: 50%` shrink-to-fits against half the screen; with an explicit
         // width that is survivable, but `maxWidth: 90%` then resolves against
         // that same half, so the input was capped at 45% of a phone screen.
@@ -85,9 +91,11 @@ export const ChatInput = memo(({
             <textarea
               className="chat-input"
               style={{
+                // A block, so no line-gap sits under it and it shares a baseline with the microphone button beside it.
+                display: 'block',
                 width: '100%',
                 padding: isXR ? '0.9rem 3.5rem 0.9rem 1.5rem' : '0.75rem 3.125rem 0.75rem 1.25rem',
-                borderRadius: '9999px',
+                borderRadius: 'var(--radius-lg, 5px)',
                 resize: 'none',
                 border: 'none',
                 outline: 'none',
@@ -127,7 +135,7 @@ export const ChatInput = memo(({
                 style={{
                   background: 'var(--primary)',
                   border: '0.0625rem solid var(--primary)',
-                  borderRadius: '50%',
+                  borderRadius: 'var(--radius-sm, 3px)',
                   width: isXR ? '2.5rem' : '2rem',
                   height: isXR ? '2.5rem' : '2rem',
                   cursor: 'pointer',

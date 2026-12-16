@@ -8,12 +8,15 @@ import { shouldTriggerBargeIn } from '../../integration/emotionIntegration'
 interface ChatOverlayProps {
   config: AppConfig
   agent: AgentService
+  /** Whether the control bar is open; the message box drops into the bottom row while it is collapsed. */
+  controlsOpen?: boolean
 }
 
 
 export const ChatOverlay = memo(({
   config,
   agent,
+  controlsOpen = true,
 }: ChatOverlayProps) => {
   const [currentInputMessage, setCurrentInputMessage] = useState('')
   const handleSubmit = useCallback((message: string) => {
@@ -45,6 +48,7 @@ export const ChatOverlay = memo(({
         vadDetecting={agent.state.vadIsDetecting}
         sttTranscript={agent.state.currentTranscript}
         sttListening={agent.state.sttIsListening}
+        controlsOpen={controlsOpen}
       />
     </>
   )

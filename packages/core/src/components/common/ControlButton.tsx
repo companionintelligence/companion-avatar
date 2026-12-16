@@ -38,7 +38,7 @@ export const ControlButton = ({
         width: `${size}px`,
         height: `${size}px`,
         padding: '0',
-        borderRadius: '9999px',
+        borderRadius: 'var(--radius-sm, 3px)',
         cursor: disabled ? 'not-allowed' : 'pointer',
         transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
         opacity: disabled ? 0.5 : 1,
