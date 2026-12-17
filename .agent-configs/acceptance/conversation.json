@@ -1,0 +1,391 @@
+{
+  "schema_version": 1,
+  "id": "conversation",
+  "spec": "spec/conversation/conversation.md",
+  "files": {
+    "packages/engine/src/conversation/gen/conversation.effect.ts": "b98deaa6467d6cf522b0363ed248454ccfda68fa2d2544817828111aca3583ad",
+    "packages/engine/src/conversation/gen/conversation.react.ts": "e1e17f7284293d0c05ccf77c3f258310c77fc52f220bccb2cfc5fd7e4bbdccec",
+    "packages/engine/src/conversation/gen/conversation.replay.ts": "0dd4737467fa3a1094639416c00ee08336c13f3e2c26dc7a31e8b48f2a6caffb",
+    "packages/engine/src/conversation/gen/conversation.ts": "0746c7f13b57808aaa73a520f222941360a7213bfac577883408d72772a34656",
+    "packages/engine/src/conversation/gen/itf.ts": "4d17bf36ce66539bb62dbb12bfe060b89c12b130e583f2a08d952ef84c90d63a",
+    "packages/engine/src/conversation/traces/manifest.json": "394748b4aaa4407260a2885bdd4864db74774f42a01bf350ec81d216faede462",
+    "spec/conversation/conversation.md": "5cc71ebefd7443bc22a393a0702ba605e3805fc8594f397196320325ab1065db",
+    "spec/conversation/conversation.qnt": "0045db11a4748e311f36bbc75e384c2ab29664aec72f9db3a80b3f40327bb9cf"
+  },
+  "commit": "36b7a72bb325ba8f95dff31874a704a6b0ac6ddf",
+  "checks": [
+    {
+      "id": "spec.conversation",
+      "status": "ok",
+      "detail": "passed in 56.2 s",
+      "command": [
+        "agentctl",
+        "spec",
+        "verify",
+        "--only",
+        "conversation"
+      ],
+      "duration_ms": 56222
+    }
+  ],
+  "runs": [
+    {
+      "id": "traces.conversation",
+      "status": "ok",
+      "detail": "10 traces in packages/engine/src/conversation/traces match spec/conversation/conversation.qnt (quint 0.34.0, seed 0x74cca111d973e520)",
+      "seed": "0x74cca111d973e520",
+      "samples": 10,
+      "steps": 40
+    },
+    {
+      "id": "conversation.always.ignoredNonNegative",
+      "status": "ok",
+      "detail": "holds in 10000 samples of 20 steps each (seed 0x5b379bc8, quint 0.34.0, 1.3 s)",
+      "seed": "0x5b379bc8",
+      "samples": 10000,
+      "steps": 20,
+      "trace_steps": {
+        "min": 20,
+        "max": 20,
+        "average": 20
+      },
+      "command": [
+        "quint",
+        "run",
+        "spec/conversation/conversation.qnt",
+        "--invariant",
+        "ignoredNonNegative",
+        "--max-samples",
+        "10000",
+        "--max-steps",
+        "20",
+        "--seed",
+        "0x5b379bc8",
+        "--verbosity",
+        "3"
+      ],
+      "duration_ms": 1302
+    },
+    {
+      "id": "conversation.step.ignoredNeverDrops",
+      "status": "ok",
+      "detail": "holds under TLC over all 126 reachable states, depth 25 (quint 0.34.0, 6.8 s)",
+      "tlc_states": 126,
+      "tlc_depth": 25,
+      "command": [
+        "quint",
+        "verify",
+        "spec/conversation/conversation.qnt",
+        "--backend",
+        "tlc",
+        "--temporal",
+        "ignoredNeverDrops",
+        "--no-invariant",
+        "--server-endpoint",
+        "localhost:54612",
+        "--verbosity",
+        "3"
+      ],
+      "duration_ms": 6833
+    },
+    {
+      "id": "conversation.step.ignoredEventKeepsState",
+      "status": "ok",
+      "detail": "holds under TLC over all 126 reachable states, depth 24 (quint 0.34.0, 7.3 s)",
+      "tlc_states": 126,
+      "tlc_depth": 24,
+      "command": [
+        "quint",
+        "verify",
+        "spec/conversation/conversation.qnt",
+        "--backend",
+        "tlc",
+        "--temporal",
+        "ignoredEventKeepsState",
+        "--no-invariant",
+        "--server-endpoint",
+        "localhost:54662",
+        "--verbosity",
+        "3"
+      ],
+      "duration_ms": 7317
+    },
+    {
+      "id": "conversation.step.bargeInInterrupts",
+      "status": "ok",
+      "detail": "holds under TLC over all 126 reachable states, depth 23 (quint 0.34.0, 6.7 s)",
+      "tlc_states": 126,
+      "tlc_depth": 23,
+      "command": [
+        "quint",
+        "verify",
+        "spec/conversation/conversation.qnt",
+        "--backend",
+        "tlc",
+        "--temporal",
+        "bargeInInterrupts",
+        "--no-invariant",
+        "--server-endpoint",
+        "localhost:54706",
+        "--verbosity",
+        "3"
+      ],
+      "duration_ms": 6685
+    },
+    {
+      "id": "conversation.step.audioEndEndsTurn",
+      "status": "ok",
+      "detail": "holds under TLC over all 126 reachable states, depth 24 (quint 0.34.0, 7.5 s)",
+      "tlc_states": 126,
+      "tlc_depth": 24,
+      "command": [
+        "quint",
+        "verify",
+        "spec/conversation/conversation.qnt",
+        "--backend",
+        "tlc",
+        "--temporal",
+        "audioEndEndsTurn",
+        "--no-invariant",
+        "--server-endpoint",
+        "localhost:54740",
+        "--verbosity",
+        "3"
+      ],
+      "duration_ms": 7490
+    },
+    {
+      "id": "conversation.step.speechReleasedBeforeNextTurn",
+      "status": "ok",
+      "detail": "holds under TLC over all 126 reachable states, depth 23 (quint 0.34.0, 7.8 s)",
+      "tlc_states": 126,
+      "tlc_depth": 23,
+      "command": [
+        "quint",
+        "verify",
+        "spec/conversation/conversation.qnt",
+        "--backend",
+        "tlc",
+        "--temporal",
+        "speechReleasedBeforeNextTurn",
+        "--no-invariant",
+        "--server-endpoint",
+        "localhost:54777",
+        "--verbosity",
+        "3"
+      ],
+      "duration_ms": 7822
+    },
+    {
+      "id": "conversation.leadsTo.turnsComeToRest",
+      "status": "ok",
+      "detail": "holds under TLC over all 126 reachable states, depth 24 (quint 0.34.0, 7.3 s)",
+      "tlc_states": 126,
+      "tlc_depth": 24,
+      "command": [
+        "quint",
+        "verify",
+        "spec/conversation/conversation.qnt",
+        "--backend",
+        "tlc",
+        "--temporal",
+        "turnsComeToRest",
+        "--no-invariant",
+        "--server-endpoint",
+        "localhost:54811",
+        "--verbosity",
+        "3"
+      ],
+      "duration_ms": 7318
+    },
+    {
+      "id": "conversation.law.resetFromAnywhere",
+      "status": "info",
+      "detail": "takes parameters, so quint does not run it; agentctl spec proof proves it for all inputs"
+    },
+    {
+      "id": "conversation.law.failureFromAnyWork",
+      "status": "info",
+      "detail": "takes parameters, so quint does not run it; agentctl spec proof proves it for all inputs"
+    },
+    {
+      "id": "conversation.law.recoveryOnlyFromFailed",
+      "status": "info",
+      "detail": "takes parameters, so quint does not run it; agentctl spec proof proves it for all inputs"
+    },
+    {
+      "id": "conversation.law.inputMatchesTable",
+      "status": "info",
+      "detail": "takes parameters, so quint does not run it; agentctl spec proof proves it for all inputs"
+    },
+    {
+      "id": "conversation.law.speechCanBeReleased",
+      "status": "info",
+      "detail": "takes parameters, so quint does not run it; agentctl spec proof proves it for all inputs"
+    },
+    {
+      "id": "conversation.sometimes.listeningReached",
+      "status": "ok",
+      "detail": "reached after 13 steps, within 10000 samples of up to 20 steps (seed 0x4f7ef5e9, quint 0.34.0)",
+      "seed": "0x4f7ef5e9",
+      "samples": 10000,
+      "steps": 20,
+      "command": [
+        "quint",
+        "run",
+        "spec/conversation/conversation.qnt",
+        "--observation",
+        "listeningReached",
+        "--no-invariant",
+        "--max-samples",
+        "10000",
+        "--max-steps",
+        "20",
+        "--seed",
+        "0x4f7ef5e9",
+        "--verbosity",
+        "3"
+      ],
+      "duration_ms": 1148
+    },
+    {
+      "id": "conversation.sometimes.thinkingReached",
+      "status": "ok",
+      "detail": "reached after 1 step, within 10000 samples of up to 20 steps (seed 0x4f7ef5e9, quint 0.34.0)",
+      "seed": "0x4f7ef5e9",
+      "samples": 10000,
+      "steps": 20,
+      "command": [
+        "quint",
+        "run",
+        "spec/conversation/conversation.qnt",
+        "--observation",
+        "thinkingReached",
+        "--no-invariant",
+        "--max-samples",
+        "10000",
+        "--max-steps",
+        "20",
+        "--seed",
+        "0x4f7ef5e9",
+        "--verbosity",
+        "3"
+      ],
+      "duration_ms": 1090
+    },
+    {
+      "id": "conversation.sometimes.speakingReached",
+      "status": "ok",
+      "detail": "reached after 3 steps, within 10000 samples of up to 20 steps (seed 0x4f7ef5e9, quint 0.34.0)",
+      "seed": "0x4f7ef5e9",
+      "samples": 10000,
+      "steps": 20,
+      "command": [
+        "quint",
+        "run",
+        "spec/conversation/conversation.qnt",
+        "--observation",
+        "speakingReached",
+        "--no-invariant",
+        "--max-samples",
+        "10000",
+        "--max-steps",
+        "20",
+        "--seed",
+        "0x4f7ef5e9",
+        "--verbosity",
+        "3"
+      ],
+      "duration_ms": 1151
+    },
+    {
+      "id": "conversation.sometimes.interruptedReached",
+      "status": "ok",
+      "detail": "reached after 9 steps, within 10000 samples of up to 20 steps (seed 0x4f7ef5e9, quint 0.34.0)",
+      "seed": "0x4f7ef5e9",
+      "samples": 10000,
+      "steps": 20,
+      "command": [
+        "quint",
+        "run",
+        "spec/conversation/conversation.qnt",
+        "--observation",
+        "interruptedReached",
+        "--no-invariant",
+        "--max-samples",
+        "10000",
+        "--max-steps",
+        "20",
+        "--seed",
+        "0x4f7ef5e9",
+        "--verbosity",
+        "3"
+      ],
+      "duration_ms": 1206
+    },
+    {
+      "id": "conversation.sometimes.failedReached",
+      "status": "ok",
+      "detail": "reached after 11 steps, within 10000 samples of up to 20 steps (seed 0x4f7ef5e9, quint 0.34.0)",
+      "seed": "0x4f7ef5e9",
+      "samples": 10000,
+      "steps": 20,
+      "command": [
+        "quint",
+        "run",
+        "spec/conversation/conversation.qnt",
+        "--observation",
+        "failedReached",
+        "--no-invariant",
+        "--max-samples",
+        "10000",
+        "--max-steps",
+        "20",
+        "--seed",
+        "0x4f7ef5e9",
+        "--verbosity",
+        "3"
+      ],
+      "duration_ms": 1112
+    },
+    {
+      "id": "conversation.sometimes.eventIgnored",
+      "status": "ok",
+      "detail": "reached after 2 steps, within 10000 samples of up to 20 steps (seed 0x4f7ef5e9, quint 0.34.0)",
+      "seed": "0x4f7ef5e9",
+      "samples": 10000,
+      "steps": 20,
+      "command": [
+        "quint",
+        "run",
+        "spec/conversation/conversation.qnt",
+        "--observation",
+        "eventIgnored",
+        "--no-invariant",
+        "--max-samples",
+        "10000",
+        "--max-steps",
+        "20",
+        "--seed",
+        "0x4f7ef5e9",
+        "--verbosity",
+        "3"
+      ],
+      "duration_ms": 1092
+    },
+    {
+      "id": "proof.conversation",
+      "status": "ok",
+      "detail": "13 verified, 0 errors for 8 ensures contracts (2.5 s, unread-annotations error, no includes, no flags)",
+      "command": [
+        "lsc",
+        "check",
+        "--backend=dafny",
+        "packages/engine/src/conversation/gen/conversation.ts"
+      ],
+      "duration_ms": 2536
+    }
+  ],
+  "accepted_by": "Liam Broza",
+  "accepted_at": "2026-12-17T22:05:40.921Z"
+}
