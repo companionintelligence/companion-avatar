@@ -1,0 +1,47 @@
+name: Critical conversation recovery
+
+on:
+  pull_request:
+  schedule:
+    - cron: '23 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: critical-recovery-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  critical:
+    name: Avatar conversation and Memory
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: '.node-version'
+          package-manager-cache: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Test conversation and interrupt recovery
+        id: tests
+        run: |
+          pnpm exec vitest run packages/engine/src/conversation/conversationSpec.node.test.ts packages/engine/src/conversation/conversation.conformance.node.test.ts packages/engine/src/conversation/ConversationMachine.node.test.ts packages/core/src/services/conversation/useConversationService.dom.test.ts packages/core/src/services/conversation/historyBudget.node.test.ts packages/core/src/services/llm/llmInterrupt.node.test.ts packages/core/src/services/memory/memoryHistory.node.test.ts packages/core/src/services/memory/memoryLookup.node.test.ts
+      - name: Record evidence
+        if: always()
+        env:
+          TESTS: ${{ steps.tests.outcome }}
+        run: |
+          {
+            printf '### Critical conversation recovery\\n\\n'
+            printf 'Commit %s\\n' "$GITHUB_SHA"
+            printf 'Conversation machine, interrupt recovery, history isolation and Memory lookup: %s\\n' "${TESTS:-skipped}"
+            printf 'Physical devices and live production: skipped (isolated CI)\\n'
+          } >> "$GITHUB_STEP_SUMMARY"
