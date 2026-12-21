@@ -272,6 +272,7 @@ if [[ " $ARCHS " != *" arm64 "* || " $ARCHS " != *" x86_64 "* ]]; then
   die "app is not universal (found architectures: $ARCHS)."
 fi
 
+bash "$SCRIPT_DIR/macos-bundle-permissions.sh" "$APP"
 codesign --verify --deep --strict --verbose=2 "$APP"
 SIGNATURE_INFO="$(codesign -dv --verbose=4 "$APP" 2>&1)"
 case "$SIGNATURE_INFO" in

@@ -2,6 +2,12 @@
 
 **iOS submitted on December 20, 2026.** Apple reported Waiting for Review. This status covers iPhone and iPad only. [The candidate](../release/candidate.json) is **v1.2.0-rc.2**, Apple **1.2**, build **504004** with manual release. Keep the earlier RC1 container pair and build 504003 device evidence separate from this candidate. The [matrix](RELEASE-MATRIX.md) covers each planned route. [Store copy and the reviewer walkthrough](STORE-JUNE.md) are drafts. A clean dry run authorizes no distribution.
 
+### Mac and Play status on December 20, 2026
+
+The shared Apple listing has a separate manual macOS 1.2 draft. Apple processed build 504005 and the three screenshots. This Mac build uses the corrected camera control. Its build number was staged in an isolated checkout. Keep mobile builds at 504004 for comparison with the submitted version. The free English Google Play draft has its text, policy URL, app icon, feature graphic and four phone captures. No Play track is active.
+
+The current source also removes an erroneous screen reader announcement from the rendered canvas. Include that change in the next build. For the signed release, install via the target channel and verify the spoken labels with VoiceOver or TalkBack.
+
 ## What this version shows
 
 Open Night Shift, visit the tape drives or green screen, adjust the view, hear the room and read the transcript. The bundled guide runs a scripted tour. Test that path with a fresh profile first. The separate, configured model path needs consent, a functioning backend and supported audio services. The [tour](../scripts/check-tour.mjs), [guide](../scripts/check-june-browser.mjs) and [Chat panel](../packages/core/src/components/chat/ChatPanel.dom.test.tsx) checks exercise these paths under controlled conditions.
@@ -15,7 +21,7 @@ Start without reporting variables, deployment settings or local overrides. Use a
 ```sh
 pnpm install --frozen-lockfile
 pnpm release:check
-pnpm exec playwright install chromium
+pnpm exec playwright install chromium webkit
 pnpm lint
 pnpm exec vitest run --maxWorkers=3
 node --test apps/mobile/tests/*.test.mjs apps/desktop/tests/*.test.mjs
@@ -29,6 +35,7 @@ pnpm release:verify
 pnpm --filter @ci-avatar/desktop run notices
 node apps/desktop/scripts/store-payload.mjs
 pnpm test:tour
+node scripts/check-camera-menu.mjs
 pnpm test:tour-mic
 node scripts/check-june-browser.mjs apps/web/dist webgl2
 node scripts/check-june-browser.mjs apps/web/dist xr

@@ -45,7 +45,22 @@
   color: var(--bay-lamp);
   pointer-events: none;
 }
+/* WebKit's native menu can paint the option over the camera icon,
+   ignoring the left padding. Keep the real select and draw its arrow. */
+.bay-camera::after {
+  content: '';
+  position: absolute;
+  right: 0.6rem;
+  width: 0.38rem;
+  height: 0.38rem;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-0.1rem) rotate(45deg);
+  pointer-events: none;
+}
 .bay-framing {
+  -webkit-appearance: none;
+  appearance: none;
   color-scheme: dark;
   border: 1px solid var(--bay-lamp);
   border-radius: 3px;
@@ -54,7 +69,7 @@
   color: var(--bay-face);
   font: inherit;
   font-size: 1rem;
-  padding: 0 0.25rem 0 1.85rem;
+  padding: 0 1.55rem 0 1.85rem;
   cursor: pointer;
 }
 .bay-framing:hover {

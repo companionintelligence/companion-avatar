@@ -99,6 +99,7 @@ if [ "$KIND" = "app" ]; then
   [ -f "$ENTITLEMENTS" ] || die "entitlements file not found: $ENTITLEMENTS" 2
   echo "Signing: $APP"
   codesign --force --options runtime --timestamp --entitlements "$ENTITLEMENTS" --sign "$APPLE_SIGNING_IDENTITY" "$APP"
+  bash "$SCRIPT_DIR/macos-bundle-permissions.sh" "$APP"
 else
   [ -f "$APP" ] || die "disk image not found: $APP" 2
   # The hardened runtime and entitlements belong to the app inside; the image only needs the signature.

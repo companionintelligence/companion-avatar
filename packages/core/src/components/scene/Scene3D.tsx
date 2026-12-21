@@ -359,7 +359,9 @@ const Scene3DComponent = ({ talk, sceneConfig, visemeService, emoteService, anim
             state.gl.setPixelRatio(Math.min(window.devicePixelRatio, 1.5))
           }
         }}
-        fallback={<GraphicsFallback />}
+        // WebKit exposes canvas children to VoiceOver even while rendering.
+        // The capability gate above handles actual WebGL failures.
+        fallback={<span>3D avatar scene</span>}
         // NOTE: frameloop must stay "always" (the default). The avatar pipeline animates every
         // frame — mixer, blink, gaze, lip-sync, spring bones — none of which call invalidate().
         // Under frameloop="demand" the whole avatar froze at rest and only ticked while the

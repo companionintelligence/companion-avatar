@@ -27,7 +27,7 @@ jobs:
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - run: pnpm install --frozen-lockfile
       - run: pnpm release:check
-      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec playwright install --with-deps chromium webkit
       - run: pnpm lint
       - run: pnpm exec vitest run --maxWorkers=3
       - run: node --test apps/mobile/tests/*.test.mjs apps/desktop/tests/*.test.mjs
@@ -41,6 +41,7 @@ jobs:
       - run: pnpm release:verify
       - run: pnpm --filter @ci-avatar/desktop run notices && node apps/desktop/scripts/store-payload.mjs
       - run: pnpm test:tour
+      - run: node scripts/check-camera-menu.mjs
       - run: pnpm test:tour-mic
       - run: node scripts/check-june-browser.mjs apps/web/dist webgl2
       - run: node scripts/check-june-browser.mjs apps/web/dist xr
@@ -66,6 +67,7 @@ jobs:
           path: |
             output/release
             output/playwright/tour
+            output/playwright/camera
             output/playwright/mic/tablet-draft.png
           retention-days: 7
           if-no-files-found: warn

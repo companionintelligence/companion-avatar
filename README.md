@@ -21,7 +21,7 @@
 
 **June 1.2** takes you inside a 1976 computer room. Choose a bank of tape drives or a glowing green screen and listen to June explain how it works. The [recorded tour](packages/core/src/services/llm/config/bay07.node.test.ts) and [interactive controls](scripts/check-tour.mjs) are the starting point. Open-ended chat uses a separately configured service.
 
-The [candidate](release/candidate.json) is **v1.2.0-rc.2**, Apple **1.2**, build **504004**. On December 20, 2026, Apple queued 1.2 for review for iPhone and iPad. It replaces the 1.1 draft. Release is manual. Check each destination for its actual available version. [Release steps](docs/RELEASE-JUNE.md) · [28 distribution targets](docs/RELEASE-MATRIX.md) · [Store copy and campaign](docs/STORE-JUNE.md)
+The [mobile candidate](release/candidate.json) is **v1.2.0-rc.2**, Apple **1.2**, build **504004**. On December 20, 2026, Apple queued 1.2 for iPhone and iPad review with manual release. The Mac App Store draft uses build **504005** with a camera menu fix. Google Play has a private store listing draft. Check each destination for its actual available version. [Release steps](docs/RELEASE-JUNE.md) · [28 distribution targets](docs/RELEASE-MATRIX.md) · [Store copy and campaign](docs/STORE-JUNE.md)
 
 For a clean preview, install Node 24 and the pnpm version in this repository, then run the commands below. Open the local preview URL with `?env=retrofutura`. No model, headset or microphone is required to try the guided tour.
 

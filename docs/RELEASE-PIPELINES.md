@@ -10,7 +10,9 @@ Start with [June](RELEASE-JUNE.md) and the [full matrix](RELEASE-MATRIX.md). Run
 
 ### June release inputs
 
-The proposed tag is `v1.2.0-rc.2`. Use [candidate.json](../release/candidate.json) and the [native consistency tests](../apps/mobile/tests/release-candidate.test.mjs) to check Apple version 1.2 and build 504004 before signing. Apple queued the iOS 1.2 submission for review on December 20, 2026. The new version replaced the 1.1 draft and retained manual release. Check review status before shipping. Reserve a fresh build number before another upload.
+The proposed tag is `v1.2.0-rc.2`. Use [candidate.json](../release/candidate.json) and the [native consistency tests](../apps/mobile/tests/release-candidate.test.mjs) to check Apple version 1.2 and build 504004 before signing. Apple queued the iOS 1.2 submission for review on December 20, 2026. The new version replaced the 1.1 draft and retained manual release. Check review status before shipping. The Mac App Store draft subsequently used 504005 in a separate staging checkout. Reserve a fresh build number before another upload.
+
+The [camera check](../scripts/check-camera-menu.mjs) switches all five framings at five window widths in WebKit and Chromium. It verifies clearance for the camera icon, a readable label, a 44-pixel target and a working 3D canvas without a hidden error button. Investigate failed checks before capturing the listing. Record the engine and operating system when reviewing screenshots.
 
 Set the **public** Avatar project address in `XR_SENTRY_DSN` only where approved. Keep Sentry access tokens out of Vite inputs. [Consent checks](TESTING-PIPELINE.md#diagnostics-and-consent) run with mocked network traffic under a synthetic address. They cannot attest to the installed binary or hosted operator. [Release diagnostics](operations/error-reporting.md) must match the deployed privacy notice.
 
