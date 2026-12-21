@@ -45,3 +45,16 @@ test('the hosted origin must serve this spatial build before signing', async () 
   await assert.rejects(verifyHost(base, site(html, '{}')), /manifest/)
   await assert.rejects(verifyHost(base, async () => new Response('', { status: 403 })), /403/)
 })
+
+test('Deno and pnpm package locally through the same validated WebSpatial tasks', () => {
+  const read = name => JSON.parse(readFileSync(new URL('../' + name, import.meta.url), 'utf8'))
+  const { tasks } = read('deno.json')
+  const { scripts } = read('package.json')
+  for (const commands of [tasks, scripts]) {
+    assert.doesNotMatch(JSON.stringify(commands), /publish:avp|webspatial-builder publish|XR_DEV_PASSWORD|--p=/)
+  }
+  for (const [task, mode] of [['check:avp', 'check'], ['build:avp', 'preview'], ['build:avp:store', 'store']]) {
+    assert.equal(tasks[task], 'pnpm run ' + task)
+    assert.equal(scripts[task], 'dotenv -e .env.local -- node scripts/store-build.mjs ' + mode)
+  }
+})

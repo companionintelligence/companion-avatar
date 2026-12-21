@@ -16,7 +16,7 @@ Use a clean release checkout on a Mac with Xcode and the visionOS SDK. Supply th
 | `XR_SENTRY_DSN` | Optional public ingestion address for the Avatar project, separate from reply feedback |
 | `XR_VERSION` | Optional cross-check against the Apple marketing version |
 
-Keep model credentials, Apple passwords and private QA settings out of this environment. The installed WebSpatial publisher logs parsed command options. The [package scripts](package.json) therefore use only its build command. The old credential-bearing publish command was removed.
+Keep model credentials, Apple passwords and private QA settings out of this environment. The installed WebSpatial publisher logs parsed command options. The [package scripts](package.json) therefore use only its build command. Deno tasks delegate to the same local pnpm scripts. Neither task runner uploads an IPA or accepts an Apple password.
 
 Run these checks from the repository root.
 

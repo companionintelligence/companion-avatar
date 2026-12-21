@@ -2,7 +2,7 @@
  * report-endpoint.mjs: the address the visionOS build's Report control posts to, from the REPORT_ENDPOINT build key.
  *
  * apps/vision-pro/vite.config.ts reads the key and compiles it into the bundle. The release commands, build:avp and
- * publish:avp, run this file first. A visionOS release build without a usable address does not build, so a store
+ * build:avp:store, run this file first. A visionOS release build without a usable address does not build, so a store
  * build cannot ship with a Report control that sends nowhere. A development build may leave the key empty; the Report
  * sheet then says that nothing is sent.
  *
