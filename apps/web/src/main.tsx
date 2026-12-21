@@ -8,7 +8,8 @@ import {
   loadRuntimeConfig,
   resolveLLMConfig,
   resolveSTTConfig,
-  resolveTTSConfig
+  resolveTTSConfig,
+  xrDiagnostics
 } from '@ci-avatar/core'
 
 // Self-hosted Manrope (offline/CSP-safe for the appliance container). Montserrat
@@ -26,7 +27,10 @@ import { App } from './App'
 import { registerServiceWorker } from './lib/registerServiceWorker'
 import { initTelemetry } from './lib/telemetry'
 
-// No-op unless VITE_SENTRY_DSN was baked in at build time AND the BFF confirms
+// Fixed-code reporting takes precedence. Events require local opt-in and operator permission.
+xrDiagnostics?.start()
+
+// Legacy SDK. No-op unless VITE_SENTRY_DSN was baked in at build time AND the BFF confirms
 // reporting is permitted. Deliberately not awaited: reporting must never delay
 // first render — and with no DSN this call, and the whole Sentry SDK, are gone
 // from the bundle at build time.

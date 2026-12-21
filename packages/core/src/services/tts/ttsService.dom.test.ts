@@ -90,6 +90,10 @@ class MockAudioContext {
   createGain() {
     return new MockGainNode()
   }
+  createBuffer(_channels: number, length: number) {
+    const samples = new Float32Array(length)
+    return { getChannelData: () => samples }
+  }
   createBufferSource() {
     return new MockAudioBufferSourceNode()
   }
@@ -208,6 +212,37 @@ beforeEach(async () => {
 afterEach(() => {
   vi.useRealTimers()
   vi.restoreAllMocks()
+})
+
+describe('bundled June tour', () => {
+  it.each(['ios', 'android', 'web'])('requests the whole recording on %s and plays it via the analyser', async (platform) => {
+    vi.stubGlobal('Capacitor', { getPlatform: () => platform })
+    try {
+      const request = vi.fn(async (_url: string, init: RequestInit) => {
+        const range = new Headers(init.headers).get('Range')
+        // Model WKURLSchemeHandler returning URLResponse instead of HTTPURLResponse.
+        if (platform === 'ios' && !range) return Response.error()
+        return mockFetchResponse(new ArrayBuffer(8), {
+          status: range ? 206 : 200,
+          headers: { 'Content-Type': 'audio/mpeg' }
+        })
+      })
+      vi.stubGlobal('fetch', request)
+      const { result } = renderHook(() => useTTSService({ config: { mode: 'browser', bayTour: true } }))
+      await act(async () => {
+        await result.current.actions.speak('Those reels hold magnetic tape.')
+      })
+      await flush()
+      expect(request).toHaveBeenCalledTimes(1)
+      const [url, init] = request.mock.calls[0]
+      expect(url).toBe('/assets/environments/bay07/june-00.mp3')
+      expect(new Headers(init.headers).get('Range')).toBe(platform === 'ios' ? 'bytes=0-' : null)
+      expect(init.signal).toBeDefined()
+      expect(MockAudioContext.startedSources).toHaveLength(1)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
 })
 
 describe('synthetic engine', () => {
@@ -1009,5 +1044,50 @@ describe('what a stop leaves behind', () => {
     } finally {
       vi.unstubAllGlobals()
     }
+  })
+})
+
+describe('streamed timed speech', () => {
+  it('plays before EOF, stops every scheduled block, cancels the stalled reader and accepts fresh speech', async () => {
+    const onSpeechStart = vi.fn()
+    const cancel = vi.fn()
+    const inputs: ReadableStreamDefaultController<Uint8Array>[] = []
+    const timings = { words: ['June'], wtimes: [0], wdurations: [350] }
+    const header = new TextEncoder().encode(JSON.stringify({ rate: 8000, frames: 8000, timings }) + '\n')
+    globalThis.fetch = vi.fn(async (_url: string, init: RequestInit) => {
+      expect(new Headers(init.headers).get('Accept')).toContain('audio/vnd.ci.timed-pcm')
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          inputs.push(controller)
+          controller.enqueue(header.subarray(0, 9))
+          controller.enqueue(header.subarray(9))
+        },
+        cancel
+      })
+      return mockFetchResponse(body, { headers: { 'Content-Type': 'audio/vnd.ci.timed-pcm' } })
+    }) as unknown as typeof fetch
+    const { result, unmount } = renderHook(() => useTTSService({ config: { mode: 'headtts' }, onSpeechStart }))
+    await act(async () => { await result.current.actions.speak('June') })
+    await flush()
+    expect(onSpeechStart).not.toHaveBeenCalled()
+    inputs[0].enqueue(new Uint8Array([0]))
+    inputs[0].enqueue(new Uint8Array(5119))
+    await flush()
+    expect(MockAudioContext.startedSources).toHaveLength(2)
+    expect(onSpeechStart).toHaveBeenCalledTimes(1)
+    expect(result.current.actions.getSpeechTimings()?.words).toEqual(['June'])
+    await act(async () => { result.current.actions.stopSpeaking() })
+    expect(MockAudioContext.startedSources.every(node => node.stopped)).toBe(true)
+    expect(cancel).toHaveBeenCalledTimes(1)
+    expect(result.current.actions.getSpeechTimings()).toBeNull()
+    await act(async () => { await result.current.actions.speak('Next reply') })
+    await flush()
+    inputs[1].enqueue(new Uint8Array(1280))
+    await flush()
+    expect(onSpeechStart).toHaveBeenCalledTimes(2)
+    expect(MockAudioContext.startedSources).toHaveLength(3)
+    unmount()
+    expect(cancel).toHaveBeenCalledTimes(2)
+    expect(MockAudioContext.startedSources[2].stopped).toBe(true)
   })
 })

@@ -1,5 +1,15 @@
 # iOS store prep: Companion Avatar
 
+> For June 1.2 use the [current version checks](README.md#versions). The older build records below are historical evidence. Confirm the selected build in the store before any submission.
+
+## June 1.2 review
+
+Apple queued build 504004 for iPhone and iPad review on December 20, 2026. The release remains manual. The [public notice](https://ci.computer/privacy/companion-avatar) and [US listing](https://apps.apple.com/us/app/companion-avatar/id6757939947) cover the optional error codes. Name, Email Address and User ID are linked to identity. Other Diagnostic Data is unlinked. All four have App Functionality as their only purpose. There is no tracking.
+
+The signed manifest also lists Other User Content for chat and speech synthesis sent to a server selected by the user. The packaged tour has no preconfigured model service. Reassess the public label before switching to any developer-operated service that collects messages.
+
+## Earlier checks
+
 Checked 2026-11-02 on branch `feat/native-shells-face-to-voice` in the native-shells worktree. Nothing was signed, uploaded or submitted. No certificates, profiles or accounts were created.
 
 Updated 2026-12-09 with the review changes and the data flows below. The store-only voice gate was built into signed iOS build 494202, uploaded through Xcode Organizer, and attached to the App Store Connect iOS 1.0 draft. TestFlight lists it as **Ready to Submit**; the upload row still says **Processing**. It has not been submitted to App Review. `simctl` eventually rendered the demo onboarding on iPhone 17 after a slow first launch. The app was not tapped through, iPad and physical-device behavior remain unverified, and no store-ready screenshots were produced. See [the release-readiness handoff](../../docs/STORE-RELEASE-READINESS-2026-12-09.md).

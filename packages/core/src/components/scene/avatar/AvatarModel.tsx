@@ -12,6 +12,7 @@ import type { GLTFParser } from 'three/examples/jsm/Addons.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 
 
+import { mixSpeech } from '../../../services/face/neuralSpeech'
 import { AvatarOptions, isRocketboxAvatar } from './AvatarOptions'
 import { AvatarState } from './avatarState'
 import { AvatarBoundary } from './AvatarBoundary'
@@ -19,6 +20,7 @@ import { locateAvatarHead } from './headLocate'
 import { OrbAvatar } from './orb/OrbAvatar'
 import { isOrbAvatarSource } from './orb/orbCatalog'
 import { setAvatarShadows } from './avatarShadows'
+import { presenterPose } from './presenterPose'
 import { addBoneOffsets, removeBoneOffsets, type AddedOffsets } from './boneOffsets'
 import { updateVrmFrameMotion } from './vrmFrameMotion'
 import { bindTracksToRawBones, captureBoneRests } from './vrmaRetarget'
@@ -124,6 +126,7 @@ interface AvatarModelProps {
   spatialAudio?: boolean
   /** Whether the avatar's meshes receive shadows. On by default; see RenderQuality.avatarSelfShadows. */
   selfShadows?: boolean
+  presenter?: boolean
 }
 
 // Custom hook to load external animation files, including VRMA animations.
@@ -227,6 +230,7 @@ const AvatarModelComponent = ({
   cameraDistance = 0.5,
   cameraTargetDrop = 0,
   spatialAudio = false,
+  presenter = false,
   selfShadows = true
 }: AvatarModelProps) => {
   const { camera: viewerCamera, gl: renderer } = useThree()
@@ -234,6 +238,8 @@ const AvatarModelComponent = ({
   const [state] = useSimpleStore(AvatarState)
   const [{ status: conversationStatus }] = useSimpleStore(ConversationStatusState)
   const morphTargetsRef = useRef<THREE.Mesh[]>([])
+  const delivery = useRef(0)
+  const reducedMotion = useMemo(() => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)'), [])
   const bonesRef = useRef<Record<string, THREE.Bone>>({})
   // Secondary motion for rigs that have none of their own (i.e. everything that is not VRM).
   const springChainsRef = useRef<SpringChain[]>([])
@@ -270,15 +276,15 @@ const AvatarModelComponent = ({
    * system and it can only be compiled by a WebGPURenderer. Selecting it was
    * gated on `webGPUEnabled`, which reports whether the DEVICE supports WebGPU
    * and whether the user left the toggle on — not on what is actually rendering.
-   * Scene3D has never constructed a WebGPURenderer (the Canvas is r3f's default
-   * WebGL one), so on any machine where WebGPU is merely *available* every VRM
+   * The default canvas and headset paths still use WebGL. On a machine
+   * where WebGPU was merely *available*, every VRM
    * loaded a node material into the WebGL program path and threw
    * `resolveIncludes: Cannot read properties of undefined (reading 'replace')`
    * on every frame — measured at 980 errors within nine seconds, with nothing
    * on screen.
    *
-   * Asking the renderer is the only question with a correct answer. When the
-   * WebGPU path is genuinely wired up, this starts returning true on its own.
+   * Query the active renderer so the opt-in desktop WebGPU path gets its
+   * node material while WebGL2 fallback keeps the classic material.
    */
   const rendererIsNodeBased = Boolean(
     (renderer as unknown as { isWebGPURenderer?: boolean }).isWebGPURenderer
@@ -318,8 +324,12 @@ const AvatarModelComponent = ({
     }
   }, [avatarScene])
 
-  // Position camera on head. Keyed on the committed scene: `avatarRef.current` reads
-  // null on the first render and the object after commit, so keying on it ran this twice.
+  // Normalize a VRM once, independently of the landscape/portrait camera marks.
+  useEffect(() => {
+    if (isVRM && vrm?.humanoid) VRMUtils.rotateVRM0(vrm)
+  }, [isVRM, vrm])
+
+  // Reframe on a change of aspect class as well as a new avatar.
   useEffect(() => {
     if (!avatarRef.current || !viewerCamera) return
     let head: THREE.Object3D | null = null
@@ -327,7 +337,6 @@ const AvatarModelComponent = ({
     if (isVRM && vrm?.humanoid) {
       const normalizedBone = vrm.humanoid.getRawBone('head')
       head = normalizedBone?.node ?? null
-      VRMUtils.rotateVRM0(vrm)
     } else {
       avatarRef.current?.traverse((child) => {
         if (
@@ -355,7 +364,7 @@ const AvatarModelComponent = ({
       if (spatialAudio) setVoicePosition(headWorldPosition.toArray() as [number, number, number])
       else setVoicePosition(null)
     }
-  }, [avatarScene])
+  }, [avatarScene, cameraDistance, cameraTargetDrop, isVRM, onHeadLocated, spatialAudio, viewerCamera, vrm])
 
   // Load external animations from animationClips.ts
   const { actions, mixer } = useExternalAnimations(avatarRef, vrm, avatarCatalog, avatarScene)
@@ -756,7 +765,8 @@ const AvatarModelComponent = ({
 
     // Rebuild the coarticulated schedule when the engine reports new timings.
     // Browser boundary events land mid-utterance, so this grows word by word.
-    const scheduleLoaded = scheduledSpeechRef.current.update(liveTtsService?.actions.getSpeechTimings())
+    const timings = liveTtsService?.actions.getSpeechTimings()
+    const scheduleLoaded = scheduledSpeechRef.current.update(timings)
 
     const speech = selectSpeechSource({
       scheduled: {
@@ -768,6 +778,20 @@ const AvatarModelComponent = ({
       acoustic: acousticWeights,
       isSpeaking
     })
+    // June has both native visemes and ARKit targets. Keep other rigs and the
+    // default URL on their existing path. The current utterance owns its track.
+    const motion = selectedModel.endsWith('/Female_Adult_07.mid.glb') ? timings?.motion : undefined
+    const sample = motion && isSpeaking ? motion.sample(spokenElapsed) : null
+    const hasMotion = sample && sample.blend > 0 && !scheduledSpeechRef.current.silentAt(spokenElapsed)
+    if (motion && scheduleLoaded && isSpeaking && (speech.kind === 'scheduled' || hasMotion)) {
+      const timed = speech.kind === 'scheduled' ? speech.contributions : {}
+      speech.contributions = mixSpeech(
+        motion.mode, timed, hasMotion ? sample.weights : null,
+        audioState ? audioState.energy / .26 : 1, sample?.blend
+      )
+      speech.claimsMouth = Object.values(speech.contributions).some(weight => weight > 0)
+      if (hasMotion) speech.kind = 'neural'
+    }
     compositor.setAll(FACE_LAYERS.SPEECH, speech.contributions)
     if (speech.claimsMouth) {
       compositor.claim(FACE_LAYERS.SPEECH, MOUTH_REGIONS)
@@ -796,7 +820,14 @@ const AvatarModelComponent = ({
     compositor.applyTo(faceRigRef.current, delta)
 
     // 8. Apply procedural body/neck offsets after authored animation and emotes.
-    previousBoneOffsetsRef.current = addBoneOffsets(object, bonesRef.current, dynamics.boneRotations)
+    const present = presenter && animationsEnabled && dynamicsEnabled && selectedModel.endsWith('/Female_Adult_07.mid.glb')
+    const talking = isSpeaking || conversationStatus === 'speaking'
+    delivery.current = THREE.MathUtils.damp(delivery.current, talking ? 1 : 0, talking ? 5 : 3, delta)
+    const offsets =
+      present && !reducedMotion?.matches
+        ? presenterPose(dynamics.boneRotations, threeState.clock.elapsedTime, delivery.current)
+        : dynamics.boneRotations
+    previousBoneOffsetsRef.current = addBoneOffsets(object, bonesRef.current, offsets)
 
     if (avatarScene && !bonesRef.current.Head && !bonesRef.current.Spine2) {
       const baseRotation = sceneBaseRotationRef.current

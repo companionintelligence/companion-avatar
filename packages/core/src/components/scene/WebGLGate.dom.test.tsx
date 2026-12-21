@@ -18,6 +18,7 @@ describe('WebGLGate', () => {
     )
 
     expect(container.textContent).toContain('WebGL unavailable')
+    expect(container.querySelector('button')?.textContent).toContain('Reload app')
     expect(Child).not.toHaveBeenCalled()
   })
 

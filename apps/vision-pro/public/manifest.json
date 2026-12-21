@@ -2,7 +2,7 @@
   "name": "Companion Avatar",
   "short_name": "Companion Avatar",
   "description": "A XR AI agent with 3D avatars and conversational capabilities",
-  "version": "0.0.0",
+  "version": "1.2.0",
   "start_url": "/",
   "display": "standalone",
   "orientation": "any",

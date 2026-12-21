@@ -13,8 +13,8 @@ name: Mobile release
 #   api_base           the public https address of the proxy the apps talk to (VITE_API_BASE). Empty
 #                      builds the keyless demo app. The proxy must list capacitor://localhost in
 #                      APP_ALLOWED_ORIGINS; a run that uploads refuses a proxy that does not answer.
-#   build_number       Android versionCode and iOS CFBundleVersion. Default: minutes since 2026-01-01
-#                      UTC, which every later run exceeds.
+#   build_number       Android versionCode and iOS CFBundleVersion. Empty selects the checked-in
+#                      release candidate. Change the candidate and native projects together for a new upload.
 #   ios_version        CFBundleShortVersionString. Default: the project's MARKETING_VERSION. Required
 #                      with testflight_upload, since only App Store Connect says which version is next.
 #   xcode_version      e.g. 27.0 selects /Applications/Xcode_27.0.app for the iOS job. A version
@@ -37,9 +37,8 @@ name: Mobile release
 #                      profile for com.companionintelligence.avatar), APPLE_TEAM_ID
 #   testflight_upload  APPSTORE_API_KEY_ID, APPSTORE_API_ISSUER_ID, APPSTORE_API_PRIVATE_KEY_BASE64
 #
-# The repository and its logs are public. The builds carry no API key, token or Sentry DSN; the proxy
-# address, when given, is the only server setting in them. See docs/PUBLISHING.md for the store records
-# the owner has to create first.
+# The repository and logs are public. Never bake in API credentials. The store build
+# can include a public XR project address for opt-in fixed error codes. See docs/operations/error-reporting.md.
 
 on:
   workflow_dispatch:
@@ -55,11 +54,11 @@ on:
         required: false
         type: string
       build_number:
-        description: Android versionCode and iOS build number (empty = minutes since 2026-01-01 UTC)
+        description: Android versionCode and iOS build number (empty = release candidate)
         required: false
         type: string
       ios_version:
-        description: iOS version, e.g. 1.1 (empty = the project's; an upload needs it)
+        description: iOS marketing version, e.g. 1.2 (empty = project, required for upload)
         required: false
         type: string
       xcode_version:
@@ -143,11 +142,11 @@ jobs:
             exit 1
           fi
           if [ "$TESTFLIGHT_UPLOAD" = true ] && [ -z "$IOS_VERSION" ]; then
-            echo "::error::testflight_upload needs ios_version: check App Store Connect for the version to upload. The project's 1.0 may already be released."
+            echo "::error::testflight_upload needs ios_version: check App Store Connect for the version to upload. Confirm the intended marketing version."
             exit 1
           fi
           number="$BUILD_NUMBER"
-          if [ -z "$number" ]; then number=$(( ($(date -u +%s) - 1767225600) / 60 )); fi
+          if [ -z "$number" ]; then number="$(node apps/mobile/scripts/check-release.mjs --build)"; fi
           if ! [[ "$number" =~ ^[1-9][0-9]{0,8}$ ]]; then
             echo "::error::build_number must be a whole number from 1 to 999999999."
             exit 1
@@ -162,6 +161,12 @@ jobs:
           fi
           echo "build_number=$number" >> "$GITHUB_OUTPUT"
           echo "Build number: $number" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Match native candidate before signing
+        env:
+          BUILD_NUMBER: ${{ steps.inputs.outputs.build_number }}
+          IOS_VERSION: ${{ inputs.ios_version }}
+        run: node apps/mobile/scripts/check-release.mjs --workflow
 
       - name: Keyless build
         run: |
@@ -214,6 +219,8 @@ jobs:
       - name: Build the web app
         env:
           API_BASE: ${{ inputs.api_base }}
+          VITE_XR_SENTRY_DSN: ${{ vars.XR_SENTRY_DSN }}
+          VITE_XR_PACKAGE: mobile
           VITE_MEMORY_HISTORY_ENABLED: ${{ inputs.memory_history && 'true' || 'false' }}
         run: |
           set -euo pipefail
@@ -223,16 +230,14 @@ jobs:
       - name: Check the web app
         env:
           API_BASE: ${{ inputs.api_base }}
+          VITE_XR_SENTRY_DSN: ${{ vars.XR_SENTRY_DSN }}
         run: |
           set -euo pipefail
           dist=apps/web/dist
+          node apps/desktop/scripts/store-payload.mjs --assets
           test -f "$dist/index.html"
           if [ -e "$dist/config.json" ]; then
             echo "::error::dist/config.json would override the apps' settings."
-            exit 1
-          fi
-          if grep -rlE "captureException|ingest\.sentry\.io" "$dist" --include='*.js'; then
-            echo "::error::The Sentry SDK is in the bundle."
             exit 1
           fi
           for file in avatars/25-1-3_CI_model_male_Greg.glb avatars/humgen-aria-02.vrm avatars/vrm/yuki.vrm \
@@ -424,9 +429,14 @@ jobs:
           grep -q 'jar verified' "$RUNNER_TEMP/jarsigner.txt"
           code="$(java -jar "$RUNNER_TEMP/bundletool.jar" dump manifest --bundle="$aab" --xpath /manifest/@android:versionCode)"
           test "$code" = "$AVATAR_VERSION_CODE"
+          version="$(node -p "require('../package.json').version")"
+          grep -Fq "versionName='$version'" "$RUNNER_TEMP/badging.txt"
+          test "$(java -jar "$RUNNER_TEMP/bundletool.jar" dump manifest --bundle="$aab" --xpath /manifest/@android:versionName)" = "$version"
+          test "$(java -jar "$RUNNER_TEMP/bundletool.jar" dump manifest --bundle="$aab" --xpath /manifest/@package)" = com.companionintelligence.avatar
           export BUNDLETOOL="$RUNNER_TEMP/bundletool.jar"
           node ../scripts/check-16kb.mjs "$apk"
           node ../scripts/check-16kb.mjs "$aab"
+          python3 -B ../scripts/check_payload.py ../../web/dist "$apk" "$aab"
 
       - name: Collect the files
         env:

@@ -4,6 +4,8 @@ import { ConversationMachine, toDisplayStatus } from '@ci-avatar/engine'
 
 import {
   Viewport3D,
+  inBay07,
+  useJuneTalk,
   ChatOverlay,
   ChatPanel,
   LogoOverlay,
@@ -104,6 +106,9 @@ function markOnboarded(): void {
 }
 
 export const App = () => {
+  const tour = inBay07()
+  const activeSceneConfig = useMemo(() =>
+    tour ? { ...sceneConfig, environment: 'retrofutura' as const } : sceneConfig, [tour])
   useResponsiveLayout()
 
   const xrStore = useRef<XRStore | null>(null)
@@ -122,7 +127,8 @@ export const App = () => {
   const [showOnboarding, setShowOnboarding] = useState(false)
   const [activationState, setActivationState] = useState<ActivationState>('unverified')
   // As in apps/web: no Check connection after a relaunch for the demo or a server checked before.
-  useRememberedConnection(llmSettings, setActivationState)
+  const localGuide = tour && llmSettings.llm_provider === 'proxy' && llmSettings.proxy_url === '/api/chat' && sttSettings.remote
+  useRememberedConnection(llmSettings, setActivationState, localGuide)
   const setXRStore = useCallback((store: XRStore) => {
     xrStore.current = store
   }, [])
@@ -162,6 +168,10 @@ export const App = () => {
 
   // In the app the microphone turns on only once the person has allowed where its audio goes, as in apps/web:
   // their server's transcription, or the system's speech recognition.
+  const talk = useJuneTalk(
+    localGuide && !appState.microphone && !showOnboarding && (activationState === 'chat-only' || activationState === 'memory-ready'),
+    agent
+  )
   const voiceBlocked = useVoiceBlocked(sttSettings.remote)
   const withVoiceConsent = useCallback(
     (turnOn: () => void) => {
@@ -219,14 +229,23 @@ export const App = () => {
       const speechInfo = agent.services.tts.actions.getCurrentSpeechInfo()
       const isSpeaking = Boolean(speechInfo.text)
       const isThinking = agent.state.llmThinking
-      const isListening = agent.state.vadIsListening || agent.state.sttIsListening
+      const isListening = talk?.stage === 'recording' || agent.state.vadIsListening || agent.state.sttIsListening
 
       const machine = machineRef.current
       const was = sensedRef.current
       if (isListening && !was.listening) machine.send('MIC_OPENED')
       if (isThinking && !was.thinking) machine.send('USER_SUBMITTED')
-      if (isSpeaking && !was.speaking) machine.send('AUDIO_STARTED')
+      if (isSpeaking && !was.speaking) {
+        // A quick scripted turn can finish generating between two samples.
+        if (machine.current === 'idle' || machine.current === 'listening') machine.send('USER_SUBMITTED')
+        machine.send('AUDIO_STARTED')
+      }
       if (!isSpeaking && was.speaking) machine.send('AUDIO_ENDED')
+      if (!isThinking && !isSpeaking && machine.current === 'thinking') {
+        // Text-only replies and unavailable system voices can finish with no playback edge.
+        const queue = agent.services.tts.actions.getQueueStatus()
+        if (!queue.isProcessing && !queue.queueLength) machine.send('AUDIO_ENDED')
+      }
       if (!isListening && was.listening && !isThinking && !isSpeaking) machine.send('MIC_CLOSED')
       sensedRef.current = { speaking: isSpeaking, thinking: isThinking, listening: isListening }
 
@@ -243,7 +262,8 @@ export const App = () => {
     agent.state.llmLoading,
     agent.state.llmThinking,
     agent.state.sttIsListening,
-    agent.state.vadIsListening
+    agent.state.vadIsListening,
+    talk?.stage
   ])
 
   useEffect(() => {
@@ -272,7 +292,8 @@ export const App = () => {
     <div className="min-h-screen bg-gradient-to-b from-gray-900 to-black text-white">
       <div className="relative h-screen w-full">
         <Viewport3D
-          sceneConfig={sceneConfig}
+          talk={talk}
+          sceneConfig={activeSceneConfig}
           visemeService={agent.services.visemes}
           emoteService={agent.services.emotes}
           animationService={agent.services.animations}
@@ -282,7 +303,17 @@ export const App = () => {
           webGPUEnabled={webGPUEnabled}
         />
         <div {...spatial(PANEL_DEPTH.logo)}>
-          <LogoOverlay />
+          {talk ? (
+            <div style={{ position: 'absolute', top: 20, left: 20, zIndex: 5 }}>
+              <button
+                type="button"
+                aria-pressed={talk.stage === 'recording'}
+                onClick={talk.toggle}
+                style={{ padding: '14px 24px', background: talk.stage === 'recording' ? '#ffb168' : '#ffe8b3', color: '#202c2b', borderRadius: 24 }}
+              >{talk.label}</button>
+              {talk.error && <p role="alert">{talk.error}</p>}
+            </div>
+          ) : <LogoOverlay />}
         </div>
         <ChatOverlay config={appState} agent={agent} />
         <div {...spatial(PANEL_DEPTH.controls)}>
@@ -298,6 +329,7 @@ export const App = () => {
         </div>
         <div {...spatial(PANEL_DEPTH.chat)}>
           <ChatPanel
+            characterName={tour ? 'June' : undefined}
             messages={agent.state.messages.map((id) =>
               agent.services.conversation.actions.getMessagebyId(id)
             )}

@@ -115,9 +115,12 @@ for (const { subtree, path, label } of CATALOGS) {
 }
 
 // --- 3. sync canonical -> each app public (clean replace, no drift) ---
+// Maintenance utilities belong in the source checkout only.
+const helpers = new Set(['test.js', 'rename.sh'].map(file => join(canonical, 'animations', file)))
+const runtimeMedia = file => !helpers.has(file)
 let bytes = 0
 const sizeOf = (dir) =>
-  listFilesRaw(dir).reduce((n, f) => n + statSync(f).size, 0)
+  listFilesRaw(dir).filter(runtimeMedia).reduce((n, f) => n + statSync(f).size, 0)
 function listFilesRaw(dir) {
   const out = []
   for (const e of readdirSync(dir, { withFileTypes: true })) {
@@ -134,7 +137,7 @@ for (const app of apps) {
     const from = join(canonical, m)
     const to = join(app.publicAssets, m)
     rmSync(to, { recursive: true, force: true })
-    cpSync(from, to, { recursive: true })
+    cpSync(from, to, { recursive: true, filter: runtimeMedia })
   }
 }
 bytes = perApp

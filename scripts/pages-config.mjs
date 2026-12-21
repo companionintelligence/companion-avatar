@@ -39,7 +39,8 @@ const KEYS = [
   'APP_OLLAMA_URL',
   'APP_TTS_MODE',
   'APP_TTS_VOICE',
-  'APP_STT_REMOTE'
+  'APP_STT_REMOTE',
+  'APP_STT_PCM16'
 ]
 
 /** Treat only the usual affirmative spellings as true; anything else is false. */
@@ -62,7 +63,10 @@ export function buildConfig(env) {
   })
   const tts = compact({ mode: env.APP_TTS_MODE, voice: env.APP_TTS_VOICE })
   // `remote` is a real boolean in the config type, and absent means "leave the default".
-  const stt = env.APP_STT_REMOTE === undefined ? {} : { remote: asBoolean(env.APP_STT_REMOTE) }
+  const stt = compact({
+    remote: env.APP_STT_REMOTE === undefined ? undefined : asBoolean(env.APP_STT_REMOTE),
+    pcm16: asBoolean(env.APP_STT_PCM16) || undefined
+  })
 
   return compact({
     llm: Object.keys(llm).length ? llm : undefined,

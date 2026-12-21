@@ -1,3 +1,9 @@
+/* The closed controls occupy one row. Give the extra space to the transcript
+   while keeping the lower half of June's face visible in the Room view. */
+.bay-transcript-open {
+  --bay-composer-bottom: 6.5rem;
+}
+
 .bay-console {
   --bay-face: #ffe8b3;
   --bay-panel: #202c2b;
@@ -24,6 +30,35 @@
 .bay-label {
   justify-content: space-between;
   margin: 0 0.16rem 0.55rem;
+}
+.bay-label > div {
+  display: grid;
+  gap: 0.12rem;
+}
+.bay-camera {
+  position: relative;
+  align-items: center;
+}
+.bay-camera svg {
+  position: absolute;
+  left: 0.45rem;
+  color: var(--bay-lamp);
+  pointer-events: none;
+}
+.bay-framing {
+  color-scheme: dark;
+  border: 1px solid var(--bay-lamp);
+  border-radius: 3px;
+  min-height: 44px;
+  background: #111c1b;
+  color: var(--bay-face);
+  font: inherit;
+  font-size: 1rem;
+  padding: 0 0.25rem 0 1.85rem;
+  cursor: pointer;
+}
+.bay-framing:hover {
+  border-color: var(--bay-face);
 }
 .bay-label strong {
   font-size: 1.1rem;
@@ -52,6 +87,7 @@
 .bay-switches button[aria-pressed='true'] {
   background: var(--bay-lamp);
 }
+.bay-framing:focus-visible,
 .bay-switches button:focus-visible {
   outline: 3px solid var(--bay-lamp);
   outline-offset: 2px;
@@ -59,8 +95,8 @@
 @media (max-width: 800px) {
   .bay-console {
     top: calc(0.5rem + env(safe-area-inset-top));
-    left: 0.5rem;
-    max-width: calc(100% - 4.75rem);
+    left: calc(0.5rem + env(safe-area-inset-left));
+    max-width: calc(100% - 4.75rem - env(safe-area-inset-left) - env(safe-area-inset-right));
     padding: 0.36rem;
   }
   .bay-label {
@@ -76,5 +112,18 @@
   }
   .bay-switches button {
     padding: 0.22rem;
+  }
+}
+
+@media (max-width: 360px) {
+  .bay-camera svg {
+    display: none;
+  }
+  .bay-framing {
+    padding-left: 0.4rem;
+  }
+  .bay-switches button {
+    flex-basis: 0;
+    line-height: 1.2;
   }
 }

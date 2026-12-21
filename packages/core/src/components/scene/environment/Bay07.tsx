@@ -18,7 +18,7 @@ function TapeRoom() {
       reel.rotation.z -= Math.min(dt, 0.08) * (1.7 + 0.25 * (i % 2)) * Math.max(0, Math.sin(phase))
     })
   })
-  return <primitive object={room} dispose={null} />
+  return <primitive object={room} rotation-y={-0.185} dispose={null} />
 }
 
 export function Bay07() {

@@ -11,6 +11,7 @@ interface UseVADServiceProps {
   config?: Partial<VADConfig>
   onVADResult?: (result: VADResult) => void
   onSpeechStart?: () => void
+  onConfirmedSpeech?: () => void
   onSpeechEnd?: (audio: ArrayBuffer) => void
   /** The mic was wanted and could not be opened. Nothing is listening, and nothing retries. */
   onUnavailable?: (error: unknown) => void
@@ -24,6 +25,7 @@ const loadMicVAD = async (
     isWanted: () => boolean
     onResult: (result: VADResult) => void
     onSpeechStart: () => void
+    onConfirmedSpeech: () => void
     onSpeechEnd: (audio: ArrayBuffer) => void
     onMisfire: () => void
   }
@@ -47,6 +49,11 @@ const loadMicVAD = async (
       startOnLoad: false,
       positiveSpeechThreshold: threshold,
       minSpeechMs: 300,
+      // 24 Silero v5 frames. Leave room for a pause between clauses.
+      redemptionMs: 768,
+      onSpeechRealStart: () => {
+        if (isWanted()) handlers.onConfirmedSpeech()
+      },
       preSpeechPadMs: 100, // Changed from preSpeechPadFrames to preSpeechPadMs
       model: 'v5',
       // A frame already being judged when the mic was turned off can still raise an event.
@@ -92,6 +99,7 @@ export const useVADService = ({
   config: configPartial = {},
   onVADResult,
   onSpeechStart,
+  onConfirmedSpeech,
   onSpeechEnd,
   onUnavailable
 }: UseVADServiceProps = {}) => {
@@ -104,9 +112,9 @@ export const useVADService = ({
   // callbacks once, when it is made. Both are read through this ref, so an event runs the current
   // render's handlers, the actions below keep one identity, and a render never starts or loads
   // anything.
-  const latestRef = useRef({ config, onVADResult, onSpeechStart, onSpeechEnd, onUnavailable })
+  const latestRef = useRef({ config, onVADResult, onSpeechStart, onConfirmedSpeech, onSpeechEnd, onUnavailable })
   useLayoutEffect(() => {
-    latestRef.current = { config, onVADResult, onSpeechStart, onSpeechEnd, onUnavailable }
+    latestRef.current = { config, onVADResult, onSpeechStart, onConfirmedSpeech, onSpeechEnd, onUnavailable }
   })
 
   useEffect(()=>{console.log("set listening" , isListening)},[isListening])
@@ -130,6 +138,7 @@ export const useVADService = ({
             setIsDetecting(true)
             latestRef.current.onSpeechStart?.()
           },
+          onConfirmedSpeech: () => latestRef.current.onConfirmedSpeech?.(),
           onSpeechEnd: (audio) => {
             setIsDetecting(false)
             latestRef.current.onSpeechEnd?.(audio)
@@ -163,6 +172,18 @@ export const useVADService = ({
       stopListening()
     }
   }, [config.microphoneEnabled, config.vadEnabled, startListening, stopListening])
+
+  // A hung model load or unanswered permission prompt must not leave the
+  // app armed indefinitely. stop() also closes a stream granted after timeout.
+  useEffect(() => {
+    if (!config.microphoneEnabled || !config.vadEnabled || isListening) return
+    const timeout = setTimeout(() => {
+      if (!controller.isWanted()) return
+      void stopListening()
+      latestRef.current.onUnavailable?.(new Error('Microphone startup timed out'))
+    }, 20_000)
+    return () => clearTimeout(timeout)
+  }, [config.microphoneEnabled, config.vadEnabled, controller, isListening, stopListening])
 
   // Cleanup on unmount
   useEffect(() => {

@@ -2,7 +2,7 @@ import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 
 import { ToggleButton } from '../common/ToggleButton'
 import type { XRStore } from '@react-three/xr'
-import { AppConfigState, type AppConfig } from '../../app/appConfig'
+import type { AppConfig } from '../../app/appConfig'
 import type { AgentService } from '../../services/useAgent'
 import type { ActivationState } from '../../services/llm/config/llmConfig'
 import { ControlPanel } from './ControlPanel'
@@ -57,26 +57,14 @@ export const ControlOverlay = memo(({
   const { isXR } = useXRLayout()
   const talk = useTalkService()
   
+  // Changing the display mode must never change microphone permission or voice intent.
   const handleEnterARMode = useCallback(() => {
-    if (!xrStore) return
-    xrStore.enterAR().then(() => {
-      AppConfigState.set((prev) => ({ ...prev, microphone: true }))
-      // The setting may already be on with the mic stopped (Stop), so ask for the mic itself too.
-      agent.actions.startVADListening()
-      agent.actions.setSTTDesired(true)
-    })
-    console.log('AR + STT mode activated - click the AR button in the 3D view to enter AR')
-  }, [xrStore, agent.actions])
+    void xrStore?.enterAR().catch(() => console.warn('Could not start AR'))
+  }, [xrStore])
 
   const handleEnterVRMode = useCallback(() => {
-    if (!xrStore) return
-    xrStore.enterVR().then(() => {
-      AppConfigState.set((prev) => ({ ...prev, microphone: true }))
-      agent.actions.startVADListening()
-      agent.actions.setSTTDesired(true)
-    })
-    console.log('VR + STT mode activated - click the VR button in the 3D view to enter VR')
-  }, [xrStore, agent.actions])
+    void xrStore?.enterVR().catch(() => console.warn('Could not start VR'))
+  }, [xrStore])
 
   const handleExitXR = useCallback(() => {
     const session = xrStore?.getState().session

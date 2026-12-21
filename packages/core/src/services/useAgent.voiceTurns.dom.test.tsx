@@ -42,6 +42,8 @@ vi.mock('./animation/useAnimationService', () => {
 // ---- MicVAD ---------------------------------------------------------------
 
 type VADOptions = MicStreamHooks & {
+  onSpeechRealStart: () => void
+  redemptionMs: number
   onSpeechStart: () => void
   onSpeechEnd: (audio: Float32Array) => void
   onVADMisfire: () => void
@@ -413,6 +415,33 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+describe('audio during a visitor gesture', () => {
+  it('resumes the tour on the tap before fetching, without waiting for sound to start', async () => {
+    const resume = vi.fn(() => new Promise<void>(() => {}))
+    class Suspended extends FakeAudioContext {
+      state = 'suspended'
+      resume = resume
+    }
+    vi.stubGlobal('AudioContext', Suspended)
+    const mounted = await mountAgent(config({ tts: { mode: 'browser', bayTour: true } }))
+    act(() => {
+      mounted.agent().actions.submitMessage('  ')
+      expect(resume).not.toHaveBeenCalled()
+      mounted.agent().actions.submitMessage('Show me the tape drives')
+      expect(resume).toHaveBeenCalledTimes(1)
+    })
+    await flush()
+    expect(chats).toHaveLength(1)
+  })
+
+  it('still sends the question if the audio device cannot open', async () => {
+    vi.stubGlobal('AudioContext', class { constructor() { throw new Error('unavailable') } })
+    const mounted = await mountAgent()
+    await type(mounted, 'What is Hub?')
+    expect(chats).toHaveLength(1)
+  })
+})
+
 describe('voice turns use the current state, not the state of the render that opened the mic', () => {
   it('answers by voice once the connection is verified, though the mic opened before the check', async () => {
     const unverified = config({ llm: { llm_provider: 'proxy', activation_state: 'unverified', proxy_url: '/api/chat' } })
@@ -504,6 +533,29 @@ describe('one way to cancel a turn', () => {
     expect(face.emoteBargeIn).toHaveBeenCalled()
     expect(face.visemeReset).toHaveBeenCalled()
     expect(face.clearGestures).toHaveBeenCalled()
+  })
+
+  it('interrupts on confirmed speech, before transcription, but ignores an isolated noise', async () => {
+    const mounted = await mountAgent(remoteConfig())
+    await startStory(mounted)
+    const vad = mic().options
+    expect(vad.redemptionMs).toBe(768)
+    await act(async () => { vad.onSpeechStart(); vad.onVADMisfire() })
+    expect(FakeSource.started[0].stopped).toBe(false)
+    await act(async () => { vad.onSpeechStart(); vad.onSpeechRealStart() })
+    expect(transcriptions).toHaveLength(0)
+    await expectStoryCancelled()
+    await act(async () => { vad.onSpeechEnd(new Float32Array(160)) })
+    await flush()
+    await transcriptions[0].respond('what about tomorrow')
+    expect(chats).toHaveLength(2)
+  })
+
+  it('ignores confirmed speech while interruption is disabled', async () => {
+    const mounted = await mountAgent(remoteConfig({ bargeInEnabled: false }))
+    await startStory(mounted)
+    await act(async () => { mic().options.onSpeechStart(); mic().options.onSpeechRealStart() })
+    expect(FakeSource.started[0].stopped).toBe(false)
   })
 
   it('a barge-in cancels the reply', async () => {
@@ -1223,5 +1275,46 @@ describe('Stop while the mic is being resumed', () => {
     expect(micInstances().map((instance) => instance.destroyed)).toEqual([true, false])
     expect(microphone.live()).toBe(1)
     expect(mounted.agent().state.vadIsListening).toBe(true)
+  })
+})
+
+describe('foreground-only voice replies', () => {
+  it('drops both the current and queued speech when hidden, then answers a fresh turn', async () => {
+    const mounted = await mountAgent()
+    await startStory(mounted)
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+    hidden.mockReturnValue(false)
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+    await expectStoryCancelled()
+    await type(mounted, 'show me the green screen')
+    expect(chats).toHaveLength(2)
+    await chats[1].breath('The screen glows green')
+    await speeches[speeches.length - 1].respond()
+    expect(FakeSource.started).toHaveLength(2)
+  })
+
+  it('keeps speech running on a visible event, cancels on pagehide, and removes listeners', async () => {
+    const mounted = await mountAgent()
+    await startStory(mounted)
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+    expect(FakeSource.started[0].stopped).toBe(false)
+    act(() => { window.dispatchEvent(new Event('pagehide')) })
+    await expectStoryCancelled()
+    mounted.unmount()
+    const interrupted = face.emoteBargeIn.mock.calls.length
+    act(() => { window.dispatchEvent(new Event('pagehide')) })
+    expect(face.emoteBargeIn.mock.calls.length).toBe(interrupted)
+  })
+
+  it('cancels an in-flight transcription when hidden', async () => {
+    await mountAgent(remoteConfig())
+    await utter()
+    expect(transcriptions).toHaveLength(1)
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+    expect(transcriptions[0].signal?.aborted).toBe(true)
+    expect(chats).toHaveLength(0)
   })
 })

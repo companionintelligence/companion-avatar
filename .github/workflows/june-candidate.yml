@@ -1,0 +1,71 @@
+name: Rehearse June candidate
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: june-rehearsal-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rehearsal:
+    name: Release checks without publishing
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      STORYBOOK_DISABLE_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm release:check
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm lint
+      - run: pnpm exec vitest run --maxWorkers=3
+      - run: node --test apps/mobile/tests/*.test.mjs apps/desktop/tests/*.test.mjs
+      - run: python3 -B apps/mobile/tests/test_payload.py
+      - run: pnpm check:stories
+      - run: pnpm test:portrait
+      - run: pnpm --filter @ci-avatar/proxy build
+      - run: pnpm build:vanilla
+      - run: pnpm --filter @ci-avatar/web build
+      - run: pnpm --filter @ci-avatar/vision-pro build
+      - run: pnpm release:verify
+      - run: pnpm --filter @ci-avatar/desktop run notices && node apps/desktop/scripts/store-payload.mjs
+      - run: pnpm test:tour
+      - run: pnpm test:tour-mic
+      - run: node scripts/check-june-browser.mjs apps/web/dist webgl2
+      - run: node scripts/check-june-browser.mjs apps/web/dist xr
+      - run: node scripts/check-june-browser.mjs apps/vision-pro/dist webgl2
+      - name: Exercise compiled reporting with synthetic, intercepted traffic
+        env:
+          VITE_XR_SENTRY_DSN: https://0123456789abcdef0123456789abcdef@o1.ingest.us.sentry.io/42
+        run: |
+          set -euo pipefail
+          pnpm --filter @ci-avatar/web build
+          node scripts/check-xr-consent.mjs apps/web/dist web
+          VITE_XR_PACKAGE=mobile pnpm --filter @ci-avatar/mobile build:web:store
+          node scripts/check-xr-consent.mjs apps/web/dist mobile
+          VITE_XR_PACKAGE=desktop pnpm --filter @ci-avatar/web build
+          node scripts/check-xr-consent.mjs apps/web/dist desktop
+          VITE_XR_PACKAGE=vision pnpm --filter @ci-avatar/vision-pro build
+          node scripts/check-xr-reports.mjs apps/vision-pro/dist
+      - name: Save checksums and simulated viewport evidence only
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: june-rehearsal-${{ github.sha }}
+          path: |
+            output/release
+            output/playwright/tour
+            output/playwright/mic/tablet-draft.png
+          retention-days: 7
+          if-no-files-found: warn

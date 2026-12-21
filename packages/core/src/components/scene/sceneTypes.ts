@@ -15,6 +15,8 @@ export interface SceneConfig {
   /** Which built environment (if any) surrounds the avatar. Defaults to 'none' — the
    *  plain studio viewport — so existing callers are unaffected. */
   environment?: EnvironmentPreset
+  /** Flat-screen Bay 07 composition. Immersive cameras always track the viewer. */
+  bayFraming?: 'room' | 'full' | 'mid' | 'upper' | 'head'
   /** Optional standalone lighting preset for embeds and product-shot scenes. */
   lightingPreset?: AvatarLightingPreset
   /** Optional scale preset for the avatar inside the scene. */

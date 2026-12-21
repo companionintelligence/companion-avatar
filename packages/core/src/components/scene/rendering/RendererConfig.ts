@@ -73,11 +73,18 @@ export const detectCapabilities = async (): Promise<DeviceCapabilities> => {
   // Check WebGPU support
   let hasWebGPU = false
   if ('gpu' in navigator) {
+    // An optional adapter probe must not block the default WebGL renderer.
+    let timer: ReturnType<typeof setTimeout> | undefined
     try {
-      const adapter = await navigator.gpu.requestAdapter()
+      const adapter = await Promise.race([
+        navigator.gpu.requestAdapter(),
+        new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), 1500) })
+      ])
       hasWebGPU = !!adapter
     } catch {
       hasWebGPU = false
+    } finally {
+      clearTimeout(timer)
     }
   }
 

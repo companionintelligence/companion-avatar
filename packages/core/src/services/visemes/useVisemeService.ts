@@ -23,7 +23,11 @@ export const useVisemeService = (initialConfig?: Partial<VisemeConfig>) => {
 
   const generateSequence = useCallback(
     (whisperData: WhisperData | null) => {
-      const sequence = visemesSequence(visemeStateRef.current, whisperData, config)
+      // A timed voice can supply exact shapes without words. Clear the old
+      // word-derived sequence so it never competes with the audio-clock track.
+      const sequence = whisperData?.words?.length
+        ? visemesSequence(visemeStateRef.current, whisperData, config)
+        : []
       visemeStateRef.current.sequence = sequence
       return sequence
     },

@@ -48,6 +48,10 @@ export interface ReportDestination {
  * the session is a demo, runs on the device, or talks to a server that takes no reports.
  */
 export function reportDestination(config: Partial<LLMConfig>): ReportDestination | null {
+  // A store build can pin a developer-operated recipient independent of the chat provider.
+  // A bad deployment value must never redirect reports to a user's chat server.
+  const endpoint = import.meta.env.VITE_REPORT_ENDPOINT?.trim()
+  if (endpoint) return developerReportDestination(endpoint)
   if (config.llm_provider !== 'proxy' || typeof window === 'undefined') return null
   const url = proxyRouteUrl('/api/report', config.proxy_url)
   let target: URL
@@ -79,6 +83,14 @@ export function appReportDestination(endpoint: string): ReportDestination | null
   return { url: target.href, host: target.host, description: 'the report server for this app' }
 }
 
+export function developerReportDestination(endpoint: string): ReportDestination | null {
+  const destination = appReportDestination(endpoint)
+  if (!destination) return null
+  const url = new URL(destination.url)
+  if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) return null
+  return { ...destination, description: 'the developer’s report server' }
+}
+
 /** Delivers a report. Rejects unless the server says it has it. */
 export async function sendReport(destination: ReportDestination, report: Report): Promise<void> {
   const controller = new AbortController()
@@ -94,7 +106,7 @@ export async function sendReport(destination: ReportDestination, report: Report)
       }),
       signal: controller.signal,
       // The person was told which host gets the report.
-      ...(consentApplies() && { redirect: 'error' as const })
+      ...((destination.description || consentApplies()) && { redirect: 'error' as const })
     })
     if (!response.ok) throw new Error(`Report responded ${response.status}`)
     // A static host answers any path with the app itself, so only the proxy's own answer counts.

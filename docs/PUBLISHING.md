@@ -1,5 +1,7 @@
 # Publishing Companion Avatar
 
+> For June use the [current release rehearsal](RELEASE-JUNE.md) and [distribution matrix](RELEASE-MATRIX.md). The dates and completed releases in this older record apply only to those versions.
+
 Where each build goes, what is ready, and what only the owner can supply. Nothing in this repository
 signs with a release key, notarizes, uploads or submits anything on its own: every step below that
 does is a person running a command or a workflow with their own credentials. Store status was checked
@@ -22,11 +24,11 @@ The manual release workflows, their dry-run defaults and the secrets they read a
 | --- | --- | --- | --- | --- |
 | GitHub pre-release | Windows NSIS and MSI, macOS dmg, Linux deb and rpm, Android APK, notices, `SHA256SUMS.txt` | `native-release.yml` and manual release assembly | [v0.3.0](https://github.com/companionintelligence/Companion-Avatar/releases/tag/v0.3.0) is published (2026-12-14) | Windows and Linux unsigned; Android APK uses a temporary key. The release notes record how the assets were assembled and checked |
 | macOS, direct | dmg, Developer ID signed, notarized, stapled | `apps/desktop/scripts/desktop-notarize.sh`, or `native-release.yml` with `macos_signing=developer-id` | v0.3.0 universal DMG signed, notarized and stapled ([release](https://github.com/companionintelligence/Companion-Avatar/releases/tag/v0.3.0)) | New releases still require a Developer ID identity and notary credentials |
-| Mac App Store | Sandboxed `.pkg` | Not scripted | Entitlements file exists. The build Mac's keychain holds Apple Distribution and "3rd Party Mac Developer Installer" identities | A scripted `productbuild` and upload, a sandbox review, an App Store Connect record for the Mac app, and an answer to guideline 4.2 |
+| Mac App Store | Sandboxed `.pkg` | [Mac build helper](../apps/desktop/STORE-BUILDS.md#mac) | Separate local preflight for Store and TestFlight | Confirm app identity, profile, sandbox and review eligibility |
 | iOS | App Store or TestFlight build | `apps/mobile/scripts/ios-store-build.sh` | Signed build 494202 uploaded and attached to iOS 1.0 in App Store Connect | App Privacy, app-specific privacy policy, iPhone and iPad validation, screenshots, and review submission |
 | Google Play | `.aab` | `apps/mobile/scripts/android-release.sh` | Release AAB and APK build, sign, pass the 16 KB check ([DEVICE-QA.md](DEVICE-QA.md)) | Upload keystore, Play App Signing, listing, data safety form, privacy policy |
 | Windows, direct | NSIS `.exe` and `.msi`, Authenticode signed | `native-release.yml` with `windows_signing=azure`, or `apps/desktop/scripts/desktop-build-windows.mjs` on Windows | CI builds both unsigned | Azure Artifact Signing or a code-signing certificate (`WINDOWS_CERTIFICATE_THUMBPRINT`); without either SmartScreen warns |
-| Microsoft Store | A signed `.exe` or `.msi`, submitted as a Win32 app. No MSIX is produced | Not scripted | Not ready: the app executable inside the installers is unsigned, and they download WebView2 ([RELEASE-PIPELINES.md](RELEASE-PIPELINES.md#windows)) | A build with every executable signed and the offline WebView2 installer, then a Partner Center account |
+| Microsoft Store | MSIX candidate | [Windows workflow](../.github/workflows/windows-store.yml) | Manifest fixture checked | Partner Center identity, Windows build, WACK and flight |
 | Snap Store | `avatar-companion` snap, strict confinement | `snap-build.yml` | `snap/snapcraft.yaml` written and checked against the app. **Never built**: `snapcraft` does not run on macOS, so the first build is the workflow. The name `avatar-companion` was free on 2026-11-24 | `snapcraft register`, store credentials as a secret, a first build and a run on a real desktop |
 | Homebrew | Cask `avatar-companion` in `companionintelligence/homebrew-tap` | `package-manifests.yml` | v0.3.0 has a notarized macOS DMG; no new cask publication is verified here | Generate the v0.3.0 cask from its checksums, test installation and submit it for review |
 | Scoop | `avatar-companion.json` in `companionintelligence/scoop-bucket` | `package-manifests.yml` | Manifest generated, valid against Scoop's schema | A run on Windows (never installed); the unsigned installer will trip SmartScreen |
@@ -91,8 +93,7 @@ disk image.
 
 The Mac App Store is a different build (sandboxed, signed with the Apple Distribution identity,
 packaged with `productbuild` into a `.pkg` signed by an installer identity, which the build Mac has) and
-is not scripted. The Mac App Store reviews against guideline 4.2, minimum functionality, and the shell's
-only native behaviour is opening links in the system browser.
+uses [macos-appstore.sh](../apps/desktop/scripts/macos-appstore.sh). Test the sandbox and native features before review.
 
 ### iOS
 
@@ -137,6 +138,8 @@ signing key. `mobile-release.yml` builds the same two files and can upload the b
 testing track.
 
 ### Windows
+
+For Microsoft Store MSIX preparation use the [dedicated packaging instructions](../apps/desktop/STORE-BUILDS.md). The following applies to direct installers.
 
 CI builds the unsigned installers, and `native-release.yml` with `windows_signing=azure` signs them
 with Azure Artifact Signing (the installers only, not the executable inside). To sign on your own, run

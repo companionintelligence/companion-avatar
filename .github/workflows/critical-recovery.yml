@@ -30,6 +30,11 @@ jobs:
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - name: Install locked dependencies
         run: pnpm install --frozen-lockfile
+      - name: Check candidate routing and playout timing
+        run: |
+          pnpm release:check
+          node --test scripts/neural-face/portrait/playout.test.cjs
+          pnpm exec vitest run scripts/release-candidate.test.mjs packages/core/src/components/chat/ChatPanel.dom.test.tsx
       - name: Test conversation and interrupt recovery
         id: tests
         run: |

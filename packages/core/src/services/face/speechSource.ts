@@ -25,7 +25,7 @@ import { ARKIT_LIP_SYNC_TARGETS } from '../visemes/visemeTable'
  * `sequence` branch becomes the normal path and `acoustic` degrades to amplitude
  * only. This function is the seam where that happens.
  */
-export type SpeechSourceKind = 'scheduled' | 'sequence' | 'acoustic' | 'none'
+export type SpeechSourceKind = 'scheduled' | 'sequence' | 'acoustic' | 'neural' | 'none'
 
 /**
  * Holds a coarticulated viseme schedule built from the TTS engine's own timings.
@@ -37,12 +37,14 @@ export type SpeechSourceKind = 'scheduled' | 'sequence' | 'acoustic' | 'none'
 export class ScheduledSpeechSource {
   private readonly schedule = new VisemeSchedule()
   private revision = -1
+  private pauses: Array<{ start: number; end: number }> = []
 
   /** Returns true when a usable schedule is loaded. */
   update(timings: SpeechTimings | null | undefined): boolean {
     if (!timings) {
       if (this.revision !== -1) {
         this.schedule.clear()
+        this.pauses = []
         this.revision = -1
       }
       return false
@@ -50,10 +52,16 @@ export class ScheduledSpeechSource {
     if (timings.revision === this.revision) return this.schedule.length > 0
 
     this.revision = timings.revision
+    this.pauses = []
 
     // Tier A: the engine reported exact viseme shapes with timings. Use them.
     if (timings.visemes?.length && timings.vtimes?.length && timings.vdurations?.length) {
-      this.schedule.setFromArrays(timings.visemes, timings.vtimes, timings.vdurations)
+      const { visemes, vtimes, vdurations } = timings
+      this.schedule.setFromArrays(visemes, vtimes, vdurations)
+      for (let i = 0; i < visemes.length; i++) {
+        if (visemes[i] !== 'sil') continue
+        this.pauses.push({ start: vtimes[i] / 1000, end: (vtimes[i] + vdurations[i]) / 1000 })
+      }
       return this.schedule.length > 0
     }
 
@@ -82,6 +90,11 @@ export class ScheduledSpeechSource {
   /** Canonical `viseme:` contributions at `playbackSeconds` into the utterance. */
   weightsAt(playbackSeconds: number): Record<string, number> {
     return this.schedule.weightsAt(playbackSeconds)
+  }
+
+  /** Explicit silences differ from missing timings, where audio can still guide the jaw. */
+  silentAt(seconds: number): boolean {
+    return this.pauses.some(({ start, end }) => seconds >= start && seconds < end)
   }
 
   get length(): number {
@@ -181,6 +194,9 @@ export function selectSpeechSource(input: SpeechSourceInput): SpeechSourceResult
     const contributions = scheduled.source.weightsAt(scheduled.playbackSeconds)
     if (Object.keys(contributions).length > 0) {
       return { kind: 'scheduled', contributions, claimsMouth: true }
+    }
+    if (scheduled.source.silentAt(scheduled.playbackSeconds)) {
+      return { kind: 'none', contributions: {}, claimsMouth: false }
     }
   }
 

@@ -1,4 +1,35 @@
-# Testing Pipeline — Embodied Companion (companion-avatar)
+# Companion Avatar test pipeline
+
+## June candidate
+
+Run the [rehearsal](RELEASE-JUNE.md) on a clean checkout. [Release tests](../scripts/release-candidate.test.mjs) reject stale documentation, unsafe defaults, unexpected audio, symlinks and missing routes. [Browser checks](../scripts/check-tour.mjs) exercise two tour stops, camera changes, room sound and transcript visibility without any permission grants. [Voice and XR checks](../scripts/check-june-browser.mjs) use local fixtures. The [distribution matrix](RELEASE-MATRIX.md) identifies the next device test for each channel.
+
+## Diagnostics and consent
+
+The [manual rehearsal](../.github/workflows/june-candidate.yml) checks unconfigured output before building synthetic fixtures. Keep a clean environment for the first pass. The test builds replace `apps/web/dist` and `apps/vision-pro/dist`. Never sync them into a distribution package. Use a separate checkout for signing.
+
+Run these focused checks from the repository root after installing dependencies.
+
+```sh
+pnpm exec vitest run packages/core/src/services/telemetry/xrDiagnostics.dom.test.ts \
+  packages/core/src/components/control/ErrorSharing.dom.test.tsx \
+  apps/web/src/lib/telemetry.init.node.test.ts \
+  apps/proxy/test/routes.config.test.ts apps/proxy/test/telemetry.settings.test.ts
+node --test apps/mobile/tests/reporting.test.mjs apps/mobile/tests/release-candidate.test.mjs
+```
+
+| Check | Expected result |
+|---|---|
+| [Consent and cancellation](../packages/core/src/services/telemetry/xrDiagnostics.dom.test.ts) | A fresh client sends nothing. An operator veto blocks a report. Turning off sharing cancels pending work. Storage failure must fail closed. Only two fixed categories can be attempted, once each per page load. |
+| [Share error codes switch](../packages/core/src/components/control/ErrorSharing.dom.test.tsx) | The setting starts off and takes effect without a separate Save action. The [SDK precedence tests](../apps/web/src/lib/telemetry.init.node.test.ts) protect against falling back to the old SDK. |
+| [Artifact validation](../apps/mobile/tests/reporting.test.mjs) | A different project, an unexpected SDK marker or a private credential marker fails the check. The iOS declaration describes optional diagnostics for app functionality without linking or tracking. |
+| [Compiled browser exercise](../scripts/check-xr-consent.mjs) | For web, mobile and desktop fixtures, intercept the outgoing request and compare the entire envelope, destination, release and channel. Web also exercises denial then approval by the same-origin operator. No live events are sent. |
+| [Vision Pro bundle scan](../scripts/check-xr-reports.mjs) | The synthetic `vision` build contains the expected destination and handler. Inspect actual WebSpatial settings, consent and networking on a headset separately. |
+| [Tablet typing](../scripts/check-tour-mic.mjs) | The synthetic silence test accepts text while waiting for speech, ends tracks on mic off and sends the preserved draft to the scripted guide. It cannot establish hardware microphone latency. |
+
+For the compiled pass, run the **Exercise compiled reporting** step in the [candidate workflow](../.github/workflows/june-candidate.yml) with its synthetic address and no API base. The fixture explicitly intercepts network traffic. For the real release, use the [operator guide](operations/error-reporting.md) and run `node scripts/check-xr-reports.mjs apps/web/dist` with the exact expected public address in `VITE_XR_SENTRY_DSN`, or unset it for a build with no reporting. Scan the actual packaged output again after any rebuild. Keep private screenshots and real reports out of shared Actions artifacts.
+
+## Existing coverage
 
 This pipeline is derived from the product's own description of what an Embodied Agent
 _is_: a 3D avatar with **two puppetry systems — one for the face, one for the body —**
@@ -185,3 +216,13 @@ cannot be mistaken for proof of memory or agency:
 
 Current artifact: [`docs/demo/README.md`](demo/README.md). Round record:
 [`docs/gauntlet/ROUND-4-DEMO.md`](gauntlet/ROUND-4-DEMO.md).
+
+### Mobile package integrity
+
+Run `python3 -B apps/mobile/tests/test_payload.py` to exercise all three archive layouts and negative cases. With the exact mobile output still in place, run the comparison before distribution.
+
+```bash
+python3 -B apps/mobile/scripts/check_payload.py apps/web/dist path/to/App.ipa path/to/app-release.apk path/to/app-release.aab
+```
+
+Pass one or more packages. The check compares sizes and SHA-256 digests without extracting user files. It rejects missing, changed or extra web content and requires both notices. Capacitor can add empty Cordova placeholders. Save separate output directories for parallel builds. A byte match does not verify code signing or server behavior.

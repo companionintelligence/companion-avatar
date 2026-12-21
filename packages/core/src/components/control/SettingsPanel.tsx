@@ -57,6 +57,7 @@ import { AvatarState } from '../scene/avatar/avatarState'
 import { setSelectedAvatarModel } from '../scene/avatar/avatarState'
 import { getActiveFacialRig } from '../../services/face/faceCompositorRegistry'
 import { AccountSettings } from './AccountSettings'
+import { ErrorSharing } from './ErrorSharing'
 import { MemoryHistorySection } from './MemoryHistorySection'
 import { PERSONALITY_OPTIONS } from '../../services/animation/config/personalityConfig'
 import { PersonalitySettingsState, setPersonalityPreference } from '../../services/animation/personalityState'
@@ -528,6 +529,7 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
           }}
         >
           <AccountSettings isXR={isXR} />
+          <ErrorSharing />
           <MemoryHistorySection isXR={isXR} />
           {/* Near the account, whose sign-in the privacy policy covers too. */}
           {isNativeShell() && (

@@ -29,6 +29,30 @@ describe('useVADService', () => {
 
   const settle = () => act(flush)
 
+  it.each([true, false])('limits pending microphone startup without interrupting a ready mic (delayed permission %s)', async (delayed) => {
+    vi.useFakeTimers()
+    const onUnavailable = vi.fn()
+    const permission = deferred()
+    mic.gate.open = delayed ? permission.promise : null
+    try {
+      const view = renderHook(() => useVADService({ config: { microphoneEnabled: true }, onUnavailable }))
+      await vi.waitFor(() => expect(loads).toHaveLength(1), { timeout: 5000 })
+      loads[0].finish()
+      await act(async () => { await vi.advanceTimersByTimeAsync(1) })
+      expect(view.result.current.state.isListening).toBe(!delayed)
+      await act(async () => { await vi.advanceTimersByTimeAsync(25_000) })
+      expect(onUnavailable).toHaveBeenCalledTimes(delayed ? 1 : 0)
+      permission.resolve()
+      await act(async () => { await vi.advanceTimersByTimeAsync(1) })
+      expect(mic.tracks).toHaveLength(1)
+      expect(mic.live()).toBe(delayed ? 0 : 1)
+      expect(view.result.current.state.isListening).toBe(!delayed)
+      view.unmount()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   /** Rendered as useAgent renders it: a new config object and new callbacks every time. */
   const render = () => {
     const speech = vi.fn()

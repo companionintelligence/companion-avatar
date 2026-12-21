@@ -1,9 +1,11 @@
+import { XRVoiceButton } from './XRVoiceButton'
 import { Bay07 } from './environment/Bay07'
 import { OrbitControls } from '@react-three/drei'
 import { Canvas, useThree } from '@react-three/fiber'
 import { createXRStore, XR, XROrigin, type XRStore } from '@react-three/xr'
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
+import type { JuneTalk } from '../../services/stt/useJuneTalk'
 import type { SceneConfig } from './sceneTypes'
 import type { useAnimationService } from '../../services/animation/useAnimationService'
 import type { useEmoteService } from '../../services/emote/useEmoteService'
@@ -21,6 +23,7 @@ import { useCameraFraming } from './useCameraFraming'
 import { useRendererConfig } from './rendering/useRendererConfig'
 import { configureRenderer, createWebGLContext } from './rendering/RendererConfig'
 import type { DeviceCapabilities, RenderQuality } from './rendering/RendererConfig'
+import { desktopRenderer, requestsWebGPU } from './rendering/guideRenderer'
 import { PostProcessing } from './rendering/PostProcessing'
 import { XREnhancements } from './rendering/XREnhancements'
 
@@ -85,16 +88,17 @@ interface EnvironmentLook {
 
 const ENVIRONMENT_LOOK: Record<NonNullable<SceneConfig['environment']>, EnvironmentLook> = {
   retrofutura: {
-    cameraDistance: 2.09,
+    cameraDistance: 2.27,
     portraitCameraDistance: 2.85,
-    cameraTargetDrop: 0.17,
+    cameraTargetDrop: 0.195,
     portraitCameraTargetDrop: 0.12,
     iblIntensity: 0.36,
     rigScale: 0.63
   },
   none: {
     cameraDistance: 0.5,
-    portraitCameraDistance: 0.5,
+    // Leave room for idle head motion and for the chat log above the eyes.
+    portraitCameraDistance: 1.46,
     cameraTargetDrop: 0,
     portraitCameraTargetDrop: 0,
     iblIntensity: 1,
@@ -111,6 +115,7 @@ const ENVIRONMENT_LOOK: Record<NonNullable<SceneConfig['environment']>, Environm
 }
 
 interface Scene3DProps {
+  talk?: JuneTalk
   sceneConfig: SceneConfig
   visemeService?: ReturnType<typeof useVisemeService>
   emoteService?: ReturnType<typeof useEmoteService>
@@ -129,6 +134,7 @@ export interface SceneActions {
 
 const SceneContent = ({
   sceneConfig,
+  talk,
   visemeService,
   emoteService,
   animationService,
@@ -144,8 +150,11 @@ const SceneContent = ({
   const controlsRef = useRef<React.ComponentRef<typeof OrbitControls> | null>(null)
   const { camera, gl, size: viewportSize } = useThree()
   const inXR = camera === gl.xr?.getCamera()
+  const isPortrait = viewportSize.height > viewportSize.width
+  const bay = sceneConfig.environment === 'retrofutura'
+  const shift = !isPortrait && bay ? -0.24 : 0
   const { target: camTarget, frameHead, recenter, origin } = useCameraFraming(
-    inXR ? null : camera, controlsRef, worldGroupRef, sceneConfig
+    inXR ? null : camera, controlsRef, worldGroupRef, sceneConfig, shift
   )
 
   // Configure renderer on mount with quality settings.
@@ -178,22 +187,20 @@ const SceneContent = ({
   const useShadows = quality?.useShadows !== false
 
   const look = ENVIRONMENT_LOOK[sceneConfig.environment ?? 'none']
-  // Portrait is decided by the drawing buffer, not by a user-agent guess: the capture films
-  // 1280x720 and 360x640 through the same browser build, so a UA check would call both
-  // desktop and stage the 9:16 cut as a cropped 16:9.
-  const isPortrait = viewportSize.height > viewportSize.width
 
   return (
     <XR store={store}>
       <XROrigin {...origin} />
+      {talk && <XRVoiceButton talk={talk} />}
       {!inXR && (
         <OrbitControls
           ref={controlsRef}
-          target={camTarget}
+          // Bay transitions update the live orbit target alongside the camera every frame.
+          {...(bay ? {} : { target: camTarget })}
           enablePan={true}
           enableZoom={true}
           enableRotate={true}
-          minDistance={1}
+          minDistance={bay ? 0.5 : 1}
           maxDistance={10}
         />
       )}
@@ -236,7 +243,11 @@ const SceneContent = ({
           the figure stops floating. Skipped when shadows are off — a mesh that
           can never darken is just an extra draw call. */}
       {useShadows && sceneConfig.environment !== 'datacenter-1970s' && (
-        <mesh receiveShadow rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]}>
+        <mesh
+          receiveShadow
+          rotation={[-Math.PI / 2, 0, 0]}
+          position={[0, sceneConfig.environment === 'retrofutura' ? 0.002 : 0, 0]}
+        >
           <planeGeometry args={[8, 8]} />
           <shadowMaterial transparent opacity={0.32} />
         </mesh>
@@ -252,6 +263,7 @@ const SceneContent = ({
             animationService={animationService}
             ttsService={ttsService}
             onHeadLocated={frameHead}
+            presenter={sceneConfig.environment === 'retrofutura'}
             cameraDistance={isPortrait ? look.portraitCameraDistance : look.cameraDistance}
             cameraTargetDrop={isPortrait ? look.portraitCameraTargetDrop : look.cameraTargetDrop}
             // NOTE: webGPUEnabled is deliberately NOT passed. It reports device
@@ -268,8 +280,8 @@ const SceneContent = ({
       </group>
 
       {/* Post-processing effects for enhanced visuals */}
-      <PostProcessing 
-        enabled={true}
+      <PostProcessing
+        enabled={!inXR && !('isWebGPURenderer' in gl)}
         quality={quality?.useShadows ? 'high' : quality?.useFXAA ? 'medium' : 'low'}
         isMobile={capabilities ? !capabilities.isDesktop : false}
       />
@@ -277,13 +289,14 @@ const SceneContent = ({
   )
 }
 
-const Scene3DComponent = ({ sceneConfig, visemeService, emoteService, animationService, ttsService, setXRStore, onSceneActionsReady, webGPUEnabled }: Scene3DProps) => {
+const Scene3DComponent = ({ talk, sceneConfig, visemeService, emoteService, animationService, ttsService, setXRStore, onSceneActionsReady, webGPUEnabled }: Scene3DProps) => {
   // The XR store is an external state container. Recreating it on every render
   // makes the parent callback fire again, which recreates the store and can
   // spiral into a maximum-update-depth loop in the canonical app.
   // The emulator starts on any page served from localhost, and every native shell is. Left on, it
   // rewrites the user agent and the layout inside the app. A shell has no WebXR to emulate anyway.
-  const store = useMemo(() => createXRStore(isNativeShell() ? { emulate: false } : undefined), [])
+  const desktopGPU = sceneConfig.environment === 'retrofutura' && webGPUEnabled && requestsWebGPU()
+  const store = useMemo(() => createXRStore(isNativeShell() || requestsWebGPU() ? { emulate: false } : undefined), [])
   const { capabilities, quality, isLoading } = useRendererConfig()
   const worldGroupRef = useRef<THREE.Group>(null)
   const recenterSceneRef = useRef<(() => void) | undefined>(undefined)
@@ -316,14 +329,15 @@ const Scene3DComponent = ({ sceneConfig, visemeService, emoteService, animationS
     onSceneActionsReady(actions)
   }, [onSceneActionsReady])
 
-  // Show loading state while detecting capabilities
-  if (isLoading || !capabilities || !quality) {
+  if (isLoading) {
     return (
-      <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'transparent' }}>
-        <GraphicsFallback />
+      <div role="status" style={{ height: '100%', display: 'grid', placeItems: 'center' }}>
+        Preparing the 3D view…
       </div>
     )
   }
+
+  if (!capabilities || !quality || !capabilities.hasWebGL2) return <GraphicsFallback />
 
   // Create context based on capabilities
   const glConfig = createWebGLContext(capabilities, quality)
@@ -335,8 +349,9 @@ const Scene3DComponent = ({ sceneConfig, visemeService, emoteService, animationS
         style={{ background: 'transparent' }}
         shadows={quality.useShadows}
         dpr={quality.pixelRatio}
-        gl={glConfig}
+        gl={desktopGPU && capabilities.isDesktop && capabilities.hasWebGPU ? desktopRenderer(glConfig) : glConfig}
         onCreated={(state) => {
+          state.gl.domElement.dataset.renderer ??= 'webgl2'
           // `firstHitOnly` is a three-mesh-bvh extension, not part of three's Raycaster type.
           ;(state.raycaster as THREE.Raycaster & { firstHitOnly?: boolean }).firstHitOnly = true
           // Additional optimizations for mobile
@@ -355,6 +370,7 @@ const Scene3DComponent = ({ sceneConfig, visemeService, emoteService, animationS
         }}
       >
         <SceneContent
+          talk={talk}
           sceneConfig={sceneConfig}
           visemeService={visemeService}
           emoteService={emoteService}

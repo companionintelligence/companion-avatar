@@ -92,3 +92,16 @@ describe('device tier', () => {
     expect(getRenderQuality(capabilities).shadowMapSize).toBe(1024)
   })
 })
+
+it('keeps WebGL available if the optional WebGPU probe never resolves', async () => {
+  vi.useFakeTimers()
+  try {
+    asDevice(IPHONE_UA, 5, 428)
+    Object.defineProperty(navigator, 'gpu', { value: { requestAdapter: () => new Promise(() => {}) } })
+    const caps = detectCapabilities()
+    await vi.advanceTimersByTimeAsync(1500)
+    expect(await caps).toMatchObject({ hasWebGL2: true, hasWebGPU: false })
+  } finally {
+    vi.useRealTimers()
+  }
+})

@@ -7,6 +7,7 @@ interface ChatInputProps {
   onSubmit: (message: string) => void
   onKeyPress: (e: React.KeyboardEvent) => void
   isRecording: boolean
+  vadListening?: boolean
   vadDetecting?: boolean
   sttTranscript?: string
   sttListening?: boolean
@@ -18,6 +19,7 @@ export const ChatInput = memo(({
   onSubmit,
   onKeyPress,
   isRecording,
+  vadListening = false,
   vadDetecting = false,
   sttTranscript = '',
   sttListening = false
@@ -25,20 +27,22 @@ export const ChatInput = memo(({
   const isMobile = window.innerWidth <= 768
   const { isXR } = useXRLayout()
 
-  const displayValue = useMemo(() => {
-    return isRecording && sttTranscript ? (message + ' ' + sttTranscript).trim() : message
-  }, [isRecording, sttTranscript, message])
+  // The detector can listen for minutes between utterances. Only the live
+  // utterance owns the field. Preserve any typed draft while showing it.
+  const dictating = isRecording && (vadDetecting || sttListening)
+  const displayValue = dictating && sttTranscript ? (message + ' ' + sttTranscript).trim() : message
 
   const placeholder = useMemo(() => {
     if (!isRecording) return 'Type your message here...'
     if (vadDetecting) return '🎤 Listening...'
-    if (sttListening) return '🎤 STT Ready - Speak now'
-    return '🎤 Starting...'
-  }, [isRecording, vadDetecting, sttListening])
+    if (sttListening) return '🎤 Transcribing…'
+    if (vadListening) return 'Mic on · Speak or type'
+    return 'Mic starting… You can type'
+  }, [isRecording, vadListening, vadDetecting, sttListening])
 
   const handleInputChange = useCallback((e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    if (!isRecording) onMessageChange(e.target.value)
-  }, [isRecording, onMessageChange])
+    if (!dictating) onMessageChange(e.target.value)
+  }, [dictating, onMessageChange])
 
   const handleSubmit = useCallback(() => {
     onSubmit(message)
@@ -52,7 +56,7 @@ export const ChatInput = memo(({
         // eight controls wrap to two 44 px rows — 124 px of bar, topping out at
         // 9rem — and the input at 7.5rem was underneath it. 10.75rem leaves a
         // 28 px gap between the two, which is what the mobile capture wanted.
-        bottom: `calc(${isXR ? '9rem' : isMobile ? '10.75rem' : '7.5rem'} + env(safe-area-inset-bottom))`,
+        bottom: `calc(${isXR ? '9rem' : isMobile ? 'var(--bay-composer-bottom, 10.75rem)' : 'var(--bay-composer-bottom, 7.5rem)'} + env(safe-area-inset-bottom))`,
         // `left: 50%` shrink-to-fits against half the screen; with an explicit
         // width that is survivable, but `maxWidth: 90%` then resolves against
         // that same half, so the input was capped at 45% of a phone screen.
@@ -110,7 +114,7 @@ export const ChatInput = memo(({
               value={displayValue}
               onChange={handleInputChange}
               onKeyPress={onKeyPress}
-              readOnly={isRecording}
+              readOnly={dictating}
             />
 
             {/* Send Button - positioned inside the text field */}

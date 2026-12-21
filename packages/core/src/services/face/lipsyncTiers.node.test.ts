@@ -31,6 +31,25 @@ const timings = (
 ) => ({ words, wtimes, wdurations, revision: 1, ...extra })
 
 describe('Tier A — exact viseme timings from the engine', () => {
+  it('uses viseme-only guide tracks and keeps explicit pauses quiet even when the jaw estimator is active', () => {
+    const source = new ScheduledSpeechSource()
+    const loaded = source.update(timings([], [], [], {
+      visemes: ['sil', 'PP', 'aa', 'sil'],
+      vtimes: [0, 200, 300, 400],
+      vdurations: [200, 100, 100, 300]
+    }))
+    const sample = (playbackSeconds: number) => selectSpeechSource({
+      scheduled: { source, playbackSeconds, loaded },
+      acoustic: { jawOpen: 0.65 } as never,
+      isSpeaking: true
+    })
+    expect(sample(0.05).kind).toBe('none')
+    expect(sample(0.25).kind).toBe('scheduled')
+    expect(sample(0.25).contributions['viseme:PP']).toBeGreaterThan(0.5)
+    expect(sample(0.35).contributions['viseme:aa']).toBeGreaterThan(0.5)
+    expect(sample(0.6).claimsMouth).toBe(false)
+  })
+
   it('uses the reported shapes verbatim, bypassing letter-to-sound rules', () => {
     const source = new ScheduledSpeechSource()
     const loaded = source.update(

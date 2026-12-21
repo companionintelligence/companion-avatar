@@ -98,6 +98,8 @@ export type { TalkControls } from './services/talk/useTalkService'
 
 // Components - Scene
 export { Scene3D } from './components/scene/Scene3D'
+export { inBay07 } from './services/llm/config/bay07'
+export { useJuneTalk, type JuneTalk } from './services/stt/useJuneTalk'
 export { Viewport3D } from './components/scene/Viewport3D'
 export { sceneConfig } from './components/scene/sceneTypes'
 export type { SceneConfig } from './components/scene/sceneTypes'
@@ -207,6 +209,7 @@ export { useResponsiveLayout } from './app/layoutService'
 // Runtime configuration
 export { loadRuntimeConfig, __resetRuntimeConfigCache } from './config/runtimeConfig'
 export { apiUrl } from './config/apiBase'
+export { xrDiagnostics } from './services/telemetry/xrDiagnostics'
 export { resolveSTTConfig, resolveTTSConfig } from './config/appConfigService'
 export { transcribeRemote } from './services/stt/remoteStt'
 export { getAudioGraph, resumeAudioGraph, setVoicePosition } from './services/tts/audioGraph'
