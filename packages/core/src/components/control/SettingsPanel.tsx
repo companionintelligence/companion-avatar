@@ -31,7 +31,7 @@ import {
   withdrawConsent,
   type ConsentKind
 } from '../../services/consent/remoteConsent'
-import { isIOSShell, isNativeShell } from '../../config/nativeShell'
+import { isDesktopShell, isIOSShell, isNativeShell } from '../../config/nativeShell'
 import { SUPPORT_URL } from '../../config/links'
 import { ConnectionStatusPanel } from '../common/ConnectionStatusPanel'
 import { LicencesSheet } from '../common/LicencesSheet'
@@ -40,6 +40,7 @@ import { LLMSettingsState, STTSettingsState, TTSSettingsState } from '../../conf
 import {
   clearLocalOverrides,
   clearTTSLocalOverrides,
+  readLocalOverrides,
   resolveLLMConfig,
   resolveTTSConfig,
   writeLocalOverrides,
@@ -219,9 +220,8 @@ const PROVIDERS: { value: LLMProvider; label: string }[] = [
 ]
 
 /**
- * Not offered in the apps, where neither can work as it stands: OpenAI-compatible needs a key the
- * panel has no field for, and an on-device model picked here loads only after a restart. A saved
- * choice of one still shows.
+ * New installs hide providers that require credentials or a restart. Keep the saved choice
+ * available while editing. On desktop a previously configured local model can be reselected.
  */
 const NOT_IN_APPS: ReadonlySet<LLMProvider> = new Set(['openai', 'mlc'])
 
@@ -378,6 +378,10 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
 
   const handleSave = useCallback(() => {
     const patch: Partial<LLMConfig> = { llm_provider: provider }
+    // Preserve the existing model when a desktop user leaves WebLLM to try the tour.
+    if (isDesktopShell() && settings.llm_provider === 'mlc' && provider !== 'mlc' && settings.mlc_model) {
+      patch.mlc_model = settings.mlc_model
+    }
     // A pasted address keeps its path, minus a trailing slash: chat posts to it as saved, and the proxy
     // answers /api/chat, not /api/chat/.
     if (fields.urlKey) patch[fields.urlKey] = url.trim().replace(/\/+$/, '') as never
@@ -385,7 +389,7 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
     writeLocalOverrides(patch)
     LLMSettingsState.set((prev) => ({ ...prev, ...patch }))
     onClose()
-  }, [provider, fields, url, model, onClose])
+  }, [provider, fields, url, model, onClose, settings])
 
   const handleReset = useCallback(async () => {
     clearLocalOverrides()
@@ -402,6 +406,11 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
   const modelOptions = useMemo(() => COMMON_OLLAMA_MODELS, [])
 
   if (!isOpen) return null
+
+  const localModel = isDesktopShell() ? readLocalOverrides()?.mlc_model : undefined
+  const canRestoreLocal =
+    isDesktopShell() &&
+    (defaultLLMConfig.llm_provider === 'mlc' || (typeof localModel === 'string' && localModel.trim().length > 0))
 
   const labelStyle: React.CSSProperties = {
     display: 'block',
@@ -570,14 +579,23 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
             onChange={(e) => onProviderChange(e.target.value as LLMProvider)}
             style={inputStyle}
           >
-            {PROVIDERS.filter((p) => !isNativeShell() || !NOT_IN_APPS.has(p.value) || p.value === provider).map(
-              (p) => (
-                <option key={p.value} value={p.value}>
-                  {p.label}
-                </option>
-              )
-            )}
+            {PROVIDERS.filter(
+              (p) =>
+                !isNativeShell() ||
+                !NOT_IN_APPS.has(p.value) ||
+                p.value === settings.llm_provider ||
+                (p.value === 'mlc' && canRestoreLocal)
+            ).map((p) => (
+              <option key={p.value} value={p.value}>
+                {p.label}
+              </option>
+            ))}
           </select>
+          {isDesktopShell() && provider === 'mlc' && settings.llm_provider !== 'mlc' && (
+            <p role="note">
+              Save and restart the app to load this model. WebLLM requires WebGPU and may download model files.
+            </p>
+          )}
         </div>
 
         {fields.urlKey && (
