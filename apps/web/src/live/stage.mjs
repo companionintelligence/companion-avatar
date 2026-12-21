@@ -6,6 +6,48 @@ const get = async (path) => await new GLTFLoader().setMeshoptDecoder(MeshoptDeco
 const v = (...p) => new T.Vector3(...p)
 import { stage } from './rooms.mjs'
 import { performer } from './performance.mjs'
+export async function loadBody(scene, code, walking = false) {
+  const sex = code[0] === 'F' ? 'Female' : 'Male'
+  const [model, an] = await Promise.all([
+    get('avatars/rocketbox/' + sex + '_Adult_' + code.slice(1) + '.mid.glb'),
+    get('animations/rocketbox/rocketbox-anims-' + sex.toLowerCase() + '.glb')
+  ])
+  const a = model.scene
+  let mesh
+  a.traverse((o) => {
+    if (o.isSkinnedMesh) {
+      o.frustumCulled = false
+      if (o.morphTargetInfluences) mesh = o
+    }
+  })
+  const act = {}
+  const mixer = new T.AnimationMixer(a)
+  let stride = 0
+  for (const clip of an.animations.filter(
+    (c) => ['talk', 'listen', 'idle', 'wave'].includes(c.name) || (walking && c.name === 'walk')
+  )) {
+    if (clip.name === 'walk') {
+      const position = clip.tracks.find((t) => t.name === 'Bip01_Pelvis.position')?.values
+      if (position) stride = Math.hypot(position.at(-1) - position[2], position.at(-3) - position[0])
+    }
+    clip.tracks = clip.tracks.filter((t) =>
+      /^Bip01_(Pelvis|Spine\d?|[LR]_(Clavicle|UpperArm|Forearm|Hand|Finger\d+|Thigh|Calf|Foot|Toe0))\.quaternion$/.test(
+        t.name
+      )
+    )
+    act[clip.name] = mixer
+      .clipAction(clip)
+      .play()
+      .setEffectiveWeight(clip.name === 'talk' ? 1 : 0)
+  }
+  scene.add(a)
+  const bone = (name) => a.getObjectByName('Bip01_' + name)
+  const at = (name) => bone(name).getWorldPosition(v())
+  mixer.setTime(1.6)
+  a.updateMatrixWorld(true)
+  return { a, at, bone, mixer, act, mesh, stride }
+}
+
 export async function mount(el, story, signal, frame) {
   const renderer = new T.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' })
   const camera = new T.PerspectiveCamera(28, 1, 0.02, 60)
@@ -21,41 +63,6 @@ export async function mount(el, story, signal, frame) {
     rim = light(1, 2, -2, 2.1, 0xffefcd)
   const hemi = new T.HemisphereLight(0xfff5ef, 0xffd7ca, 1.25)
   scene.add(hemi)
-  const anims = {}
-  async function load(code) {
-    const sex = code[0] === 'F' ? 'Female' : 'Male'
-    const [model, an] = await Promise.all([
-      get('avatars/rocketbox/' + sex + '_Adult_' + code.slice(1) + '.mid.glb'),
-      anims[sex] ?? (anims[sex] = get('animations/rocketbox/rocketbox-anims-' + sex.toLowerCase() + '.glb'))
-    ])
-    const a = model.scene
-    let mesh
-    a.traverse((o) => {
-      if (o.isSkinnedMesh) {
-        o.frustumCulled = false
-        if (o.morphTargetInfluences) mesh = o
-      }
-    })
-    const act = {}
-    const mixer = new T.AnimationMixer(a)
-    for (const clip of an.animations.filter((c) => ['talk', 'listen', 'idle', 'wave'].includes(c.name))) {
-      clip.tracks = clip.tracks.filter((t) =>
-        /^Bip01_(Pelvis|Spine\d?|[LR]_(Clavicle|UpperArm|Forearm|Hand|Finger\d+|Thigh|Calf|Foot|Toe0))\.quaternion$/.test(
-          t.name
-        )
-      )
-      act[clip.name] = mixer
-        .clipAction(clip)
-        .play()
-        .setEffectiveWeight(clip.name === 'talk' ? 1 : 0)
-    }
-    scene.add(a)
-    const bone = (name) => a.getObjectByName('Bip01_' + name)
-    const at = (name) => bone(name).getWorldPosition(v())
-    mixer.setTime(1.6)
-    a.updateMatrixWorld(true)
-    return { a, at, bone, mixer, act, mesh }
-  }
   let raf = 0,
     disposed = false
   function dispose() {
@@ -76,7 +83,7 @@ export async function mount(el, story, signal, frame) {
   }
   try {
     const [avatar, env] = await Promise.all([
-      load(story.code),
+      loadBody(scene, story.code),
       new HDRLoader().loadAsync('/assets/environments/studio_small_03_1k.hdr')
     ])
     scene.environment = env

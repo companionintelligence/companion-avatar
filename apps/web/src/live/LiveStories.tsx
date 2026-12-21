@@ -65,6 +65,9 @@ export function LiveStories() {
           <a href="/?env=retrofutura" aria-label="Back to Companion Avatar">
             Companion Avatar
           </a>
+          <a href={'/?walk=' + story.id} style={{ color: story.accent }}>
+            Walk
+          </a>
           <span>{host ? 'Qwen4 · ' + host : 'Hub pool · Qwen4'}</span>
         </div>
         <div className="live-tools">

@@ -6,3 +6,12 @@ export function mount(
   signal: AbortSignal,
   frame: () => { line: Line | undefined; clock: number; listen: boolean; detail: boolean }
 ): Promise<void>
+
+export type Body = {
+  a: import('three').Group
+  at: (name: string) => import('three').Vector3
+  mixer: import('three').AnimationMixer
+  stride: number
+  act: Record<string, import('three').AnimationAction>
+}
+export function loadBody(scene: import('three').Scene, code: string, walking: boolean): Promise<Body>

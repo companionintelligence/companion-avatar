@@ -69,7 +69,7 @@ export function performer(model, edit) {
   const rest = h.quaternion.clone()
   const offset = { supper: 3, wheels: 7, moon: 9, vinyl: 14 }[edit.id]
   const eyes = () => at('LEye').lerp(at('REye'), 0.5)
-  return (t, angle, line, clock, listening) => {
+  return (t, angle, line, clock, listening, gait) => {
     if (last !== line) {
       last = line
       aa = line ? speech(edit, line) : []
@@ -81,17 +81,25 @@ export function performer(model, edit) {
     const consider = listen * 0.45 * (1 + sin(t * 2.1))
     const emphasis = talk * bell(age - 0.38, 0.32)
     const move = 0.29 + 0.7 * talk
-    act.talk.setEffectiveWeight(move)
-    act.listen.setEffectiveWeight(1 - move)
+    const weight = gait?.weight ?? 0
+    act.talk.setEffectiveWeight(move * (1 - weight))
+    act.listen.setEffectiveWeight((1 - move) * (1 - weight))
     const time = offset + t * 0.91
-    mixer.setTime(time)
+    if (gait) {
+      act.walk.setEffectiveWeight(weight)
+      act.walk.time = ((gait.distance / model.stride) % 1) * act.walk.getClip().duration
+      for (const action of [act.listen, act.talk]) action.time = time % action.getClip().duration
+      mixer.update(0)
+    } else mixer.setTime(time)
     a.position.set(0, 0, 0)
     h.quaternion.copy(rest)
-    a.rotation.set(0, sin(t * 0.57 + phase) * 0.032 + angle * 0.25, 0)
+    a.rotation.set(0, gait ? 0 : sin(t * 0.57 + phase) * 0.032 + angle * 0.25, 0)
     a.updateMatrixWorld(true)
-    const delta = eyes()
-    a.position.x += -delta.x * 0.75
-    a.position.z += (-delta.z + 0.1) * 0.76
+    if (!gait) {
+      const delta = eyes()
+      a.position.x += -delta.x * 0.75
+      a.position.z += (-delta.z + 0.1) * 0.76
+    }
     a.updateMatrixWorld(true)
     const nod = 0.041 * sin(t * 4.1) * consider + talk * (0.024 * sin(t * 4.2 + phase) + 0.017 * sin(t * 7))
     h.quaternion.copy(rest)
@@ -100,6 +108,7 @@ export function performer(model, edit) {
     const forward = V(0, 1, 0)
       .crossVectors(at('LEye').sub(at('REye')), V(0, 1, 0))
       .normalize()
+    if (gait) forward.applyQuaternion(a.parent.getWorldQuaternion(new T.Quaternion()).invert())
     if (forward.z < 0) forward.negate()
     const yaw = Math.atan2(forward.x, forward.z)
     const qparent = h.parent.getWorldQuaternion(new T.Quaternion())

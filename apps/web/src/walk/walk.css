@@ -1,0 +1,225 @@
+.walking {
+  font:
+    16px/1.42 Manrope,
+    system-ui,
+    sans-serif;
+  position: fixed;
+  inset: 0;
+  isolation: isolate;
+  width: 100%;
+  height: 100dvh;
+  color: #f7fff8;
+  background: #152d31;
+  overflow: hidden;
+}
+.walk-view,
+.walk-view canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+}
+.walking:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  background: linear-gradient(#041a22ad, transparent 23%, transparent 72%, #0318196b);
+}
+.walking header,
+.walk-bottom {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(94%, 1050px);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.walking header {
+  top: max(20px, env(safe-area-inset-top));
+  justify-content: space-between;
+}
+.walking header > div {
+  margin-right: auto;
+  text-shadow: 0 2px 10px #001d26b5;
+}
+.walking small {
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-weight: 760;
+}
+.walking h1 {
+  margin: 0;
+  font-size: clamp(22px, 3.2vw, 38px);
+  font-weight: 690;
+  line-height: 1.17;
+  letter-spacing: -0.046em;
+}
+.walking :is(button, select, a) {
+  min-height: 46px;
+  padding: 0 16px;
+  font: inherit;
+  font-size: 15px;
+  color: inherit;
+  font-weight: 680;
+  border-radius: 15px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid #bbe6dd21;
+  background: #0b282eee;
+  cursor: pointer;
+}
+.walking svg {
+  width: 19px;
+  height: 19px;
+}
+.walking :is(button, select, a):focus-visible {
+  outline: 3px solid white;
+  outline-offset: 2px;
+}
+.walking .enter:not(:disabled),
+.walking [aria-pressed='true'],
+.walking button:hover:not(:disabled) {
+  background: var(--walk-ink);
+  color: #0b282e;
+}
+.walking :disabled {
+  cursor: default;
+  color: #d0dedb;
+}
+.walking .enter:disabled {
+  font-weight: 500;
+  font-size: 13px;
+}
+.walk-bottom {
+  bottom: max(20px, env(safe-area-inset-bottom));
+  flex-direction: column;
+  pointer-events: none;
+  gap: 8px;
+}
+.walk-card,
+.walk-quote {
+  border: 1px solid #bbd3d35c;
+  background: #061e24f2;
+  box-shadow: 0 8px 40px #081f2024;
+  border-radius: 22px;
+  padding: 14px 17px;
+  max-width: 100%;
+  pointer-events: auto;
+}
+.walk-quote {
+  font-size: 18px;
+  max-width: min(600px, 100%);
+}
+.walk-state {
+  font-size: 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  margin: 0 2px 10px;
+}
+.walk-state strong {
+  color: var(--walk-ink);
+}
+.walk-state span {
+  text-align: right;
+}
+.walk-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.walk-actions button {
+  background: #214349;
+  flex: 1;
+}
+.walk-actions button[aria-label] {
+  flex: 0;
+}
+.walking .extra {
+  margin-top: 9px;
+  flex-wrap: wrap;
+}
+.walking .extra > * {
+  font-size: 13px;
+  white-space: nowrap;
+}
+.walk-card p {
+  color: #d0dedb;
+  font-size: 12px;
+  margin: 9px 0 0;
+  line-height: 1.38;
+  text-align: center;
+  max-width: 535px;
+}
+@media (max-width: 790px) {
+  .walking header {
+    flex-wrap: wrap;
+    gap: 8px;
+    top: max(10px, env(safe-area-inset-top));
+  }
+  .walking header > div {
+    width: 100%;
+  }
+  .walking header :is(select, button) {
+    font-size: 12px;
+    max-width: 52%;
+    padding: 0 8px;
+    min-height: 42px;
+    flex: 1;
+  }
+  .walk-card {
+    padding: 10px 11px;
+    border-radius: 16px;
+  }
+  .walk-state {
+    font-size: 12px;
+  }
+  .walk-bottom {
+    bottom: max(9px, env(safe-area-inset-bottom));
+  }
+  .walk-actions {
+    gap: 4px;
+  }
+  .walk-actions button {
+    flex-direction: column;
+    font-size: 12px;
+    padding: 4px 9px;
+    gap: 3px;
+    border-radius: 12px;
+  }
+  .walk-card p {
+    font-size: 11px;
+  }
+}
+@media (max-height: 560px) {
+  .walking header > div {
+    width: auto;
+  }
+  .walking small,
+  .walk-card p {
+    display: none;
+  }
+  .walking header :is(select, button) {
+    flex: 0 1 auto;
+  }
+  .walk-actions button {
+    min-height: 38px;
+    flex-direction: row;
+  }
+  .walk-card {
+    padding: 7px 12px;
+  }
+  .walk-state {
+    margin-bottom: 5px;
+  }
+}

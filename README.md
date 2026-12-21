@@ -36,6 +36,15 @@ Where configured, **Settings → Share error codes** lets you opt in to sending 
 
 [Rehearse June candidate](.github/workflows/june-candidate.yml) runs the browser and packaging checks without distribution credentials. [Testing](docs/TESTING-PIPELINE.md) describes the difference between simulated XR, browser viewport coverage and a physical device pass.
 
+## Walk with a companion
+
+Open [Maya's practice courtyard](http://127.0.0.1:5191/?walk=supper) after starting the preview below. Click the paving beyond the planter to send her around it. Choose **Follow**, then **More → Move me** to move your viewpoint marker. The same four characters can walk in an immersive WebXR room. Start with the [Quest browser simulation and setup guide](docs/WALK.md) before trying a headset.
+
+```sh
+pnpm --filter @ci-avatar/web build
+pnpm --filter @ci-avatar/web exec vite preview --host 127.0.0.1 --port 5191 --strictPort
+```
+
 ## Live stories
 
 Run the [private web server](scripts/live-stories/README.md) to talk with Maya about dinner, compare bike service quotes with Theo, explore parallax with Iris or draft a record shop invitation with Felix. Select **Live stories** in Bay 07 or open `/?story=supper` on that server. Each character has a separate scene, voice and conversation. Live replies require a configured Hub pool and speech workers. The regular guided tour still works offline.
