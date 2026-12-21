@@ -98,6 +98,18 @@
   cursor: pointer;
   flex: 1 1 auto;
 }
+.bay-switches .bay-playback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  flex: 0 0 5.5rem;
+  background: var(--bay-lamp);
+  box-shadow: inset 0 -3px #b86121;
+}
+.bay-switches .bay-playback:hover {
+  background: var(--bay-face);
+}
 .bay-switches button:hover,
 .bay-switches button[aria-pressed='true'] {
   background: var(--bay-lamp);
@@ -130,15 +142,24 @@
   }
 }
 
+@media (max-width: 480px) {
+  .bay-switches .bay-playback {
+    flex-basis: 44px;
+  }
+  .bay-playback span {
+    display: none;
+  }
+  .bay-switches button {
+    flex-basis: 0;
+    line-height: 1.2;
+  }
+}
+
 @media (max-width: 360px) {
   .bay-camera svg {
     display: none;
   }
   .bay-framing {
     padding-left: 0.4rem;
-  }
-  .bay-switches button {
-    flex-basis: 0;
-    line-height: 1.2;
   }
 }

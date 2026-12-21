@@ -99,6 +99,7 @@ export type { TalkControls } from './services/talk/useTalkService'
 // Components - Scene
 export { Scene3D } from './components/scene/Scene3D'
 export { inBay07 } from './services/llm/config/bay07'
+export { tourPlayback, type TourPlayback } from './services/tts/tourPlayback'
 export { useJuneTalk, type JuneTalk } from './services/stt/useJuneTalk'
 export { Viewport3D } from './components/scene/Viewport3D'
 export { sceneConfig } from './components/scene/sceneTypes'

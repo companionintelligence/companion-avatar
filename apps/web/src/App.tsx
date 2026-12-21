@@ -7,6 +7,7 @@ import { ConversationMachine, toDisplayStatus } from '@ci-avatar/engine'
 import {
   Viewport3D,
   inBay07,
+  tourPlayback,
   useJuneTalk,
   AvatarCaptionOverlay,
   AvatarStatusPill,
@@ -348,7 +349,16 @@ export const App = () => {
               : undefined
           }
         />
-        {tour ? !controlsOpen && <BayControls framing={framing} onFramingChange={setFraming} talk={talk} scripted={llmSettings.llm_provider === 'script'} talking={voiceStatus === 'speaking'}
+        {tour ? !controlsOpen && <BayControls
+          framing={framing}
+          onFramingChange={setFraming}
+          talk={talk}
+          scripted={llmSettings.llm_provider === 'script'}
+          talking={voiceStatus === 'speaking'}
+          playback={tourPlayback(agent, lastReply,
+            llmSettings.llm_provider === 'script' && agentConfig.tts.mode === 'browser' &&
+            agentConfig.tts.bayTour === true && !appState.microphone && !showOnboarding && !reportingId
+          )}
           ask={(question) => {
             agent.actions.submitMessage(question)
             agent.actions.setEmotion(question.includes('tape') ? 'happy' : 'alert')

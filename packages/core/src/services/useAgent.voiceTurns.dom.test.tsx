@@ -416,6 +416,46 @@ afterEach(() => {
 })
 
 describe('audio during a visitor gesture', () => {
+  it('stops and replays recorded sentences through the real queue without a mic, model call or extra messages', async () => {
+    const { tourPlayback } = await import('./tts/tourPlayback')
+    const { tourReply } = await import('./llm/config/bay07')
+    const recordings = vi.fn(async () => new Response(new Uint8Array(4), { headers: { 'Content-Type': 'audio/mpeg' } }))
+    vi.stubGlobal('fetch', recordings)
+    const { agent } = await mountAgent(config({
+      llm: { llm_provider: 'script' },
+      tts: { mode: 'browser', bayTour: true },
+      vad: { microphoneEnabled: false }
+    }))
+    act(() => { agent().actions.addMessage(tourReply('tape'), false) })
+    const [id] = agent().state.messages
+    const control = () => tourPlayback(agent(), agent().actions.getMessagebyId(id), true)
+    expect(control()?.action).toBe('Replay')
+    act(() => control()?.run())
+    await flush()
+    expect(FakeSource.started).toHaveLength(1)
+    expect(control()?.action).toBe('Stop')
+    act(() => control()?.run())
+    await flush()
+    expect(FakeSource.started[0].stopped).toBe(true)
+    expect(agent().actions.getTTSQueueStatus().queueLength).toBe(0)
+    expect(control()?.action).toBe('Replay')
+    act(() => control()?.run())
+    await flush()
+    await act(async () => { FakeSource.started[1].onended?.() })
+    await flush()
+    await act(async () => { FakeSource.started[2].onended?.() })
+    await flush()
+    expect(control()?.action).toBe('Replay')
+    expect(recordings.mock.calls.map((args: unknown[]) => args[0])).toEqual([
+      '/assets/environments/bay07/june-00.mp3',
+      '/assets/environments/bay07/june-00.mp3',
+      '/assets/environments/bay07/june-01.mp3'
+    ])
+    expect(agent().state.messages).toEqual([id])
+    expect(FakeRecognition.starts).toBe(0)
+    expect(mics.instances).toHaveLength(0)
+  })
+
   it('resumes the tour on the tap before fetching, without waiting for sound to start', async () => {
     const resume = vi.fn(() => new Promise<void>(() => {}))
     class Suspended extends FakeAudioContext {

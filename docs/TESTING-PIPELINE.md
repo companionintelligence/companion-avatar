@@ -4,6 +4,12 @@
 
 Run the [rehearsal](RELEASE-JUNE.md) on a clean checkout. [Release tests](../scripts/release-candidate.test.mjs) reject stale documentation, unsafe defaults, unexpected audio, symlinks and missing routes. [Browser checks](../scripts/check-tour.mjs) exercise two tour stops, camera changes, room sound and transcript visibility without any permission grants. [Voice and XR checks](../scripts/check-june-browser.mjs) use local fixtures. The [distribution matrix](RELEASE-MATRIX.md) identifies the next device test for each channel.
 
+### Recorded tour controls for the next build
+
+With Night Shift in scripted mode and the default browser voice, leave the microphone off and choose **Intro** (the play icon on narrow screens). Press **Stop** to interrupt June or **Replay** to hear her latest recorded answer again. The same button accepts Enter and Space. You can also go directly to **Tape drives** or **Green screen**. Room sound has its own switch. [Browser walkthrough](../scripts/check-tour.mjs)
+
+The [playback checks](../packages/core/src/services/tts/tourPlayback.node.test.ts) cover all five scripted answers, reported replies and rapid activation. The [agent tests](../packages/core/src/services/useAgent.voiceTurns.dom.test.tsx) exercise the audio queue with simulated Web Audio and verify that stopping and replaying use the same chat history. Repeat on signed devices before changing store copy.
+
 ## Diagnostics and consent
 
 The [manual rehearsal](../.github/workflows/june-candidate.yml) checks unconfigured output before building synthetic fixtures. Keep a clean environment for the first pass. The test builds replace `apps/web/dist` and `apps/vision-pro/dist`. Never sync them into a distribution package. Use a separate checkout for signing.

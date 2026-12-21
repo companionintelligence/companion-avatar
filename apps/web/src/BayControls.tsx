@@ -1,9 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
-import { Camera } from 'lucide-react'
-import type { JuneTalk, SceneConfig } from '@ci-avatar/core'
+import { Camera, Play, RotateCcw, Square } from 'lucide-react'
+import type { JuneTalk, SceneConfig, TourPlayback } from '@ci-avatar/core'
 import './bay.css'
 
 type Framing = NonNullable<SceneConfig['bayFraming']>
+
+const transport = {
+  Intro: { label: 'Play tour introduction', Icon: Play },
+  Stop: { label: 'Stop tour audio', Icon: Square },
+  Replay: { label: 'Replay tour answer', Icon: RotateCcw }
+}
 
 export function BayControls({
   framing,
@@ -11,6 +17,7 @@ export function BayControls({
   talk,
   scripted,
   talking,
+  playback,
   ask
 }: {
   framing: Framing
@@ -18,8 +25,10 @@ export function BayControls({
   talk?: JuneTalk
   scripted: boolean
   talking: boolean
+  playback?: TourPlayback
   ask: (q: string) => void
 }) {
+  const control = playback && transport[playback.action]
   const [sound, setSound] = useState(false)
   const [error, setError] = useState(false)
   const bed = useRef<HTMLAudioElement>(null)
@@ -58,6 +67,18 @@ export function BayControls({
         </div>
       </div>
       <div className="bay-switches">
+        {playback && control && (
+          <button
+            type="button"
+            className="bay-playback"
+            aria-label={control.label}
+            title={control.label}
+            onClick={playback.run}
+          >
+            <control.Icon aria-hidden="true" size={17} fill={playback.action === 'Replay' ? 'none' : 'currentColor'} />
+            <span>{playback.action}</span>
+          </button>
+        )}
         {talk ? (
           <>
             <button aria-pressed={talk.stage === 'recording'} onClick={talk.toggle}>{talk.label}</button>

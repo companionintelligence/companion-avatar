@@ -79,7 +79,7 @@ try {
       );
       await page.getByLabel("Camera framing").selectOption("room");
       await page.getByLabel("Camera framing").selectOption("upper");
-      for (const control of ["Tape drives", "Green screen", "Room sound"]) {
+      for (const control of ["Play tour introduction", "Tape drives", "Green screen", "Room sound"]) {
         const b = await button(control).boundingBox();
         assert(
           b &&
@@ -93,6 +93,16 @@ try {
       }
       await button("Room sound").click();
       await button("Mute room").click();
+      // Enter starts the pre-recorded welcome, Space cuts it off. The same
+      // focused button changes action without needing to find a new target.
+      await button("Play tour introduction").press("Enter");
+      await page.waitForFunction(() =>
+        performance.getEntriesByType("resource").some((r) => r.name.endsWith("june-06.mp3")),
+      );
+      await button("Stop tour audio").waitFor();
+      assert(await button("Stop tour audio").evaluate((el) => el === document.activeElement));
+      await page.keyboard.press("Space");
+      await button("Replay tour answer").waitFor();
       await button("Tape drives").click();
       await page.waitForFunction(() =>
         performance
@@ -140,6 +150,21 @@ try {
         );
         await button("Tape drives").click({ trial: true, timeout: 10000 });
       }
+      // Replaying the last response uses local files and adds no chat turn.
+      await button("Replay tour answer").waitFor();
+      const count = await chat.locator(":scope > *").count();
+      const screenLine = () => performance.getEntriesByType("resource").filter((r) => r.name.endsWith("june-02.mp3")).length;
+      const before = await page.evaluate(screenLine);
+      assert(before >= 1, "Expected green screen recording");
+      await button("Replay tour answer").click();
+      await page.waitForFunction((n) =>
+        performance.getEntriesByType("resource").filter((r) => r.name.endsWith("june-02.mp3")).length > n,
+        before,
+      );
+      await button("Stop tour audio").click();
+      await button("Replay tour answer").waitFor();
+      assert.equal(await chat.locator(":scope > *").count(), count);
+      assert.equal(await chat.getByText(/phosphor/).count(), 1);
       assert.equal(await page.evaluate(() => window.micRequests), 0);
       assert(
         await page.evaluate(
