@@ -47,6 +47,12 @@ registerServiceWorker()
  * loader never rejects, so a missing config.json just falls back to defaults.
  */
 async function bootstrap() {
+  const liveStories = document.querySelector('meta[name="avatar-live-stories"]')
+  if (liveStories && new URLSearchParams(location.search).has('story')) {
+    const { LiveStories } = await import('./live/LiveStories')
+    createRoot(document.getElementById('root')!).render(<LiveStories />)
+    return
+  }
   const runtime = await loadRuntimeConfig()
   LLMSettingsState.set(resolveLLMConfig(runtime))
   TTSSettingsState.set(resolveTTSConfig(runtime))

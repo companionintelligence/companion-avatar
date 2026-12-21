@@ -67,6 +67,9 @@ export function BayControls({
         </div>
       </div>
       <div className="bay-switches">
+        {document.querySelector('meta[name="avatar-live-stories"]') && (
+          <button onClick={() => location.assign('/?story=supper')}>Live stories</button>
+        )}
         {playback && control && (
           <button
             type="button"
