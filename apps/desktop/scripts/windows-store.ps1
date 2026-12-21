@@ -4,12 +4,15 @@ param(
     [string]$Name = $env:MSIX_PACKAGE_NAME,
     [string]$Publisher = $env:MSIX_PUBLISHER,
     [string]$PublisherDisplayName = $env:MSIX_PUBLISHER_DISPLAY_NAME,
-    [string]$DisplayName = 'Companion Avatar',
+    [string]$DisplayName = $(if ($env:MSIX_DISPLAY_NAME) { $env:MSIX_DISPLAY_NAME } else { 'Companion Avatar' }),
     [string]$MakeAppx,
     [switch]$ManifestOnly
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+if (($Name + $Publisher + $PublisherDisplayName + $DisplayName) -match '[\r\n\x00-\x1f]') {
+    throw 'Unexpected control character in Microsoft Store identity.'
+}
 if ($Name -cnotmatch '^[A-Za-z0-9.-]{3,50}$') { throw 'Set MSIX_PACKAGE_NAME to Package/Identity/Name from Partner Center.' }
 if ($Publisher -notmatch '^CN=\S[^\r\n]*$') { throw 'Set MSIX_PUBLISHER to Package/Identity/Publisher from Partner Center.' }
 if ([string]::IsNullOrWhiteSpace($PublisherDisplayName)) { throw 'Set MSIX_PUBLISHER_DISPLAY_NAME from Partner Center.' }
@@ -54,6 +57,7 @@ $manifest.Package.Identity.SetAttribute('Publisher', $Publisher)
 $manifest.Package.Properties.DisplayName = $DisplayName
 $manifest.Package.Properties.PublisherDisplayName = $PublisherDisplayName
 $manifest.Package.Applications.Application.VisualElements.SetAttribute('DisplayName', $DisplayName)
+if ($env:STORE_VERSION -and $env:STORE_VERSION -cne $version) { throw 'Store version does not match desktop.' }
 if ($ManifestOnly) { $manifest.OuterXml; return }
 
 if (-not $IsWindows -or [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString() -ne 'X64') {
@@ -71,11 +75,13 @@ $work = Join-Path $target ('msix-stage-' + [guid]::NewGuid().ToString('N'))
 $stage = Join-Path $work 'package'
 $icons = Join-Path $work 'icons'
 $output = Join-Path $target "msix/Companion-Avatar-$msixVersion-x64.msix"
+if (Test-Path -LiteralPath $output) { throw "Archive the prior MSIX or use a clean checkout first." }
 function Check-Exit([string]$step) { if ($LASTEXITCODE -ne 0) { throw "$step failed ($LASTEXITCODE)" } }
 Push-Location -LiteralPath $desktop
 try {
     New-Item -ItemType Directory -Path "$stage/Assets", (Split-Path $output) -Force | Out-Null
     $manifest.Save("$stage/AppxManifest.xml")
+    $env:VITE_XR_PACKAGE = 'desktop'
     pnpm --filter '@ci-avatar/web' build
     Check-Exit 'Web build'
     pnpm run notices
@@ -96,6 +102,8 @@ try {
     foreach ($notice in @('LICENSE.txt','THIRD-PARTY-NOTICES.txt')) {
         Copy-Item -LiteralPath "$desktop/src-tauri/notices/$notice" -Destination "$stage/$notice"
     }
+    node scripts/check-desktop-package.mjs msix $stage
+    Check-Exit 'MSIX architecture, logos and credits'
     & $MakeAppx pack /d $stage /p "$work/candidate.msix" /o
     Check-Exit 'MakeAppx pack'
     & $MakeAppx unpack /p "$work/candidate.msix" /d "$work/verify" /o
@@ -106,7 +114,7 @@ try {
             throw "MSIX round trip failed for $relative"
         }
     }
-    Move-Item -LiteralPath "$work/candidate.msix" -Destination $output -Force
+    Move-Item -LiteralPath "$work/candidate.msix" -Destination $output
     Get-FileHash -LiteralPath $output
     Write-Host 'Unsigned store package staged. No upload or signing performed.'
 } finally {

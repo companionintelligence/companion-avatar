@@ -1,9 +1,10 @@
 // Prepare a WebSpatial IPA. Uploading is deliberately separate from the build.
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { isDeepStrictEqual } from 'node:util'
 import { checkReportEndpoint } from '../../../scripts/report-endpoint.mjs'
 import { checkRelease } from '../../mobile/scripts/check-release.mjs'
 
@@ -39,7 +40,7 @@ export function plan(env, store, candidate = checkRelease()) {
   const args = ['build', '--platform', 'visionos', '--base', base, '--bundle-id', id, '--teamId', team,
     '--version', String(build)]
   if (store) args.push('--buildType', 'app-store-connect')
-  return { id, build, appleVersion, args,
+  return { id, build, appleVersion, args, base,
     settings: 'MARKETING_VERSION = ' + appleVersion + '\nCURRENT_PROJECT_VERSION = ' + build + '\n' }
 }
 
@@ -50,7 +51,42 @@ export function verifyIdentity(info, expected) {
   }
 }
 
-function main(mode) {
+// The pinned WebSpatial template omits a microphone usage message and permits
+// arbitrary HTTP loads. Override just the application target during archiving.
+export function writeVisionConfig(temp, expected) {
+  const config = join(temp, 'Version.xcconfig')
+  const plist = join(temp, 'Avatar.plist')
+  copyFileSync(new URL('./Avatar.plist', import.meta.url), plist)
+  writeFileSync(config, expected.settings +
+    'JUNE_INFO_web_spatial = ' + plist + '\n' +
+    'INFOPLIST_FILE = $(JUNE_INFO_$(TARGET_NAME:identifier))\n', { mode: 0o600 })
+  return config
+}
+
+export function verifyPrivacy(info) {
+  if (!info.NSMicrophoneUsageDescription?.trim() || Object.keys(info.NSAppTransportSecurity ?? {}).length) {
+    throw new Error('Missing visionOS microphone purpose or unexpected network exceptions')
+  }
+}
+
+// The WebSpatial CLI reads the local manifest even when the hosted origin
+// serves an unrelated web app. Check the actual entry point before signing.
+export async function verifyHost(base, request = fetch) {
+  const local = JSON.parse(readFileSync(new URL('../public/manifest.json', import.meta.url), 'utf8'))
+  const get = async path => {
+    const response = await request(new URL(path, base), { redirect: 'error', signal: AbortSignal.timeout(15000) })
+    if (!response.ok) throw new Error('WebSpatial host returned HTTP ' + response.status)
+    return response
+  }
+  const html = await (await get(base)).text()
+  if (!/<html\b[^>]*\bclass=["'][^"']*\bis-spatial\b/i.test(html)) {
+    throw new Error('Expected the XR_ENV=avp WebSpatial entry point')
+  }
+  const manifest = await (await get('/manifest.json')).json().catch(() => null)
+  if (!isDeepStrictEqual(manifest, local)) throw new Error('Hosted WebSpatial manifest differs from candidate')
+}
+
+async function main(mode) {
   if (!['check', 'preview', 'store'].includes(mode)) throw new Error('Choose check, preview or store')
   const expected = plan(process.env, mode !== 'preview')
   if (mode === 'check') return console.log('visionOS candidate inputs OK', expected.appleVersion, expected.build)
@@ -58,10 +94,10 @@ function main(mode) {
   process.chdir(fileURLToPath(new URL('../', import.meta.url)))
   const folder = 'build/' + mode + '-' + expected.build
   if (existsSync(folder)) throw new Error('Use a clean checkout or move the previous output first')
+  await verifyHost(expected.base)
   const temp = mkdtempSync(join(tmpdir(), 'avatar-vision-'))
   try {
-    const config = join(temp, 'Version.xcconfig')
-    writeFileSync(config, expected.settings, { mode: 0o600 })
+    const config = writeVisionConfig(temp, expected)
     execFileSync('webspatial-builder', [...expected.args, '--export', folder], {
       env: { ...process.env, XR_ENV: 'avp', XCODE_XCCONFIG_FILE: config,
         VITE_XR_SENTRY_DSN: process.env.XR_SENTRY_DSN || '', VITE_XR_PACKAGE: 'vision' }, stdio: 'inherit'
@@ -74,10 +110,12 @@ function main(mode) {
       .split('\n').filter(entry => /^Payload\/[^/]+\.app\/Info\.plist$/.test(entry))
     if (entries.length !== 1) throw new Error('Expected one app bundle')
     const input = execFileSync('unzip', ['-p', ipa, entries[0]])
-    verifyIdentity(JSON.parse(execFileSync('plutil', ['-convert', 'json', '-o', '-', '-'], { input })), expected)
+    const info = JSON.parse(execFileSync('plutil', ['-convert', 'json', '-o', '-', '-'], { input }))
+    verifyIdentity(info, expected)
+    verifyPrivacy(info)
     console.log('Verified local visionOS IPA', ipa)
   } finally {
     rmSync(temp, { recursive: true, force: true })
   }
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main(process.argv[2])
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main(process.argv[2])

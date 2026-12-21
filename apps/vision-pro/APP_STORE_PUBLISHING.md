@@ -23,12 +23,12 @@ Run these checks from the repository root.
 ```bash
 pnpm install --frozen-lockfile
 node apps/mobile/scripts/check-release.mjs
-node --test apps/mobile/tests/release-candidate.test.mjs apps/mobile/tests/reporting.test.mjs
+node --test apps/mobile/tests/release-candidate.test.mjs apps/mobile/tests/reporting.test.mjs apps/vision-pro/scripts/store-build.test.mjs
 pnpm --filter @ci-avatar/vision-pro check:avp
 VITE_XR_PACKAGE=vision XR_ENV=avp pnpm --filter @ci-avatar/vision-pro build
 ```
 
-The last command builds the spatial web client. Verify its hosted origin, report route and content before archiving. A regular browser build cannot establish that the installed headset app works. The [Vite configuration](vite.config.ts) and [report tests](../../scripts/report-endpoint.test.mjs) check the HTTPS setting. Exercise the actual report flow and verify that the receiver returns a successful response to a consented report.
+The last command builds the spatial web client. Deploy the approved spatial build to its own HTTPS origin. The preview and store commands fetch the selected entry page and `/manifest.json` before signing. They require the spatial page marker and an exact JSON match to the local candidate. The offline `check:avp` command only validates configuration. A regular browser build cannot establish that the installed headset app works. The [Vite configuration](vite.config.ts) and [report tests](../../scripts/report-endpoint.test.mjs) check the HTTPS setting. Exercise the actual report flow and verify that the receiver returns a successful response to a consented report.
 
 ## Verify the spatial web client
 
@@ -44,5 +44,7 @@ pnpm --filter @ci-avatar/vision-pro build:avp:store
 ```
 
 The preview and store commands write separate directories under `apps/vision-pro/build`. They can invoke Xcode signing and provisioning. Neither command uploads. The wrapper passes the numeric build to WebSpatial, sets the marketing version through an Xcode configuration and checks the exported IPA for the XROS platform, bundle ID and both versions. It rejects an existing output folder.
+
+The [application property list](scripts/Avatar.plist) supplies the microphone purpose and keeps default transport security. The wrapper checks both in the exported app. On a WebSpatial SDK update, compare the generated scene and URL configuration with this file before signing. No deep links are configured in this candidate.
 
 Before any separately authorized upload, check the installed app on Vision Pro for launch, gaze selection, text input, microphone denial, resume, permissions and reply reporting. Verify the intended record and use an authenticated Apple upload tool. Review processing status and release controls in App Store Connect before submitting.

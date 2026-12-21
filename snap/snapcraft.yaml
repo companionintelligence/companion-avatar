@@ -46,6 +46,8 @@ parts:
   avatar-companion:
     plugin: nil
     source: .
+    build-environment:
+      - VITE_XR_PACKAGE: desktop
     build-snaps:
       - node/22/stable
       - rustup/latest/stable
@@ -63,7 +65,7 @@ parts:
       - libayatana-appindicator3-1
       - libwebkit2gtk-4.1-0
     override-build: |
-      set -eux
+      set -eu
       rustup default stable
       # The desktop build runs cargo in apps/desktop/src-tauri, which pins its Rust in rust-toolchain.toml.
       rustup toolchain install "$(sed -n 's/^channel = "\(.*\)"$/\1/p' apps/desktop/src-tauri/rust-toolchain.toml)" --profile minimal
@@ -85,4 +87,7 @@ parts:
       test "$(dpkg-deb -f "$1" Version)" = "$(node -p "require('./package.json').version")"
       dpkg-deb -x "$1" "$CRAFT_PART_INSTALL"
       test -x "$CRAFT_PART_INSTALL/usr/bin/avatar-companion-desktop"
-      find "$CRAFT_PART_INSTALL/usr" -name THIRD-PARTY-NOTICES.txt -exec grep -lF react-ai-voice-avatar {} \; | grep -q .
+      for credit in react-ai-voice-avatar Rocketbox Kokoro-82M; do
+        find "$CRAFT_PART_INSTALL/usr" -name THIRD-PARTY-NOTICES.txt -exec grep -lF "$credit" {} \; | grep -q .
+      done
+      find "$CRAFT_PART_INSTALL/usr" -name LICENSE.txt -exec grep -lF PolyForm {} \; | grep -q .

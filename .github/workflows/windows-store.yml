@@ -16,6 +16,7 @@ jobs:
     env:
       AVATAR_NOTICES_STRICT: '1'
       STORE_VERSION: ${{ inputs.version }}
+      MSIX_DISPLAY_NAME: ${{ vars.MSIX_DISPLAY_NAME }}
       MSIX_PACKAGE_NAME: ${{ vars.MSIX_PACKAGE_NAME }}
       MSIX_PUBLISHER: ${{ vars.MSIX_PUBLISHER }}
       MSIX_PUBLISHER_DISPLAY_NAME: ${{ vars.MSIX_PUBLISHER_DISPLAY_NAME }}
