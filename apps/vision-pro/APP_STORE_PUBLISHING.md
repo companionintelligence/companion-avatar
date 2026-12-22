@@ -2,6 +2,10 @@
 
 The [v1.2.0-rc.2 candidate](../../release/candidate.json) sets the app version to 1.2.0, Apple marketing version to 1.2 and build to 504004. For the visionOS 1.2 update set `XR_BUILD_NUMBER=504005`. Check availability on that platform and match the registered identifier before signing. The separate iPhone and iPad release targets 1.2 in place of the 1.1 draft, with manual release. Check the visionOS listing independently.
 
+## Check the native room
+
+The native preview and store builds include [June in your room](ROOM.md). Run the motion checks and test the mixed space on a headset before distributing a new build. A web-only deploy cannot update the native rig or controls.
+
 ## Verify the inputs
 
 Use a clean release checkout on a Mac with Xcode and the visionOS SDK. Supply the values in an untracked `.env.local` inside `apps/vision-pro`. The [check](scripts/store-build.mjs) requires the registered team and bundle ID and public HTTPS endpoints without credentials or query strings.
@@ -24,7 +28,7 @@ Run these checks from the repository root.
 ```bash
 pnpm install --frozen-lockfile
 node apps/mobile/scripts/check-release.mjs
-node --test apps/mobile/tests/release-candidate.test.mjs apps/mobile/tests/reporting.test.mjs apps/vision-pro/scripts/store-build.test.mjs
+node --test apps/mobile/tests/release-candidate.test.mjs apps/mobile/tests/reporting.test.mjs apps/vision-pro/scripts/*.test.mjs
 pnpm exec vitest run --config apps/vision-pro/tests/vitest.config.ts
 pnpm --filter @ci-avatar/vision-pro check:avp
 VITE_XR_PACKAGE=vision XR_ENV=avp pnpm --filter @ci-avatar/vision-pro build

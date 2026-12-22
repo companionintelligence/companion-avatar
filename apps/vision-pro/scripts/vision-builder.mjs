@@ -1,10 +1,11 @@
 // Invoke the pinned SDK's build command with a fix scoped to its generated copy.
 // An ID restored by visionOS survives process exit. The SDK's Swift dictionary
 // does not, and the default WindowGroup force-unwraps that missing scene.
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
+import { installRoom } from './install-room.mjs'
 
 export function restoreWindow(source) {
   const target = '            let spatialScene = SpatialApp.Instance.getScene(windowData)\n' +
@@ -28,7 +29,7 @@ export function restoreWindow(source) {
 export function patchProject(project) {
   const file = join(project, 'web-spatial/WebSpatialApp.swift')
   const updated = restoreWindow(readFileSync(file, 'utf8'))
-  writeFileSync(file, updated)
+  installRoom(project, updated)
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
