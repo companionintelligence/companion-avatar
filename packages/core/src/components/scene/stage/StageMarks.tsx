@@ -44,14 +44,20 @@ function spot(): CanvasTexture | undefined {
   return new CanvasTexture(canvas)
 }
 
-/** What stands an avatar on the floor under lights that come from everywhere. */
-export function FootShadow() {
+/** What stands an avatar on the floor under light from everywhere. `faint` is for a floor of any colour. */
+export function FootShadow({ faint = false }: { faint?: boolean }) {
   const texture = useMemo(spot, [])
   useEffect(() => () => texture?.dispose(), [texture])
   return (
     <mesh rotation-x={-Math.PI / 2} position-y={0.012} renderOrder={1} raycast={() => null}>
       <planeGeometry args={[1.15, 0.95]} />
-      <meshBasicMaterial map={texture} transparent depthWrite={false} toneMapped={false} />
+      <meshBasicMaterial
+        map={texture}
+        transparent
+        opacity={faint ? 0.6 : 1}
+        depthWrite={false}
+        toneMapped={false}
+      />
     </mesh>
   )
 }
@@ -83,9 +89,9 @@ function dots(): CanvasTexture | undefined {
 
 /**
  * The studio has no floor to see, so a walk there would look like sliding about in fog. This one appears for
- * the walk and goes again once the avatar is back in its place.
+ * the walk and goes again once the avatar is back in its place. Somebody who stands on it sees it `always`.
  */
-export function StudioFloor() {
+export function StudioFloor({ always = false }: { always?: boolean }) {
   const plane = useRef<Mesh>(null)
   const texture = useMemo(dots, [])
   useEffect(() => () => texture?.dispose(), [texture])
@@ -94,7 +100,7 @@ export function StudioFloor() {
     if (!mesh) return
     const { away, busy } = StageState.get()
     const material = mesh.material as MeshBasicMaterial
-    material.opacity += ((away || busy ? 1 : 0) - material.opacity) * Math.min(1, dt * 2.5)
+    material.opacity += ((always || away || busy ? 1 : 0) - material.opacity) * Math.min(1, dt * 2.5)
     mesh.visible = material.opacity > 0.01
   })
   return (

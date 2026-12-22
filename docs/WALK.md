@@ -2,6 +2,8 @@
 
 Walk is a WebXR experiment for clear, level indoor spaces. The routes move the **avatar**. Keep your own path clear and observe your headset boundary. Furniture, people, stairs, drop-offs and other hazards can be absent or wrong in a room model. Stay indoors and off roads. The software never guides a person through a space.
 
+Walk is a page of its own. For a headset in the app itself, see [HEADSET.md](HEADSET.md).
+
 ## Start in the courtyard
 
 Start the built web app with the [README preview commands](../README.md#walk-with-a-companion). Pick a story or use the selector at the top. Changing companions starts a new session.

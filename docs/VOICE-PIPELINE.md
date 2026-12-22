@@ -36,9 +36,9 @@ Return this public runtime configuration from `GET /config.json`. Keep credentia
 
 The [connection test](../packages/core/src/services/connection/useRememberedConnection.dom.test.tsx) covers the first-visit health check. Return JSON with `reachable: true` from `GET /api/health` only when chat is ready. A user-saved proxy at another address still needs a manual check.
 
-Tap **Talk to June**, grant any requested permission, speak, and tap **Send voice**. The [microphone tests](../packages/core/src/services/stt/useJuneTalk.dom.test.tsx) cover permission refusal, background cancellation, late responses and 16 kHz mono capture. The [XR entry tests](../packages/core/src/components/control/ControlOverlay.dom.test.tsx) verify that AR and VR entry leave the mic closed for the guide. In a headset, select the same label in the scene. Check controller or gaze selection, microphone permission and session exit on the device.
+Tap **Talk to June**, grant any requested permission, speak, and tap **Send voice**. The [microphone tests](../packages/core/src/services/stt/useJuneTalk.dom.test.tsx) cover permission refusal, background cancellation, late responses and 16 kHz mono capture. The [XR entry tests](../packages/core/src/components/control/ControlOverlay.dom.test.tsx) verify that AR and VR entry leave the mic closed for the guide. In a headset, select the same label on the [panel](HEADSET.md#the-panel). Check controller or gaze selection, microphone permission and session exit on the device.
 
-The [browser check](../scripts/check-june-browser.mjs) exercises capture, raw Float32 transcription, streamed chat, timed WAV playback and first-viseme telemetry. It intercepts requests and uses a synthetic microphone and tone. Run it against an existing build with Chrome installed. WebGPU mode requires a working adapter. The [IWER check](../scripts/check-june-xr.mjs) simulates a Quest 3, substitutes a minimal controller profile and drives the trigger in both immersive modes. It verifies the scene scale after recentering and checks that session entry leaves the microphone closed.
+The [browser check](../scripts/check-june-browser.mjs) exercises capture, raw Float32 transcription, streamed chat, timed WAV playback and first-viseme telemetry. It intercepts requests and uses a synthetic microphone and tone. Run it against an existing build with Chrome installed. WebGPU mode requires a working adapter. The [IWER check](../scripts/check-june-xr.mjs) simulates a Quest 3, substitutes a minimal controller profile and drives the trigger in both immersive modes. It presses the panel inside the headset, checks that session entry leaves the microphone closed, changes the avatar's size and back, and sends one spoken turn in each mode.
 
 ```sh
 JUNE_CHROME=1 node scripts/check-june-browser.mjs apps/web/dist webgl2
@@ -72,22 +72,78 @@ For a live latency measurement, begin at **Send voice** and time through audible
   transcription, or the recognizer's unfinished result). If the mic is wanted and cannot be opened (refused,
   or the detector fails to load or start), `useAgent` calls `onMicUnavailable` and both apps turn the setting
   off.
-- **TTS** (`services/tts/`) — four selectable modes (`TTSConfig.mode`):
-  - `browser` — `speechSynthesis`.
-  - `local` — a Web Worker running **vits-web** (Piper VITS models) loaded from a CDN.
-  - `remote` — an **OpenAI-compatible** `/v1/audio/speech` endpoint (`tts-1`).
-  - `pocket` — **Pocket TTS** server (default; `localhost:8000`; voices marius/javert/jean/…).
+- **TTS** (`services/tts/`) — five kinds of voice (`TTSConfig.mode`), picked in Settings › Voice:
+  - `browser` (the default) — the device's own voices, through `speechSynthesis`. Nothing to install. The hosts'
+    [recorded lines](#recorded-lines) play in this mode too.
+  - `local` — Piper voices through **vits-web**, in a Web Worker (`vits.worker.ts`). A voice is about 60 MB and is
+    downloaded the first time it speaks. The phone stores' builds leave this out.
+  - `remote` — `POST /api/tts` on the proxy, which asks the speech server at `APP_TTS_URL`.
+  - `headtts` — `POST /api/tts/timed` on the proxy, with a HeadTTS server behind it: Kokoro's voices, and the time
+    of every mouth shape.
+  - `pocket` — a **Pocket TTS** server, at `localhost:8000` unless `VITE_POCKET_TTS_URL` says otherwise.
   Messages are queued and played in order; a network-dead Pocket server degrades to silent text chat.
-- **Visemes / lip-sync** (`services/visemes/`) — mouth shapes are driven by **`WhisperData`**
-  (`words` + `wtimes` + `wdurations`). Because the local TTS engines don't emit timings,
-  `tts/whisperDataGenerator.approximateWhisperDataFromText()` synthesizes approximate word timings
-  from the text; `Xenova/whisper-tiny` is available for real alignment.
+- **Lip-sync** (`services/face/speechSource.ts`) — the mouth follows the best timings there are: exact shapes from
+  HeadTTS or a recording, else the words' times with shapes from the letters, else the loudness and spectrum of the
+  sound. See the [lip-sync tests](../packages/core/src/services/face/lipsyncTiers.node.test.ts).
 - **Barge-in** — `bargeInEnabled` (Settings › Behavior). On, the app listens while the avatar speaks, so a
   new utterance can cancel the reply. Off, speech heard while the avatar is speaking is ignored.
-- **Lookahead** — `remote` and `headtts` modes ask for the next breath's audio while one plays.
+- **Lookahead** — `remote` and `headtts` modes ask for the next breath's audio while one plays, and the next recorded
+  line is fetched the same way.
 
-**Gaps:** no **voice cloning** (fixed Piper/Pocket voices); no per-avatar voice identity; viseme
-timing is approximate; TTS runs client-side or against an ad-hoc Pocket server, not through the BFF.
+**Gaps:** no **voice cloning** (each engine has its own fixed voices). Exact mouth shapes only from HeadTTS and the
+recordings.
+
+### Whose voice
+
+Each of the cast has a Kokoro voice, a gender and an accent in
+[`characters.ts`](../packages/core/src/services/characters/characters.ts).
+[`castVoice()`](../packages/core/src/services/characters/castVoice.ts) turns them into something the chosen engine
+knows, and its [tests](../packages/core/src/services/characters/castVoice.node.test.ts) go through every mode:
+
+| Mode | What a character speaks with |
+|---|---|
+| `browser` | Their recordings, while every word is scripted. Otherwise a voice of the device with their gender and accent ([how it is chosen](../packages/core/src/services/tts/deviceVoice.node.test.ts)). |
+| `headtts` | Their own Kokoro voice. |
+| `local`, `pocket` | One of the engine's voices that is like theirs. |
+| `remote` | The server's own voice. It may not know Kokoro's names, so it is never sent one. |
+
+A voice picked in Settings always wins over all of these. "Automatic", the first in every list, brings the character's
+own voice back. "Hear it" says one sentence with the settings as they are, and the speed (0.7 to 1.4 times) keeps the
+pitch: the device's voices change speed themselves, and every other sound is stretched by
+[`tempo.ts`](../packages/core/src/services/tts/tempo.ts) together with its timings. See the tests of the
+[picker](../packages/core/src/components/control/VoicePicker.dom.test.tsx) and of the
+[stretching](../packages/core/src/services/tts/tempo.node.test.ts).
+
+### Recorded lines
+
+The hosts are recorded saying every sentence of their own scene's script and all that any host can say: about moving,
+what they can do in augmented reality, to somebody in danger, and the sentence that "Hear it" uses
+([`linesToRecord.ts`](../packages/core/src/services/tts/linesToRecord.ts)). Each sentence is an MP3 in
+`assets/voices/<character>/`, named by a hash of its words and the voice. A table for each character in
+`packages/core/src/services/tts/recorded/` has the times of its words and mouth shapes. June's first eleven lines are
+the released files in `assets/environments/bay07/`: they have a place in her table and are never written again.
+
+After any change to what a host can say, or to their voice, run
+
+```sh
+node scripts/voices/record.mjs --python <python with kokoro 0.9.4> [--voices <folder of .pt voices>]
+node scripts/voices/record.mjs --check
+```
+
+It takes the sentences from the app's own source, speaks the new and changed ones with
+[Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) and deletes the files nobody says any more. A second run
+changes nothing. `--check` measures every file: loudness, peak, pace, the silence at both ends, the times, and whether
+anything follows the last word. It needs `ffmpeg` and `lame`. The log shows the sounds Kokoro chose, and the words that
+are not in its dictionary.
+
+Kokoro gives the last sound of a short line up to half a second, and some voices fill what is left of it with a hiss or
+a murmur, so that "After you" is heard as "after youth". The recorder ends a line where its last sound ends
+([`audio.mjs`](../scripts/voices/audio.mjs), [tests](../scripts/voices/audio.test.mjs)).
+
+A sentence is only ever played for exactly its own words. One without a recording is spoken by the device, so a script
+can change before it is recorded, but a [test](../packages/core/src/services/tts/recordings.node.test.ts) fails until
+it is. The mouth shapes come from the phonemes' own times (`scripts/voices/visemes.mjs`,
+[tests](../scripts/voices/visemes.test.mjs)).
 
 ## 3. Research — self-hostable cloning TTS (mid-2026)
 

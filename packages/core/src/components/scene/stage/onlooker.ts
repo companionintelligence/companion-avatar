@@ -122,8 +122,17 @@ export function carry([x, y, z]: Triple, from: Anchor, to: Anchor): Triple {
   return [to.x + dx * cos + dz * sin, to.y + (y - from.y) * grown, to.z - dx * sin + dz * cos]
 }
 
-/** Whether the pointer moved so far between down and up that it was dragging the view. A ray has no pixels. */
-export const wasDrag = ({ delta }: { delta?: number }) => (delta ?? 0) > 6
+/**
+ * Whether the pointer moved so far between down and up that it was dragging the view. A headset's ray and a
+ * fingertip have no pixels to count, and the pointer events library throws when it is asked for them.
+ */
+export function wasDrag(event: { readonly delta?: number }): boolean {
+  try {
+    return (event.delta ?? 0) > 6
+  } catch {
+    return false
+  }
+}
 
 /** Which way to look from one point to see another, for a body facing `yaw`: left and up are positive. */
 export function lookAngles(

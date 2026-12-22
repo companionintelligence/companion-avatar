@@ -1,9 +1,13 @@
 import { useCursor } from '@react-three/drei'
 import type { ThreeEvent } from '@react-three/fiber'
+import { useSimpleStore } from '@hexafield/simple-store/react'
 import { useMemo, useRef, useState } from 'react'
 import { ExtrudeGeometry, Shape, ShapeGeometry, type Group } from 'three'
 import type { Point, Stage } from '@ci-avatar/engine/walk'
-import { aimAt, direct, director } from '../../../services/stage'
+import { StageState, aimAt, direct, director, type StageStatus } from '../../../services/stage'
+import { RealRoomState, type RealRoomStatus } from '../../../services/stage/realRoom'
+import { NameTag } from '../xr/NameTag'
+import { pointTo } from '../xr/link'
 import { wasDrag } from './onlooker'
 
 /** High enough that a tap on a table is a tap on the table, and low enough to see over. */
@@ -17,12 +21,22 @@ const outline = (points: readonly Point[]) => {
   return shape
 }
 
+interface StageTouchProps {
+  stage: Stage
+  inXR: boolean
+  /** How high the avatar's head is in the scene, metres. */
+  headHeight: () => number
+}
+
 /**
  * What can be tapped, clicked or pointed a headset's ray at: the floor to walk there, and each thing to be
- * shown it. A second tap on a thing the avatar is at starts it, or stops it. None of it is drawn. Furniture takes its own taps, so a tap on a desk is not one on the floor
- * behind it, and the avatar walks up to the desk.
+ * shown it. A second tap on a thing the avatar is at starts it, or stops it. None of it is drawn. Furniture
+ * takes its own taps, so a tap on a desk is not one on the floor behind it, and the avatar walks up to the
+ * desk.
+ *
+ * A headset has no cursor that changes over a thing, so there the thing's name appears.
  */
-export function StageTouch({ stage }: { stage: Stage }) {
+export function StageTouch({ stage, inXR, headHeight }: StageTouchProps) {
   const group = useRef<Group>(null)
   const [over, setOver] = useState<string>()
   useCursor(over !== undefined)
@@ -39,17 +53,23 @@ export function StageTouch({ stage }: { stage: Stage }) {
     [stage]
   )
 
+  const spot = ({ point }: ThreeEvent<MouseEvent>): Point => {
+    const { x, z } = group.current?.worldToLocal(point.clone()) ?? point
+    return { x, z }
+  }
   const walk = (event: ThreeEvent<MouseEvent>) => {
     event.stopPropagation()
-    if (wasDrag(event) || !group.current) return
-    const { x, z } = group.current.worldToLocal(event.point.clone())
-    aimAt({ x, z })
+    if (wasDrag(event)) return
+    aimAt(spot(event))
     direct({ do: 'there' })
   }
+  const point = inXR ? (event: ThreeEvent<PointerEvent>) => pointTo(spot(event)) : undefined
+  const named = inXR && stage.things.find(({ id }) => id === over)
 
   return (
-    <group ref={group}>
-      <mesh name="stage-floor" geometry={floor} visible={false} onClick={walk} />
+    <group ref={group} pointerEventsType={{ allow: 'ray' }}>
+      {named && <NameTag thing={named} headHeight={headHeight} />}
+      <mesh name="stage-floor" geometry={floor} visible={false} onClick={walk} onPointerMove={point} />
       {blocks.map((block, i) => (
         <mesh key={i} geometry={block} visible={false} onClick={walk} />
       ))}
@@ -83,5 +103,26 @@ export function StageTouch({ stage }: { stage: Stage }) {
           )
       )}
     </group>
+  )
+}
+
+/** The avatar, for a headset's ray. It waves back, and is out of the way while it is being placed. */
+export function AvatarTouch() {
+  const [{ ready }] = useSimpleStore(StageState) as [StageStatus, unknown]
+  const [{ state }] = useSimpleStore(RealRoomState) as [RealRoomStatus, unknown]
+  return (
+    <mesh
+      name="avatar-touch"
+      position-y={0.88}
+      visible={false}
+      pointerEvents={ready && state !== 'placing' ? 'auto' : 'none'}
+      pointerEventsType={{ allow: 'ray' }}
+      onClick={(event) => {
+        event.stopPropagation()
+        direct({ do: 'perform', move: 'wave' })
+      }}
+    >
+      <cylinderGeometry args={[0.24, 0.24, 1.7, 12]} />
+    </mesh>
   )
 }

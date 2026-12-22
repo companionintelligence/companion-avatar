@@ -1,7 +1,6 @@
-import { XRVoiceButton } from './XRVoiceButton'
 import { OrbitControls } from '@react-three/drei'
 import { Canvas, useThree } from '@react-three/fiber'
-import { createXRStore, XR, XROrigin, type XRStore } from '@react-three/xr'
+import { XR, type XRStore } from '@react-three/xr'
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import type { JuneTalk } from '../../services/stt/useJuneTalk'
@@ -14,6 +13,7 @@ import { AvatarModel } from './avatar/AvatarModel'
 import { AvatarLightingRig } from '../avatar/AvatarLightingRig'
 import { isNativeShell } from '../../config/nativeShell'
 import { resolveAvatarScale } from '../avatar/avatarSizing'
+import { direct } from '../../services/stage'
 import { sceneFor } from './environment/scenes'
 import { Room } from './environment/scenes/rooms'
 import { StudioEnvironment } from './environment/StudioEnvironment'
@@ -28,7 +28,10 @@ import type { DeviceCapabilities, RenderQuality } from './rendering/RendererConf
 import { desktopRenderer, requestsWebGPU } from './rendering/guideRenderer'
 import { PostProcessing } from './rendering/PostProcessing'
 import { XREnhancements } from './rendering/XREnhancements'
-
+import { Headset } from './xr/Headset'
+import { PhoneBar } from './xr/PhoneBar'
+import { headset } from './xr/link'
+import { createHeadsetStore, useHeadset } from './xr/headsetStore'
 
 interface Scene3DProps {
   talk?: JuneTalk
@@ -66,13 +69,17 @@ const SceneContent = ({
   const controlsRef = useRef<React.ComponentRef<typeof OrbitControls> | null>(null)
   const { camera, gl, size: viewportSize } = useThree()
   const inXR = camera === gl.xr?.getCamera()
+  const real = useHeadset(store, ({ mode }) => mode === 'immersive-ar')
   const isPortrait = viewportSize.height > viewportSize.width
   const scene = sceneFor(sceneConfig.environment)
   const { look } = scene
+  // The scene's own light would be wrong in the visitor's room, which nothing here can match. Plain light,
+  // a little below a studio's, is right most often.
+  const [rigScale, iblIntensity] = real ? [0.7, 0.7] : [look.rigScale, look.iblIntensity]
   const lightRef = useRef<THREE.DirectionalLight>(null)
   const shadowRef = useRef<THREE.Mesh>(null)
   const onlooker = useMemo(() => new Onlooker(), [])
-  const { frameHead, recenter, headHeight, origin } = useCameraFraming(
+  const { frameHead, recenter, headHeight } = useCameraFraming(
     inXR ? null : camera, controlsRef, worldGroupRef, sceneConfig, isPortrait ? 0 : (look.shift ?? 0), onlooker
   )
 
@@ -107,8 +114,7 @@ const SceneContent = ({
 
   return (
     <XR store={store}>
-      <XROrigin {...origin} />
-      {talk && <XRVoiceButton talk={talk} />}
+      <Headset talk={talk} stage={scene.stage} headHeight={headHeight} />
       {!inXR && (
         // What it looks at is not a prop: it moves with the avatar, and useCameraFraming sets it.
         <OrbitControls
@@ -128,11 +134,11 @@ const SceneContent = ({
           {/* Enhanced lighting setup with quality-based shadows.
               Every intensity here is scaled by the environment's rigScale — 1 for the plain
               studio viewport, so those numbers are untouched. */}
-          <ambientLight intensity={0.5 * look.rigScale} color={0xffffff} />
+          <ambientLight intensity={0.5 * rigScale} color={0xffffff} />
           <directionalLight
             ref={lightRef}
             position={[3, 5, 5]}
-            intensity={1.5 * look.rigScale}
+            intensity={1.5 * rigScale}
             color={0xffffff}
             castShadow={useShadows}
             shadow-mapSize={[shadowMapSize, shadowMapSize]}
@@ -144,10 +150,10 @@ const SceneContent = ({
             shadow-camera-top={5}
             shadow-camera-bottom={-5}
           />
-          <directionalLight position={[-3, 3, 2]} intensity={0.6 * look.rigScale} color={0xeeeeff} />
-          <directionalLight position={[0, 3, -5]} intensity={0.4 * look.rigScale} color={0xffeedd} />
-          <directionalLight position={[0, -2, 2]} intensity={0.3 * look.rigScale} color={0xffffff} />
-          <StudioEnvironment intensity={look.iblIntensity} />
+          <directionalLight position={[-3, 3, 2]} intensity={0.6 * rigScale} color={0xeeeeff} />
+          <directionalLight position={[0, 3, -5]} intensity={0.4 * rigScale} color={0xffeedd} />
+          <directionalLight position={[0, -2, 2]} intensity={0.3 * rigScale} color={0xffffff} />
+          <StudioEnvironment intensity={iblIntensity} />
         </>
       )}
 
@@ -159,8 +165,9 @@ const SceneContent = ({
           shadow), so the studio viewport keeps its transparent background while
           the figure stops floating. Skipped when shadows are off — a mesh that
           can never darken is just an extra draw call. It goes along under a
-          walking avatar, just above any floor the room has. */}
-      {useShadows && !scene.softShadow && (
+          walking avatar, just above any floor the room has. A real room has light
+          of its own, and a soft spot under the feet suits any of it. */}
+      {useShadows && !scene.softShadow && !real && (
         <mesh
           ref={shadowRef}
           receiveShadow
@@ -172,7 +179,8 @@ const SceneContent = ({
         </mesh>
       )}
 
-      <group ref={worldGroupRef} scale={worldScale}>
+      {/* Somebody who stands in it sees the scene at life size. */}
+      <group ref={worldGroupRef} scale={inXR ? 1 : worldScale}>
         <Room id={scene.id} />
         <Stage
           scene={scene}
@@ -201,10 +209,10 @@ const SceneContent = ({
             // capability, not what is rendering, and using it to pick a node
             // material broke every VRM on any WebGPU-capable machine. The avatar
             // asks the live renderer instead.
-            // Spatialise the voice only in a room.
+            // Spatialise the voice only in a room, or for somebody in a headset.
             // On the flat studio bust there is nowhere for it to come from, and
             // HRTF just makes a centred figure sound off-axis.
-            spatialAudio={scene.room}
+            spatialAudio={scene.room || inXR}
             selfShadows={quality.avatarSelfShadows}
           />
         </Stage>
@@ -227,7 +235,7 @@ const Scene3DComponent = ({ talk, sceneConfig, visemeService, emoteService, anim
   // The emulator starts on any page served from localhost, and every native shell is. Left on, it
   // rewrites the user agent and the layout inside the app. A shell has no WebXR to emulate anyway.
   const desktopGPU = sceneConfig.environment === 'retrofutura' && webGPUEnabled && requestsWebGPU()
-  const store = useMemo(() => createXRStore(isNativeShell() || requestsWebGPU() ? { emulate: false } : undefined), [])
+  const store = useMemo(() => createHeadsetStore(!isNativeShell() && !requestsWebGPU()), [])
   const { capabilities, quality, isLoading } = useRendererConfig()
   const worldGroupRef = useRef<THREE.Group>(null)
   const recenterSceneRef = useRef<(() => void) | undefined>(undefined)
@@ -241,24 +249,29 @@ const Scene3DComponent = ({ talk, sceneConfig, visemeService, emoteService, anim
 
   useEffect(() => {
     if (!onSceneActionsReady) return
+    // Somebody in a headset is brought round to the avatar, and it is the avatar that grows, not the room
+    // around them.
+    const worn = () => !!store.getState().session
     const actions: SceneActions = {
       recenter: () => {
+        if (worn()) return headset.recenter()
         recenterSceneRef.current?.()
-        // XROrigin follows the reset view. Zeroing it would put the viewer inside the rig.
         setWorldScale(1)
       },
       scaleBy: (delta: number) => {
+        if (worn()) return void direct({ do: 'size', size: delta > 0 ? 'bigger' : 'smaller' })
         setWorldScale((prev) => {
           const next = Math.min(2, Math.max(0.5, prev + delta))
           return next
         })
       },
       resetScale: () => {
-        setWorldScale(1)
+        if (worn()) direct({ do: 'size', size: 'life' })
+        else setWorldScale(1)
       }
     }
     onSceneActionsReady(actions)
-  }, [onSceneActionsReady])
+  }, [onSceneActionsReady, store])
 
   if (isLoading) {
     return (
@@ -320,6 +333,7 @@ const Scene3DComponent = ({ talk, sceneConfig, visemeService, emoteService, anim
           }}
         />
       </Canvas>
+      <PhoneBar store={store} />
     </div>
   )
 }

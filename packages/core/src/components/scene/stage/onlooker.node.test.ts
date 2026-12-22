@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { Onlooker, carry, lookAngles, type Anchor } from './onlooker'
+import { Onlooker, carry, lookAngles, wasDrag, type Anchor } from './onlooker'
 
 const half = Math.tan((25 * Math.PI) / 180)
 const lens = { half, far: 4.2 }
@@ -158,5 +158,20 @@ describe('where the eyes go', () => {
   it('counts from the way the body faces, the short way round', () => {
     expect(lookAngles(eye, Math.PI, { x: 0, y: 1.6, z: -2 }).yaw).toBeCloseTo(0)
     expect(lookAngles(eye, 3, { x: Math.sin(-3), y: 1.6, z: Math.cos(-3) }).yaw).toBeCloseTo(0.283, 2)
+  })
+})
+
+describe('telling a click from a drag', () => {
+  it('counts the pixels a mouse or a finger has moved', () => {
+    expect(wasDrag({ delta: 2 })).toBe(false)
+    expect(wasDrag({ delta: 40 })).toBe(true)
+  })
+  it("takes a headset's ray, which has no pixels and throws when it is asked, as a click", () => {
+    const ray = {
+      get delta(): number {
+        throw new Error('not supported')
+      }
+    }
+    expect(wasDrag(ray)).toBe(false)
   })
 })

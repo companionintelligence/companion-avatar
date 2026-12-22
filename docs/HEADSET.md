@@ -1,0 +1,121 @@
+# In a headset, or through a phone's camera
+
+Open **Controls** and choose **Enter VR** to stand in the scene with the avatar, or **Enter AR** to have the avatar
+stand in your own room. The buttons are greyed out in a browser without WebXR. Most of what [SCENES.md](SCENES.md) lists
+can be said here too. Entering never turns on the microphone.
+
+## The panel
+
+In a headset a small panel hangs low and to one side, an arm's length away. Point at it and select, pinch, or touch it
+with an index finger. It stays where it is while you look around, and comes along when you turn or walk away.
+
+| On the panel | What it does |
+| --- | --- |
+| The line at the top | Says what the avatar is doing, or what there is for you to do |
+| **Talk to …** | Turns the microphone on, until you press again, leave, or take the headset off |
+| **Stop** | Ends a walk, a gesture and a reply |
+| **Walk**, **Show me**, **Gestures** | What the avatar can be asked for, as under **Move** on the page |
+| **Adjust** | The avatar's size and the way it faces. In your own room also **Choose a place** |
+| **Recenter** | Brings you and the avatar face to face |
+| **Leave** | Takes you back to the page |
+| **Hide** | Puts the panel away. **Menu**, in the same spot, brings it back. So does A, B, X or Y on a controller |
+
+June takes one question at a time: press **Send voice** when you have asked it. There is no talk button where the browser
+cannot recognize speech and no server does it instead.
+
+## In a scene
+
+| To | Do this |
+| --- | --- |
+| Send the avatar somewhere | Point at the floor and select |
+| Be shown a thing | Point at it until its name appears, and select |
+| Go somewhere yourself | Push the left stick. The edge of the view darkens while you move |
+| Turn yourself | Push the right stick, 30 degrees at a time |
+
+You stay on the scene's floor, out of its furniture and out of the avatar. If your device is set to reduce motion, the
+left stick takes you half a metre at a time instead, and nothing glides or darkens.
+
+## In your own room
+
+1. Look around until a ring lies on the floor.
+2. Point where the avatar should stand. The arrow is the way it will face, and a thumbstick turns it.
+3. Select. Where there is no room for it, the ring turns red and the panel says so.
+
+Then ask as you would in a scene. Point at the floor and select to send the avatar there, or point and say “go over
+there”. The left stick steers it. It walks around the furniture that your headset knows of. “Have a seat” works when the
+headset has marked a couch, a bench, a chair or a stool with clear floor in front of it. The scene's own things are not
+in your room, so they are not offered either.
+
+What a headset knows of a room can be incomplete or wrong. The ways it finds are for the avatar. Watch your own step.
+
+If the headset loses its place, the avatar stops and stays where it is. The panel asks before it goes on.
+
+**Recenter** on the panel brings the avatar to you. Your headset's own recenter leaves it where it stands in the room.
+
+## On a phone
+
+The page's buttons stay on the screen, over the picture from the camera. Aim the middle of the screen at the floor and
+tap to place the avatar. After that a tap on the floor sends it there. The bar at the top has **Choose a place**, the
+size, the way it faces, and the way out. The message box and **Move** stay at the bottom.
+
+## What stays on the device
+
+The shape of your room is read frame by frame to place the avatar and to steer it. It is not stored, logged or sent, and
+no model is told of it. All it changes in what the avatar says is whether “have a seat” is among its suggestions. In a
+scene the headset is not asked about your room at all.
+
+The pictures of controllers and hands are fetched from `cdn.jsdelivr.net`. Without that host they are not drawn, and
+everything still works.
+
+## How it works
+
+The code is in [`scene/xr`](../packages/core/src/components/scene/xr).
+[`Headset.tsx`](../packages/core/src/components/scene/xr/Headset.tsx) runs a session. The headset moves its own camera,
+and only the origin that it measures from is ever moved. In your own room the floor is always at height zero, and the
+origin is moved until it is.
+
+- The floor is the surface that the device calls one. Without that it is where twelve hit tests in a row agree, and after
+  a few seconds of looking it is where the device supposes it to be.
+- The place of the avatar is held by an anchor where there are anchors.
+- [`Room`](../packages/engine/src/walk/room.ts) turns surfaces and depth into floor, furniture and seats for the
+  [`Walker`](../packages/engine/src/walk/navigation.ts).
+- [`RealRoomState`](../packages/core/src/services/stage/realRoom.ts) tells the page what is going on in the room: looking
+  for a floor, choosing a place, here, or lost.
+- A scene that takes a picture of itself, such as a shadow from above, sets `gl.xr.enabled` to `false` for it and puts
+  back the render target that it found. Otherwise three.js takes the picture from the visitor's eyes, the headset sees no
+  further than that other camera from then on, and the frame is drawn on the page and not in the headset.
+
+| What holds | Test |
+| --- | --- |
+| Entering never turns on the microphone | [`ControlOverlay.dom.test.tsx`](../packages/core/src/components/control/ControlOverlay.dom.test.tsx) |
+| Only a press turns it on in a headset, and leaving turns it off again | [`useVoice.dom.test.ts`](../packages/core/src/components/scene/xr/useVoice.dom.test.ts) |
+| Every button on the panel is at least 22 mm high and wide, and the panel never hangs in front of the avatar's face | [`panel.node.test.ts`](../packages/core/src/components/scene/xr/panel.node.test.ts) |
+| The name of a thing hangs clear of the avatar's face, whatever the avatar stands in front of | [`tagPlace.node.test.ts`](../packages/core/src/components/scene/xr/tagPlace.node.test.ts) |
+| The sticks keep a visitor on the floor, out of the furniture and off the avatar | [`visitor.node.test.ts`](../packages/core/src/components/scene/xr/visitor.node.test.ts) |
+| The avatar is put on clear floor, at least a metre away, and only where the visitor means it | [`placing.node.test.ts`](../packages/core/src/components/scene/xr/placing.node.test.ts), [`placement.node.test.ts`](../packages/core/src/components/scene/xr/placement.node.test.ts) |
+| It keeps its spot in the room when the device corrects itself or is recentered | [`realFloor.node.test.ts`](../packages/core/src/components/scene/xr/realFloor.node.test.ts) |
+| A gap in tracking under 0.75 s goes unnoticed. After a longer one nothing moves until the visitor says so | [`tracking.node.test.ts`](../packages/core/src/components/scene/xr/tracking.node.test.ts) |
+| A seat in a real room has the right height and clear floor in front of it | [`room.node.test.ts`](../packages/engine/src/walk/room.node.test.ts) |
+| On a phone, a tap on a button is not a tap on the floor behind it | [`PhoneBar.dom.test.tsx`](../packages/core/src/components/scene/xr/PhoneBar.dom.test.tsx) |
+
+## Try it on a computer
+
+Start the page with `pnpm dev:web` and open <http://localhost:5173>. In a browser without a headset, an emulated Quest 3
+starts with the page, with controls for the head and the hands. At any other address it stays away.
+
+This visits a scene and two captured rooms in the emulated headset. It uses the panel by ray, pinch and fingertip, loses
+its tracking half way through a walk, and stops at the first thing that is not as it should be. It takes about 40
+seconds.
+
+```sh
+node scripts/check-june-xr.mjs http://localhost:5173 --pictures=/tmp/headset
+```
+
+The emulator has perfect tracking, clean surfaces and no weight. Try these on a device before you rely on them:
+
+- the ring, the floor and the furniture in a room that nobody has tidied, and with no room set up on the headset
+- a look and a pinch on Vision Pro, and hands that shake
+- talking in the headset's own browser, with its question about the microphone
+- a phone's overlay, its taps, and floors with little to see on them
+- taking the headset off and putting it on again, a dark room, and a long walk
+- how the panel reads, how the clicks feel, how the glide sits with people, and whether the picture keeps up

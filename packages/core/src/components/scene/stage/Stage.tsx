@@ -1,4 +1,5 @@
 import { useFrame, useThree } from '@react-three/fiber'
+import { useXR } from '@react-three/xr'
 import { useCallback, useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react'
 import { useSimpleStore } from '@hexafield/simple-store/react'
 import {
@@ -27,10 +28,11 @@ import {
 import { setEars, setVoicePosition } from '../../../services/tts/audioGraph'
 import { AvatarState } from '../avatar/avatarState'
 import { avatarName, roomName, type SceneSpec } from '../environment/scenes'
+import { handTurn, hold } from '../xr/link'
 import { stageAnchors } from './anchors'
 import type { Onlooker } from './onlooker'
 import { FootShadow, GoalMark, StudioFloor } from './StageMarks'
-import { StageTouch } from './StageTouch'
+import { AvatarTouch, StageTouch } from './StageTouch'
 import { useArrowKeys } from './useArrowKeys'
 
 /** The part of OrbitControls that is moved along with the avatar. */
@@ -71,8 +73,11 @@ const settle = 1.2
 const sun = [3, 5, 5] as const
 
 /**
- * Where the avatar lives in a scene. It runs the director, stands the avatar where the director has it, tells
- * the avatar where the visitor is, and on a flat screen keeps the avatar in the picture.
+ * Where the avatar lives in a scene. It runs the director, stands the avatar where the director has it,
+ * tells the avatar where the visitor is, and on a flat screen keeps the avatar in the picture.
+ *
+ * In augmented reality the scene is the visitor's own room. The headset's side fills that stage in, and
+ * there is no avatar in it until it has been given a place.
  */
 export function Stage({
   scene,
@@ -89,22 +94,25 @@ export function Stage({
   children
 }: StageProps) {
   const mover = useRef<Group>(null)
+  const real = useXR((state) => state.mode === 'immersive-ar')
   const [{ selectedModel }] = useSimpleStore(AvatarState)
   useArrowKeys()
 
-  // A new scene, a new character and a new kind of visitor each start from the scene's own mark. This is a
-  // layout effect because the avatar measures its head, for the camera, in an ordinary one.
+  // A new scene, a new character and a new kind of visitor each start from the scene's own mark, or in the
+  // visitor's room from where the last one was put. This is a layout effect because the avatar measures its
+  // head, for the camera, in an ordinary one.
   const { stage } = scene
   useLayoutEffect(() => {
-    enterStage(stage)
+    const here = real ? director.stage : stage
+    enterStage(here)
     onlooker.reset()
     sight.life = life
     sight.size = life * StageState.get().size
-    mover.current?.position.set(stage.start.x, 0, stage.start.z)
-    mover.current?.rotation.set(0, stage.start.yaw, 0)
+    mover.current?.position.set(here.start.x, 0, here.start.z)
+    mover.current?.rotation.set(0, here.start.yaw, 0)
     mover.current?.scale.setScalar(sight.size)
     mover.current?.updateWorldMatrix(true, true)
-  }, [stage, selectedModel, inXR, life, onlooker])
+  }, [stage, selectedModel, inXR, real, life, onlooker])
   useLayoutEffect(() => leaveStage, [])
 
   const away = wide[portrait ? 'portrait' : 'landscape']
@@ -150,6 +158,8 @@ export function Stage({
     return () => view.removeEventListener('start', taken)
   }, [controls, inXR, onlooker])
 
+  /** Whether a voice comes from somewhere. On a flat screen without a room there is nowhere for it to be. */
+  const placed = scene.room || inXR
   const order = useRef<Action>(undefined)
   const heading = useRef(Math.PI)
   const scratch = useRef({
@@ -172,44 +182,52 @@ export function Stage({
     const inStage = scratch.stage.copy(group.matrixWorld).invert()
     eye.setFromMatrixPosition(camera.matrixWorld)
     ahead.set(0, 0, -1).transformDirection(camera.matrixWorld)
-    if (scene.room) setEars(eye, ahead, up.set(0, 1, 0).transformDirection(camera.matrixWorld))
+    if (placed) setEars(eye, ahead, up.set(0, 1, 0).transformDirection(camera.matrixWorld))
     eye.applyMatrix4(inStage)
     ahead.transformDirection(inStage)
     Object.assign(sight.visitor, { x: eye.x, y: eye.y, z: eye.z })
     // Looking straight down has no heading, and keeps the last one.
     if (Math.hypot(ahead.x, ahead.z) > 0.1) heading.current = Math.atan2(ahead.x, ahead.z)
 
-    // The avatar.
+    // The avatar. It has no place in a real room until it is given one, and stands still while the headset
+    // has lost its own.
+    const here = !real || StageState.get().ready
     director.solid = inXR
-    director.steer(stick.right, stick.forward, dt)
-    director.tick(dt, {
-      viewer: { x: eye.x, z: eye.z },
-      look: heading.current,
-      area: sensedFloor(),
-      aim: aimed(),
-      talking: ConversationStatusState.get().status === 'speaking'
-    })
+    if (here && hold.moves()) {
+      director.steer(stick.right, stick.forward, dt)
+      director.tick(dt, {
+        viewer: { x: eye.x, z: eye.z },
+        look: heading.current,
+        area: sensedFloor(),
+        aim: aimed(),
+        talking: ConversationStatusState.get().status === 'speaking'
+      })
+      handTurn.tick(dt)
+    }
     const { position, yaw, walker, current } = director
+    const { start } = director.stage
     const less = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     const size = life * StageState.get().size
     const growing = Math.abs(size - sight.size) > 1e-3
     sight.life = life
     sight.size = growing && !less ? sight.size + (size - sight.size) * Math.min(1, dt * 5) : size
+    body.visible = here
     body.position.set(position.x, 0, position.z)
     body.rotation.y = yaw
     body.scale.setScalar(sight.size)
     setStageStatus({
-      ready: true,
+      ready: here,
       text: director.status,
       busy: director.busy || director.steering,
       seated: director.posture !== 'stand',
       following: walker.mode === 'Follow',
+      paused: !!director.paused,
       using: director.using,
-      away: distance(position, stage.start) > 0.3 || Math.abs(turnBetween(yaw, stage.start.yaw)) > 0.6
+      away: distance(position, start) > 0.3 || Math.abs(turnBetween(yaw, start.yaw)) > 0.6
     })
 
     const { now } = stageAnchors(group)
-    if (scene.room) setVoicePosition([now.x, headHeight(), now.z], 0.05)
+    if (placed) setVoicePosition([now.x, headHeight(), now.z], 0.05)
     if (light.current) {
       light.current.position.set(now.x + sun[0], sun[1], now.z + sun[2])
       light.current.target.position.set(now.x, 0, now.z)
@@ -252,12 +270,14 @@ export function Stage({
 
   return (
     <>
-      <StageTouch stage={stage} />
+      {!real && <StageTouch stage={stage} inXR={inXR} headHeight={headHeight} />}
       <GoalMark />
-      {!scene.room && !inXR && <StudioFloor />}
+      {!scene.room && !real && <StudioFloor always={inXR} />}
       <group ref={mover} name={avatarName}>
-        {scene.softShadow && <FootShadow />}
-        {children}
+        {(scene.softShadow || real) && <FootShadow faint={real} />}
+        {/* A headset's rays are cast every frame, and a skinned body is far too much to cast them at. */}
+        <group pointerEvents={inXR ? 'none' : undefined}>{children}</group>
+        {inXR && <AvatarTouch />}
       </group>
     </>
   )

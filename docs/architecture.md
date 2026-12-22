@@ -138,7 +138,8 @@ detects the **surface** and picks a render preset (see [WEBSPATIAL-PLAN.md](WEBS
 | vision-pro | `visionOS\|WebSpatial` | 1.0 · none · medium · 0.5 · yes · 90 |
 
 Rendering is WebGL by default; a WebGPU path (`MToonNodeMaterial`, `useHasWebGPU`) is
-gated per surface. XR uses WebXR in the browser and WebSpatial in the native builds.
+gated per surface. XR uses WebXR in the browser and WebSpatial in the native builds. What a visitor sees and does in a
+headset, or through a phone's camera, is in [HEADSET.md](HEADSET.md).
 
 ## Deployment
 
@@ -160,4 +161,5 @@ retarget an LLM), merged as `localStorage > /config.json > build-time defaults`.
 
 - **Body animation + the mixer + calling animations from the LLM** → [`animation.md`](animation.md)
 - **Avatars, the rig contract, visemes/emotes, facial tiers, the HumGen→VRM pipeline** → [`avatar.md`](avatar.md)
+- **Virtual and augmented reality: the panel, moving, the avatar in your own room** → [`HEADSET.md`](HEADSET.md)
 - **Testing (unit → visual WebP → E2E)** → [`TESTING-PIPELINE.md`](TESTING-PIPELINE.md)

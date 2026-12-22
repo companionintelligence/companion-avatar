@@ -1,5 +1,107 @@
 import { Matrix4, Vector3 } from 'three'
-import { distance, inside, type Area, type Point } from './navigation'
+import { seatDepth, type Pose, type Seat } from './director'
+import { distance, free, heading, inside, step, type Area, type Point } from './navigation'
+
+/** A flat surface the device has found, in the session's own space, metres. */
+export interface Surface {
+  /** What the device takes it for, in lower case: floor, table, couch. Most phones do not say. */
+  label?: string
+  upright: boolean
+  points: (Point & { y: number })[]
+}
+
+export function surfacesIn(frame: XRFrame, space: XRReferenceSpace): Surface[] {
+  const found: Surface[] = []
+  for (const plane of frame.detectedPlanes ?? []) {
+    const pose = frame.getPose(plane.planeSpace, space)
+    if (!pose || plane.polygon.length < 3) continue
+    const at = new Matrix4().fromArray(pose.transform.matrix)
+    found.push({
+      label: plane.semanticLabel?.toLowerCase(),
+      upright: plane.orientation === 'vertical',
+      points: plane.polygon.map((p) => new Vector3(p.x, p.y, p.z).applyMatrix4(at))
+    })
+  }
+  return found
+}
+
+const middle = (points: readonly number[]) => points.reduce((sum, v) => sum + v, 0) / points.length
+
+/**
+ * Whether something at this height can be the floor for eyes at that one: far enough below them for someone
+ * on a low seat, and no further than for someone tall. A table is nearer.
+ */
+export const underfoot = (y: number, eye: number) => eye - y > 0.85 && eye - y < 2.3
+
+/**
+ * The height of the floor: a surface that the device calls the floor, the one underfoot when there are
+ * several, or else the lowest one that a person could be standing on. Undefined until there is one.
+ */
+export function floorLevel(surfaces: readonly Surface[], eye: Point & { y: number }): number | undefined {
+  const flat = surfaces
+    .filter(({ upright }) => !upright)
+    .map((surface) => ({ ...surface, y: middle(surface.points.map((p) => p.y)) }))
+    .filter(({ y }) => underfoot(y, eye.y))
+  const floors = flat.filter(({ label }) => label === 'floor')
+  if (floors.length) return (floors.find(({ points }) => inside(eye, points)) ?? floors[0]).y
+  const unnamed = flat.filter(({ label }) => !label)
+  return unnamed.length ? Math.min(...unnamed.map(({ y }) => y)) : undefined
+}
+
+/** What a device can call something to sit on, and what people call it. */
+const seating: Record<string, Pick<Seat, 'label' | 'words'>> = {
+  couch: { label: 'Couch', words: ['couch', 'sofa', 'settee'] },
+  bench: { label: 'Bench', words: ['bench'] },
+  chair: { label: 'Chair', words: ['chair'] },
+  stool: { label: 'Stool', words: ['stool'] }
+}
+/** Heights a body can sit down on, metres. */
+const sittable = { least: 0.28, most: 0.6 }
+/** Room a seated body takes to each side, and how far behind the front edge its hips go, metres. */
+const [elbow, inset] = [0.3, 0.2]
+
+/** Where along a seat to sit: over its long side, near the middle of it, with floor in front to come from. */
+function sitOn(points: readonly Point[], area: Area, viewer: Point): Pose | undefined {
+  const centre = { x: middle(points.map((p) => p.x)), z: middle(points.map((p) => p.z)) }
+  const edges = points.map((from, i) => ({ from, to: points[(i + 1) % points.length] }))
+  const longest = Math.max(...edges.map(({ from, to }) => distance(from, to)))
+  let best: Pose | undefined
+  let least = Infinity
+  for (const { from, to } of edges) {
+    const length = distance(from, to)
+    if (length < 0.4 || length < longest * 0.8) continue
+    const along = heading(from, to)
+    const half = step(from, along, length / 2)
+    const side = along + Math.PI / 2
+    const out = distance(step(half, side, 0.1), centre) > distance(half, centre) ? side : side + Math.PI
+    const spare = Math.max(0, length / 2 - elbow)
+    for (let off = -spare; off <= spare + 1e-6; off += spare / 8 || 1) {
+      const hips = step(step(half, along, off), out, -inset)
+      const feet = step(hips, out, seatDepth)
+      if (![0.2, 0.3, 0.42, 0.55].some((ahead) => free(step(feet, out, ahead), area))) continue
+      // A couch in the middle of a room is sat on from the visitor's side.
+      const cost = Math.abs(off) + distance(feet, viewer) * 0.3
+      if (cost >= least) continue
+      least = cost
+      best = { ...hips, yaw: Math.atan2(Math.sin(out), Math.cos(out)) }
+    }
+  }
+  return best
+}
+
+/** The places to sit among what the device has named, for a floor at this level. */
+export function seatsIn(surfaces: readonly Surface[], level: number, area: Area, viewer: Point): Seat[] {
+  const seats: Seat[] = []
+  for (const { label = '', upright, points } of surfaces) {
+    const kind = seating[label]
+    const height = middle(points.map((p) => p.y)) - level
+    if (!kind || upright || height < sittable.least || height > sittable.most) continue
+    const pose = sitOn(points, area, viewer)
+    const same = seats.filter((seat) => seat.label === kind.label).length
+    if (pose) seats.push({ id: same ? `${label}-${same + 1}` : label, ...kind, ...pose, height })
+  }
+  return seats
+}
 
 export function corners(points: Point[]) {
   if (points.length !== 4) return false
@@ -51,6 +153,8 @@ export class Room {
    * or a headset that guessed, can be out by a hand's breadth, and planes are read against this.
    */
   level = 0
+  /** Every flat surface last seen. */
+  surfaces: readonly Surface[] = []
   private samples = new Map<string, Point & { until: number }>()
   private last = -Infinity
   private floor?: Point[]
@@ -73,17 +177,15 @@ export class Room {
     }
     const floors: Point[][] = [],
       walls: Point[][] = []
-    const detected = frame.detectedPlanes
-    if (detected?.size) {
-      for (const plane of detected) {
-        const p = frame.getPose(plane.planeSpace, space)
-        if (!p || plane.polygon.length < 3) continue
-        const mat = new Matrix4().fromArray(p.transform.matrix)
-        const points = plane.polygon.map((v) => new Vector3(v.x, v.y, v.z).applyMatrix4(mat))
+    const surfaces = surfacesIn(frame, space)
+    // Keep the last known room if a scan temporarily stops reporting planes.
+    if (surfaces.length) {
+      this.surfaces = surfaces
+      for (const { upright, points } of surfaces) {
         const low = Math.min(...points.map((p) => p.y)),
           high = Math.max(...points.map((p) => p.y))
         if (
-          plane.orientation !== 'vertical' &&
+          !upright &&
           high - low < 0.08 &&
           Math.abs(high - this.level) < 0.12 &&
           Math.abs(low - this.level) < 0.12
@@ -91,7 +193,6 @@ export class Room {
           if (inside(viewer, points)) floors.push(points)
         } else if (low < this.level + 1.9 && high > this.level + 0.13) walls.push(points)
       }
-      // Keep the last known room if a scan temporarily stops reporting planes.
       if (floors.length) this.floor = floors[0]
       if (walls.length) this.walls = walls
     }
