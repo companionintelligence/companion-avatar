@@ -45,6 +45,7 @@ import { Placement } from './placement'
 import { RingHolder, chooseSpot, openFloor, pointedAt, type Ray } from './placing'
 import { RealFloor } from './realFloor'
 import { sticksOf } from './sticks'
+import { useHands } from './useHands'
 import { useHitTest } from './useHitTest'
 import { useTracking } from './useTracking'
 import { useVoice, type Voice } from './useVoice'
@@ -81,6 +82,7 @@ export function Headset({ talk, ...props }: HeadsetProps) {
   useEffect(() => {
     if (session && cancel) return watchXRVoiceSession(session, cancel, stopSpeaking)
   }, [session, cancel, stopSpeaking])
+  useHands(origin)
   const Session = real ? InRoom : InScene
   return (
     <XROrigin ref={origin}>

@@ -12,7 +12,12 @@ describe('only visitor speech can control the walk', () => {
     ['Walk to my left.', 'Left'],
     ['Walk right.', 'Right'],
     ['Stand in front of me, please.', 'Front'],
-    ['Stop walking.', 'Stay']
+    ['Stop walking.', 'Stay'],
+    ['Come here if you can.', 'Come'],
+    // A change of mind that ends in a stop is obeyed as one.
+    ['Come here. Cancel that.', 'Stay'],
+    ['Walk around, do not move.', 'Stay'],
+    ['Walk right, on second thought, hold on.', 'Stay']
   ])('accept %s', (input, motion) => expect(splitMotion(input, 'Iris')).toEqual({ motion, question: '' }))
   test.each([
     'Never follow me.',
@@ -23,17 +28,13 @@ describe('only visitor speech can control the walk', () => {
     'Stop, no, never mind.',
     'Maya, follow me.',
     'The sign says “walk left”.',
-    'Come here if you can.',
     'Tell me to stop walking.',
     'Stop by the shop tomorrow.',
     'Follow me? No thanks.',
     "Follow me. No, don't.",
     "Walk around and actually, please don't.",
-    'Come here. Cancel that.',
     'Follow me and tell me about the Moon. Sorry, scratch that.',
-    'Walk left, never mind.',
-    'Walk around, do not move.',
-    'Walk right, on second thought, hold on.'
+    'Walk left, never mind.'
   ])('leave %s in conversation', (q) => expect(splitMotion(q, 'Iris')).toEqual({ question: q }))
   test('only the question goes to conversation and its history', () => {
     const sentence = 'Iris, follow me and tell me why the moon follows us.'

@@ -89,6 +89,7 @@ export function Walk() {
           Follow: 'Follow me',
           Left: 'Walk left',
           Right: 'Walk right',
+          Front: 'Stand in front of me',
           Come: 'Come here',
           Closer: 'Come closer',
           Back: 'Step back',

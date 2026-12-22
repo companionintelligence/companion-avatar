@@ -29,6 +29,13 @@ const one = (id: string, label: string, say: string, ...actions: Action[]): Stag
   actions
 })
 
+/** What takes the visitor as well. */
+const together: readonly StageCommand[] = [
+  one('five', 'High five', 'Give me a high five', { do: 'hand', way: 'five' }),
+  one('hands', 'Shake hands', 'Shake my hand', { do: 'hand', way: 'shake' }),
+  one('surprise', 'Surprise me', 'Surprise me', { do: 'surprise' })
+]
+
 const gestures: readonly [Move, string, string][] = [
   ['wave', 'Wave', 'Give me a wave'],
   ['dance', 'Dance', 'Dance for me'],
@@ -82,9 +89,12 @@ export function commandsFor(
       one('explore', 'Look around', 'Have a look around', { do: 'explore' }),
       one('closer', 'Closer', 'Come closer', { do: 'closer' }),
       one('back', 'Step back', 'Step back', { do: 'back' }),
+      one('front', 'In front', 'Stand in front of me', { do: 'front' }),
+      one('aside', 'Step aside', 'Step aside', { do: 'aside' }),
       one('left', 'To my left', 'Go to my left', { do: 'side', side: 'left' }),
       one('right', 'To my right', 'Go to my right', { do: 'side', side: 'right' }),
       one('turn', 'Turn around', 'Turn around', { do: 'turn', side: 'around' }),
+      one('stroll', 'Up and down', 'Walk up and down', { do: 'stroll' }),
       ...(away ? [one('home', 'Go back', 'Go back to your place', { do: 'home' })] : [])
     ],
     show: [
@@ -99,6 +109,9 @@ export function commandsFor(
         return [one('use-' + id, words, words, { do: 'use', what: id, on })]
       })
     ],
-    gestures: gestures.map(([move, label, say]) => one(move, label, say, { do: 'perform', move }))
+    gestures: [
+      ...together,
+      ...gestures.map(([move, label, say]) => one(move, label, say, { do: 'perform', move }))
+    ]
   }
 }

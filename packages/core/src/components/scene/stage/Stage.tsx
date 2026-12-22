@@ -25,10 +25,11 @@ import {
   sight,
   stick
 } from '../../../services/stage'
+import { playClap } from '../../../services/stage/clap'
 import { setEars, setVoicePosition } from '../../../services/tts/audioGraph'
 import { AvatarState } from '../avatar/avatarState'
 import { avatarName, roomName, type SceneSpec } from '../environment/scenes'
-import { handTurn, hold } from '../xr/link'
+import { handTurn, hands, hold } from '../xr/link'
 import { stageAnchors } from './anchors'
 import type { Onlooker } from './onlooker'
 import { FootShadow, GoalMark, StudioFloor } from './StageMarks'
@@ -62,13 +63,32 @@ interface StageProps {
 }
 
 /** Orders that take the avatar somewhere worth stepping back to watch. */
-const roams: readonly Action['do'][] = ['go', 'show', 'use', 'there', 'explore', 'side', 'ahead', 'sit']
+const roams: readonly Action['do'][] = [
+  'go',
+  'show',
+  'use',
+  'touch',
+  'fetch',
+  'tour',
+  'resume',
+  'there',
+  'explore',
+  'stroll',
+  'round',
+  'orbit',
+  'aside',
+  'side',
+  'ahead',
+  'sit'
+]
 /** From here the whole body fits, with room to move, metres. */
 const wide = { landscape: 2.9, portrait: 3.2 }
 /** How near a wall the camera may back up to, metres. */
 const elbow = 0.35
 /** Seconds of quiet after a dance before the camera goes back to where it was. */
 const settle = 1.2
+/** How near two palms come before they have met, metres. */
+const clapped = 0.14
 
 const sun = [3, 5, 5] as const
 
@@ -115,6 +135,8 @@ export function Stage({
   }, [stage, selectedModel, inXR, real, life, onlooker])
   useLayoutEffect(() => leaveStage, [])
 
+  /** Whether a voice comes from somewhere. On a flat screen without a room there is nowhere for it to be. */
+  const placed = scene.room || inXR
   const away = wide[portrait ? 'portrait' : 'landscape']
   const camera = useThree((state) => state.camera)
   const ray = useRef(new Raycaster()).current
@@ -144,8 +166,9 @@ export function Stage({
           stepBack(away * sight.size)
         }
         if (event.type === 'done' && event.action.do === 'home' && !inXR) recenter(true)
+        if (event.type === 'met' && event.way === 'five') playClap(placed ? sight.palm : undefined)
       }),
-    [away, inXR, onlooker, recenter, stepBack]
+    [away, inXR, onlooker, placed, recenter, stepBack]
   )
   useEffect(() => {
     const view = controls.current
@@ -158,13 +181,12 @@ export function Stage({
     return () => view.removeEventListener('start', taken)
   }, [controls, inXR, onlooker])
 
-  /** Whether a voice comes from somewhere. On a flat screen without a room there is nowhere for it to be. */
-  const placed = scene.room || inXR
   const order = useRef<Action>(undefined)
   const heading = useRef(Math.PI)
   const scratch = useRef({
     stage: new Matrix4(),
     eye: new Vector3(),
+    hand: new Vector3(),
     ahead: new Vector3(),
     up: new Vector3()
   }).current
@@ -194,13 +216,19 @@ export function Stage({
     const here = !real || StageState.get().ready
     director.solid = inXR
     if (here && hold.moves()) {
+      const { palm } = sight
+      const met = (hand: Vector3) =>
+        palm && scratch.hand.copy(hand).applyMatrix4(inStage).distanceTo(palm) < clapped
       director.steer(stick.right, stick.forward, dt)
       director.tick(dt, {
         viewer: { x: eye.x, z: eye.z },
         look: heading.current,
         area: sensedFloor(),
         aim: aimed(),
-        talking: ConversationStatusState.get().status === 'speaking'
+        talking: ConversationStatusState.get().status === 'speaking',
+        gesturing: sight.gesturing,
+        hands: hands.length > 0,
+        met: hands.some(met)
       })
       handTurn.tick(dt)
     }

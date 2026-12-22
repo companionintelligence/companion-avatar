@@ -939,6 +939,263 @@ describe('small things to ask for', () => {
   })
 })
 
+describe('where to be', () => {
+  // Seen from the visitor, who stands at +Z and looks toward -Z, a thing's far side has the smaller z.
+  const open: Stage = {
+    ...room,
+    floor: { bounds: [rect(0, -1, 9, 9)], objects: [], circles: [{ x: -1, z: -2, radius: 0.4 }] },
+    things: [
+      { id: 'globe', label: 'Globe', words: ['globe'], at: [-1, 1, -2] },
+      { id: 'lamp', label: 'Lamp', words: ['lamp'], at: [2.4, 1.2, -2] }
+    ],
+    seats: [
+      { id: 'stool', label: 'Stool', words: ['stool'], x: -2.6, z: -2, yaw: Math.PI / 2, height: 0.46 },
+      { id: 'couch', label: 'Couch', words: ['couch'], x: 3.4, z: -1, yaw: -Math.PI / 2, height: 0.46 }
+    ]
+  }
+
+  test('goes behind a person, and says so when there is only a camera', () => {
+    const { director, ask, run, see } = on(open, { solid: true })
+    see({ viewer: { x: 0, z: 1 }, look: Math.PI })
+    ask('Stand behind me')
+    run()
+    expect(director.position.z).toBeGreaterThan(1.9)
+    expect(distance(director.position, { x: 0, z: 1 })).toBeLessThan(1.7)
+
+    const flat = on(open)
+    flat.ask('Stand behind me')
+    flat.run()
+    expect(flat.events).toContainEqual(expect.objectContaining({ type: 'refused', trouble: 'route' }))
+  })
+
+  test('goes to the far side of a thing, and faces the visitor over it', () => {
+    const { director, ask, run } = on(open)
+    ask('Go behind the globe')
+    run()
+    expect(director.position.z).toBeLessThan(-2.4)
+    expect(Math.abs(delta(director.yaw, heading(director.position, visitor.viewer)))).toBeLessThan(0.15)
+    expect(director.vocabulary().it).toBe('globe')
+  })
+
+  test('stands between two things', () => {
+    const { director, ask, run } = on(open)
+    ask('Stand between the globe and the lamp')
+    run()
+    expect(distance(director.position, { x: 0.7, z: -2 })).toBeLessThan(0.3)
+  })
+
+  test('strolls to both sides and ends where it began', () => {
+    const { director, ask, run } = on(open)
+    ask('Walk up and down')
+    let [left, right] = [0, 0]
+    run(40, () => {
+      left = Math.min(left, director.position.x)
+      right = Math.max(right, director.position.x)
+      return !director.busy
+    })
+    expect(left).toBeLessThan(-1.2)
+    expect(right).toBeGreaterThan(1.2)
+    expect(distance(director.position, room.start)).toBeLessThan(0.1)
+  })
+
+  test('sits on the seat nearest to a thing', () => {
+    const { director, ask, run } = on(open)
+    ask('Sit by the lamp')
+    run()
+    expect(director.posture).toBe('seated')
+    expect(director.vocabulary().it).toBe('couch')
+  })
+
+  test('turns as far as it is told, the long way round as well', () => {
+    const { director, ask, run } = on(open)
+    ask('Turn 90 degrees to the left')
+    run(4, () => false)
+    expect(director.yaw).toBeCloseTo(Math.PI / 2, 0)
+    ask('Turn 270 degrees to the left')
+    const from = director.turned
+    run(6, () => false)
+    expect(Math.abs(delta(director.yaw, Math.PI * 2))).toBeLessThan(0.15)
+    expect(Math.abs(director.turned - from)).toBeGreaterThan(4.2)
+  })
+})
+
+describe('how it is done', () => {
+  const fastest = (scene: ReturnType<typeof on>) => {
+    let top = 0
+    scene.run(30, () => {
+      top = Math.max(top, scene.director.walker.speed)
+      return !scene.director.busy
+    })
+    return top
+  }
+
+  test('one walk is quick or slow, and the next is as usual', () => {
+    const scene = on()
+    scene.ask('Run to the shelf')
+    expect(fastest(scene)).toBeGreaterThan(1.3)
+    scene.ask('Go back')
+    const usual = fastest(scene)
+    expect(usual).toBeGreaterThan(0.95)
+    expect(usual).toBeLessThan(1.1)
+    scene.ask('Tiptoe to the window')
+    expect(fastest(scene)).toBeLessThan(0.8)
+    scene.ask('Go back')
+    expect(fastest(scene)).toBeCloseTo(usual, 1)
+  })
+
+  test('a pace that was asked for stays', () => {
+    const scene = on()
+    scene.ask('Go to the shelf slowly')
+    scene.run(1, () => false)
+    scene.ask('Walk faster')
+    scene.run()
+    scene.ask('Go back')
+    expect(fastest(scene)).toBeGreaterThan(1)
+  })
+
+  test('gestures take turns, each waiting for the last to end', () => {
+    const { ask, run, see, events, director } = on()
+    ask('Wave, then clap')
+    const moves = () => events.flatMap((event) => (event.type === 'perform' ? [event.move] : []))
+    see({ gesturing: false })
+    run(0.5, () => false)
+    see({ gesturing: true })
+    run(3, () => false)
+    expect(moves()).toEqual(['wave'])
+    see({ gesturing: false })
+    run(1, () => false)
+    expect(moves()).toEqual(['wave', 'clap'])
+    run()
+    expect(director.busy).toBe(false)
+  })
+
+  test('waits before the next order for as long as it was told', () => {
+    const { director, ask, run } = on()
+    ask('Wait five seconds, then go to the shelf')
+    expect(run(20, () => director.moving)).toBeCloseTo(5, 0)
+  })
+
+  test('surprises with something else each time', () => {
+    const { ask, events } = on()
+    for (let i = 0; i < 6; i++) ask('Surprise me')
+    const moves = events.flatMap((event) => (event.type === 'perform' ? [event.move] : []))
+    for (const [i, move] of moves.entries()) expect(move).not.toBe(moves[i - 1])
+  })
+
+  test('says it can carry nothing, and points instead', () => {
+    const { director, ask, run, events } = on()
+    ask('Bring me the books')
+    run(3, () => !!director.point)
+    expect(events).toContainEqual(expect.objectContaining({ type: 'refused', trouble: 'carry' }))
+    expect(director.point).toEqual([-1, 1.4, -4.8])
+  })
+
+  test('points at the visitor', () => {
+    const { director, ask, run } = on()
+    ask('Point at me')
+    run(4, () => !!director.point)
+    expect(director.point![0]).toBeCloseTo(0)
+    expect(director.point![2]).toBeCloseTo(1.8)
+  })
+})
+
+describe('hands', () => {
+  test('goes up and comes down again', () => {
+    const { director, ask, run } = on()
+    ask('Raise your left hand')
+    run(1, () => false)
+    expect(director.palm).toEqual({ way: 'up', hand: 'left' })
+    run()
+    expect(director.palm).toBeUndefined()
+  })
+
+  test('stay up in a seat', () => {
+    const { director, ask, run } = on()
+    ask('Sit down')
+    run()
+    ask('Put your hands up')
+    run(1, () => false)
+    expect(director.palm?.hand).toBe('both')
+    expect(director.posture).toBe('seated')
+  })
+
+  test('meets nobody on a flat screen, and goes through with it', () => {
+    const { director, ask, run, events } = on()
+    ask('High five!')
+    const seconds = run()
+    expect(events.filter((event) => event.type === 'met')).toEqual([{ type: 'met', way: 'five' }])
+    expect(seconds).toBeLessThan(4)
+    expect(director.palm).toBeUndefined()
+  })
+
+  test('steps up to a person and waits for their hand', () => {
+    const { director, ask, run, see, events } = on(room, { solid: true })
+    see({ viewer: { x: 0, z: 2.4 }, hands: true })
+    ask('Shake my hand')
+    run(6, () => !!director.palm)
+    expect(distance(director.position, { x: 0, z: 2.4 })).toBeLessThan(1.15)
+    run(3, () => false)
+    expect(director.palm).toEqual({ way: 'shake', hand: 'right' })
+    expect(events.some((event) => event.type === 'met')).toBe(false)
+    see({ met: true })
+    run(0.2, () => false)
+    expect(events).toContainEqual({ type: 'met', way: 'shake' })
+    expect(director.palm?.beat).toBeGreaterThan(0)
+    see({ met: false })
+    run()
+    expect(director.palm).toBeUndefined()
+  })
+
+  test('takes its hand back when nobody wants it', () => {
+    const { director, ask, run, see, events } = on(room, { solid: true })
+    see({ viewer: { x: 0, z: 1 }, hands: true })
+    ask('High five')
+    const seconds = run(20)
+    expect(seconds).toBeGreaterThan(6)
+    expect(seconds).toBeLessThan(11)
+    expect(events.some((event) => event.type === 'met')).toBe(false)
+    expect(director.palm).toBeUndefined()
+  })
+
+  test('a stop takes it back at once', () => {
+    const { director, ask, run } = on()
+    ask('Put your hands up')
+    run(1, () => false)
+    ask('Stop')
+    expect(director.palm).toBeUndefined()
+  })
+})
+
+describe('what was meant', () => {
+  test('"no, the other one" is about the order before it', () => {
+    const { director, ask, run } = on()
+    ask('Go to the shelf')
+    run(1, () => false)
+    ask('No, the window')
+    expect(director.current).toEqual({ do: 'go', to: 'window' })
+    ask('Go left')
+    ask('No, the other way')
+    expect(director.current).toMatchObject({ do: 'side', side: 'right' })
+    // Half a minute later it is only a remark.
+    run(30, () => false)
+    expect(ask('No, the shelf').actions).toEqual([])
+  })
+
+  test('"that" is what the visitor points at, for a moment', () => {
+    const { ask, run, see } = on()
+    expect(ask('What is that?').actions).toEqual([])
+    see({ aim: { x: -3.4, z: -0.8 } })
+    run(0.1, () => false)
+    expect(ask('What is that?').actions).toEqual([{ do: 'show', what: 'window', ask: true }])
+    run(12, () => false)
+    expect(ask('Touch that').actions).toEqual([])
+    // Pointing at bare floor names nothing.
+    see({ aim: { x: 1.4, z: 1 } })
+    run(0.1, () => false)
+    expect(ask('Go to that thing').actions).toEqual([])
+  })
+})
+
 describe('checkStage', () => {
   test('passes a room that works', () => expect(checkStage(room)).toEqual([]))
   test('names what is wrong with one that does not', () => {

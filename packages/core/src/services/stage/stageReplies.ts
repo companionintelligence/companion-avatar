@@ -10,6 +10,7 @@ type Heading =
   | 'come'
   | 'closer'
   | 'front'
+  | 'behind'
   | 'back'
   | 'aside'
   | 'ahead'
@@ -17,6 +18,7 @@ type Heading =
   | 'round'
   | 'orbit'
   | 'explore'
+  | 'stroll'
   | 'tour'
   | 'resume'
   | 'use'
@@ -31,6 +33,7 @@ export const ACKNOWLEDGEMENTS: Record<Heading, readonly string[]> = {
   come: ['Coming.', 'On my way.'],
   closer: ['Of course.', 'A little closer, then.'],
   front: ['Coming.', 'On my way.'],
+  behind: ['Right behind you.', 'On my way.'],
   back: ['Sure, a little more room.', 'Of course.'],
   aside: ['Sorry, I’ll move.', 'After you.'],
   ahead: ['On my way.', 'Of course.'],
@@ -38,6 +41,7 @@ export const ACKNOWLEDGEMENTS: Record<Heading, readonly string[]> = {
   round: ['Of course.', 'Once around, then.'],
   orbit: ['Of course.', 'Once around, then.'],
   explore: ['I’ll have a look around.', 'Good idea. I’ll stretch my legs.'],
+  stroll: ['I’ll stretch my legs.', 'Of course.'],
   tour: ['Come along, I’ll show you around.', 'With pleasure. Follow me.'],
   resume: ['Now, where were we?', 'Of course.'],
   use: ['Right away.', 'Of course.'],
@@ -60,6 +64,7 @@ export const REFUSALS: Record<Trouble, readonly string[]> = {
   space: ['I’m out of room this way.', 'There’s no more room that way.'],
   near: ['This is as close as I can get.'],
   already: ['That’s done already.'],
+  carry: ['I can’t pick things up, but I can show you.'],
   unknown: ['I’m not sure what you mean.']
 }
 

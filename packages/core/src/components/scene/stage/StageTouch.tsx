@@ -96,6 +96,7 @@ export function StageTouch({ stage, inXR, headHeight }: StageTouchProps) {
                 event.stopPropagation()
                 setOver(id)
               }}
+              onPointerMove={inXR ? () => pointTo({ x: at[0], z: at[2] }) : undefined}
               onPointerOut={() => setOver((now) => (now === id ? undefined : now))}
             >
               <boxGeometry args={[...size]} />

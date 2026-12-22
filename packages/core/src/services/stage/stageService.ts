@@ -100,12 +100,24 @@ export function setSensedFloor(area: Area | undefined): void {
 }
 export const sensedFloor = () => sensed
 
+interface Place {
+  x: number
+  y: number
+  z: number
+}
+
 /**
  * What the scene and the avatar in it tell each other every frame, in plain numbers for that reason: where the
- * visitor's eyes are, metres in the scene's own frame; the size the avatar is drawn at, and at life size; and
- * whether a gesture has its hands.
+ * visitor's eyes are, metres in the scene's own frame; the size the avatar is drawn at, and at life size; whether
+ * a gesture has its hands; and the palm it is holding out to the visitor.
  */
-export const sight = { visitor: { x: 0, y: 1.6, z: 1.8 }, size: 1, life: 1, gesturing: false }
+export const sight = {
+  visitor: { x: 0, y: 1.6, z: 1.8 } as Place,
+  size: 1,
+  life: 1,
+  gesturing: false,
+  palm: undefined as Place | undefined
+}
 
 /** Steering by hand, in the visitor's own view, each from -1 to 1: arrow keys or a thumbstick. */
 export const stick = { right: 0, forward: 0 }

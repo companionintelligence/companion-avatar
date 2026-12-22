@@ -42,16 +42,18 @@ export interface MoveGroup {
   moves: StageCommand[]
 }
 
-/** Every gesture, and every order that makes sense right now. */
+/** Every gesture, what takes the visitor's hand too, and every order that makes sense right now. */
 export function movesFor(
   stage: Pick<Stage, 'things' | 'seats'>,
   status: Parameters<typeof commandsFor>[1]
-): { gestures: StageCommand[]; orders: MoveGroup[] } {
-  const { walk, show, gestures } = commandsFor(stage, status)
+): { gestures: StageCommand[]; together: StageCommand[]; orders: MoveGroup[] } {
+  const { walk, show, gestures: hands } = commandsFor(stage, status)
+  const gestures = hands.filter(({ actions }) => actions[0].do === 'perform')
   const known = new Set(gestures.map(({ id }) => id))
   const uses = show.filter(({ actions }) => actions[0].do === 'use')
   return {
     gestures: [...gestures, ...MOVES.filter((move) => !known.has(move)).map(gesture)],
+    together: hands.filter((command) => !gestures.includes(command)),
     orders: [
       { title: 'Walking and sitting', moves: walk },
       { title: 'What is here', moves: show.filter((command) => !uses.includes(command)) },

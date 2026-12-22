@@ -52,6 +52,8 @@ export interface BodyStep {
   point?: Vector3
   /** What a hand goes to and rests on, in the same frame. */
   touch?: Vector3
+  /** Hands held up, or held out to somebody. `beat` counts seconds since theirs met it. */
+  palm?: { way: keyof typeof HELD; hand: Side | 'both'; beat?: number }
   /** Which foot has the weight, from -1 the right to 1 the left, and how far the body leans in, radians. */
   weight?: number
   lean?: number
@@ -243,6 +245,19 @@ interface Arm {
   share: number
 }
 
+/**
+ * How a hand is held up or held out: the way from the shoulder to the wrist, how much of the arm that takes, and how
+ * the hand lies. X runs out to the hand's own side, Y up and Z to the front.
+ */
+const HELD = {
+  five: { to: [0.14, 0.42, 0.9], span: 0.76, fingers: [0, 1, 0.1], palm: [0, 0, 1], shrug: 0.1 },
+  shake: { to: [-0.14, -0.5, 0.85], span: 0.88, fingers: [-0.05, 0, 1], palm: [-1, 0, 0], shrug: 0 },
+  up: { to: [0.2, 1, 0.06], span: 0.97, fingers: [0.05, 1, 0], palm: [0, 0, 1], shrug: 0.32 }
+} as const
+/** How the arm hangs, and the way it swings up from there: round the front, and a little out. */
+const HANGING = [0.14, -1, 0.08] as const
+const SWUNG = [0.45, 0, 1] as const
+
 /** What can sink into the body, and how much flesh there is round it, metres. */
 const HAND = [
   ['Hand', 0.03],
@@ -309,6 +324,10 @@ export class BodyMotion {
   private pace = 1
   private readonly pointing: Arm = { goal: new Vector3(), side: 'right', share: 0 }
   private readonly touching: Arm = { goal: new Vector3(), side: 'right', share: 0 }
+  private readonly raised: Record<Side, { way: keyof typeof HELD; beat?: number; share: number }> = {
+    left: { way: 'up', share: 0 },
+    right: { way: 'up', share: 0 }
+  }
   /** Where the chair clips have each hand on its thigh, and how much of the pose says so. */
   private readonly laps = {
     left: { at: new Vector3(), turn: new Quaternion(), share: 0 },
@@ -417,6 +436,7 @@ export class BodyMotion {
     this.rest()
     if (this.pointing.share > 0) this.present(this.pointing)
     if (this.touching.share > 0) this.take(this.touching)
+    for (const side of sides) if (this.raised[side].share > 0) this.raise(side)
     // The gaze's own share of the chest is left in. Only what the clip did to it is not the head's business.
     figure.face(figure.chest().multiply(turned.invert()).multiply(chest), 0.7 * gaze)
     this.clear(dt)
@@ -456,6 +476,13 @@ export class BodyMotion {
     }
     hold(this.pointing, step.point, 2.6, 2.2)
     hold(this.touching, step.touch, 1.35, 1.2)
+    for (const side of sides) {
+      const { palm } = step
+      const up = palm?.hand === side || palm?.hand === 'both'
+      const arm = this.raised[side]
+      if (up) Object.assign(arm, { way: palm.way, beat: palm.beat })
+      arm.share = clamp(arm.share + dt * (up ? 2 : -1.7), 0, 1)
+    }
   }
 
   private read() {
@@ -813,6 +840,47 @@ export class BodyMotion {
     // The palm turns up and to the room.
     figure.arm(side, upper, lower, lower, new Vector3(0, 0.8, 0.6), smooth(share))
     figure.trace()
+  }
+
+  /** Hold a hand up, or out to somebody. When theirs has met it, clap it or shake it. */
+  private raise(side: Side) {
+    const { figure, rig } = this
+    const { way, beat = -1, share } = this.raised[side]
+    const { to, span, fingers, palm, shrug } = HELD[way]
+    const own = ([x, y, z]: readonly number[]) => new Vector3(side === 'left' ? x : -x, y, z)
+    const t = smooth(share)
+    const shoulder = `${side}Shoulder` as const
+    if (rig.joints[shoulder]) {
+      figure.set(shoulder, outward(side, shrug * t).multiply(figure.world[shoulder]!))
+      figure.trace()
+    }
+    // Straight up is as far from hanging as an arm can turn, so it has to be told which way round to go.
+    const along = own(HANGING)
+      .multiplyScalar((1 - t) ** 2)
+      .addScaledVector(own(SWUNG), 2 * t * (1 - t))
+      .addScaledVector(own(to).normalize(), t * t)
+      .normalize()
+    const length = lengthOf(rig, armOf(side))
+    const wrist = figure.at(`${side}Arm`).addScaledVector(along, length * (0.97 + (span - 0.97) * t))
+    if (beat >= 0 && way === 'five') wrist.z += 0.14 * length * Math.sin(Math.PI * smooth(beat, 0, 0.4))
+    if (beat >= 0 && way === 'shake')
+      wrist.y += 0.07 * length * Math.sin(beat * 13) * smooth(beat, 0, 0.15) * smooth(beat, 1.6, 1.2)
+    const turned = smooth(share, 0.2, 0.9)
+    figure.reach(
+      side,
+      wrist,
+      along.clone().lerp(own(fingers), turned).normalize(),
+      own([-1, 0, 0]).lerp(own(palm), turned).normalize(),
+      smooth(share, 0, 0.4)
+    )
+    figure.trace()
+  }
+
+  /** The middle of a palm in the avatar's own frame, as of the last frame. */
+  palm(side: Side, out = new Vector3()): Vector3 {
+    const { figure, rig } = this
+    figure.at(`${side}Hand`, out)
+    return rig.joints[`${side}Middle1`] ? out.lerp(figure.at(`${side}Middle1`), 0.7) : out
   }
 
   /** Where the wrist goes, and how the hand lies, for a hand to be on something. */

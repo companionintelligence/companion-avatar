@@ -25,6 +25,9 @@ vi.mock('./motionLibrary', async (original) => ({
   takeFor: vi.fn()
 }))
 
+// Some of these live through minutes, thirty frames to the second.
+vi.setConfig({ testTimeout: 20_000 })
+
 // The skeleton and the walking clips of the women's Rocketbox set, as a body without a skin.
 let scene: Object3D
 let rig: MotionRig
@@ -67,6 +70,7 @@ beforeEach(() => {
 afterEach(() => {
   body.restore()
   sight.gesturing = false
+  sight.palm = undefined
   vi.restoreAllMocks()
 })
 
@@ -146,6 +150,27 @@ describe('a gesture that is asked for', () => {
     body.rest()
     live(0.1)
     expect(sight.gesturing).toBe(false)
+  })
+})
+
+describe('a hand held out', () => {
+  it('says where its palm is for as long as the visitor may take it', () => {
+    stage.palm = { way: 'five', hand: 'right' }
+    live(1)
+    const palm = sight.palm!
+    scene.updateMatrixWorld(true)
+    expect(rig.nodes.rightHand!.getWorldPosition(new Vector3()).distanceTo(palm as Vector3)).toBeLessThan(
+      0.12
+    )
+    stage.palm = undefined
+    live(0.1)
+    expect(sight.palm).toBeUndefined()
+  })
+
+  it('is not held out when it is only put up', () => {
+    stage.palm = { way: 'up', hand: 'both' }
+    live(1)
+    expect(sight.palm).toBeUndefined()
   })
 })
 

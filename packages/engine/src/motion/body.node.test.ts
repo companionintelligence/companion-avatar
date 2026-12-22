@@ -351,6 +351,69 @@ describe.each(AVATARS)('%s', { timeout: 30_000 }, (file) => {
     expect(hand.clone().sub(shoulder).angleTo(goal.clone().sub(shoulder))).toBeLessThan(0.3)
   })
 
+  it('puts its hands up and lets them down again without a jump or a knock', async () => {
+    const { rig, shape, at, read, play } = await stage(file)
+    const hand = (side: 'left' | 'right') => at(`${side}Hand`)
+    play(1, () => still)
+    const before = { left: hand('left'), right: hand('right') }
+    const last = { left: before.left, right: before.right }
+    let fastest = 0
+    let deepest = 0
+    const judge = () => {
+      const figure = read()
+      shape.follow(figure)
+      for (const side of sides) {
+        const now = hand(side)
+        fastest = Math.max(fastest, now.distanceTo(last[side]) / FRAME)
+        last[side] = now
+        const point = now.clone()
+        shape.push(figure, point, 0, side)
+        deepest = Math.max(deepest, point.distanceTo(now))
+      }
+    }
+    play(70, () => ({ ...still, palm: { way: 'up', hand: 'both' } }), judge)
+    const top = (rig.nodes.head ? at('head').y : at('neck').y) + 0.1
+    for (const side of sides) expect(hand(side).y).toBeGreaterThan(top)
+    expect(hand('left').x).toBeGreaterThan(0.05)
+    expect(hand('right').x).toBeLessThan(-0.05)
+    play(70, () => still, judge)
+    for (const side of sides) expect(hand(side).distanceTo(before[side])).toBeLessThan(0.02)
+    // A brisk arm moves its hand about six metres a second.
+    expect(fastest).toBeLessThan(6.5)
+    expect(deepest).toBeLessThan(0.02)
+  })
+
+  it('holds a hand where the visitor can meet it, and says where that is', async () => {
+    const { rig, body, at, play } = await stage(file)
+    const shoulder = () => at('rightArm')
+    const arm = rig.joints.rightArm!.at.distanceTo(rig.joints.rightForeArm!.at) * 2
+    play(60, () => ({ ...still, palm: { way: 'five', hand: 'right' } }))
+    const five = body.palm('right')
+    expect(five.distanceTo(at('rightHand'))).toBeLessThan(0.11)
+    expect(five.z - shoulder().z).toBeGreaterThan(arm * 0.4)
+    expect(five.y - shoulder().y).toBeGreaterThan(arm * 0.2)
+    // The clap goes toward the visitor.
+    play(12, (i) => ({ ...still, palm: { way: 'five', hand: 'right', beat: i * FRAME } }))
+    expect(body.palm('right').z).toBeGreaterThan(five.z + 0.03)
+
+    play(90, () => ({ ...still, palm: { way: 'shake', hand: 'right' } }))
+    const shake = body.palm('right')
+    expect(shake.z - shoulder().z).toBeGreaterThan(arm * 0.5)
+    expect(shake.y).toBeLessThan(shoulder().y - arm * 0.2)
+    let [low, high] = [Infinity, -Infinity]
+    play(
+      80,
+      (i) => ({ ...still, palm: { way: 'shake', hand: 'right', beat: i * FRAME } }),
+      () => {
+        const { y } = body.palm('right')
+        low = Math.min(low, y)
+        high = Math.max(high, y)
+      }
+    )
+    expect(high - low).toBeGreaterThan(0.04)
+    expect(high - low).toBeLessThan(0.16)
+  })
+
   it('keeps its hands out of its own body, walking and sitting', async () => {
     const { rig, shape, read, play } = await stage(file)
     let deepest = 0

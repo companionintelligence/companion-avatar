@@ -39,7 +39,7 @@ export function MovesSection({ name, scene }: GalleryProps) {
 
   if (!status.ready) return <p>The avatar is on its way.</p>
 
-  const { gestures, orders } = movesFor(scene.stage, status)
+  const { gestures, together, orders } = movesFor(scene.stage, status)
   const moves = gestures.map(({ id }) => id as Move)
   const now = gestures.find(({ id }) => id === playing)
   return (
@@ -82,6 +82,13 @@ export function MovesSection({ name, scene }: GalleryProps) {
                     direct(actions)
                   }}
                 />
+              ))}
+            </ul>
+          </Group>
+          <Group title="Together">
+            <ul className="gallery-moves">
+              {together.map(({ id, label, say, actions }) => (
+                <Choice key={id} label={label} say={say} onPress={() => direct(actions)} />
               ))}
             </ul>
           </Group>

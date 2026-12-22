@@ -102,7 +102,9 @@ export class AvatarBody {
     | 'gaze'
     | 'point'
     | 'touch'
+    | 'palm'
     | 'moving'
+    | 'usualPace'
   >
 
   constructor(scene?: Object3D, rig?: MotionRig, feminine = false, stage: AvatarBody['stage'] = director) {
@@ -163,11 +165,11 @@ export class AvatarBody {
    * the caller to make, which is all of them until the clips have arrived.
    */
   update(dt: number, moment: Moment): BoneOffsets {
-    const { walker, turned, posture, progress, lift, gaze, point, touch, moving } = this.stage
+    const { walker, turned, posture, progress, lift, gaze, point, touch, palm, moving } = this.stage
     const { manner, still, left } = moment
     if (manner !== this.manner) {
       this.manner = manner
-      walker.pace = usualPace * manner.pace
+      this.stage.usualPace = walker.pace = usualPace * manner.pace
     }
     this.heeding -= dt
     const occasion = moment.occasion === 'idle' && this.heeding > 0 ? 'listening' : moment.occasion
@@ -175,7 +177,7 @@ export class AvatarBody {
     const asked = moment.busyHands || !!this.nodding || (!!this.motion && this.gestures.busy && !this.waiting)
     sight.gesturing = asked
     const busy =
-      asked || moving || !!(gaze || point || touch) || posture === 'sitting' || posture === 'rising'
+      asked || moving || !!(gaze || point || touch || palm) || posture === 'sitting' || posture === 'rising'
     const poised = this.poise.update(dt, occasion, manner.restless, busy || still)
     this.glance = { yaw: poised.yaw * manner.head, pitch: poised.pitch * manner.head }
     const { x, y } = this.nods(dt)
@@ -205,16 +207,18 @@ export class AvatarBody {
       acts: this.gestures.update(dt),
       point: point && this.own(point),
       touch: touch && this.own(touch),
+      palm,
       weight: poised.weight,
       lean: poised.lean,
       talk: this.talk.update(dt, {
         speaking,
         left,
         often: manner.often,
-        size: manner.size * (this.subdued ? 0.5 : 1) * (point || touch ? 0.5 : 1)
+        size: manner.size * (this.subdued ? 0.5 : 1) * (point || touch || palm ? 0.5 : 1)
       }),
       turns: byJoint(moment.turns)
     })
+    sight.palm = palm && palm.way !== 'up' ? this.out(this.motion.palm('right')) : undefined
     return {}
   }
 
@@ -224,6 +228,13 @@ export class AvatarBody {
     const [dx, dz] = [x - position.x, z - position.z]
     const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)]
     return new Vector3(dx * cos - dz * sin, y, dx * sin + dz * cos).divideScalar(sight.size)
+  }
+
+  /** The other way: a place on the avatar as the scene has it. */
+  private out({ x, y, z }: Vector3) {
+    const { position, yaw } = this.stage
+    const [sin, cos] = [Math.sin(yaw) * sight.size, Math.cos(yaw) * sight.size]
+    return { x: position.x + x * cos + z * sin, y: y * sight.size, z: position.z - x * sin + z * cos }
   }
 
   /** The nod or the shake that was asked for, while it lasts. */

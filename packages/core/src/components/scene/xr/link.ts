@@ -1,3 +1,4 @@
+import type { Vector3 } from 'three'
 import { distance, type Point } from '@ci-avatar/engine/walk'
 import { aimAt, director, sight } from '../../../services/stage'
 import { HandTurn } from './handTurn'
@@ -13,6 +14,9 @@ export const headset = {
   /** Bring the visitor and the avatar face to face. */
   recenter: () => {}
 }
+
+/** Where the visitor's hands are in the world, metres, while a headset follows them. */
+export const hands: Vector3[] = []
 
 const less = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')
 /** Whether the visitor has asked for less motion. */
