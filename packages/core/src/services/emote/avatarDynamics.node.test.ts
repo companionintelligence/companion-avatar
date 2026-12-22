@@ -123,6 +123,28 @@ describe('AvatarDynamicsEngine speech head motion', () => {
     expect(output.boneRotations.Head.y).toBeCloseTo(swayAt(1500, 2 * AMP), 6)
   })
 
+  it('keeps the eyes where they were while the head nods, turns and tilts', () => {
+    const held = (head?: { x: number; y: number; z: number }) => {
+      const engine = new AvatarDynamicsEngine()
+      const { boneRotations, blendshapes } = engine.update({ elapsedTime: 0, delta: 1 / 60, head })
+      const { eyeLookOutLeft, eyeLookOutRight, eyeLookUpLeft, eyeLookDownLeft } = blendshapes
+      return {
+        head: boneRotations.Head,
+        left: eyeLookOutLeft - eyeLookOutRight,
+        up: eyeLookUpLeft - eyeLookDownLeft
+      }
+    }
+    const before = held()
+    const after = held({ x: 0.09, y: 0.09, z: 0.05 })
+
+    expect(after.head.x - before.head.x).toBeCloseTo(0.09)
+    expect(after.head.y - before.head.y).toBeCloseTo(0.09)
+    expect(after.head.z - before.head.z).toBeCloseTo(0.05)
+    // Down and to the left goes the head, so up and to the right go the eyes.
+    expect(after.up).toBeGreaterThan(before.up + 0.1)
+    expect(after.left).toBeLessThan(before.left - 0.1)
+  })
+
   it('eases the head offset out once the silence has held', () => {
     const engine = new AvatarDynamicsEngine()
     engine.update({ elapsedTime: 1, delta: 1 / 60, conversationState: 'speaking' })

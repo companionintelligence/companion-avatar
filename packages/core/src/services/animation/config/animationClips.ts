@@ -41,6 +41,7 @@ export const VRMA_CLIPS = {
   surprise_greet: {
     name: 'surprise_greet',
     path: '/assets/animations/vrm/surprise_greet.vrma',
+    asked: true,
     duration: 3000,
     weight: 0.6,
     blendTime: 700,
@@ -53,6 +54,7 @@ export const VRMA_CLIPS = {
   pose: {
     name: 'pose',
     path: '/assets/animations/vrm/pose.vrma',
+    asked: true,
     duration: 2000,
     weight: 0.3,
     blendTime: 500,
@@ -77,6 +79,7 @@ export const VRMA_CLIPS = {
   dance_move: {
     name: 'dance_move',
     path: '/assets/animations/vrm/dance_move.vrma',
+    asked: true,
     duration: 3500,
     weight: 0.7,
     blendTime: 800,
@@ -92,8 +95,8 @@ export const VRMA_CLIPS = {
 export const ANIMATION_CLIPS = VRMA_CLIPS
 
 // ---- GLB clips (RPM/Mixamo avatars) ----
-// Compact builder: [fileBaseName, category, { loop?, blend?, speed?, priority? }]
-type GlbDef = [string, AnimationCategory, Partial<Pick<AnimationClip, 'loopCount' | 'blendTime' | 'speed' | 'priority' | 'weight'>>?]
+// Compact builder: [fileBaseName, category, { loop?, blend?, speed?, priority?, asked? }]
+type GlbDef = [string, AnimationCategory, Partial<Pick<AnimationClip, 'loopCount' | 'blendTime' | 'speed' | 'priority' | 'weight' | 'asked'>>?]
 
 const GLB_DEFS: GlbDef[] = [
   // idle (looping base)
@@ -104,7 +107,7 @@ const GLB_DEFS: GlbDef[] = [
   ['Talking', 'communication', { blendTime: 500 }],
   ['Talking-1', 'communication', { blendTime: 500 }],
   ['Talking-2', 'communication', { blendTime: 500 }],
-  ['Telling-A-Secret', 'communication', { blendTime: 500 }],
+  ['Telling-A-Secret', 'communication', { blendTime: 500, asked: true }],
   // gesture
   ['Waving', 'gesture', { blendTime: 500, speed: 0.9 }],
   ['Arm-Gesture', 'gesture', { blendTime: 500 }],
@@ -113,29 +116,29 @@ const GLB_DEFS: GlbDef[] = [
   ['Hands-Forward-Gesture', 'gesture', { blendTime: 500, speed: 0.9 }],
   ['Whatever-Gesture', 'gesture', { blendTime: 500 }],
   ['Clapping', 'gesture', { blendTime: 450 }],
-  ['Pointing-Forward', 'gesture', { blendTime: 500 }],
-  ['Salute', 'gesture', { blendTime: 500 }],
-  ['Shoulder-Rubbing', 'gesture', { blendTime: 500 }],
+  ['Pointing-Forward', 'gesture', { blendTime: 500, asked: true }],
+  ['Salute', 'gesture', { blendTime: 500, asked: true }],
+  ['Shoulder-Rubbing', 'gesture', { blendTime: 500, asked: true }],
   ['Agreeing', 'gesture', { blendTime: 500 }],
   // expression / reactions
-  ['Surprised', 'expression', { blendTime: 400 }],
+  ['Surprised', 'expression', { blendTime: 400, asked: true }],
   ['Reacting', 'expression', { blendTime: 500 }],
-  ['Thinking', 'expression', { blendTime: 600, speed: 0.9 }],
-  ['Looking', 'expression', { blendTime: 600 }],
-  ['Looking-1', 'expression', { blendTime: 600 }],
-  ['Looking-Behind', 'expression', { blendTime: 600 }],
-  ['Shaking-It-Off', 'expression', { blendTime: 450 }],
+  ['Thinking', 'expression', { blendTime: 600, speed: 0.9, asked: true }],
+  ['Looking', 'expression', { blendTime: 600, asked: true }],
+  ['Looking-1', 'expression', { blendTime: 600, asked: true }],
+  ['Looking-Behind', 'expression', { blendTime: 600, asked: true }],
+  ['Shaking-It-Off', 'expression', { blendTime: 450, asked: true }],
   ['Cocky-Head-Turn', 'expression', { blendTime: 500 }],
   // action
-  ['dance', 'action', { blendTime: 800, priority: 5 }],
-  ['dance-action', 'action', { blendTime: 800, priority: 5 }],
-  ['bow', 'action', { blendTime: 600 }],
-  ['throw', 'action', { blendTime: 500 }],
-  ['Praying', 'action', { blendTime: 600 }],
-  ['Spin-In-Place', 'action', { blendTime: 600 }],
-  ['Crazy-Gesture', 'action', { blendTime: 500 }],
+  ['dance', 'action', { blendTime: 800, priority: 5, asked: true }],
+  ['dance-action', 'action', { blendTime: 800, priority: 5, asked: true }],
+  ['bow', 'action', { blendTime: 600, asked: true }],
+  ['throw', 'action', { blendTime: 500, asked: true }],
+  ['Praying', 'action', { blendTime: 600, asked: true }],
+  ['Spin-In-Place', 'action', { blendTime: 600, asked: true }],
+  ['Crazy-Gesture', 'action', { blendTime: 500, asked: true }],
   // movement
-  ['walking', 'movement', { loopCount: Infinity, blendTime: 400 }]
+  ['walking', 'movement', { loopCount: Infinity, blendTime: 400, asked: true }]
 ]
 
 const buildGlbClips = (defs: GlbDef[], dir = ''): Record<string, AnimationClip> =>
@@ -151,7 +154,8 @@ const buildGlbClips = (defs: GlbDef[], dir = ''): Record<string, AnimationClip> 
         category,
         priority: opts.priority ?? (category === 'idle' ? 1 : 3),
         loopCount: opts.loopCount ?? 1,
-        speed: opts.speed ?? 1
+        speed: opts.speed ?? 1,
+        asked: opts.asked
       }
     ])
   )
@@ -167,9 +171,9 @@ const FEM_DEFS: GlbDef[] = [
   ['F_Standing_Idle_Variations_002', 'idle', { loopCount: Infinity, blendTime: 1000 }],
   ['F_Talking_Variations_001', 'communication', { blendTime: 500 }],
   ['F_Talking_Variations_002', 'communication', { blendTime: 500 }],
-  ['F_Dances_001', 'action', { blendTime: 800, priority: 5 }],
-  ['F_Dances_005', 'action', { blendTime: 800, priority: 5 }],
-  ['F_Dances_006', 'action', { blendTime: 800, priority: 5 }]
+  ['F_Dances_001', 'action', { blendTime: 800, priority: 5, asked: true }],
+  ['F_Dances_005', 'action', { blendTime: 800, priority: 5, asked: true }],
+  ['F_Dances_006', 'action', { blendTime: 800, priority: 5, asked: true }]
 ]
 
 export const FEMININE_CLIPS: Record<string, AnimationClip> = buildGlbClips(FEM_DEFS, 'rpm/feminine/')
@@ -205,7 +209,7 @@ const ROCKETBOX_DEFS: GlbDef[] = [
   ['idle_look_around', 'idle', { loopCount: Infinity, blendTime: 1000 }],
   ['talk', 'communication', { loopCount: Infinity, blendTime: 500 }],
   ['listen', 'communication', { loopCount: Infinity, blendTime: 500 }],
-  ['yawn', 'expression', { blendTime: 500 }],
+  ['yawn', 'expression', { blendTime: 500, asked: true }],
   ['wave', 'gesture', { blendTime: 500 }]
 ]
 
@@ -225,7 +229,8 @@ const buildRocketboxClips = (set: keyof typeof ROCKETBOX_SET_FILES): Record<stri
           category,
           priority: opts.priority ?? (category === 'idle' ? 1 : 3),
           loopCount: opts.loopCount ?? 1,
-          speed: opts.speed ?? 1
+          speed: opts.speed ?? 1,
+          asked: opts.asked
         }
       ]
     })
@@ -242,14 +247,9 @@ export function getAvatarCatalog(isVRM: boolean, feminine = false, rocketbox = f
   return feminine ? FEMININE_GLB_CLIPS : GLB_CLIPS
 }
 
-/** The looping idle clip for a catalog (the base state). */
-export function getIdleClip(catalog: Record<string, AnimationClip>): AnimationClip {
-  if (catalog === VRMA_CLIPS) return VRMA_CLIPS.idle_loop
-  if (catalog === ROCKETBOX_FEMALE_CLIPS) return ROCKETBOX_FEMALE_CLIPS['rocketbox-female-idle']
-  if (catalog === ROCKETBOX_MALE_CLIPS) return ROCKETBOX_MALE_CLIPS['rocketbox-male-idle']
-  if (catalog === FEMININE_GLB_CLIPS) return FEMININE_CLIPS['F_Standing_Idle_001']
-  return GLB_CLIPS['idle-stable']
-}
+/** The looping idle clip for a catalog (the base state): the first one it lists. */
+export const getIdleClip = (catalog: Record<string, AnimationClip>): AnimationClip =>
+  Object.values(catalog).find(({ category }) => category === 'idle')!
 
 /** The startup greeting clip for a catalog. */
 export function getGreetClip(catalog: Record<string, AnimationClip>): AnimationClip {
@@ -286,11 +286,14 @@ export const getClipsByCategory = (
   catalog: Record<string, AnimationClip> = VRMA_CLIPS
 ): AnimationClip[] => Object.values(catalog).filter((clip) => clip.category === category)
 
+/** A clip of a category, whichever comes up. Undefined when the catalog has none that may be left to chance. */
 export const getRandomClip = (
   category?: AnimationClip['category'],
   catalog: Record<string, AnimationClip> = VRMA_CLIPS
-): AnimationClip => {
-  const clips = category ? getClipsByCategory(category, catalog) : Object.values(catalog)
+): AnimationClip | undefined => {
+  const clips = (category ? getClipsByCategory(category, catalog) : Object.values(catalog)).filter(
+    ({ asked }) => !asked
+  )
   return clips[Math.floor(Math.random() * clips.length)]
 }
 

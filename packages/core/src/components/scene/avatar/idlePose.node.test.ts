@@ -1,7 +1,15 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { VRM_HUMAN_BONES, resolveBones, type NodeLike } from '@ci-avatar/engine'
-import { VRMHumanoid, type VRMCore, type VRMHumanBones } from '@pixiv/three-vrm'
+import {
+  BodyMotion,
+  Shape,
+  VRM_HUMAN_BONES,
+  measureClips,
+  resolveBones,
+  type BodyStep,
+  type NodeLike
+} from '@ci-avatar/engine'
+import { VRMHumanoid, type VRM, type VRMCore, type VRMHumanBones } from '@pixiv/three-vrm'
 import { VRMAnimationLoaderPlugin, createVRMAnimationClip, type VRMAnimation } from '@pixiv/three-vrm-animation'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
@@ -9,8 +17,9 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { describe, expect, it } from 'vitest'
 
 import { AvatarOptions, isRocketboxAvatar } from './AvatarOptions'
-import { bindAnimationClipToModel, bipedBodyTracks } from './animationTrackBinding'
+import { bipedBodyTracks } from './animationTrackBinding'
 import { addBoneOffsets, removeBoneOffsets, type AddedOffsets, type BoneOffsets } from './boneOffsets'
+import { bindClip, isFeminine, rigOf } from './motionLibrary'
 import { bindTracksToRawBones, captureBoneRests } from './vrmaRetarget'
 import { getAvatarCatalog, getIdleClip } from '../../../services/animation/config/animationClips'
 import { AvatarDynamicsEngine, type ConversationState } from '../../../services/emote/avatarDynamics'
@@ -86,7 +95,7 @@ const parse = (path: string) => {
 const loadAtIdle = async (url: string) => {
   const { gltf, scene, nodes } = loadSkeleton(url)
   const isVRM = url.endsWith('.vrm')
-  const idle = getIdleClip(getAvatarCatalog(isVRM, /female|woman/i.test(url), isRocketboxAvatar(url)))
+  const idle = getIdleClip(getAvatarCatalog(isVRM, isFeminine(url), isRocketboxAvatar(url)))
   const source = await parse(idle.path)
 
   let clip: THREE.AnimationClip
@@ -115,10 +124,7 @@ const loadAtIdle = async (url: string) => {
       ? source.animations.find((candidate) => candidate.name === idle.fileAnimation)
       : source.animations[0]
     if (!animation) throw new Error(`${idle.path} has no ${idle.fileAnimation}`)
-    clip = bindAnimationClipToModel(animation, scene, idle.name, {
-      sourceRoot: source.scene,
-      dropHeadAndNeck: true
-    })
+    clip = bindClip(animation, source.scene, scene, idle.name)
     if (idle.fileAnimation) clip.tracks = bipedBodyTracks(clip.tracks)
   }
 
@@ -181,7 +187,7 @@ const loadAtIdle = async (url: string) => {
       tipRight: THREE.MathUtils.radToDeg(Math.asin(pointing('head', 'x').y))
     }
   }
-  return { bones, pose, offset, head, pointing }
+  return { scene, humanoid, mixer, bones, pose, offset, head, pointing }
 }
 
 const STATES: ConversationState[] = ['idle', 'listening', 'thinking', 'speaking']
@@ -249,6 +255,55 @@ describe('every shipped avatar at idle', () => {
         expect(upperArmOut, `${side} upper arm is pulled in behind the body`).toBeGreaterThan(0)
         expect(upperArmOut, `${side} arm is held out`).toBeLessThan(25)
       }
+    }
+  })
+})
+
+// The walk comes in over the idle within a few frames. If the two had an arm rolled about its length differently,
+// it would swing out and back on the way from one to the other.
+describe('every shipped avatar setting off', async () => {
+  const [female, male] = await Promise.all(
+    ['female', 'male'].map(async (set) => {
+      const { animations, scene } = await parse(`/assets/animations/rocketbox/rocketbox-anims-${set}.glb`)
+      return measureClips(animations, scene)!
+    })
+  )
+  const still: BodyStep = {
+    speed: 0,
+    travelled: 0,
+    turned: 0,
+    posture: 'stand',
+    progress: 0,
+    seat: 0.48,
+    size: 1,
+    gesture: 0
+  }
+  const setsOff: Record<string, (seconds: number) => BodyStep> = {
+    'to walk': (seconds) => ({ ...still, speed: 1.05, travelled: 1.05 * seconds }),
+    'to turn left': (seconds) => ({ ...still, turned: 2 * seconds }),
+    'to turn right': (seconds) => ({ ...still, turned: -2 * seconds })
+  }
+
+  it.each(AVATARS)('%s: its hands stay by its sides', async (url) => {
+    const { scene, humanoid, mixer, bones, pose } = await loadAtIdle(url)
+    const rig = rigOf(scene, humanoid && ({ humanoid } as VRM))!
+    const body = new BodyMotion(rig, isFeminine(url) ? female : male, new Shape(rig, scene))
+    pose(0)
+    for (const [way, step] of Object.entries(setsOff)) {
+      const last: Record<string, THREE.Vector3> = {}
+      let fastest = 0
+      for (let i = -30; i < 20; i++) {
+        body.restore()
+        mixer.update(1 / 60)
+        body.update(1 / 60, step(Math.max(0, i) / 60))
+        scene.updateMatrixWorld(true)
+        for (const slot of ['leftHand', 'rightHand']) {
+          const at = bones[slot].getWorldPosition(new THREE.Vector3())
+          if (i > 0) fastest = Math.max(fastest, at.distanceTo(last[slot]) * 60)
+          last[slot] = at
+        }
+      }
+      expect(fastest, way).toBeLessThan(2.5)
     }
   })
 })

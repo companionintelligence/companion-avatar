@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 
-import { ANIMATION_CLIPS, getIdleClip } from './config/animationClips'
+import { ANIMATION_CLIPS, getClipsByCategory, getIdleClip } from './config/animationClips'
 import type { AnimationCategory, AnimationClip, AnimationPerformanceData, AnimationState } from './animationTypes'
 import { getPersonalityConfiguration } from './config/personalityConfig'
 
@@ -78,7 +78,7 @@ export function getPersonalityAnimationClips(
   catalog: Record<string, AnimationClip> = ANIMATION_CLIPS
 ): AnimationClip[] {
   const config = getPersonalityConfiguration(personality)
-  return Object.values(catalog).filter((clip) => config.categories.includes(clip.category))
+  return Object.values(catalog).filter((clip) => !clip.asked && config.categories.includes(clip.category))
 }
 
 // --------------------- Setup ---------------------
@@ -96,8 +96,6 @@ export function setupAnimationState(
     // The replaced actions keep running on the mixer unless stopped, and the reset below forgets
     // the current clip that points at them. Stop the whole old set first.
     if (state.actions) Object.values(state.actions).forEach((action) => action.stop())
-    if (state.extras) Object.values(state.extras).forEach((action) => action.stop())
-    if (state.mixer !== mixer) state.extras = undefined
     resetAnimationState(state)
   } else {
     detachFinishedListener(state)
@@ -114,20 +112,6 @@ export function setupAnimationState(
   state.mixerFinishedListener = listener
   mixer.addEventListener('finished', listener)
 }
-
-/**
- * Add a clip made for this avatar after it loaded, such as a gesture carried over from another skeleton.
- * It is kept apart from the catalogue's actions, so adding one never looks like a new avatar to `setup`.
- */
-export function addAnimationClip(state: AnimationState, clip: THREE.AnimationClip): boolean {
-  if (!state.mixer || !state.avatar) return false
-  state.extras ??= {}
-  state.extras[clip.name] ??= state.mixer.clipAction(clip, state.avatar)
-  return true
-}
-
-const actionOf = (state: AnimationState, name: string): THREE.AnimationAction | undefined =>
-  state.actions?.[name] ?? state.extras?.[name]
 
 /** True when both maps hold the same action instances under the same names. */
 function isSameActionSet(
@@ -153,7 +137,7 @@ function detachFinishedListener(state: AnimationState) {
  */
 function handleActionFinished(state: AnimationState, event: { action: THREE.AnimationAction }) {
   if (!state.actions || !state.currentClip) return
-  if (event.action !== actionOf(state, state.currentClip.name)) return
+  if (event.action !== state.actions[state.currentClip.name]) return
   advanceToNext(state, performance.now())
 }
 
@@ -223,7 +207,7 @@ export function updateAnimation(state: AnimationState, delta: number) {
       state.isTransitioning = false
       state.transitionProgress = 0
       if (state.previousClipName && state.actions) {
-        const prev = actionOf(state, state.previousClipName)
+        const prev = state.actions[state.previousClipName]
         if (prev && (!state.currentClip || state.previousClipName !== state.currentClip.name)) {
           prev.stop()
         }
@@ -348,37 +332,18 @@ function pickNextClip(state: AnimationState): AnimationClip | undefined {
   return chosenClip
 }
 
-// When the mapped category has no loaded clips for the active avatar, fall back to a
-// related expressive category that IS loaded. This is what makes chat reactions work on
-// VRM avatars: the VRMA catalog has no 'expression'/'communication'/'movement' clips, so
-// angry/fear/sad/disgust (→ 'expression') were silent no-ops on every VRM avatar.
-const CATEGORY_FALLBACKS: Partial<Record<AnimationCategory, AnimationCategory[]>> = {
-  expression: ['gesture', 'action', 'idle'],
-  communication: ['gesture', 'idle'],
-  gesture: ['action', 'expression'],
-  action: ['gesture', 'expression'],
-  movement: ['idle']
-}
-
-/** Pick a random *loaded* clip of a category from the active avatar's catalog. */
+/**
+ * Pick a random *loaded* clip of a category from the active avatar's catalog. None at all when the category has
+ * none that may be left to chance: a sad reply is better left to the face than given a yawn or a dance.
+ */
 export function pickLoadedClipByCategory(
   state: AnimationState,
   category?: AnimationCategory
 ): AnimationClip | undefined {
   if (!category || !state.catalog || !state.actions) return undefined
-  const actions = state.actions
-  const pick = (cat: AnimationCategory): AnimationClip | undefined => {
-    const candidates = Object.values(state.catalog!).filter((c) => c.category === cat && actions[c.name])
-    return candidates.length ? candidates[Math.floor(Math.random() * candidates.length)] : undefined
-  }
-  let chosen = pick(category)
-  if (!chosen) {
-    for (const alt of CATEGORY_FALLBACKS[category] ?? []) {
-      chosen = pick(alt)
-      if (chosen) break
-    }
-  }
-  return chosen
+  const { actions } = state
+  const candidates = getClipsByCategory(category, state.catalog).filter((c) => !c.asked && actions[c.name])
+  return candidates[Math.floor(Math.random() * candidates.length)]
 }
 
 /** Apply loop/clamp/blend-mode config to an action from its clip definition. */
@@ -403,7 +368,7 @@ function configureAction(action: THREE.AnimationAction, clip: AnimationClip) {
 
 function playClip(state: AnimationState, clip: AnimationClip, blendTime: number) {
   if (!state.actions || !state.mixer) return
-  const action = actionOf(state, clip.name)
+  const action = state.actions[clip.name]
   if (!action) return
 
   configureAction(action, clip)
@@ -436,7 +401,7 @@ function playClip(state: AnimationState, clip: AnimationClip, blendTime: number)
     return
   }
 
-  const currentAction = actionOf(state, state.currentClip.name)
+  const currentAction = state.actions[state.currentClip.name]
   const blendSeconds = Math.max(0, blendTime) / 1000
 
   if (currentAction && blendSeconds > 0) {

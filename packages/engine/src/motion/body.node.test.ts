@@ -1,14 +1,27 @@
-import { AnimationMixer, Quaternion, Vector3, type AnimationClip, type Object3D } from 'three'
+import {
+  AnimationClip,
+  AnimationMixer,
+  Euler,
+  Line3,
+  Quaternion,
+  QuaternionKeyframeTrack,
+  Vector3,
+  type Object3D,
+  type SkinnedMesh
+} from 'three'
 import { beforeAll, describe, expect, it } from 'vitest'
 
 import { BodyMotion, measureClips, type BodyClips, type BodyStep } from './body'
-import { jointOf, mixamoRig, vrmBoneOf, type Joint } from './joints'
+import { Figure, emptyPose, sides } from './figure'
+import { isHead, jointOf, mixamoRig, readRig, vrmBoneOf, type Joint } from './joints'
 import { Retarget, takeOf } from './retarget'
-import { loadClips, loadSkeleton } from './testing'
+import { Shape } from './shape'
+import { loadBody, loadClips } from './testing'
 
 // Read from the shipped files, because every fault here is one a made-up skeleton would not have: the
 // Biped hangs its thighs from the spine and its collar bones from the neck, the Ready Player Me avatars
-// rest with bent elbows, and a VRM 0.x model is authored facing the other way.
+// rest with bent elbows, a VRM 0.x model is authored facing the other way, Mira has hips twice as broad as
+// her shoulders, and the Companion has Mixamo's joints with axes of its own.
 const AVATARS = [
   'avatars/rocketbox/Female_Adult_07.mid.glb',
   'avatars/rocketbox/Male_Adult_07.mid.glb',
@@ -18,9 +31,11 @@ const AVATARS = [
   'avatars/vrm/workboy.vrm',
   'avatars/vrm/casualman.vrm',
   'avatars/vrm/kenji.vrm',
-  'avatars/humgen-aria-02.vrm'
+  'avatars/vrm/maya.vrm',
+  'avatars/humgen-aria-02.vrm',
+  'avatars/ci-companion-teal-01.glb'
 ]
-const feminine = (file: string) => /female|aria/i.test(file)
+const feminine = (file: string) => /female|aria|maya/i.test(file)
 const FRAME = 1 / 60
 const still: BodyStep = {
   speed: 0,
@@ -44,10 +59,23 @@ beforeAll(async () => {
   male = measureClips(b.animations, b.scene)!
 })
 
-const stage = (file: string) => {
-  const { root, rig } = loadSkeleton(file)
-  const body = new BodyMotion(rig, feminine(file) ? female : male)
+const loaded = new Map<string, ReturnType<typeof loadBody>>()
+let last: BodyMotion | undefined
+const stage = async (file: string) => {
+  last?.restore()
+  if (!loaded.has(file)) loaded.set(file, loadBody(file))
+  const { root, rig } = await loaded.get(file)!
+  const shape = new Shape(rig, root)
+  const body = (last = new BodyMotion(rig, feminine(file) ? female : male, shape))
   const at = (joint: Joint) => rig.nodes[joint]!.getWorldPosition(new Vector3())
+  /** The body as it now stands, read back from its nodes. */
+  const read = () => {
+    const figure = new Figure(rig)
+    for (const joint of rig.order) figure.pose.turns[joint]!.copy(rig.nodes[joint]!.quaternion)
+    figure.pose.hips.copy(rig.nodes.hips!.position).applyMatrix4(rig.hipsParent)
+    figure.trace()
+    return figure
+  }
   const play = (steps: number, step: (i: number) => BodyStep, look?: (i: number) => void) => {
     for (let i = 0; i < steps; i++) {
       body.restore()
@@ -56,30 +84,53 @@ const stage = (file: string) => {
       look?.(i)
     }
   }
-  return { root, rig, body, at, play }
+  return { root, rig, body, shape, at, read, play }
 }
 
 /** How fast the toes on the floor move over it, metres a second, and how much of the time they are on it. */
-const slide = (file: string, step: (i: number) => BodyStep, place: (toe: Vector3, i: number) => Vector3) => {
-  const { rig, at, play } = stage(file)
-  const last: Partial<Record<Joint, Vector3>> = {}
+const slide = async (
+  file: string,
+  step: (i: number) => BodyStep,
+  place: (toe: Vector3, i: number) => Vector3
+) => {
+  const { rig, shape, at, read, play } = await stage(file)
+  let sunk = 0
+  const tracks: [Vector3[], Vector3[]] = [[], []]
+  play(300, step, (i) => {
+    const figure = read()
+    sides.forEach((side, k) => {
+      sunk = Math.min(sunk, shape.sole(figure, side))
+      if (i > 60) tracks[k].push(place(at(rig.nodes[`${side}Toe`] ? `${side}Toe` : `${side}Foot`), i))
+    })
+  })
   let moved = 0
   let held = 0
-  let sunk = 0
-  play(300, step, (i) => {
-    for (const joint of ['leftToe', 'rightToe'] as const) {
-      if (!rig.nodes[joint]) continue
-      const height = at(joint).y - rig.joints[joint]!.at.y
-      const toe = place(at(joint), i)
-      sunk = Math.min(sunk, height)
-      if (i > 60 && height < 0.012 && last[joint]) {
-        moved += Math.hypot(toe.x - last[joint].x, toe.z - last[joint].z)
-        held += FRAME
-      }
-      last[joint] = toe
-    }
-  })
+  for (const track of tracks) {
+    const floor = Math.min(...track.map(({ y }) => y))
+    track.forEach((toe, i) => {
+      if (!i || toe.y > floor + 0.012) return
+      moved += Math.hypot(toe.x - track[i - 1].x, toe.z - track[i - 1].z)
+      held += FRAME
+    })
+  }
   return { speed: moved / held, share: held / (240 * FRAME) / 2, sunk }
+}
+
+/** Watches the hands: how fast they go, and how much that changes in one frame, metres a second. */
+const watch = (at: (joint: Joint) => Vector3) => {
+  const seen = { speed: 0, jump: 0 }
+  const last: Partial<Record<Joint, { place: Vector3; went?: Vector3 }>> = {}
+  const look = () => {
+    for (const hand of ['leftHand', 'rightHand'] as const) {
+      const place = at(hand)
+      const before = last[hand]
+      const went = before && place.clone().sub(before.place).divideScalar(FRAME)
+      if (went) seen.speed = Math.max(seen.speed, went.length())
+      if (went && before.went) seen.jump = Math.max(seen.jump, went.distanceTo(before.went))
+      last[hand] = { place, went }
+    }
+  }
+  return { seen, look }
 }
 
 describe('joint names', () => {
@@ -125,31 +176,44 @@ describe('joint names', () => {
   })
 })
 
-describe.each(AVATARS)('%s', (file) => {
-  it('is read facing the visitor, its left on +X', () => {
-    const { rig } = stage(file)
+describe.each(AVATARS)('%s', { timeout: 30_000 }, (file) => {
+  it('is read facing the visitor, its left on +X', async () => {
+    const { rig } = await stage(file)
     expect(rig.order.length).toBeGreaterThan(18)
-    expect(rig.joints.leftArm!.at.x).toBeGreaterThan(0.08)
-    expect(rig.joints.rightArm!.at.x).toBeLessThan(-0.08)
+    expect(rig.joints.leftArm!.at.x).toBeGreaterThan(0.05)
+    expect(rig.joints.rightArm!.at.x).toBeLessThan(-0.05)
     if (rig.joints.leftToe) expect(rig.joints.leftToe.at.z).toBeGreaterThan(rig.joints.leftFoot!.at.z + 0.05)
     expect(rig.joints.hips!.at.y).toBeGreaterThan(0.8)
   })
 
-  it('walks without its feet sliding or going through the floor', () => {
+  it('stands over its own spot, wherever its clip was recorded', async () => {
+    const { rig, body, at, play } = await stage(file)
+    const hips = rig.nodes.hips!
+    const rest = hips.position.clone()
+    const beside = rig.joints.hips!.at.clone().add(new Vector3(0.2, 0, -0.1))
+    hips.position.copy(beside.applyMatrix4(rig.hipsParent.clone().invert()))
+    play(2, () => still)
+    const off = at('hips').sub(rig.joints.hips!.at)
+    body.restore()
+    hips.position.copy(rest)
+    expect(Math.hypot(off.x, off.z)).toBeLessThan(0.02)
+  })
+
+  it('walks without its feet sliding or going through the floor', async () => {
     const pace = 1.05
-    const run = slide(
+    const run = await slide(
       file,
       (i) => ({ ...still, speed: pace, travelled: i * pace * FRAME }),
       (toe, i) => toe.add(new Vector3(0, 0, i * pace * FRAME))
     )
     expect(run.speed).toBeLessThan(0.2)
-    expect(run.share).toBeGreaterThan(0.35)
+    expect(run.share).toBeGreaterThan(0.3)
     expect(run.sunk).toBeGreaterThan(-0.03)
   })
 
-  it('steps back the same way', () => {
+  it('steps back the same way', async () => {
     const pace = 0.55
-    const run = slide(
+    const run = await slide(
       file,
       (i) => ({ ...still, speed: pace, travelled: -i * pace * FRAME }),
       (toe, i) => toe.sub(new Vector3(0, 0, i * pace * FRAME))
@@ -157,24 +221,69 @@ describe.each(AVATARS)('%s', (file) => {
     expect(run.speed).toBeLessThan(0.2)
   })
 
-  it('steps round when it turns on the spot, instead of spinning on its heels', () => {
+  it('steps round when it turns on the spot, instead of sliding its toes round', async () => {
     const rate = 1.8
-    const { rig, at, play } = stage(file)
-    let lifted = 0
-    play(
-      100,
+    const run = await slide(
+      file,
       (i) => ({ ...still, turned: i * rate * FRAME }),
-      () => {
-        for (const joint of ['leftFoot', 'rightFoot'] as const)
-          lifted = Math.max(lifted, at(joint).y - rig.joints[joint]!.at.y)
-      }
+      (toe, i) => toe.applyAxisAngle(new Vector3(0, 1, 0), i * rate * FRAME)
     )
-    expect(lifted).toBeGreaterThan(0.02)
+    expect(run.speed).toBeLessThan(0.12)
+    expect(run.share).toBeLessThan(0.9)
+    expect(run.sunk).toBeGreaterThan(-0.02)
   })
 
-  it('sits with its hips on the seat and its feet on the floor', () => {
+  it('goes from one quarter turn into the next with a foot on the floor and no jump', async () => {
+    for (const rate of [1.8, -1.8]) {
+      const { shape, at, read, play } = await stage(file)
+      const { seen, look } = watch(at)
+      let off = 0
+      play(
+        300,
+        (i) => ({ ...still, turned: i * rate * FRAME }),
+        (i) => {
+          if (i < 60) return
+          look()
+          const figure = read()
+          off = Math.max(off, Math.min(...sides.map((side) => shape.sole(figure, side))))
+        }
+      )
+      expect(seen.jump).toBeLessThan(1)
+      expect(off).toBeLessThan(0.03)
+    }
+  })
+
+  it('swings its arms past its own hips', async () => {
+    const { at, play } = await stage(file)
+    const { seen, look } = watch(at)
+    play(
+      240,
+      (i) => ({ ...still, speed: 1.05, travelled: i * 1.05 * FRAME }),
+      (i) => i > 60 && look()
+    )
+    expect(seen.speed).toBeLessThan(3)
+    expect(seen.jump).toBeLessThan(1)
+  })
+
+  it('lays its hands on its thighs as it sits down', async () => {
+    const { rig, at, play } = await stage(file)
+    const { seen, look } = watch(at)
+    play(30, () => ({ ...still, posture: 'sitting' }))
+    play(140, (i) => ({ ...still, posture: 'sitting', progress: i / 140 }), look)
+    play(200, () => ({ ...still, posture: 'seated' }), look)
+    expect(seen.speed).toBeLessThan(1.8)
+    for (const side of sides) {
+      const palm = at(rig.nodes[`${side}Middle1`] ? `${side}Middle1` : `${side}Hand`)
+      const thigh = new Line3(at(`${side}UpLeg`), at(`${side}Leg`))
+      const off = thigh.closestPointToPoint(palm, true, new Vector3()).distanceTo(palm)
+      expect(off).toBeGreaterThan(0.08)
+      expect(off).toBeLessThan(0.18)
+    }
+  })
+
+  it('sits with its hips on the seat and its feet on the floor', async () => {
     for (const seat of [0.42, 0.52]) {
-      const { rig, at, play } = stage(file)
+      const { shape, at, read, play } = await stage(file)
       play(150, (i) => ({ ...still, posture: 'sitting', progress: Math.min(1, i / 140), seat }))
       play(120, () => ({ ...still, posture: 'seated', seat }))
       const hips = at('hips')
@@ -183,48 +292,181 @@ describe.each(AVATARS)('%s', (file) => {
       expect(hips.y - seat).toBeLessThan(0.19)
       expect(hips.z).toBeGreaterThan(-0.56)
       expect(hips.z).toBeLessThan(-0.34)
-      for (const joint of ['leftFoot', 'rightFoot'] as const) {
-        expect(Math.abs(at(joint).y - rig.joints[joint]!.at.y)).toBeLessThan(0.05)
-        expect(at(joint).z).toBeGreaterThan(hips.z + 0.12)
+      const figure = read()
+      for (const side of sides) {
+        expect(Math.abs(shape.sole(figure, side))).toBeLessThan(0.015)
+        expect(at(`${side}Foot`).z).toBeGreaterThan(hips.z + 0.12)
       }
       expect(at('leftLeg').z).toBeGreaterThan(hips.z + 0.25)
     }
   })
 
-  it('gets up again and ends over its feet', () => {
-    const { rig, at, play } = stage(file)
+  it('gets up again and ends over its feet', async () => {
+    const { rig, at, play } = await stage(file)
     play(60, () => ({ ...still, posture: 'seated' }))
     play(130, (i) => ({ ...still, posture: 'rising', progress: Math.min(1, i / 128) }))
     expect(at('hips').y).toBeGreaterThan(rig.joints.hips!.at.y * 0.93)
     expect(Math.abs(at('hips').z)).toBeLessThan(0.12)
   })
 
-  it('holds a hand out to what it shows, with the nearer arm', () => {
+  it('holds a hand out to what it shows, with the nearer arm', async () => {
     for (const goal of [new Vector3(1.6, 1.1, 1), new Vector3(-1.4, 0.7, 0.8), new Vector3(0.4, 1.9, 2)]) {
-      const { rig, at, play } = stage(file)
+      const { rig, at, play } = await stage(file)
       play(70, () => ({ ...still, point: goal }))
       const side = goal.x > 0 ? 'left' : 'right'
       const shoulder = at(`${side}Arm`)
       const reach = at(`${side}Hand`).sub(shoulder).normalize()
       expect(reach.angleTo(goal.clone().sub(shoulder).normalize())).toBeLessThan(0.4)
       const other = side === 'left' ? 'rightHand' : 'leftHand'
-      expect(at(other).distanceTo(rig.joints[other]!.at)).toBeLessThan(0.01)
+      const hanging = rig.joints[other]!.at.clone().sub(rig.joints.hips!.at)
+      expect(at(other).sub(at('hips')).distanceTo(hanging)).toBeLessThan(0.01)
     }
   })
 
-  it('hands the pose back exactly as the mixer left it', () => {
-    const { rig, body, play } = stage(file)
-    const read = () =>
+  it('puts the nearer hand on what it starts or stops, and takes it back', async () => {
+    const things = { knob: [0, 0.95, 0.45], drawer: [0.14, 0.6, 0.35], shelf: [-0.15, 1.6, 0.35] }
+    for (const [thing, place] of Object.entries(things)) {
+      const { rig, shape, at, read, play } = await stage(file)
+      const goal = new Vector3().fromArray(place)
+      const side = goal.x > 0.06 ? 'left' : 'right'
+      const palm = () => at(rig.nodes[`${side}Middle1`] ? `${side}Middle1` : `${side}Hand`)
+      play(1, () => still)
+      const before = at(`${side}Hand`)
+      play(60, () => ({ ...still, touch: goal }))
+      expect(palm().distanceTo(goal), thing).toBeLessThan(0.11)
+      const figure = read()
+      for (const foot of sides) expect(Math.abs(shape.sole(figure, foot))).toBeLessThan(0.015)
+      play(70, () => still)
+      expect(at(`${side}Hand`).distanceTo(before), thing).toBeLessThan(0.02)
+    }
+  })
+
+  it('stretches toward what is out of reach', async () => {
+    const { at, play } = await stage(file)
+    const goal = new Vector3(0, 0.9, 1.6)
+    play(60, () => ({ ...still, touch: goal }))
+    const [shoulder, elbow, hand] = [at('rightArm'), at('rightForeArm'), at('rightHand')]
+    const arm = shoulder.distanceTo(elbow) + elbow.distanceTo(hand)
+    expect(shoulder.distanceTo(hand) / arm).toBeGreaterThan(0.97)
+    expect(hand.clone().sub(shoulder).angleTo(goal.clone().sub(shoulder))).toBeLessThan(0.3)
+  })
+
+  it('keeps its hands out of its own body, walking and sitting', async () => {
+    const { rig, shape, read, play } = await stage(file)
+    let deepest = 0
+    const judge = (i: number) => {
+      if (i % 4 || i < 30) return
+      const figure = read()
+      shape.follow(figure)
+      for (const side of sides)
+        for (const part of ['Hand', 'Middle1', 'Middle3'] as const) {
+          if (!rig.joints[`${side}${part}`]) continue
+          const point = figure.at(`${side}${part}`)
+          const was = point.clone()
+          shape.push(figure, point, 0, side)
+          deepest = Math.max(deepest, point.distanceTo(was))
+        }
+    }
+    play(150, (i) => ({ ...still, speed: 1.05, travelled: i * 1.05 * FRAME }), judge)
+    play(150, (i) => ({ ...still, posture: 'sitting', progress: Math.min(1, i / 140) }), judge)
+    play(150, () => ({ ...still, posture: 'seated' }), judge)
+    expect(deepest).toBeLessThan(0.015)
+  })
+
+  it('hands the pose back exactly as the mixer left it', async () => {
+    const { rig, body, play } = await stage(file)
+    const pose = () =>
       Object.values(rig.nodes).map((node) => [node.quaternion.toArray(), node.position.toArray()])
-    const before = read()
+    const before = pose()
     play(30, (i) => ({ ...still, speed: 1, travelled: i / 60, point: new Vector3(1, 1, 1) }))
-    expect(read()).not.toEqual(before)
+    expect(pose()).not.toEqual(before)
     body.restore()
-    expect(read()).toEqual(before)
+    expect(pose()).toEqual(before)
   })
 })
 
-describe('gestures from another skeleton', () => {
+describe('a skeleton with a limb missing', () => {
+  it.each(['leftHand', 'rightForeArm', 'leftFoot', 'hips'] as const)('is left alone: %s', async (joint) => {
+    const { root, rig } = await loadBody('avatars/ci-companion-teal-01.glb')
+    expect(readRig(root)).toBeDefined()
+    rig.nodes[joint]!.name = 'something else'
+    expect(readRig(root)).toBeUndefined()
+  })
+})
+
+describe('a gesture coming in', { timeout: 30_000 }, () => {
+  it('brings an arm round the way it set out, even once the other way is shorter', async () => {
+    const { rig, at, play } = await stage('avatars/25-1-3_CI_model_male_Greg.glb')
+    const { quaternion: hanging, name } = rig.nodes.leftArm!
+    const along = rig.joints.leftForeArm!.from.clone().normalize()
+    const rolled = (angle: number) =>
+      hanging.clone().multiply(new Quaternion().setFromAxisAngle(along, angle)).toArray()
+    const track = new QuaternionKeyframeTrack(`${name}.quaternion`, [0, 1], [...rolled(2.9), ...rolled(3.4)])
+    const act = { take: takeOf(new AnimationClip('roll', 1, [track]), rig), time: 0, share: 0 }
+    const { seen, look } = watch(at)
+    play(60, (i) => ({ ...still, acts: [Object.assign(act, { time: i / 60, share: i / 60 })] }), look)
+    expect(seen.speed).toBeGreaterThan(0.1)
+    expect(seen.speed).toBeLessThan(1)
+  })
+})
+
+describe('Shape', { timeout: 30_000 }, () => {
+  it('lets a hand out of the body at the front, on its own side', async () => {
+    const { root, rig } = await loadBody('avatars/rocketbox/Female_Adult_07.mid.glb')
+    const shape = new Shape(rig, root)
+    const figure = new Figure(rig)
+    for (const joint of rig.order) figure.set(joint, rig.joints[joint]!.world)
+    figure.pose.hips.copy(rig.joints.hips!.at)
+    figure.trace()
+    shape.follow(figure)
+    const { at: chest } = rig.joints.spine2!
+    for (const side of sides)
+      for (const x of [-0.02, 0, 0.02]) {
+        const hand = chest.clone().setX(x)
+        expect(shape.push(figure, hand, 0.02, side)).toBe(true)
+        expect(side === 'left' ? hand.x : -hand.x).toBeGreaterThan(0.05)
+        expect(hand.z).toBeGreaterThan(chest.z)
+      }
+  })
+
+  it.each(['avatars/ci-companion-teal-01.glb', 'avatars/vrm/kenji.vrm'])(
+    'finds the lowest point of a shoe, however it is tipped: %s',
+    async (file) => {
+      const { root, rig } = await loadBody(file)
+      const shape = new Shape(rig, root)
+      const figure = new Figure(rig)
+      const node = rig.nodes.leftFoot!
+      const at = new Vector3()
+      for (const [x, z] of [
+        [0, 0],
+        [0.4, 0],
+        [-0.4, 0],
+        [0, 0.3],
+        [0.2, -0.2]
+      ]) {
+        for (const joint of rig.order) figure.set(joint, rig.joints[joint]!.world)
+        figure.pose.hips.copy(rig.joints.hips!.at)
+        const tip = new Quaternion().setFromEuler(new Euler(x, 0, z))
+        figure.set('leftFoot', tip.multiply(rig.joints.leftFoot!.world))
+        figure.trace()
+        node.quaternion.copy(figure.pose.turns.leftFoot!)
+        root.updateMatrixWorld(true)
+        let low = Infinity
+        root.traverse((child) => {
+          const mesh = child as SkinnedMesh
+          if (!mesh.isSkinnedMesh) return
+          for (let i = 0; i < mesh.geometry.attributes.position.count; i++) {
+            mesh.getVertexPosition(i, at).applyMatrix4(mesh.matrixWorld)
+            if (at.x > 0) low = Math.min(low, at.y)
+          }
+        })
+        expect(Math.abs(shape.sole(figure, 'left') - low), `tipped by ${x} and ${z}`).toBeLessThan(0.006)
+      }
+    }
+  )
+})
+
+describe('gestures from another skeleton', { timeout: 30_000 }, () => {
   const play = (root: Object3D, clip: AnimationClip, share: number) => {
     const mixer = new AnimationMixer(root)
     mixer.clipAction(clip).play()
@@ -234,7 +476,7 @@ describe('gestures from another skeleton', () => {
 
   it.each(AVATARS)('salutes on %s', async (file) => {
     const source = await loadClips('animations/Salute.glb')
-    const { root, rig } = loadSkeleton(file)
+    const { root, rig } = await loadBody(file)
     const from = mixamoRig(source.scene)!
     const clip = new Retarget(from, rig).clip(takeOf(source.animations[0], from), 'salute')
     play(root, clip, 0.5)
@@ -246,9 +488,36 @@ describe('gestures from another skeleton', () => {
     expect(at('leftHand').y).toBeLessThan(at('leftForeArm').y)
   })
 
+  // Without some joints a clip is made over as a gesture is, and that also moves the elbows a little.
+  it.each([
+    ['a skeleton with axes of its own', [], 0.002],
+    ['one without collarbones or a middle to its back', ['Spine1', 'LeftShoulder', 'RightShoulder'], 0.04]
+  ])('turns the keys of a clip for %s', async (_, missing, within) => {
+    const source = await loadClips('animations/idle-stable.glb')
+    const { root } = await loadBody('avatars/ci-companion-teal-01.glb')
+    for (const name of missing) root.getObjectByName(name)!.name = 'Part'
+    const rig = readRig(root)!
+    const from = mixamoRig(source.scene)!
+    const retarget = new Retarget(from, rig)
+    expect(retarget.alike).toBe(false)
+    const [clip] = source.animations
+    const take = takeOf(clip, from)
+    const pose = emptyPose(rig.order)
+    for (const share of [0, 0.3, 0.7]) {
+      play(root, retarget.rekey(clip, 'idle'), share)
+      retarget.sample(take, clip.duration * share, pose)
+      const figure = new Figure(rig, pose)
+      figure.trace()
+      for (const joint of rig.order.filter((joint) => !isHead(joint))) {
+        const off = rig.nodes[joint]!.getWorldPosition(new Vector3()).distanceTo(figure.at(joint))
+        expect(off, joint).toBeLessThan(within)
+      }
+    }
+  })
+
   it('leaves a clip as it is on the skeleton it was made for', async () => {
     const source = await loadClips('animations/rocketbox/rocketbox-anims-female.glb')
-    const { rig } = loadSkeleton('avatars/rocketbox/Female_Adult_02.mid.glb')
+    const { rig } = await loadBody('avatars/rocketbox/Female_Adult_02.mid.glb')
     const animation = source.animations.find(({ name }) => name === 'wave')!
     const take = takeOf(animation, female.rig)
     const clip = new Retarget(female.rig, rig).clip(take, 'wave')

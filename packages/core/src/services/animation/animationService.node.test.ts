@@ -1,8 +1,19 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it, vi } from 'vitest'
 import * as THREE from 'three'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 
-import { ANIMATION_CLIPS } from './config/animationClips'
-import type { AnimationState } from './animationTypes'
+import {
+  ANIMATION_CLIPS,
+  FEMININE_GLB_CLIPS,
+  GLB_CLIPS,
+  ROCKETBOX_FEMALE_CLIPS,
+  ROCKETBOX_MALE_CLIPS,
+  VRMA_CLIPS
+} from './config/animationClips'
+import type { AnimationClip, AnimationState } from './animationTypes'
 import {
   applyPersonality,
   getCurrentAnimationInfo,
@@ -233,38 +244,65 @@ describe('blend mode constant wiring', () => {
   })
 })
 
-describe('pickLoadedClipByCategory — category fallback (VRM expression no-op fix)', () => {
-  // Minimal state: a VRMA-like catalog with gesture+action loaded but NO 'expression' clips —
-  // exactly the case where angry/fear/sad/disgust (→ 'expression') used to silently no-op.
-  const makeState = (loaded: string[]) =>
+const ASSETS = fileURLToPath(new URL('../../../../../assets/', import.meta.url))
+/** How far a clip carries the hips over the floor, against how high they are. */
+const travel = async (path: string) => {
+  const file = new Uint8Array(readFileSync(ASSETS + path.slice('/assets/'.length)))
+  const { animations } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(file.buffer, '')
+  const track = animations[0].tracks.find(({ name }) => /hips\.position$/i.test(name))
+  if (!track) return 0
+  const box = new THREE.Box3().setFromArray(Array.from(track.values))
+  const [middle, size] = [box.getCenter(new THREE.Vector3()), box.getSize(new THREE.Vector3())]
+  // Some files have z up.
+  const [height, along] = [Math.abs(middle.y), Math.abs(middle.z)]
+  return Math.hypot(size.x, height > along ? size.z : size.y) / Math.max(height, along)
+}
+
+describe('a clip picked by chance', () => {
+  // Every clip of a catalog has loaded.
+  const loaded = (catalog: Record<string, AnimationClip>) =>
     ({
-      catalog: {
-        idle_loop: { name: 'idle_loop', category: 'idle' },
-        wave: { name: 'wave', category: 'gesture' },
-        dance: { name: 'dance', category: 'action' }
-      },
-      actions: Object.fromEntries(loaded.map((n) => [n, {}]))
-    }) as unknown as AnimationState
+      catalog,
+      actions: Object.fromEntries(Object.keys(catalog).map((name) => [name, {}]))
+    }) as AnimationState
+  const catalogs = {
+    VRM: VRMA_CLIPS,
+    GLB: GLB_CLIPS,
+    'feminine GLB': FEMININE_GLB_CLIPS,
+    'Rocketbox female': ROCKETBOX_FEMALE_CLIPS,
+    'Rocketbox male': ROCKETBOX_MALE_CLIPS
+  }
+  const categories = ['gesture', 'expression', 'action', 'communication', 'movement'] as const
 
-  it('falls back from an empty category (expression) to a loaded one (gesture)', () => {
-    const s = makeState(['idle_loop', 'wave', 'dance'])
-    const clip = pickLoadedClipByCategory(s, 'expression')
-    expect(clip).toBeDefined()
-    expect(['gesture', 'action', 'idle']).toContain(clip!.category) // not a silent no-op anymore
+  it.each(Object.entries(catalogs))(
+    'is of the category that was asked for, or none: %s',
+    (_family, catalog) => {
+      for (const category of categories)
+        for (let i = 0; i < 30; i++) {
+          const clip = pickLoadedClipByCategory(loaded(catalog), category)
+          if (clip) expect(clip.category).toBe(category)
+        }
+    }
+  )
+
+  it('leaves a sad reply to the face of an avatar that could only yawn, dance or greet somebody', () => {
+    for (const catalog of [VRMA_CLIPS, ROCKETBOX_FEMALE_CLIPS, ROCKETBOX_MALE_CLIPS])
+      expect(pickLoadedClipByCategory(loaded(catalog), 'expression')).toBeUndefined()
   })
 
-  it('returns a clip of the exact category when it IS loaded', () => {
-    const s = makeState(['idle_loop', 'wave', 'dance'])
-    expect(pickLoadedClipByCategory(s, 'gesture')!.name).toBe('wave')
+  it('has loaded', () => {
+    const state = loaded(GLB_CLIPS)
+    expect(pickLoadedClipByCategory({ ...state, actions: {} }, 'gesture')).toBeUndefined()
+    expect(pickLoadedClipByCategory(state, undefined)).toBeUndefined()
   })
 
-  it('only considers clips whose action is actually loaded (expression → idle when only idle loaded)', () => {
-    const s = makeState(['idle_loop']) // wave/dance present in catalog but NOT loaded
-    // expression → [gesture, action, idle]; gesture/action unloaded → resolves the loaded idle
-    expect(pickLoadedClipByCategory(s, 'expression')!.category).toBe('idle')
-  })
-
-  it('returns undefined when nothing at all is loaded', () => {
-    expect(pickLoadedClipByCategory(makeState([]), 'expression')).toBeUndefined()
+  it('stays on the spot, in every catalog', async () => {
+    const byChance = new Set(
+      Object.values(catalogs).flatMap((catalog) =>
+        Object.values(catalog).filter(({ asked, fileAnimation }) => !asked && !fileAnimation)
+      )
+    )
+    for (const { name, path } of byChance) expect(await travel(path), name).toBeLessThan(0.25)
+    expect(await travel(GLB_CLIPS.walking.path)).toBeGreaterThan(1)
   })
 })

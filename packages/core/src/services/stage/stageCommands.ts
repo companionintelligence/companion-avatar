@@ -43,7 +43,18 @@ const gestures: readonly [Move, string, string][] = [
   ['pose', 'Pose', 'Strike a pose'],
   ['drink', 'Drink', 'Have a drink'],
   ['phone', 'Phone', 'Make a phone call'],
-  ['read', 'Read', 'Read something']
+  ['read', 'Read', 'Read something'],
+  ['jump', 'Jump', 'Jump for joy'],
+  ['peace', 'Peace sign', 'Make a peace sign'],
+  ['guns', 'Finger guns', 'Do finger guns'],
+  ['whisper', 'Whisper', 'Tell me a secret'],
+  ['wish', 'Make a wish', 'Make a wish'],
+  ['gasp', 'Gasp', 'Gasp'],
+  ['amaze', 'Mind blown', 'Act like your mind is blown'],
+  ['yawn', 'Yawn', 'Do a big yawn'],
+  ['squat', 'Squat', 'Do a squat'],
+  ['loosen', 'Loosen up', 'Loosen up'],
+  ['scan', 'Look far off', 'Look into the distance']
 ]
 
 export function commandsFor(

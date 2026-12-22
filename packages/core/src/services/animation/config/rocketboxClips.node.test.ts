@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
@@ -66,13 +66,10 @@ describe('Rocketbox clip catalogues', () => {
 })
 
 describe('Rocketbox picker entries', () => {
-  const rocketbox = Object.entries(AvatarOptions).filter(([, source]) => isRocketboxAvatar(source))
-
-  it('are twelve avatars, each a file the app packs', () => {
-    expect(rocketbox).toHaveLength(12)
-    for (const [name, source] of rocketbox) {
-      expect(existsSync(`${ASSETS}${source.slice('/assets/'.length)}`), name).toBe(true)
-    }
+  it('are the avatars in their folder, all of them', () => {
+    const sources = Object.values(AvatarOptions).filter(isRocketboxAvatar)
+    const files = readdirSync(`${ASSETS}avatars/rocketbox`).filter((file) => file.endsWith('.glb'))
+    expect(sources.sort()).toEqual(files.map((file) => `/assets/avatars/rocketbox/${file}`).sort())
   })
 
   it('are told apart from the built-in avatars', () => {

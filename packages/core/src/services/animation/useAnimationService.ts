@@ -3,7 +3,6 @@ import * as THREE from 'three'
 
 import { ANIMATION_CLIPS } from './config/animationClips'
 import {
-  addAnimationClip,
   applyPersonality,
   clearAnimationQueue,
   enqueueAnimation,
@@ -80,12 +79,6 @@ export const useAnimationService = () => {
     updateAnimation(animationStateRef.current, delta)
   }, [])
 
-  /** Add a clip made for this avatar while it is showing, to play by name. False with no avatar to play it. */
-  const addClip = useCallback(
-    (clip: THREE.AnimationClip) => addAnimationClip(animationStateRef.current, clip),
-    []
-  )
-
   const getCurrentInfo = useCallback(() => {
     return getCurrentAnimationInfo(animationStateRef.current)
   }, [])
@@ -107,11 +100,10 @@ export const useAnimationService = () => {
       reset,
       setup,
       update,
-      addClip,
       getCurrentInfo,
       getAvailableClips,
     }),
-    [addClip, setPersonality, performAction, enqueueAnimation, clearAnimationQueue, enableCycling, reset, setup, update, getCurrentInfo, getAvailableClips, setEnabled]
+    [setPersonality, performAction, enqueueAnimation, clearAnimationQueue, enableCycling, reset, setup, update, getCurrentInfo, getAvailableClips, setEnabled]
   )
 
   const state = useMemo(

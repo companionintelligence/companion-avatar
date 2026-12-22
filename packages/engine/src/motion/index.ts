@@ -7,19 +7,10 @@ export {
   type SpringSettings,
   type Vec3
 } from './SpringChain'
-export {
-  JOINTS,
-  isArm,
-  isFinger,
-  isHead,
-  isLeg,
-  jointOf,
-  mixamoRig,
-  readRig,
-  vrmBoneOf,
-  type Joint,
-  type MotionRig,
-  type ReadOptions
-} from './joints'
-export { Retarget, emptyPose, takeOf, type BodyPose, type ClipOptions, type Take } from './retarget'
-export { BodyMotion, measureClips, type BodyClips, type BodyStep } from './body'
+export { JOINTS, readRig, recordedRig, sourceRig, vrmBoneOf, type Joint, type MotionRig } from './joints'
+export { Retarget, type Take } from './retarget'
+export { Shape } from './shape'
+export { BodyMotion, measureClips, type Act, type BodyClips, type BodyStep, type Turns } from './body'
+export { BEARING, GESTURES, Gestures, WAITING, another, takeCut, type Cut, type Gesture } from './gestures'
+export { Poise, type Occasion } from './poise'
+export { Talk } from './talk'

@@ -1,4 +1,5 @@
 import { Matrix4, Quaternion, Vector3, type Object3D } from 'three'
+import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 
 /**
  * The joints a motion moves, named the same way for every skeleton. The four families the app shows
@@ -44,6 +45,8 @@ export const SEGMENT: Readonly<Partial<Record<Joint, Joint>>> = {
   rightUpLeg: 'rightLeg',
   rightLeg: 'rightFoot'
 }
+/** What a body cannot do without: somewhere to hang from, two arms and two legs. */
+const VITAL = ['hips', ...Object.entries(SEGMENT).flat()] as Joint[]
 
 const BIPED: Record<string, string> = {
   clavicle: 'Shoulder',
@@ -108,6 +111,8 @@ export interface RigJoint {
   world: Quaternion
   /** Where it sits at rest in the avatar's frame, metres. */
   at: Vector3
+  /** The same from its parent joint, along the parent's own axes. It never changes, however the body bends. */
+  from: Vector3
 }
 
 /** A skeleton at rest, read in one frame whatever its own axes and units are. */
@@ -118,7 +123,12 @@ export interface MotionRig {
   order: Joint[]
   /** From the space the hips' position is written in to the avatar's frame. */
   hipsParent: Matrix4
+  /** How far above the head joint the eyes are, metres, where the model has them. */
+  eyes?: number
 }
+
+/** The left eye in Ready Player Me, Biped and two VRM spellings. */
+const EYE = /^(?:LeftEye|Bip01[ _.]LEye|J_Adj_L_FaceEye|eyeballL)$/i
 
 export interface ReadOptions {
   /** The node for a joint, where the model declares its own: a VRM does. */
@@ -128,7 +138,7 @@ export interface ReadOptions {
 }
 
 /**
- * Read a skeleton's rest from its nodes. Undefined when it has no hips, or no way to tell its front.
+ * Read a skeleton's rest from its nodes. Undefined when a limb is missing, or there is no way to tell its front.
  *
  * The avatar's frame is worked out from the shoulders rather than taken from the file, because a VRM 0.x
  * model is authored facing the other way and turned round as it loads.
@@ -138,16 +148,19 @@ export function readRig(
   { find, restOf = (node) => node.quaternion }: ReadOptions = {}
 ): MotionRig | undefined {
   const nodes: MotionRig['nodes'] = {}
+  let eye: Object3D | undefined
   if (find)
     for (const joint of JOINTS) {
       const node = find(joint)
       if (node) nodes[joint] = node
     }
   root.traverse((node) => {
+    if ((node as { isMesh?: boolean }).isMesh) return
+    if (EYE.test(node.name)) eye = node
     const joint = jointOf(node.name)
-    if (joint && !nodes[joint] && !(node as { isMesh?: boolean }).isMesh) nodes[joint] = node
+    if (joint && !nodes[joint]) nodes[joint] = node
   })
-  if (!nodes.hips || !nodes.leftArm || !nodes.rightArm) return undefined
+  if (!VITAL.every((joint) => nodes[joint])) return undefined
 
   const matrixOf = new Map<Object3D, Matrix4>([[root, new Matrix4()]])
   const turnOf = new Map<Object3D, Quaternion>([[root, new Quaternion()]])
@@ -165,12 +178,12 @@ export function readRig(
         .multiply(new Matrix4().compose(node.position, turn, node.scale))
     )
   }
-  for (const node of Object.values(nodes)) visit(node)
+  for (const node of [...Object.values(nodes), ...(eye ? [eye] : [])]) visit(node)
   const placeOf = (node: Object3D) => new Vector3().setFromMatrixPosition(matrixOf.get(node)!)
 
   // Its left crossed with up is its front.
-  const front = placeOf(nodes.leftArm)
-    .sub(placeOf(nodes.rightArm))
+  const front = placeOf(nodes.leftArm!)
+    .sub(placeOf(nodes.rightArm!))
     .cross(new Vector3(0, 1, 0))
   front.y = 0
   if (front.lengthSq() < 1e-8) return undefined
@@ -192,9 +205,11 @@ export function readRig(
         ? turnOf.get(nodes[parent]!)!.clone().invert().multiply(outer)
         : facing.clone().multiply(outer),
       world: facing.clone().multiply(turnOf.get(node)!),
-      at: placeOf(node).applyQuaternion(facing)
+      at: placeOf(node).applyQuaternion(facing),
+      from: new Vector3()
     }
   }
+  hang(joints)
   const order: Joint[] = []
   const add = (joint: Joint) => {
     if (order.includes(joint)) return
@@ -207,7 +222,17 @@ export function readRig(
     joints,
     nodes,
     order,
-    hipsParent: new Matrix4().makeRotationFromQuaternion(facing).multiply(matrixOf.get(nodes.hips.parent!)!)
+    hipsParent: new Matrix4().makeRotationFromQuaternion(facing).multiply(matrixOf.get(nodes.hips!.parent!)!),
+    eyes: eye && nodes.head && placeOf(eye).y - placeOf(nodes.head).y
+  }
+}
+
+/** Work out where each joint hangs from its parent. */
+function hang(joints: MotionRig['joints']) {
+  for (const { parent, at, from } of Object.values(joints)) {
+    from.copy(at)
+    const above = parent && joints[parent]
+    if (above) from.sub(above.at).applyQuaternion(above.world.clone().invert())
   }
 }
 
@@ -261,14 +286,33 @@ export function mixamoRig(root: Object3D): MotionRig | undefined {
       parent: file.joints[joint]!.parent,
       between: new Quaternion(),
       world: new Quaternion(row[3], row[4] * m, row[5] * m, row[6]).normalize(),
-      at: new Vector3(row[0] * m, row[1], row[2])
+      at: new Vector3(row[0] * m, row[1], row[2]),
+      from: new Vector3()
     }
   }
+  hang(joints)
   // What stands above the hips can lean with the first pose; only its axes and units matter here.
   const parent = root.getObjectByName(file.nodes.hips!.parent!.name) ?? root
   const hipsParent = new Matrix4()
   for (let node: Object3D | null = parent; node && node !== root; node = node.parent)
     hipsParent.premultiply(new Matrix4().compose(node.position, node.quaternion, node.scale))
   joints.hips!.between = new Quaternion().setFromRotationMatrix(new Matrix4().extractRotation(hipsParent))
-  return { joints, nodes: file.nodes, order: file.order.filter((joint) => joints[joint]), hipsParent }
+  const order = file.order.filter((joint) => joints[joint])
+  return { joints, nodes: file.nodes, order, hipsParent, eyes: 0.077 }
+}
+
+/** The skeleton a GLB motion file was recorded on. */
+export const recordedRig = (scene: Object3D) =>
+  scene.getObjectByName('Bip01_Pelvis') ? readRig(scene) : mixamoRig(scene)
+
+/** The skeleton a motion file was recorded on. A VRM motion file says itself which node is which joint. */
+export async function sourceRig({ scene, parser }: GLTF): Promise<MotionRig | undefined> {
+  const bones = parser.json.extensions?.VRMC_vrm_animation?.humanoid?.humanBones as
+    | Record<string, { node: number }>
+    | undefined
+  if (!bones) return recordedRig(scene)
+  const nodes = new Map<string, Object3D>()
+  for (const [bone, { node }] of Object.entries(bones))
+    nodes.set(bone, (await parser.getDependency('node', node)) as Object3D)
+  return readRig(scene, { find: (joint) => nodes.get(vrmBoneOf(joint)) })
 }

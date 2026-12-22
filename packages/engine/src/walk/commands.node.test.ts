@@ -266,6 +266,8 @@ describe('gestures', () => {
     ["Let's dance", 'dance'],
     ['Show me your dance moves', 'dance'],
     ['Do a little dance', 'dance'],
+    ['Do another dance', 'dance'],
+    ['Do a different dance', 'dance'],
     ['Clap your hands', 'clap'],
     ['Celebrate!', 'cheer'],
     ['Shrug', 'shrug'],
@@ -279,7 +281,29 @@ describe('gestures', () => {
     ['Answer the phone', 'phone'],
     ['Check your phone', 'text'],
     ['Read the paper', 'read'],
-    ['Knock on the door', 'knock']
+    ['Knock on the door', 'knock'],
+    ['Do a squat', 'squat'],
+    ['Can you do some squats?', 'squat'],
+    ['Jump!', 'jump'],
+    ['Jump up and down', 'jump'],
+    ['Do a little hop', 'jump'],
+    ['Gasp', 'gasp'],
+    ['Tell me a secret', 'whisper'],
+    ['Whisper something to me', 'whisper'],
+    ['Whisper in my ear', 'whisper'],
+    ['Make a wish', 'wish'],
+    ['Put your palms together', 'wish'],
+    ['Do a big yawn', 'yawn'],
+    ['Give me finger guns', 'guns'],
+    ['Make a peace sign', 'peace'],
+    ['Do the victory sign', 'peace'],
+    ['Shake it off', 'loosen'],
+    ['Loosen up', 'loosen'],
+    ['Scan the horizon', 'scan'],
+    ['Look into the distance', 'scan'],
+    ['Shade your eyes', 'scan'],
+    ['Act like your mind is blown', 'amaze'],
+    ['Do the mind-blown gesture', 'amaze']
   ])('%s', (text, move) => expect(hear(text, bay)).toEqual(performs(move)))
 
   test('every gesture can be asked for by its own name or a plain phrase', () => {
@@ -288,7 +312,13 @@ describe('gestures', () => {
       think: 'look thoughtful',
       phone: 'answer the phone',
       text: 'check your phone',
-      read: 'read the paper'
+      read: 'read the paper',
+      wish: 'make a wish',
+      guns: 'finger guns',
+      peace: 'peace sign',
+      loosen: 'loosen up',
+      scan: 'scan the horizon',
+      amaze: 'blow your mind'
     }
     for (const move of MOVES) expect(hear(plain[move] ?? move, bay)).toEqual(performs(move))
   })
@@ -310,8 +340,33 @@ describe('gestures', () => {
     'Spin the bottle is a party game.',
     'Read the paper I sent you and summarise it.',
     'Salute to all the nurses out there',
-    'Stretch goals are useful.'
+    'Stretch goals are useful.',
+    'Do squats help with back pain?',
+    'Squat racks are expensive.',
+    'Jump to the last chapter.',
+    'Jump leads are in the boot of the car.',
+    'Tell me a secret about ancient Rome.',
+    'Share something with me.',
+    'Whisper is a speech model.',
+    'Pray for my mother, she is in hospital.',
+    'Make a wish list for my birthday.',
+    'Yawning is contagious.',
+    'Yawn, this is boring.',
+    'Peace signs were everywhere in 1968.',
+    'Shake It Off is a great song.',
+    'Loosen up, it was only a joke.',
+    'Warm up the soup.',
+    'Look out!',
+    'Look into the matter for me.',
+    'My mind is blown.',
+    'Mind blown!',
+    'Amaze me.'
   ])('conversation: %s', (text) => expect(hear(text, bay)).toEqual({ actions: [], question: text }))
+
+  test('a look is asked for in the same words as before, with the body left to the avatar', () => {
+    expect(hear('Look surprised', bay)).toEqual(only({ do: 'feel', feeling: 'surprised' }))
+    expect(hear('Pull a sleepy face', bay)).toEqual(only({ do: 'feel', feeling: 'sleepy' }))
+  })
 })
 
 describe('orders and questions together', () => {

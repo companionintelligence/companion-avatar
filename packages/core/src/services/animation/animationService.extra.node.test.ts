@@ -242,57 +242,44 @@ describe('configureAction — loop / clamp / additive mode wiring', () => {
 })
 
 describe('personality cycling — category rotation', () => {
-  // NOTE: pickNextClip resolves against ANIMATION_CLIPS (= VRMA_CLIPS) regardless of the active
-  // avatar's catalog, so cycling is exercised here with VRMA clip actions loaded. See the reported
-  // finding about GLB avatars in the task summary.
-  it('rotates the infinite idle clip to the next category once its cycle interval elapses', () => {
-    vi.spyOn(Math, 'random').mockReturnValue(0) // force sequential (useSequence: r < 0.7) category picks
-
-    // playful ring starts idle → gesture; both categories have VRMA clips (idle_loop, surprise_greet).
-    const h = makeHarness(
-      Object.values(VRMA_CLIPS).map((c) => c.name),
-      VRMA_CLIPS
-    )
+  const cycling = () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0) // the next category in the ring, and its first clip
+    const h = makeHarness(Object.keys(GLB_CLIPS), GLB_CLIPS)
     applyPersonality(h.state, 'playful')
     h.state.cyclingState.cyclingEnabled = true
     h.state.cyclingState.cycleInterval = 1000
+    initializeDefaultAnimation(h.state, 'playful', GLB_CLIPS['idle-stable'])
+    return h
+  }
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
 
-    initializeDefaultAnimation(h.state, 'playful', VRMA_CLIPS.idle_loop)
+  it('rotates the infinite idle clip to the next category once its cycle interval elapses', () => {
+    const h = cycling()
     // Initial category is idle (set by state init, untouched by an explicit-clip default).
     expect(h.state.cyclingState.lastCategory).toBe('idle')
-    expect(h.state.currentClip?.name).toBe('idle_loop')
+    expect(h.state.currentClip?.name).toBe('idle-stable')
 
     // The idle clip is infinite, so the cycle timer fires and advances one step in the ring.
     vi.spyOn(performance, 'now').mockReturnValue(h.state.lastChangeTime + 2000)
     updateAnimation(h.state, 0.016)
 
-    // idle → gesture: the only VRMA gesture clips are surprise_greet / pose.
     expect(h.state.cyclingState.lastCategory).toBe('gesture')
-    expect(['surprise_greet', 'pose']).toContain(h.state.currentClip?.name)
-    vi.restoreAllMocks()
+    expect(h.state.currentClip?.name).toBe('Waving')
   })
 
   it('advances a finite gesture clip onward on its finished event when cycling is enabled', () => {
-    vi.spyOn(Math, 'random').mockReturnValue(0) // sequential category picks
-
-    const h = makeHarness(
-      Object.values(VRMA_CLIPS).map((c) => c.name),
-      VRMA_CLIPS
-    )
-    applyPersonality(h.state, 'playful')
-    h.state.cyclingState.cyclingEnabled = true
-
-    initializeDefaultAnimation(h.state, 'playful', VRMA_CLIPS.idle_loop)
+    const h = cycling()
     // First finished advances idle → a gesture clip.
-    h.fireFinished('idle_loop')
+    h.fireFinished('idle-stable')
     expect(h.state.cyclingState.lastCategory).toBe('gesture')
-    const gestureClip = h.state.currentClip!.name
-    expect(['surprise_greet', 'pose']).toContain(gestureClip)
+    expect(h.state.currentClip?.name).toBe('Waving')
 
     // The finite gesture clip finishing must not freeze on its last frame — it advances again.
-    h.fireFinished(gestureClip)
+    h.fireFinished('Waving')
     expect(h.state.currentClip).not.toBeNull()
-    vi.restoreAllMocks()
+    expect(h.state.currentClip?.name).not.toBe('Waving')
   })
 
   it('adopts the personality cycle interval on applyPersonality', () => {

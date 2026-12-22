@@ -23,6 +23,11 @@ export interface DynamicsUpdateParams {
    * The pointer moves the gaze about this. Left out, the avatar looks straight ahead.
    */
   look?: { yaw: number; pitch: number }
+  /**
+   * How the head is held apart from that, in radians: `x` tips it down, `y` turns it to the avatar's left and `z`
+   * tips it to its right. The eyes make up for it and stay on what they were on.
+   */
+  head?: { x: number; y: number; z: number }
   audioState?: AudioLipSyncState | null
   conversationState?: ConversationState
 }
@@ -61,6 +66,9 @@ const MAX_NECK_PITCH = 0.25
 const MAX_LOOK_YAW = 0.95
 const MAX_LOOK_PITCH = 0.42
 const HEAD_DAMPING = 0.12
+// The eye blendshapes at full weight turn the eyes about 35 degrees.
+const EYES_PER_RADIAN = 1.6
+const straight = { x: 0, y: 0, z: 0 }
 // Speech ends only after this much silence. audioState.isSpeaking drops between words, so a shorter
 // gap would restart the head motion's ease-in on every word.
 const SPEECH_END_HOLD_MS = 400
@@ -159,6 +167,7 @@ export class AvatarDynamicsEngine {
       pointerX = 0,
       pointerY = 0,
       look,
+      head = straight,
       audioState,
       conversationState = 'idle'
     } = input
@@ -201,8 +210,16 @@ export class AvatarDynamicsEngine {
 
     const lookYaw = look ? clamp(look.yaw, -MAX_LOOK_YAW, MAX_LOOK_YAW) : 0
     const lookPitch = look ? clamp(look.pitch, -MAX_LOOK_PITCH, MAX_LOOK_PITCH) : 0
-    let effectiveGazeX = clamp(pointerX * 0.8 + lookYaw * 0.7 + this.currentSaccade.x, -1, 1)
-    let effectiveGazeY = clamp(pointerY * 0.8 + lookPitch * 0.9 + this.currentSaccade.y, -1, 1)
+    let effectiveGazeX = clamp(
+      pointerX * 0.8 + lookYaw * 0.7 - head.y * EYES_PER_RADIAN + this.currentSaccade.x,
+      -1,
+      1
+    )
+    let effectiveGazeY = clamp(
+      pointerY * 0.8 + lookPitch * 0.9 + head.x * EYES_PER_RADIAN + this.currentSaccade.y,
+      -1,
+      1
+    )
     if (isThinking) {
       effectiveGazeX = lerp(effectiveGazeX, 0.7, 0.5)
       effectiveGazeY = lerp(effectiveGazeY, 0.6, 0.5)
@@ -317,8 +334,9 @@ export class AvatarDynamicsEngine {
     // Plain additive offset on the Head channel. It stays out of currentHeadRotation so the damping
     // does not smooth it.
     const speechHead = this.speechHeadOffset(elapsedTime * 1000)
-    getRotation('Head').x += speechHead.pitchRad
-    getRotation('Head').y += speechHead.yawRad
+    getRotation('Head').x += speechHead.pitchRad + head.x
+    getRotation('Head').y += speechHead.yawRad + head.y
+    getRotation('Head').z += head.z
 
     const targetTilt = isListening ? -0.03 : 0
     this.smoothedSceneRotZ = lerp(this.smoothedSceneRotZ, targetTilt, 0.08)

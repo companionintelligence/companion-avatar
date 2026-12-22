@@ -16,6 +16,9 @@ export interface AnimationClip {
   // Loop configuration
   loopCount: number // Infinity = infinite loops, 1 = once, 2+ = specific count (defaults to Infinity for idle, 1 for others)
 
+  // Played only by name, never by chance: it leaves its spot, or it says something of its own, like a yawn or a salute.
+  asked?: true
+
   // The animation to take from `path` when the file holds several (the Rocketbox clip sets). Absent: every animation in the file.
   fileAnimation?: string
 
@@ -66,8 +69,6 @@ export interface AnimationState {
   // Core Three.js integration
   mixer?: THREE.AnimationMixer
   actions?: Record<string, THREE.AnimationAction>
-  /** Clips made for this avatar after it loaded, by name. They go when its mixer does. */
-  extras?: Record<string, THREE.AnimationAction>
   avatar?: THREE.Object3D
 
   // The active avatar's clip catalog (VRMA_CLIPS or GLB_CLIPS), for category-based selection.

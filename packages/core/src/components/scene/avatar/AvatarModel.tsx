@@ -20,12 +20,12 @@ import { VRM0_HEAD_OFFSET_X, locateAvatarHead } from './headLocate'
 import { OrbAvatar } from './orb/OrbAvatar'
 import { isOrbAvatarSource } from './orb/orbCatalog'
 import { setAvatarShadows } from './avatarShadows'
-import { presenterPose } from './presenterPose'
 import { addBoneOffsets, removeBoneOffsets, type AddedOffsets } from './boneOffsets'
 import { updateVrmFrameMotion } from './vrmFrameMotion'
 import { bindTracksToRawBones, captureBoneRests } from './vrmaRetarget'
-import { bindAnimationClipToModel, bipedBodyTracks } from './animationTrackBinding'
+import { bipedBodyTracks } from './animationTrackBinding'
 import { useAvatarBody } from './avatarBody'
+import { bindClip, isFeminine } from './motionLibrary'
 import { wasDrag } from '../stage/onlooker'
 import { ConversationStatusState } from '../../../services/conversation/conversationStatus'
 import {
@@ -42,6 +42,8 @@ import type { useEmoteService } from '../../../services/emote/useEmoteService'
 import type { useVisemeService } from '../../../services/visemes/useVisemeService'
 import type { useTTSService } from '../../../services/tts/ttsService'
 import type { AnimationClip } from '../../../services/animation/animationTypes'
+import { mannerOf } from '../../../services/animation/config/personalityConfig'
+import { PersonalitySettingsState } from '../../../services/animation/personalityState'
 import { talkAnalyser } from '../../../services/talk/talkService'
 import { AudioLipSync } from '../../../services/visemes/audioLipSync'
 import { PhonemeTimingEngine, blendAudioAndText } from '../../../services/visemes/phonemeTiming'
@@ -210,10 +212,7 @@ export const useExternalAnimations = (
         sources.forEach((animation) => {
           const name = entry.name
           const clip = animationRoot
-            ? bindAnimationClipToModel(animation, animationRoot, name, {
-                dropHeadAndNeck: true,
-                sourceRoot: gltf.scene
-              })
+            ? bindClip(animation, gltf.scene, animationRoot, name)
             : animation.clone()
           clip.name = name
           if (entry.fileAnimation) clip.tracks = bipedBodyTracks(clip.tracks)
@@ -243,7 +242,6 @@ const AvatarModelComponent = ({
   cameraDistance = 0.5,
   cameraTargetDrop = 0,
   spatialAudio = false,
-  presenter = false,
   selfShadows = true,
   staged = false
 }: AvatarModelProps) => {
@@ -252,7 +250,6 @@ const AvatarModelComponent = ({
   const [state] = useSimpleStore(AvatarState)
   const [{ status: conversationStatus }] = useSimpleStore(ConversationStatusState)
   const morphTargetsRef = useRef<THREE.Mesh[]>([])
-  const delivery = useRef(0)
   const reducedMotion = useMemo(() => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)'), [])
   const bonesRef = useRef<Record<string, THREE.Bone>>({})
   // Secondary motion for rigs that have none of their own (i.e. everything that is not VRM).
@@ -318,8 +315,8 @@ const AvatarModelComponent = ({
   const isVRM = selectedModel.toLowerCase().endsWith('.vrm')
   const vrm = isVRM ? (gltf.userData.vrm as VRM) : undefined
 
-  const isFeminine = /female|woman/i.test(selectedModel)
-  const avatarCatalog = getAvatarCatalog(isVRM, isFeminine, isRocketboxAvatar(selectedModel))
+  const feminine = isFeminine(selectedModel)
+  const avatarCatalog = getAvatarCatalog(isVRM, feminine, isRocketboxAvatar(selectedModel))
   const idleClip = getIdleClip(avatarCatalog)
   const greetClip = getGreetClip(avatarCatalog)
   const avatarScene = isVRM ? vrm?.scene : gltf.scene
@@ -327,7 +324,7 @@ const AvatarModelComponent = ({
   const body = useAvatarBody({
     scene: avatarScene,
     vrm,
-    feminine: isFeminine,
+    feminine,
     staged,
     idle: idleClip,
     animationService,
@@ -405,7 +402,9 @@ const AvatarModelComponent = ({
       }
     })
 
-    animationService.actions.setup(validActions, mixer, avatarRef.current || undefined, idleClip, avatarCatalog)
+    // On a stage the hands go with what is being said, so a reply finds no clip to play by chance.
+    const catalog = staged ? { [idleClip.name]: idleClip } : avatarCatalog
+    animationService.actions.setup(validActions, mixer, avatarRef.current || undefined, idleClip, catalog)
 
     let raf = 0
     const startedAt = performance.now()
@@ -633,8 +632,7 @@ const AvatarModelComponent = ({
     if (!isAvatarVisible) return
 
     const startupTimer = setTimeout(() => {
-      // The VRM greeting leans so far in that a close camera loses the face. On a stage, wave instead.
-      if (staged && isVRM && direct({ do: 'perform', move: 'wave' })) {
+      if (staged && direct({ do: 'perform', move: 'wave' })) {
         startupPlayedRef.current = true
         return
       }
@@ -755,6 +753,7 @@ const AvatarModelComponent = ({
       Boolean(speechInfo?.text) &&
       spokenElapsed < (speechInfo?.duration ?? 0) + SPEECH_TAIL_SECONDS
     const isSpeaking = Boolean(audioState?.isSpeaking) || textSpeaking
+    const manner = mannerOf(PersonalitySettingsState.get().selected)
     const dynamics = dynamicsEngineRef.current.update({
       elapsedTime: threeState.clock.getElapsedTime(),
       delta,
@@ -763,6 +762,7 @@ const AvatarModelComponent = ({
         ? straightAhead
         : { pointerX: threeState.pointer.x, pointerY: threeState.pointer.y }),
       look: staged ? body.look() : undefined,
+      head: staged ? body.head : undefined,
       audioState,
       // The real conversational state, not a two-value stand-in. This is what
       // makes the avatar lean in while listening, avert its gaze while thinking,
@@ -853,24 +853,25 @@ const AvatarModelComponent = ({
     // 7. One arbitration, one write.
     compositor.applyTo(faceRigRef.current, delta)
 
-    // 8. Walk, sit or point over the authored animation, then apply the procedural body and neck offsets.
+    // 8. Lay the body's own motion over the authored animation: the walk or the seat, gestures, hands that go with
+    //    speech, and the turns of the head and the back worked out above.
+    const talking = isSpeaking || conversationStatus === 'speaking'
+    let turns = dynamics.boneRotations
     if (staged) {
       const playing = animationsEnabled && animationService?.actions.getCurrentInfo().currentClip
-      body.update(delta, Boolean(playing && playing.category !== 'idle'))
+      // The voice says one sentence after another, and a live reply does not say when it will end.
+      const more = (liveTtsService?.state.audioQueue ?? 0) > 1 ? 4 : 0
+      turns = body.update(delta, {
+        occasion: talking ? 'speaking' : conversationStatus === 'loading' ? 'idle' : conversationStatus,
+        left: speechInfo?.text ? speechInfo.duration - spokenElapsed + more : isSpeaking ? 4 : 0,
+        sad: emoteService?.state.emote.currentEmotion === 'sad',
+        manner,
+        busyHands: Boolean(playing && playing.category !== 'idle'),
+        still: !animationsEnabled || Boolean(reducedMotion?.matches),
+        turns
+      })
     }
-    const present = presenter && animationsEnabled && dynamicsEnabled && selectedModel.endsWith('/Female_Adult_07.mid.glb')
-    const talking = isSpeaking || conversationStatus === 'speaking'
-    delivery.current = THREE.MathUtils.damp(delivery.current, talking ? 1 : 0, talking ? 5 : 3, delta)
-    const offsets =
-      present && !reducedMotion?.matches
-        ? presenterPose(dynamics.boneRotations, threeState.clock.elapsedTime, delivery.current)
-        : dynamics.boneRotations
-    const nod = body.nod()
-    if (nod) {
-      const head = offsets.Head ?? { x: 0, y: 0, z: 0 }
-      offsets.Head = { x: head.x + nod.x, y: head.y + nod.y, z: head.z }
-    }
-    previousBoneOffsetsRef.current = addBoneOffsets(object, bonesRef.current, offsets)
+    previousBoneOffsetsRef.current = addBoneOffsets(object, bonesRef.current, turns)
 
     if (avatarScene && !bonesRef.current.Head && !bonesRef.current.Spine2) {
       const baseRotation = sceneBaseRotationRef.current

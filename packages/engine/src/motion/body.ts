@@ -1,15 +1,33 @@
-import { Matrix4, Quaternion, Vector3, type AnimationClip, type Object3D } from 'three'
-import { isArm, isFinger, isLeg, readRig, type Joint, type MotionRig } from './joints'
 import {
-  Retarget,
+  Euler,
+  Matrix4,
+  Quaternion,
+  Vector3,
+  type AnimationClip,
+  type Interpolant,
+  type Object3D
+} from 'three'
+import {
+  Figure,
+  armOf,
+  clamp,
   emptyPose,
-  handOf,
-  readTake,
-  takeOf,
+  legOf,
+  lengthOf,
+  placeOf,
+  sides,
+  smooth,
+  thighOf,
   type BodyPose,
-  type Root,
-  type Take
-} from './retarget'
+  type Side
+} from './figure'
+import { isArm, isFinger, isHead, readRig, type Joint, type MotionRig } from './joints'
+import { Retarget, readTake, takeOf, type Root, type Take } from './retarget'
+import { Stance } from './stance'
+import type { Shape } from './shape'
+
+/** Extra turns of the head, the back and the arms, radians: x tips a part forward, y turns it to the avatar's left. */
+export type Turns = Partial<Record<Joint, { x: number; y: number; z: number }>>
 
 /** What the body is doing this frame, as the director tells it. */
 export interface BodyStep {
@@ -26,10 +44,34 @@ export interface BodyStep {
   seat: number
   /** The avatar's size: 1 is life size. */
   size: number
-  /** How much a gesture or a talking clip needs the arms, 0 to 1. */
+  /** How much a clip that the mixer plays needs the arms, 0 to 1. */
   gesture: number
+  /** Gestures laid over that clip, the latest last. */
+  acts?: readonly Act[]
   /** What the open hand is held out to, in the avatar's own frame and at its own size. */
   point?: Vector3
+  /** What a hand goes to and rests on, in the same frame. */
+  touch?: Vector3
+  /** Which foot has the weight, from -1 the right to 1 the left, and how far the body leans in, radians. */
+  weight?: number
+  lean?: number
+  /** Arms that go with speech: a moment of the talking clip, and how much of it shows. */
+  talk?: { time: number; share: number }
+  turns?: Turns
+}
+
+/** A gesture on the avatar's own joints: the moment it is at, seconds, and how much of it shows, 0 to 1. */
+export interface Act {
+  take: Take
+  time: number
+  share: number
+}
+
+/** How much of the body gestures have in hand, 0 to 1. */
+interface Hold {
+  arms: number
+  legs: number
+  head: number
 }
 
 interface Stride {
@@ -56,7 +98,16 @@ interface Span {
   end: number
 }
 
-/** The walking, turning and chair clips of one Rocketbox set, measured once. */
+/** Somebody talking with their hands, who drops them now and then. */
+interface Speech {
+  take: Take
+  /** How far each hand is from hanging, 0 to 1, at even steps through the clip. */
+  lifted: Record<Side, Float32Array>
+  /** The stretches in which a hand is up, from and to, seconds. */
+  phrases: { from: number; to: number }[]
+}
+
+/** The walking, turning, chair and talking clips of one Rocketbox set, measured once. */
 export interface BodyClips {
   rig: MotionRig
   stroll: Stride
@@ -66,40 +117,14 @@ export interface BodyClips {
   sit: Span
   seated: Take
   rise: Span
+  talk: Speech
 }
 
-const FRONT = new Vector3(0, 0, 1)
-const sides = ['left', 'right'] as const
-type Side = (typeof sides)[number]
-const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value))
-const smooth = (value: number) => {
-  const t = clamp(value, 0, 1)
-  return t * t * (3 - 2 * t)
-}
 const wrap = (value: number, size: number) => ((value % size) + size) % size
 
 /** The Rocketbox chair, and how far behind the feet its hips land, metres. */
 const chair = 0.48
 const depth = 0.454
-
-/** Where a joint is in the avatar's frame, given every rotation above it. */
-function placeOf(
-  rig: MotionRig,
-  world: BodyPose['turns'],
-  hips: Vector3,
-  joint: Joint,
-  out: Vector3
-): Vector3 {
-  const { parent, at } = rig.joints[joint]!
-  if (!parent) return out.copy(hips)
-  const above = rig.joints[parent]!
-  const offset = at
-    .clone()
-    .sub(above.at)
-    .applyQuaternion(above.world.clone().invert())
-    .applyQuaternion(world[parent]!)
-  return placeOf(rig, world, hips, parent, out).add(offset)
-}
 
 export function measureClips(animations: readonly AnimationClip[], root: Object3D): BodyClips | undefined {
   const rig = readRig(root)
@@ -160,6 +185,32 @@ export function measureClips(animations: readonly AnimationClip[], root: Object3
     }
   }
 
+  const speech = (take: Take): Speech => {
+    const steps = Math.ceil(take.duration * 20)
+    const heights = { left: new Float32Array(steps + 1), right: new Float32Array(steps + 1) }
+    const wrist = new Vector3()
+    for (let i = 0; i <= steps; i++) {
+      readTake(take, (i / steps) * take.duration, pose)
+      for (const side of sides) heights[side][i] = placeOf(rig, pose.turns, pose.hips, `${side}Hand`, wrist).y
+    }
+    const lift = (row: Float32Array) => {
+      const hanging = row.reduce((low, y) => Math.min(low, y), Infinity)
+      return row.map((y) => smooth(y - hanging, 0.05, 0.2))
+    }
+    const lifted = { left: lift(heights.left), right: lift(heights.right) }
+    const phrases: Speech['phrases'] = []
+    let from = -1
+    for (let i = 0; i <= steps; i++) {
+      const up = i < steps && Math.max(lifted.left[i], lifted.right[i]) > 0.02
+      if (up && from < 0) from = i
+      if (up || from < 0) continue
+      if (i - from > 12)
+        phrases.push({ from: (from / steps) * take.duration, to: (i / steps) * take.duration })
+      from = -1
+    }
+    return { take, lifted, phrases }
+  }
+
   const [stroll, walk, left, right] = [
     find('stroll'),
     find('walk'),
@@ -167,7 +218,8 @@ export function measureClips(animations: readonly AnimationClip[], root: Object3
     find('turn_right_90')
   ]
   const [sit, seated, rise] = [find('sit_down_chair'), find('sit_chair_idle'), find('stand_up_chair')]
-  if (!stroll || !walk || !left || !right || !sit || !seated || !rise) return undefined
+  const talk = find('talk')
+  if (!stroll || !walk || !left || !right || !sit || !seated || !rise || !talk) return undefined
   return {
     rig,
     stroll: stride(stroll),
@@ -176,15 +228,49 @@ export function measureClips(animations: readonly AnimationClip[], root: Object3
     right: turn(right),
     sit: span(sit),
     seated,
-    rise: span(rise)
+    rise: span(rise),
+    talk: speech(talk)
   }
 }
 
 type Channel = 'walk' | 'left' | 'right' | 'sit' | 'seated' | 'rise'
 const channels: readonly Channel[] = ['walk', 'left', 'right', 'sit', 'seated', 'rise']
 
+/** An arm on its way to something, and how far it has got, 0 to 1. */
+interface Arm {
+  goal: Vector3
+  side: Side
+  share: number
+}
+
+/** What can sink into the body, and how much flesh there is round it, metres. */
+const HAND = [
+  ['Hand', 0.03],
+  ['Middle1', 0.02],
+  ['Index3', 0.012],
+  ['Middle3', 0.012],
+  ['Pinky3', 0.012],
+  ['Thumb3', 0.012]
+] as const
+
+const UP = new Vector3(0, 1, 0)
+const FRONT = new Vector3(0, 0, 1)
+const turning = new Quaternion()
+const undone = new Quaternion()
+const placed = new Vector3()
+/** What a track says at a moment. Quantised keys come out a little short of unit length. */
+const turnAt = (track: Interpolant, time: number) =>
+  turning.fromArray(track.evaluate(time) as unknown as number[]).normalize()
+const AXES = { x: new Vector3(1, 0, 0), y: UP, z: FRONT }
+/** A turn about one of the avatar's own axes. */
+const about = (axis: keyof typeof AXES, angle: number) => new Quaternion().setFromAxisAngle(AXES[axis], angle)
+/** The turn that takes a hanging arm away from the body. */
+const outward = (side: Side, angle: number) => about('z', side === 'left' ? angle : -angle)
+
 /**
- * Walking, turning, sitting and pointing, laid over whatever clip the avatar is playing.
+ * Everything a body does on top of the clip it is playing: walking, turning, sitting, shifting its weight,
+ * pointing, taking hold of things. It has the last word on the skeleton, so it is also what keeps feet on the
+ * floor, hands out of the body and the face to the front, whatever the clip was recorded on.
  *
  * It runs after the mixer has posed the skeleton. `restore` puts the mixer's own pose back before the
  * next frame, because a mixer only writes the values that changed and would otherwise blend with this.
@@ -192,15 +278,20 @@ const channels: readonly Channel[] = ['walk', 'left', 'right', 'sit', 'seated', 
  */
 export class BodyMotion {
   private readonly retarget: Retarget
+  private readonly figure: Figure
+  private readonly stance = new Stance()
   private readonly nodes: [Joint, Object3D][]
   /** What the mixer wrote, in each node's own space. */
   private readonly saved = new Map<Object3D, Quaternion>()
   private readonly savedHips = new Vector3()
   private written = false
-  private readonly pose: BodyPose
+  /** How each joint last had to turn to get from the mixer's pose to a gesture's. */
+  private readonly ways = new WeakMap<Act, BodyPose['turns']>()
+  /** How far beside its spot the clip in the mixer has the body standing. */
+  private readonly beside = new Vector3()
+  private placed = false
   private readonly sampled: BodyPose
   private readonly other: BodyPose
-  private readonly world: BodyPose['turns'] = {}
   private readonly weight: Record<Channel, number> = {
     walk: 0,
     left: 0,
@@ -209,8 +300,6 @@ export class BodyMotion {
     seated: 0,
     rise: 0
   }
-  /** The legs, and everything between them and the hips: the Biped hangs its thighs from the spine. */
-  private readonly lower: ReadonlySet<Joint>
   private readonly toHips: Matrix4
   private stride = 0
   private walked?: number
@@ -218,35 +307,69 @@ export class BodyMotion {
   private turnedBy = { left: 0, right: 0 }
   private clock = 0
   private pace = 1
-  private pointing = 0
-  private readonly aim = new Vector3()
-  private hand: Side = 'right'
+  private readonly pointing: Arm = { goal: new Vector3(), side: 'right', share: 0 }
+  private readonly touching: Arm = { goal: new Vector3(), side: 'right', share: 0 }
+  /** Where the chair clips have each hand on its thigh, and how much of the pose says so. */
+  private readonly laps = {
+    left: { at: new Vector3(), turn: new Quaternion(), share: 0 },
+    right: { at: new Vector3(), turn: new Quaternion(), share: 0 }
+  }
+  /**
+   * How far out the arms are held, radians, so that they swing past hips broader than the ones the clips were
+   * recorded on, and how much of each arm is swinging.
+   */
+  private wide = 0
+  private readonly swung = { left: 0, right: 0 }
+  /** How far each hand is being kept from where the pose would put it. */
+  private readonly kept = { left: new Vector3(), right: new Vector3() }
 
   readonly rig: MotionRig
   readonly clips: BodyClips
+  readonly shape: Shape
 
-  constructor(rig: MotionRig, clips: BodyClips) {
+  constructor(rig: MotionRig, clips: BodyClips, shape: Shape) {
     this.rig = rig
     this.clips = clips
+    this.shape = shape
     this.retarget = new Retarget(clips.rig, rig)
-    const joints = this.retarget.joints
-    this.nodes = joints.map((joint) => [joint, rig.nodes[joint]!])
+    this.figure = new Figure(rig)
+    this.nodes = rig.order.map((joint) => [joint, rig.nodes[joint]!])
     for (const [, node] of this.nodes) this.saved.set(node, new Quaternion())
-    this.pose = emptyPose(joints)
-    this.sampled = emptyPose(joints)
-    this.other = emptyPose(joints)
-    for (const joint of rig.order) this.world[joint] = new Quaternion()
-    const lower = new Set<Joint>(joints.filter(isLeg))
-    for (const side of sides)
-      for (let joint: Joint | undefined = `${side}UpLeg`; joint; joint = rig.joints[joint]?.parent)
-        lower.add(joint)
-    this.lower = lower
+    this.sampled = emptyPose(this.retarget.joints)
+    this.other = emptyPose(this.retarget.joints)
     this.toHips = rig.hipsParent.clone().invert()
+    this.swung.left = this.swung.right = 1
+    while (this.wide < 0.4 && this.overlap() > 0.002) this.wide += 0.05
   }
 
-  /** Whether anything but the mixer's own pose is showing. */
-  get active() {
-    return this.pointing > 0.001 || channels.some((channel) => this.weight[channel] > 0.001)
+  /** How far the hands of this body are inside it while it walks and turns, on average, metres. */
+  private overlap(): number {
+    const { clips, figure, shape, retarget } = this
+    const takes = [clips.stroll, clips.walk, clips.left, clips.right].map(({ take }) => take)
+    const moments = 12
+    const parts = sides.flatMap((side) => this.hand(side)).length
+    let sum = 0
+    for (const take of takes)
+      for (let i = 0; i < moments; i++) {
+        retarget.sample(take, (take.duration * i) / moments, figure.pose)
+        figure.trace()
+        this.spread()
+        shape.follow(figure)
+        for (const side of sides)
+          for (const { point, thick } of this.hand(side)) {
+            const from = point.clone()
+            if (shape.push(figure, point, thick, side)) sum += from.distanceTo(point)
+          }
+      }
+    return sum / (takes.length * moments * parts)
+  }
+
+  /** The spots of a hand that can sink into the body, and how much flesh there is round each. */
+  private hand(side: Side) {
+    return HAND.filter(([part]) => this.rig.joints[`${side}${part}`]).map(([part, thick]) => ({
+      point: this.figure.at(`${side}${part}`),
+      thick
+    }))
   }
 
   /** How much of the body is walking or turning, 0 to 1: the eyes look ahead while it does. */
@@ -271,17 +394,41 @@ export class BodyMotion {
   /** Lay this frame's motion over the pose the mixer left in the nodes. */
   update(dt: number, step: BodyStep) {
     dt = clamp(dt, 0, 0.1)
-    const { clips } = this
-    const legs = this.retarget.scale * step.size
-
     // How far each foot has carried the body since the last frame. A jump is a new place, not a stride.
-    const went = clamp(step.travelled - (this.walked ?? step.travelled), -0.2, 0.2)
+    const went = clamp(step.travelled - (this.walked ?? step.travelled), -0.2, 0.2) / step.size
     const spun = clamp(step.turned - (this.spun ?? step.turned), -0.4, 0.4)
     this.walked = step.travelled
     this.spun = step.turned
+    this.follow(dt, step, went, spun)
 
+    const { figure } = this
+    this.read()
+    this.centre(dt)
+    const hold = this.perform(step)
+    this.blend(step, hold)
+    if (step.talk) this.speak(step.talk, hold)
+    figure.trace()
+    this.spread()
+    const gaze = 1 - hold.head
+    const chest = figure.chest()
+    if (step.turns) this.add(step.turns, gaze)
+    const turned = figure.chest()
+    this.stand(dt, step, went, spun, 1 - hold.legs)
+    this.rest()
+    if (this.pointing.share > 0) this.present(this.pointing)
+    if (this.touching.share > 0) this.take(this.touching)
+    // The gaze's own share of the chest is left in. Only what the clip did to it is not the head's business.
+    figure.face(figure.chest().multiply(turned.invert()).multiply(chest), 0.7 * gaze)
+    this.clear(dt)
+    this.write()
+  }
+
+  /** Work out what the body is doing now, and ease each part of it in or out. */
+  private follow(dt: number, step: BodyStep, went: number, spun: number) {
+    const { clips } = this
+    const legs = this.retarget.scale
     const standing = step.posture === 'stand'
-    const speed = Math.abs(step.speed) / legs
+    const speed = Math.abs(step.speed) / step.size / legs
     const fast = clamp((speed - 0.93) / 0.28, 0, 1)
     this.pace += (fast - this.pace) * Math.min(1, dt * 6)
     const length = clips.stroll.length + (clips.walk.length - clips.stroll.length) * this.pace
@@ -301,21 +448,19 @@ export class BodyMotion {
     this.settle('rise', step.posture === 'rising' ? 1 : 0, 5, 3.4, dt)
     this.clock += dt
 
-    if (step.point && this.pointing < 0.01) this.hand = step.point.x >= 0 ? 'left' : 'right'
-    if (step.point) this.aim.copy(step.point)
-    this.pointing = clamp(this.pointing + dt * (step.point ? 2.6 : -2.2), 0, 1)
-
-    if (!this.active) return
-    this.read()
-    this.blend(step)
-    this.trace()
-    this.plant(step)
-    if (this.pointing > 0) this.present(smooth(this.pointing))
-    this.write()
+    const hold = (arm: Arm, goal: Vector3 | undefined, rise: number, fall: number) => {
+      // The nearer hand, and the right one for something straight ahead.
+      if (goal && arm.share < 0.01) arm.side = goal.x > 0.06 ? 'left' : 'right'
+      if (goal) arm.goal.copy(goal)
+      arm.share = clamp(arm.share + dt * (goal ? rise : -fall), 0, 1)
+    }
+    hold(this.pointing, step.point, 2.6, 2.2)
+    hold(this.touching, step.touch, 1.35, 1.2)
   }
 
   private read() {
-    const { pose, rig, saved } = this
+    const { rig, saved } = this
+    const { pose } = this.figure
     for (const [joint, node] of this.nodes) {
       saved.get(node)!.copy(node.quaternion)
       pose.turns[joint]!.copy(node.quaternion)
@@ -326,9 +471,52 @@ export class BodyMotion {
     this.written = true
   }
 
+  /** The idle of the VRM avatars stands a step beside its spot. Bring the body back over its own. */
+  private centre(dt: number) {
+    const { figure, rig } = this
+    figure.trace()
+    const off = new Vector3()
+    for (const side of sides) off.add(figure.at(`${side}Foot`, placed)).sub(rig.joints[`${side}Foot`]!.at)
+    this.beside.lerp(off.multiplyScalar(0.5).setY(0), this.placed ? 1 - Math.exp(-dt * 1.6) : 1)
+    this.placed = true
+    figure.pose.hips.sub(this.beside)
+  }
+
   private write() {
-    for (const [joint, node] of this.nodes) node.quaternion.copy(this.pose.turns[joint]!)
-    this.rig.nodes.hips!.position.copy(this.pose.hips).applyMatrix4(this.toHips)
+    const { pose } = this.figure
+    for (const [joint, node] of this.nodes) node.quaternion.copy(pose.turns[joint]!)
+    this.rig.nodes.hips!.position.copy(pose.hips).applyMatrix4(this.toHips)
+  }
+
+  /** Lay the gestures over the mixer's pose. A clip brings the legs or the head only when it has tracks for them. */
+  private perform({ gesture, acts = [] }: BodyStep): Hold {
+    const { rig, figure } = this
+    const hold = { arms: clamp(gesture, 0, 1), legs: 0, head: 0 }
+    for (const act of acts) {
+      const { take, time, share } = act
+      const ways = this.ways.get(act) ?? {}
+      this.ways.set(act, ways)
+      for (const joint of rig.order) {
+        const track = take.turns[joint]
+        if (!track) continue
+        const turn = figure.pose.turns[joint]!
+        const way = turnAt(track, time).premultiply(undone.copy(turn).invert())
+        const last = (ways[joint] ??= new Quaternion())
+        // Coming or going, an arm keeps to the way round it set out on, even once the other has become shorter.
+        if (share < 1 ? way.dot(last) < 0 : way.w < 0) way.set(-way.x, -way.y, -way.z, -way.w)
+        last.copy(way)
+        turn.multiply(partOf(way, share))
+      }
+      if (take.hips)
+        figure.pose.hips.lerp(
+          placed.fromArray(take.hips.evaluate(time) as unknown as number[]).applyMatrix4(rig.hipsParent),
+          share
+        )
+      hold.arms = Math.max(hold.arms, share)
+      if (take.hips) hold.legs = Math.max(hold.legs, share)
+      if (take.turns.head) hold.head = Math.max(hold.head, share)
+    }
+    return hold
   }
 
   /** The target's pose for one channel, at this moment. */
@@ -350,17 +538,22 @@ export class BodyMotion {
     if (channel === 'left' || channel === 'right') {
       const { take, heading, end } = clips[channel]
       const last = heading.length - 1
-      const wanted = (this.turnedBy[channel] / (Math.PI / 2)) * heading[last]
-      let i = 0
-      while (i < last - 1 && heading[i + 1] < wanted) i++
-      const share =
-        (i + clamp((wanted - heading[i]) / Math.max(1e-6, heading[i + 1] - heading[i]), 0, 1)) / last
-      const yaw = Math.sign(end.yaw) * wanted
-      return retarget.sample(take, share * take.duration, sampled, {
-        x: end.x * share,
-        z: end.z * share,
-        yaw
-      })
+      const at = (quarter: number, out: BodyPose) => {
+        const wanted = quarter * heading[last]
+        let i = 0
+        while (i < last - 1 && heading[i + 1] < wanted) i++
+        const share =
+          (i + clamp((wanted - heading[i]) / Math.max(1e-6, heading[i + 1] - heading[i]), 0, 1)) / last
+        const yaw = Math.sign(end.yaw) * wanted
+        return retarget.sample(take, share * take.duration, out, { x: end.x * share, z: end.z * share, yaw })
+      }
+      // The clip gets going before it turns, and it ends in another pose. Leave the one out and go over to the
+      // next quarter turn in time.
+      const going = 0.05
+      const quarter = this.turnedBy[channel] / (Math.PI / 2)
+      at(Math.max(going, quarter), sampled)
+      const over = smooth(quarter, 0.7, 1)
+      return over > 0 ? mix(sampled, at(going, this.other), over) : sampled
     }
     if (channel === 'seated') {
       retarget.sample(clips.seated, this.clock % clips.seated.duration, sampled)
@@ -375,18 +568,20 @@ export class BodyMotion {
     return sampled
   }
 
-  private blend(step: BodyStep) {
-    const { pose, weight } = this
+  private blend(step: BodyStep, hold: Hold) {
+    const { weight, laps, swung } = this
+    const { pose } = this.figure
     const live = channels
       .map((channel) => ({ channel, part: smooth(weight[channel]) }))
       .filter(({ part }) => part > 0.0005)
     // Every channel eases in and out on its own, so together they may ask for more than the whole body.
     const sum = live.reduce((total, { part }) => total + part, 0)
     const share = Math.min(1, 1 / sum)
-    const arms = 1 - 0.9 * clamp(step.gesture, 0, 1)
-    const back = 1 - 0.55 * clamp(step.gesture, 0, 1)
+    const arms = 1 - 0.9 * hold.arms
+    const back = 1 - 0.55 * hold.arms
     // Folding one channel in after another: each takes its part of what has been gathered so far.
     const gathered = { lower: 1 - sum * share, arms: 1 - sum * share * arms, back: 1 - sum * share * back }
+    for (const side of sides) laps[side].share = swung[side] = 0
     for (const { channel, part } of live) {
       const next = this.channel(channel, step)
       const of = (group: 'lower' | 'arms' | 'back', mask: number) => {
@@ -397,99 +592,212 @@ export class BodyMotion {
       const lower = of('lower', 1)
       const arm = of('arms', arms)
       const spine = of('back', back)
-      for (const [joint] of this.nodes) {
+      for (const joint of this.retarget.joints) {
         if (isFinger(joint)) continue
-        const w = this.lower.has(joint) ? lower : isArm(joint) ? arm : spine
+        const w = this.figure.lower.has(joint) ? lower : isArm(joint) ? arm : spine
         pose.turns[joint]!.slerp(next.turns[joint]!, w)
       }
       pose.hips.lerp(next.hips, lower)
+      if (channel === 'sit' || channel === 'seated' || channel === 'rise') this.lay(part * share * arms)
+      else for (const side of sides) swung[side] += part * share * arms
     }
   }
 
-  /** Every joint's rotation in the avatar's frame. */
-  private trace() {
-    const { rig, world, pose } = this
-    for (const joint of rig.order) {
-      const { parent, between, world: rest } = rig.joints[joint]!
-      const turn = world[joint]!
-      if (parent) turn.copy(world[parent]!)
-      else turn.identity()
-      if (pose.turns[joint]) turn.multiply(between).multiply(pose.turns[joint])
-      else if (parent) turn.multiply(rig.joints[parent]!.world.clone().invert()).multiply(rest)
-      turn.normalize()
+  /** Hold the arms out while they swing. */
+  private spread() {
+    const { figure, wide, swung } = this
+    if (wide * Math.max(swung.left, swung.right) < 0.001) return
+    for (const side of sides) {
+      const arm = `${side}Arm` as const
+      figure.set(arm, outward(side, wide * swung[side]).multiply(figure.world[arm]!))
+    }
+    figure.trace()
+  }
+
+  /** Take from the chair clip just sampled how each hand lies in the lap. */
+  private lay(weight: number) {
+    for (const side of sides) {
+      const { at, turn, near } = this.retarget.lap(side)
+      const lap = this.laps[side]
+      const w = weight * near
+      lap.share += w
+      if (w > 0) {
+        lap.at.lerp(at, w / lap.share)
+        lap.turn.slerp(turn, w / lap.share)
+      }
     }
   }
 
-  private at(joint: Joint, out = new Vector3()) {
-    return placeOf(this.rig, this.world, this.pose.hips, joint, out)
+  /** Put the hands back in the lap, where longer arms or a shorter back would have them inside it or over it. */
+  private rest() {
+    const { figure, laps } = this
+    const { part } = this.retarget
+    for (const side of sides) {
+      const { at, turn, share } = laps[side]
+      if (share < 0.001) continue
+      const [hip, knee] = legOf(side).map((joint) => figure.at(joint))
+      const thigh = thighOf(figure.rig, figure.world, figure.pose.hips, side)
+      const goal = new Vector3(at.x * hip.distanceTo(knee), at.y, at.z).applyQuaternion(thigh).add(hip)
+      const place = figure.at(`${side}${part}`).lerp(goal, share)
+      const laid = figure.world[`${side}Hand`]!.clone().slerp(thigh.multiply(turn), share)
+      figure.hold(side, part, place, laid)
+    }
+    figure.trace()
   }
 
-  /** Give a joint a new rotation in the avatar's frame, and everything it carries. */
-  private set(joint: Joint, turn: Quaternion) {
-    const { parent, between } = this.rig.joints[joint]!
-    this.world[joint]!.copy(turn).normalize()
-    const outer = parent ? this.world[parent]!.clone().multiply(between) : between.clone()
-    this.pose.turns[joint]?.copy(outer.invert().multiply(turn)).normalize()
+  /** Arms that go with speech. Between two phrases they hang in the clip, and there the pose underneath shows. */
+  private speak({ time, share }: { time: number; share: number }, hold: Hold) {
+    const { take, lifted } = this.clips.talk
+    const { pose } = this.figure
+    share *= 1 - hold.arms
+    if (share < 0.001) return
+    this.retarget.sample(take, time, this.sampled)
+    const at = clamp(time / take.duration, 0, 1) * (lifted.left.length - 1)
+    const up = (side: Side) => {
+      const i = Math.floor(at)
+      return lifted[side][i] + ((lifted[side][i + 1] ?? 0) - lifted[side][i]) * (at - i)
+    }
+    const arms = { left: share * up('left'), right: share * up('right') }
+    for (const side of sides) {
+      this.laps[side].share *= 1 - arms[side]
+      this.swung[side] *= 1 - arms[side]
+    }
+    const sat = Math.min(1, this.weight.sit + this.weight.seated + this.weight.rise)
+    for (const joint of this.retarget.joints) {
+      const w = isArm(joint)
+        ? arms[joint.startsWith('left') ? 'left' : 'right']
+        : this.figure.back.includes(joint)
+          ? 0.4 * share * (1 - sat)
+          : 0
+      if (w > 0) pose.turns[joint]!.slerp(this.sampled.turns[joint]!, w)
+    }
   }
 
-  /** Keep the soles on the floor, and the hips on a seat that is not the clip's own chair. */
-  private plant(step: BodyStep) {
-    const { rig, pose, weight, retarget } = this
+  /** Turn the head, the chest and the shoulders a little more. `gaze` is how much of the head is free for it. */
+  private add(turns: Turns, gaze: number) {
+    const { rig, figure } = this
+    for (const [name, { x, y, z }] of Object.entries(turns) as [Joint, Euler][]) {
+      const share = isHead(name) ? gaze : 1
+      // Where the shoulders hang from the neck, turning it would swing the arms about.
+      const joint = name === 'neck' && rig.joints.leftShoulder?.parent === 'neck' ? 'head' : name
+      const rest = rig.joints[joint]?.world
+      if (!rest) continue
+      const turn = new Quaternion().setFromEuler(new Euler(x * share, y * share, z * share)).multiply(rest)
+      figure.pose.turns[joint]!.multiply(turn.premultiply(rest.clone().invert()))
+    }
+    figure.trace()
+  }
+
+  /**
+   * Put the body on its feet or its seat, with the soles on the floor and the weight where it should be. `ours` is
+   * how much of the legs no gesture has.
+   */
+  private stand(dt: number, step: BodyStep, went: number, spun: number, ours: number) {
+    const { rig, figure, weight, retarget, shape, touching } = this
+    const { pose } = figure
+    this.flatten()
     const own = Math.min(
       1,
       channels.reduce((total, channel) => total + weight[channel], 0)
     )
-    let low = Infinity
-    for (const side of sides)
-      for (const joint of [`${side}Foot`, `${side}Toe`] as const)
-        if (rig.joints[joint]) low = Math.min(low, this.at(joint).y - rig.joints[joint].at.y)
-    const sunk = Number.isFinite(low) ? clamp(low, -0.12, 0.12) * own : 0
+    const [low, high] = sides.map((side) => shape.sole(figure, side)).sort((a, b) => a - b)
+    // Steps and seats keep to the floor. Feet that hang a little above it in the avatar's own clip were only
+    // recorded on other legs. A gesture was made over for these legs, and may jump.
+    const meet = low > 0 ? smooth(low, 0.06, 0.025) * low : Math.min(0, high)
+    const lift = clamp(-(low * own + (meet * ours + shape.stands * (1 - ours)) * (1 - own)), -0.12, 0.12)
 
     const sat = Math.min(1, weight.sit + weight.seated + weight.rise)
     const tall = rig.joints.hips!.at.y
     const down = clamp((tall - pose.hips.y) / (tall * 0.33), 0, 1) * sat
+    const [left, right] = sides.map((side) => this.foot(side, lift))
     // Standing, the whole body moves to meet the floor. Seated, the seat holds the hips and the legs bend.
-    pose.hips.y -= sunk * (1 - down)
-    if (down < 0.001) return
-    const feet = sides.map((side) => this.at(`${side}Foot`))
-    for (const foot of feet) foot.y -= sunk * down
-    pose.hips.y += clamp(step.seat / step.size - chair * retarget.scale, -0.3, 0.3) * down
+    pose.hips.y += lift * (1 - down) + clamp(step.seat / step.size - chair * retarget.scale, -0.3, 0.3) * down
     pose.hips.z -= clamp(0.45 / step.size - depth * retarget.scale, -0.2, 0.2) * down
-    sides.forEach((side, i) => this.reach(side, feet[i]))
+
+    const free = ours * (1 - own)
+    this.lean((step.weight ?? 0) * free, (step.lean ?? 0) * ours)
+    if (touching.share > 0) this.bow(touching, free)
+
+    this.stance.settle(dt, { left, right }, went, spun, ours * (1 - smooth(weight.walk)))
+    const ankle = ({ at, ankle, heading, pointed }: typeof left) =>
+      ankle.applyAxisAngle(UP, heading - pointed).add(at)
+    figure.plant({ left: ankle(left), right: ankle(right) })
+    for (const { side, turn, heading, pointed } of [left, right])
+      figure.set(`${side}Foot`, turn.premultiply(about('y', heading - pointed)))
+    figure.trace()
   }
 
-  /** Bend one leg so its ankle comes to a point, without turning the foot or moving the knee aside. */
-  private reach(side: Side, goal: Vector3) {
-    const [thigh, calf, foot] = [`${side}UpLeg`, `${side}Leg`, `${side}Foot`] as const
-    const [hip, knee, ankle] = [this.at(thigh), this.at(calf), this.at(foot)]
-    const sole = this.world[foot]!.clone()
-    const upper = knee.clone().sub(hip)
-    const lower = ankle.clone().sub(knee)
-    const [a, b] = [upper.length(), lower.length()]
-    const span = clamp(goal.distanceTo(hip), Math.abs(a - b) + 0.01, a + b - 0.001)
-    const hinge = upper.clone().cross(lower)
-    if (hinge.lengthSq() < 1e-8) hinge.set(1, 0, 0)
-    hinge.normalize()
-    const now = Math.acos(clamp(upper.dot(lower) / (a * b), -1, 1))
-    const wanted = Math.PI - Math.acos(clamp((a * a + b * b - span * span) / (2 * a * b), -1, 1))
-    const bend = new Quaternion().setFromAxisAngle(hinge, wanted - now)
-    ankle.copy(knee).add(lower.applyQuaternion(bend))
-    const swing = new Quaternion().setFromUnitVectors(
-      ankle.sub(hip).normalize(),
-      goal.clone().sub(hip).normalize()
+  /** Keep the toes flat while the heel comes up. Many a recording leaves them stiff, and they go through the floor. */
+  private flatten() {
+    const { figure, rig } = this
+    const feet = sides.flatMap((side) => {
+      const toe = `${side}Toe` as const
+      const rest = rig.joints[toe]
+      return rest ? [{ toe, high: figure.at(toe).y - rest.at.y }] : []
+    })
+    const floor = Math.min(...feet.map(({ high }) => high))
+    for (const { toe, high } of feet) {
+      const ahead = FRONT.clone().applyQuaternion(figure.turned(toe))
+      const dip = Math.asin(clamp(-ahead.y, 0, 1)) * smooth(high - floor, 0.06, 0.02)
+      if (dip < 0.001) continue
+      const across = ahead.cross(UP).normalize()
+      figure.set(toe, new Quaternion().setFromAxisAngle(across, dip).multiply(figure.world[toe]!))
+    }
+  }
+
+  /** Where the pose has one foot, moved up or down with the floor. */
+  private foot(side: Side, lift: number) {
+    const { figure, rig, shape } = this
+    const joint = `${side}Foot` as const
+    const turn = figure.world[joint]!.clone()
+    const front = FRONT.clone()
+      .applyQuaternion(rig.joints[joint]!.world.clone().invert())
+      .applyQuaternion(turn)
+    const heading = Math.atan2(front.x, front.z)
+    const low = shape.sole(figure, side) + lift
+    const at = figure.at(rig.joints[`${side}Toe`] ? `${side}Toe` : joint)
+    const ankle = figure.at(joint).sub(at)
+    // When the other foot has met the floor and this one is still under it, its own knee makes room. On a chair
+    // both of them rest, and one that hangs just over the floor comes down.
+    const up = Math.max(0, low) * (1 - smooth(low, 0.06, 0.025) * this.weight.seated)
+    at.y += lift + up - low
+    return { side, at, heading, low: up, ankle, turn, pointed: heading }
+  }
+
+  /** Stand on one leg more than the other, and lean in. The shoulders level out what the hips do. */
+  private lean(weight: number, forward: number) {
+    const { figure } = this
+    const { pose, world, back } = figure
+    const [waist] = back
+    pose.hips.x += weight * 0.048
+    pose.hips.y -= Math.abs(weight) * 0.007
+    pose.hips.z -= forward * 0.12
+    const roll = weight * 0.07
+    figure.set(
+      'hips',
+      about('z', roll)
+        .multiply(about('x', forward * 0.3))
+        .multiply(world.hips!)
     )
-    const shin = swing.clone().multiply(bend).multiply(this.world[calf]!)
-    this.set(thigh, swing.multiply(this.world[thigh]!))
-    this.set(calf, shin)
-    this.set(foot, sole)
+    figure.trace()
+    if (!waist) return
+    figure.set(
+      waist,
+      about('z', roll * -1.3)
+        .multiply(about('x', forward * 0.7))
+        .multiply(world[waist]!)
+    )
+    figure.trace()
   }
 
   /** Hold an open hand out toward the thing being shown. */
-  private present(weight: number) {
-    const side = this.hand
+  private present({ goal, side, share }: Arm) {
+    const { figure } = this
     const out = side === 'left' ? 1 : -1
-    const shoulder = this.at(`${side}Arm`)
-    const toward = this.aim.clone().sub(shoulder).normalize()
+    const toward = goal
+      .clone()
+      .sub(figure.at(`${side}Arm`))
+      .normalize()
     // Never behind the back, across the chest or up past the brow.
     toward
       .set(out * Math.max(out * toward.x, -0.15), clamp(toward.y, -0.75, 0.42), Math.max(toward.z, 0.05))
@@ -503,58 +811,151 @@ export class BodyMotion {
       .add(new Vector3(0, 0.12, 0.04))
       .normalize()
     // The palm turns up and to the room.
-    const palm = new Vector3(0, 0.8, 0.6)
-    this.arm(side, upper, lower, palm, weight)
+    figure.arm(side, upper, lower, lower, new Vector3(0, 0.8, 0.6), smooth(share))
+    figure.trace()
+  }
+
+  /** Where the wrist goes, and how the hand lies, for a hand to be on something. */
+  private grasp({ goal, side }: Arm) {
+    const { figure, rig } = this
+    const shoulder = figure.at(`${side}Arm`)
+    const ahead = new Vector3(goal.x - shoulder.x, 0, goal.z - shoulder.z)
+    if (ahead.length() < 0.05) ahead.copy(FRONT)
+    ahead.normalize()
+    // A hand lies flat on a table and stands up against a wall.
+    const wall = smooth(goal.y - shoulder.y, -0.15, 0.2)
+    const fingers = ahead
+      .clone()
+      .multiplyScalar(1 - 0.6 * wall)
+      .addScaledVector(UP, 0.8 * wall - 0.25 * (1 - wall))
+      .normalize()
+    const palm = ahead
+      .clone()
+      .multiplyScalar(0.3 + 0.7 * wall)
+      .addScaledVector(UP, wall - 1)
+      .normalize()
+    const knuckle = rig.joints[`${side}Middle1`]
+    const length = knuckle ? knuckle.at.distanceTo(rig.joints[`${side}Hand`]!.at) : 0.09
+    const wrist = goal.clone().addScaledVector(fingers, -length).addScaledVector(palm, -0.015)
+    return { wrist, fingers, palm, ahead }
   }
 
   /**
-   * Pose an arm by where its two halves point and which way the palm faces, all in the avatar's frame.
-   * The bend is kept in the elbow's own hinge, and half of the wrist's roll goes into the forearm.
+   * Put a hand on something. It comes up and over the edge of it, not through, and when the thing is still out
+   * of reach the arm is stretched out toward it.
    */
-  private arm(side: Side, upper: Vector3, lower: Vector3, palm: Vector3, weight: number) {
-    const { rig, world } = this
-    const [arm, fore, hand] = [`${side}Arm`, `${side}ForeArm`, `${side}Hand`] as const
-    const rest = (joint: Joint) => rig.joints[joint]!
-    if (!rig.joints[fore] || !rig.joints[hand]) return
-    const armRest = rest(fore).at.clone().sub(rest(arm).at).normalize()
-    const foreRest = rest(hand).at.clone().sub(rest(fore).at).normalize()
-    const hinge = armRest.clone().cross(foreRest)
-    // A straight elbow does not say which way it bends, but every elbow bends forward.
-    if (hinge.length() < 0.09) hinge.copy(armRest).cross(FRONT)
-    hinge.normalize()
-    const bend = upper.clone().cross(lower).normalize()
-    const turnOf = (along: Vector3, axis: Vector3, joint: Joint, from: Vector3) =>
-      basis(along, axis).multiply(basis(from, hinge).invert()).multiply(rest(joint).world)
+  private take(arm: Arm) {
+    const { figure, rig } = this
+    const { side, share } = arm
+    const { wrist, fingers, palm } = this.grasp(arm)
+    const along = wrist.clone().sub(figure.at(`${side}Arm`))
+    const beyond = along.length() - lengthOf(rig, armOf(side))
+    fingers.lerp(along.normalize(), smooth(beyond, 0, 0.15)).normalize()
+    const way = smooth(share)
+    const at = figure.at(`${side}Hand`).lerp(wrist, way)
+    at.y += 0.08 * Math.sin(Math.PI * way)
+    figure.reach(side, at, fingers, palm, smooth(share, 0, 0.5))
+    figure.trace()
+  }
 
-    const armTurn = turnOf(upper, bend, arm, armRest)
-    let foreTurn = turnOf(lower, bend, fore, foreRest)
-    const flat = handOf(rig, side)
-    let handTurn = foreTurn.clone().multiply(rest(fore).world.clone().invert()).multiply(rest(hand).world)
-    if (flat) {
-      const face = side === 'left' ? palm.clone().negate() : palm
-      const wanted = basis(lower, face).multiply(flat.invert()).multiply(rest(hand).world)
-      const roll = twist(wanted.clone().multiply(handTurn.clone().invert()), lower)
-      foreTurn = new Quaternion().setFromAxisAngle(lower, roll / 2).multiply(foreTurn)
-      handTurn = wanted
+  /** Bend at the hips and the waist, one shoulder first and the knees too for something low, to reach it. */
+  private bow(arm: Arm, free: number) {
+    const { figure, rig } = this
+    const { side, share, goal } = arm
+    const { wrist, ahead } = this.grasp(arm)
+    const shoulder = figure.at(`${side}Arm`)
+    const length = lengthOf(rig, armOf(side))
+    const other: Joint = side === 'left' ? 'rightArm' : 'leftArm'
+    const hanging = figure.world[other]!.clone()
+    const joints: Joint[] = ['hips', ...figure.back]
+    const from = joints.map((joint) => figure.world[joint]!.clone())
+    const hips = figure.pose.hips.clone()
+    const across = UP.clone().cross(ahead)
+    const tall = rig.joints.hips!.at.y
+    const low = smooth(goal.y / tall, 0.9, 0.48)
+    const tip = (angle: number) => {
+      figure.pose.hips
+        .copy(hips)
+        .addScaledVector(ahead, -0.23 * tall * angle * free)
+        .addScaledVector(UP, -0.44 * tall * angle * low * free)
+      joints.forEach((joint, i) => {
+        // Half of it is in the hips, and the rest goes up the back.
+        const part = angle * (0.5 * free + ((1 - 0.5 * free) * i) / figure.back.length)
+        const swing = about('y', ((side === 'left' ? -0.5 : 0.5) * angle * i) / figure.back.length)
+        figure.set(joint, swing.multiply(new Quaternion().setFromAxisAngle(across, part)).multiply(from[i]))
+      })
+      figure.trace()
     }
-    this.set(arm, world[arm]!.clone().slerp(armTurn, weight))
-    this.set(fore, world[fore]!.clone().slerp(foreTurn, weight))
-    this.set(hand, world[hand]!.clone().slerp(handTurn, weight))
+    const short = () => figure.at(`${side}Arm`).distanceTo(wrist) - length * 0.94
+    if (short() < 0) return
+    // Bending down brings nothing high any nearer, and nobody folds in half for what they cannot reach anyway.
+    let [least, most] = [0, 0.95 - 0.7 * smooth(goal.y - shoulder.y, 0, 0.3)]
+    tip(most)
+    const beyond = short()
+    if (beyond > 0) most *= 1 - 0.45 * smooth(beyond, 0.08, 0.35)
+    else
+      for (let i = 0; i < 6; i++) {
+        const angle = (least + most) / 2
+        tip(angle)
+        if (short() > 0) least = angle
+        else most = angle
+      }
+    tip(most * smooth(share))
+    // The other arm goes on hanging down.
+    figure.set(other, figure.world[other]!.clone().slerp(hanging, 0.75))
+    figure.trace()
+  }
+
+  /** Keep the hands out of the body, however wide it is. */
+  private clear(dt: number) {
+    const { figure, rig, shape, kept } = this
+    shape.follow(figure)
+    for (const side of sides) {
+      const arm = armOf(side)
+      const shoulder = figure.at(arm[0])
+      const points = this.hand(side)
+      const [{ point: hand }] = points
+      const off = new Vector3()
+      // Out of one part can be into the next, so it takes a few goes.
+      for (let i = 0; i < 6; i++) {
+        let moved = false
+        for (const { point, thick } of points) {
+          const from = point.clone()
+          if (!shape.push(figure, point, thick, side)) continue
+          moved = true
+          const by = from.sub(point).negate()
+          off.add(by)
+          for (const other of points) if (other.point !== point) other.point.add(by)
+        }
+        if (!moved) break
+        // An arm that hangs straight swings out, and its hand comes up with it.
+        const aside = Math.hypot(hand.x - shoulder.x, hand.z - shoulder.z)
+        const down = Math.sqrt(Math.max(0, lengthOf(rig, arm) ** 2 - aside ** 2))
+        const rise = Math.max(0, shoulder.y - down - hand.y)
+        off.y += rise
+        for (const { point } of points) point.y += rise
+      }
+      // Out at once, and back without a snap. The way out can turn as the hand passes a thigh.
+      const far = off.length()
+      if (far > 1e-4) {
+        const way = off.clone().divideScalar(far)
+        const short = Math.max(0, far - kept[side].dot(way))
+        kept[side].addScaledVector(way, short * (1 - Math.exp(-dt * 60)))
+      }
+      kept[side].lerp(off, 1 - Math.exp(-dt * 12))
+      if (kept[side].lengthSq() > 1e-7) figure.bend(arm, figure.at(arm[2]).add(kept[side]))
+      figure.ease(side)
+    }
   }
 }
 
-/** A frame with X along one direction and Y as near as it can be to another. */
-function basis(along: Vector3, near: Vector3): Quaternion {
-  const x = along.clone().normalize()
-  const y = near.clone().addScaledVector(x, -near.dot(x)).normalize()
-  return new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(x, y, x.clone().cross(y)))
-}
-
-/** How far a turn rolls about an axis, radians from -PI to PI. */
-function twist(turn: Quaternion, axis: Vector3): number {
-  const along = turn.x * axis.x + turn.y * axis.y + turn.z * axis.z
-  const roll = 2 * Math.atan2(along, turn.w)
-  return Math.atan2(Math.sin(roll), Math.cos(roll))
+/** A share of a turn, the way round it is written. A slerp would take whichever way is shorter. */
+function partOf(turn: Quaternion, share: number): Quaternion {
+  const half = Math.acos(clamp(turn.w, -1, 1))
+  const size = Math.sin(half)
+  if (size < 1e-5) return turn.identity()
+  const part = Math.sin(half * share) / size
+  return turn.set(turn.x * part, turn.y * part, turn.z * part, Math.cos(half * share))
 }
 
 function mix(pose: BodyPose, other: BodyPose, weight: number): BodyPose {

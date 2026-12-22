@@ -29,7 +29,18 @@ export const MOVES = [
   'phone',
   'text',
   'read',
-  'knock'
+  'knock',
+  'squat',
+  'jump',
+  'gasp',
+  'whisper',
+  'wish',
+  'yawn',
+  'guns',
+  'peace',
+  'loosen',
+  'scan',
+  'amaze'
 ] as const
 export type Move = (typeof MOVES)[number]
 
@@ -645,7 +656,7 @@ const rules: Rule[] = [
   perform('shake', 'shake your head(?: no)?'),
   perform(
     'dance',
-    'dance(?: (?:for|with) (?:me|us)| a (?:little|bit))?|do (?:a|your|the|some|a little)(?: (?:little|happy|silly|funny))? danc(?:e|ing)|show (?:me|us) (?:your|some) (?:dance )?moves|start dancing|bust a move|boogie'
+    'dance(?: (?:for|with) (?:me|us)| a (?:little|bit)| (?:some|once) more)?|(?:do )?another dance|do (?:a|your|the|some|a little)(?: (?:little|happy|silly|funny|new|different))? danc(?:e|ing)|show (?:me|us) (?:your|some) (?:dance )?moves|start dancing|bust a move|boogie'
   ),
   perform(
     'clap',
@@ -661,10 +672,7 @@ const rules: Rule[] = [
     '(?:do|strike|make) a thinking (?:pose|face)|look thoughtful|pretend to think|have a think'
   ),
   perform('salute', 'salute(?: me)?|give (?:me|us) a salute'),
-  perform(
-    'stretch',
-    '(?:have|do|take) a (?:good |big )?stretch|stretch(?: (?:out|your arms|your back))?|yawn'
-  ),
+  perform('stretch', '(?:have|do|take) a (?:good |big )?stretch|stretch(?: (?:out|your arms|your back))?'),
   perform(
     'spin',
     '(?:do|give (?:me|us)) a (?:little )?(?:spin|twirl|pirouette)|spin(?: around)?|twirl(?: around)?'
@@ -684,6 +692,40 @@ const rules: Rule[] = [
   perform('text', '(?:check|look at|get out|play with) your phone'),
   perform('read', 'read (?:(?:the|a|your) (?:paper|newspaper|book)|something)'),
   perform('knock', 'knock(?: (?:on|at) (?:the|that|a) (?:door|wall))?'),
+  // "Do squats help?" is a question, so there is a word for how many.
+  perform(
+    'squat',
+    '(?:do|give (?:me|us)|show (?:me|us)) (?:a|some|your|a few|a couple of|two|three|five|ten|another)(?: (?:quick|deep))? squats?|squat(?: down)?|bend your knees'
+  ),
+  perform(
+    'jump',
+    'jump(?: up(?: and down)?| (?:for|with) joy| in the air)?|(?:do|give (?:me|us)) a (?:(?:little|big|happy) )?(?:jump|hop|leap)|hop|leap(?: (?:for joy|in the air))?'
+  ),
+  perform('gasp', 'gasp(?: (?:in|with) (?:surprise|shock|amazement))?|(?:do|give (?:me|us)) a (?:big )?gasp'),
+  perform(
+    'whisper',
+    '(?:tell|whisper) (?:me|us) (?:a|your|the) (?:little )?secret|share a secret(?: with (?:me|us))?|let me in on a secret|whisper(?: (?:something|a secret))?(?: (?:to (?:me|us)|in my ear))?'
+  ),
+  // Never "pray for me", which is no request for a gesture.
+  perform('wish', 'make a wish|say a (?:little )?prayer|(?:put|press|hold) your (?:palms|hands) together'),
+  perform('yawn', 'yawn|(?:do|have|give (?:me|us)) a (?:(?:big|little|long) )?yawn'),
+  perform('guns', '(?:(?:do|make|give (?:me|us)|show (?:me|us)) (?:some |the |your )?)?finger guns'),
+  perform(
+    'peace',
+    '(?:(?:do|make|flash|give (?:me|us)|show (?:me|us)) (?:a |the |your )?)?(?:peace|victory|v) sign'
+  ),
+  perform(
+    'loosen',
+    'shake it (?:off|out)|(?:loosen|limber|warm) up|shake (?:yourself|your (?:arms|legs|hands)) (?:out|loose)|shake out your (?:arms|legs|hands)'
+  ),
+  perform(
+    'scan',
+    '(?:scan|search|watch) the (?:horizon|distance|skyline)|(?:look|gaze|stare|peer) (?:off |out )?(?:into|in) the distance|shade your eyes|keep a look-?out'
+  ),
+  perform(
+    'amaze',
+    '(?:act|look|pretend) (?:like|as if) your (?:mind|head) (?:is|was|got|just got) blown|(?:do|show (?:me|us)) (?:a |the |your )?mind[- ]blown(?: (?:move|gesture|thing|face))?|blow your (?:own )?mind'
+  ),
   {
     re: /^(?:do (?:it|that) (?:again|one more time|once more)|again|one more time|once more|encore)\b/i,
     to: (_, scene) => (scene.repeat ? { action: { do: 'again' } } : undefined),
