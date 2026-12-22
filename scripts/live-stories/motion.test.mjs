@@ -11,6 +11,7 @@ describe('only visitor speech can control the walk', () => {
     ['Stop following me.', 'Stay'],
     ['Walk to my left.', 'Left'],
     ['Walk right.', 'Right'],
+    ['Stand in front of me, please.', 'Front'],
     ['Stop walking.', 'Stay']
   ])('accept %s', (input, motion) => expect(splitMotion(input, 'Iris')).toEqual({ motion, question: '' }))
   test.each([

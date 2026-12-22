@@ -4,7 +4,7 @@
 import { hear } from '../../packages/engine/src/walk/commands.ts'
 
 // What the Walk page can do. Any other order stays in the conversation.
-const motions = { stop: 'Stay', stay: 'Stay', follow: 'Follow', come: 'Come', closer: 'Closer', back: 'Back', explore: 'Explore' }
+const motions = { stop: 'Stay', stay: 'Stay', follow: 'Follow', come: 'Come', closer: 'Closer', front: 'Front', back: 'Back', explore: 'Explore' }
 
 function motionOf(action) {
   if (action.do === 'side') return action.side === 'left' ? 'Left' : 'Right'

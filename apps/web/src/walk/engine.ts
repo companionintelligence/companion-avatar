@@ -32,7 +32,7 @@ export interface WalkState {
   held: boolean
 }
 /** Walks to a point worked out from where the visitor stands. */
-const relative = ['Come', 'Closer', 'Back', 'Left', 'Right'] as const
+const relative = ['Come', 'Closer', 'Front', 'Back', 'Left', 'Right'] as const
 type Host = {
   update: (state: WalkState) => void
   speak: () => void

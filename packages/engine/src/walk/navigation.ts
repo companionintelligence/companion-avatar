@@ -264,7 +264,10 @@ export class Walker {
       return
     }
     const d = distance(this.position, viewer)
-    const map = this.solid ? { ...area, circles: [...area.circles, { ...viewer, radius: 0.55 }] } : area
+    // Go round a person with a hand's width to spare. A route that brushes past them ends in "Giving you
+    // space". From nearer than that the avatar still has to be able to leave.
+    const berth = Math.max(0.55, Math.min(personalSpace - radius + 0.05, d - radius - 0.02))
+    const map = this.solid ? { ...area, circles: [...area.circles, { ...viewer, radius: berth }] } : area
     if (!free(this.position, area)) {
       this.sidestep(dt, area, viewer)
       return
