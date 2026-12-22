@@ -1,7 +1,7 @@
 import { AvatarState } from '../../../components/scene/avatar/avatarState'
 import { openScene } from '../../../components/scene/environment/scenes/openScene'
 import { characterName } from '../../characters'
-import type { EmotionType } from '../../emote/emoteTypes'
+import { EMOTIONS, type EmotionType } from '../../emote/emoteTypes'
 import { guideReply, mentions } from '../config/guide'
 import { DIRECTED_RESPONSES_URL } from '../config/llmConfig'
 import { readLatestInterrupt } from '../llmInterrupt'
@@ -38,7 +38,11 @@ async function loadDirectedResponses(): Promise<DirectedConfig> {
       throw new Error(`Failed to load responses: ${response.statusText}`)
     }
 
-    const config = await response.json()
+    const config: DirectedConfig = await response.json()
+    // Whoever writes the file may use a word the face has no expression for. The line's own words decide then.
+    for (const { responses } of config.triggers)
+      for (const reply of responses)
+        if (reply.emotion && !EMOTIONS.includes(reply.emotion)) delete reply.emotion
     directedConfig = config
     return config
   } catch (error) {

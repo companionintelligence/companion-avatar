@@ -9,42 +9,42 @@
         {
           "id": "welcome1",
           "response": "Hello! My replies are scripted, so I only have a few lines.",
-          "emotion": "friendly"
+          "emotion": "happy"
         },
         {
           "id": "welcome2",
           "response": "Hi there! My replies are scripted, not written by an AI.",
-          "emotion": "enthusiastic"
+          "emotion": "happy"
         },
         {
           "id": "welcome3",
           "response": "Hello! Welcome. No AI model is behind these words.",
-          "emotion": "welcoming"
+          "emotion": "happy"
         },
         {
           "id": "welcome4",
           "response": "Hey! Nice to meet you. For now my replies are scripted.",
-          "emotion": "casual"
+          "emotion": "neutral"
         },
         {
           "id": "welcome5",
           "response": "Greetings! These replies are scripted. Try saying thanks or goodbye.",
-          "emotion": "eager"
+          "emotion": "happy"
         },
         {
           "id": "welcome6",
           "response": "Hi! I'm here to show you around. These replies are scripted.",
-          "emotion": "professional"
+          "emotion": "neutral"
         },
         {
           "id": "welcome7",
           "response": "Hello there! Wonderful to see you. I have a handful of scripted lines.",
-          "emotion": "joyful"
+          "emotion": "happy"
         },
         {
           "id": "welcome8",
           "response": "Hi! I speak from a script. Add your own server in Settings to chat with a real model.",
-          "emotion": "confident"
+          "emotion": "neutral"
         }
       ]
     },
@@ -62,27 +62,27 @@
         {
           "id": "weather2",
           "response": "I only have scripted lines here, so no weather from me.",
-          "emotion": "friendly"
+          "emotion": "happy"
         },
         {
           "id": "weather3",
           "response": "No weather from me. I only have a few scripted lines.",
-          "emotion": "helpful"
+          "emotion": "neutral"
         },
         {
           "id": "weather4",
           "response": "I can't see the weather. These lines are scripted.",
-          "emotion": "supportive"
+          "emotion": "love"
         },
         {
           "id": "weather5",
           "response": "No weather data in my script, I'm afraid.",
-          "emotion": "cheerful"
+          "emotion": "happy"
         },
         {
           "id": "weather6",
           "response": "My script isn't connected to anything, weather included.",
-          "emotion": "informative"
+          "emotion": "neutral"
         }
       ]
     },
@@ -95,42 +95,42 @@
         {
           "id": "help1",
           "response": "These replies are scripted, so I can't answer real questions without a server.",
-          "emotion": "helpful"
+          "emotion": "neutral"
         },
         {
           "id": "help2",
           "response": "I'd need a real model for that. You can add your own server in Settings.",
-          "emotion": "eager"
+          "emotion": "happy"
         },
         {
           "id": "help3",
           "response": "I can talk and move. Real answers need your own server.",
-          "emotion": "professional"
+          "emotion": "neutral"
         },
         {
           "id": "help4",
           "response": "I'm only scripted here. Open Settings to connect a server of your own.",
-          "emotion": "enthusiastic"
+          "emotion": "happy"
         },
         {
           "id": "help5",
           "response": "A script can't help with real questions. I can show you how your companion looks and sounds.",
-          "emotion": "supportive"
+          "emotion": "love"
         },
         {
           "id": "help6",
           "response": "To talk with a real model, add your own server in Settings.",
-          "emotion": "willing"
+          "emotion": "neutral"
         },
         {
           "id": "help7",
           "response": "My scripted lines are few! Connect your own server for real answers.",
-          "emotion": "playful"
+          "emotion": "happy"
         },
         {
           "id": "help8",
           "response": "I'm all ears, but my script only has a few lines.",
-          "emotion": "attentive"
+          "emotion": "alert"
         }
       ]
     },
@@ -143,7 +143,7 @@
         {
           "id": "name1",
           "response": "I'm your companion avatar. My replies here are scripted, not written by an AI.",
-          "emotion": "friendly"
+          "emotion": "happy"
         }
       ]
     },
@@ -161,27 +161,27 @@
         {
           "id": "time2",
           "response": "Sorry, there's no clock in my script.",
-          "emotion": "apologetic"
+          "emotion": "sad"
         },
         {
           "id": "time3",
           "response": "I can't check the time here. These replies are scripted.",
-          "emotion": "helpful"
+          "emotion": "neutral"
         },
         {
           "id": "time4",
           "response": "No real-time information in these scripted lines.",
-          "emotion": "supportive"
+          "emotion": "love"
         },
         {
           "id": "time5",
           "response": "My script isn't connected to any service, so I can't tell the time.",
-          "emotion": "informative"
+          "emotion": "neutral"
         },
         {
           "id": "time6",
           "response": "Time is beyond my script. It only has a few lines.",
-          "emotion": "friendly"
+          "emotion": "happy"
         }
       ]
     },
@@ -199,37 +199,37 @@
         {
           "id": "thanks2",
           "response": "My pleasure!",
-          "emotion": "satisfied"
+          "emotion": "happy"
         },
         {
           "id": "thanks3",
           "response": "You're so welcome!",
-          "emotion": "cheerful"
+          "emotion": "happy"
         },
         {
           "id": "thanks4",
           "response": "Anytime!",
-          "emotion": "gracious"
+          "emotion": "happy"
         },
         {
           "id": "thanks5",
           "response": "No problem at all!",
-          "emotion": "reassuring"
+          "emotion": "love"
         },
         {
           "id": "thanks6",
           "response": "You're absolutely welcome!",
-          "emotion": "enthusiastic"
+          "emotion": "happy"
         },
         {
           "id": "thanks7",
           "response": "Of course!",
-          "emotion": "warm"
+          "emotion": "love"
         },
         {
           "id": "thanks8",
           "response": "Don't mention it!",
-          "emotion": "modest"
+          "emotion": "neutral"
         }
       ]
     },
@@ -242,42 +242,42 @@
         {
           "id": "goodbye1",
           "response": "Goodbye! Have a great day!",
-          "emotion": "friendly"
+          "emotion": "happy"
         },
         {
           "id": "goodbye2",
           "response": "See you later! Take care!",
-          "emotion": "warm"
+          "emotion": "love"
         },
         {
           "id": "goodbye3",
           "response": "Farewell! Thanks for chatting.",
-          "emotion": "pleasant"
+          "emotion": "happy"
         },
         {
           "id": "goodbye4",
           "response": "Until next time! Have a wonderful day ahead!",
-          "emotion": "optimistic"
+          "emotion": "happy"
         },
         {
           "id": "goodbye5",
           "response": "Take care! See you soon.",
-          "emotion": "caring"
+          "emotion": "love"
         },
         {
           "id": "goodbye6",
           "response": "So long! Thanks for stopping by.",
-          "emotion": "grateful"
+          "emotion": "happy"
         },
         {
           "id": "goodbye7",
           "response": "Catch you later! Stay awesome!",
-          "emotion": "cheerful"
+          "emotion": "happy"
         },
         {
           "id": "goodbye8",
           "response": "Goodbye for now!",
-          "emotion": "enthusiastic"
+          "emotion": "happy"
         }
       ]
     },
@@ -290,122 +290,122 @@
         {
           "id": "loading1",
           "response": "Sure, take your time.",
-          "emotion": "friendly"
+          "emotion": "happy"
         },
         {
           "id": "loading2",
           "response": "No rush. I'll wait.",
-          "emotion": "patient"
+          "emotion": "neutral"
         },
         {
           "id": "loading3",
           "response": "Of course. I'm not going anywhere.",
-          "emotion": "playful"
+          "emotion": "happy"
         },
         {
           "id": "loading4",
           "response": "Sure thing. Just say when.",
-          "emotion": "energetic"
+          "emotion": "happy"
         },
         {
           "id": "loading5",
           "response": "All right. I'll hold on.",
-          "emotion": "technical"
+          "emotion": "neutral"
         },
         {
           "id": "loading6",
           "response": "Fine by me. Take a moment.",
-          "emotion": "informative"
+          "emotion": "neutral"
         },
         {
           "id": "loading7",
           "response": "Okay, waiting.",
-          "emotion": "determined"
+          "emotion": "neutral"
         },
         {
           "id": "loading8",
           "response": "No problem. Whenever you're ready.",
-          "emotion": "enthusiastic"
+          "emotion": "happy"
         },
         {
           "id": "wait1",
           "response": "Sure, I'll wait.",
-          "emotion": "grateful"
+          "emotion": "happy"
         },
         {
           "id": "wait2",
           "response": "Of course. Take all the time you need.",
-          "emotion": "thankful"
+          "emotion": "happy"
         },
         {
           "id": "wait3",
           "response": "No hurry at all.",
-          "emotion": "appreciative"
+          "emotion": "happy"
         },
         {
           "id": "wait4",
           "response": "All right, I'm listening when you are.",
-          "emotion": "encouraging"
+          "emotion": "love"
         },
         {
           "id": "wait5",
           "response": "Okay. I'll be right here.",
-          "emotion": "understanding"
+          "emotion": "love"
         },
         {
           "id": "wait6",
           "response": "Sure. Just carry on when you like.",
-          "emotion": "optimistic"
+          "emotion": "happy"
         },
         {
           "id": "wait7",
           "response": "Fine. I'll pause here.",
-          "emotion": "grateful"
+          "emotion": "happy"
         },
         {
           "id": "wait8",
           "response": "Take your time.",
-          "emotion": "thankful"
+          "emotion": "happy"
         },
         {
           "id": "ready1",
           "response": "Whenever you're ready.",
-          "emotion": "excited"
+          "emotion": "happy"
         },
         {
           "id": "ready2",
           "response": "Ready when you are.",
-          "emotion": "anticipatory"
+          "emotion": "happy"
         },
         {
           "id": "ready3",
           "response": "Go ahead when you like.",
-          "emotion": "eager"
+          "emotion": "happy"
         },
         {
           "id": "ready4",
           "response": "I'm listening.",
-          "emotion": "excited"
+          "emotion": "happy"
         },
         {
           "id": "ready5",
           "response": "All set. My replies are still scripted.",
-          "emotion": "enthusiastic"
+          "emotion": "happy"
         },
         {
           "id": "ready6",
           "response": "Here I am.",
-          "emotion": "determined"
+          "emotion": "neutral"
         },
         {
           "id": "ready7",
           "response": "Ready for the next line.",
-          "emotion": "confident"
+          "emotion": "neutral"
         },
         {
           "id": "ready8",
           "response": "Let's carry on.",
-          "emotion": "thrilled"
+          "emotion": "happy"
         }
       ]
     },
@@ -418,12 +418,12 @@
         {
           "id": "howareyou1",
           "response": "I'm scripted, so I'm always the same. Thanks for asking!",
-          "emotion": "cheerful"
+          "emotion": "happy"
         },
         {
           "id": "howareyou2",
           "response": "All good in script land. Thanks for asking!",
-          "emotion": "enthusiastic"
+          "emotion": "happy"
         },
         {
           "id": "howareyou3",
@@ -433,17 +433,17 @@
         {
           "id": "howareyou4",
           "response": "Doing well! These are scripted lines, mind you.",
-          "emotion": "confident"
+          "emotion": "neutral"
         },
         {
           "id": "howareyou5",
           "response": "Cheerful, as written. Thanks for asking!",
-          "emotion": "eager"
+          "emotion": "happy"
         },
         {
           "id": "howareyou6",
           "response": "Splendid. It's in my script.",
-          "emotion": "optimistic"
+          "emotion": "happy"
         }
       ]
     },
@@ -455,27 +455,27 @@
         {
           "id": "goodmorning1",
           "response": "Good morning! I hope you're having a wonderful start to your day!",
-          "emotion": "cheerful"
+          "emotion": "happy"
         },
         {
           "id": "goodmorning2",
           "response": "Good morning! What a nice time to say hello.",
-          "emotion": "enthusiastic"
+          "emotion": "happy"
         },
         {
           "id": "goodmorning3",
           "response": "Good morning! Thanks for stopping by.",
-          "emotion": "friendly"
+          "emotion": "happy"
         },
         {
           "id": "goodmorning4",
           "response": "Good morning! Have a lovely day.",
-          "emotion": "eager"
+          "emotion": "happy"
         },
         {
           "id": "goodmorning5",
           "response": "Good morning! I hope your day goes well.",
-          "emotion": "supportive"
+          "emotion": "love"
         }
       ]
     },
@@ -487,27 +487,27 @@
         {
           "id": "goodnight1",
           "response": "Good night! I hope you have a peaceful and restful sleep!",
-          "emotion": "gentle"
+          "emotion": "love"
         },
         {
           "id": "goodnight2",
           "response": "Good night! Sweet dreams.",
-          "emotion": "warm"
+          "emotion": "love"
         },
         {
           "id": "goodnight3",
           "response": "Good night! Rest well.",
-          "emotion": "caring"
+          "emotion": "love"
         },
         {
           "id": "goodnight4",
           "response": "Good night! Sleep tight.",
-          "emotion": "friendly"
+          "emotion": "happy"
         },
         {
           "id": "goodnight5",
           "response": "Good night! See you another time.",
-          "emotion": "reassuring"
+          "emotion": "love"
         }
       ]
     },
@@ -520,27 +520,27 @@
         {
           "id": "awesome1",
           "response": "Glad you think so!",
-          "emotion": "enthusiastic"
+          "emotion": "happy"
         },
         {
           "id": "awesome2",
           "response": "Awesome indeed!",
-          "emotion": "cheerful"
+          "emotion": "happy"
         },
         {
           "id": "awesome3",
           "response": "That's fantastic!",
-          "emotion": "excited"
+          "emotion": "happy"
         },
         {
           "id": "awesome4",
           "response": "Absolutely awesome!",
-          "emotion": "supportive"
+          "emotion": "love"
         },
         {
           "id": "awesome5",
           "response": "That's wonderful!",
-          "emotion": "thrilled"
+          "emotion": "happy"
         }
       ]
     },
@@ -552,27 +552,27 @@
         {
           "id": "cool1",
           "response": "That's really cool!",
-          "emotion": "impressed"
+          "emotion": "alert"
         },
         {
           "id": "cool2",
           "response": "Cool indeed!",
-          "emotion": "enthusiastic"
+          "emotion": "happy"
         },
         {
           "id": "cool3",
           "response": "That's pretty cool!",
-          "emotion": "curious"
+          "emotion": "alert"
         },
         {
           "id": "cool4",
           "response": "Very cool!",
-          "emotion": "helpful"
+          "emotion": "neutral"
         },
         {
           "id": "cool5",
           "response": "That's super cool!",
-          "emotion": "excited"
+          "emotion": "happy"
         }
       ]
     },
@@ -584,27 +584,27 @@
         {
           "id": "default_fallback0",
           "response": "That's beyond my script. I only have a few scripted lines.",
-          "emotion": "friendly"
+          "emotion": "happy"
         },
         {
           "id": "default_fallback1",
           "response": "My replies are scripted, so I can't answer that. Add your own server in Settings for real replies.",
-          "emotion": "patient"
+          "emotion": "neutral"
         },
         {
           "id": "default_fallback4",
           "response": "I don't have a scripted line for that. There is no AI model behind these replies.",
-          "emotion": "welcoming"
+          "emotion": "happy"
         },
         {
           "id": "default_fallback5",
           "response": "I can't think about that here. These replies are scripted.",
-          "emotion": "informative"
+          "emotion": "neutral"
         },
         {
           "id": "default_fallback6",
           "response": "No script for that one. Connect your own server in Settings to talk with a real model.",
-          "emotion": "supportive"
+          "emotion": "love"
         }
       ]
     }

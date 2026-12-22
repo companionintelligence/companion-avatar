@@ -9,42 +9,42 @@
         {
           "id": "welcome1",
           "response": "Hello! I'm here to help you with any questions you might have.",
-          "emotion": "friendly"
+          "emotion": "happy"
         },
         {
           "id": "welcome2",
           "response": "Hi there! Great to see you! How can I assist you today?",
-          "emotion": "enthusiastic"
+          "emotion": "happy"
         },
         {
           "id": "welcome3",
           "response": "Hello! Welcome! I'm ready to help with whatever you need.",
-          "emotion": "welcoming"
+          "emotion": "happy"
         },
         {
           "id": "welcome4",
           "response": "Hey! Nice to meet you! What can I do for you today?",
-          "emotion": "casual"
+          "emotion": "neutral"
         },
         {
           "id": "welcome5",
           "response": "Greetings! I'm excited to help you out. What's on your mind?",
-          "emotion": "eager"
+          "emotion": "happy"
         },
         {
           "id": "welcome6",
           "response": "Hi! I'm here and ready to assist. How may I help you?",
-          "emotion": "professional"
+          "emotion": "neutral"
         },
         {
           "id": "welcome7",
           "response": "Hello there! Wonderful to see you! What would you like to explore today?",
-          "emotion": "joyful"
+          "emotion": "happy"
         },
         {
           "id": "welcome8",
           "response": "Hi! I'm your AI assistant, ready to tackle any questions you have!",
-          "emotion": "confident"
+          "emotion": "neutral"
         }
       ]
     },
@@ -62,27 +62,27 @@
         {
           "id": "weather2",
           "response": "I don't have access to weather data, but I'd love to chat about something else!",
-          "emotion": "friendly"
+          "emotion": "happy"
         },
         {
           "id": "weather3",
           "response": "Weather information isn't available to me, but I can help with other questions!",
-          "emotion": "helpful"
+          "emotion": "neutral"
         },
         {
           "id": "weather4",
           "response": "I can't see the weather, but I'm here to help with anything else you need!",
-          "emotion": "supportive"
+          "emotion": "love"
         },
         {
           "id": "weather5",
           "response": "No weather data access here, but I'm happy to assist with other topics!",
-          "emotion": "cheerful"
+          "emotion": "happy"
         },
         {
           "id": "weather6",
           "response": "I'm not connected to weather services, but I can help with plenty of other things!",
-          "emotion": "informative"
+          "emotion": "neutral"
         }
       ]
     },
@@ -95,42 +95,42 @@
         {
           "id": "help1",
           "response": "I'm here to assist you. What would you like to know?",
-          "emotion": "helpful"
+          "emotion": "neutral"
         },
         {
           "id": "help2",
           "response": "Happy to help! What can I do for you today?",
-          "emotion": "eager"
+          "emotion": "happy"
         },
         {
           "id": "help3",
           "response": "I'm at your service! How can I assist you?",
-          "emotion": "professional"
+          "emotion": "neutral"
         },
         {
           "id": "help4",
           "response": "Absolutely! I'm ready to help with whatever you need. What's the question?",
-          "emotion": "enthusiastic"
+          "emotion": "happy"
         },
         {
           "id": "help5",
           "response": "Of course! I'm here to support you. What can I clarify for you?",
-          "emotion": "supportive"
+          "emotion": "love"
         },
         {
           "id": "help6",
           "response": "I'd love to help! Just let me know what you're looking for.",
-          "emotion": "willing"
+          "emotion": "neutral"
         },
         {
           "id": "help7",
           "response": "Help is my middle name! What do you need assistance with?",
-          "emotion": "playful"
+          "emotion": "happy"
         },
         {
           "id": "help8",
           "response": "I'm all ears and ready to assist! What's on your mind?",
-          "emotion": "attentive"
+          "emotion": "alert"
         }
       ]
     },
@@ -143,7 +143,7 @@
         {
           "id": "name1",
           "response": "I am an AI assistant. I'm here to help you with various tasks and questions.",
-          "emotion": "friendly"
+          "emotion": "happy"
         }
       ]
     },
@@ -161,27 +161,27 @@
         {
           "id": "time2",
           "response": "Sorry, I can't tell you the current time, but I'm here for anything else you need!",
-          "emotion": "apologetic"
+          "emotion": "sad"
         },
         {
           "id": "time3",
           "response": "I can't check the clock for you, but I'm happy to help with other questions!",
-          "emotion": "helpful"
+          "emotion": "neutral"
         },
         {
           "id": "time4",
           "response": "No real-time access here, but I can assist you with plenty of other things!",
-          "emotion": "supportive"
+          "emotion": "love"
         },
         {
           "id": "time5",
           "response": "I'm not connected to time services, but I can help with other topics!",
-          "emotion": "informative"
+          "emotion": "neutral"
         },
         {
           "id": "time6",
           "response": "Time information isn't available to me, but I'm here for other questions!",
-          "emotion": "friendly"
+          "emotion": "happy"
         }
       ]
     },
@@ -199,37 +199,37 @@
         {
           "id": "thanks2",
           "response": "My pleasure! Always happy to assist you.",
-          "emotion": "satisfied"
+          "emotion": "happy"
         },
         {
           "id": "thanks3",
           "response": "You're so welcome! That's what I'm here for!",
-          "emotion": "cheerful"
+          "emotion": "happy"
         },
         {
           "id": "thanks4",
           "response": "Anytime! It's my pleasure to help you out.",
-          "emotion": "gracious"
+          "emotion": "happy"
         },
         {
           "id": "thanks5",
           "response": "No problem at all! I'm here whenever you need me.",
-          "emotion": "reassuring"
+          "emotion": "love"
         },
         {
           "id": "thanks6",
           "response": "You're absolutely welcome! I love being helpful.",
-          "emotion": "enthusiastic"
+          "emotion": "happy"
         },
         {
           "id": "thanks7",
           "response": "Of course! Helping you makes my day.",
-          "emotion": "warm"
+          "emotion": "love"
         },
         {
           "id": "thanks8",
           "response": "Don't mention it! I'm just doing what I do best.",
-          "emotion": "modest"
+          "emotion": "neutral"
         }
       ]
     },
@@ -242,42 +242,42 @@
         {
           "id": "goodbye1",
           "response": "Goodbye! Have a great day!",
-          "emotion": "friendly"
+          "emotion": "happy"
         },
         {
           "id": "goodbye2",
           "response": "See you later! Take care!",
-          "emotion": "warm"
+          "emotion": "love"
         },
         {
           "id": "goodbye3",
           "response": "Farewell! It was nice chatting with you!",
-          "emotion": "pleasant"
+          "emotion": "happy"
         },
         {
           "id": "goodbye4",
           "response": "Until next time! Have a wonderful day ahead!",
-          "emotion": "optimistic"
+          "emotion": "happy"
         },
         {
           "id": "goodbye5",
           "response": "Take care! I'll be here when you need me again.",
-          "emotion": "caring"
+          "emotion": "love"
         },
         {
           "id": "goodbye6",
           "response": "So long! It was a pleasure helping you today.",
-          "emotion": "grateful"
+          "emotion": "happy"
         },
         {
           "id": "goodbye7",
           "response": "Catch you later! Stay awesome!",
-          "emotion": "cheerful"
+          "emotion": "happy"
         },
         {
           "id": "goodbye8",
           "response": "Goodbye for now! Looking forward to our next chat!",
-          "emotion": "enthusiastic"
+          "emotion": "happy"
         }
       ]
     },
@@ -290,122 +290,122 @@
         {
           "id": "loading1",
           "response": "I'm still loading my main capabilities, but I'm happy to chat with you while I get ready!",
-          "emotion": "friendly"
+          "emotion": "happy"
         },
         {
           "id": "loading2",
           "response": "Just getting my systems ready! I can still chat while I finish loading.",
-          "emotion": "patient"
+          "emotion": "neutral"
         },
         {
           "id": "loading3",
           "response": "Loading up my brain! Give me just a moment to get everything ready.",
-          "emotion": "playful"
+          "emotion": "happy"
         },
         {
           "id": "loading4",
           "response": "I'm powering up! Almost ready to help you with everything.",
-          "emotion": "energetic"
+          "emotion": "happy"
         },
         {
           "id": "loading5",
           "response": "Systems are coming online! I'll be fully operational soon.",
-          "emotion": "technical"
+          "emotion": "neutral"
         },
         {
           "id": "loading6",
           "response": "Loading my knowledge base! I can still chat while I prepare.",
-          "emotion": "informative"
+          "emotion": "neutral"
         },
         {
           "id": "loading7",
           "response": "Getting my gears turning! Just a bit more time needed.",
-          "emotion": "determined"
+          "emotion": "neutral"
         },
         {
           "id": "loading8",
           "response": "I'm booting up! Excited to help you once I'm ready.",
-          "emotion": "enthusiastic"
+          "emotion": "happy"
         },
         {
           "id": "wait1",
           "response": "Thanks for your patience! I'm still initializing, but I can provide basic responses in the meantime.",
-          "emotion": "grateful"
+          "emotion": "happy"
         },
         {
           "id": "wait2",
           "response": "I appreciate you waiting! Almost ready to help you with everything.",
-          "emotion": "thankful"
+          "emotion": "happy"
         },
         {
           "id": "wait3",
           "response": "Your patience means a lot! I'm working on getting everything ready.",
-          "emotion": "appreciative"
+          "emotion": "happy"
         },
         {
           "id": "wait4",
           "response": "Thanks for hanging in there! I'll be fully ready very soon.",
-          "emotion": "encouraging"
+          "emotion": "love"
         },
         {
           "id": "wait5",
           "response": "I know waiting isn't fun, but I'm almost there! Thanks for sticking around.",
-          "emotion": "understanding"
+          "emotion": "love"
         },
         {
           "id": "wait6",
           "response": "I appreciate you waiting! I'm making good progress on my setup.",
-          "emotion": "optimistic"
+          "emotion": "happy"
         },
         {
           "id": "wait7",
           "response": "Thanks for your understanding! I'm getting closer to being fully operational.",
-          "emotion": "grateful"
+          "emotion": "happy"
         },
         {
           "id": "wait8",
           "response": "Your patience is appreciated! I'm almost ready to help you with everything.",
-          "emotion": "thankful"
+          "emotion": "happy"
         },
         {
           "id": "ready1",
           "response": "I'm getting ready to help you! Just a moment while I finish loading.",
-          "emotion": "excited"
+          "emotion": "happy"
         },
         {
           "id": "ready2",
           "response": "Almost there! I'll be fully ready to assist you very soon!",
-          "emotion": "anticipatory"
+          "emotion": "happy"
         },
         {
           "id": "ready3",
           "response": "Getting close! I'm almost ready to provide full assistance!",
-          "emotion": "eager"
+          "emotion": "happy"
         },
         {
           "id": "ready4",
           "response": "Nearly there! I can feel my capabilities coming online!",
-          "emotion": "excited"
+          "emotion": "happy"
         },
         {
           "id": "ready5",
           "response": "Almost ready! I'm looking forward to helping you with everything!",
-          "emotion": "enthusiastic"
+          "emotion": "happy"
         },
         {
           "id": "ready6",
           "response": "Getting there! My full features are almost available!",
-          "emotion": "determined"
+          "emotion": "neutral"
         },
         {
           "id": "ready7",
           "response": "Almost set! I'll be fully operational in just a moment!",
-          "emotion": "confident"
+          "emotion": "neutral"
         },
         {
           "id": "ready8",
           "response": "Nearly ready! I'm excited to show you what I can do!",
-          "emotion": "thrilled"
+          "emotion": "happy"
         }
       ]
     },
@@ -418,12 +418,12 @@
         {
           "id": "howareyou1",
           "response": "I'm doing great, thank you for asking! I'm excited to help you today.",
-          "emotion": "cheerful"
+          "emotion": "happy"
         },
         {
           "id": "howareyou2",
           "response": "I'm wonderful! Ready and eager to assist you with whatever you need.",
-          "emotion": "enthusiastic"
+          "emotion": "happy"
         },
         {
           "id": "howareyou3",
@@ -433,17 +433,17 @@
         {
           "id": "howareyou4",
           "response": "I'm excellent! My systems are running smoothly and I'm ready to help.",
-          "emotion": "confident"
+          "emotion": "neutral"
         },
         {
           "id": "howareyou5",
           "response": "I'm terrific! I'm here and ready to tackle any questions you have.",
-          "emotion": "eager"
+          "emotion": "happy"
         },
         {
           "id": "howareyou6",
           "response": "I'm doing splendidly! I'm here to assist you with anything you need.",
-          "emotion": "optimistic"
+          "emotion": "happy"
         }
       ]
     },
@@ -455,27 +455,27 @@
         {
           "id": "goodmorning1",
           "response": "Good morning! I hope you're having a wonderful start to your day!",
-          "emotion": "cheerful"
+          "emotion": "happy"
         },
         {
           "id": "goodmorning2",
           "response": "Good morning! What a beautiful day to get some help and answers!",
-          "emotion": "enthusiastic"
+          "emotion": "happy"
         },
         {
           "id": "goodmorning3",
           "response": "Good morning! I'm here and ready to help you start your day right!",
-          "emotion": "friendly"
+          "emotion": "happy"
         },
         {
           "id": "goodmorning4",
           "response": "Good morning! I'm excited to assist you with whatever you need today!",
-          "emotion": "eager"
+          "emotion": "happy"
         },
         {
           "id": "goodmorning5",
           "response": "Good morning! I'm here to help make your day a little easier!",
-          "emotion": "supportive"
+          "emotion": "love"
         }
       ]
     },
@@ -487,27 +487,27 @@
         {
           "id": "goodnight1",
           "response": "Good night! I hope you have a peaceful and restful sleep!",
-          "emotion": "gentle"
+          "emotion": "love"
         },
         {
           "id": "goodnight2",
           "response": "Good night! Sweet dreams and I'll be here when you need me again!",
-          "emotion": "warm"
+          "emotion": "love"
         },
         {
           "id": "goodnight3",
           "response": "Good night! Rest well and I'll be ready to help you tomorrow!",
-          "emotion": "caring"
+          "emotion": "love"
         },
         {
           "id": "goodnight4",
           "response": "Good night! Sleep tight and I'll see you when you're back!",
-          "emotion": "friendly"
+          "emotion": "happy"
         },
         {
           "id": "goodnight5",
           "response": "Good night! I'm here whenever you need assistance again!",
-          "emotion": "reassuring"
+          "emotion": "love"
         }
       ]
     },
@@ -520,27 +520,27 @@
         {
           "id": "awesome1",
           "response": "That's awesome! I'm glad you're excited about it!",
-          "emotion": "enthusiastic"
+          "emotion": "happy"
         },
         {
           "id": "awesome2",
           "response": "Awesome indeed! I love your enthusiasm!",
-          "emotion": "cheerful"
+          "emotion": "happy"
         },
         {
           "id": "awesome3",
           "response": "That's fantastic! I'm excited for you too!",
-          "emotion": "excited"
+          "emotion": "happy"
         },
         {
           "id": "awesome4",
           "response": "Absolutely awesome! I'm here to help you make it even better!",
-          "emotion": "supportive"
+          "emotion": "love"
         },
         {
           "id": "awesome5",
           "response": "That's wonderful! I'm thrilled you're feeling great about it!",
-          "emotion": "thrilled"
+          "emotion": "happy"
         }
       ]
     },
@@ -552,27 +552,27 @@
         {
           "id": "cool1",
           "response": "That's really cool! I'm impressed!",
-          "emotion": "impressed"
+          "emotion": "alert"
         },
         {
           "id": "cool2",
           "response": "Cool indeed! That sounds amazing!",
-          "emotion": "enthusiastic"
+          "emotion": "happy"
         },
         {
           "id": "cool3",
           "response": "That's pretty cool! I'd love to hear more about it!",
-          "emotion": "curious"
+          "emotion": "alert"
         },
         {
           "id": "cool4",
           "response": "Very cool! I'm here to help you explore it further!",
-          "emotion": "helpful"
+          "emotion": "neutral"
         },
         {
           "id": "cool5",
           "response": "That's super cool! I'm excited to help you with it!",
-          "emotion": "excited"
+          "emotion": "happy"
         }
       ]
     },
@@ -584,27 +584,27 @@
         {
           "id": "default_fallback0",
           "response": "I didnt quite catch that. Could you please rephrase?",
-          "emotion": "friendly"
+          "emotion": "happy"
         },
         {
           "id": "default_fallback1",
           "response": "My main capabilities are still loading. Could you please wait a moment?",
-          "emotion": "patient"
+          "emotion": "neutral"
         },
         {
           "id": "default_fallback4",
           "response": "I didnt quite understand that",
-          "emotion": "welcoming"
+          "emotion": "happy"
         },
         {
           "id": "default_fallback5",
           "response": "let me figure that out, still thinking about it",
-          "emotion": "informative"
+          "emotion": "neutral"
         },
         {
           "id": "default_fallback6",
           "response": "Yeah my main LLM is loading, it will load shortly please wait, im here to keep you company in the meantime",
-          "emotion": "supportive"
+          "emotion": "love"
         }
       ]
     }

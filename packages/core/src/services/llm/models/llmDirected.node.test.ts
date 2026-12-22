@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
+import { EMOTIONS } from '../../emote/emoteTypes'
 import { llmDirected, type DirectedConfig } from './llmDirected'
 
 /** The catalogue the apps and the website ship for demo mode. */
@@ -47,6 +48,14 @@ describe('the demo’s scripted replies', () => {
   it('never calls the app a demo', () => {
     const everything = catalogue.triggers.flatMap((group) => group.responses.map((reply) => reply.response))
     expect(everything.filter((reply) => /demo/i.test(reply))).toEqual([])
+  })
+
+  it.each(['web', 'vision-pro'])('are each said with a face the avatar has, in %s', (app) => {
+    const file = new URL(`../../../../../../apps/${app}/public/assets/directed-responses.json`, import.meta.url)
+    const { triggers } = JSON.parse(readFileSync(file, 'utf8')) as DirectedConfig
+    const replies = triggers.flatMap((group) => group.responses)
+    expect(replies.length).toBeGreaterThan(50)
+    expect(replies.filter((reply) => !EMOTIONS.includes(reply.emotion!))).toEqual([])
   })
 
   it('never claims a model is on its way', () => {

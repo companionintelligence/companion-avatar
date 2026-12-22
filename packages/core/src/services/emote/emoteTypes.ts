@@ -9,7 +9,19 @@ export type EmoteResult<T = void> = {
   error?: string
 }
 
-export type EmotionType = 'neutral' | 'happy' | 'angry' | 'sad' | 'fear' | 'disgust' | 'love' | 'sleep' | 'alert'
+/** Every feeling the face can show. */
+export const EMOTIONS = [
+  'neutral',
+  'happy',
+  'angry',
+  'sad',
+  'fear',
+  'disgust',
+  'love',
+  'sleep',
+  'alert'
+] as const
+export type EmotionType = (typeof EMOTIONS)[number]
 export type PlayerVisionType = 'focused' | 'peripheral' | null
 
 export const VRM_EXPRESSIONS = {

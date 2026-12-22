@@ -132,7 +132,11 @@ export interface Heard {
 export function takeOrders(text: string, name?: string): Heard | undefined {
   if (!StageState.get().ready) return undefined
   const { actions, question } = hear(text, director.vocabulary(name))
-  if (!actions.length) return undefined
+  if (!actions.length) {
+    // Only talk, so the avatar turns to whoever is talking.
+    director.attend()
+    return undefined
+  }
   director.order(actions)
   return { actions, question }
 }

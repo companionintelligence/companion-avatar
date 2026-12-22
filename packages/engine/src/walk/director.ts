@@ -216,9 +216,11 @@ export class Director {
   get yaw() {
     return this.walker.yaw
   }
-  /** Whether the feet or the seat are in use: anything but standing and waiting. */
+  /** Whether there is anything to stop: an order, a walk, or getting into a seat or out of one. */
   get busy() {
-    return !!this.task || this.walker.mode !== 'Stay' || this.posture !== 'stand'
+    return (
+      !!this.task || this.walker.mode !== 'Stay' || this.posture === 'sitting' || this.posture === 'rising'
+    )
   }
   /** Whether the body is on its way somewhere. */
   get moving() {

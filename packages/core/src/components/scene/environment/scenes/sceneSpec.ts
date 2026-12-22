@@ -49,6 +49,23 @@ export interface SceneLook {
   rigScale: number
 }
 
+type Vec3 = readonly [number, number, number]
+
+/** Light on the avatar. A baked room carries its own light, so these only have to match it. */
+export type RoomLight =
+  /** From all round: `color` from above and `ground` from below. */
+  | { kind: 'sky'; color: string; ground: string; intensity: number }
+  /** From far away, in the direction of `from`: the sun, or a big window. */
+  | { kind: 'sun'; color: string; intensity: number; from: Vec3 }
+  /** From a lamp, no farther than `reach` metres. */
+  | { kind: 'lamp'; color: string; intensity: number; at: Vec3; reach: number }
+
+/** A room modelled and lit by `scripts/rooms`, in one file with its light baked in. */
+export interface BakedRoomSpec {
+  model: string
+  lights: readonly RoomLight[]
+}
+
 /** Something a host can be asked about that is not a thing to walk to. */
 export interface GuideTopic {
   id: string
@@ -94,6 +111,8 @@ export interface SceneSpec {
   label: string
   /** Shorter, for the console of a scene with a host. */
   title?: string
+  /** What draws the room, unless rooms.tsx has a component of its own for it. */
+  baked?: BakedRoomSpec
   /** One line for the settings list. */
   about: string
   look: SceneLook

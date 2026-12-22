@@ -2,10 +2,12 @@ import { useXR } from '@react-three/xr'
 import type { ComponentType } from 'react'
 import type { EnvironmentPreset } from '../environmentTypes'
 import { roomName } from './sceneSpec'
+import { sceneFor } from '.'
+import { BakedRoom } from '../BakedRoom'
 import { Bay07 } from '../Bay07'
 import { DatacenterDiorama } from '../DatacenterDiorama'
 
-/** What draws each scene. The studio draws nothing. */
+/** The rooms with a component of their own. The rest are drawn from their `baked` file, and the studio is empty. */
 const rooms: Partial<Record<EnvironmentPreset, ComponentType>> = {
   retrofutura: Bay07,
   'datacenter-1970s': DatacenterDiorama
@@ -18,9 +20,10 @@ const rooms: Partial<Record<EnvironmentPreset, ComponentType>> = {
 export function Room({ id }: { id: EnvironmentPreset }) {
   const real = useXR((state) => state.mode === 'immersive-ar')
   const Walls = rooms[id]
-  return Walls ? (
+  const { baked } = sceneFor(id)
+  return Walls || baked ? (
     <group name={roomName} visible={!real}>
-      <Walls />
+      {Walls ? <Walls /> : <BakedRoom {...baked!} />}
     </group>
   ) : null
 }
