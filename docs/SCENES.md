@@ -1,0 +1,83 @@
+# Scenes, and what you can ask in them
+
+A scene is a room with a floor to walk on, things to look at, seats, and usually a host who is at home there. Open one
+in the gallery (the button in the bottom right corner), in **Settings → Scene** or by its address, `?env=<id>`. The
+phone and desktop apps open in the scene they were left in, unless you have chosen another character since.
+
+<!-- scenes: checked by packages/core/src/services/stage/scenesDoc.node.test.ts -->
+
+| Scene | Id | Host | To see | To start and stop |
+| --- | --- | --- | --- | --- |
+| Bay 07 · Night shift | `retrofutura` | June | Tape drives, Green screen, Status panel, Second tape bank | |
+| Maya’s kitchen | `kitchen` | Maya | Stove, Herbs, Jars, Radio, Lamp | Light the stove, Play the radio, Light the lamp |
+| Theo’s workshop | `workshop` | Theo | Bicycle, Wheel, Work lamp, Tool wall, Window | Turn the pedals, Spin the wheel, Light the lamp |
+| Iris’s observatory | `observatory` | Iris | Telescope, Orrery, Moon globe, Night sky, Star lantern | Start the drive, Start the planets, Light the lantern |
+| Felix’s record shop | `record-shop` | Felix | Bins, Turntable, Neon sign, Sleeves, Loudspeakers | Play a record, Light the sign |
+| Studio | `none` | | | |
+| Research lab | `datacenter-1970s` | | RAMAC 305, Disk storage, Tape unit, Xerox Alto, CP-500, Wooden mouse, Plugboard, IBM 1401, Commodore PET boxes | |
+
+<!-- /scenes -->
+
+With no model connected, a host answers from a script and says so when asked something it does not cover. With one
+connected, the model is told who the host is and what is in the room.
+
+## What to say
+
+Type it, say it, or use the buttons under **Move**, which show the words for each. This works in every scene, for the
+things that scene has. The examples are from Maya's kitchen.
+
+<!-- orders: checked by packages/core/src/services/stage/scenesDoc.node.test.ts -->
+
+| To | For example |
+| --- | --- |
+| Walk together, or wait | “Follow me” · “Walk with me” · “Wait here” · “Stop” |
+| Come near, or give you room | “Come here” · “Come closer” · “Come here in a minute” · “Take two steps back” · “Get out of the way” |
+| Stand somewhere | “Stand in front of me” · “Go to my left” · “Go over there” · “Take three steps toward the radio” · “Go behind the lamp” · “Stand between the stove and the radio” · “Go back to your place” |
+| Walk round something | “Walk around the table” · “Walk around me” · “Walk in a circle” · “Walk up and down” |
+| See what is here | “Give me a tour” · “Next” · “What else is there?” · “Show me the herbs” · “Point at the radio” · “Bring me the jars” |
+| Start and stop things | “Light the stove” · “Play the radio” · “Turn it off” |
+| Look, point and touch | “Look at the jars” · “Look up” · “Look to your left” · “Point at me” · “Touch the stove” |
+| Sit and stand | “Have a seat” · “Sit on the bench” · “Sit by the window” · “Stand up” |
+| Turn, and set the pace | “Turn around” · “Turn left” · “Turn 90 degrees to the right” · “Face me” · “Walk faster” · “Run to the stove” · “Tiptoe to the window” |
+| Gestures and faces | “Wave” · “Dance” · “Take a bow” · “Do a squat” · “Spin three times” · “Raise your hand” · “Tell me a secret” · “Surprise me” · “Do that again” · “Smile” · “Look surprised” |
+| Meet its hand | “High five” · “Shake my hand” |
+| Take up a walk again | “Keep going” · “Go on with the tour” |
+| Get help | “What can I say?” |
+
+<!-- /orders -->
+
+- For “go over there”, tap or click the floor first. In a [headset](HEADSET.md), point at it. “That” is the thing you
+  point at: “What’s that?”, “Turn that off”.
+- Orders can follow one another: “Go to the stove, light it, then sit down.” The rest of a sentence is answered as
+  usual: “Follow me and tell me what’s for supper.”
+- “It” is the last thing you or the avatar spoke of. “No, the other one” and “No, left” put the last order right.
+- It has no way to carry things. Asked to bring something, it says so and points at it.
+- For a high five or a handshake it steps up and holds a hand out. In a headset it waits for yours. On a screen it goes
+  through with it alone.
+- “Stop” ends a walk, a gesture and a reply. “Keep going” takes the walk up again for the next five minutes.
+- Words that only sound like an order stay conversation: “Follow me on Instagram”, “Walk me through it”.
+
+You can also tap the floor to send the avatar there, tap a thing to be shown it, steer with the arrow keys, or drag the
+stick under **Move**. The gallery's **Things to say** page has a button for each of these and for what the host of the
+scene can be asked.
+
+## How it works
+
+`hear` in [`commands.ts`](../packages/engine/src/walk/commands.ts) splits what the visitor said into orders and a
+question. The [`Director`](../packages/engine/src/walk/director.ts) carries the orders out one after another. The
+[`Walker`](../packages/engine/src/walk/navigation.ts) finds the way and keeps off furniture and people. All three are
+pure functions of time and place, without a renderer. [`Stage.tsx`](../packages/core/src/components/scene/stage/Stage.tsx)
+moves the avatar to where they say.
+
+| What holds | Test |
+| --- | --- |
+| Only the visitor's words and buttons move the avatar. A reply never does | [`useAgent.stage.dom.test.tsx`](../packages/core/src/services/useAgent.stage.dom.test.tsx) |
+| An order is carried out at once, with no model | the same |
+| Each button does what its words do | [`stageCommands.node.test.ts`](../packages/core/src/services/stage/stageCommands.node.test.ts) |
+| A stop takes effect in the same moment, wherever the walk had got to | [`director.node.test.ts`](../packages/engine/src/walk/director.node.test.ts) |
+| On a screen the camera keeps the avatar and what it shows in one picture | [`onlooker.node.test.ts`](../packages/core/src/components/scene/stage/onlooker.node.test.ts) |
+| The avatar never walks through furniture, or closer to a person than 0.87 m | the same |
+| Every thing and seat in every scene can be reached | [`scenes.node.test.ts`](../packages/core/src/components/scene/environment/scenes/scenes.node.test.ts) |
+
+Orders are understood in English only. The avatar can start and stop things and lay a hand on them, but it cannot pick
+them up. Floors are flat, on one level.
