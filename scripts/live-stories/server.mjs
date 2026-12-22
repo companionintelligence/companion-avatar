@@ -1,5 +1,5 @@
 /** Single-user, loopback-only Companion Avatar server. No browser access to the account key. */
-import { nativeRoom, room } from './room.mjs'
+import { nativeRoom, room, primeRoom } from './room.mjs'
 import { createServer } from 'node:http'
 import { createReadStream, readFileSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -82,6 +82,7 @@ function worker(kind) {
 }
 const asr = worker('asr'),
   tts = walkOnly ? undefined : worker('tts')
+const warmRoom = roomEnabled ? primeRoom(() => prepare(room, expected, AbortSignal.timeout(30_000))) : undefined
 const active = new Map()
 let state = 'warming'
 const fresh = () => ({ session: randomUUID(), history: [], busy: false })
@@ -113,7 +114,10 @@ async function chat(input, res, signal) {
     if (input.prepare === true) {
       error = 'Waiting for the requested Hub route.'
       if (turn.history.length) throw Error('Cannot prepare a conversation in progress')
-      const [session] = await Promise.all([prepare(story, expected, signal), asr.call({ prepare: true }, signal)])
+      const [session] = await Promise.all([
+        warmRoom?.take() ?? prepare(story, expected, signal),
+        asr.call({ prepare: true }, signal)
+      ])
       turn.session = session
       emit({ ready: true })
       return
@@ -228,8 +232,10 @@ const server = createServer(async (req, res) => {
 server.listen(port, '127.0.0.1')
 await once(server, 'listening')
 console.log('Starting speech workers', origin)
-await Promise.all([asr.ready, tts?.ready])
-if (!walkOnly) {
+const [, , verified] = await Promise.all([asr.ready, tts?.ready, warmRoom?.pending])
+if (roomEnabled) {
+  console.log(verified ? 'Room route verified' : 'Checking placement on connect')
+} else if (!walkOnly) {
   // An unrelated prompt exercises the actual requested route before enabling the microphone.
   try {
     const seed = [

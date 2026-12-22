@@ -53,15 +53,64 @@ def recognizer():
     return run
 
 
+def room_onnx(engine, voice_path):
+    """Adapter for the Companion timestamped Kokoro ONNX service module."""
+    import io
+    import wave
+    from concurrent.futures import ThreadPoolExecutor
+
+    # Load the model and its English dictionary independently. Await both before synthesis.
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        model = pool.submit(engine._load)
+        engine._phonemizer(False)
+        model.result()
+    style = np.fromfile(voice_path, dtype="<f4").reshape(-1, 1, 256)
+    if not style.size or not np.isfinite(style).all():
+        raise ValueError("Invalid voice pack")
+    engine._voices["af_heart"] = style
+
+    def synthesize(req):
+        text = req["text"].strip()
+        if not 0 < len(text) <= 320 or req["voice"] != "af_heart":
+            raise ValueError("Invalid room phrase")
+        buf, _ = engine._synthesize(engine.SpeakRequest(voice="af_heart", text=text, speed=1.09))
+        with wave.open(io.BytesIO(buf)) as reader:
+            if (reader.getframerate(), reader.getsampwidth(), reader.getnchannels()) != (24000, 2, 1):
+                raise ValueError("Unexpected audio format")
+            audio = np.frombuffer(reader.readframes(reader.getnframes()), dtype="<i2").astype(np.float32)/32768
+        active = np.flatnonzero(np.abs(audio) > .003)
+        if not len(active):
+            raise ValueError("Silent response")
+        clip = audio[max(0, active[0]-480):active[-1]+1700]
+        gain = min(2, .125/max(.02, np.sqrt(np.mean(clip**2))))
+        pcm = (np.tanh(clip*gain)*32767).astype("<i2")
+        return {"pcm": base64.b64encode(pcm).decode(), "rate": 24000}
+
+    synthesize({"text": "Ready.", "voice": "af_heart"})
+    return synthesize
+
+
 def synthesizer():
+    if os.getenv("AVATAR_ROOM") == "1" and os.getenv("AVATAR_ROOM_ONNX"):
+        import importlib.util
+        from pathlib import Path
+        module = Path(os.environ["AVATAR_ROOM_ONNX"]).resolve(strict=True)
+        spec = importlib.util.spec_from_file_location("companion_room_onnx", module)
+        engine = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = engine
+        spec.loader.exec_module(engine)
+        return room_onnx(engine, Path(os.environ["AVATAR_VOICES"])/"af_heart.bin")
+
     from kokoro import KPipeline
     import torch
     torch.set_num_threads(int(os.getenv("AVATAR_TTS_THREADS", "4")))
     torch.set_num_interop_threads(1)
     us = KPipeline(lang_code="a", device="cpu", repo_id="hexgrad/Kokoro-82M")
-    uk = KPipeline(lang_code="b", model=us.model, repo_id="hexgrad/Kokoro-82M")
+    room_only = os.getenv("AVATAR_ROOM") == "1"
+    uk = None if room_only else KPipeline(lang_code="b", model=us.model, repo_id="hexgrad/Kokoro-82M")
     voices = {}
-    for name in ("af_heart", "am_michael", "bf_emma", "bm_george"):
+    names = ("af_heart",) if room_only else ("af_heart", "am_michael", "bf_emma", "bm_george")
+    for name in names:
         pipe = us if name[0] == "a" else uk
         path = os.path.join(os.environ.get("AVATAR_VOICES", ""), name+".pt")
         voices[name] = pipe, pipe.load_voice(path if os.path.isfile(path) else name)
@@ -92,7 +141,7 @@ def synthesizer():
         buf = (np.tanh(wave*gain)*32767).astype("<i2")
         return {"pcm": base64.b64encode(buf).decode(), "ipa": ipa, "rate": 24000}
     for name in voices:
-        synthesize({"text": "The studio is ready.", "voice": name})
+        synthesize({"text": "Ready." if room_only else "The studio is ready.", "voice": name})
     return synthesize
 
 

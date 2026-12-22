@@ -14,3 +14,24 @@ export function nativeRoom(headers, secret) {
   const wanted = Buffer.from('Bearer ' + secret)
   return supplied.length === wanted.length && timingSafeEqual(supplied, wanted)
 }
+
+// Start the verified session alongside both speech models. Only an unused,
+// recent readiness session can be handed to a client. Never cache a reply.
+export function primeRoom(start, now = Date.now) {
+  let candidate
+  const pending = start().then(
+    (session) => {
+      candidate = { session, expires: now() + 15_000 }
+      return true
+    },
+    () => false
+  )
+  return {
+    pending,
+    take() {
+      const current = candidate
+      candidate = undefined
+      return current && current.expires > now() ? current.session : undefined
+    }
+  }
+}

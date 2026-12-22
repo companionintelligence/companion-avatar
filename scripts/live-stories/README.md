@@ -71,3 +71,18 @@ The simulator uses the exact origin `http://127.0.0.1:5199`. The server binds to
 A headset needs a private HTTPS gateway. Before starting the loopback process, set `AVATAR_ROOM_TOKEN_FILE` to a restricted file containing a separate random 32–128 character room pass (letters, digits, underscores and hyphens). Use a private TLS reverse proxy to forward only POST /api/room/turn, with upstream Host 127.0.0.1:5199, authorization and X-Companion-Room preserved and response buffering disabled. Disable request body and authorization logging. Never expose an unauthenticated loopback port. Enter the HTTPS origin and room pass in the gear panel. The pass and Hub key are separate.
 
 Recognition runs wherever the ASR worker is configured, including a remote worker if explicitly selected. Keep all remote worker links authenticated and encrypted. Do not record user audio in service logs. The server checks the serving node and model before voicing an answer. This does not pin the Hub scheduler. Verify the served node on every turn. Only the simulator harness exports private QA traces and audio.
+
+### Cold starts in the private room
+
+In room mode the server starts a placement probe while recognition and synthesis load. The first prepare request can claim that verified session once, within 15 seconds of probe completion. An expired, failed or already claimed probe requires new placement. Each generated reply still has to pass its own host and model checks. See [readiness tests](room.test.mjs) and [streaming route tests](turn.test.mjs).
+
+The default room worker loads only June’s US English voice. For a CPU host with the Companion timestamped Kokoro service already installed, the TTS worker can instead set these environment variables.
+
+- `AVATAR_ROOM=1` selects the private room.
+- `AVATAR_ROOM_ONNX` points to the trusted local service module file. It must provide `_load`, `_phonemizer`, `_voices`, `SpeakRequest` and `_synthesize`. This executes host code. Keep this setting under operator control.
+- `AVATAR_VOICES` points to a private directory containing the raw float32 `af_heart.bin` style pack. Use a local cache of the matching model and English dictionary. The regular PyTorch worker still uses its own voice format.
+- When using an SSH worker wrapper, set these variables in the worker process. Never forward a Hub credential to the speech host.
+
+The [worker test](test_speech.py) covers parallel startup of the ONNX session and English dictionary, a discarded warm-up, single-speaker selection, silent audio and the 24 kHz PCM format. Run it with `python3 -m unittest test_speech` in this directory with NumPy installed.
+
+For a cold-process comparison, start a new gateway and both speech processes for each conversation. Begin input at process launch. Record prepare completion separately from the interval between the last audible visitor sample and the first audible generated sample. Preserve the input tail, worker delays, queueing and leading silence. Record whether the model was already resident and distinguish scheduled output from audio measured at a device speaker. The [Unity text adapter](unity-bridge.mjs) uses a separate protocol. A replay of the room worker's audio through Unity does not establish headset microphone or playback latency.
