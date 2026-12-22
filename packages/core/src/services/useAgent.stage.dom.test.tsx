@@ -269,15 +269,19 @@ it('picks a tour up where a stop left it, and otherwise takes "keep going" as co
   expect(stage.ACKNOWLEDGEMENTS.resume).toContain(spoken.at(-1))
 })
 
-it('does not talk over a reply when a button moves the avatar', async () => {
+it('goes on with a reply when a button only moves the avatar, and ends it for a line of its own', async () => {
   hold = true
   const { stage, say, walk } = await mount()
   await say('Tell me about bread')
   const before = [...spoken]
   expect(before.join(' ')).toMatch(/^Bread wants time\./)
+  act(() => void stage.direct({ do: 'closer' }))
+  await walk(4)
+  expect(spoken).toEqual(before)
+  // The same as saying "show me the stove", which ends a reply too.
   act(() => void stage.direct({ do: 'show', what: 'stove' }))
   await walk(8)
-  expect(spoken).toEqual(before)
+  expect(spoken).toEqual([...before, 'Two rings are enough.'])
 })
 
 it('takes every word as conversation while no scene is drawn', async () => {

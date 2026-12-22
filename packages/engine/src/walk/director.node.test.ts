@@ -637,6 +637,20 @@ describe('a tour', () => {
     expect(lines(events)).toHaveLength(4)
   })
 
+  test('a new line does not wait for the end of the last one', () => {
+    const { ask, run, events } = on()
+    const hushed = () => events.filter(({ type }) => type === 'hush').length
+    ask('Show me the shelf')
+    expect(hushed()).toBe(1)
+    ask('Give me a tour')
+    run(1, () => false)
+    ask('Next')
+    expect(hushed()).toBe(3)
+    // These say nothing, so a reply may go on over them.
+    for (const text of ['Wave', 'Come here', 'Look at the window', 'Walk faster']) ask(text)
+    expect(hushed()).toBe(3)
+  })
+
   test('"next" leaves what is being shown and goes on with the round', () => {
     const { director, ask, run, events } = on()
     ask('Give me a tour')

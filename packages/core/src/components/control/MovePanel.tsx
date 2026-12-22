@@ -34,7 +34,7 @@ export function MovePanel({ name, stage, open, onOpenChange }: MovePanelProps) {
   const current = shown.includes(tab) ? tab : 'walk'
   const lead = {
     walk: 'Tap the floor, or',
-    show: name ? `Ask ${name} about` : 'Ask about',
+    show: name ? `${name} can show you` : 'See',
     gestures: name ? `Ask ${name} to` : 'Ask for'
   }[current]
 

@@ -77,7 +77,7 @@ export function commandsFor(
       ...(away ? [one('home', 'Go back', 'Go back to your place', { do: 'home' })] : [])
     ],
     show: [
-      ...(things.length > 1 ? [one('tour', 'Tour', 'Give me a tour', { do: 'tour' })] : []),
+      ...(things.length > 1 ? [one('tour', 'Everything', 'Show me everything', { do: 'tour' })] : []),
       ...things.map(({ id, label }) =>
         one('show-' + id, label, `Show me the ${label.toLowerCase()}`, { do: 'show', what: id })
       ),

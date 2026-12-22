@@ -141,6 +141,11 @@ const riseSeconds = 2.2
 const resumable = ['come', 'closer', 'front', 'go', 'show', 'there', 'home', 'round', 'orbit', 'sit']
 /** Small errands. A walk together goes on after one, and a tour can be taken up again. */
 const errands = ['look', 'point', 'glance', 'face', 'show', 'use', 'touch']
+/** Orders with a line of their own to say on the way. */
+const speaks = (action: Action) =>
+  action.do === 'tour' ||
+  (action.do === 'show' && !action.ask) ||
+  (action.do === 'use' && action.on !== false)
 /** How long a visitor who has just spoken may wait for their answer to begin, seconds. */
 const patience = 8
 /** How long "it" stays the thing that was spoken of last, and how long a walk can be taken up again, seconds. */
@@ -416,6 +421,8 @@ export class Director {
     this.paused = errand || isStop(list[0]) ? (underway ?? this.paused) : undefined
     this.lapse = recall
     this.patience = 0
+    // What it says about the next thing would otherwise wait for the end of what it is saying about this one.
+    if (list.some(speaks)) this.onEvent({ type: 'hush' })
     this.clear()
     if (errand && underway?.do === 'follow') this.then = underway
     // A stop does not wait for the next frame.
