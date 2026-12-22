@@ -51,20 +51,25 @@ import { AppConfigState } from '../../app/appConfig'
 import { useHasWebGPU } from '../../utils/useHasWebGPU'
 import { useXRLayout } from '../../utils/useXRLayout'
 import { useVisibleViewportInsets } from '../../utils/useVisibleViewportInsets'
-import { AvatarOptions, isRocketboxAvatar } from '../scene/avatar/AvatarOptions'
+import { AvatarOptions } from '../scene/avatar/AvatarOptions'
 import { CC0_AVATAR_SOURCES } from '../scene/avatar/cc0Avatars'
 import { ORB_AVATAR_OPTIONS } from '../scene/avatar/orb/orbCatalog'
 import { AvatarState } from '../scene/avatar/avatarState'
 import { setSelectedAvatarModel } from '../scene/avatar/avatarState'
 import { SCENES } from '../scene/environment/scenes'
-import { characterName } from '../../services/characters'
+import { openScene } from '../scene/environment/scenes/openScene'
+import { GalleryRow } from '../gallery/Gallery'
+import { CAST, characterFor, characterName } from '../../services/characters'
 import { getActiveFacialRig } from '../../services/face/faceCompositorRegistry'
 import { AccountSettings } from './AccountSettings'
+import { AvatarPicker } from './AvatarPicker'
 import { ErrorSharing } from './ErrorSharing'
 import { MemoryHistorySection } from './MemoryHistorySection'
+import { VoicePicker } from './VoicePicker'
 import { PERSONALITY_OPTIONS } from '../../services/animation/config/personalityConfig'
 import { PersonalitySettingsState, setPersonalityPreference } from '../../services/animation/personalityState'
-import { defaultTTSConfig, MOBILE_STORE_BUILD, type TTSConfigOverrides, type TTSMode } from '../../services/tts/ttsConfig'
+import { hearVoice } from '../../services/tts/hearVoice'
+import { defaultTTSConfig, MOBILE_STORE_BUILD, type TTSConfigOverrides } from '../../services/tts/ttsConfig'
 
 /**
  * Server addresses and model names are identifiers, not prose. Without these, a phone keyboard
@@ -105,41 +110,13 @@ const aboutRowStyle: React.CSSProperties = {
   cursor: 'pointer'
 }
 
-// The VRM0 files below declare preset names without binding the presets to any mesh.
-const faceLimitations: Readonly<Record<string, string>> = {
-  Scout: 'body motion only',
-  Erik: 'body motion only',
-  Mira: 'body motion only',
-  Brit: 'basic mouth motion',
-  Liam: 'basic mouth motion',
-  'Liam CES': 'basic mouth motion'
-}
-
-const PICKER_MODEL_AVATARS: Readonly<Record<string, string>> = AvatarOptions
-/** The Rocketbox avatars have a group of their own in the Character list, with their credit under it. */
-const ROCKETBOX_MODEL_KEYS = Object.keys(PICKER_MODEL_AVATARS).filter((key) => isRocketboxAvatar(PICKER_MODEL_AVATARS[key]))
-const BUILT_IN_MODEL_KEYS = Object.keys(PICKER_MODEL_AVATARS).filter((key) => !isRocketboxAvatar(PICKER_MODEL_AVATARS[key]))
-/** The avatars the Character list offers: unique model assets, drawn orbs, and online CC0 models. */
-const PICKER_AVATARS: Readonly<Record<string, string>> = {
-  ...PICKER_MODEL_AVATARS,
+/** What the avatar box takes by name: every avatar, by its name in the catalog and by who it plays. */
+const AVATAR_SOURCES: Readonly<Record<string, string>> = {
+  ...AvatarOptions,
   ...ORB_AVATAR_OPTIONS,
-  ...CC0_AVATAR_SOURCES
+  ...CC0_AVATAR_SOURCES,
+  ...Object.fromEntries(CAST.map(({ name, source }) => [name, source]))
 }
-const AVATAR_KEYS = Object.keys(PICKER_AVATARS)
-/** What the avatar box accepts by name: the Character list, and CC0 avatars that are fetched when they are chosen. */
-const AVATAR_SOURCES = { ...PICKER_AVATARS, ...CC0_AVATAR_SOURCES }
-const ALL_TTS_MODES: { value: TTSMode; label: string; hint: string }[] = [
-  { value: 'browser', label: 'Device voice', hint: 'Uses voices installed on this device.' },
-  { value: 'local', label: 'Local neural voice', hint: 'Downloads the selected Piper voice on first use.' },
-  { value: 'remote', label: 'Remote voice service', hint: 'Uses the configured speech backend.' },
-  { value: 'headtts', label: 'HeadTTS', hint: 'Uses a configured HeadTTS backend and its optional voice ID.' },
-  { value: 'pocket', label: 'Pocket TTS', hint: 'Uses the configured Pocket TTS server.' }
-]
-const TTS_MODES = MOBILE_STORE_BUILD
-  ? ALL_TTS_MODES.filter((mode) => mode.value !== 'local')
-  : ALL_TTS_MODES
-const OPENAI_TTS_VOICE_SUGGESTIONS = ['alloy', 'ash', 'coral', 'echo', 'fable', 'nova', 'onyx', 'sage', 'shimmer']
-const POCKET_VOICES = ['marius', 'javert', 'jean', 'alba', 'fantine', 'cosette', 'eponine', 'azelma']
 
 interface SettingsPanelProps {
   isOpen: boolean
@@ -277,9 +254,6 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
   const [browserVoices, setBrowserVoices] = useState<SpeechSynthesisVoice[]>([])
   const [localVoices, setLocalVoices] = useState<string[]>([])
   const facialRig = getActiveFacialRig()
-  const avatarLabel =
-    AVATAR_KEYS.find((key) => PICKER_AVATARS[key] === avatarState.selectedModel) ??
-    'custom'
 
   const applyAvatar = useCallback((input: string) => {
     const resolved = resolveAvatarSource(input, AVATAR_SOURCES)
@@ -349,8 +323,6 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
   })
 
   const fields = FIELD_MAP[provider]
-  const activeTtsMode = TTS_MODES.find((mode) => mode.value === ttsSettings.mode) ?? TTS_MODES[0]
-  const selectedVoice = ttsSettings.mode === 'pocket' ? (ttsSettings.pocketTts?.voice ?? 'marius') : ttsSettings.voice
 
   // Settings opens on its fields, not on a licence list left open when it was last closed.
   useEffect(() => {
@@ -782,42 +754,15 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
             ))}
           </nav>
           <small>Opening a scene starts a new session. Save changes first.</small>
-          <label style={labelStyle} htmlFor="settings-avatar">
-            Character
-          </label>
-          <select
-            id="settings-avatar"
-            style={inputStyle}
-            value={AVATAR_KEYS.includes(avatarLabel) ? avatarLabel : 'custom'}
-            onChange={(e) => {
-              if (e.target.value === 'custom') return
-              applyAvatar(e.target.value)
+          <GalleryRow style={aboutRowStyle} onOpen={onClose} />
+          <AvatarPicker
+            current={avatarState.selectedModel}
+            host={characterName(openScene()?.host)}
+            onChoose={(source) => {
+              setAvatarError(null)
+              setSelectedAvatarModel(source)
             }}
-          >
-            <optgroup label="Built-in GLB and VRM">
-              {BUILT_IN_MODEL_KEYS.map((key) => (
-                <option key={key} value={key}>
-                  {faceLimitations[key] ? `${key} · ${faceLimitations[key]}` : key}
-                </option>
-              ))}
-            </optgroup>
-            <optgroup label="Microsoft Rocketbox (MIT)">
-              {ROCKETBOX_MODEL_KEYS.map((key) => (
-                <option key={key} value={key}>{key}</option>
-              ))}
-            </optgroup>
-            <optgroup label="Procedural avatar">
-              {Object.keys(ORB_AVATAR_OPTIONS).map((key) => (
-                <option key={key} value={key}>{key}</option>
-              ))}
-            </optgroup>
-            <optgroup label="Online CC0 models">
-              {Object.keys(CC0_AVATAR_SOURCES).map((key) => (
-                <option key={key} value={key}>{key}</option>
-              ))}
-            </optgroup>
-            <option value="custom">Custom URL…</option>
-          </select>
+          />
           <RocketboxCredits />
 
           <label style={labelStyle} htmlFor="settings-avatar-url">
@@ -828,7 +773,7 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
             inputMode="url"
             {...identifierInputProps}
             style={inputStyle}
-            placeholder="https://models.readyplayer.me/….glb  ·  or a .vrm URL"
+            placeholder="https://example.com/avatar.vrm, or a .glb"
             value={avatarUrlDraft}
             onChange={(e) => setAvatarUrlDraft(e.target.value)}
             onKeyDown={(e) => {
@@ -868,97 +813,15 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
         </div>
 
         <SectionHeader icon={<AudioLines size={13} aria-hidden />}>Voice</SectionHeader>
-        <div style={{ display: 'grid', gap: 8, marginBottom: 12 }}>
-          <label style={labelStyle} htmlFor="settings-tts-mode">Speech engine</label>
-          <select
-            id="settings-tts-mode"
-            style={inputStyle}
-            value={ttsSettings.mode}
-            onChange={(event) => updateTTSSettings({ mode: event.target.value as TTSMode, voice: '' })}
-          >
-            {TTS_MODES.map((mode) => <option key={mode.value} value={mode.value}>{mode.label}</option>)}
-          </select>
-          <div style={{ fontSize: 11, opacity: 0.7 }}>{activeTtsMode.hint}</div>
-
-          {ttsSettings.mode === 'browser' && (
-            <>
-              <label style={labelStyle} htmlFor="settings-tts-voice">Device voice</label>
-              <select
-                id="settings-tts-voice"
-                style={inputStyle}
-                value={selectedVoice}
-                onChange={(event) => updateTTSSettings({ voice: event.target.value })}
-              >
-                <option value="">Device default</option>
-                {browserVoices.map((voice) => {
-                  const value = voice.voiceURI || voice.name
-                  return <option key={value} value={value}>{voice.name} · {voice.lang}</option>
-                })}
-              </select>
-              {browserVoices.length === 0 && <div style={{ fontSize: 11, opacity: 0.7 }}>No installed voices are exposed by this browser.</div>}
-            </>
-          )}
-
-          {ttsSettings.mode === 'local' && (
-            <>
-              <label style={labelStyle} htmlFor="settings-tts-voice">Piper voice</label>
-              <select
-                id="settings-tts-voice"
-                style={inputStyle}
-                value={localVoices.includes(selectedVoice) ? selectedVoice : ''}
-                onChange={(event) => updateTTSSettings({ voice: event.target.value })}
-              >
-                <option value="">Engine default ({'en_US-hfc_male-medium'})</option>
-                {localVoices.map((voice) => <option key={voice} value={voice}>{voice}</option>)}
-              </select>
-              {localVoices.length === 0 && <div style={{ fontSize: 11, opacity: 0.7 }}>Voice IDs load when the local voice catalog is available.</div>}
-            </>
-          )}
-
-          {ttsSettings.mode === 'pocket' && (
-            <>
-              <label style={labelStyle} htmlFor="settings-tts-voice">Pocket TTS voice</label>
-              <select
-                id="settings-tts-voice"
-                style={inputStyle}
-                value={POCKET_VOICES.includes(selectedVoice) ? selectedVoice : 'marius'}
-                onChange={(event) => updateTTSSettings({
-                  pocketTts: {
-                    serverUrl: ttsSettings.pocketTts?.serverUrl ?? defaultTTSConfig.pocketTts!.serverUrl,
-                    voice: event.target.value
-                  }
-                })}
-              >
-                {POCKET_VOICES.map((voice) => <option key={voice} value={voice}>{voice}</option>)}
-              </select>
-            </>
-          )}
-
-          {(ttsSettings.mode === 'remote' || ttsSettings.mode === 'headtts') && (
-            <>
-              <label style={labelStyle} htmlFor="settings-tts-voice">Backend voice ID (optional)</label>
-              <input
-                id="settings-tts-voice"
-                {...identifierInputProps}
-                style={inputStyle}
-                placeholder="Use the backend default"
-                list={ttsSettings.mode === 'remote' ? 'settings-openai-tts-voice-suggestions' : undefined}
-                value={ttsSettings.voice}
-                onChange={(event) => updateTTSSettings({ voice: event.target.value })}
-              />
-              {ttsSettings.mode === 'remote' && (
-                <>
-                  <datalist id="settings-openai-tts-voice-suggestions">
-                    {OPENAI_TTS_VOICE_SUGGESTIONS.map((voice) => <option key={voice} value={voice} />)}
-                  </datalist>
-                  <div style={{ fontSize: 11, opacity: 0.7 }}>
-                    Suggestions for OpenAI-compatible TTS; the configured server decides which voices it supports.
-                  </div>
-                </>
-              )}
-            </>
-          )}
-        </div>
+        <VoicePicker
+          settings={ttsSettings}
+          onChange={updateTTSSettings}
+          character={characterFor(avatarState.selectedModel)}
+          deviceVoices={browserVoices}
+          piperVoices={localVoices}
+          hear={hearVoice}
+          isXR={isXR}
+        />
 
         <SectionHeader icon={<MonitorCog size={13} aria-hidden />}>Graphics</SectionHeader>
         <ToggleRow

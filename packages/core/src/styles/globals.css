@@ -316,3 +316,649 @@
     height: 2.75rem;
   }
 }
+
+/*
+ * The gallery: what the app can do, beside the avatar. A column on a wide page. On a tall one, a sheet over the lower
+ * half, and the page behind it keeps only the avatar and what they say. `.with-gallery` is the page while it is open.
+ *
+ * Its button is in the corner, over the empty ends of the control bar. Move, with its Stop, goes next to it.
+ */
+.gallery-bar {
+  position: absolute;
+  right: calc(1.25rem + env(safe-area-inset-right));
+  bottom: calc(1.25rem + env(safe-area-inset-bottom));
+  z-index: 1001;
+}
+.viewport-container:has(> .gallery-bar) .move-bar {
+  right: calc(7.375rem + env(safe-area-inset-right));
+}
+.gallery-bar button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  height: 2.5rem;
+  padding: 0 0.75rem;
+  border: 0.0625rem solid var(--xr-glass-border);
+  border-radius: var(--radius-md);
+  background: var(--xr-glass-bg);
+  backdrop-filter: blur(var(--xr-glass-blur));
+  color: var(--card-foreground);
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.gallery-bar button:hover {
+  border-color: var(--primary);
+}
+.app-container.with-gallery {
+  flex-direction: row;
+}
+.with-gallery > .viewport-container {
+  min-width: 0;
+}
+.gallery {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(24rem, 45vw);
+  height: 100%;
+  padding-right: env(safe-area-inset-right);
+  border-left: 0.0625rem solid var(--xr-glass-border);
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+.gallery header {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(0.5rem + env(safe-area-inset-top)) 0.5rem 0 1rem;
+}
+.gallery h2,
+.gallery h3,
+.gallery p,
+.gallery ul {
+  margin: 0;
+  padding: 0;
+}
+.gallery h2 {
+  font-size: 1.125rem;
+}
+.gallery h3 {
+  margin-bottom: 0.5rem;
+  font-size: 0.875rem;
+}
+.gallery small,
+.gallery p {
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+}
+.gallery p a {
+  /* Room for a finger, which moves nothing around it. */
+  padding: 0.8125rem 0;
+  color: var(--primary);
+  text-decoration: underline;
+}
+.gallery ul {
+  display: grid;
+  gap: 0.5rem;
+  list-style: none;
+}
+.gallery button,
+.gallery li > a {
+  box-sizing: border-box;
+  min-height: 2.75rem;
+  padding: 0.375rem 0.75rem;
+  border: 0.0625rem solid var(--xr-glass-border);
+  border-radius: var(--radius-md);
+  background: var(--card);
+  color: var(--card-foreground);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.gallery button:hover,
+.gallery li > a:hover {
+  border-color: var(--primary);
+}
+.gallery button:active {
+  background: color-mix(in srgb, var(--primary) 26%, var(--card));
+}
+.gallery button:focus:not(:focus-visible) {
+  outline: none;
+}
+.gallery button:focus-visible,
+.gallery a:focus-visible,
+.gallery-bar button:focus-visible {
+  outline: 0.125rem solid var(--ring);
+  outline-offset: 0.125rem;
+}
+.gallery [aria-pressed='true'],
+.gallery [aria-current] {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 18%, var(--card));
+}
+.gallery [aria-pressed='true'] small,
+.gallery [aria-current] small {
+  color: inherit;
+}
+.gallery .gallery-close {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+}
+.gallery .gallery-grip {
+  display: none;
+}
+.gallery [role='tablist'] {
+  display: flex;
+  flex: none;
+  padding: 0 0.625rem;
+  border-bottom: 0.0625rem solid var(--xr-glass-border);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.gallery [role='tab'] {
+  flex: 1 0 auto;
+  padding: 0 0.375rem;
+  border: 0;
+  border-bottom: 0.125rem solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-align: center;
+  white-space: nowrap;
+}
+.gallery [role='tab']:hover {
+  color: var(--foreground);
+}
+.gallery [role='tab'][aria-selected='true'] {
+  border-color: var(--primary);
+  color: var(--foreground);
+}
+.gallery [role='tab']:focus-visible {
+  outline-offset: -0.25rem;
+}
+.gallery-body {
+  display: grid;
+  flex: 1;
+  gap: 1.25rem;
+  align-content: start;
+  min-height: 0;
+  padding: 1rem 1rem calc(1.5rem + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* A button that gets the focus comes to rest below the row that stays in view above the gestures. */
+  scroll-padding-top: 4rem;
+}
+.gallery strong,
+.gallery small {
+  display: block;
+}
+.gallery strong {
+  font-weight: 600;
+}
+.gallery .gallery-moves,
+.gallery .gallery-scenes {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.gallery-moves button {
+  width: 100%;
+  height: 100%;
+}
+/* Stop, and the name of the gesture, stay in view for as long as the gestures do: right under the tabs. */
+.gallery-reel {
+  position: sticky;
+  top: -1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: -0.5rem;
+  padding: 0.5rem 0;
+  background: var(--background);
+}
+.gallery .gallery-main {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.5rem;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-weight: 600;
+}
+.gallery-voices li {
+  display: flex;
+  gap: 0.75rem;
+}
+.gallery .gallery-voices button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border-radius: 50%;
+}
+.gallery li > a {
+  display: block;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+  text-decoration: none;
+}
+.gallery li > a > :not(img) {
+  margin: 0 0.625rem 0.375rem;
+}
+.gallery li > a > strong {
+  margin-top: 0.5rem;
+}
+.gallery-scenes img:not([hidden]) {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: var(--background);
+}
+.gallery .gallery-phrases {
+  display: flex;
+  flex-wrap: wrap;
+}
+@media (max-width: 768px) {
+  .gallery-bar button {
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+  }
+  .gallery-bar span {
+    display: none;
+  }
+  .viewport-container:has(> .gallery-bar) .move-bar {
+    right: calc(4.375rem + env(safe-area-inset-right));
+  }
+}
+@media (max-width: 560px) {
+  /* The status pill needs the rest of the row, so the button goes above Move, where the strip of moves opens. */
+  .gallery-bar {
+    bottom: calc(4.25rem + env(safe-area-inset-bottom));
+  }
+  .viewport-container:has(> .gallery-bar) .move-bar {
+    right: calc(1.25rem + env(safe-area-inset-right));
+  }
+  .move-panel ~ .gallery-bar {
+    display: none;
+  }
+}
+@media (max-width: 899px) and (orientation: portrait) {
+  .with-gallery {
+    --gallery-sheet: 54vh;
+  }
+  .with-gallery > .viewport-container {
+    box-sizing: border-box;
+    padding-bottom: calc(var(--gallery-sheet) - 1rem);
+  }
+  /* The scene's panel would hide the avatar. The rest lies under the sheet, where nothing may take the focus. */
+  .with-gallery :is(.bay-console, .move-bar, .move-panel, .composer, .controls, .transcript) {
+    display: none;
+  }
+  .gallery {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 1050;
+    width: auto;
+    height: var(--gallery-sheet);
+    max-height: calc(100% - 3rem - env(safe-area-inset-top));
+    border: 0;
+    border-top: 0.0625rem solid var(--xr-glass-border);
+    border-radius: var(--radius-2xl) var(--radius-2xl) 0 0;
+  }
+  .gallery[data-tall='true'] {
+    height: 88vh;
+  }
+  .gallery header {
+    padding-top: 0.75rem;
+  }
+  .gallery .gallery-grip {
+    position: absolute;
+    inset: 0 3.5rem 0 0;
+    display: block;
+    border: 0;
+    background: transparent;
+    touch-action: none;
+  }
+  .gallery-grip::before {
+    content: '';
+    position: absolute;
+    top: 0.5rem;
+    left: calc(50vw - 1.25rem);
+    width: 2.5rem;
+    height: 0.25rem;
+    border-radius: 0.125rem;
+    background: var(--muted-foreground);
+  }
+}
+@media (max-width: 899px) and (orientation: portrait) and (prefers-reduced-motion: no-preference) {
+  .gallery {
+    transition: height 0.25s ease-out;
+  }
+}
+/* A phone on its side has room for the avatar beside the gallery, but not for what would lie over them. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .with-gallery {
+    --gallery-caption: 5.5rem;
+  }
+  :root:not([data-over-camera]) .with-gallery :is(.bay-console, .composer) {
+    display: none;
+  }
+}
+/* Over a phone's camera the page has the whole screen. */
+[data-over-camera] .gallery {
+  display: none;
+}
+
+/* The voice section of the settings. The panel sets the size of the text, which is larger in a headset. */
+.voice-picker {
+  display: grid;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+.voice-picker label {
+  margin-top: 0.25rem;
+  color: var(--muted-foreground);
+  font-size: 0.89em;
+  font-weight: 600;
+}
+.voice-picker p {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 0.83em;
+  line-height: 1.45;
+}
+.voice-picker select,
+.voice-picker input[type='text'],
+.voice-picker button {
+  box-sizing: border-box;
+  min-height: 2.75rem;
+  padding: 0.5em 0.75em;
+  border: 0.0625rem solid var(--input);
+  border-radius: var(--radius-md);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  font: inherit;
+}
+.voice-picker select,
+.voice-picker input {
+  width: 100%;
+  min-width: 0;
+}
+.voice-picker button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.4em;
+  font-weight: 600;
+  cursor: pointer;
+}
+.voice-picker-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.voice-picker-row span {
+  color: var(--muted-foreground);
+  font-size: 0.89em;
+}
+.voice-picker input[type='range'] {
+  height: 2.75rem;
+  margin: 0;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+/*
+ * The avatar section of the settings: who is on screen, and a card with a picture for everybody there is. A card is a
+ * radio button. The real one lies over it, unseen.
+ */
+.avatar-picker {
+  display: grid;
+  gap: 0.75rem;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+.avatar-picker p {
+  margin: 0;
+  color: var(--muted-foreground);
+}
+.avatar-picker strong,
+.avatar-picker label > small,
+.avatar-now small {
+  display: block;
+}
+.avatar-picker strong {
+  font-weight: 600;
+}
+.avatar-picker small {
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+}
+.avatar-portrait {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+.avatar-portrait img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+.avatar-picker details {
+  border-top: 0.0625rem solid var(--border);
+}
+.avatar-picker summary {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2.75rem;
+  border-radius: var(--radius-md);
+  font-size: 0.875rem;
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+.avatar-picker summary::-webkit-details-marker {
+  display: none;
+}
+.avatar-picker [open] > summary > svg {
+  transform: rotate(90deg);
+}
+.avatar-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(4.25rem, 1fr));
+  gap: 0.75rem 0.5rem;
+  padding-bottom: 0.75rem;
+}
+.avatar-cards label {
+  position: relative;
+  font-size: 0.75rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.avatar-cards label > small {
+  font-size: 0.6875rem;
+}
+.avatar-cards input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.avatar-cards strong {
+  margin-top: 0.25rem;
+}
+/* On the edge of the picture and not round it: the settings scroll, and what stands out at their sides is cut off. */
+.avatar-picker summary:focus-visible,
+.avatar-cards input:is(:hover, :checked, :focus-visible) + .avatar-portrait {
+  outline: 0.125rem solid var(--ring);
+  outline-offset: -0.125rem;
+}
+.avatar-cards input:checked + .avatar-portrait {
+  outline-width: 0.1875rem;
+  outline-offset: -0.1875rem;
+}
+/* The one that the keys are on steps back from its edge, chosen or not. */
+.avatar-cards input:focus-visible + .avatar-portrait {
+  padding: 0.375rem;
+}
+.avatar-check {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+  padding: 0.125rem;
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+/*
+ * As tall with other clothes as without, so that the cards below stay where they are. On a phone the picture gives way,
+ * and four sets of clothes still have the width of a finger each.
+ */
+.avatar-now {
+  display: grid;
+  grid-template-columns: minmax(5rem, 8rem) minmax(min(11.75rem, 100% - 5.875rem), 1fr);
+  gap: 0.875rem;
+  align-items: start;
+  min-height: 10rem;
+  overflow-wrap: anywhere;
+}
+.avatar-now strong {
+  font-size: 1rem;
+}
+.avatar-now p {
+  margin: 0.25rem 0 0.375rem;
+}
+.avatar-now .avatar-cards {
+  grid-template-columns: repeat(4, minmax(0, 2.75rem));
+  gap: 0.25rem;
+  padding: 0;
+}
+.avatar-now label strong {
+  position: absolute;
+  margin: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.avatar-now .avatar-check {
+  display: none;
+}
+
+/*
+ * A phone's augmented reality: the page lies over the picture from the camera. Everything that would hide the
+ * room is put away, and the message box, the Move strip and the captions stay. `[data-over-camera]` is on the
+ * root meanwhile.
+ */
+[data-over-camera],
+[data-over-camera] :has(canvas[data-renderer]) {
+  background: transparent !important;
+  backdrop-filter: none !important;
+}
+[data-over-camera]
+  :is(canvas[data-renderer], .bay-console, .gallery, .gallery-bar, .transcript, [alt='Logo']) {
+  visibility: hidden;
+}
+@media (max-width: 768px) {
+  /* The Move strip is two rows high here. A phone that is taken for a headset has its message box too low for that. */
+  [data-over-camera] .composer > :has(.chat-input) {
+    bottom: calc(10.75rem + env(safe-area-inset-bottom)) !important;
+  }
+}
+.camera-bar {
+  position: absolute;
+  top: calc(0.75rem + env(safe-area-inset-top));
+  right: calc(0.75rem + env(safe-area-inset-right));
+  left: calc(0.75rem + env(safe-area-inset-left));
+  z-index: 1003;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.375rem;
+  align-items: center;
+  box-sizing: border-box;
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: 0.375rem;
+  border: 0.0625rem solid var(--xr-glass-border);
+  border-radius: var(--radius-xl);
+  background: color-mix(in srgb, var(--background) 92%, transparent);
+  color: var(--foreground);
+}
+.camera-bar p {
+  margin: 0;
+  padding: 0 0.5rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.camera-bar > div {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 0.375rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.camera-bar > div:empty {
+  display: none;
+}
+.camera-bar button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-width: 2.75rem;
+  height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 0.0625rem solid var(--xr-glass-border);
+  border-radius: var(--radius-md);
+  background: var(--card);
+  color: var(--card-foreground);
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.camera-bar button:active {
+  background: color-mix(in srgb, var(--primary) 26%, var(--card));
+}
+.camera-bar button:focus:not(:focus-visible) {
+  outline: none;
+}
+.camera-bar button:focus-visible {
+  outline: 0.125rem solid var(--ring);
+  outline-offset: -0.125rem;
+}
+.camera-bar .camera-main {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}

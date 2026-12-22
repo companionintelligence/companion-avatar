@@ -1,6 +1,6 @@
 // Every file the desktop and Android apps carry from assets/avatars, assets/animations,
-// assets/props and assets/environments, with its author, source and licence. scripts/pack-assets.mjs
-// copies those folders into the web build, so every app build carries all of them.
+// assets/props, assets/environments and assets/voices, with its author, source and licence.
+// scripts/pack-assets.mjs copies those folders into the web build, so every app build carries all of them.
 //
 // scripts/third-party-notices.mjs renders this list into THIRD-PARTY-NOTICES.txt, and
 // scripts/third-party-notices.test.mjs fails when a file under those folders is not listed here
@@ -9,6 +9,8 @@
 // Facts below were read from the files' own glTF/VRM metadata on 2026-11-14, from
 // docs/DIORAMA.md (the props' source names) and from the public pages each entry names. Where the
 // repository does not record an author or a licence, the entry says so.
+
+import { readFileSync, readdirSync } from 'node:fs'
 
 /** The owner's decision that lets the apps ship these files. */
 export const ASSET_DECISION =
@@ -19,7 +21,20 @@ export const ASSET_DECISION =
   'extract or reuse these files outside the app without your own permission from their authors.'
 
 /** The folders under assets/ that the apps bundle. */
-export const ASSET_FOLDERS = ['avatars', 'animations', 'props', 'environments']
+export const ASSET_FOLDERS = ['avatars', 'animations', 'props', 'environments', 'voices']
+
+const tables = new URL('../../packages/core/src/services/tts/recorded/', import.meta.url)
+/** What the hosts are recorded saying, from the tables the app plays it by. */
+const HOST_LINES = readdirSync(tables)
+  .flatMap((file) => JSON.parse(readFileSync(new URL(file, tables), 'utf8')))
+  .map(({ url }) => url.slice('/assets/'.length))
+  .filter((file) => file.startsWith('voices/'))
+
+/** One picture of each avatar, which that script makes from the catalogue. */
+const portraits = new URL('../../assets/avatars/portraits-01/', import.meta.url)
+const PORTRAITS = readdirSync(portraits)
+  .filter((file) => file.endsWith('.webp'))
+  .map((file) => `avatars/portraits-01/${file}`)
 
 const CC_BY = { license: 'CC BY 4.0', licenseUrl: 'https://creativecommons.org/licenses/by/4.0/' }
 
@@ -56,10 +71,10 @@ export const ASSET_GROUPS = [
       'https://creativecommons.org/licenses/by-nc/4.0/. Provided as is, without warranties.',
     changes:
       'rpm-mixamo-t-posed.glb is a Ready Player Me avatar re-exported with Blender (Khronos glTF ' +
-      'Blender I/O 4.1.63) with a Mixamo animation track added. The other twelve are as the Avatar ' +
+      'Blender I/O 4.1.63) with a Mixamo animation track added. The others are as the Avatar ' +
       'Creator exported them.',
     notes: [
-      'Twelve of the files carry asset.generator and asset.copyright "Ready Player Me" in their glTF header.',
+      'All but that one carry asset.generator and asset.copyright "Ready Player Me" in their glTF header.',
       'Ready Player Me published Avatar Creator output under CC BY-NC 4.0. readyplayer.me no longer resolves.'
     ],
     files: [
@@ -71,7 +86,6 @@ export const ASSET_GROUPS = [
       'avatars/25-1-3_CI_model_female_glasses_short_hair.glb',
       'avatars/25-1-3_CI_model_male_Brad.glb',
       'avatars/25-1-3_CI_model_male_Greg.glb',
-      'avatars/25-1-3_CI_model_male_Jack.glb',
       'avatars/LiamCES.glb',
       'avatars/LiamCES2.glb',
       'avatars/unbranded-woman-short-hair.glb',
@@ -233,6 +247,49 @@ export const ASSET_GROUPS = [
     ]
   },
   {
+    title: 'Microsoft Rocketbox avatars in other clothes (MIT)',
+    author: 'Microsoft (the Rocketbox library); converted to glTF by ch-bas (rocketbox-threejs, MIT); clothes recoloured by Companion Intelligence',
+    source: 'The avatars above of the same names, recoloured by scripts/avatars/outfits.mjs.',
+    license: 'MIT',
+    licenseText: 'MIT',
+    holder: 'Copyright (c) 2020 Microsoft',
+    credit:
+      'Rocketbox avatars: the Microsoft Rocketbox library, copyright (c) 2020 Microsoft, MIT licence. Converted to glTF by ch-bas/rocketbox-threejs. ' +
+      'Not affiliated with or endorsed by Microsoft.',
+    changes:
+      'The colour of one garment in the picture of the clothes, and nothing else. Each file holds that picture and ' +
+      'takes its shape, skeleton and other pictures from the avatar it was made from.',
+    files: [
+      'avatars/rocketbox/Female_Adult_01.green-01.glb',
+      'avatars/rocketbox/Female_Adult_09.plum-01.glb',
+      'avatars/rocketbox/Male_Adult_07.navy-01.glb',
+      'avatars/rocketbox/Male_Adult_13.red-01.glb'
+    ]
+  },
+  {
+    title: 'Companion avatars',
+    author: 'Companion Intelligence',
+    source:
+      'CI_Companion.glb from Companion Unity, https://github.com/companionintelligence/companion-unity, where ' +
+      'Tools~/avatar/build_ci_companion.py generates all of it in Blender (sha256 ' +
+      'd674d0d826fec5fde4984a577ae53ca721943b26a62e9b08684d08d4623f2f65). First-party.',
+    license: 'PolyForm Noncommercial License 1.0.0, as the rest of the app',
+    changes: 'Made larger, given eyes that turn, and its hoodie recoloured, by scripts/avatars/companion.mjs.',
+    files: [
+      'avatars/ci-companion-teal-01.glb',
+      'avatars/ci-companion-coral-01.glb',
+      'avatars/ci-companion-violet-01.glb',
+      'avatars/ci-companion-amber-01.glb'
+    ]
+  },
+  {
+    title: 'Pictures of the avatars',
+    author: 'Companion Intelligence, of the avatars credited above',
+    source: 'Photographed in the app by scripts/avatars/portraits.mjs.',
+    license: 'The terms of the avatar that each picture shows; for the orbs, PolyForm Noncommercial License 1.0.0, as the rest of the app',
+    files: PORTRAITS
+  },
+  {
     title: 'Mixamo animation clips',
     author: 'Adobe (Mixamo)',
     source: 'Adobe Mixamo, https://www.mixamo.com. Each file holds the track "Armature|mixamo.com|Layer0" and was exported with Blender (Khronos glTF Blender I/O)',
@@ -269,8 +326,8 @@ export const ASSET_GROUPS = [
       'Rocketbox animations: the Microsoft Rocketbox library, copyright (c) 2020 Microsoft, MIT licence. Converted by ch-bas/rocketbox-threejs. ' +
       'Not affiliated with or endorsed by Microsoft.',
     changes:
-      'Unchanged files. Each file holds 25 clips; the app plays seven of them and keeps only their body joints (the spine, arms and legs). ' +
-      'The head, the neck and the face are left to the gaze and face services.',
+      'Unchanged files. Each file holds 25 clips. The app plays part of them, and makes some over for the skeletons of other avatars ' +
+      'as it runs. Their face tracks are left out.',
     items: [
       {
         file: 'animations/rocketbox/rocketbox-anims-female.glb',
@@ -392,6 +449,27 @@ export const ASSET_GROUPS = [
     license: 'PolyForm Noncommercial License 1.0.0 for the app tour script and bundled recordings',
     notes: ['Synthetic speech. No model weights or voice embeddings are bundled with these recordings.'],
     files: Array.from({ length: 11 }, (_, i) => 'environments/bay07/june-' + String(i).padStart(2, '0') + '.mp3')
+  },
+  {
+    title: 'What the hosts say',
+    author: 'Companion Intelligence',
+    source:
+      'Original scripts, gathered by packages/core/src/services/tts/linesToRecord.ts and rendered by ' +
+      'scripts/voices/record.mjs with https://huggingface.co/hexgrad/Kokoro-82M, in the voices ' +
+      'packages/core/src/services/characters/characters.ts names.',
+    license: 'PolyForm Noncommercial License 1.0.0 for the scripts and the bundled recordings',
+    notes: ['Synthetic speech. No model weights or voice embeddings are bundled with these recordings.'],
+    files: HOST_LINES
+  },
+  {
+    title: 'Pictures of the scenes',
+    author: 'Companion Intelligence',
+    source: 'Taken in the app by scripts/rooms/cards.mjs.',
+    license: 'PolyForm Noncommercial License 1.0.0, as the rest of the app',
+    notes: ['The avatars in them have entries of their own in this list.'],
+    files: ['retrofutura', 'kitchen', 'workshop', 'observatory', 'record-shop', 'none', 'datacenter-1970s'].map(
+      (scene) => 'environments/' + scene + '/card.webp'
+    )
   },
   {
     title: 'Studio lighting (HDRI)',

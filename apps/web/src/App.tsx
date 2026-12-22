@@ -13,6 +13,9 @@ import {
   characterFor,
   characterName,
   MovePanel,
+  Gallery,
+  GalleryButton,
+  GalleryState,
   tourPlayback,
   useJuneTalk,
   AvatarCaptionOverlay,
@@ -65,6 +68,8 @@ const config = {
 
 export const App = () => {
   const { isMobile } = useResponsiveLayout()
+  // So narrow that the gallery's button stands above the Move button.
+  const { isMobile: isNarrow } = useResponsiveLayout(560)
 
   const [transcriptOpen, setTranscriptOpen] = useState(false)
   const [portraitHeight, setPortraitHeight] = useState(() => window.innerHeight >= 640)
@@ -86,7 +91,9 @@ export const App = () => {
   const character = characterFor(selectedModel)
   const avatarName = character?.name ?? (tour ? characterName(selectedModel) : undefined)
   const [moveOpen, setMoveOpen] = useState(false)
-  const dockTranscript = tour && isMobile && portraitHeight
+  const [{ open: galleryOpen }] = useSimpleStore(GalleryState)
+  // The gallery takes the transcript's place on a phone, so the caption shows what is said.
+  const dockTranscript = tour && isMobile && portraitHeight && !galleryOpen
   const xrStore = useRef<XRStore | null>(null)
   const [appState, setAppState] = useSimpleStore(AppConfigState)
   // Phones start with the controls collapsed, so the voice status pill has room beside the Controls toggle. The
@@ -94,6 +101,10 @@ export const App = () => {
   // toggles the bar, their choice wins over the default.
   const [controlsOverride, setControlsOverride] = useState<boolean | null>(null)
   const controlsOpen = controlsOverride ?? (!isMobile && !tour)
+  // A phone's gallery takes the place of the controls. When it closes, its own button is there to go back to.
+  useEffect(() => {
+    if (galleryOpen && isMobile) setControlsOverride(false)
+  }, [galleryOpen, isMobile])
   const [llmSettings] = useSimpleStore(LLMSettingsState)
   const [ttsSettings] = useSimpleStore(TTSSettingsState)
   const [sttSettings] = useSimpleStore(STTSettingsState)
@@ -294,7 +305,7 @@ export const App = () => {
   }, [llmSettings.llm_provider])
 
   return (
-    <div className="app-container">
+    <div className={galleryOpen ? 'app-container with-gallery' : 'app-container'}>
       <div className={dockTranscript && transcriptOpen && !controlsOpen && !moveOpen
         ? 'viewport-container bay-transcript-open'
         : 'viewport-container'}>
@@ -314,10 +325,10 @@ export const App = () => {
           analyser={voiceAnalyser}
           micError={!agent.state.sttAllowed ? 'Microphone access is unavailable' : null}
           showWaveform={!isMobile}
-          // Between the Controls and Move buttons.
+          // Between the Controls and Move buttons, or above a phone's gallery.
           style={controlsOpen ? { display: 'none' } : {
             left: `calc(${isMobile ? '8.25rem' : '10rem'} + env(safe-area-inset-left))`,
-            bottom: 'calc(1.25rem + env(safe-area-inset-bottom))',
+            bottom: 'max(var(--gallery-sheet, 0px) + 0.75rem, 1.25rem + env(safe-area-inset-bottom))',
             maxWidth: `calc(100% - ${isMobile ? '12.75rem' : '19rem'} - env(safe-area-inset-left) - env(safe-area-inset-right))`,
             boxSizing: 'border-box'
           }}
@@ -345,14 +356,17 @@ export const App = () => {
           speaker={voiceStatus === 'listening' ? 'user' : 'avatar'}
           // Night Shift keeps the chat field visible even when the control bar is closed.
           // Reserve the field's height for longer replies as well as single lines.
-          style={
-            controlsOpen || tour
-              ? {
-                  bottom: `calc(${isMobile ? '14.25rem' : '11.25rem'} + env(safe-area-inset-bottom))`,
-                  ...(isMobile ? {} : { width: 'clamp(16rem, calc(100% - 37rem), 42rem)' })
-                }
-              : undefined
-          }
+          // A phone's gallery covers the field and more. The pill goes above it, and the caption above the pill.
+          style={{
+            bottom: `max(var(--gallery-sheet, 0px) + 4.25rem, var(--gallery-caption, ${
+              controlsOpen || tour ? (isMobile ? '14.25rem' : '11.25rem') : '5.5rem'
+            }) + env(safe-area-inset-bottom))`,
+            ...((controlsOpen || tour) && !isMobile ? { width: 'clamp(16rem, calc(100% - 37rem), 42rem)' } : {}),
+            // Without a tour it can be as high as the gallery's button, and keeps to the left of it.
+            ...(isNarrow && !controlsOpen && !tour && !galleryOpen
+              ? { left: 'calc(50% - 2.5rem)', width: 'calc(100% - 7rem)' }
+              : {})
+          }}
         />
         {scene && tour ? !controlsOpen && <SceneConsole
           scene={scene}
@@ -374,29 +388,38 @@ export const App = () => {
             onOpenChange={setMoveOpen}
           />
         )}
-        <ChatOverlay config={appState} agent={agent} />
-        <ControlOverlay
-          config={appState}
-          handleAppStateChange={handleAppStateChange}
-          agent={agent}
-          xrStore={xrStore.current}
-          sceneActions={sceneActions}
-          activationState={activationState}
-          controlsOpen={controlsOpen}
-          onControlsOpenChange={setControlsOverride}
-          onActivationStateChange={setActivationState}
-        />
-        <ChatPanel
-          characterName={avatarName}
-          startCollapsed={tour}
-          dockAboveInput={dockTranscript}
-          onVisibilityChange={setTranscriptOpen}
-          messages={agent.state.messages.map((id) => 
-            agent.services.conversation.actions.getMessagebyId(id)
-          )}
-          activationState={sessionState}
-          onReport={handleReport}
-        />
+        {!(isMobile && controlsOpen) && <GalleryButton />}
+        <div className="composer">
+          <ChatOverlay config={appState} agent={agent} />
+        </div>
+        <div className="controls">
+          <ControlOverlay
+            config={appState}
+            handleAppStateChange={handleAppStateChange}
+            agent={agent}
+            xrStore={xrStore.current}
+            sceneActions={sceneActions}
+            activationState={activationState}
+            controlsOpen={controlsOpen}
+            onControlsOpenChange={setControlsOverride}
+            onActivationStateChange={setActivationState}
+          />
+        </div>
+        <div className="transcript">
+          <ChatPanel
+            // Beside a gallery the chat would cover the avatar. It starts closed there, and a press opens it.
+            key={String(galleryOpen && !isMobile)}
+            characterName={avatarName}
+            startCollapsed={tour || galleryOpen}
+            dockAboveInput={dockTranscript}
+            onVisibilityChange={setTranscriptOpen}
+            messages={agent.state.messages.map((id) => 
+              agent.services.conversation.actions.getMessagebyId(id)
+            )}
+            activationState={sessionState}
+            onReport={handleReport}
+          />
+        </div>
         <OnboardingOverlay
           isOpen={showOnboarding && !appState.microphone}
           onContinue={handleContinue}
@@ -418,6 +441,13 @@ export const App = () => {
         <MicrophoneNotice problem={micProblem} onDismiss={() => setMicProblem(null)} />
         <ConsentSheet />
       </div>
+      <Gallery
+        name={avatarName}
+        scene={sceneFor(scene?.id)}
+        scripted={llmSettings.llm_provider === 'script'}
+        voice={agentConfig.tts}
+        agent={agent}
+      />
     </div>
   )
 }

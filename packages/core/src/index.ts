@@ -108,6 +108,8 @@ export { sceneConfig } from './components/scene/sceneTypes'
 export type { SceneConfig } from './components/scene/sceneTypes'
 export { AvatarModel } from './components/scene/avatar/AvatarModel'
 export { AvatarState } from './components/scene/avatar/avatarState'
+export { Gallery, GalleryButton } from './components/gallery/Gallery'
+export { GalleryState } from './components/gallery/galleryState'
 export {
   appendMessage,
   clearConversation,
@@ -208,8 +210,6 @@ export { useRememberedConnection } from './services/connection/useRememberedConn
 // Components - Control
 export { ControlOverlay } from './components/control/ControlOverlay'
 export { ControlPanel } from './components/control/ControlPanel'
-export { XRControlPanel } from './components/control/XRControlPanel'
-export type { XRControlAction } from './components/control/XRControlPanel'
 
 // Components - Debug (presentational, prop-driven visualizers for design review)
 export { VisemeMeter } from './components/debug/VisemeMeter'

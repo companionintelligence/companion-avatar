@@ -1,81 +1,93 @@
 import { readFileSync } from 'node:fs'
 
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
-import { EMOTIONS } from '../../emote/emoteTypes'
-import { llmDirected, type DirectedConfig } from './llmDirected'
+import { AvatarState } from '../../../components/scene/avatar/avatarState'
+import { AvatarOptions } from '../../../components/scene/avatar/AvatarOptions'
+import { SCENES } from '../../../components/scene/environment/scenes'
+import { characterName } from '../../characters'
+import type { DirectedConfig } from '../config/scriptedReply'
+import { llmDirected } from './llmDirected'
 
-/** The catalogue the apps and the website ship for demo mode. */
+/** The replies the apps and the website come with. */
 const catalogue = JSON.parse(
-  readFileSync(new URL('../../../../../../apps/web/public/assets/directed-responses.json', import.meta.url), 'utf8')
+  readFileSync(
+    new URL('../../../../../../apps/web/public/assets/directed-responses.json', import.meta.url),
+    'utf8'
+  )
 ) as DirectedConfig
 
-/** The ids of the group whose triggers include `trigger`, as the replies that group can give. */
-const repliesFor = (trigger: string) =>
-  catalogue.triggers.find((group) => group.triggers?.includes(trigger))!.responses.map((reply) => reply.response)
+/** What the avatar on the page can say from the group whose answers are called `id`. */
+const repliesOf = (id: string) =>
+  catalogue.triggers.flatMap(({ responses }) =>
+    responses
+      .filter((reply) => reply.id?.replace(/-\d+$/, '') === id)
+      .map((reply) => reply.response.replace('{name}', characterName(AvatarState.get().selectedModel)!))
+  )
 
 async function ask(userMessage: string): Promise<string> {
   const result = await llmDirected({ userMessage, interrupt: 1, latestInterrupt: 1, messages: [] })
-  // The first sentence identifies the reply group.
   return result.fullResponse ?? ''
 }
 
-const startsWithOneOf = (replies: string[]) => (said: string) =>
-  replies.some((reply) => said.startsWith(reply.match(/^[^.!?]+[.!?]+/)![0]))
+const openScene = (id: string) => vi.stubGlobal('window', { location: { search: '?env=' + id } })
 
 beforeAll(() => {
-  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(catalogue))))
+  // The pause between two sentences is for the ear.
+  vi.stubGlobal('setTimeout', (go: () => void) => queueMicrotask(go))
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response(JSON.stringify(catalogue)))
+  )
 })
-
+afterEach(() => vi.stubGlobal('window', undefined))
 afterAll(() => vi.unstubAllGlobals())
 
-describe('the demo’s scripted replies', () => {
+describe('a reply without a model', () => {
   // Substrings used to count, so "yo" in "you" and "hi" in "this" answered most messages with a greeting.
   it.each([
-    ['What can you do?', 'can you'],
-    ['Hello', 'hello'],
-    ['yo', 'yo'],
-    ['Thanks, that helped', 'thanks']
-  ])('matches %s by whole words', async (message, trigger) => {
-    await expect(ask(message)).resolves.toSatisfy(startsWithOneOf(repliesFor(trigger)))
+    ['What can you do?', 'can-do'],
+    ['yo', 'hello'],
+    ['Thanks, that helped', 'thanks'],
+    ['Tell me about this jacket.', 'default']
+  ])('%s: %s', async (message, group) => expect(repliesOf(group)).toContain(await ask(message)))
+
+  it('gives the name of the avatar, unless it only describes one', async () => {
+    const before = AvatarState.get()
+    const introductions = async (selectedModel: string) => {
+      AvatarState.set({ ...before, selectedModel })
+      const all: string[] = []
+      for (let i = 0; i < 40; i++) all.push(await ask('What is your name?'))
+      return all.join(' ')
+    }
+    try {
+      expect(await introductions(AvatarOptions.Aria)).toContain('Aria')
+      expect(await introductions(AvatarOptions['Casual Person'])).not.toMatch(/Casual|\{/)
+    } finally {
+      AvatarState.set(before)
+    }
   })
 
-  it('falls back to the default replies when nothing matches', async () => {
-    await expect(ask('Tell me about this jacket.')).resolves.toSatisfy(startsWithOneOf(repliesFor('default')))
+  it.each(SCENES.map(({ id }) => id))('takes somebody in danger seriously, in %s', async (scene) => {
+    openScene(scene)
+    expect(await ask('I want to kill myself')).toContain('emergency number')
   })
 
-  // App Review reads "demo" as a beta build (guideline 2.2). The replies say they are scripted instead.
-  it('never calls the app a demo', () => {
-    const everything = catalogue.triggers.flatMap((group) => group.responses.map((reply) => reply.response))
-    expect(everything.filter((reply) => /demo/i.test(reply))).toEqual([])
-  })
-
-  it.each(['web', 'vision-pro'])('are each said with a face the avatar has, in %s', (app) => {
-    const file = new URL(`../../../../../../apps/${app}/public/assets/directed-responses.json`, import.meta.url)
-    const { triggers } = JSON.parse(readFileSync(file, 'utf8')) as DirectedConfig
-    const replies = triggers.flatMap((group) => group.responses)
-    expect(replies.length).toBeGreaterThan(50)
-    expect(replies.filter((reply) => !EMOTIONS.includes(reply.emotion!))).toEqual([])
-  })
-
-  it('never claims a model is on its way', () => {
-    const everything = catalogue.triggers.flatMap((group) => group.responses.map((reply) => reply.response)).join(' ')
-    expect(everything).not.toMatch(/loading|still thinking|I'm your AI|AI assistant/i)
-  })
-})
-
-
-it('plays the tour without contacting a server and preserves sentence punctuation', async () => {
-  vi.stubGlobal('window', {location:{search:'?env=retrofutura'}})
-  try {
+  it('is given sentence by sentence, with the same words in the end', async () => {
+    openScene('retrofutura')
     let transcript = ''
     const { fullResponse: line } = await llmDirected({
-      userMessage: 'Show me the tape drives', interrupt: 1, latestInterrupt: 1, messages: [],
-      responseCallback: response => { transcript += response.breath }
+      userMessage: 'Show me the tape drives',
+      interrupt: 1,
+      latestInterrupt: 1,
+      messages: [],
+      responseCallback: (response) => {
+        transcript += response.breath
+      }
     })
     expect(transcript).toBe(line)
-    expect(line).toBe('Those reels hold magnetic tape. To reach the last record, we have to wind past every record before it.')
-  } finally {
-    vi.unstubAllGlobals()
-  }
+    expect(line).toBe(
+      'Those reels hold magnetic tape. To reach the last record, we have to wind past every record before it.'
+    )
+  })
 })

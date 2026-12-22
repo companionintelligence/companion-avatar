@@ -1,29 +1,14 @@
 import { AvatarState } from '../../../components/scene/avatar/avatarState'
 import { openScene } from '../../../components/scene/environment/scenes/openScene'
 import { characterName } from '../../characters'
-import { EMOTIONS, type EmotionType } from '../../emote/emoteTypes'
-import { guideReply, mentions } from '../config/guide'
+import { EMOTIONS } from '../../emote/emoteTypes'
+import { sentencesOf } from '../../stage/stageReplies'
+import { guideReply } from '../config/guide'
 import { DIRECTED_RESPONSES_URL } from '../config/llmConfig'
+import { scriptedReply, type DirectedConfig } from '../config/scriptedReply'
+import { urgentReply } from '../config/urgentReply'
 import { readLatestInterrupt } from '../llmInterrupt'
 import type { LLMParams, LLMResult } from '../llmTypes'
-
-export interface DirectedResponse {
-  id?: string
-  response: string
-  /** The face to say it with, one of the app's own emotions. Left out, it is read from the words. */
-  emotion?: EmotionType
-}
-
-export interface TriggerGroup {
-  // Backward compatibility: support legacy single trigger as well as new multiple triggers
-  trigger?: string
-  triggers?: string[]
-  responses: DirectedResponse[]
-}
-
-export interface DirectedConfig {
-  triggers: TriggerGroup[]
-}
 
 let directedConfig: DirectedConfig | null = null
 
@@ -51,51 +36,6 @@ async function loadDirectedResponses(): Promise<DirectedConfig> {
   }
 }
 
-function getTriggerList(group: TriggerGroup): string[] {
-  if (Array.isArray(group.triggers) && group.triggers.length > 0) return group.triggers
-  if (group.trigger) return [group.trigger]
-  return []
-}
-
-function findResponse(userMessage: string, config: DirectedConfig): DirectedResponse | null {
-  const lowerMessage = userMessage.toLowerCase().trim()
-
-  // Find exact trigger match first (any trigger in the set)
-  const exactMatch = config.triggers.find((group) => {
-    const triggers = getTriggerList(group).map((t) => t.toLowerCase())
-    return triggers.includes(lowerMessage)
-  })
-  if (exactMatch) {
-    const randomIndex = Math.floor(Math.random() * exactMatch.responses.length)
-    return exactMatch.responses[randomIndex]
-  }
-
-  // Find partial trigger match (message contains any trigger as whole words)
-  const partialMatch = config.triggers.find((group) => {
-    const triggers = getTriggerList(group).map((t) => t.toLowerCase())
-    return triggers.some((t) => mentions(lowerMessage, t))
-  })
-  if (partialMatch) {
-    const randomIndex = Math.floor(Math.random() * partialMatch.responses.length)
-    return partialMatch.responses[randomIndex]
-  }
-
-  return null
-}
-
-function getDefaultResponse(config: DirectedConfig): DirectedResponse | null {
-  // Look for a group that includes a 'default' trigger (case-insensitive)
-  const defaultGroup = config.triggers.find((group) => {
-    const triggers = getTriggerList(group).map((t) => t.toLowerCase())
-    return triggers.includes('default')
-  })
-  if (defaultGroup) {
-    const randomIndex = Math.floor(Math.random() * defaultGroup.responses.length)
-    return defaultGroup.responses[randomIndex]
-  }
-  return null
-}
-
 export async function llmDirected(params: LLMParams): Promise<LLMResult> {
   const { userMessage, interrupt, latestInterrupt, responseCallback, updateMessages, setThinking } = params
 
@@ -112,12 +52,15 @@ export async function llmDirected(params: LLMParams): Promise<LLMResult> {
   try {
     // A scene with a host has a script of its own. The rest share one file.
     const scene = openScene()
-    let directedResponse: DirectedResponse | null | undefined =
-      scene && guideReply(scene, userMessage, characterName(AvatarState.get().selectedModel))
-    if (!directedResponse) {
-      const config = await loadDirectedResponses()
-      directedResponse = findResponse(userMessage, config) || getDefaultResponse(config)
-    }
+    const name = characterName(AvatarState.get().selectedModel)
+    let directedResponse = urgentReply(userMessage) ?? (scene && guideReply(scene, userMessage, name))
+    // Several words, such as "Casual Person", describe an avatar and are no name to give.
+    if (!directedResponse)
+      directedResponse = scriptedReply(
+        userMessage,
+        await loadDirectedResponses(),
+        name?.includes(' ') ? undefined : name
+      )
 
     if (!directedResponse) {
       setThinking?.(false)
@@ -125,7 +68,7 @@ export async function llmDirected(params: LLMParams): Promise<LLMResult> {
     }
 
     // Simulate streaming response like LLM
-    const sentences = directedResponse.response.match(/[^.!?]+[.!?]+/g) || []
+    const sentences = sentencesOf(directedResponse.response)
     let fullResponse = ''
     let bcounter = 0
 
@@ -135,7 +78,7 @@ export async function llmDirected(params: LLMParams): Promise<LLMResult> {
         break
       }
 
-      const sentence = sentences[i].trim()
+      const sentence = sentences[i]
       fullResponse += (i > 0 ? ' ' : '') + sentence
 
       if (responseCallback) {

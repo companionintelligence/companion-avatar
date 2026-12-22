@@ -32,18 +32,22 @@ artefacts = [
   "packages/core/src/components/common/OnboardingOverlay.stories.tsx",
   "packages/core/src/components/common/ToggleButton.stories.tsx",
   "packages/core/src/components/common/Tooltip.stories.tsx",
+  "packages/core/src/components/control/AvatarPicker.stories.tsx",
   "packages/core/src/components/control/ControlPanel.stories.tsx",
   "packages/core/src/components/control/MovePanel.stories.tsx",
   "packages/core/src/components/control/SettingsPanel.stories.tsx",
+  "packages/core/src/components/control/VoicePicker.stories.tsx",
   "packages/core/src/components/debug/BlendTimeline.stories.tsx",
   "packages/core/src/components/debug/EmotePalette.stories.tsx",
   "packages/core/src/components/debug/VisemeMeter.stories.tsx",
+  "packages/core/src/components/gallery/Gallery.stories.tsx",
 ]
 covers = [
   "packages/core/src/components/chat/**",
   "packages/core/src/components/common/**",
   "packages/core/src/components/control/**",
   "packages/core/src/components/debug/**",
+  "packages/core/src/components/gallery/**",
   "packages/core/src/styles/**",
   "apps/web/.storybook/**",
   "apps/web/.storybook-witness/**",
@@ -64,7 +68,7 @@ The check, scripts/check-stories.mjs, passes only when the stories typecheck, th
 
 axe runs its default rules (WCAG 2.0 and 2.1 A and AA, and best practices). Storybook turns off region, and axe leaves the WCAG 2.2 target-size rule off.
 
-Gaps against AV-4. Exported DOM components with no story: ChatOverlay and ControlOverlay, and AvatarStatusPill and AvatarCaptionOverlay in components/avatar, outside covers. ConnectionStatusPanel renders only inside the SettingsPanel stories. AvatarControls, not exported and outside covers, has none. The WebGL and React Three Fiber components (components/scene, XRControlPanel, AvatarLightingRig) have no stories, and axe cannot see into a canvas. Every story runs at the addon's 1200 by 900 viewport, so the phone layouts (window.innerWidth of 768 or less) in ChatPanel, ChatInput and SettingsPanel never render.
+Gaps against AV-4. Exported DOM components with no story: ChatOverlay and ControlOverlay, and AvatarStatusPill and AvatarCaptionOverlay in components/avatar, outside covers. ConnectionStatusPanel renders only inside the SettingsPanel stories. AvatarControls, not exported and outside covers, has none. The WebGL and React Three Fiber components (components/scene, AvatarLightingRig) have no stories, and axe cannot see into a canvas. Every story but the gallery's OnAPhone runs at the addon's 1200 by 900 viewport, so the phone layouts (window.innerWidth of 768 or less) in ChatPanel, ChatInput and SettingsPanel never render.
 
 The frozen install provides Storybook 10.6.9 at the repository root for the version probe and in apps/web for the check. The check sets STORYBOOK_DISABLE_TELEMETRY=1.
 

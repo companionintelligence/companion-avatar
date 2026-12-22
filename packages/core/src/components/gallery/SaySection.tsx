@@ -1,0 +1,34 @@
+import { characterName } from '../../services/characters'
+import type { GalleryProps } from './Gallery'
+import { SMALL_TALK, addressOf, ordersFor, questionsFor, talksFreely } from './galleryContent'
+import { Group } from './Group'
+
+export function SaySection(props: GalleryProps) {
+  const { name, scene, agent } = props
+  const free = talksFreely(props)
+  const groups = [...questionsFor(scene), ...ordersFor(scene), ...(free ? SMALL_TALK : [])]
+  return (
+    <>
+      <p>Press one to say it{name && ` to ${name}`}. All of these can be typed or spoken too.</p>
+      {groups.map(({ title, phrases }) => (
+        <Group key={title} title={title}>
+          <ul className="gallery-phrases">
+            {phrases.map((phrase) => (
+              <li key={phrase}>
+                <button type="button" onClick={() => agent.actions.submitMessage(phrase)}>
+                  {phrase}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Group>
+      ))}
+      {!free && (
+        <p>
+          {characterName(scene.host) ?? 'The guide'} keeps to a script here. For small talk, jokes and
+          feelings, <a href={addressOf({ id: 'none' }, 'say')}>open the studio</a>.
+        </p>
+      )}
+    </>
+  )
+}
