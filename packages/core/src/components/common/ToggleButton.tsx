@@ -42,14 +42,10 @@ export const ToggleButton = ({
 
     if (position === 'left') {
       return { left: basePosition }
-    } else {
-      // For right position, only subtract button width when maximized
-      if (isVisible) {
-        return { right: `calc(${basePosition} - ${resolvedButtonSize}px)` }
-      } else {
-        return { right: basePosition }
-      }
     }
+    // For right position, only subtract button width when maximized
+    const right = isVisible ? `calc(${basePosition} - ${resolvedButtonSize}px)` : basePosition
+    return { right: `var(--toggle-right, ${right})` }
   }
 
   const iconSize = Math.max(14, Math.round(resolvedButtonSize * 0.5))
@@ -84,7 +80,8 @@ export const ToggleButton = ({
       aria-label={`${isVisible ? 'Hide' : 'Show'} ${label}`}
       style={{
         position: 'absolute',
-        top: position === 'bottom-left' ? 'auto' : 'calc(3% + env(safe-area-inset-top))',
+        // A page with a bar of its own along the top says where in it the button goes.
+        top: position === 'bottom-left' ? 'auto' : 'var(--toggle-top, calc(3% + env(safe-area-inset-top)))',
         ...getPosition(),
         transform: getTransform(),
         zIndex: 1000,
