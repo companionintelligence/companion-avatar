@@ -132,7 +132,6 @@ interface AvatarModelProps {
   spatialAudio?: boolean
   /** Whether the avatar's meshes receive shadows. On by default; see RenderQuality.avatarSelfShadows. */
   selfShadows?: boolean
-  presenter?: boolean
   /**
    * Whether a stage moves this avatar: it walks, sits, points and looks where the director says. Off for an
    * avatar shown by itself, which stands where it is put and looks straight ahead.
@@ -433,6 +432,9 @@ const AvatarModelComponent = ({
     const bones: Record<string, THREE.Bone> = {}
 
     avatarScene.traverse((child) => {
+      // Its bounds are those of the pose it was loaded in. Sitting down takes the head out of them, and in a
+      // close view the whole mesh would no longer be drawn.
+      if (child instanceof THREE.SkinnedMesh) child.frustumCulled = false
       if (child instanceof THREE.Mesh && child.morphTargetDictionary && child.morphTargetInfluences) {
         morphTargets.push(child)
         Object.entries(child.morphTargetDictionary).forEach(([rawName, index]) => {

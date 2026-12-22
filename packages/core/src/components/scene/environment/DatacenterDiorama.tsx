@@ -692,13 +692,20 @@ function ResidentDesk() {
  */
 function StillShadows(shadows: ComponentProps<typeof ContactShadows>) {
   const avatar = useRef<THREE.Object3D>(undefined)
-  useFrame(({ scene }) => {
+  const target = useRef<THREE.WebGLRenderTarget | null>(null)
+  useFrame(({ gl, scene }) => {
     if (!avatar.current?.parent) avatar.current = scene.getObjectByName(avatarName)
     if (avatar.current) avatar.current.visible = false
+    // In a headset the picture would be taken from the visitor's eyes, and the headset would keep the shadow
+    // camera's short sight for the rest of the visit.
+    target.current = gl.getRenderTarget()
+    gl.xr.enabled = false
   }, -0.5)
   // The child subscribed first, so its picture has been taken by now. The frame itself is drawn later.
-  useFrame(() => {
+  useFrame(({ gl }) => {
     if (avatar.current) avatar.current.visible = true
+    gl.xr.enabled = gl.xr.isPresenting
+    gl.setRenderTarget(target.current)
   })
   return <ContactShadows {...shadows} />
 }

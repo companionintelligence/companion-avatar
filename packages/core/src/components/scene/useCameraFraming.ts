@@ -2,7 +2,6 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState, type RefObject
 import type * as THREE from 'three'
 
 import { canDolly, composeView, type CameraView, type Framing } from './bayFraming'
-import { xrFraming } from './xrFraming'
 import type { SceneConfig } from './sceneTypes'
 import { stageAnchors } from './stage/anchors'
 import { carry, type Onlooker } from './stage/onlooker'
@@ -150,8 +149,5 @@ export function useCameraFraming(
     return head * now.size * (worldGroupRef.current?.scale.x ?? 1) + now.y
   }, [anchors, cameraTarget, worldGroupRef])
 
-  const origin = headViewRef.current
-    ? xrFraming(view.target, view.position)
-    : xrFraming([0, 0, 0], [0, 0, 1])
-  return { target, frameHead, recenter, headHeight, origin }
+  return { target, frameHead, recenter, headHeight }
 }

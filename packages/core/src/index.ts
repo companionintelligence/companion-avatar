@@ -99,7 +99,7 @@ export type { TalkControls } from './services/talk/useTalkService'
 // Components - Scene
 export { Scene3D } from './components/scene/Scene3D'
 export { inBay07 } from './services/llm/config/bay07'
-export { openScene } from './components/scene/environment/scenes/openScene'
+export { keepScene, openScene } from './components/scene/environment/scenes/openScene'
 export { CAST, castVoice, characterFor, characterName, type Character, type CharacterVoice } from './services/characters'
 export { tourPlayback, type TourPlayback } from './services/tts/tourPlayback'
 export { useJuneTalk, type JuneTalk } from './services/stt/useJuneTalk'
@@ -128,6 +128,7 @@ export {
   type ConversationStatus
 } from './services/conversation/conversationStatus'
 export { AvatarOptions, isRocketboxAvatar } from './components/scene/avatar/AvatarOptions'
+export { isFeminine } from './components/scene/avatar/motionLibrary'
 export {
   GREEN_ORB_PALETTE,
   ORB_AVATAR_OPTIONS,
@@ -174,6 +175,7 @@ export {
   takeOrders,
   type StageStatus
 } from './services/stage'
+export { RealRoomState, type RealRoomStatus } from './services/stage/realRoom'
 
 // Animation catalogs (skeleton-aware clip lookup for consumers/harness)
 export {

@@ -5,6 +5,7 @@ interface LogoOverlayProps {
 export const LogoOverlay = ({ logoSrc = '/assets/2024_CI__Logo_Banner_Color.svg' }: LogoOverlayProps) => {
   return (
     <div
+      className="logo-overlay"
       style={{
         position: 'absolute',
         top: 'env(safe-area-inset-top)',

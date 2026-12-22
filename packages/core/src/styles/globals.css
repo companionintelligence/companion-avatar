@@ -884,7 +884,7 @@
   backdrop-filter: none !important;
 }
 [data-over-camera]
-  :is(canvas[data-renderer], .bay-console, .gallery, .gallery-bar, .transcript, [alt='Logo']) {
+  :is(canvas[data-renderer], .bay-console, .gallery, .gallery-bar, .transcript, .logo-overlay) {
   visibility: hidden;
 }
 @media (max-width: 768px) {

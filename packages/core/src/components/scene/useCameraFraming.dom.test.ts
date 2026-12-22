@@ -108,7 +108,7 @@ describe('camera framing', () => {
   })
 })
 
-it('keeps XR at floor height on recenter and restores portrait framing when leaving XR', () => {
+it('leaves the camera alone in XR and restores portrait framing when leaving it', () => {
   const camera = new THREE.PerspectiveCamera()
   const controls = { current: null }
   const world = { current: new THREE.Group() }
@@ -119,10 +119,8 @@ it('keeps XR at floor height on recenter and restores portrait framing when leav
   act(() => result.current.frameHead([0, 1.6, 0], [0, 1.6, 0.5]))
   rerender({ immersive: true })
   act(() => result.current.recenter())
-  expect(result.current.origin.position).toEqual([0, 0, 1.8])
   act(() => result.current.frameHead([0, 1.7, 0], [0, 1.7, -0.5]))
   expect(camera.position.toArray()).toEqual([0, 1.6, 0.5])
-  expect(result.current.origin.position[2]).toBeCloseTo(-1.8)
   rerender({ immersive: false })
   expect(camera.position.toArray()).toEqual([0, 1.7, -0.5])
 })
@@ -138,10 +136,8 @@ it('drops the landscape composition offset in portrait and keeps the headset cen
   act(() => result.current.frameHead([0, 1.4, 0], [0, 1.6, 2.27]))
   act(() => result.current.recenter())
   expect(result.current.target[0]).toBe(-0.24)
-  expect(result.current.origin.position[0]).toBe(0)
   rerender({ shift: 0, xr: false })
   expect(result.current.target[0]).toBe(0)
   rerender({ shift: -0.24, xr: true })
   expect(result.current.target[0]).toBe(0)
-  expect(result.current.origin.rotation[1]).toBe(0)
 })

@@ -6,6 +6,7 @@ import { ConversationMachine, toDisplayStatus } from '@ci-avatar/engine'
 
 import {
   Viewport3D,
+  keepScene,
   openScene,
   sceneFor,
   AvatarState,
@@ -16,6 +17,8 @@ import {
   Gallery,
   GalleryButton,
   GalleryState,
+  RealRoomState,
+  type RealRoomStatus,
   tourPlayback,
   useJuneTalk,
   AvatarCaptionOverlay,
@@ -80,6 +83,9 @@ export const App = () => {
   }, [])
 
   const [scene] = useState(openScene)
+  useEffect(() => {
+    if (scene) keepScene(scene.id)
+  }, [scene])
   const [framing, setFraming] = useState<NonNullable<SceneConfig['bayFraming']>>('room')
   const activeSceneConfig = useMemo(
     () => (scene ? { ...sceneConfig, environment: scene.id, bayFraming: framing } : sceneConfig),
@@ -92,6 +98,9 @@ export const App = () => {
   const avatarName = character?.name ?? (tour ? characterName(selectedModel) : undefined)
   const [moveOpen, setMoveOpen] = useState(false)
   const [{ open: galleryOpen }] = useSimpleStore(GalleryState)
+  // In augmented reality the avatar stands in the visitor's own room, and nothing of the scene is there.
+  const [room] = useSimpleStore(RealRoomState) as [RealRoomStatus, unknown]
+  const inRoom = room.state !== 'off'
   // The gallery takes the transcript's place on a phone, so the caption shows what is said.
   const dockTranscript = tour && isMobile && portraitHeight && !galleryOpen
   const xrStore = useRef<XRStore | null>(null)
@@ -102,9 +111,10 @@ export const App = () => {
   const [controlsOverride, setControlsOverride] = useState<boolean | null>(null)
   const controlsOpen = controlsOverride ?? (!isMobile && !tour)
   // A phone's gallery takes the place of the controls. When it closes, its own button is there to go back to.
+  // Over the camera there is room only for the message box and the Move strip.
   useEffect(() => {
-    if (galleryOpen && isMobile) setControlsOverride(false)
-  }, [galleryOpen, isMobile])
+    if ((galleryOpen || inRoom) && isMobile) setControlsOverride(false)
+  }, [galleryOpen, inRoom, isMobile])
   const [llmSettings] = useSimpleStore(LLMSettingsState)
   const [ttsSettings] = useSimpleStore(TTSSettingsState)
   const [sttSettings] = useSimpleStore(STTSettingsState)
@@ -136,7 +146,7 @@ export const App = () => {
       // Live voice config, same precedence as the LLM: an appliance pointed at
       // its HeadTTS sidecar gets phoneme-accurate lip-sync with no rebuild.
       // A host's own scene is the one place where all they can say in the demo is recorded.
-      tts: castVoice(ttsSettings, character, llmSettings.llm_provider === 'script' && scene?.host === selectedModel),
+      tts: castVoice(ttsSettings, character, llmSettings.llm_provider === 'script' && !!character && character === characterFor(scene?.host)),
       stt: sttSettings,
       autoSubmitEnabled: appState.autoSubmitEnabled,
       bargeInEnabled: appState.bargeInEnabled,
@@ -145,7 +155,7 @@ export const App = () => {
         microphoneEnabled: appState.microphone
       }
     }),
-    [scene, selectedModel, character, sessionState, appState.autoSubmitEnabled, appState.bargeInEnabled, appState.microphone, llmSettings, ttsSettings, sttSettings]
+    [scene, character, sessionState, appState.autoSubmitEnabled, appState.bargeInEnabled, appState.microphone, llmSettings, ttsSettings, sttSettings]
   )
 
   // The mic is asked for only when voice input is turned on. When it cannot be had, the setting goes off,
@@ -383,7 +393,7 @@ export const App = () => {
         {!controlsOpen && (
           <MovePanel
             name={avatarName}
-            stage={sceneFor(scene?.id).stage}
+            stage={inRoom ? room.stage : sceneFor(scene?.id).stage}
             open={moveOpen}
             onOpenChange={setMoveOpen}
           />

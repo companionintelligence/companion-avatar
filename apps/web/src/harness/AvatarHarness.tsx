@@ -38,6 +38,7 @@ import {
   getFaceOverride,
   getFaceSpeechDebug,
   getOrbSnapshot,
+  isFeminine,
   isRocketboxAvatar,
   setConversationStatus,
   setFaceOverride,
@@ -125,7 +126,7 @@ function isVRMSelected() {
 /** Catalog for the active avatar — feminine-aware and Rocketbox-aware, mirroring AvatarModel. */
 function activeCatalog() {
   const model = AvatarState.get().selectedModel
-  return getAvatarCatalog(isVRMSelected(), /female|woman/i.test(model), isRocketboxAvatar(model))
+  return getAvatarCatalog(isVRMSelected(), isFeminine(model), isRocketboxAvatar(model))
 }
 
 const morphIndexCache = new WeakMap<THREE.Mesh, Record<string, number>>()

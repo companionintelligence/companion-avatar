@@ -202,7 +202,6 @@ const SceneContent = ({
             animationService={animationService}
             ttsService={ttsService}
             onHeadLocated={frameHead}
-            presenter={scene.id === 'retrofutura'}
             cameraDistance={isPortrait ? look.portraitCameraDistance : look.cameraDistance}
             cameraTargetDrop={isPortrait ? look.portraitCameraTargetDrop : look.cameraTargetDrop}
             // NOTE: webGPUEnabled is deliberately NOT passed. It reports device

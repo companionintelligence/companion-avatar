@@ -1,6 +1,6 @@
 import { createSimpleStore } from '@hexafield/simple-store'
 
-import { openScene } from '../environment/scenes/openScene'
+import { forgetScene, openScene } from '../environment/scenes/openScene'
 import { AvatarOptions } from './AvatarOptions'
 
 export const AVATAR_SELECTION_STORAGE_KEY = 'ci_avatar_selected_model'
@@ -50,6 +50,7 @@ export const AvatarState = createSimpleStore({
 /** Applies and remembers a catalog selection or a validated custom avatar source. Choosing one clears a failure. */
 export function setSelectedAvatarModel(selectedModel: string): void {
   AvatarState.set((previous) => ({ ...previous, selectedModel, failedModel: null }))
+  forgetScene()
   try {
     if (typeof localStorage !== 'undefined') localStorage.setItem(AVATAR_SELECTION_STORAGE_KEY, selectedModel)
   } catch {

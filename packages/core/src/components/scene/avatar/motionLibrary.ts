@@ -66,9 +66,10 @@ export function bindClip(
 ): AnimationClip {
   const [from, to] = [recordedRig(source), rigOf(scene)]
   const retarget = from && to && new Retarget(from, to)
-  return retarget && !retarget.alike
-    ? retarget.rekey(clip, name)
-    : bindAnimationClipToModel(clip, scene, name, { sourceRoot: source, dropHeadAndNeck: true })
+  if (retarget && !retarget.alike) return retarget.rekey(clip, name)
+  const [recorded, own] = [from, to].map((rig) => rig?.joints.hips?.at.y ?? 0)
+  const grown = recorded > 0 && own > 0 ? own / recorded : 1
+  return bindAnimationClipToModel(clip, scene, name, { sourceRoot: source, dropHeadAndNeck: true, grown })
 }
 
 const files = new Map<string, Promise<GLTF>>()

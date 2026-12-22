@@ -10,6 +10,7 @@ import {
   castVoice,
   characterFor,
   characterName,
+  keepScene,
   openScene,
   tourPlayback,
   type SceneConfig,
@@ -115,6 +116,9 @@ function markOnboarded(): void {
 
 export const App = () => {
   const [scene] = useState(openScene)
+  useEffect(() => {
+    if (scene) keepScene(scene.id)
+  }, [scene])
   const tour = Boolean(scene?.guide)
   const [{ selectedModel }] = useSimpleStore(AvatarState) as [{ selectedModel: string }, unknown]
   const character = characterFor(selectedModel)
@@ -157,7 +161,7 @@ export const App = () => {
         ...llmSettings,
         activation_state: activationState
       },
-      tts: castVoice(ttsSettings, character, llmSettings.llm_provider === 'script' && scene?.host === selectedModel),
+      tts: castVoice(ttsSettings, character, llmSettings.llm_provider === 'script' && !!character && character === characterFor(scene?.host)),
       stt: sttSettings,
       autoSubmitEnabled: appState.autoSubmitEnabled,
       bargeInEnabled: appState.bargeInEnabled,
@@ -169,7 +173,6 @@ export const App = () => {
     [
       activationState,
       scene,
-      selectedModel,
       character,
       appState.autoSubmitEnabled,
       appState.bargeInEnabled,

@@ -1,19 +1,8 @@
-import { isNativeShell } from '../../../config/nativeShell'
 import { bay07 } from '../../../components/scene/environment/scenes/bay07'
+import { openScene } from '../../../components/scene/environment/scenes/openScene'
 import { guideReply } from './guide'
 
-/** Explicit room links always win. Returning visitors keep their chosen character. */
-export function inBay07(): boolean {
-  if (typeof window === 'undefined') return false
-  const room = new URLSearchParams(window.location.search).get('env')
-  if (room !== null) return room === 'retrofutura'
-  if (!isNativeShell() && import.meta.env.VITE_JUNE_STORE !== 'true' && import.meta.env.VITE_MOBILE_STORE_BUILD !== 'true') return false
-  try {
-    return !window.localStorage.getItem('ci_avatar_selected_model')?.trim()
-  } catch {
-    return true
-  }
-}
+export const inBay07 = (): boolean => openScene()?.id === bay07.id
 
 /** June's scripted answer. Her script is with the rest of her scene. */
 export const tourReply = (question: string): string => guideReply(bay07, question)!.response
