@@ -40,6 +40,9 @@ class Room:
         self.random = random.Random(seed)
         self.parts = []
         self.panes = []
+        # What moves, or comes and goes, as a piece of its own. Part 0 is the room itself.
+        self.movers = []
+        self.mover = 0
         self.frame = Matrix.Identity(4)
         self.materials = {}
         # Where the visitor's camera is when the scene opens: what shines in the bake shines as seen from here.
@@ -64,7 +67,31 @@ class Room:
 
         return Spot()
 
-    def add(self, mesh, at, mat, turn=0, tilt=0, roll=0, smooth=None, bevel=0, detail=1, spin=None, name='part'):
+    def moving(self, at, turn=0, tilt=0, spin=None, thing=None, when=None):
+        """`with room.moving(...):` makes one piece of everything inside it, placed relative to that spot.
+
+        spin   radians a second about the spot's own x, y and z.
+        thing  the id of the scene's thing it belongs to. It then turns only while that thing is in use.
+        when   'on' or 'off': it is there only while the thing is in use, or only while it is not.
+
+        Each piece is one more thing to draw, so a room has a few at most.
+        """
+        room = self
+
+        class Spot:
+            def __enter__(self):
+                self.outer = room.frame, room.mover
+                room.frame = room.frame @ place(at, turn, tilt)
+                extras = {'spin': spin and list(spin), 'thing': thing, 'when': when}
+                room.movers.append((AXES @ room.frame, {k: v for k, v in extras.items() if v}))
+                room.mover = len(room.movers)
+
+            def __exit__(self, *_):
+                room.frame, room.mover = self.outer
+
+        return Spot()
+
+    def add(self, mesh, at, mat, turn=0, tilt=0, roll=0, smooth=None, bevel=0, detail=1, name='part'):
         """Puts a mesh, whose points are in the app's axes, into the room. Every shape below ends here."""
         thing = bpy.data.objects.new(name, mesh)
         bpy.context.collection.objects.link(thing)
@@ -80,8 +107,7 @@ class Room:
                 face.use_smooth = True
             mesh.set_sharp_from_angle(angle=math.radians(smooth))
         thing['detail'] = detail
-        if spin:
-            thing['spin'] = spin
+        thing['mover'] = self.mover
         self.parts.append(thing)
         return thing
 

@@ -39,6 +39,7 @@ export class AvatarBody {
     | 'lift'
     | 'gaze'
     | 'point'
+    | 'touch'
     | 'moving'
   >
 
@@ -63,7 +64,8 @@ export class AvatarBody {
     this.gesture += ((busyHands ? 1 : 0) - this.gesture) * Math.min(1, dt * 6)
     if (this.nodding) this.nodding.time += dt
     if (!this.motion) return
-    const { walker, turned, posture, progress, lift, point, position, yaw } = this.stage
+    const { walker, turned, posture, progress, lift, position, yaw } = this.stage
+    const point = this.stage.touch ?? this.stage.point
     const { size } = sight
     if (point) {
       const [dx, dz] = [point[0] - position.x, point[2] - position.z]

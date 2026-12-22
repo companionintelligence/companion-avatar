@@ -29,6 +29,8 @@ export interface StageStatus {
   size: number
   /** Whether the avatar is away from its place, so "go back" means something. */
   away: boolean
+  /** The ids of the things that are on: a record playing, a stove lit. */
+  using: readonly string[]
 }
 
 const atRest: StageStatus = {
@@ -38,7 +40,8 @@ const atRest: StageStatus = {
   seated: false,
   following: false,
   size: 1,
-  away: false
+  away: false,
+  using: []
 }
 
 export const StageState = createSimpleStore<StageStatus>({ ...atRest })
@@ -77,7 +80,7 @@ export function setStageStatus(change: Partial<StageStatus>): void {
 /** A new scene: the avatar stands at its start. */
 export function enterStage(stage: Stage): void {
   director.enter(stage)
-  setStageStatus({ text: 'Ready', busy: false, seated: false, following: false, away: false })
+  setStageStatus({ ...atRest, ready: StageState.get().ready, size: StageState.get().size })
 }
 
 /** The scene has gone, or could not be drawn. */

@@ -3,7 +3,7 @@ import type { ThreeEvent } from '@react-three/fiber'
 import { useMemo, useRef, useState } from 'react'
 import { ExtrudeGeometry, Shape, ShapeGeometry, type Group } from 'three'
 import type { Point, Stage } from '@ci-avatar/engine/walk'
-import { aimAt, direct } from '../../../services/stage'
+import { aimAt, direct, director } from '../../../services/stage'
 import { wasDrag } from './onlooker'
 
 /** High enough that a tap on a table is a tap on the table, and low enough to see over. */
@@ -19,7 +19,7 @@ const outline = (points: readonly Point[]) => {
 
 /**
  * What can be tapped, clicked or pointed a headset's ray at: the floor to walk there, and each thing to be
- * shown it. None of it is drawn. Furniture takes its own taps, so a tap on a desk is not one on the floor
+ * shown it. A second tap on a thing the avatar is at starts it, or stops it. None of it is drawn. Furniture takes its own taps, so a tap on a desk is not one on the floor
  * behind it, and the avatar walks up to the desk.
  */
 export function StageTouch({ stage }: { stage: Stage }) {
@@ -59,7 +59,7 @@ export function StageTouch({ stage }: { stage: Stage }) {
         </mesh>
       ))}
       {stage.things.map(
-        ({ id, at, size }) =>
+        ({ id, at, size, use }) =>
           size && (
             <mesh
               key={id}
@@ -68,7 +68,9 @@ export function StageTouch({ stage }: { stage: Stage }) {
               visible={false}
               onClick={(event) => {
                 event.stopPropagation()
-                if (!wasDrag(event)) direct({ do: 'show', what: id })
+                if (wasDrag(event)) return
+                const again = use && director.it === id && !director.moving
+                direct({ do: again ? 'use' : 'show', what: id })
               }}
               onPointerOver={(event) => {
                 event.stopPropagation()

@@ -108,7 +108,7 @@ describe('walking to things', () => {
     run(30, () => !!director.point)
     expect(director.point).toEqual([-3.9, 1.5, -1])
     expect(director.gaze).toEqual([-3.9, 1.5, -1])
-    expect(events).toContainEqual({ type: 'say', thing: room.things[1] })
+    expect(events).toContainEqual({ type: 'say', line: 'It looks out on the garden.' })
     run()
     expect(director.point).toBeUndefined()
     expect(director.gaze).toBeUndefined()
@@ -541,6 +541,61 @@ test('without a floor it stands where it is and complains only when asked to mov
   run(2)
   expect(names()).toEqual(['refused'])
   expect(distance(director.position, room.start)).toBe(0)
+})
+
+describe('starting and stopping a thing', () => {
+  const use = { on: 'Open the window', off: 'Close the window', line: 'Let some air in.' }
+  const airy: Stage = { ...room, things: [room.things[0], { ...room.things[1], use }] }
+
+  test('walks there and puts a hand on it before anything changes', () => {
+    const { director, ask, run, events } = on(airy)
+    ask('Open the window')
+    run(30, () => !!director.touch)
+    expect(distance(director.position, { x: -3.1, z: -0.6 })).toBeLessThan(0.02)
+    expect(director.touch).toEqual([-3.9, 1.5, -1])
+    expect(director.using).toEqual([])
+    expect(events).toContainEqual({ type: 'say', line: 'Let some air in.' })
+    run()
+    expect(director.using).toEqual(['window'])
+    expect(director.touch).toBeUndefined()
+
+    ask('Close it')
+    expect(director.using).toEqual(['window'])
+    ask('Turn it off')
+    run()
+    expect(director.using).toEqual([])
+  })
+
+  test('says so when there is nothing to change', () => {
+    const { director, ask, run, events } = on(airy)
+    ask('Close the window')
+    run()
+    expect(events).toContainEqual(expect.objectContaining({ type: 'refused', trouble: 'already' }))
+    expect(distance(director.position, room.start)).toBe(0)
+  })
+
+  test('a stop on the way leaves it as it was, and a new scene starts with everything off', () => {
+    const { director, ask, run } = on(airy)
+    ask('Open the window')
+    run(0.8, () => false)
+    ask('Stop')
+    run()
+    expect(director.using).toEqual([])
+    ask('Open the window')
+    run()
+    expect(director.using).toEqual(['window'])
+    director.enter(airy)
+    expect(director.using).toEqual([])
+  })
+
+  test('without on or off it does whichever it is not doing', () => {
+    const { director, run } = on(airy)
+    for (const after of [['window'], []]) {
+      director.order({ do: 'use', what: 'window' })
+      run()
+      expect(director.using).toEqual(after)
+    }
+  })
 })
 
 describe('checkStage', () => {

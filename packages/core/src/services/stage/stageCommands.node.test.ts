@@ -6,16 +6,17 @@ import { commandsFor } from './stageCommands'
 import { acknowledge, helpLine, movementSentences, sentencesOf } from './stageReplies'
 
 const states = [
-  { seated: false, following: false, away: false },
-  { seated: true, following: false, away: true },
-  { seated: false, following: true, away: true }
+  { seated: false, following: false, away: false, using: [] },
+  { seated: true, following: false, away: true, using: [] },
+  { seated: false, following: true, away: true, using: [] }
 ]
 describe('the buttons', () => {
   it.each(SCENES.map((scene) => [scene.label, scene.stage] as const))(
     '%s: saying what a button says does what the button does',
     (_, stage) => {
       const vocabulary = new Director(stage).vocabulary()
-      for (const state of states)
+      const on = { ...states[0], using: stage.things.map(({ id }) => id) }
+      for (const state of [...states, on])
         for (const command of Object.values(commandsFor(stage, state)).flat())
           expect({ say: command.say, ...hear(command.say, vocabulary) }).toEqual({
             say: command.say,

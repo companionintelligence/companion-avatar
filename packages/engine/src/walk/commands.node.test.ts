@@ -412,3 +412,68 @@ test('isStop picks out only the orders that end something', () => {
   expect(isStop({ do: 'stop' }) && isStop({ do: 'stay' }) && isStop({ do: 'quiet' })).toBe(true)
   expect(isStop({ do: 'follow' })).toBe(false)
 })
+
+describe('starting and stopping what is in the scene', () => {
+  const shop: Vocabulary = {
+    name: 'Felix',
+    things: [
+      {
+        id: 'turntable',
+        words: ['turntable', 'record player'],
+        use: { on: ['play a record', 'put a record on', 'play some music'], off: ['stop the music'] }
+      },
+      { id: 'lamp', words: ['lamp'], use: { on: ['light the lamp'], off: ['put the lamp out'] } },
+      { id: 'wheel', words: ['wheel'], use: { on: ['spin the wheel'], off: ['stop the wheel'] } },
+      { id: 'bins', words: ['bins', 'records'] }
+    ]
+  }
+  const use = (what: string, on: boolean) => only({ do: 'use', what, on })
+
+  test.each([
+    ['Play a record', 'turntable', true],
+    ['Play the record.', 'turntable', true],
+    ['Could you play some music, please?', 'turntable', true],
+    ['Felix, put that record on', 'turntable', true],
+    ['Turn on the record player', 'turntable', true],
+    ['Turn the turntable on now', 'turntable', true],
+    ['Start the turntable', 'turntable', true],
+    ['Stop the music', 'turntable', false],
+    ['Stop the turntable.', 'turntable', false],
+    ['Turn the record player off', 'turntable', false],
+    ['Switch off the lamp', 'lamp', false],
+    ['Put the lamp out', 'lamp', false],
+    ['Light the lamp', 'lamp', true],
+    ['Spin the wheel', 'wheel', true]
+  ])('%s', (text, what, on) => expect(hear(text, shop)).toEqual(use(what as string, on as boolean)))
+
+  test('"it" is the last thing the avatar was sent to', () => {
+    expect(hear('Turn it on', { ...shop, it: 'lamp' })).toEqual(use('lamp', true))
+    expect(hear('Now switch it off again', { ...shop, it: 'lamp' })).toEqual(use('lamp', false))
+    expect(hear('Turn it on', shop).actions).toEqual([])
+    expect(hear('Turn it on', { ...shop, it: 'bins' }).actions).toEqual([])
+  })
+
+  test('comes after other orders, and before a question', () => {
+    expect(hear('Go to the bins, then play a record', shop).actions).toEqual([
+      { do: 'go', to: 'bins' },
+      { do: 'use', what: 'turntable', on: true }
+    ])
+    expect(hear('Play a record and tell me who is singing', shop)).toEqual({
+      actions: [{ do: 'use', what: 'turntable', on: true }],
+      question: 'tell me who is singing'
+    })
+  })
+
+  test.each([
+    'Play a record label in the film',
+    'Start the bins',
+    'Do you play music at weddings?',
+    'I like to play a record on Sundays'
+  ])('conversation: %s', (text) => expect(hear(text, shop).actions).toEqual([]))
+
+  test('a stop is still a stop', () => {
+    expect(hear('Stop', shop)).toEqual(only({ do: 'stop' }))
+    expect(hear('Stop it', { ...shop, it: 'lamp' })).toEqual(only({ do: 'stop' }))
+    expect(hear('Spin around', shop)).toEqual(performs('spin'))
+  })
+})

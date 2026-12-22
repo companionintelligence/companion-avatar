@@ -57,6 +57,8 @@ export type Action =
   | { do: 'point'; at: string }
   /** Walk to a thing, point it out and say what it is. `ask` when the visitor also put a question. */
   | { do: 'show'; what: string; ask?: true }
+  /** Walk to a thing and start it or stop it. Without `on`, whichever it is not doing now. */
+  | { do: 'use'; what: string; on?: boolean }
   /** The spot the visitor is pointing at. */
   | { do: 'there' }
   | { do: 'explore' }
@@ -76,12 +78,16 @@ export interface Named {
   /** Every way to say it, without "the". */
   words: readonly string[]
   seat?: boolean
+  /** For something that can be started and stopped: the ways to ask for each. */
+  use?: { on: readonly string[]; off: readonly string[] }
 }
 
 export interface Vocabulary {
   /** The avatar's name, which may open or close any order. */
   name?: string
   things?: readonly Named[]
+  /** What "it" means in "turn it on": the last thing the avatar was sent to. */
+  it?: string
   /** Whether there is a last gesture for "do that again" to repeat. */
   repeat?: boolean
 }
@@ -202,6 +208,44 @@ export function findNamed(phrase: string, scene: Vocabulary, seat?: boolean) {
   return best
 }
 
+const articles = /^(?:the|that|this|those|these|your|my|our|a|an|some)$/i
+/** "Play a record" also hears "play the record" and "play that record". */
+const loosely = (phrase: string) =>
+  phrase
+    .split(' ')
+    .filter((word) => !articles.test(word))
+    .map(escape)
+    .join(' (?:(?:the|that|this|those|these|your|my|our|a|an|some) )*')
+
+/** Something to start or stop: in the scene's own words for it, or as "turn on the lamp" and "turn it off". */
+function findUse(text: string, scene: Vocabulary) {
+  const usable = (scene.things ?? []).filter((thing) => thing.use)
+  let best: { what: string; on: boolean; rest: string } | undefined
+  for (const { id, use } of usable)
+    for (const on of [true, false])
+      for (const phrase of use![on ? 'on' : 'off']) {
+        const hit = text.match(new RegExp('^' + loosely(phrase) + '\\b', 'i'))
+        const rest = hit && text.slice(hit[0].length)
+        if (rest != null && rest.length < (best?.rest.length ?? Infinity)) best = { what: id, on, rest }
+      }
+  if (best) return best
+
+  const which = (phrase: string) => {
+    const it = phrase.match(/^(?:it|that|this|them)\b/i)
+    if (it && scene.it) return { id: scene.it, rest: phrase.slice(it[0].length) }
+    return findNamed(phrase, scene)
+  }
+  const verb = text.match(
+    /^(?:((?:turn|switch|put) on|start(?: up)?|use|try(?: out)?|run)|((?:turn|switch|shut|put) (?:off|out|down)|stop)|turn|switch|put|shut) (.+)$/i
+  )
+  const found = verb && which(verb[3])
+  if (!found || !usable.some(({ id }) => id === found.id)) return undefined
+  if (verb[1] || verb[2]) return { what: found.id, on: !!verb[1], rest: found.rest }
+  // "Turn the lamp on."
+  const way = found.rest.match(/^ (?:(on)|off|out|down)\b/i)
+  return way ? { what: found.id, on: !!way[1], rest: found.rest.slice(way[0].length) } : undefined
+}
+
 const named =
   (action: (id: string) => Action, seat?: boolean): Rule['to'] =>
   (hit, scene) => {
@@ -236,6 +280,14 @@ const rules: Rule[] = [
     re: /^(?:stop(?:[,!. ]+stop)*(?: (?:it|that|this|everything|now|right now|at once|immediately|dancing|waving|clapping|doing that|what you're doing))?|freeze|halt|whoa|enough|that's enough|cancel(?: that| it)?)\b/i,
     to: say({ do: 'stop' }),
     stop: true
+  },
+  // What the things here do comes before gestures, so "spin the wheel" is not a pirouette.
+  {
+    re: /^(.+)$/,
+    to: (hit, scene) => {
+      const found = findUse(hit[1], scene)
+      return found && { action: { do: 'use', what: found.what, on: found.on }, rest: found.rest }
+    }
   },
   // Places and things come before sides, so "the right terminal" is a terminal and not a direction.
   {

@@ -97,7 +97,7 @@ def camera(eye, target):
 def joined(things):
     """All the parts as arrays, each corner knowing where it was on its own part."""
     points, places, spans, loops, starts, materials, smooths, details, nodes = [], [], [], [], [], [], [], [], []
-    slots, movers, count, corner = [], [], 0, 0
+    slots, count, corner = [], 0, 0
     graph = bpy.context.evaluated_depsgraph_get()
     for thing in things:
         mesh = bpy.data.meshes.new_from_object(thing.evaluated_get(graph))
@@ -124,13 +124,8 @@ def joined(things):
         mesh.polygons.foreach_get('use_smooth', smooth)
         smooths.append(smooth)
         details.append(np.full(len(first), thing['detail'], np.float32))
-        node = 0
-        if 'spin' in thing:
-            movers.append((thing.matrix_world.copy(), list(thing['spin'])))
-            node = len(movers)
-        nodes.append(np.full(len(first), node, np.int32))
+        nodes.append(np.full(len(first), thing['mover'], np.int32))
         sharp = mesh.attributes.get('sharp_edge')
-        thing['edges'] = 0
         if sharp is not None:
             keep = np.empty(len(mesh.edges), bool)
             sharp.data.foreach_get('value', keep)
@@ -167,15 +162,15 @@ def joined(things):
         mesh.attributes.new('sharp_edge', 'BOOLEAN', 'EDGE').data.foreach_set('value', flags)
     thing = bpy.data.objects.new('room', mesh)
     scene.collection.objects.link(thing)
-    return thing, movers
+    return thing
 
 
 sharps = []
-whole, movers = joined(room.parts)
+whole, movers = joined(room.parts), room.movers
 for part in room.parts:
     bpy.data.objects.remove(part)
 mesh = whole.data
-say(len(mesh.vertices), 'points,', len(mesh.polygons), 'faces,', len(movers), 'moving parts')
+say(len(mesh.vertices), 'points,', len(mesh.polygons), 'faces,', len(movers), 'moving pieces')
 
 for pane in room.panes:
     glass = bpy.data.materials.new('glass')
@@ -500,15 +495,15 @@ for which in range(len(movers) + 1):
     if which == 0:
         node('Room', [primitive(places @ back[:3, :3].T, unique[:, 3:], index, 0)])
         continue
-    matrix, spin = movers[which - 1]
+    matrix, extras = movers[which - 1]
     # The part turns about its own origin, so its points are kept relative to that.
     own = np.array(matrix.inverted())
     app = AXES.inverted() @ matrix
     node(
-        f'Spin{which}',
+        f'Moving{which}',
         [primitive(places @ own[:3, :3].T + own[:3, 3], unique[:, 3:], index, 0)],
         matrix=[round(app[r][c], 6) for c in range(4) for r in range(4)],
-        extras={'spin': spin},
+        extras=extras,
     )
 for pane in room.panes:
     color4 = pane['color']

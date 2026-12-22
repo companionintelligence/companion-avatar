@@ -612,7 +612,7 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
       onStageEvent((event) => {
         const turns = turnsRef.current
         if (event.type === 'hush') turns.cancelTurn()
-        else if (event.type === 'say') turns.sayLine(event.thing.line ?? `This is the ${event.thing.label.toLowerCase()}.`)
+        else if (event.type === 'say') turns.sayLine(event.line)
         else if (event.type === 'help') turns.sayLine(helpLine(director.stage))
         else if (event.type === 'refused') turns.sayLine(refuse(event.trouble))
       }),

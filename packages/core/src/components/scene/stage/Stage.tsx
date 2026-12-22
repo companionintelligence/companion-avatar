@@ -60,7 +60,7 @@ interface StageProps {
 }
 
 /** Orders that take the avatar somewhere worth stepping back to watch. */
-const roams: readonly Action['do'][] = ['go', 'show', 'there', 'explore', 'side', 'ahead', 'sit']
+const roams: readonly Action['do'][] = ['go', 'show', 'use', 'there', 'explore', 'side', 'ahead', 'sit']
 /** From here the whole body fits, with room to move, metres. */
 const wide = { landscape: 2.9, portrait: 3.2 }
 /** How near a wall the camera may back up to, metres. */
@@ -204,6 +204,7 @@ export function Stage({
       busy: director.busy || director.steering,
       seated: director.posture !== 'stand',
       following: walker.mode === 'Follow',
+      using: director.using,
       away: distance(position, stage.start) > 0.3 || Math.abs(turnBetween(yaw, stage.start.yaw)) > 0.6
     })
 

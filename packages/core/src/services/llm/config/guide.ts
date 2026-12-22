@@ -50,7 +50,7 @@ export const guideSentences = ({
 }: Pick<SceneSpec, 'stage' | 'guide' | 'host'>): string[] => [
   ...new Set(
     [
-      ...stage.things.map((thing) => thing.line ?? ''),
+      ...stage.things.flatMap(({ line, use }) => [line ?? '', use?.line ?? '']),
       ...(guide ? [guide.hello, ...guide.topics.map((topic) => topic.line), guide.otherwise] : []),
       helpLine(stage)
     ].flatMap((line) => sentencesOf(named(line, characterName(host))))

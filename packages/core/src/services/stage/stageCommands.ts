@@ -17,7 +17,7 @@ export interface StageCommand {
 export interface StageCommands {
   /** Where to be. */
   walk: StageCommand[]
-  /** What there is to see here. */
+  /** What there is to see here, and to start or stop. */
   show: StageCommand[]
   gestures: StageCommand[]
 }
@@ -48,7 +48,7 @@ const gestures: readonly [Move, string, string][] = [
 
 export function commandsFor(
   { things, seats }: Pick<Stage, 'things' | 'seats'>,
-  { seated, following, away }: Pick<StageStatus, 'seated' | 'following' | 'away'>
+  { seated, following, away, using }: Pick<StageStatus, 'seated' | 'following' | 'away' | 'using'>
 ): StageCommands {
   return {
     walk: [
@@ -69,9 +69,17 @@ export function commandsFor(
       one('turn', 'Turn around', 'Turn around', { do: 'turn', side: 'around' }),
       ...(away ? [one('home', 'Go back', 'Go back to your place', { do: 'home' })] : [])
     ],
-    show: things.map(({ id, label }) =>
-      one('show-' + id, label, `Show me the ${label.toLowerCase()}`, { do: 'show', what: id })
-    ),
+    show: [
+      ...things.map(({ id, label }) =>
+        one('show-' + id, label, `Show me the ${label.toLowerCase()}`, { do: 'show', what: id })
+      ),
+      ...things.flatMap(({ id, use }) => {
+        if (!use) return []
+        const on = !using.includes(id)
+        const words = on ? use.on : use.off
+        return [one('use-' + id, words, words, { do: 'use', what: id, on })]
+      })
+    ],
     gestures: gestures.map(([move, label, say]) => one(move, label, say, { do: 'perform', move }))
   }
 }

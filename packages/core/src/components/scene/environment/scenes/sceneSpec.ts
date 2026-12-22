@@ -1,5 +1,6 @@
 import type { Stage } from '@ci-avatar/engine/walk'
 import type { EmotionType } from '../../../../services/emote/emoteTypes'
+import type { LoopSound } from '../../../../services/stage/loopSound'
 import type { EnvironmentPreset } from '../environmentTypes'
 
 /**
@@ -59,6 +60,17 @@ export type RoomLight =
   | { kind: 'sun'; color: string; intensity: number; from: Vec3 }
   /** From a lamp, no farther than `reach` metres. */
   | { kind: 'lamp'; color: string; intensity: number; at: Vec3; reach: number }
+
+/**
+ * What a thing does while it is in use, besides what its room moves or lights up for it (`moving` in
+ * `scripts/rooms/kit.py`).
+ */
+export interface Effect {
+  /** Heard from the thing's own place, and quieter while the avatar talks. */
+  sound?: LoopSound
+  /** Light it throws on the avatar. */
+  light?: RoomLight
+}
 
 /** A room modelled and lit by `scripts/rooms`, in one file with its light baked in. */
 export interface BakedRoomSpec {
@@ -130,6 +142,8 @@ export interface SceneSpec {
   guide?: SceneGuide
   /** The room's own sound, a loop. */
   sound?: string
+  /** By a thing's id, for the things with a `use`. */
+  effects?: Readonly<Record<string, Effect>>
 }
 
 /** The names of the groups the room and the avatar are drawn in, for whoever needs to tell them apart. */

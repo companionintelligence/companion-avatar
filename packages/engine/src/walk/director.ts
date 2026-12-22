@@ -22,6 +22,21 @@ export interface Pose extends Point {
   yaw: number
 }
 
+/** What a hand can do with a thing: start it, and stop it again. */
+export interface Use {
+  /** On the button that starts it, and the plainest way to ask: "Play a record". One to three words. */
+  on: string
+  /** On the button that stops it: "Stop the music". */
+  off: string
+  /** More ways to ask for each, in lower case. "Turn it on" and "start the turntable" always work. */
+  onWords?: readonly string[]
+  offWords?: readonly string[]
+  /** What the avatar says on the way to start it. */
+  line: string
+  /** Where the hand goes, when that is not the middle of the thing, metres. */
+  hand?: Vec3
+}
+
 /** Something in a scene that can be walked to, pointed at and talked about. */
 export interface Thing {
   id: string
@@ -36,6 +51,7 @@ export interface Thing {
   size?: Vec3
   /** What the avatar says about it when no reply engine answers. */
   line?: string
+  use?: Use
 }
 
 /** Somewhere to sit. */
@@ -81,11 +97,21 @@ export interface Frame {
 export type Posture = 'stand' | 'sitting' | 'seated' | 'rising'
 
 /** What went wrong, so a caller can put it in its own words. */
-export type Trouble = 'route' | 'blocked' | 'floor' | 'aim' | 'seat' | 'space' | 'near' | 'unknown'
+export type Trouble =
+  | 'route'
+  | 'blocked'
+  | 'floor'
+  | 'aim'
+  | 'seat'
+  | 'space'
+  | 'near'
+  | 'already'
+  | 'unknown'
 
 export type StageEvent =
   | { type: 'perform'; move: Move }
-  | { type: 'say'; thing: Thing }
+  /** Something about a thing in the scene, said on the way to it. */
+  | { type: 'say'; line: string }
   /** Stop speaking. */
   | { type: 'hush' }
   /** Drop any gesture. */
@@ -107,9 +133,18 @@ const sitSeconds = 2.6
 const riseSeconds = 2.2
 /** Standing turns smaller than this are left to the head, radians. */
 const ease = 0.3
+/** How long an arm takes to get to what it reaches for, seconds. */
+const reach = 0.8
 /** How long a turn to a camera may take before the avatar settles where it is, seconds. */
 const attention = 2.5
 const paces = { slower: 0.72, normal: 1.05, faster: 1.4 } as const
+
+const notes: Partial<Record<Trouble, string>> = {
+  near: 'As close as I can',
+  seat: 'Nowhere to sit',
+  aim: 'Point at the floor',
+  already: 'Done already'
+}
 
 const troubles: Record<string, Trouble> = {
   'No clear route': 'route',
@@ -145,8 +180,14 @@ export class Director {
   gaze?: Vec3
   /** What the arm points at. */
   point?: Vec3
+  /** What a hand is on, while it starts or stops something. */
+  touch?: Vec3
   /** How far the seat in use sits above or below the clip's own chair, metres. */
   lift = 0
+  /** The things that are on: a record playing, a stove lit. A new list whenever one changes. */
+  using: readonly string[] = []
+  /** The last thing the avatar was sent to, which "it" means. */
+  it?: string
   /** The last gesture, for "do that again". */
   last?: Move
   /** The order being carried out. */
@@ -245,6 +286,8 @@ export class Director {
     this.clear()
     this.place(stage.start)
     this.visited = []
+    this.using = []
+    this.it = undefined
     this.note = 'Ready'
   }
 
@@ -266,6 +309,7 @@ export class Director {
     this.hands = false
     this.gaze = undefined
     this.point = undefined
+    this.touch = undefined
     this.walker.facing = undefined
     this.walker.ease = ease
     if (this.walker.mode !== 'Stay') this.walker.stop('Staying here')
@@ -284,10 +328,18 @@ export class Director {
       words: [...new Set([label.toLowerCase(), ...words])]
     })
     const things: Named[] = [
-      ...this.stage.things.map(called),
+      ...this.stage.things.map((thing) => {
+        const { use } = thing
+        if (!use) return called(thing)
+        const [on, off] = [
+          [use.on, ...(use.onWords ?? [])],
+          [use.off, ...(use.offWords ?? [])]
+        ]
+        return { ...called(thing), use: { on, off } }
+      }),
       ...this.stage.seats.map((seat) => ({ ...called(seat), seat: true }))
     ]
-    return { name, things, repeat: !!this.last }
+    return { name, things, it: this.it, repeat: !!this.last }
   }
 
   /** Carry out orders one after another, replacing whatever was under way. */
@@ -373,14 +425,7 @@ export class Director {
   }
 
   private refuse(action: Action, trouble: Trouble) {
-    this.note =
-      trouble === 'near'
-        ? 'As close as I can'
-        : trouble === 'seat'
-          ? 'Nowhere to sit'
-          : trouble === 'aim'
-            ? 'Point at the floor'
-            : 'No clear way'
+    this.note = notes[trouble] ?? 'No clear way'
     // One order that fails ends the list: "go to the door and bow" is not a bow in the wrong place.
     this.queue = []
     this.onEvent({ type: 'refused', action, trouble })
@@ -426,6 +471,8 @@ export class Director {
         return this.regard(action.at, true)
       case 'show':
         return this.show(action.what, !action.ask)
+      case 'use':
+        return this.use(action.what, action.on)
       case 'there':
         return this.there()
       case 'explore':
@@ -594,6 +641,7 @@ export class Director {
     }
     const thing = this.find(id)
     if (!thing) return 'unknown'
+    this.it = id
     yield* this.rise()
     const spot = this.standFor(thing)
     if (!spot) return 'route'
@@ -611,6 +659,7 @@ export class Director {
   private *regard(id: string, pointing: boolean): Task {
     const thing = this.find(id) ?? this.stage.seats.find((seat) => seat.id === id)
     if (!thing) return 'unknown'
+    this.it = id
     const at: Vec3 = 'at' in thing ? thing.at : [thing.x, thing.height, thing.z]
     this.gaze = at
     if (this.posture === 'stand')
@@ -627,10 +676,11 @@ export class Director {
   private *show(id: string, speak: boolean): Task {
     const thing = this.find(id)
     if (!thing) return yield* this.go(id)
+    this.it = id
     yield* this.rise()
     const spot = this.standFor(thing)
     // A guide talks on the way over. Waiting for the walk to end would leave the visitor in silence.
-    if (speak) this.onEvent({ type: 'say', thing })
+    if (speak) this.onEvent({ type: 'say', line: thing.line ?? `This is the ${thing.label.toLowerCase()}.` })
     // Out of reach is still worth showing from here.
     if (spot) yield* this.walkTo(spot)
     this.gaze = thing.at
@@ -644,6 +694,34 @@ export class Director {
     this.point = undefined
     this.walker.facing = undefined
     this.visited.push(id)
+    return undefined
+  }
+
+  /** Walk to a thing, put a hand on it, and start it or stop it. */
+  private *use(id: string, on = !this.using.includes(id)): Task {
+    const thing = this.find(id)
+    if (!thing?.use) return 'unknown'
+    this.it = id
+    if (on === this.using.includes(id)) return 'already'
+    yield* this.rise()
+    const spot = this.standFor(thing)
+    if (!spot) return 'route'
+    if (on) this.onEvent({ type: 'say', line: thing.use.line })
+    const trouble = yield* this.walkTo(spot)
+    if (trouble) return trouble
+    const hand = thing.use.hand ?? thing.at
+    this.gaze = hand
+    yield* this.turnTo(flat(hand), 0.12)
+    this.touch = hand
+    this.note = on ? thing.use.on : thing.use.off
+    yield* this.wait(reach)
+    this.using = on ? [...this.using, id] : this.using.filter((other) => other !== id)
+    yield* this.wait(0.5)
+    this.touch = undefined
+    // A moment to watch it start.
+    yield* this.wait(on ? 1.4 : 0.6)
+    this.gaze = undefined
+    this.walker.facing = undefined
     return undefined
   }
 

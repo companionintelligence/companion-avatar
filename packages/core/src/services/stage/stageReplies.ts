@@ -5,7 +5,20 @@ import type { Action, Stage, Trouble } from '@ci-avatar/engine/walk'
  * because the visitor is watching the answer happen. A stop gets no words at all: silence is the answer.
  */
 
-type Heading = 'follow' | 'come' | 'closer' | 'back' | 'ahead' | 'side' | 'explore' | 'sit' | 'stand' | 'home' | 'stay' | 'pace'
+type Heading =
+  | 'follow'
+  | 'come'
+  | 'closer'
+  | 'back'
+  | 'ahead'
+  | 'side'
+  | 'explore'
+  | 'use'
+  | 'sit'
+  | 'stand'
+  | 'home'
+  | 'stay'
+  | 'pace'
 
 export const ACKNOWLEDGEMENTS: Record<Heading, readonly string[]> = {
   follow: ['Lead the way.', 'I’m right with you.'],
@@ -15,6 +28,7 @@ export const ACKNOWLEDGEMENTS: Record<Heading, readonly string[]> = {
   ahead: ['On my way.', 'Of course.'],
   side: ['On my way.', 'Of course.'],
   explore: ['I’ll have a look around.', 'Good idea. I’ll stretch my legs.'],
+  use: ['Right away.', 'Of course.'],
   sit: ['Don’t mind if I do.', 'Good idea.'],
   stand: ['Up I get.', 'Ready when you are.'],
   home: ['Back to where we started.', 'On my way.'],
@@ -30,6 +44,7 @@ export const REFUSALS: Record<Trouble, readonly string[]> = {
   seat: ['There’s nowhere to sit here.'],
   space: ['I’m out of room this way.', 'There’s no more room that way.'],
   near: ['This is as close as I can get.'],
+  already: ['That’s done already.'],
   unknown: ['I’m not sure what you mean.']
 }
 
@@ -43,8 +58,9 @@ function next(key: string, lines: readonly string[]): string {
 
 /** Something to say as an order starts. Nothing for gestures and turns, which answer for themselves. */
 export function acknowledge(actions: readonly Action[]): string | undefined {
-  // A thing being shown has its own line, said on the way.
-  if (actions.some((action) => action.do === 'show' || action.do === 'help')) return undefined
+  // A thing being shown or started has its own line, said on the way.
+  if (actions.some((action) => ['show', 'help'].includes(action.do) || (action.do === 'use' && action.on)))
+    return undefined
   const first = actions.find((action): action is Action & { do: Heading } => action.do in ACKNOWLEDGEMENTS)
   return first && next(first.do, ACKNOWLEDGEMENTS[first.do])
 }
