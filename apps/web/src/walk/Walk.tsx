@@ -13,6 +13,11 @@ import {
   AudioLines,
   Ban,
   ArrowLeft,
+  ArrowRight,
+  ChevronsDown,
+  ChevronsUp,
+  ArrowDownToLine,
+  Play,
   Minimize2,
   Maximize2,
   ScanLine,
@@ -85,6 +90,8 @@ export function Walk() {
           Left: 'Walk left',
           Right: 'Walk right',
           Come: 'Come here',
+          Closer: 'Come closer',
+          Back: 'Step back',
           Stay: 'Stay here',
           Explore: 'Walk around'
         }[action]
@@ -180,9 +187,16 @@ export function Walk() {
     }
   }
   const actions = [
-    ['Follow', Footprints],
+    state?.held ? (['Resume', Play] as const) : (['Follow', Footprints] as const),
     ['Stay', Hand],
+    ['Come', ArrowDownToLine],
     ['Explore', Compass]
+  ] as const
+  const steps = [
+    ['Closer', 'Closer', ChevronsDown],
+    ['Back', 'Step back', ChevronsUp],
+    ['Left', 'To my left', ArrowLeft],
+    ['Right', 'To my right', ArrowRight]
   ] as const
   return (
     <main className="walking" style={{ '--walk-ink': story.accent } as React.CSSProperties}>
@@ -293,6 +307,12 @@ export function Walk() {
           )}
           {more && (
             <div className="walk-actions extra">
+              {steps.map(([name, words, Icon]) => (
+                <button key={name} onClick={() => engine.current?.command(name)}>
+                  <Icon />
+                  {words}
+                </button>
+              ))}
               <button onClick={() => command('Move me')}>
                 <Move />
                 Move me

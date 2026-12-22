@@ -11,7 +11,15 @@ const symbols: Record<string, string> = {
   Send: 'M3 3L22 12L3 21L6 12ZM6 12H21',
   Exit: 'M10 3H4V21H10M8 12H22M17 7L22 12L17 17',
   Undo: 'M8 4L2 10L8 16M2 10H15Q22 10 22 19',
-  Reset: 'M3 4V10H9M3 10A9 9 0 1 1 5 18'
+  Reset: 'M3 4V10H9M3 10A9 9 0 1 1 5 18',
+  Resume: 'M7 4L20 12L7 20Z',
+  Come: 'M12 3V16M6 11L12 17L18 11M5 21H19',
+  Closer: 'M6 5L12 11L18 5M6 13L12 19L18 13',
+  Back: 'M6 11L12 5L18 11M6 19L12 13L18 19',
+  Left: 'M20 12H4M10 6L4 12L10 18',
+  Right: 'M4 12H20M14 6L20 12L14 18',
+  More: 'M6 12A1 1 0 1 1 4 12A1 1 0 1 1 6 12ZM13 12A1 1 0 1 1 11 12A1 1 0 1 1 13 12ZM20 12A1 1 0 1 1 18 12A1 1 0 1 1 20 12Z',
+  Less: 'M5 12H19'
 }
 const paths = new Map<string, Path2D>()
 export function symbol(c: CanvasRenderingContext2D, name: string, x: number, y: number, size: number) {

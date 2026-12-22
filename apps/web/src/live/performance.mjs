@@ -87,7 +87,9 @@ export function performer(model, edit) {
     const time = offset + t * 0.91
     if (gait) {
       act.walk.setEffectiveWeight(weight)
-      act.walk.time = ((gait.distance / model.stride) % 1) * act.walk.getClip().duration
+      // Distance falls while stepping back, so the clip plays in reverse and wraps below zero.
+      const strides = gait.distance / model.stride
+      act.walk.time = (strides - Math.floor(strides)) * act.walk.getClip().duration
       for (const action of [act.listen, act.talk]) action.time = time % action.getClip().duration
       mixer.update(0)
     } else mixer.setTime(time)
