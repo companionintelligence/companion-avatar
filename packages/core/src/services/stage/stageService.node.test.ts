@@ -1,0 +1,131 @@
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import type { Stage, StageEvent } from '@ci-avatar/engine/walk'
+import {
+  StageState,
+  aimAt,
+  aimed,
+  direct,
+  director,
+  enterStage,
+  leaveStage,
+  onStageEvent,
+  sensedFloor,
+  setSensedFloor,
+  setStageStatus,
+  takeOrders
+} from './stageService'
+
+const square = (half: number) => [
+  { x: -half, z: -half },
+  { x: half, z: -half },
+  { x: half, z: half },
+  { x: -half, z: half }
+]
+const stage: Stage = {
+  floor: { bounds: [square(4)], objects: [], circles: [] },
+  start: { x: 0, z: 0, yaw: 0 },
+  things: [
+    {
+      id: 'kettle',
+      label: 'Kettle',
+      words: ['tea'],
+      at: [2, 1, -2],
+      use: { on: 'Boil the kettle', off: 'Take it off', line: 'Tea it is.' }
+    }
+  ],
+  seats: []
+}
+const visitor = { viewer: { x: 0, z: 2.4 }, look: Math.PI }
+const run = (seconds: number) => {
+  for (let t = 0; t < seconds; t += 0.05) director.tick(0.05, visitor)
+}
+
+let events: StageEvent[] = []
+let unhear = () => {}
+beforeEach(() => {
+  events = []
+  unhear = onStageEvent((event) => events.push(event))
+  enterStage(stage)
+  setStageStatus({ ready: true })
+})
+afterEach(() => {
+  unhear()
+  leaveStage()
+  aimAt(undefined)
+})
+
+test('an order before a scene is drawn is refused, so the words stay in the conversation', () => {
+  setStageStatus({ ready: false })
+  expect(direct({ do: 'follow' })).toBe(false)
+  expect(takeOrders('Follow me')).toBeUndefined()
+  expect(director.busy).toBe(false)
+})
+
+test('an order is taken out of a sentence, and the rest is left for the reply', () => {
+  const heard = takeOrders('Maya, come closer and tell me about bread.', 'Maya')
+  expect(heard?.actions).toEqual([{ do: 'closer' }])
+  expect(heard?.question).toMatch(/tell me about bread/i)
+  run(0.2)
+  expect(director.busy).toBe(true)
+})
+
+test('talk alone moves nobody, and the avatar turns to whoever is talking', () => {
+  const attend = vi.spyOn(director, 'attend')
+  expect(takeOrders('Do you follow the news?')).toBeUndefined()
+  expect(attend).toHaveBeenCalledOnce()
+  expect(director.busy).toBe(false)
+  attend.mockRestore()
+})
+
+test('the avatar grows and shrinks in steps, within limits, and can go back to life size', () => {
+  const sizes = (size: 'bigger' | 'smaller' | 'life', times = 1) => {
+    for (let i = 0; i < times; i++) direct({ do: 'size', size })
+    return StageState.get().size
+  }
+  expect(sizes('life')).toBe(1)
+  expect(sizes('bigger')).toBe(1.2)
+  expect(sizes('bigger', 9)).toBe(1.6)
+  expect(sizes('smaller', 20)).toBe(0.5)
+  expect(sizes('life')).toBe(1)
+})
+
+test('an unchanged status is not published, because it is offered every frame', () => {
+  const before = StageState.get()
+  setStageStatus({ text: before.text, busy: before.busy, using: before.using })
+  expect(StageState.get()).toBe(before)
+  setStageStatus({ text: 'Walking' })
+  expect(StageState.get()).not.toBe(before)
+})
+
+test('things are started on the way through a scene and forgotten in the next one', () => {
+  direct({ do: 'use', what: 'kettle', on: true })
+  run(12)
+  expect(events).toContainEqual({ type: 'say', line: 'Tea it is.' })
+  expect(director.using).toEqual(['kettle'])
+  direct({ do: 'size', size: 'bigger' })
+  enterStage(stage)
+  expect(director.using).toEqual([])
+  expect(StageState.get()).toMatchObject({ ready: true, size: 1.2, busy: false, using: [] })
+  direct({ do: 'size', size: 'life' })
+})
+
+test('leaving a scene forgets the floor a headset saw', () => {
+  setSensedFloor({ bounds: [square(1)], objects: [], circles: [] })
+  expect(sensedFloor()?.bounds).toHaveLength(1)
+  leaveStage()
+  expect(sensedFloor()).toBeUndefined()
+  expect(StageState.get().ready).toBe(false)
+})
+
+test('a listener that has let go hears nothing more', () => {
+  unhear()
+  direct({ do: 'perform', move: 'wave' })
+  expect(events).toEqual([])
+})
+
+test('the last floor point pointed at is kept until it is taken back', () => {
+  aimAt({ x: 1, z: -1 })
+  expect(aimed()).toEqual({ x: 1, z: -1 })
+  aimAt(undefined)
+  expect(aimed()).toBeUndefined()
+})

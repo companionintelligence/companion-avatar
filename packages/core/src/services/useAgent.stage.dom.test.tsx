@@ -1,0 +1,228 @@
+import { act, renderHook } from '@testing-library/react'
+import type { Stage } from '@ci-avatar/engine/walk'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+
+import type { AgentConfig } from './useAgent'
+
+/**
+ * Orders to the avatar's body through the real agent: what the visitor types reaches the scene's director, the
+ * avatar answers in its own words, and only real conversation goes to a model. The browser's audio and the proxy's
+ * /api/chat and /api/tts are faked, and so are the face and body services, which import three.
+ */
+
+vi.mock('./emote/useEmoteService', () => {
+  const service = { state: {}, actions: { performAction: () => {}, reset: () => {}, onBargeIn: () => {} } }
+  return { useEmoteService: () => service }
+})
+vi.mock('./visemes/useVisemeService', () => {
+  const service = { state: {}, actions: { generateSequence: () => {}, reset: () => {} } }
+  return { useVisemeService: () => service }
+})
+vi.mock('./animation/useAnimationService', () => {
+  const service = {
+    state: {},
+    actions: { performAction: () => {}, clearQueue: () => {}, setPersonality: () => {} }
+  }
+  return { useAnimationService: () => service }
+})
+vi.mock('./vad/vadAssets', () => ({ vadAssetPaths: () => ({ baseAssetPath: '/vad/', onnxWASMBasePath: '/vad/' }) }))
+
+class FakeAudioContext {
+  state = 'running'
+  currentTime = 0
+  destination = {}
+  createGain = () => ({ gain: { value: 0 }, connect() {}, disconnect() {} })
+  createBufferSource = () => ({ buffer: null, onended: null, connect() {}, disconnect() {}, start() {}, stop() {} })
+  createAnalyser = () => ({ connect() {}, disconnect() {} })
+  decodeAudioData = () => Promise.resolve({ duration: 1 })
+}
+
+/** What was sent to the model, newest last. */
+let asked: string[] = []
+/** What was sent to be spoken. */
+let spoken: string[] = []
+/** Leaves the model's reply open after its first sentence, as if more were still to come. */
+let hold = false
+
+const fakeFetch = vi.fn((input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+  const url = String(input)
+  const body = JSON.parse(String(init?.body ?? '{}'))
+  if (url.startsWith('/api/tts')) {
+    spoken.push(body.text)
+    return Promise.resolve(new Response(new ArrayBuffer(8)))
+  }
+  if (url.startsWith('/api/chat')) {
+    asked.push(body.messages.at(-1).content)
+    const events = ['Bread wants time', '.', ...(hold ? [' So does the dough', '.'] : [])].map((content) => ({
+      type: 'chunk',
+      content
+    }))
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        const send = (event: object) =>
+          controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(event)}\n\n`))
+        events.forEach(send)
+        if (hold) return
+        send({ type: 'done' })
+        controller.close()
+      }
+    })
+    return Promise.resolve(new Response(stream))
+  }
+  return Promise.reject(new Error(`unexpected request: ${url}`))
+})
+
+const square = [
+  { x: -4, z: -4 },
+  { x: 4, z: -4 },
+  { x: 4, z: 4 },
+  { x: -4, z: 4 }
+]
+const kitchen: Stage = {
+  floor: { bounds: [square], objects: [], circles: [] },
+  start: { x: 0, z: 0, yaw: 0 },
+  things: [
+    {
+      id: 'stove',
+      label: 'Stove',
+      words: ['cooker'],
+      at: [2, 1, -2],
+      line: 'Two rings are enough.',
+      use: { on: 'Light the stove', off: 'Turn it down', line: 'A little flame, then.' }
+    }
+  ],
+  seats: []
+}
+const config: AgentConfig = {
+  llm: { llm_provider: 'proxy', activation_state: 'chat-only', proxy_url: '/api/chat' },
+  tts: { mode: 'remote' },
+  stt: { remote: false, language: 'en-US', continuous: true },
+  vad: { microphoneEnabled: false, vadEnabled: false }
+}
+
+const wait = (ms: number) => act(() => new Promise<void>((resolve) => setTimeout(resolve, ms)))
+
+async function mount() {
+  const [{ useAgent }, stage] = await Promise.all([import('./useAgent'), import('./stage')])
+  stage.enterStage(kitchen)
+  stage.setStageStatus({ ready: true })
+  const hook = renderHook(() => useAgent(config))
+  // The model service becomes ready 100 ms after mounting.
+  await wait(150)
+  const say = async (text: string) => {
+    act(() => hook.result.current.actions.submitMessage(text))
+    await wait(30)
+  }
+  const walk = async (seconds: number) => {
+    act(() => {
+      for (let t = 0; t < seconds; t += 0.05)
+        stage.director.tick(0.05, { viewer: { x: 0, z: 2.4 }, look: Math.PI })
+    })
+    await wait(30)
+  }
+  const chat = () =>
+    hook.result.current.state.messages.map((id) => {
+      const { text, isUser } = hook.result.current.actions.getMessagebyId(id)
+      return `${isUser ? 'You' : 'Avatar'}: ${text}`
+    })
+  return { hook, stage, say, walk, chat }
+}
+
+beforeEach(() => {
+  asked = []
+  spoken = []
+  hold = false
+  vi.spyOn(console, 'log').mockImplementation(() => {})
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  vi.stubGlobal('fetch', fakeFetch)
+  vi.stubGlobal('AudioContext', FakeAudioContext)
+  // The speech queue's counter and the shared director are module state.
+  vi.resetModules()
+})
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+it('carries out an order at once, answers it in a few words, and asks no model', async () => {
+  const { stage, say, chat } = await mount()
+  await say('Follow me')
+  expect(stage.director.current).toEqual({ do: 'follow' })
+  expect(asked).toEqual([])
+  expect(spoken).toHaveLength(1)
+  expect(stage.ACKNOWLEDGEMENTS.follow).toContain(spoken[0])
+  expect(chat()).toEqual(['You: Follow me', `Avatar: ${spoken[0]}`])
+})
+
+it('moves and still answers the rest of the sentence', async () => {
+  const { stage, say } = await mount()
+  await say('Come closer and tell me about bread')
+  expect(stage.director.current).toEqual({ do: 'closer' })
+  expect(asked).toHaveLength(1)
+  expect(asked[0]).toMatch(/tell me about bread/i)
+  expect(asked[0]).not.toMatch(/closer/i)
+  expect(spoken).toEqual(['Bread wants time.'])
+})
+
+it('leaves conversation that only sounds like an order to the model', async () => {
+  const { stage, say } = await mount()
+  await say('Can you follow a recipe?')
+  expect(asked).toEqual(['Can you follow a recipe?'])
+  expect(stage.director.busy).toBe(false)
+})
+
+it('says what a thing is started with, and nothing more', async () => {
+  const { stage, say, walk } = await mount()
+  await say('Light the stove')
+  await walk(12)
+  expect(stage.director.using).toEqual(['stove'])
+  expect(asked).toEqual([])
+  expect(spoken).toEqual(['A little flame, then.'])
+  await say('Light the stove')
+  await walk(1)
+  expect(spoken.at(-1)).toBe(stage.REFUSALS.already[0])
+})
+
+it('says why when an order cannot be carried out', async () => {
+  const { stage, say, walk } = await mount()
+  await say('Have a seat')
+  await walk(0.2)
+  expect(stage.REFUSALS.seat).toContain(spoken.at(-1))
+})
+
+it('lists what can be asked for, sentence by sentence', async () => {
+  const { say } = await mount()
+  await say('What can I say?')
+  expect(asked).toEqual([])
+  expect(spoken[0]).toMatch(/^Ask me to come closer/)
+  expect(spoken).toContain('I can show you the stove.')
+})
+
+it('stops talking and walking without a word', async () => {
+  const { stage, say, chat } = await mount()
+  await say('Follow me')
+  const before = spoken.length
+  await say('Stop')
+  expect(stage.director.busy).toBe(false)
+  expect(asked).toEqual([])
+  expect(spoken).toHaveLength(before)
+  expect(chat().at(-1)).toBe('You: Stop')
+})
+
+it('does not talk over a reply when a button moves the avatar', async () => {
+  hold = true
+  const { stage, say, walk } = await mount()
+  await say('Tell me about bread')
+  const before = [...spoken]
+  expect(before.join(' ')).toMatch(/^Bread wants time\./)
+  act(() => void stage.direct({ do: 'show', what: 'stove' }))
+  await walk(8)
+  expect(spoken).toEqual(before)
+})
+
+it('takes every word as conversation while no scene is drawn', async () => {
+  const { stage, say } = await mount()
+  act(() => stage.setStageStatus({ ready: false }))
+  await say('Follow me')
+  expect(asked).toEqual(['Follow me'])
+})
