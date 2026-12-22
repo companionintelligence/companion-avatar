@@ -41,6 +41,8 @@ export interface LLMConfig {
     activation_state?: ActivationState
     /** Selects the conversational style appended to the safety-first system prompt. */
     personality?: string
+    /** The avatar in the scene, whose part the model plays when it is one of the cast. */
+    avatar?: string
     mlc_model?: string
     ollama_url?: string
     ollama_model?: string

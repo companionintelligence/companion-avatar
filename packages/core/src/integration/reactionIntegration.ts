@@ -19,12 +19,14 @@ const EMOTION_TO_CATEGORY: Partial<Record<EmotionType, AnimationCategory>> = {
 /**
  * Build PerformanceData (facial/emote) and an AnimationPerformanceData (body animation)
  * from a conversation message. Uses emotionIntegration as the base and adds animation mapping.
+ * `written` is the feeling a scripted line came with, which its words may not show.
  */
 export const createReactionFromMessage = (
   message: ConversationMessage,
-  messageIndex: number = 0
+  messageIndex: number = 0,
+  written?: EmotionType
 ): { performance: PerformanceData; animation: AnimationPerformanceData | undefined } => {
-  const emotion = detectEmotionFromText(message.text)
+  const emotion = written ?? detectEmotionFromText(message.text)
   //const action = analyzeMessageForActions(message)
   const intensity = getEmotionIntensity(message.text)
   

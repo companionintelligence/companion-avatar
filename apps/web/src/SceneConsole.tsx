@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import {
+  Bike,
+  BookOpen,
   Camera,
+  CookingPot,
   Play,
   RotateCcw,
   Square,
@@ -11,12 +14,15 @@ import {
   X,
   Disc3,
   Monitor,
+  MoonStar,
+  Telescope,
+  Wrench,
   Volume2,
   VolumeX,
   RefreshCw
 } from 'lucide-react'
-import type { JuneTalk, SceneConfig, TourPlayback } from '@ci-avatar/core'
-import './bay.css'
+import type { JuneTalk, SceneConfig, SceneSpec, TourPlayback } from '@ci-avatar/core'
+import './console.css'
 
 type Framing = NonNullable<SceneConfig['bayFraming']>
 
@@ -26,7 +32,22 @@ const transport = {
   Replay: { label: 'Replay tour answer', Icon: RotateCcw }
 }
 
-export function BayControls({
+/** The pictures a scene can give its questions. */
+const icons = {
+  bike: Bike,
+  book: BookOpen,
+  disc: Disc3,
+  moon: MoonStar,
+  pot: CookingPot,
+  screen: Monitor,
+  telescope: Telescope,
+  wrench: Wrench
+}
+
+/** The panel of a scene with a host: the camera, the transport of the scripted tour, two questions and the room's sound. */
+export function SceneConsole({
+  scene,
+  host,
   framing,
   onFramingChange,
   talk,
@@ -35,6 +56,9 @@ export function BayControls({
   playback,
   ask
 }: {
+  scene: SceneSpec
+  /** The avatar's name. */
+  host: string
   framing: Framing
   onFramingChange: (framing: Framing) => void
   talk?: JuneTalk
@@ -58,11 +82,13 @@ export function BayControls({
     return () => document.removeEventListener('visibilitychange', pause)
   }, [])
   return (
-    <section className="bay-console" aria-label="Bay 07 tour">
+    <section className="bay-console" aria-label={`${scene.title ?? scene.label} tour`}>
       <div className="bay-label">
         <div>
-          <strong>Night shift</strong>
-          <span>June · {scripted ? 'Scripted tour' : 'Model chat'}</span>
+          <strong>{scene.title ?? scene.label}</strong>
+          <span>
+            {host} · {scripted ? 'Scripted tour' : 'Model chat'}
+          </span>
         </div>
         <div className="bay-camera">
           <Camera aria-hidden="true" size={17} />
@@ -124,37 +150,42 @@ export function BayControls({
           </>
         ) : (
           <>
-            <button onClick={() => ask('Show me the tape drives')}>
-              <Disc3 />
-              Tape drives
-            </button>
-            <button onClick={() => ask('What is on the green screen?')}>
-              <Monitor />
-              Green screen
+            {scene.guide?.asks.map(({ label, ask: question, icon }) => {
+              const Icon = icons[icon as keyof typeof icons] ?? MessageCircle
+              return (
+                <button key={label} onClick={() => ask(question)}>
+                  <Icon />
+                  {label}
+                </button>
+              )
+            })}
+          </>
+        )}
+        {scene.sound && (
+          <>
+            <audio
+              ref={bed}
+              preload="none"
+              loop
+              src={scene.sound}
+              onPlaying={() => setSound(true)}
+              onPause={() => setSound(false)}
+            />
+            <button
+              aria-pressed={sound}
+              onClick={() => {
+                const audio = bed.current
+                if (!audio) return
+                setError(false)
+                if (!audio.paused) audio.pause()
+                else void audio.play().catch(() => setError(true))
+              }}
+            >
+              {error ? <RefreshCw /> : sound ? <VolumeX /> : <Volume2 />}
+              {error ? 'Retry sound' : sound ? 'Mute room' : 'Room sound'}
             </button>
           </>
         )}
-        <audio
-          ref={bed}
-          preload="none"
-          loop
-          src="/assets/environments/bay07.wav"
-          onPlaying={() => setSound(true)}
-          onPause={() => setSound(false)}
-        />
-        <button
-          aria-pressed={sound}
-          onClick={() => {
-            const audio = bed.current
-            if (!audio) return
-            setError(false)
-            if (!audio.paused) audio.pause()
-            else void audio.play().catch(() => setError(true))
-          }}
-        >
-          {error ? <RefreshCw /> : sound ? <VolumeX /> : <Volume2 />}
-          {error ? 'Retry sound' : sound ? 'Mute room' : 'Room sound'}
-        </button>
       </div>
       {talk?.error && <p role="alert">{talk.error}</p>}
     </section>

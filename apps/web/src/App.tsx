@@ -1,4 +1,4 @@
-import { BayControls } from './BayControls'
+import { SceneConsole } from './SceneConsole'
 import type { XRStore } from '@react-three/xr'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSimpleStore } from '@hexafield/simple-store/react'
@@ -6,8 +6,13 @@ import { ConversationMachine, toDisplayStatus } from '@ci-avatar/engine'
 
 import {
   Viewport3D,
-  inBay07,
-  sceneInUrl,
+  openScene,
+  sceneFor,
+  AvatarState,
+  castVoice,
+  characterFor,
+  characterName,
+  MovePanel,
   tourPlayback,
   useJuneTalk,
   AvatarCaptionOverlay,
@@ -36,7 +41,6 @@ import {
   useHasWebGPU,
   type SceneActions,
   type SceneConfig,
-  type EnvironmentPreset,
   type ActivationState,
   setConversationStatus,
   type AvatarConversationStatus,
@@ -59,10 +63,6 @@ const config = {
   llm: defaultLLMConfig
 }
 
-// ?env= names a scene (see SCENES in @ci-avatar/core). The store shell opens on June's on a fresh installation.
-const openingScene = (): EnvironmentPreset | undefined =>
-  sceneInUrl(location.search) ?? (inBay07() ? 'retrofutura' : undefined)
-
 export const App = () => {
   const { isMobile } = useResponsiveLayout()
 
@@ -74,14 +74,18 @@ export const App = () => {
     return () => window.removeEventListener('resize', resize)
   }, [])
 
-  const [environment] = useState(openingScene)
+  const [scene] = useState(openScene)
   const [framing, setFraming] = useState<NonNullable<SceneConfig['bayFraming']>>('room')
-  const activeSceneConfig = useMemo(() => {
-    if (environment === 'retrofutura') return { ...sceneConfig, environment, bayFraming: framing }
-    return environment ? { ...sceneConfig, environment } : sceneConfig
-  }, [environment, framing])
-
-  const tour = activeSceneConfig.environment === 'retrofutura'
+  const activeSceneConfig = useMemo(
+    () => (scene ? { ...sceneConfig, environment: scene.id, bayFraming: framing } : sceneConfig),
+    [scene, framing]
+  )
+  // A scene with a host has a script, a console and a sound of its own.
+  const tour = Boolean(scene?.guide)
+  const [{ selectedModel }] = useSimpleStore(AvatarState)
+  const character = characterFor(selectedModel)
+  const avatarName = character?.name ?? (tour ? characterName(selectedModel) : undefined)
+  const [moveOpen, setMoveOpen] = useState(false)
   const dockTranscript = tour && isMobile && portraitHeight
   const xrStore = useRef<XRStore | null>(null)
   const [appState, setAppState] = useSimpleStore(AppConfigState)
@@ -120,8 +124,8 @@ export const App = () => {
       },
       // Live voice config, same precedence as the LLM: an appliance pointed at
       // its HeadTTS sidecar gets phoneme-accurate lip-sync with no rebuild.
-      tts: tour && ttsSettings.mode === 'browser' && !ttsSettings.voice
-        ? { ...ttsSettings, voice: 'female', bayTour: llmSettings.llm_provider === 'script' } : ttsSettings,
+      // A host's own scene is the one place where all they can say in the demo is recorded.
+      tts: castVoice(ttsSettings, character, llmSettings.llm_provider === 'script' && scene?.host === selectedModel),
       stt: sttSettings,
       autoSubmitEnabled: appState.autoSubmitEnabled,
       bargeInEnabled: appState.bargeInEnabled,
@@ -130,7 +134,7 @@ export const App = () => {
         microphoneEnabled: appState.microphone
       }
     }),
-    [tour, sessionState, appState.autoSubmitEnabled, appState.bargeInEnabled, appState.microphone, llmSettings, ttsSettings, sttSettings]
+    [scene, selectedModel, character, sessionState, appState.autoSubmitEnabled, appState.bargeInEnabled, appState.microphone, llmSettings, ttsSettings, sttSettings]
   )
 
   // The mic is asked for only when voice input is turned on. When it cannot be had, the setting goes off,
@@ -291,7 +295,7 @@ export const App = () => {
 
   return (
     <div className="app-container">
-      <div className={dockTranscript && transcriptOpen && !controlsOpen
+      <div className={dockTranscript && transcriptOpen && !controlsOpen && !moveOpen
         ? 'viewport-container bay-transcript-open'
         : 'viewport-container'}>
         <Viewport3D
@@ -310,7 +314,13 @@ export const App = () => {
           analyser={voiceAnalyser}
           micError={!agent.state.sttAllowed ? 'Microphone access is unavailable' : null}
           showWaveform={!isMobile}
-          style={controlsOpen ? { display: 'none' } : { left: 'calc(10rem + env(safe-area-inset-left))', bottom: 'calc(1.25rem + env(safe-area-inset-bottom))', maxWidth: 'calc(100% - 10rem - 1.25rem)' }}
+          // Between the Controls and Move buttons.
+          style={controlsOpen ? { display: 'none' } : {
+            left: `calc(${isMobile ? '8.25rem' : '10rem'} + env(safe-area-inset-left))`,
+            bottom: 'calc(1.25rem + env(safe-area-inset-bottom))',
+            maxWidth: `calc(100% - ${isMobile ? '12.75rem' : '19rem'} - env(safe-area-inset-left) - env(safe-area-inset-right))`,
+            boxSizing: 'border-box'
+          }}
           // The pill and its Stop turn the same setting as the Mic button, so the button never reads
           // off while the microphone is open, or on after Stop.
           onPillClick={() =>
@@ -329,7 +339,7 @@ export const App = () => {
           }}
         />
         <AvatarCaptionOverlay
-          characterName={tour ? 'June' : undefined}
+          characterName={avatarName}
           visible={voiceStatus === 'listening' || (!(dockTranscript && transcriptOpen) && (voiceStatus === 'speaking' || Boolean(tour && lastReply && !lastReply.isUser && !lastReply.reported && !controlsOpen)))}
           text={voiceStatus === 'listening' || voiceStatus === 'speaking' ? voiceCaption : tour && !lastReply?.reported ? lastReply?.text ?? '' : ''}
           speaker={voiceStatus === 'listening' ? 'user' : 'avatar'}
@@ -344,20 +354,26 @@ export const App = () => {
               : undefined
           }
         />
-        {tour ? !controlsOpen && <BayControls
+        {scene && tour ? !controlsOpen && <SceneConsole
+          scene={scene}
+          host={avatarName ?? 'Your guide'}
           framing={framing}
           onFramingChange={setFraming}
           talk={talk}
           scripted={llmSettings.llm_provider === 'script'}
           talking={voiceStatus === 'speaking'}
           playback={tourPlayback(agent, lastReply,
-            llmSettings.llm_provider === 'script' && agentConfig.tts.mode === 'browser' &&
-            agentConfig.tts.bayTour === true && !appState.microphone && !showOnboarding && !reportingId
+            agentConfig.tts.recordings && !appState.microphone && !showOnboarding && !reportingId ? character : undefined
           )}
-          ask={(question) => {
-            agent.actions.submitMessage(question)
-            agent.actions.setEmotion(question.includes('tape') ? 'happy' : 'alert')
-          }} /> : <LogoOverlay />}
+          ask={agent.actions.submitMessage} /> : <LogoOverlay />}
+        {!controlsOpen && (
+          <MovePanel
+            name={avatarName}
+            stage={sceneFor(scene?.id).stage}
+            open={moveOpen}
+            onOpenChange={setMoveOpen}
+          />
+        )}
         <ChatOverlay config={appState} agent={agent} />
         <ControlOverlay
           config={appState}
@@ -371,7 +387,7 @@ export const App = () => {
           onActivationStateChange={setActivationState}
         />
         <ChatPanel
-          characterName={tour ? 'June' : undefined}
+          characterName={avatarName}
           startCollapsed={tour}
           dockAboveInput={dockTranscript}
           onVisibilityChange={setTranscriptOpen}

@@ -6,9 +6,13 @@ import { ConversationMachine, toDisplayStatus } from '@ci-avatar/engine'
 import {
   Viewport3D,
   AvatarCaptionOverlay,
+  AvatarState,
+  castVoice,
+  characterFor,
+  characterName,
+  openScene,
   tourPlayback,
   type SceneConfig,
-  inBay07,
   useJuneTalk,
   ChatOverlay,
   ChatPanel,
@@ -110,12 +114,18 @@ function markOnboarded(): void {
 }
 
 export const App = () => {
-  const tour = inBay07()
+  const [scene] = useState(openScene)
+  const tour = Boolean(scene?.guide)
+  const [{ selectedModel }] = useSimpleStore(AvatarState) as [{ selectedModel: string }, unknown]
+  const character = characterFor(selectedModel)
+  const avatarName = character?.name ?? (tour ? characterName(selectedModel) : undefined)
   const [controlsOpen, setControlsOpen] = useState(!tour)
   const [chatOpen, setChatOpen] = useState(!tour)
   const [framing, setFraming] = useState<NonNullable<SceneConfig['bayFraming']>>('room')
-  const activeSceneConfig = useMemo(() =>
-    tour ? { ...sceneConfig, environment: 'retrofutura' as const, bayFraming: framing } : sceneConfig, [tour, framing])
+  const activeSceneConfig = useMemo(
+    () => (scene ? { ...sceneConfig, environment: scene.id, bayFraming: framing } : sceneConfig),
+    [scene, framing]
+  )
   useResponsiveLayout()
 
   const xrStore = useRef<XRStore | null>(null)
@@ -147,8 +157,7 @@ export const App = () => {
         ...llmSettings,
         activation_state: activationState
       },
-      tts: tour && ttsSettings.mode === 'browser' && !ttsSettings.voice
-        ? { ...ttsSettings, voice: 'female', bayTour: llmSettings.llm_provider === 'script' } : ttsSettings,
+      tts: castVoice(ttsSettings, character, llmSettings.llm_provider === 'script' && scene?.host === selectedModel),
       stt: sttSettings,
       autoSubmitEnabled: appState.autoSubmitEnabled,
       bargeInEnabled: appState.bargeInEnabled,
@@ -159,7 +168,9 @@ export const App = () => {
     }),
     [
       activationState,
-      tour,
+      scene,
+      selectedModel,
+      character,
       appState.autoSubmitEnabled,
       appState.bargeInEnabled,
       appState.microphone,
@@ -314,19 +325,18 @@ export const App = () => {
           onSceneActionsReady={setSceneActions}
           webGPUEnabled={webGPUEnabled}
         />
-        {guideVisible && <SpatialGuide
-          playback={tourPlayback(agent, lastReply, agentConfig.tts.bayTour === true && !appState.microphone)}
+        {scene && guideVisible && <SpatialGuide
+          scene={scene}
+          host={avatarName ?? 'Your guide'}
+          playback={tourPlayback(agent, lastReply, agentConfig.tts.recordings && !appState.microphone ? character : undefined)}
           talk={talk}
           scripted={!repliesAreGenerated}
           framing={framing}
           changeView={setFraming}
-          ask={(question) => {
-            agent.actions.submitMessage(question)
-            agent.actions.setEmotion(question.includes('tape') ? 'happy' : 'alert')
-          }}
+          ask={agent.actions.submitMessage}
         />}
         {guideVisible && !chatOpen && lastReply && !lastReply.isUser && !lastReply.reported && (
-          <AvatarCaptionOverlay characterName="June" text={lastReply.text} style={{
+          <AvatarCaptionOverlay characterName={avatarName} text={lastReply.text} style={{
             bottom: 'calc(14rem + env(safe-area-inset-bottom))', fontSize: '1.12rem', width: 'min(42rem, 78%)', background: '#051e26ed'
           }}/>
         )}
@@ -349,7 +359,7 @@ export const App = () => {
           <ChatPanel
             startCollapsed={tour}
             onVisibilityChange={setChatOpen}
-            characterName={tour ? 'June' : undefined}
+            characterName={avatarName}
             messages={agent.state.messages.map((id) =>
               agent.services.conversation.actions.getMessagebyId(id)
             )}

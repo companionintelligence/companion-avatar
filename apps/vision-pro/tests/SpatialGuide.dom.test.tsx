@@ -1,11 +1,19 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { sceneFor } from '@ci-avatar/core/components/scene/environment/scenes'
 import { SpatialGuide } from '../src/SpatialGuide'
 
 afterEach(cleanup)
 const byName = (name: string) => screen.getByRole('button', { name })
-const base = () => ({ scripted: true, ask: vi.fn(), framing: 'room' as const, changeView: vi.fn() })
+const base = () => ({
+  scene: sceneFor('retrofutura'),
+  host: 'June',
+  scripted: true,
+  ask: vi.fn(),
+  framing: 'room' as const,
+  changeView: vi.fn()
+})
 
 describe('Bay 07 spatial controls', () => {
   it('separates pointer and keyboard framing from topic requests', async () => {

@@ -228,7 +228,7 @@ describe('bundled June tour', () => {
         })
       })
       vi.stubGlobal('fetch', request)
-      const { result } = renderHook(() => useTTSService({ config: { mode: 'browser', bayTour: true } }))
+      const { result } = renderHook(() => useTTSService({ config: { mode: 'browser', recordings: 'june' } }))
       await act(async () => {
         await result.current.actions.speak('Those reels hold magnetic tape.')
       })

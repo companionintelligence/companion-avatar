@@ -1,5 +1,6 @@
 import type { WebWorkerMLCEngine } from '@mlc-ai/web-llm'
 
+import type { EmotionType } from '../emote/emoteTypes'
 import type { LatestInterrupt } from './llmInterrupt'
 import type { ActivationState } from './config/llmConfig'
 
@@ -64,6 +65,8 @@ export interface LLMResponse {
   bcounter?: number
   /** The app's own words (not sent, not reachable), not a reply from the model. */
   notice?: boolean
+  /** The feeling a scripted reply was written with. Without one it is read from the words. */
+  emotion?: EmotionType
 }
 
 export interface LLMStatusUpdate {

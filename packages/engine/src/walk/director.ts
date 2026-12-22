@@ -276,9 +276,14 @@ export class Director {
 
   /** The names an order can use here. */
   vocabulary(name?: string): Vocabulary {
+    // What a button calls a thing is always one of its names.
+    const called = ({ id, label, words }: { id: string; label: string; words: readonly string[] }) => ({
+      id,
+      words: [...new Set([label.toLowerCase(), ...words])]
+    })
     const things: Named[] = [
-      ...this.stage.things.map(({ id, words }) => ({ id, words })),
-      ...this.stage.seats.map(({ id, words }) => ({ id, words, seat: true }))
+      ...this.stage.things.map(called),
+      ...this.stage.seats.map((seat) => ({ ...called(seat), seat: true }))
     ]
     return { name, things, repeat: !!this.last }
   }

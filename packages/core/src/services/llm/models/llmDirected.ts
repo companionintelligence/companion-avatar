@@ -1,12 +1,17 @@
-import { inBay07, tourReply } from '../config/bay07'
+import { AvatarState } from '../../../components/scene/avatar/avatarState'
+import { openScene } from '../../../components/scene/environment/scenes/openScene'
+import { characterName } from '../../characters'
+import type { EmotionType } from '../../emote/emoteTypes'
+import { guideReply, mentions } from '../config/guide'
 import { DIRECTED_RESPONSES_URL } from '../config/llmConfig'
 import { readLatestInterrupt } from '../llmInterrupt'
 import type { LLMParams, LLMResult } from '../llmTypes'
 
 export interface DirectedResponse {
-  id: string
+  id?: string
   response: string
-  emotion?: string
+  /** The face to say it with, one of the app's own emotions. Left out, it is read from the words. */
+  emotion?: EmotionType
 }
 
 export interface TriggerGroup {
@@ -48,12 +53,6 @@ function getTriggerList(group: TriggerGroup): string[] {
   return []
 }
 
-/** Whether `trigger` occurs in `message` as words of their own: "yo" is not in "you", nor "hi" in "this". */
-function says(message: string, trigger: string): boolean {
-  const escaped = trigger.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  return new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}($|[^\\p{L}\\p{N}])`, 'u').test(message)
-}
-
 function findResponse(userMessage: string, config: DirectedConfig): DirectedResponse | null {
   const lowerMessage = userMessage.toLowerCase().trim()
 
@@ -70,7 +69,7 @@ function findResponse(userMessage: string, config: DirectedConfig): DirectedResp
   // Find partial trigger match (message contains any trigger as whole words)
   const partialMatch = config.triggers.find((group) => {
     const triggers = getTriggerList(group).map((t) => t.toLowerCase())
-    return triggers.some((t) => says(lowerMessage, t))
+    return triggers.some((t) => mentions(lowerMessage, t))
   })
   if (partialMatch) {
     const randomIndex = Math.floor(Math.random() * partialMatch.responses.length)
@@ -107,11 +106,14 @@ export async function llmDirected(params: LLMParams): Promise<LLMResult> {
   setThinking?.(true)
 
   try {
-    // Load responses
-    const config = inBay07() ? null : await loadDirectedResponses()
-    const directedResponse = config
-      ? findResponse(userMessage, config) || getDefaultResponse(config)
-      : { response: tourReply(userMessage) }
+    // A scene with a host has a script of its own. The rest share one file.
+    const scene = openScene()
+    let directedResponse: DirectedResponse | null | undefined =
+      scene && guideReply(scene, userMessage, characterName(AvatarState.get().selectedModel))
+    if (!directedResponse) {
+      const config = await loadDirectedResponses()
+      directedResponse = findResponse(userMessage, config) || getDefaultResponse(config)
+    }
 
     if (!directedResponse) {
       setThinking?.(false)
@@ -141,7 +143,8 @@ export async function llmDirected(params: LLMParams): Promise<LLMResult> {
           final: i === sentences.length - 1,
           interrupt,
           rcounter: 1000,
-          bcounter
+          bcounter,
+          emotion: directedResponse.emotion
         })
       }
 

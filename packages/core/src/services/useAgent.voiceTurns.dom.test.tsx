@@ -423,12 +423,12 @@ describe('audio during a visitor gesture', () => {
     vi.stubGlobal('fetch', recordings)
     const { agent } = await mountAgent(config({
       llm: { llm_provider: 'script' },
-      tts: { mode: 'browser', bayTour: true },
+      tts: { mode: 'browser', recordings: 'june' },
       vad: { microphoneEnabled: false }
     }))
     act(() => { agent().actions.addMessage(tourReply('tape'), false) })
     const [id] = agent().state.messages
-    const control = () => tourPlayback(agent(), agent().actions.getMessagebyId(id), true)
+    const control = () => tourPlayback(agent(), agent().actions.getMessagebyId(id), { id: 'june', name: 'June' })
     expect(control()?.action).toBe('Replay')
     act(() => control()?.run())
     await flush()
@@ -463,7 +463,7 @@ describe('audio during a visitor gesture', () => {
       resume = resume
     }
     vi.stubGlobal('AudioContext', Suspended)
-    const mounted = await mountAgent(config({ tts: { mode: 'browser', bayTour: true } }))
+    const mounted = await mountAgent(config({ tts: { mode: 'browser', recordings: 'june' } }))
     act(() => {
       mounted.agent().actions.submitMessage('  ')
       expect(resume).not.toHaveBeenCalled()

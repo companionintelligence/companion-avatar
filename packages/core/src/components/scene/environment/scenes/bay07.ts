@@ -1,3 +1,4 @@
+import { AvatarOptions } from '../../avatar/AvatarOptions'
 import type { SceneSpec } from './sceneSpec'
 
 /**
@@ -7,8 +8,29 @@ import type { SceneSpec } from './sceneSpec'
 export const bay07: SceneSpec = {
   id: 'retrofutura',
   label: 'Bay 07 · Night shift',
+  title: 'Night shift',
   about: 'June’s 1976 computer room',
   room: true,
+  host: AvatarOptions['Rocketbox Female 07'],
+  sound: '/assets/environments/bay07.wav',
+  guide: {
+    hello:
+      'Welcome to Bay Seven. I’m {name}, your guide on the night shift. Shall we start with the tape drives or the green screen?',
+    setting: 'The visitor can see six twin-reel tape drives, an amber status panel and two green monitors.',
+    topics: [
+      {
+        id: 'sound',
+        words: ['noise', 'sound', 'hear', 'hum', 'fan', 'fans'],
+        line: 'That low hum is the cooling system. Listen for the higher whir when a tape drive starts to spin.'
+      }
+    ],
+    otherwise:
+      'This is a scripted tour. Ask me about the tape drives, the green screen, or the sound of the room.',
+    asks: [
+      { label: 'Tape drives', ask: 'Show me the tape drives', icon: 'disc' },
+      { label: 'Green screen', ask: 'What is on the green screen?', icon: 'screen' }
+    ]
+  },
   look: {
     cameraDistance: 2.27,
     portraitCameraDistance: 2.85,

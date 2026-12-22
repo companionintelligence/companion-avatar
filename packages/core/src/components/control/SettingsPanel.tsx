@@ -56,6 +56,8 @@ import { CC0_AVATAR_SOURCES } from '../scene/avatar/cc0Avatars'
 import { ORB_AVATAR_OPTIONS } from '../scene/avatar/orb/orbCatalog'
 import { AvatarState } from '../scene/avatar/avatarState'
 import { setSelectedAvatarModel } from '../scene/avatar/avatarState'
+import { SCENES } from '../scene/environment/scenes'
+import { characterName } from '../../services/characters'
 import { getActiveFacialRig } from '../../services/face/faceCompositorRegistry'
 import { AccountSettings } from './AccountSettings'
 import { ErrorSharing } from './ErrorSharing'
@@ -107,7 +109,7 @@ const aboutRowStyle: React.CSSProperties = {
 const faceLimitations: Readonly<Record<string, string>> = {
   Scout: 'body motion only',
   Erik: 'body motion only',
-  Maya: 'body motion only',
+  Mira: 'body motion only',
   Brit: 'basic mouth motion',
   Liam: 'basic mouth motion',
   'Liam CES': 'basic mouth motion'
@@ -772,10 +774,12 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
 
         <SectionHeader icon={<UserRound size={13} aria-hidden />}>Avatar</SectionHeader>
         <div style={{ display: 'grid', gap: 8, marginBottom: 12 }}>
-          <nav aria-label="Start a scene" style={{display:'flex', gap:12, flexWrap:'wrap'}}>
-            <a href="?env=retrofutura" style={{color:'inherit', paddingBlock:12}}>Night Shift with June</a>
-            <a href="?env=datacenter-1970s" style={{color:'inherit', paddingBlock:12}}>Research lab</a>
-            <a href="?env=none" style={{color:'inherit', paddingBlock:12}}>Studio</a>
+          <nav aria-label="Start a scene" style={{ display: 'flex', columnGap: 12, flexWrap: 'wrap' }}>
+            {SCENES.map(({ id, title, label, host }) => (
+              <a key={id} href={'?env=' + id} style={{ color: 'inherit', paddingBlock: 12 }}>
+                {host ? `${title ?? label} with ${characterName(host)}` : (title ?? label)}
+              </a>
+            ))}
           </nav>
           <small>Opening a scene starts a new session. Save changes first.</small>
           <label style={labelStyle} htmlFor="settings-avatar">

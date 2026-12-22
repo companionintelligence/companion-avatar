@@ -418,10 +418,10 @@ const rules: Rule[] = [
   ),
   perform(
     'phone',
-    '(?:answer|pick up) (?:the|your) phone|take (?:a|the|that) call|pretend to be on the phone'
+    '(?:answer|pick up) (?:the|your) phone|(?:take|make) (?:a|the|that) (?:phone )?call|pretend to be on the phone'
   ),
   perform('text', '(?:check|look at|get out|play with) your phone'),
-  perform('read', 'read (?:the|a|your) (?:paper|newspaper)'),
+  perform('read', 'read (?:(?:the|a|your) (?:paper|newspaper|book)|something)'),
   perform('knock', 'knock(?: (?:on|at) (?:the|that|a) (?:door|wall))?'),
   {
     re: /^(?:do (?:it|that) (?:again|one more time|once more)|again|one more time|once more|encore)\b/i,

@@ -9,8 +9,9 @@ import { getAudioGraph } from './audioGraph'
 import { mark as markLatency } from '../telemetry/latency'
 
 import { isIOSShell } from '../../config/nativeShell'
-import { inBay07, juneRecording } from '../llm/config/bay07'
+import { inBay07 } from '../llm/config/bay07'
 import { cleanText } from './textUtils'
+import { recordingOf, type LineTimings } from './recordings'
 import { createSyntheticSpeechWav, syntheticSpeechDuration, syntheticWordTimings } from './syntheticSpeech'
 import { type TTSConfig, type WhisperData, defaultTTSConfig, voiceFor } from './ttsConfig'
 import { LOCAL_TTS_SILENCE_MS, type VitsCancel, type VitsReply, type VitsRequest } from './vitsMessages'
@@ -60,7 +61,7 @@ interface QueuedMessage {
   stream?: TimedStream
   motion?: FaceTrack
   /** Word/viseme timings from a timing-capable upstream (Tier A). */
-  timings?: { words: string[]; wtimes: number[]; wdurations: number[]; visemes?: string[]; vtimes?: number[]; vdurations?: number[] }
+  timings?: LineTimings
   error?: string
 }
 
@@ -434,7 +435,7 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
 
       const payload = (await response.json()) as {
         audio?: string
-        timings?: { words: string[]; wtimes: number[]; wdurations: number[]; visemes?: string[]; vtimes?: number[]; vdurations?: number[] }
+        timings?: LineTimings
       }
       if (!payload.audio) throw new Error('Timed TTS returned no audio')
 
@@ -510,18 +511,19 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
         if (config.mode === 'remote') {
           await generateRemoteAudio(message)
         } else if (config.mode === 'browser') {
-          const recording = config.bayTour && juneRecording(message.text)
+          const recording = recordingOf(config.recordings, message.text)
           if (recording) {
             try {
               // Capacitor iOS serves ordinary MP3s as URLResponse. WebKit
               // reports status 0 and no MIME header, dropping the packaged voice.
               // An open range returns the whole file as HTTP 206 with its MIME type.
-              const res = await fetch(recording, {
+              const res = await fetch(recording.url, {
                 signal: message.controller.signal,
                 ...(isIOSShell() ? { headers: { Range: 'bytes=0-' } } : {})
               })
               if (res.ok && res.headers.get('Content-Type')?.startsWith('audio/')) {
                 message.audio = await res.arrayBuffer()
+                message.timings = recording.timings
               }
             } catch (error) {
               if (message.controller.signal.aborted) throw error
@@ -563,7 +565,7 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
         message.error = errMessage
       }
     },
-    [config.bayTour, config.mode, generateRemoteAudio, generateBrowserAudio, generateLocalAudio, generatePocketAudio, generateSyntheticAudio, generateTimedAudio]
+    [config.recordings, config.mode, generateRemoteAudio, generateBrowserAudio, generateLocalAudio, generatePocketAudio, generateSyntheticAudio, generateTimedAudio]
   )
 
   const startGeneration = useCallback(

@@ -103,7 +103,7 @@ flowchart LR
 > (**Yuki, Kenji**) bind happy/angry/sad/surprised/relaxed + the five visemes and express clearly;
 > some realistic imports (**Erik**) declare the preset names but bind them to nothing (≈7 unnamed
 > morphs) — `expressionManager.setValue('happy', 0.8)` succeeds and `update()` runs, but the mesh
-> doesn't move, so the face reads as neutral. Helmeted VRMs (Maya = Sport Woman) occlude the face
+> doesn't move, so the face reads as neutral. Helmeted VRMs (Mira = Sport Woman) occlude the face
 > entirely. GLB (`arkit`/`oculus-viseme`) heads drive morph influences directly and always express.
 > The [visual-tests faces page](visual-tests/faces.md) uses Yuki/Kenji for VRM faces; Erik is body-only.
 
@@ -119,7 +119,7 @@ avatars** (MIT, see [NOTICE.md](../NOTICE.md)).
 | GLB — RPM / misc | RPM-Mixamo-T-Pose, Unbranded Woman | oculus-viseme / arkit |
 | GLB — one-morph | Brit, Liam, Liam CES | none (two morphs: `mouthOpen`, `mouthSmile`) |
 | VRM — legacy | Work Boy, Casual Person, Yuki, Sport Woman, Casual Man, Sport Boy, Kenji | vrm-basic |
-| VRM — unbound expressions | Erik, Maya, Scout | body motion only |
+| VRM — unbound expressions | Erik, Mira, Scout | body motion only |
 | HumGen — native VRM | **Aria** | arkit (ARKit-52 as VRM custom expressions) |
 | GLB — Microsoft Rocketbox (Biped) | Rocketbox Female 01, 02, 09, 13 and Male 01, 05, 09, 13 (`mid` level) | arkit with the 15 visemes |
 

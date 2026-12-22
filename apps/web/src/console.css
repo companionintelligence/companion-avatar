@@ -127,7 +127,8 @@
     padding: 0.36rem;
   }
   .bay-label {
-    margin-bottom: 0.25rem;
+    /* The Chat button lies over the end of this row. */
+    margin: 0 2.4rem 0.25rem 0.16rem;
   }
   .bay-label strong,
   .bay-label span,

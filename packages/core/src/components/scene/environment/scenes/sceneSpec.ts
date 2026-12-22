@@ -1,4 +1,5 @@
 import type { Stage } from '@ci-avatar/engine/walk'
+import type { EmotionType } from '../../../../services/emote/emoteTypes'
 import type { EnvironmentPreset } from '../environmentTypes'
 
 /**
@@ -48,6 +49,42 @@ export interface SceneLook {
   rigScale: number
 }
 
+/** Something a host can be asked about that is not a thing to walk to. */
+export interface GuideTopic {
+  id: string
+  /** Whole words or phrases that raise it, in lower case. */
+  words: readonly string[]
+  line: string
+  emotion?: EmotionType
+}
+
+/**
+ * What the host of a scene says about it when no model is connected, and what a model is told.
+ *
+ * Every line here is spoken, and recorded in the host's voice: short sentences, each ending in one of . ! ?, with no
+ * other full stops in them ("Doctor", not "Dr.") and numbers written as words. A line keeps its recording only while
+ * its words stay exactly the same.
+ */
+export interface SceneGuide {
+  /** The answer to "hello" and "who are you?". */
+  hello: string
+  /** For a model: what is here, in a sentence that starts "The visitor can see". */
+  setting: string
+  topics: readonly GuideTopic[]
+  /** The answer to anything else. It says that the replies are scripted, and what to ask instead. */
+  otherwise: string
+  /** Two questions to offer on buttons. Each is answered by a thing or a topic. */
+  asks: readonly GuideAsk[]
+}
+
+export interface GuideAsk {
+  /** On the button: one or two words. */
+  label: string
+  ask: string
+  /** A picture for the button, one of the names in the page's SceneConsole. */
+  icon?: string
+}
+
 /**
  * Everything about a scene but how it is drawn: what the settings list, the page and the avatar's feet
  * need to know. It holds no three.js, so the settings panel can read it. `rooms.tsx` draws them.
@@ -55,6 +92,8 @@ export interface SceneLook {
 export interface SceneSpec {
   id: EnvironmentPreset
   label: string
+  /** Shorter, for the console of a scene with a host. */
+  title?: string
   /** One line for the settings list. */
   about: string
   look: SceneLook
@@ -64,6 +103,14 @@ export interface SceneSpec {
   room: boolean
   /** For a room lit from all over, where the avatar has a soft shadow at its feet and casts none. */
   softShadow?: boolean
+  /**
+   * Who is at home here, as an avatar source. They open with the scene. The person's own choice of avatar is kept for
+   * the scenes that have no host.
+   */
+  host?: string
+  guide?: SceneGuide
+  /** The room's own sound, a loop. */
+  sound?: string
 }
 
 /** The names of the groups the room and the avatar are drawn in, for whoever needs to tell them apart. */

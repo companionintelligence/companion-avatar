@@ -53,7 +53,7 @@ Run the [private web server](scripts/live-stories/README.md) to talk with Maya a
 
 ## Night Shift
 
-On a build with [Bay 07](packages/core/src/services/llm/config/bay07.node.test.ts), append `?env=retrofutura` to the web address or select **Night Shift with June** in Settings. Choose **Tape drives** or **Green screen**, then ask about the room. Room sound is optional. Open **Chat** for the transcript. **Studio** returns to your saved character. The tour uses scripted answers until a chat service is configured.
+On a build with [Bay 07](packages/core/src/services/llm/config/bay07.node.test.ts), append `?env=retrofutura` to the web address or select **Night shift with June** in Settings. Choose **Tape drives** or **Green screen**, then ask about the room. Room sound is optional. Open **Chat** for the transcript. **Studio** returns to your saved character. The tour uses scripted answers until a chat service is configured.
 
 To try a private Companion Hub pool session, install the workspace dependencies, then run the following from the repository root. Replace the example origin with the HTTPS address listed for your Hub in Portal.
 

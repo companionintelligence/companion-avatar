@@ -1,0 +1,85 @@
+import type { Meta, StoryObj } from '@storybook/react-vite'
+import { useState, type ComponentProps } from 'react'
+import { expect, fn, userEvent, within } from 'storybook/test'
+
+import { StageState } from '../../services/stage'
+import { sceneFor } from '../scene/environment/scenes'
+import { MovePanel } from './MovePanel'
+
+/** The page keeps the panel open or shut, so the story does too. */
+function Page(args: ComponentProps<typeof MovePanel>) {
+  const [open, setOpen] = useState(args.open)
+  return (
+    <MovePanel
+      {...args}
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next)
+        args.onOpenChange(next)
+      }}
+    />
+  )
+}
+
+const still = { ready: true, text: '', busy: false, seated: false, following: false, away: false }
+const inScene =
+  (change: Partial<typeof still> = {}) =>
+  () => {
+    StageState.set((prev) => ({ ...prev, ...still, ...change }))
+  }
+
+const meta = {
+  title: 'Control/MovePanel',
+  component: MovePanel,
+  render: (args) => <Page {...args} />,
+  beforeEach: inScene(),
+  args: { name: 'June', stage: sceneFor('retrofutura').stage, open: true, onOpenChange: fn() }
+} satisfies Meta<typeof MovePanel>
+
+export default meta
+type Story = StoryObj<typeof meta>
+
+export const Open: Story = {}
+
+export const Closed: Story = { args: { open: false } }
+
+/** Stop is in reach with the panel shut. */
+export const Walking: Story = {
+  args: { open: false },
+  beforeEach: inScene({ busy: true, text: 'Walking' }),
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByRole('button', { name: 'Stop' })).toBeVisible()
+  }
+}
+
+/** The way out of a state takes the place of the way in. */
+export const SeatedAndFollowing: Story = {
+  beforeEach: inScene({ seated: true, following: true, away: true }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(canvas.getByRole('button', { name: 'Stand up' })).toBeInTheDocument()
+    await expect(canvas.getByRole('button', { name: 'Stay here' })).toBeInTheDocument()
+    await expect(canvas.queryByRole('button', { name: 'Follow me' })).toBeNull()
+  }
+}
+
+/** With nothing to see in the scene there is no tab for it, and the arrow keys move between the rest. */
+export const TabsWithTheKeyboard: Story = {
+  args: { stage: { things: [], seats: [] }, name: undefined },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(canvas.queryByRole('tab', { name: 'Show me' })).toBeNull()
+    await userEvent.click(canvas.getByRole('tab', { name: 'Walk' }))
+    await userEvent.keyboard('{ArrowRight}')
+    await expect(canvas.getByRole('tab', { name: 'Gestures' })).toHaveFocus()
+    await expect(canvas.getByRole('button', { name: 'Dance' })).toBeInTheDocument()
+  }
+}
+
+/** Before the avatar has loaded there is nobody to move. */
+export const NobodyThere: Story = {
+  beforeEach: inScene({ ready: false }),
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).queryByRole('button')).toBeNull()
+  }
+}

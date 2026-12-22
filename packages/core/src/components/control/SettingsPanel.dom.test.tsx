@@ -134,7 +134,7 @@ describe('SettingsPanel layout', () => {
     render(<SettingsPanel isOpen onClose={vi.fn()} />)
     const select = screen.getByLabelText('Character') as HTMLSelectElement
     const labels = Object.fromEntries([...select.options].map((option) => [option.value, option.text]))
-    for (const name of ['Erik', 'Maya', 'Scout']) expect(labels[name]).toBe(name + ' · body motion only')
+    for (const name of ['Erik', 'Mira', 'Scout']) expect(labels[name]).toBe(name + ' · body motion only')
     for (const name of ['Liam', 'Liam CES', 'Brit']) expect(labels[name]).toBe(name + ' · basic mouth motion')
     expect(labels['Rocketbox Female 07']).toBe('Rocketbox Female 07')
   })

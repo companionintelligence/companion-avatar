@@ -1,4 +1,5 @@
-import { inBay07, operatorPrompt } from './bay07'
+import { openScene } from '../../../components/scene/environment/scenes/openScene'
+import { rolePrompt } from './guide'
 
 const PERSONALITY_GUIDANCE: Readonly<Record<string, string>> = {
   friendly: 'Use a warm, approachable tone. Show curiosity and encouragement without being overly familiar.',
@@ -10,7 +11,8 @@ const PERSONALITY_GUIDANCE: Readonly<Record<string, string>> = {
 }
 
 
-export const buildSystemPrompt = (personality = 'friendly'): string => {
+/** `avatar` is the one in the scene, whose part the model plays. */
+export const buildSystemPrompt = (personality = 'friendly', avatar?: string): string => {
 
   // Common role and behavior sections
   const roleSection = `## Your Role:
@@ -28,10 +30,11 @@ You are an AI companion designed to provide professional, educational, and helpf
 Remember: Your responses will be spoken aloud, so write in a way that sounds natural when spoken.`
 
   const guidance = PERSONALITY_GUIDANCE[personality] ?? PERSONALITY_GUIDANCE.friendly
-  return `${roleSection}${inBay07() ? '\n' + operatorPrompt : ''}\n\n## Conversation style:\n${guidance}`
+  const role = rolePrompt(openScene(), avatar)
+  return `${roleSection}${role ? '\n' + role : ''}\n\n## Conversation style:\n${guidance}`
 }
 
 // Export the system prompt builder for use in LLM service
-export const getSystemPrompt = (personality = 'friendly'): string => {
-  return buildSystemPrompt(personality)
+export const getSystemPrompt = (personality = 'friendly', avatar?: string): string => {
+  return buildSystemPrompt(personality, avatar)
 }

@@ -182,3 +182,137 @@
   --xr-glass-blur: 1.25rem;
   --xr-elevation: var(--shadow-lg);
 }
+
+/*
+ * The Move panel: where the avatar goes and what its body does. A toggle in the corner across from Controls, and a
+ * strip in the gap under the message box, which it must not reach: that is 10.75rem up on a phone and 7.5rem elsewhere.
+ */
+.move-bar {
+  position: absolute;
+  right: calc(1.25rem + env(safe-area-inset-right));
+  bottom: calc(1.25rem + env(safe-area-inset-bottom));
+  z-index: 20;
+  display: flex;
+  gap: 0.375rem;
+}
+.move-panel {
+  position: absolute;
+  right: calc(1.25rem + env(safe-area-inset-right));
+  bottom: calc(4.25rem + env(safe-area-inset-bottom));
+  left: calc(1.25rem + env(safe-area-inset-left));
+  z-index: 1001;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.375rem;
+  align-items: center;
+  box-sizing: border-box;
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 0.375rem;
+  border: 0.0625rem solid var(--xr-glass-border);
+  border-radius: var(--radius-xl);
+  background: color-mix(in srgb, var(--background) 90%, transparent);
+  color: var(--foreground);
+}
+.move-bar button,
+.move-panel button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  height: 2.25rem;
+  padding: 0 0.75rem;
+  border: 0.0625rem solid var(--xr-glass-border);
+  border-radius: var(--radius-md);
+  background: var(--card);
+  color: var(--card-foreground);
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.move-bar button {
+  height: 2.5rem;
+  background: var(--xr-glass-bg);
+  backdrop-filter: blur(var(--xr-glass-blur));
+}
+.move-bar button:hover,
+.move-panel button:hover {
+  border-color: var(--primary);
+}
+.move-panel button:active {
+  background: color-mix(in srgb, var(--primary) 26%, var(--card));
+}
+.move-bar button:focus-visible,
+.move-panel button:focus-visible {
+  outline: 0.125rem solid var(--ring);
+  outline-offset: -0.125rem;
+}
+.move-bar .move-stop,
+.move-panel .move-stop {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.move-panel [role='tablist'] {
+  display: flex;
+  gap: 0.125rem;
+}
+.move-panel [role='tab'] {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted-foreground);
+}
+.move-panel [role='tab'][aria-selected='true'] {
+  background: color-mix(in srgb, var(--primary) 18%, transparent);
+  color: var(--foreground);
+}
+.move-commands {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.move-commands > span {
+  flex: none;
+  padding: 0 0.125rem 0 0.375rem;
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+}
+/* Said to a screen reader as the avatar sets off and arrives. The page shows the walk itself. */
+.move-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (max-width: 768px) {
+  /* The status pill needs the rest of the row, so there is room for one button: Stop, while the avatar is moving. */
+  .move-bar button {
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+  }
+  .move-bar button span,
+  .move-stop + .move-toggle {
+    display: none;
+  }
+  .move-panel {
+    right: calc(0.75rem + env(safe-area-inset-right));
+    bottom: calc(4.5rem + env(safe-area-inset-bottom));
+    left: calc(0.75rem + env(safe-area-inset-left));
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .move-panel .move-commands {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+  .move-panel .move-commands button {
+    height: 2.75rem;
+  }
+}

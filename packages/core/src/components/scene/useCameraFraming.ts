@@ -42,7 +42,7 @@ export function useCameraFraming(
   camera: THREE.Camera | null,
   controlsRef: RefObject<FramingControls | null>,
   worldGroupRef: RefObject<THREE.Group | null>,
-  { cameraTarget, cameraPosition, environment, bayFraming = 'room' }: SceneConfig,
+  { cameraTarget, cameraPosition, bayFraming = 'room' }: SceneConfig,
   flatShiftX = 0,
   onlooker?: Pick<Onlooker, 'letGo'>
 ) {
@@ -51,7 +51,7 @@ export function useCameraFraming(
 
   // Keep composition outside the saved view so recentering, changing aspect
   // ratio and entering XR always start from the true position of the head.
-  const shot = camera && environment === 'retrofutura' && headViewRef.current ? bayFraming : 'room'
+  const shot = camera && headViewRef.current ? bayFraming : 'room'
   const shift = camera ? flatShiftX : 0
   const { position, target } = useMemo(() => composeView(view, shot, shift), [view, shot, shift])
   const previous = useRef<{ camera: THREE.Camera; shot: Framing; view: CameraView } | null>(null)

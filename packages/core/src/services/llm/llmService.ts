@@ -83,7 +83,10 @@ type LLMServiceProps = {
 
 export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse }: LLMServiceProps) => {
   const config = useMemo(() => ({ ...defaultLLMConfig, ...configPartial }), [configPartial])
-  const systemPrompt = useMemo(() => getSystemPrompt(config.personality), [config.personality])
+  const systemPrompt = useMemo(
+    () => getSystemPrompt(config.personality, config.avatar),
+    [config.personality, config.avatar]
+  )
   const [state, setState] = useState<LLMState>({
     messages: [{ role: 'system', content: systemPrompt }],
     thinking: false,

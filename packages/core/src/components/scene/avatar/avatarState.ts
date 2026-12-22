@@ -1,6 +1,6 @@
 import { createSimpleStore } from '@hexafield/simple-store'
 
-import { inBay07 } from '../../../services/llm/config/bay07'
+import { openScene } from '../environment/scenes/openScene'
 import { AvatarOptions } from './AvatarOptions'
 
 export const AVATAR_SELECTION_STORAGE_KEY = 'ci_avatar_selected_model'
@@ -30,8 +30,11 @@ function readSelectedModel(): string {
  * it fails to resolve outright.
  */
 export const AvatarState = createSimpleStore({
-  /** A catalog path or any user-supplied GLB/VRM URL. See resolveAvatarSource. */
-  selectedModel: (inBay07() ? AvatarOptions['Rocketbox Female 07'] : readSelectedModel()) as string,
+  /**
+   * A catalog path or any user-supplied GLB/VRM URL. See resolveAvatarSource. A scene opens with its host, and the
+   * stored choice waits for a scene without one.
+   */
+  selectedModel: (openScene()?.host ?? readSelectedModel()) as string,
   /** The model that could not be loaded last, until another is chosen. The default is shown instead. */
   failedModel: null as string | null,
   visemesEnabled: true,

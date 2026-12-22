@@ -84,8 +84,15 @@ let totalCatalogRefs = 0
 for (const { subtree, path, label } of CATALOGS) {
   if (!existsSync(join(canonical, subtree))) continue // gated separately below (step 0)
   const catalogPath = join(repoRoot, path)
+  // A scene names its room, its sound and its recordings in its own file, so every scene is read.
   const files = subtree === 'environments'
-    ? [catalogPath, join(repoRoot,'packages/core/src/components/scene/environment/Bay07.tsx'),join(repoRoot,'apps/web/src/BayControls.tsx'),join(repoRoot,'packages/core/src/services/llm/config/bay07.ts')]
+    ? [
+        catalogPath,
+        ...readdirSync(join(repoRoot, 'packages/core/src/components/scene/environment'), { recursive: true })
+          .filter((name) => /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name))
+          .map((name) => join(repoRoot, 'packages/core/src/components/scene/environment', name)),
+        join(repoRoot, 'packages/core/src/services/llm/config/bay07.ts')
+      ]
     : [catalogPath]
   const src = files.map(file => readFileSync(file,'utf8')).join('\n')
   const prefix = `/assets/${subtree}/`

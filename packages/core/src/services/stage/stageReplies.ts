@@ -5,13 +5,15 @@ import type { Action, Stage, Trouble } from '@ci-avatar/engine/walk'
  * because the visitor is watching the answer happen. A stop gets no words at all: silence is the answer.
  */
 
-type Heading = 'follow' | 'come' | 'closer' | 'back' | 'explore' | 'sit' | 'stand' | 'home' | 'stay' | 'pace'
+type Heading = 'follow' | 'come' | 'closer' | 'back' | 'ahead' | 'side' | 'explore' | 'sit' | 'stand' | 'home' | 'stay' | 'pace'
 
 export const ACKNOWLEDGEMENTS: Record<Heading, readonly string[]> = {
   follow: ['Lead the way.', 'I’m right with you.'],
   come: ['Coming.', 'On my way.'],
   closer: ['Of course.', 'A little closer, then.'],
   back: ['Sure, a little more room.', 'Of course.'],
+  ahead: ['On my way.', 'Of course.'],
+  side: ['On my way.', 'Of course.'],
   explore: ['I’ll have a look around.', 'Good idea. I’ll stretch my legs.'],
   sit: ['Don’t mind if I do.', 'Good idea.'],
   stand: ['Up I get.', 'Ready when you are.'],

@@ -18,7 +18,7 @@ export const AvatarOptions = {
   'RPM Mixamo T-Pose': '/assets/avatars/rpm-mixamo-t-posed.glb',
   Brad: '/assets/avatars/25-1-3_CI_model_male_Brad.glb',
   'Unbranded Woman Short Hair': '/assets/avatars/unbranded-woman-short-hair.glb',
-  // Legacy VRoid / Reallusion / Mixamo VRM avatars. Erik, Maya and Scout have
+  // Legacy VRoid / Reallusion / Mixamo VRM avatars. Erik, Mira and Scout have
   // no bound expression presets. The picker labels those as body motion only. VRM0 files are auto-migrated to VRM1 expression names by
   // @pixiv/three-vrm (a->aa, i->ih, u->ou, e->ee, o->oh).
   'Work Boy': '/assets/avatars/vrm/workboy.vrm', // VRM1 native
@@ -28,7 +28,8 @@ export const AvatarOptions = {
   'Sport Woman': '/assets/avatars/vrm/sportwoman.vrm',
   'Casual Man': '/assets/avatars/vrm/casualman.vrm',
   Scout: '/assets/avatars/vrm/scout.vrm',
-  Maya: '/assets/avatars/vrm/maya.vrm',
+  // Not Maya, as its file is: she is one of the cast. See services/characters.
+  Mira: '/assets/avatars/vrm/maya.vrm',
   'Sport Boy': '/assets/avatars/vrm/sportboy.vrm',
   Kenji: '/assets/avatars/vrm/kenji.vrm',
   // Microsoft Rocketbox (MIT), the 'mid' level of ch-bas/rocketbox-threejs v0.1.3. Their clips are

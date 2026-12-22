@@ -37,8 +37,8 @@ export interface TTSConfig {
     speed: number
     pitch: number
     volume: number
-    /** The local tour can play bundled recordings through the normal analyser. */
-    bayTour?: boolean
+    /** The one of the cast whose recorded lines may be played, through the normal analyser. See castVoice(). */
+    recordings?: string
     mode: TTSMode
     apiKey?: string
     url?: string

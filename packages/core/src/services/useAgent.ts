@@ -28,6 +28,8 @@ import { createCueParser, type CueEvent, type CueNames, type CueParseResult, typ
 import { buildWordStarts, scheduleCues, type ScheduledCue, type WordStart } from './cues/cueSchedule'
 import { cleanText } from './tts/textUtils'
 import { PersonalitySettingsState } from './animation/personalityState'
+import { AvatarState } from '../components/scene/avatar/avatarState'
+import { characterName } from './characters'
 import { acknowledge, director, helpLine, onStageEvent, refuse, sentencesOf, takeOrders } from './stage'
 
 // STT service result interface (defined locally in sttService.ts)
@@ -61,8 +63,6 @@ export interface AgentConfig {
   // App behavior configuration
   autoSubmitEnabled?: boolean
   bargeInEnabled?: boolean
-  /** What the avatar answers to, which may open or close any order: "June, follow me". */
-  avatarName?: string
 }
 
 // Callback interfaces
@@ -297,13 +297,14 @@ const cancelCueTurn = (turn: CueTurn) => {
 
 export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {}): AgentService => {
   const [personalitySettings] = useSimpleStore(PersonalitySettingsState)
+  const [{ selectedModel: avatar }] = useSimpleStore(AvatarState)
   // Merge configurations with defaults
   const vadConfig = { ...defaultVadConfig, ...config.vad }
   const ttsConfig = { ...defaultTTSConfig, ...config.tts }
   const sttConfig = { ...defaultSTTConfig, ...config.stt }
   const llmConfig = useMemo(
-    () => ({ ...defaultLLMConfig, ...config.llm, personality: personalitySettings.selected }),
-    [config.llm, personalitySettings.selected]
+    () => ({ ...defaultLLMConfig, ...config.llm, personality: personalitySettings.selected, avatar }),
+    [config.llm, personalitySettings.selected, avatar]
   )
   const appConfig = {
     autoSubmitEnabled: config.autoSubmitEnabled ?? defaultAppConfig.autoSubmitEnabled,
@@ -490,7 +491,8 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
 
           const { performance: emotePerf, animation } = createReactionFromMessage(
             message,
-            conversation.state.messages.length
+            conversation.state.messages.length,
+            response.emotion
           )
 
           emotes.actions.performAction(emotePerf)
@@ -577,7 +579,7 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
     if (showInChat) conversation.actions.addMessage(text, true)
     // An order to the avatar's body is carried out here, and never waits for a model. What is left of the
     // sentence is conversation.
-    const heard = takeOrders(text, config.avatarName)
+    const heard = takeOrders(text, characterName(avatar))
     if (heard && !heard.question) {
       const line = acknowledge(heard.actions)
       if (line) sayLine(line)
@@ -752,9 +754,9 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
   }, [appConfig.bargeInEnabled, tts.state.isSpeaking, stt.actions])
 
   // Convenience action implementations
-  // Bundled tour recordings use Web Audio even in browser speech mode. On iOS
+  // Recorded lines use Web Audio even in browser speech mode. On iOS
   // the tap may have expired by the time the model and audio fetch complete.
-  const playsBuffer = ttsConfig.mode !== 'browser' || Boolean(ttsConfig.bayTour)
+  const playsBuffer = ttsConfig.mode !== 'browser' || Boolean(ttsConfig.recordings)
   const submitMessage = useCallback((message: string, source?: 'voice') => {
     if (!message.trim()) return
     // Synchronous with the button or key event. Never block the text reply
