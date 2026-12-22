@@ -7,9 +7,12 @@ export const AVATAR_SELECTION_STORAGE_KEY = 'ci_avatar_selected_model'
 
 /**
  * Catalog files that were replaced under a new name (/assets/ is cached for a year, so a changed file
- * needs one). A selection stored under the old path loads the new file.
+ * needs one), or that were the same model twice. A selection stored under the old path loads the one that is left.
  */
-const REPLACED_MODELS = new Map([['/assets/avatars/humgen-aria-01.vrm', AvatarOptions.Aria]])
+const REPLACED_MODELS = new Map([
+  ['/assets/avatars/humgen-aria-01.vrm', AvatarOptions.Aria],
+  ['/assets/avatars/25-1-3_CI_model_male_Jack.glb', AvatarOptions['Glasses Short Hair']]
+])
 
 function readSelectedModel(): string {
   try {

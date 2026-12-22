@@ -17,6 +17,11 @@ describe('avatarState: the stored avatar selection', () => {
     expect(await startingSelection('/assets/avatars/humgen-aria-01.vrm')).toBe(AvatarOptions.Aria)
   })
 
+  it('loads the one that is left of two that were the same', async () => {
+    const jack = '/assets/avatars/25-1-3_CI_model_male_Jack.glb'
+    expect(await startingSelection(jack)).toBe(AvatarOptions['Glasses Short Hair'])
+  })
+
   it('keeps any other selection', async () => {
     expect(await startingSelection(AvatarOptions.Erik)).toBe(AvatarOptions.Erik)
     expect(await startingSelection('https://example.com/mine.vrm')).toBe('https://example.com/mine.vrm')

@@ -103,25 +103,84 @@ flowchart LR
 > (**Yuki, Kenji**) bind happy/angry/sad/surprised/relaxed + the five visemes and express clearly;
 > some realistic imports (**Erik**) declare the preset names but bind them to nothing (≈7 unnamed
 > morphs) — `expressionManager.setValue('happy', 0.8)` succeeds and `update()` runs, but the mesh
-> doesn't move, so the face reads as neutral. Helmeted VRMs (Mira = Sport Woman) occlude the face
+> doesn't move, so the face reads as neutral. Mira's helmet hides her face
 > entirely. GLB (`arkit`/`oculus-viseme`) heads drive morph influences directly and always express.
 > The [visual-tests faces page](visual-tests/faces.md) uses Yuki/Kenji for VRM faces; Erik is body-only.
 
 ## The avatar catalog
 
-`AvatarOptions` (37 picker entries, 36 distinct files, checked by `idlePose.node.test.ts`) includes **14 GLB pro/RPM entries** (default `Greg`), **10 legacy
-VRMs**, the **HumGen pipeline avatar `Aria`** (native VRM), and **12 Microsoft Rocketbox GLB
-avatars** (MIT, see [NOTICE.md](../NOTICE.md)).
+`AvatarOptions` names every model file that comes with the app, and `ORB_AVATAR_OPTIONS` the
+[orbs](#drawn-avatars-the-orbs), which are drawn in code. `shippedAvatars.node.test.ts` checks the first against the
+folder: every file is in the catalog, has a name, and has a head and two eyes that the app can find.
 
-| Family | Examples | Facial tier |
+| Family | Avatars | Face |
 |---|---|---|
-| GLB — CI pro (`25-1-3_*`) | Greg (default), Ash, Cara, Jack, Courtney, Shanee, Brad, … | arkit |
-| GLB — RPM / misc | RPM-Mixamo-T-Pose, Unbranded Woman | oculus-viseme / arkit |
-| GLB — one-morph | Brit, Liam, Liam CES | none (two morphs: `mouthOpen`, `mouthSmile`) |
-| VRM — legacy | Work Boy, Casual Person, Yuki, Sport Woman, Casual Man, Sport Boy, Kenji | vrm-basic |
-| VRM — unbound expressions | Erik, Mira, Scout | body motion only |
-| HumGen — native VRM | **Aria** | arkit (ARKit-52 as VRM custom expressions) |
-| GLB — Microsoft Rocketbox (Biped) | Rocketbox Female 01, 02, 09, 13 and Male 01, 05, 09, 13 (`mid` level) | arkit with the 15 visemes |
+| GLB, Microsoft Rocketbox (Biped skeleton, `mid` level) | the cast below, all but Companion | ARKit shapes and the 15 visemes |
+| VRM 1.0, made with HumGen | Aria | ARKit-52 as custom expressions |
+| GLB, our own figure | Companion | the 15 visemes, a smile and blinks |
+| GLB, Ready Player Me | Greg (default), Ash, Cara, Courtney, Shanee, Brad, Glasses Short Hair, Unbranded Woman Short Hair, RPM Mixamo T-Pose | ARKit shapes and the 15 visemes |
+| GLB, Ready Player Me, one morph | Brit, Liam, Liam CES | `mouthOpen` and `mouthSmile` |
+| VRM, illustrated | Work Boy, Casual Person, Casual Man, Yuki, Kenji, Sport Boy, Sport Woman | five visemes and the emotion presets |
+| VRM, unbound expressions | Erik, Mira, Scout | body motion only |
+
+Three more VRM avatars, all CC0, are fetched when somebody chooses one (`cc0Avatars.ts`). Everything else about where
+the files come from is in [NOTICE.md](../NOTICE.md).
+
+### Who they are
+
+`CAST` in `services/characters/characters.ts` gives some avatars a name to answer to, a job that goes with their clothes, a
+line for a connected model to play them by, and a voice. A scene names one of them as its `host`.
+
+| | Name | Key in `AvatarOptions` | Other clothes |
+|---|---|---|---|
+| <img src="../assets/avatars/portraits-01/Female_Adult_07.mid.webp" width="64" alt=""> | June, night-shift operator | `Rocketbox Female 07` | |
+| <img src="../assets/avatars/portraits-01/Female_Adult_01.mid.webp" width="64" alt=""> | Maya, kitchen companion | `Rocketbox Female 01` | green shirt |
+| <img src="../assets/avatars/portraits-01/Female_Adult_02.mid.webp" width="64" alt=""> | Iris, science guide | `Rocketbox Female 02` | |
+| <img src="../assets/avatars/portraits-01/Male_Adult_05.mid.webp" width="64" alt=""> | Theo, cycle mechanic | `Rocketbox Male 05` | |
+| <img src="../assets/avatars/portraits-01/Male_Adult_04.mid.webp" width="64" alt=""> | Felix, record-shop owner | `Rocketbox Male 04` | |
+| <img src="../assets/avatars/portraits-01/Female_Adult_04.mid.webp" width="64" alt=""> | Ruby, travel photographer | `Rocketbox Female 04` | |
+| <img src="../assets/avatars/portraits-01/Female_Adult_09.mid.webp" width="64" alt=""> | Harriet, librarian | `Rocketbox Female 09` | plum cardigan |
+| <img src="../assets/avatars/portraits-01/Female_Adult_13.mid.webp" width="64" alt=""> | Stella, event planner | `Rocketbox Female 13` | |
+| <img src="../assets/avatars/portraits-01/Male_Adult_01.mid.webp" width="64" alt=""> | Jasper, tennis coach | `Rocketbox Male 01` | |
+| <img src="../assets/avatars/portraits-01/Male_Adult_07.mid.webp" width="64" alt=""> | Oscar, architect | `Rocketbox Male 07` | navy blazer |
+| <img src="../assets/avatars/portraits-01/Male_Adult_09.mid.webp" width="64" alt=""> | Simon, sound engineer | `Rocketbox Male 09` | |
+| <img src="../assets/avatars/portraits-01/Male_Adult_13.mid.webp" width="64" alt=""> | Arthur, history teacher | `Rocketbox Male 13` | red cardigan |
+| <img src="../assets/avatars/portraits-01/ci-companion-teal-01.webp" width="64" alt=""> | Companion, everyday helper | `Companion` | coral, violet and amber hoodies |
+
+Every other avatar answers to its name in the catalog. Names are said out loud, so one of the cast has a single word for
+a name, and no other name begins with it (`characters.node.test.ts`).
+
+### The picker
+
+`AvatarPicker` in the settings has the avatar on screen on top, with their other clothes, and everybody there is below, as
+pictures, in the sections of `ROSTER` (`services/characters/roster.ts`). Its stories show each state. The address of a
+model of your own goes in the box under it.
+
+A choice is stored as a path, so a file that is renamed or removed needs a line in `REPLACED_MODELS`
+(`avatarState.ts`), which opens what took its place.
+
+### Other clothes and other colours
+
+`Female_Adult_01.green-01.glb` holds one picture, of a shirt dyed green, and names Maya's own file as the buffer to take
+all the rest from. That makes it 200 KB instead of 1.2 MB. Her own file has to stay beside it as it is, to the byte:
+`shippedAvatars.node.test.ts` compares the sizes. The colours of the Companion work the same way.
+
+| Script | Makes |
+|---|---|
+| `scripts/avatars/outfits.mjs` | the other clothes: only pixels with the garment's own colour change |
+| `scripts/avatars/companion.mjs` | the Companion, from the figure that Companion Unity builds: larger, with eyes that turn, in four colours |
+| `scripts/avatars/portraits.mjs` | the pictures for the picker, taken in the app: all framed by the eyes and the top of the head |
+
+### Adding an avatar
+
+1. Put the file in `assets/avatars/` under a name that was never used, because the apps cache it for a year. Name it in
+   `AvatarOptions`, and credit it in `scripts/third-party/assets.mjs` and in NOTICE.md.
+2. For one of the cast, add them to `CAST`. Any other avatar is in the picker without that.
+3. With `pnpm dev:web` running, take a picture of it, by the name it has in the picker:
+   `node scripts/avatars/portraits.mjs http://127.0.0.1:5173 "Maya"`.
+4. Run the tests `shippedAvatars`, `characters`, `roster` and `third-party-notices`. They say what is missing.
+
+### Rocketbox and one-morph files
 
 The Rocketbox avatars are the only ones with a Biped skeleton (`Bip01_Spine1`, `Bip01_L_UpperArm`, …)
 and morph names with a prefix (`AK_25_JawOpen`, `AA_VI_10_aa`). `canonicalMorphName` reads those as
@@ -140,13 +199,14 @@ which reaches `mouthOpen` through the rig's legacy alias, and the timed tiers' `
 folded onto the same jaw (`packages/engine/src/face/rigs/visemeFold.ts`), so the jaw follows the
 words rather than the loudness. No path writes `mouthSmile`, so emotes do not smile on these heads.
 
-## Drawn avatars: the Green Orb
+## Drawn avatars: the orbs
 
-Not every avatar is a model file. **Green Orb** is a floating ball of light in CI phthalo, drawn in code
-(`packages/core/src/components/scene/avatar/orb/`). It is in the Settings **Character** list like any model, and its
-source is the token `orb:green` rather than a URL. `ORB_AVATAR_OPTIONS` holds the drawn avatars apart from
-`AvatarOptions`, because `scripts/pack-assets.mjs` checks every `AvatarOptions` entry against a file, and the render
-matrices load each one as a model.
+Not every avatar is a model file. An orb is a floating ball of light, drawn in code
+(`packages/core/src/components/scene/avatar/orb/`). There is one in green (CI phthalo), blue, violet, coral, amber and
+pearl, and they differ in their palettes only (`orbCatalog.ts`). They are in the settings like any model, and their source
+is a token such as `orb:green` rather than a URL. `ORB_AVATAR_OPTIONS` holds them apart from `AvatarOptions`, because
+`scripts/pack-assets.mjs` checks every `AvatarOptions` entry against a file, and the render matrices load each one as a
+model.
 
 ![The Green Orb at rest, listening and thinking (top), and speaking (bottom)](media/orb/green-orb-states.png)
 

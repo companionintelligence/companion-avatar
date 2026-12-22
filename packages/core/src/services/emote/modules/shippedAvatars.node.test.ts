@@ -1,4 +1,5 @@
-import { closeSync, openSync, readSync, readdirSync } from 'node:fs'
+import { closeSync, openSync, readSync, readdirSync, statSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Bone, Matrix4, MathUtils, Object3D, PerspectiveCamera, Quaternion, Vector3 } from 'three'
 import type { VRM } from '@pixiv/three-vrm'
@@ -6,6 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { VRM_HUMAN_BONES, resolveBones } from '@ci-avatar/engine'
 import type { BoneSlot, NodeLike } from '@ci-avatar/engine'
+import { AvatarOptions } from '../../../components/scene/avatar/AvatarOptions'
+import { ROSTER, characterName } from '../../characters'
 import { defaultEmoteConfig } from '../configs/emoteConfig'
 import { initializeEmoteState } from '../emoteService'
 import type { EmoteState } from '../emoteTypes'
@@ -43,8 +46,13 @@ interface GltfJson {
   scene?: number
   scenes?: Array<{ nodes?: number[] }>
   skins?: Array<{ joints: number[] }>
+  meshes?: Array<{ extras?: { targetNames?: string[] } }>
+  buffers?: Array<{ uri?: string; byteLength: number }>
   extensions?: {
-    VRM?: { humanoid?: { humanBones?: Array<{ bone: string; node: number }> } }
+    VRM?: {
+      humanoid?: { humanBones?: Array<{ bone: string; node: number }> }
+      blendShapeMaster?: { blendShapeGroups?: Array<{ binds?: unknown[] }> }
+    }
     VRMC_vrm?: { humanoid?: { humanBones?: Record<string, { node: number }> } }
   }
 }
@@ -122,11 +130,43 @@ const files = (readdirSync(AVATARS, { recursive: true }) as string[])
   .filter((file) => /\.(glb|vrm)$/i.test(file))
   .sort()
 
-describe('gazeService: every avatar in the catalog', () => {
-  it('has avatars to check', () => {
-    expect(files.length).toBeGreaterThan(20)
+describe('the avatar catalog', () => {
+  const sources = Object.values(AvatarOptions)
+
+  it('has every file there is, and a name to call each by', () => {
+    expect(sources.map((source) => source.slice('/assets/avatars/'.length)).sort()).toEqual(files)
+    for (const source of sources) expect(characterName(source), source).toBeTruthy()
   })
 
+  // Other clothes and colours are a small file that takes the rest from the first one's. If that were packed anew,
+  // they would read their shape from the wrong places.
+  it('has the whole of what each file takes from another', () => {
+    const shared = files.flatMap((file) =>
+      (readGltfJson(`${AVATARS}${file}`).buffers ?? []).flatMap(({ uri, byteLength }) => (uri ? [{ file, uri, byteLength }] : []))
+    )
+    expect(shared.length).toBeGreaterThan(0)
+    for (const { file, uri, byteLength } of shared)
+      expect(statSync(join(AVATARS, dirname(file), uri)).size, file).toBe(byteLength)
+  })
+
+  it('says of a face that it can do less than the rest, and only then', () => {
+    const notes = new Map(ROSTER.flatMap(({ avatars }) => avatars.map(({ source, note }) => [source, note] as const)))
+    for (const file of files) {
+      const { meshes = [], extensions } = readGltfJson(`${AVATARS}${file}`)
+      const shapes = new Set(meshes.flatMap(({ extras }) => extras?.targetNames ?? []))
+      const expressions = extensions?.VRM?.blendShapeMaster?.blendShapeGroups
+      const less = expressions?.every(({ binds }) => !binds?.length)
+        ? 'Body motion only'
+        : !extensions?.VRM && shapes.size < 5
+          ? 'Basic mouth motion'
+          : undefined
+      const note = notes.get(`/assets/avatars/${file}`)
+      expect(/motion/.test(note ?? '') ? note : undefined, file).toBe(less)
+    }
+  })
+})
+
+describe('gazeService: every avatar in the catalog', () => {
   it.each(files)('%s: reads which way it faces, turns toward a camera on that side and not behind', (file) => {
     const { state, bones } = loadAvatar(`${AVATARS}${file}`)
     const head = bones.Head ?? bones.head
