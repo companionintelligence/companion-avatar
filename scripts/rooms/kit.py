@@ -245,11 +245,11 @@ class Room:
                 if not inside((u0 + u1) / 2, (v0 + v1) / 2):
                     quad((u0, v0, 0), (u1, v0, 0), (u1, v1, 0), (u0, v1, 0))
         for a, b, w, t in holes:
-            quad((a, b, 0), (a, b + t, 0), (a, b + t, -thick), (a, b, -thick))
-            quad((a + w, b, -thick), (a + w, b + t, -thick), (a + w, b + t, 0), (a + w, b, 0))
-            quad((a, b + t, 0), (a + w, b + t, 0), (a + w, b + t, -thick), (a, b + t, -thick))
+            quad((a, b, -thick), (a, b + t, -thick), (a, b + t, 0), (a, b, 0))
+            quad((a + w, b, 0), (a + w, b + t, 0), (a + w, b + t, -thick), (a + w, b, -thick))
+            quad((a, b + t, -thick), (a + w, b + t, -thick), (a + w, b + t, 0), (a, b + t, 0))
             if b > 0:
-                quad((a, b, -thick), (a + w, b, -thick), (a + w, b, 0), (a, b, 0))
+                quad((a, b, 0), (a + w, b, 0), (a + w, b, -thick), (a, b, -thick))
         mesh = self.mesh(points, faces)
         self.weld(mesh)
         return self.add(mesh, (x0, y, z0), mat, turn=turn, **how)

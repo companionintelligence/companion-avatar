@@ -3,6 +3,7 @@
     /Applications/Blender*.app/Contents/MacOS/Blender -b --factory-startup -P scripts/rooms/build.py -- kitchen --look
 
 --look            pictures of the room as the app's camera sees it, in a few seconds each. Nothing is baked.
+--desktop         with --look: as a computer shows it. Phones and headsets bend the colours, a computer does not.
 --eye x,y,z --to x,y,z   the same from somewhere else. Repeat them together for more pictures.
 --bake            bakes the light into one texture and writes the .glb. Takes minutes.
 --draft           a small, rough bake, for a first try in the app.
@@ -33,6 +34,7 @@ from kit import AXES, Room  # noqa: E402
 args = argparse.ArgumentParser()
 args.add_argument('name')
 args.add_argument('--look', action='store_true')
+args.add_argument('--desktop', action='store_true')
 args.add_argument('--bake', action='store_true')
 args.add_argument('--draft', action='store_true')
 args.add_argument('--eye', action='append', default=[])
@@ -193,13 +195,14 @@ if opts.look or opts.eye:
     scene.cycles.samples = 48
     scene.cycles.use_denoising = True
     scene.render.resolution_x, scene.render.resolution_y = 1120, 630
-    # The nearest thing Blender has to the tone curve the app draws with.
-    for name in ('ACES 1.3', 'AgX'):
+    # The nearest thing Blender has to the tone curve the app draws with, which is three.js's ACES: 1 / 0.6 brighter.
+    for name in ('Standard',) if opts.desktop else ('ACES 1.3', 'AgX'):
         try:
             scene.view_settings.view_transform = name
             break
         except TypeError:
             continue
+    scene.view_settings.exposure = 0 if opts.desktop else math.log2(1 / 0.6)
     for i, (eye, target) in enumerate(views):
         camera(eye, target)
         scene.render.filepath = os.path.join(out, f'{opts.name}-look-{i}.png')
@@ -211,36 +214,58 @@ if not opts.bake:
 
 # --- what can be seen, and from how near ---------------------------------------------------------------------------------
 
-normals = np.empty(len(mesh.polygons) * 3, np.float32)
+import bmesh  # noqa: E402
+
+# A bent face stands in front of its own middle, so those are cut into flat ones first.
+shape = bmesh.new()
+shape.from_mesh(mesh)
+bmesh.ops.connect_verts_nonplanar(shape, angle_limit=math.radians(1), faces=shape.faces)
+shape.to_mesh(mesh)
+shape.free()
+
+count = len(mesh.polygons)
+normals = np.empty(count * 3, np.float32)
 mesh.polygons.foreach_get('normal', normals)
-normals = normals.reshape(-1, 3)
-tree = BVHTree.FromPolygons([v.co for v in mesh.vertices], [tuple(p.vertices) for p in mesh.polygons])
+facing = [Vector(normal) for normal in normals.reshape(-1, 3)]
+piece_of = np.empty(count, np.int32)
+mesh.attributes['node'].data.foreach_get('value', piece_of)
+points, sides = [v.co for v in mesh.vertices], [tuple(p.vertices) for p in mesh.polygons]
 steps = lambda a, b: np.linspace(a + 0.35, b - 0.35, max(2, round((b - a) / 0.9)))
 left, far, right, front = room.inside
 eyes = [AXES @ Vector((x, y, z)) for x in steps(left, right) for z in steps(far, front) for y in (0.7, 1.25, 1.75)]
 eyes.append(AXES @ Vector(room.eye))
-nearest = np.full(len(mesh.polygons), np.inf)
-for face in mesh.polygons:
-    normal = Vector(normals[face.index])
-    corners = [mesh.vertices[v].co for v in face.vertices]
-    middle = sum(corners, Vector()) / len(corners)
-    spots = [middle] + ([middle.lerp(c, 0.85) for c in corners] if face.area > 0.004 else [])
-    order = sorted(eyes, key=lambda eye: (eye - middle).length_squared)
-    for spot in spots:
-        for eye in order:
-            away = (eye - spot).length
-            if away >= nearest[face.index]:
-                break
-            aim = eye - spot
-            if aim.dot(normal) <= 0:
-                continue
-            if tree.ray_cast(spot + normal * 0.0008, aim.normalized(), away)[0] is None:
-                nearest[face.index] = away
-                break
+# Evenly over a whole sphere.
+turns = np.arange(30000) + 0.5
+polar, round_ = np.arccos(1 - 2 * turns / len(turns)), math.pi * (1 + 5**0.5) * turns
+ways = np.stack([np.sin(polar) * np.cos(round_), np.sin(polar) * np.sin(round_), np.cos(polar)], 1)
+ways = [Vector(way) for way in ways]
+nearest = np.full(count, np.inf)
+for piece in np.unique(piece_of):
+    # What moves, or comes and goes, hides nothing for long. What turns shows its other side in time, too.
+    turning = piece and 'spin' in movers[piece - 1][1]
+    around = np.flatnonzero(np.isin(piece_of, [piece] if turning else [0, piece]))
+    tree = BVHTree.FromPolygons(points, [sides[i] for i in around])
+    for index in np.flatnonzero(piece_of == piece):
+        normal, corners = facing[index], [points[v] for v in sides[index]]
+        middle = sum(corners, Vector()) / len(corners)
+        order = sorted(eyes, key=lambda eye: (eye - middle).length_squared)
+        for spot in [middle] + [middle.lerp(c, near) for near in (0.85, 0.97, 0.5) for c in corners]:
+            for eye in order:
+                aim = eye - spot
+                away = aim.length
+                if away >= nearest[index]:
+                    break
+                if aim.dot(normal) > 0 and tree.ray_cast(spot + normal * 0.0008, aim / away, away)[0] is None:
+                    nearest[index] = away
+                    break
+    # Of a large face only a strip may show, between those spots. So look every way from the same places, too.
+    for eye in eyes:
+        for way in ways:
+            _, _, hit, away = tree.ray_cast(eye, way)
+            if hit is not None and away < nearest[around[hit]] and facing[around[hit]].dot(way) < 0:
+                nearest[around[hit]] = away
 seen = np.isfinite(nearest)
-say(f'{(~seen).sum()} faces that nobody can see are left out')
-
-import bmesh  # noqa: E402
+say(f'{(~seen).sum()} faces of {count} that nobody can see are left out')
 
 shape = bmesh.new()
 shape.from_mesh(mesh)
@@ -304,6 +329,7 @@ for group in islands:
     for face in group:
         for loop in face.loops:
             loop[uv].uv = loop[uv].uv * grow
+islands = [[face.index for face in group] for group in islands]
 shape.to_mesh(mesh)
 shape.free()
 say(len(islands), 'islands')
@@ -314,6 +340,16 @@ bpy.ops.uv.pack_islands(
     rotate=True, scale=True, margin_method='FRACTION', margin=3.0 / opts.size, shape_method='AABB'
 )
 bpy.ops.object.mode_set(mode='OBJECT')
+# An island thinner than a dot can miss the middle of every one, and would stay black. There is room for it to grow.
+places = np.empty(len(mesh.loops) * 2, np.float32)
+mesh.uv_layers.active.data.foreach_get('uv', places)
+places = places.reshape(-1, 2)
+for group in islands:
+    loops = [loop for index in group for loop in mesh.polygons[index].loop_indices]
+    low, high = places[loops].min(0), places[loops].max(0)
+    middle = (low + high) / 2
+    places[loops] = middle + (places[loops] - middle) * np.maximum(1, 1.05 / opts.size / np.maximum(high - low, 1e-9))
+mesh.uv_layers.active.data.foreach_set('uv', places.ravel())
 say('packed')
 
 # --- the light ---------------------------------------------------------------------------------------------------------
@@ -337,7 +373,7 @@ def aim_at(image):
 camera(room.eye, room.target)
 settings = scene.render.bake
 settings.margin = max(4, opts.size // 256)
-settings.margin_type = 'EXTEND'
+settings.margin_type = 'ADJACENT_FACES'
 settings.view_from = 'ACTIVE_CAMERA'
 scene.cycles.max_bounces = 8
 scene.cycles.sample_clamp_indirect = 6

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkStage, hear } from '@ci-avatar/engine/walk'
+import { checkStage, Director, hear } from '@ci-avatar/engine/walk'
 
 import { SCENES, sceneFor, sceneInUrl } from '.'
 
@@ -21,9 +21,9 @@ describe('the scenes', () => {
       scene.stage.things.map((thing) => [scene.label, thing.label, scene, thing] as const)
     )
   )('%s: "show me the …" finds the %s', (_, __, scene, thing) => {
-    const things = scene.stage.things
+    const vocabulary = new Director(scene.stage).vocabulary()
     for (const word of thing.words) {
-      const { actions, question } = hear(`Show me the ${word}`, { things })
+      const { actions, question } = hear(`Show me the ${word}`, vocabulary)
       expect({ word, actions, question }).toEqual({
         word,
         actions: [{ do: 'show', what: thing.id }],

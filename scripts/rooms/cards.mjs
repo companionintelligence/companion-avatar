@@ -39,6 +39,8 @@ async function open({ id, room }) {
   await page.routeWebSocket(/.*/, () => {})
   await page.addInitScript(() => {
     localStorage.setItem('ci_avatar_onboarded', 'true')
+    // Whoever the visitor chose stands in a scene without a host. On its card that is our own figure.
+    localStorage.setItem('ci_avatar_selected_model', '/assets/avatars/ci-companion-teal-01.glb')
     // three.js announces every scene to its devtools. The one React draws leads to the camera and the renderer.
     const scenes = []
     window.__THREE_DEVTOOLS__ = new EventTarget()

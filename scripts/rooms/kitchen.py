@@ -428,19 +428,7 @@ def copper(room):
 
 
 def wall(room, start, end, mat, holes=(), high=HIGH, thick=0.22, **how):
-    """A wall of the kit's, with the sides of its openings facing into them: the app draws only the front of a face."""
-    thing = room.wall(start, end, high, mat, holes=holes, thick=thick, **how)
-    for face in thing.data.polygons:
-        if abs(face.normal.z) > 0.5:
-            continue
-        middle = min(
-            (Vector((x + w / 2, y + h / 2, face.center.z)) for x, y, w, h in holes),
-            key=lambda m: (m - face.center).length,
-        )
-        if face.normal.dot(middle - face.center) < 0:
-            face.flip()
-    thing.data.update()
-    return thing
+    return room.wall(start, end, high, mat, holes=holes, thick=thick, **how)
 
 
 def shell(room):
