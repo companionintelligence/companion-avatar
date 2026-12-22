@@ -15,8 +15,19 @@ export type Relative = 'Come' | 'Closer' | 'Back' | 'Left' | 'Right'
 /** Nearest an order may bring the avatar to a person, metres. */
 export const closest = 0.98
 
-/** A one-shot walk to a fixed point in the wearer's frame at command time. */
-export function walkRelative(order: Relative, walker: Walker, area: Area, viewer: Point, look: number) {
+/** As far as asked, or the most of it that fits, but never so little that nothing seems to happen. */
+export const shorter = (length: number) =>
+  [1, 0.85, 0.7, 0.55, 0.4].map((part) => length * part).filter((part, i) => !i || part >= 0.3)
+
+/** A one-shot walk to a fixed point in the wearer's frame at command time. `metres` when they said how far. */
+export function walkRelative(
+  order: Relative,
+  walker: Walker,
+  area: Area,
+  viewer: Point,
+  look: number,
+  metres?: number
+) {
   if (!area.bounds.length || (walker.solid && !area.bounds.every((poly) => inside(viewer, poly)))) {
     walker.stop('Check the walk area')
     return
@@ -25,7 +36,7 @@ export function walkRelative(order: Relative, walker: Walker, area: Area, viewer
   if (order === 'Back') {
     // Straight back from the visitor, as far as there is floor.
     const out = heading(viewer, walker.position)
-    const goal = [0.9, 0.7, 0.5, 0.35]
+    const goal = shorter(metres ?? 0.9)
       .map((length) => step(walker.position, out, length))
       .find((point) => clear(walker.position, point, area))
     if (!goal) walker.stop('No room to step back')
@@ -37,7 +48,7 @@ export function walkRelative(order: Relative, walker: Walker, area: Area, viewer
     return
   }
   if (order === 'Closer') {
-    const next = Math.max(closest, Math.min(1.25, away - 0.6))
+    const next = Math.max(closest, metres ? away - metres : Math.min(1.25, away - 0.6))
     if (away - next < 0.12) {
       walker.stop('As close as I can')
       return

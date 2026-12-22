@@ -1,0 +1,138 @@
+import { createSimpleStore } from '@hexafield/simple-store'
+import {
+  Director,
+  emptyStage,
+  hear,
+  type Action,
+  type Area,
+  type Stage,
+  type StageEvent
+} from '@ci-avatar/engine/walk'
+
+/**
+ * Where the avatar is and what it has been asked to do, shared by everything that can ask: speech, the
+ * chat field, buttons, a tap on the floor, arrow keys and a headset. The scene moves the director on each
+ * frame; anything outside a scene only gives it orders and reads the store.
+ */
+
+/** What an interface shows about the walk. It changes a few times in an order, never every frame. */
+export interface StageStatus {
+  /** Whether a scene is moving the director. Without one an order would never be carried out. */
+  ready: boolean
+  /** In a few words, what the avatar is doing. */
+  text: string
+  /** Whether there is anything to stop. */
+  busy: boolean
+  seated: boolean
+  following: boolean
+  /** The avatar's size against life. */
+  size: number
+  /** Whether the avatar is away from its place, so "go back" means something. */
+  away: boolean
+}
+
+const atRest: StageStatus = {
+  ready: false,
+  text: 'Ready',
+  busy: false,
+  seated: false,
+  following: false,
+  size: 1,
+  away: false
+}
+
+export const StageState = createSimpleStore<StageStatus>({ ...atRest })
+
+type Listener = (event: StageEvent) => void
+const listeners = new Set<Listener>()
+
+/** Hear what the avatar is told to do besides walking: gestures, lines, a change of size. */
+export function onStageEvent(listener: Listener): () => void {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+
+const smallest = 0.5
+const largest = 1.6
+
+export const director = new Director(emptyStage, {
+  onEvent(event) {
+    if (event.type === 'size') {
+      const { size } = StageState.get()
+      const next = event.size === 'life' ? 1 : size + (event.size === 'bigger' ? 0.2 : -0.2)
+      setStageStatus({ size: Math.round(Math.min(largest, Math.max(smallest, next)) * 100) / 100 })
+    }
+    for (const listener of [...listeners]) listener(event)
+  }
+})
+
+/** Publish what changed. The scene calls this every frame, so an unchanged status must cost nothing. */
+export function setStageStatus(change: Partial<StageStatus>): void {
+  const now = StageState.get() as StageStatus
+  const keys = Object.keys(change) as (keyof StageStatus)[]
+  if (keys.every((key) => now[key] === change[key])) return
+  StageState.set({ ...now, ...change })
+}
+
+/** A new scene: the avatar stands at its start. */
+export function enterStage(stage: Stage): void {
+  director.enter(stage)
+  setStageStatus({ text: 'Ready', busy: false, seated: false, following: false, away: false })
+}
+
+/** The scene has gone, or could not be drawn. */
+export function leaveStage(): void {
+  director.enter(emptyStage)
+  sensed = undefined
+  setStageStatus({ ...atRest })
+}
+
+let sensed: Area | undefined
+/** Real floor seen by a headset or a phone, used in place of the scene's own until it is cleared. */
+export function setSensedFloor(area: Area | undefined): void {
+  sensed = area
+}
+export const sensedFloor = () => sensed
+
+/**
+ * What the scene and the avatar in it tell each other every frame, in plain numbers for that reason: where the
+ * visitor's eyes are, metres in the scene's own frame; the size the avatar is drawn at, and at life size; and
+ * whether a gesture has its hands.
+ */
+export const sight = { visitor: { x: 0, y: 1.6, z: 1.8 }, size: 1, life: 1, gesturing: false }
+
+/** Steering by hand, in the visitor's own view, each from -1 to 1: arrow keys or a thumbstick. */
+export const stick = { right: 0, forward: 0 }
+
+let aim: { x: number; z: number } | undefined
+/** The last floor point the visitor pointed at, which "over there" means. */
+export function aimAt(point: { x: number; z: number } | undefined): void {
+  aim = point
+}
+export const aimed = () => aim
+
+/** Give an order from a button, a key or a tap. False when no scene can carry it out. */
+export function direct(actions: Action | readonly Action[]): boolean {
+  if (!StageState.get().ready) return false
+  director.order(actions)
+  return true
+}
+
+/** Orders a sentence held, and what is left of it for the conversation. */
+export interface Heard {
+  actions: Action[]
+  question: string
+}
+
+/**
+ * Carry out the orders in something the visitor said or typed. Undefined when there were none, so the
+ * words are only conversation. Give it what the visitor has finished saying, and nothing else: a reply or
+ * a half-heard sentence must never move the avatar.
+ */
+export function takeOrders(text: string, name?: string): Heard | undefined {
+  if (!StageState.get().ready) return undefined
+  const { actions, question } = hear(text, director.vocabulary(name))
+  if (!actions.length) return undefined
+  director.order(actions)
+  return { actions, question }
+}

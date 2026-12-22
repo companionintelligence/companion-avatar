@@ -1,5 +1,4 @@
 import { XRVoiceButton } from './XRVoiceButton'
-import { Bay07 } from './environment/Bay07'
 import { OrbitControls } from '@react-three/drei'
 import { Canvas, useThree } from '@react-three/fiber'
 import { createXRStore, XR, XROrigin, type XRStore } from '@react-three/xr'
@@ -15,10 +14,13 @@ import { AvatarModel } from './avatar/AvatarModel'
 import { AvatarLightingRig } from '../avatar/AvatarLightingRig'
 import { isNativeShell } from '../../config/nativeShell'
 import { resolveAvatarScale } from '../avatar/avatarSizing'
-import { DatacenterDiorama } from './environment/DatacenterDiorama'
+import { sceneFor } from './environment/scenes'
+import { Room } from './environment/scenes/rooms'
 import { StudioEnvironment } from './environment/StudioEnvironment'
 import { GraphicsFallback } from './GraphicsFallback'
 import { WebGLGate } from './WebGLGate'
+import { Onlooker } from './stage/onlooker'
+import { Stage } from './stage/Stage'
 import { useCameraFraming } from './useCameraFraming'
 import { useRendererConfig } from './rendering/useRendererConfig'
 import { configureRenderer, createWebGLContext } from './rendering/RendererConfig'
@@ -27,92 +29,6 @@ import { desktopRenderer, requestsWebGPU } from './rendering/guideRenderer'
 import { PostProcessing } from './rendering/PostProcessing'
 import { XREnhancements } from './rendering/XREnhancements'
 
-
-/**
- * Per-environment camera and lighting. `none` reproduces the studio viewport EXACTLY —
- * 0.5 / 1 / 1 are the values this file has always had inline — so the default look, and
- * every committed product screenshot of it, is unchanged.
- *
- * `cameraDistance` — how far in front of the located head bone the camera parks.
- *   `sceneConfig.cameraPosition` is NOT where the camera ends up: AvatarModel finds the
- *   head bone on load and calls onHeadLocated, and useCameraFraming overwrites both
- *   position and target with it. So this distance is the only real framing control.
- *   MEASURED at 0.5 m against the real render (fov 50, aspect 1.78, camera ending up at
- *   [0, 1.638, 1.008] looking down -Z): 0 of the diorama's 11 props and 0 of its 3 walls
- *   had a single AABB corner inside the frustum. 2.4 m brings the back wall of machines,
- *   both side walls and the terminal row into shot and still keeps the avatar a mid-shot.
- *
- * `iblIntensity` — how much of the `studio` HDRI reaches the scene.
- *   The studio preset is a bright white lightbox. It is the right key for a bust floating
- *   on a dark HUD, and it is overwhelming inside a room: MEASURED, it was supplying nearly
- *   all the diorama's light. At intensity 1 the machine cabinets clipped to (255,255,192)
- *   and the floor — a #0a1418 plane — rendered at (169,182,195), brighter than anything
- *   else in frame and directly behind the chat input and the control dock. Dropping the
- *   IBL to 0 took the same floor pixel to (31,34,35) and un-clipped the cabinets.
- *   NOTE this is scene.environmentIntensity, not material.envMapIntensity: measured,
- *   setting envMapIntensity to 0 on every diorama material changed the floor by nothing
- *   at all (156,169,181 -> 156,169,181). Tuning that number is tuning a no-op.
- *
- * `rigScale` — multiplier on the four studio directionals and the ambient below.
- *   They are a product-shot rig aimed at a floating figure; at full strength inside a room
- *   they flatten it and wash the walls. Scaled back, the diorama's own practicals become
- *   the light you actually read, which is what docs/DIORAMA.md asks for.
- */
-interface EnvironmentLook {
-  cameraDistance: number
-  /**
-   * Camera distance on a PORTRAIT viewport, where the same lens sees far less of the room.
-   *
-   * three's PerspectiveCamera holds the VERTICAL fov fixed and derives the horizontal one
-   * from aspect, so narrowing the window narrows the field rather than letterboxing it. At
-   * 1280x720 the frame is +/-0.830*d wide; at 360x640 it is +/-0.262*d — 3.2x less. A room
-   * staged to read at 16:9 therefore has almost none of its width left at 9:16, and the
-   * measured portrait frame at 2.4 m showed the avatar with one cabinet edge behind it and
-   * the whole workstation outside the frame.
-   *
-   * Full parity would need 3.2x the distance and would leave the avatar a doll. This is the
-   * compromise: far enough back that the room wraps the figure, close enough that the figure
-   * is still the subject. It is a different staging for a different frame, which is what a
-   * 9:16 cut is supposed to be — not the 16:9 one squeezed.
-   *
-   * Portrait also drops the pitch: at this distance the eyeline is already high in a tall
-   * frame, and pitching further down buries the avatar in the bottom third.
-   */
-  portraitCameraDistance: number
-  /** Metres the look-at sits below the head bone, pitching the camera down. 0 = eyeline. */
-  cameraTargetDrop: number
-  portraitCameraTargetDrop: number
-  iblIntensity: number
-  rigScale: number
-}
-
-const ENVIRONMENT_LOOK: Record<NonNullable<SceneConfig['environment']>, EnvironmentLook> = {
-  retrofutura: {
-    cameraDistance: 2.27,
-    portraitCameraDistance: 2.85,
-    cameraTargetDrop: 0.195,
-    portraitCameraTargetDrop: 0.12,
-    iblIntensity: 0.36,
-    rigScale: 0.63
-  },
-  none: {
-    cameraDistance: 0.5,
-    // Leave room for idle head motion and for the chat log above the eyes.
-    portraitCameraDistance: 1.46,
-    cameraTargetDrop: 0,
-    portraitCameraTargetDrop: 0,
-    iblIntensity: 1,
-    rigScale: 1
-  },
-  'datacenter-1970s': {
-    cameraDistance: 2.4,
-    portraitCameraDistance: 3.6,
-    cameraTargetDrop: 0.28,
-    portraitCameraTargetDrop: 0.1,
-    iblIntensity: 0.14,
-    rigScale: 0.42
-  }
-}
 
 interface Scene3DProps {
   talk?: JuneTalk
@@ -151,10 +67,13 @@ const SceneContent = ({
   const { camera, gl, size: viewportSize } = useThree()
   const inXR = camera === gl.xr?.getCamera()
   const isPortrait = viewportSize.height > viewportSize.width
-  const bay = sceneConfig.environment === 'retrofutura'
-  const shift = !isPortrait && bay ? -0.24 : 0
-  const { target: camTarget, frameHead, recenter, origin } = useCameraFraming(
-    inXR ? null : camera, controlsRef, worldGroupRef, sceneConfig, shift
+  const scene = sceneFor(sceneConfig.environment)
+  const { look } = scene
+  const lightRef = useRef<THREE.DirectionalLight>(null)
+  const shadowRef = useRef<THREE.Mesh>(null)
+  const onlooker = useMemo(() => new Onlooker(), [])
+  const { frameHead, recenter, headHeight, origin } = useCameraFraming(
+    inXR ? null : camera, controlsRef, worldGroupRef, sceneConfig, isPortrait ? 0 : (look.shift ?? 0), onlooker
   )
 
   // Configure renderer on mount with quality settings.
@@ -186,21 +105,18 @@ const SceneContent = ({
   const shadowMapSize = quality?.shadowMapSize || 1024
   const useShadows = quality?.useShadows !== false
 
-  const look = ENVIRONMENT_LOOK[sceneConfig.environment ?? 'none']
-
   return (
     <XR store={store}>
       <XROrigin {...origin} />
       {talk && <XRVoiceButton talk={talk} />}
       {!inXR && (
+        // What it looks at is not a prop: it moves with the avatar, and useCameraFraming sets it.
         <OrbitControls
           ref={controlsRef}
-          // Bay transitions update the live orbit target alongside the camera every frame.
-          {...(bay ? {} : { target: camTarget })}
           enablePan={true}
           enableZoom={true}
           enableRotate={true}
-          minDistance={bay ? 0.5 : 1}
+          minDistance={look.closest ?? 1}
           maxDistance={10}
         />
       )}
@@ -214,6 +130,7 @@ const SceneContent = ({
               studio viewport, so those numbers are untouched. */}
           <ambientLight intensity={0.5 * look.rigScale} color={0xffffff} />
           <directionalLight
+            ref={lightRef}
             position={[3, 5, 5]}
             intensity={1.5 * look.rigScale}
             color={0xffffff}
@@ -241,12 +158,14 @@ const SceneContent = ({
           except for what the avatar casts onto it (ShadowMaterial writes only
           shadow), so the studio viewport keeps its transparent background while
           the figure stops floating. Skipped when shadows are off — a mesh that
-          can never darken is just an extra draw call. */}
-      {useShadows && sceneConfig.environment !== 'datacenter-1970s' && (
+          can never darken is just an extra draw call. It goes along under a
+          walking avatar, just above any floor the room has. */}
+      {useShadows && !scene.ownShadow && (
         <mesh
+          ref={shadowRef}
           receiveShadow
           rotation={[-Math.PI / 2, 0, 0]}
-          position={[0, sceneConfig.environment === 'retrofutura' ? 0.002 : 0, 0]}
+          position={[0, scene.room ? 0.002 : 0, 0]}
         >
           <planeGeometry args={[8, 8]} />
           <shadowMaterial transparent opacity={0.32} />
@@ -254,29 +173,41 @@ const SceneContent = ({
       )}
 
       <group ref={worldGroupRef} scale={worldScale}>
-        {sceneConfig.environment === 'retrofutura' && <Bay07 />}
-        {sceneConfig.environment === 'datacenter-1970s' && <DatacenterDiorama />}
-        <group scale={resolveAvatarScale(sceneConfig.avatarSize)}>
+        <Room id={scene.id} />
+        <Stage
+          scene={scene}
+          life={resolveAvatarScale(sceneConfig.avatarSize)}
+          inXR={inXR}
+          portrait={isPortrait}
+          world={worldGroupRef}
+          controls={controlsRef}
+          onlooker={onlooker}
+          recenter={recenter}
+          headHeight={headHeight}
+          light={lightRef}
+          shadow={shadowRef}
+        >
           <AvatarModel
+            staged
             visemeService={visemeService}
             emoteService={emoteService}
             animationService={animationService}
             ttsService={ttsService}
             onHeadLocated={frameHead}
-            presenter={sceneConfig.environment === 'retrofutura'}
+            presenter={scene.id === 'retrofutura'}
             cameraDistance={isPortrait ? look.portraitCameraDistance : look.cameraDistance}
             cameraTargetDrop={isPortrait ? look.portraitCameraTargetDrop : look.cameraTargetDrop}
             // NOTE: webGPUEnabled is deliberately NOT passed. It reports device
             // capability, not what is rendering, and using it to pick a node
             // material broke every VRM on any WebGPU-capable machine. The avatar
             // asks the live renderer instead.
-            // Spatialise the voice only in a room — an XR session or the diorama.
+            // Spatialise the voice only in a room.
             // On the flat studio bust there is nowhere for it to come from, and
             // HRTF just makes a centred figure sound off-axis.
-            spatialAudio={sceneConfig.environment === 'datacenter-1970s' || sceneConfig.environment === 'retrofutura'}
+            spatialAudio={scene.room}
             selfShadows={quality.avatarSelfShadows}
           />
-        </group>
+        </Stage>
       </group>
 
       {/* Post-processing effects for enhanced visuals */}

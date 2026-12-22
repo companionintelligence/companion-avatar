@@ -187,8 +187,10 @@ export class Walker {
       const toward = heading(viewer, this.position)
       this.side = Math.sin(toward - look) > 0 ? 1 : -1
       const choices = [
-        look + this.side * 1.25,
+        // Beside a camera is out of the picture, so on a flat screen the avatar comes to stand in front.
+        ...(this.solid ? [look + this.side * 1.25] : []),
         toward,
+        look + this.side * 1.25,
         look - this.side * 1.25,
         look + Math.PI,
         ...[0.36, -0.36, 0.72, -0.72, 1.08, -1.08].map((angle) => toward + angle)

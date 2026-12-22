@@ -96,6 +96,8 @@ export function setupAnimationState(
     // The replaced actions keep running on the mixer unless stopped, and the reset below forgets
     // the current clip that points at them. Stop the whole old set first.
     if (state.actions) Object.values(state.actions).forEach((action) => action.stop())
+    if (state.extras) Object.values(state.extras).forEach((action) => action.stop())
+    if (state.mixer !== mixer) state.extras = undefined
     resetAnimationState(state)
   } else {
     detachFinishedListener(state)
@@ -112,6 +114,20 @@ export function setupAnimationState(
   state.mixerFinishedListener = listener
   mixer.addEventListener('finished', listener)
 }
+
+/**
+ * Add a clip made for this avatar after it loaded, such as a gesture carried over from another skeleton.
+ * It is kept apart from the catalogue's actions, so adding one never looks like a new avatar to `setup`.
+ */
+export function addAnimationClip(state: AnimationState, clip: THREE.AnimationClip): boolean {
+  if (!state.mixer || !state.avatar) return false
+  state.extras ??= {}
+  state.extras[clip.name] ??= state.mixer.clipAction(clip, state.avatar)
+  return true
+}
+
+const actionOf = (state: AnimationState, name: string): THREE.AnimationAction | undefined =>
+  state.actions?.[name] ?? state.extras?.[name]
 
 /** True when both maps hold the same action instances under the same names. */
 function isSameActionSet(
@@ -137,8 +153,7 @@ function detachFinishedListener(state: AnimationState) {
  */
 function handleActionFinished(state: AnimationState, event: { action: THREE.AnimationAction }) {
   if (!state.actions || !state.currentClip) return
-  const currentAction = state.actions[state.currentClip.name]
-  if (event.action !== currentAction) return
+  if (event.action !== actionOf(state, state.currentClip.name)) return
   advanceToNext(state, performance.now())
 }
 
@@ -208,7 +223,7 @@ export function updateAnimation(state: AnimationState, delta: number) {
       state.isTransitioning = false
       state.transitionProgress = 0
       if (state.previousClipName && state.actions) {
-        const prev = state.actions[state.previousClipName]
+        const prev = actionOf(state, state.previousClipName)
         if (prev && (!state.currentClip || state.previousClipName !== state.currentClip.name)) {
           prev.stop()
         }
@@ -388,7 +403,7 @@ function configureAction(action: THREE.AnimationAction, clip: AnimationClip) {
 
 function playClip(state: AnimationState, clip: AnimationClip, blendTime: number) {
   if (!state.actions || !state.mixer) return
-  const action = state.actions[clip.name]
+  const action = actionOf(state, clip.name)
   if (!action) return
 
   configureAction(action, clip)
@@ -421,7 +436,7 @@ function playClip(state: AnimationState, clip: AnimationClip, blendTime: number)
     return
   }
 
-  const currentAction = state.actions[state.currentClip.name]
+  const currentAction = actionOf(state, state.currentClip.name)
   const blendSeconds = Math.max(0, blendTime) / 1000
 
   if (currentAction && blendSeconds > 0) {

@@ -7,6 +7,7 @@ import { ConversationMachine, toDisplayStatus } from '@ci-avatar/engine'
 import {
   Viewport3D,
   inBay07,
+  sceneInUrl,
   tourPlayback,
   useJuneTalk,
   AvatarCaptionOverlay,
@@ -58,15 +59,9 @@ const config = {
   llm: defaultLLMConfig
 }
 
-// ?env=datacenter-1970s opts into the 1970s research-datacenter environment around the
-// avatar (see @ci-avatar/core's DatacenterDiorama). The store shell uses June on a fresh installation.
-function resolveEnvironmentOverride(): EnvironmentPreset | undefined {
-  const raw = new URLSearchParams(location.search).get('env')
-  if (raw === 'datacenter-1970s' || raw === 'datacenter1970s') return 'datacenter-1970s'
-  if (inBay07()) return 'retrofutura'
-  if (raw === 'none') return 'none'
-  return undefined
-}
+// ?env= names a scene (see SCENES in @ci-avatar/core). The store shell opens on June's on a fresh installation.
+const openingScene = (): EnvironmentPreset | undefined =>
+  sceneInUrl(location.search) ?? (inBay07() ? 'retrofutura' : undefined)
 
 export const App = () => {
   const { isMobile } = useResponsiveLayout()
@@ -79,7 +74,7 @@ export const App = () => {
     return () => window.removeEventListener('resize', resize)
   }, [])
 
-  const [environment] = useState(resolveEnvironmentOverride)
+  const [environment] = useState(openingScene)
   const [framing, setFraming] = useState<NonNullable<SceneConfig['bayFraming']>>('room')
   const activeSceneConfig = useMemo(() => {
     if (environment === 'retrofutura') return { ...sceneConfig, environment, bayFraming: framing }

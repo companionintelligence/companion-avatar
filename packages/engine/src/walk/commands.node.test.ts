@@ -165,6 +165,47 @@ describe('orders to walk', () => {
   ])('%s', (text, action) => expect(hear(text, bay)).toEqual(only(action)))
 })
 
+describe('how far', () => {
+  test.each<[string, Action]>([
+    ['Take three steps back', { do: 'back', metres: 1.95 }],
+    ['Take a step back.', { do: 'back', metres: 0.65 }],
+    ['Step back two steps, please', { do: 'back', metres: 1.3 }],
+    ['June, walk 2 metres back', { do: 'back', metres: 2 }],
+    ['Back up a few steps', { do: 'back', metres: 1.95 }],
+    ['Take two steps forward', { do: 'ahead', metres: 1.3 }],
+    ['walk forward two meters', { do: 'ahead', metres: 2 }],
+    ['Move 1.5 m ahead', { do: 'ahead', metres: 1.5 }],
+    ['Take one small step to the left', { do: 'side', side: 'left', metres: 0.33 }],
+    ['Take two big steps to my right', { do: 'side', side: 'right', metres: 1.95 }],
+    // Facing the visitor, its own left is their right.
+    ['Move three feet to your left', { do: 'side', side: 'right', metres: 0.92 }],
+    ['Can you come two steps closer?', { do: 'closer', metres: 1.3 }],
+    ['Take a couple of steps towards me', { do: 'closer', metres: 1.3 }],
+    ['half a metre closer', { do: 'closer', metres: 0.5 }],
+    ['Take 20 steps back', { do: 'back', metres: 8 }],
+    ['Walk forward', { do: 'ahead' }],
+    ['go straight ahead', { do: 'ahead' }],
+    ['step forward, please', { do: 'ahead' }]
+  ])('%s', (text, action) => expect(hear(text, bay)).toEqual(only(action)))
+
+  test.each([
+    'Go ahead',
+    'Go ahead, I am listening',
+    'Take a step back and think about the problem',
+    'Two steps forward, one step back, as they say',
+    'I walk two miles to work',
+    'It is ten feet tall',
+    'What is one giant leap?'
+  ])('conversation: %s', (text) => expect(hear(text, bay)).toEqual({ actions: [], question: text }))
+
+  test('a distance and then a question', () => {
+    expect(hear('Take two steps back. What is that noise?', bay)).toEqual({
+      actions: [{ do: 'back', metres: 1.3 }],
+      question: 'What is that noise?'
+    })
+  })
+})
+
 describe('things in the scene', () => {
   test.each<[string, Action]>([
     ['Go to the tape drives', { do: 'go', to: 'tapes' }],

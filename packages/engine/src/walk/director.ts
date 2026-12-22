@@ -13,7 +13,7 @@ import {
   type Area,
   type Point
 } from './navigation'
-import { walkRelative, type Relative } from './relative'
+import { closest, shorter, walkRelative, type Relative } from './relative'
 
 export type Vec3 = readonly [number, number, number]
 
@@ -96,8 +96,9 @@ export type StageEvent =
   | { type: 'refused'; action: Action; trouble: Trouble }
   | { type: 'done'; action: Action }
 
-/** Gestures that need the whole body, so a walk ends and a seat is left first. */
-const wholeBody: readonly Move[] = ['dance', 'bow', 'spin', 'pose', 'stretch']
+/** Gestures that need the whole body, so a walk ends and a seat is left first, and the room each takes. */
+const room: Partial<Record<Move, number>> = { dance: 2.1, bow: 1.5, spin: 1.3, pose: 1.5, stretch: 1.5 }
+export const wholeBody = Object.keys(room) as readonly Move[]
 
 /** The Rocketbox chair clips: how far behind the feet the hips land, and the seat they were made for. */
 export const seatDepth = 0.45
@@ -106,6 +107,8 @@ const sitSeconds = 2.6
 const riseSeconds = 2.2
 /** Standing turns smaller than this are left to the head, radians. */
 const ease = 0.3
+/** How long a turn to a camera may take before the avatar settles where it is, seconds. */
+const attention = 2.5
 const paces = { slower: 0.72, normal: 1.05, faster: 1.4 } as const
 
 const troubles: Record<string, Trouble> = {
@@ -163,6 +166,8 @@ export class Director {
   private dt = 0
   private note = 'Ready'
   private visited: string[] = []
+  /** Seconds left of turning to a visitor who is only a camera. */
+  private attending = 0
 
   constructor(
     stage: Stage = emptyStage,
@@ -189,6 +194,14 @@ export class Director {
     return walker
   }
 
+  /**
+   * Turn to the visitor, who has just spoken. In a room the avatar keeps facing a person anyway. On a flat
+   * screen the visitor is only a camera, and an avatar that spun round to it could never be seen from the side.
+   */
+  attend(after = 0) {
+    this.attending = attention + after
+  }
+
   /** Whether the visitor is a person in the room, who needs space, or only a camera. */
   set solid(value: boolean) {
     this.walker.solid = value
@@ -210,6 +223,11 @@ export class Director {
   /** Whether the body is on its way somewhere. */
   get moving() {
     return this.walker.speed > 0.05 || this.walker.path.length > 0 || (this.hands && this.posture === 'stand')
+  }
+  /** How far into a seat the body is: 0 on its feet, 1 seated. */
+  get seating() {
+    if (this.posture === 'seated') return 1
+    return this.posture === 'sitting' ? this.progress : this.posture === 'rising' ? 1 - this.progress : 0
   }
   /** In a few words, for a status line. */
   get status() {
@@ -295,8 +313,7 @@ export class Director {
   /** Whether an order can be done without disturbing the walk or the seat. */
   private aside(action: Action): boolean {
     if (action.do === 'again') return !this.last || !wholeBody.includes(this.last)
-    if (action.do === 'perform')
-      return !wholeBody.includes(action.move) || (!this.busy && action.move !== 'spin')
+    if (action.do === 'perform') return !wholeBody.includes(action.move)
     return ['quiet', 'pace', 'size', 'help'].includes(action.do)
   }
 
@@ -383,11 +400,13 @@ export class Director {
       case 'come':
         return this.beside('Come')
       case 'closer':
-        return this.beside('Closer')
+        return this.beside('Closer', action.metres)
       case 'back':
-        return this.beside('Back')
+        return this.beside('Back', action.metres)
+      case 'ahead':
+        return this.onward(action.metres)
       case 'side':
-        return this.beside(action.side === 'left' ? 'Left' : 'Right')
+        return this.beside(action.side === 'left' ? 'Left' : 'Right', action.metres)
       case 'turn':
         return this.turn(action.side)
       case 'face':
@@ -430,11 +449,29 @@ export class Director {
     return undefined
   }
 
-  private *beside(order: Relative): Task {
+  private *beside(order: Relative, metres?: number): Task {
     yield* this.rise()
     const { area, viewer, look } = this.frame
-    walkRelative(order, this.walker, area, viewer, look)
+    // Beside a camera is out of the picture, so there a side is a step across it. So is "two steps left".
+    if ((metres || !this.solid) && (order === 'Left' || order === 'Right'))
+      return yield* this.stride(look + ((order === 'Left' ? 1 : -1) * Math.PI) / 2, metres ?? 1)
+    walkRelative(order, this.walker, area, viewer, look, metres)
     return yield* this.arrive()
+  }
+
+  /** Straight on, the way the body faces, but not through the visitor. */
+  private *onward(metres = 1.3): Task {
+    yield* this.rise()
+    return yield* this.stride(this.yaw, metres)
+  }
+
+  /** So far in one direction, or the most of it there is floor for. */
+  private *stride(way: number, metres: number): Task {
+    const { area, viewer } = this.frame
+    const goal = shorter(metres)
+      .map((length) => step(this.position, way, length))
+      .find((point) => clear(this.position, point, area) && distance(point, viewer) >= closest)
+    return goal ? yield* this.walkTo(goal) : 'space'
   }
 
   /** Walk to a point and wait to get there. */
@@ -500,6 +537,13 @@ export class Director {
     return undefined
   }
 
+  /** Half turned from a thing to the visitor, as a guide stands: an arm for one and the face for the other. */
+  private open(at: Vec3): number {
+    const to = heading(this.position, flat(at))
+    const turn = delta(to, heading(this.position, this.frame.viewer))
+    return to + Math.sign(turn) * Math.min(Math.abs(turn) / 2, 0.8)
+  }
+
   private ahead(yaw: number): Vec3 {
     const p = step(this.position, yaw, 3)
     return [p.x, 1.5, p.z]
@@ -562,7 +606,8 @@ export class Director {
     if (!thing) return 'unknown'
     const at: Vec3 = 'at' in thing ? thing.at : [thing.x, thing.height, thing.z]
     this.gaze = at
-    if (this.posture === 'stand') yield* this.turnTo(flat(at), pointing ? 0.5 : 0.25)
+    if (this.posture === 'stand')
+      yield* pointing ? this.turnTo(this.open(at), 0.15) : this.turnTo(flat(at), 0.25)
     if (pointing) this.point = at
     this.note = (pointing ? 'Pointing at the ' : 'Looking at the ') + thing.label.toLowerCase()
     yield* this.wait(pointing ? 3 : 4.5)
@@ -577,16 +622,19 @@ export class Director {
     if (!thing) return yield* this.go(id)
     yield* this.rise()
     const spot = this.standFor(thing)
+    // A guide talks on the way over. Waiting for the walk to end would leave the visitor in silence.
+    if (speak) this.onEvent({ type: 'say', thing })
     // Out of reach is still worth showing from here.
     if (spot) yield* this.walkTo(spot)
     this.gaze = thing.at
-    yield* this.turnTo(flat(thing.at), 0.6)
+    yield* this.turnTo(this.open(thing.at), 0.15)
     this.point = thing.at
     this.note = 'Showing the ' + thing.label.toLowerCase()
-    if (speak) this.onEvent({ type: 'say', thing })
-    yield* this.wait(2.1)
-    this.point = undefined
+    yield* this.wait(1.5)
+    // The hand stays on the thing while the eyes come back to see whether it is being looked at.
     this.gaze = undefined
+    yield* this.wait(1.7)
+    this.point = undefined
     this.walker.facing = undefined
     this.visited.push(id)
     return undefined
@@ -645,11 +693,25 @@ export class Director {
     return undefined
   }
 
+  /** Step back first when a dance would be in the visitor's face. */
+  private *makeRoom(metres: number): Task {
+    const { area, viewer } = this.frame
+    const short = metres - distance(viewer, this.position)
+    if (short < 0.15) return undefined
+    const out = heading(viewer, this.position)
+    const goal = shorter(short)
+      .map((length) => step(this.position, out, length))
+      .find((point) => clear(this.position, point, area))
+    if (goal) yield* this.walkTo(goal, true)
+    return undefined
+  }
+
   private *act(move?: Move): Task {
     if (!move) return 'unknown'
     if (wholeBody.includes(move)) {
       this.walker.stop('Staying here')
       yield* this.rise()
+      yield* this.makeRoom(room[move] ?? 0)
     }
     this.last = move
     if (move === 'spin') {
@@ -807,6 +869,7 @@ export class Director {
         this.steering = false
         this.walker.speed = 0
         this.note = 'Staying here'
+        this.attend(0.8)
       }
       return
     }
@@ -853,6 +916,8 @@ export class Director {
     dt = Math.min(0.05, Math.max(0, Number.isFinite(dt) ? dt : 0))
     this.dt = dt
     const area = frame.area ?? this.stage.floor
+    // Nobody starts a sentence with their back to the person it is for.
+    if (frame.talking && !this.frame.talking) this.attend()
     this.frame = { ...frame, area }
     const yaw = this.yaw
     this.advance(dt)
@@ -865,10 +930,17 @@ export class Director {
         this.hands = this.posture !== 'stand'
         if (action && value) this.refuse(action, value)
         else if (action) this.onEvent({ type: 'done', action })
+        if (action && !['turn', 'stay', 'look'].includes(action.do)) this.attend()
         // `refuse` empties the list, and an event may have replaced it.
         if (!this.task) this.next()
       }
     }
+    const idle = !this.task && !this.steering && this.posture === 'stand' && this.walker.mode === 'Stay'
+    if (idle && !this.solid) {
+      this.attending = Math.max(0, this.attending - dt)
+      const turning = this.attending > 0 && this.attending <= attention
+      this.walker.facing = turning ? undefined : this.yaw
+    } else if (idle) this.walker.facing = undefined
     // With no order and no floor there is nothing to walk on, and nothing to complain about either.
     if (!this.hands && this.posture === 'stand' && !this.steering && area.bounds.length)
       this.walker.tick(dt, area, frame.viewer, frame.look)

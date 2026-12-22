@@ -44,9 +44,12 @@ export const emptyPose = (joints: readonly Joint[]): BodyPose => ({
 
 export function takeOf(clip: AnimationClip, rig: MotionRig): Take {
   const take: Take = { name: clip.name, duration: clip.duration, rig, turns: {} }
+  // A VRM motion file says which node is which joint, and its nodes can be called anything.
+  const named = new Map(rig.order.map((joint) => [rig.nodes[joint]?.name, joint]))
   for (const track of clip.tracks) {
     const dot = track.name.lastIndexOf('.')
-    const joint = jointOf(track.name.slice(0, dot))
+    const node = track.name.slice(0, dot)
+    const joint = named.get(node) ?? jointOf(node)
     if (!joint || !rig.joints[joint]) continue
     const property = track.name.slice(dot + 1)
     if (property === 'quaternion') take.turns[joint] = interpolantOf(track)

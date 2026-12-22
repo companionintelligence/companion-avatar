@@ -66,6 +66,8 @@ export interface AnimationState {
   // Core Three.js integration
   mixer?: THREE.AnimationMixer
   actions?: Record<string, THREE.AnimationAction>
+  /** Clips made for this avatar after it loaded, by name. They go when its mixer does. */
+  extras?: Record<string, THREE.AnimationAction>
   avatar?: THREE.Object3D
 
   // The active avatar's clip catalog (VRMA_CLIPS or GLB_CLIPS), for category-based selection.

@@ -16,6 +16,8 @@
 let context: AudioContext | null = null
 let analyser: AnalyserNode | null = null
 let panner: PannerNode | null = null
+/** Whether a scene says where the listener is. */
+let placed = false
 
 export interface SharedAudioGraph {
   context: AudioContext
@@ -61,14 +63,27 @@ export function getAudioGraph(): SharedAudioGraph | null {
   return { context, analyser, panner }
 }
 
+/** The parts of three's Vector3 a position is read from. */
+interface Place {
+  x: number
+  y: number
+  z: number
+}
+
+const voiceAt = { x: NaN, y: NaN, z: NaN }
+const near = (a: Place, b: Place, within: number) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < within
+
 /**
  * Route the voice through an HRTF panner at `position`, creating it on first use.
  *
  * Call with null to go back to non-spatial output — the right default on a flat
  * desktop viewport, where the avatar is a bust on screen rather than a body in
  * the room, and HRTF just makes it sound off-centre.
+ *
+ * A walking avatar calls this every frame. `within` skips moves too small to hear, metres.
  */
-export function setVoicePosition(position: [number, number, number] | null): void {
+export function setVoicePosition(position: [number, number, number] | null, within = 0): void {
+  if (position && panner && within && near({ x: position[0], y: position[1], z: position[2] }, voiceAt, within)) return
   const graph = getAudioGraph()
   if (!graph) return
   const { context: ctx, analyser: node } = graph
@@ -96,7 +111,7 @@ export function setVoicePosition(position: [number, number, number] | null): voi
     panner = ctx.createPanner()
     panner.panningModel = 'HRTF'
     panner.distanceModel = 'inverse'
-    panner.refDistance = 1
+    panner.refDistance = placed ? conversational : 1
     // A conversational voice should not vanish across a room; a gentle rolloff
     // keeps it audible while still placing it.
     panner.rolloffFactor = 0.6
@@ -110,6 +125,7 @@ export function setVoicePosition(position: [number, number, number] | null): voi
   }
 
   const [x, y, z] = position
+  Object.assign(voiceAt, { x, y, z })
   if (panner.positionX) {
     panner.positionX.value = x
     panner.positionY.value = y
@@ -117,6 +133,45 @@ export function setVoicePosition(position: [number, number, number] | null): voi
   } else {
     // Safari still ships the deprecated setter.
     ;(panner as unknown as { setPosition(x: number, y: number, z: number): void }).setPosition(x, y, z)
+  }
+}
+
+/**
+ * Within this distance the voice is as loud as it was recorded, metres. A little more than a panner's own
+ * default, so that the opening view of a room is no quieter than before the listener stood in it.
+ */
+const conversational = 1.5
+
+const ears = { at: { x: NaN, y: NaN, z: NaN }, ahead: { x: NaN, y: NaN, z: NaN } }
+
+/**
+ * Where the visitor listens from: the camera, or the headset. Without this the voice of an avatar across the
+ * room, or behind the visitor, comes from the same place whichever way they turn. Called every frame.
+ */
+export function setEars(at: Place, ahead: Place, up: Place): void {
+  // The graph is made when there is something to hear, not because a scene is on screen.
+  if (!context || context.state === 'closed') return
+  if (placed && near(at, ears.at, 0.02) && near(ahead, ears.ahead, 0.02)) return
+  Object.assign(ears.at, { x: at.x, y: at.y, z: at.z })
+  Object.assign(ears.ahead, { x: ahead.x, y: ahead.y, z: ahead.z })
+  const { listener } = context
+  if (!listener) return
+  if (!placed && panner) panner.refDistance = conversational
+  placed = true
+  if (listener.positionX) {
+    listener.positionX.value = at.x
+    listener.positionY.value = at.y
+    listener.positionZ.value = at.z
+    listener.forwardX.value = ahead.x
+    listener.forwardY.value = ahead.y
+    listener.forwardZ.value = ahead.z
+    listener.upX.value = up.x
+    listener.upY.value = up.y
+    listener.upZ.value = up.z
+  } else {
+    // Firefox still has only the older pair.
+    listener.setPosition(at.x, at.y, at.z)
+    listener.setOrientation(ahead.x, ahead.y, ahead.z, up.x, up.y, up.z)
   }
 }
 
@@ -137,4 +192,6 @@ export function __resetAudioGraph(): void {
   context = null
   analyser = null
   panner = null
+  placed = false
+  Object.assign(voiceAt, { x: NaN, y: NaN, z: NaN })
 }

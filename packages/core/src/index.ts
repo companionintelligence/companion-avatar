@@ -150,8 +150,26 @@ export { DatacenterDiorama } from './components/scene/environment/DatacenterDior
 export { StudioEnvironment } from './components/scene/environment/StudioEnvironment'
 export { DioramaProps } from './components/scene/environment/DioramaProps'
 export type { DioramaPropName } from './components/scene/environment/DioramaProps'
-export { ENVIRONMENT_PRESETS } from './components/scene/environment/environmentTypes'
 export type { EnvironmentPreset } from './components/scene/environment/environmentTypes'
+export { SCENES, sceneFor, sceneInUrl, type SceneSpec } from './components/scene/environment/scenes'
+
+// The stage: where the avatar is, and everything it can be asked to do there
+export {
+  ACKNOWLEDGEMENTS,
+  REFUSALS,
+  StageState,
+  acknowledge,
+  direct,
+  director,
+  helpLine,
+  movementSentences,
+  onStageEvent,
+  refuse,
+  setSensedFloor,
+  stick,
+  takeOrders,
+  type StageStatus
+} from './services/stage'
 
 // Animation catalogs (skeleton-aware clip lookup for consumers/harness)
 export {

@@ -42,10 +42,13 @@ export type Action =
   | { do: 'quiet' }
   | { do: 'follow' }
   | { do: 'come' }
-  | { do: 'closer' }
-  | { do: 'back' }
-  /** A side of the visitor, as the visitor sees it. */
-  | { do: 'side'; side: 'left' | 'right' }
+  /** `metres` when the visitor said how far, here and below. */
+  | { do: 'closer'; metres?: number }
+  | { do: 'back'; metres?: number }
+  /** The way the avatar is facing. */
+  | { do: 'ahead'; metres?: number }
+  /** A side of the visitor, as the visitor sees it. With a distance, that far across from here. */
+  | { do: 'side'; side: 'left' | 'right'; metres?: number }
   /** The avatar's own left or right, or all the way round. */
   | { do: 'turn'; side: 'left' | 'right' | 'around' }
   | { do: 'face' }
@@ -147,6 +150,42 @@ const side = (text: string) => text.toLowerCase() as Side
 
 const article = /^(?:the|that|this|those|these|your|my|our|a|an|some)\s+/i
 
+/** One easy step of the avatar's, metres. */
+const pace = 0.65
+const numbers = 'one two three four five six seven eight nine ten'.split(' ')
+const amount =
+  '(half an?|an?|' +
+  numbers.join('|') +
+  '|a couple(?: of)?|a few|some|\\d{1,2}(?:\\.\\d+)?)(?: (small|little|tiny|short|big|large|long|giant|more))? ?(steps?|paces?|met(?:er|re)s?|m|feet|foot|ft|yards?)'
+const directions =
+  '((?:to )?(?:(?:my|the|your) )?(?:left|right)(?: of me)?|forwards?|(?:straight )?ahead|backwards?|back|away(?: from me)?|(?:closer|nearer)(?: to me)?|towards? me)'
+
+const metres = (count: string, size: string | undefined, unit: string) => {
+  const word = count.toLowerCase()
+  const many = /^half/.test(word)
+    ? 0.5
+    : /couple/.test(word)
+      ? 2
+      : /few|some/.test(word)
+        ? 3
+        : numbers.includes(word)
+          ? numbers.indexOf(word) + 1
+          : Number(word) || 1
+  const each = /^(?:s|p)/i.test(unit) ? pace : /^y/i.test(unit) ? 0.91 : /^f/i.test(unit) ? 0.305 : 1
+  const by = !size || /more/i.test(size) ? 1 : /big|large|long|giant/i.test(size) ? 1.5 : 0.5
+  return Math.round(Math.max(0.2, Math.min(8, many * each * by)) * 100) / 100
+}
+
+/** "Three steps back", "two metres to my left". */
+const toward = (direction: string, length: number): Action => {
+  const hand = direction.match(/\b(your )?(left|right)\b/i)
+  // Facing the visitor, the avatar's own left is the visitor's right.
+  if (hand) return { do: 'side', side: hand[1] ? flip[side(hand[2])] : side(hand[2]), metres: length }
+  if (/^(?:forward|straight|ahead)/i.test(direction)) return { do: 'ahead', metres: length }
+  if (/^(?:back|away)/i.test(direction)) return { do: 'back', metres: length }
+  return { do: 'closer', metres: length }
+}
+
 /** The longest name at the start of a phrase, and what follows it. */
 export function findNamed(phrase: string, scene: Vocabulary, seat?: boolean) {
   let text = phrase.trim()
@@ -223,6 +262,29 @@ const rules: Rule[] = [
   },
   { re: /^face (.+)$/i, to: named((at) => ({ do: 'look', at })) },
   { re: /^point (?:over )?(?:at|to|towards?|out) (.+)$/i, to: named((at) => ({ do: 'point', at })) },
+  // How far, before the same directions without a distance.
+  {
+    re: new RegExp(`^(?:(?:take|walk|go|move|step|come|make) )?${amount} ${directions}\\b`, 'i'),
+    to: (hit) => ({ action: toward(hit[4], metres(hit[1], hit[2], hit[3])) }),
+    strict: true
+  },
+  {
+    re: new RegExp(
+      `^(?:walk|go|move|step|come|scoot|back)(?: up| over)? ${directions}(?: by)? ${amount}\\b`,
+      'i'
+    ),
+    to: (hit) => ({ action: toward(hit[1], metres(hit[2], hit[3], hit[4])) }),
+    strict: true
+  },
+  {
+    re: new RegExp(`^back (?:up|off|away)(?: by)? ${amount}\\b`, 'i'),
+    to: (hit) => ({ action: { do: 'back', metres: metres(hit[1], hit[2], hit[3]) } }),
+    strict: true
+  },
+  {
+    re: /^(?:(?:walk|move|step)(?: straight)? (?:forwards?|ahead)|(?:go|keep going|come) forwards?|(?:go|walk|keep going) straight (?:ahead|on)|straight ahead)\b/i,
+    to: say({ do: 'ahead' })
+  },
   {
     re: /^(?:follow (?:me|along)(?: around)?|follow behind me|keep following(?: me)?|keep up with me|come along(?: with me)?|(?:walk|come|stay|move) (?:along )?with me|(?:walk|stay) (?:beside|alongside|next to|close to|near) me|(?:go for|take) a walk with me)\b/i,
     to: say({ do: 'follow' })

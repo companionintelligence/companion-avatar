@@ -16,7 +16,7 @@ import { mixSpeech } from '../../../services/face/neuralSpeech'
 import { AvatarOptions, isRocketboxAvatar } from './AvatarOptions'
 import { AvatarState } from './avatarState'
 import { AvatarBoundary } from './AvatarBoundary'
-import { locateAvatarHead } from './headLocate'
+import { VRM0_HEAD_OFFSET_X, locateAvatarHead } from './headLocate'
 import { OrbAvatar } from './orb/OrbAvatar'
 import { isOrbAvatarSource } from './orb/orbCatalog'
 import { setAvatarShadows } from './avatarShadows'
@@ -25,6 +25,8 @@ import { addBoneOffsets, removeBoneOffsets, type AddedOffsets } from './boneOffs
 import { updateVrmFrameMotion } from './vrmFrameMotion'
 import { bindTracksToRawBones, captureBoneRests } from './vrmaRetarget'
 import { bindAnimationClipToModel, bipedBodyTracks } from './animationTrackBinding'
+import { useAvatarBody } from './avatarBody'
+import { wasDrag } from '../stage/onlooker'
 import { ConversationStatusState } from '../../../services/conversation/conversationStatus'
 import {
   VRMA_CLIPS,
@@ -71,6 +73,8 @@ import { translateEmoteTargets } from '../../../services/face/emoteVocabulary'
 import { ScheduledSpeechSource, selectSpeechSource } from '../../../services/face/speechSource'
 import { mark as markLatency } from '../../../services/telemetry/latency'
 import { setVoicePosition } from '../../../services/tts/audioGraph'
+import { direct } from '../../../services/stage'
+import type { Move } from '@ci-avatar/engine/walk'
 
 // Default to a fully-rigged RPM pro model (visemes + ARKit morphs) so the default
 // companion lip-syncs and shows facial emotion. 'Liam' (LiamCES2) is a bare mesh with
@@ -127,7 +131,16 @@ interface AvatarModelProps {
   /** Whether the avatar's meshes receive shadows. On by default; see RenderQuality.avatarSelfShadows. */
   selfShadows?: boolean
   presenter?: boolean
+  /**
+   * Whether a stage moves this avatar: it walks, sits, points and looks where the director says. Off for an
+   * avatar shown by itself, which stands where it is put and looks straight ahead.
+   */
+  staged?: boolean
 }
+
+/** What a tap on the avatar gets, one after another. */
+const greetings: readonly Move[] = ['wave', 'nod', 'cheer', 'shrug']
+const straightAhead = { pointerX: 0, pointerY: 0 }
 
 // Custom hook to load external animation files, including VRMA animations.
 // Exported alongside AvatarModel because it is the loader for exactly that component;
@@ -231,7 +244,8 @@ const AvatarModelComponent = ({
   cameraTargetDrop = 0,
   spatialAudio = false,
   presenter = false,
-  selfShadows = true
+  selfShadows = true,
+  staged = false
 }: AvatarModelProps) => {
   const { camera: viewerCamera, gl: renderer } = useThree()
 
@@ -310,6 +324,15 @@ const AvatarModelComponent = ({
   const greetClip = getGreetClip(avatarCatalog)
   const avatarScene = isVRM ? vrm?.scene : gltf.scene
   const avatarRef = useRef<THREE.Object3D>(null)
+  const body = useAvatarBody({
+    scene: avatarScene,
+    vrm,
+    feminine: isFeminine,
+    staged,
+    idle: idleClip,
+    animationService,
+    emoteService
+  })
 
   // R3F subscriptions can briefly outlive a suspended/retried avatar render.
   // Mark the committed scene owner so an obsolete callback cannot mutate the
@@ -351,6 +374,8 @@ const AvatarModelComponent = ({
     }
 
     if (head && avatarRef.current) {
+      // Measured on its feet: a head found in mid-stride or in a chair is not where the next one will be.
+      if (staged) body.restore()
       const { headWorldPosition, cameraTarget, cameraPosition } = locateAvatarHead(avatarRef.current, head, {
         isVRM,
         cameraDistance,
@@ -364,7 +389,7 @@ const AvatarModelComponent = ({
       if (spatialAudio) setVoicePosition(headWorldPosition.toArray() as [number, number, number])
       else setVoicePosition(null)
     }
-  }, [avatarScene, cameraDistance, cameraTargetDrop, isVRM, onHeadLocated, spatialAudio, viewerCamera, vrm])
+  }, [avatarScene, body, cameraDistance, cameraTargetDrop, isVRM, onHeadLocated, spatialAudio, staged, viewerCamera, vrm])
 
   // Load external animations from animationClips.ts
   const { actions, mixer } = useExternalAnimations(avatarRef, vrm, avatarCatalog, avatarScene)
@@ -641,6 +666,7 @@ const AvatarModelComponent = ({
 
     removeBoneOffsets(previousBoneOffsetsRef.current)
     previousBoneOffsetsRef.current = []
+    body.restore()
   }, -1)
 
   useFrame((threeState, delta) => {
@@ -727,8 +753,11 @@ const AvatarModelComponent = ({
     const dynamics = dynamicsEngineRef.current.update({
       elapsedTime: threeState.clock.getElapsedTime(),
       delta,
-      pointerX: threeState.pointer.x,
-      pointerY: threeState.pointer.y,
+      // A headset has no cursor, only the last place one was before it was put on.
+      ...(threeState.gl.xr?.isPresenting
+        ? straightAhead
+        : { pointerX: threeState.pointer.x, pointerY: threeState.pointer.y }),
+      look: staged ? body.look() : undefined,
       audioState,
       // The real conversational state, not a two-value stand-in. This is what
       // makes the avatar lean in while listening, avert its gaze while thinking,
@@ -819,7 +848,11 @@ const AvatarModelComponent = ({
     // 7. One arbitration, one write.
     compositor.applyTo(faceRigRef.current, delta)
 
-    // 8. Apply procedural body/neck offsets after authored animation and emotes.
+    // 8. Walk, sit or point over the authored animation, then apply the procedural body and neck offsets.
+    if (staged) {
+      const playing = animationsEnabled && animationService?.actions.getCurrentInfo().currentClip
+      body.update(delta, Boolean(playing && playing.category !== 'idle'))
+    }
     const present = presenter && animationsEnabled && dynamicsEnabled && selectedModel.endsWith('/Female_Adult_07.mid.glb')
     const talking = isSpeaking || conversationStatus === 'speaking'
     delivery.current = THREE.MathUtils.damp(delivery.current, talking ? 1 : 0, talking ? 5 : 3, delta)
@@ -827,6 +860,11 @@ const AvatarModelComponent = ({
       present && !reducedMotion?.matches
         ? presenterPose(dynamics.boneRotations, threeState.clock.elapsedTime, delivery.current)
         : dynamics.boneRotations
+    const nod = body.nod()
+    if (nod) {
+      const head = offsets.Head ?? { x: 0, y: 0, z: 0 }
+      offsets.Head = { x: head.x + nod.x, y: head.y + nod.y, z: head.z }
+    }
     previousBoneOffsetsRef.current = addBoneOffsets(object, bonesRef.current, offsets)
 
     if (avatarScene && !bonesRef.current.Head && !bonesRef.current.Spine2) {
@@ -854,11 +892,15 @@ const AvatarModelComponent = ({
     }
   })
 
+  const taps = useRef(0)
   const handleAvatarClick = useCallback(
     (event: ThreeEvent<MouseEvent>) => {
       event.stopPropagation()
+      if (wasDrag(event)) return
+      if (staged && direct({ do: 'perform', move: greetings[taps.current++ % greetings.length] })) return
       if (animationService && emoteService) {
-        const randomAction = getRandomClip('action', avatarCatalog) as AnimationClip
+        // The Rocketbox set has no clip of this kind, and greets instead.
+        const randomAction = getRandomClip('action', avatarCatalog) ?? greetClip
         emoteService.actions.performAction({
           emotion: 'happy',
           relaxTime: Math.max(0, randomAction.duration - 1000)
@@ -878,10 +920,10 @@ const AvatarModelComponent = ({
         })
       }
     },
-    [animationService, emoteService, avatarCatalog, idleClip]
+    [animationService, emoteService, avatarCatalog, greetClip, idleClip, staged]
   )
 
-  return (
+  const avatar = (
     <primitive
       ref={avatarRef}
       object={avatarScene as THREE.Object3D}
@@ -889,6 +931,8 @@ const AvatarModelComponent = ({
       visible={isAvatarVisible}
     />
   )
+  // A VRM is drawn a step to its side once its head has been found. On a stage it stands on its mark.
+  return staged && isVRM ? <group position-x={-VRM0_HEAD_OFFSET_X}>{avatar}</group> : avatar
 }
 
 // Memoize so unrelated parent re-renders don't churn the (expensive) avatar.

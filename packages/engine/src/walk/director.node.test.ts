@@ -140,6 +140,19 @@ describe('walking to things', () => {
   })
 })
 
+test('stands half open to the visitor while showing something, and looks back at them', () => {
+  const { director, ask, run } = on()
+  ask('Show me the window')
+  run(30, () => !!director.point)
+  const thing = heading(director.position, { x: -3.9, z: -1 })
+  const face = heading(director.position, visitor.viewer)
+  // Between the two, and near enough to the thing to hold a hand out to it.
+  expect(Math.abs(delta(director.yaw, thing))).toBeLessThan(1)
+  expect(Math.abs(delta(director.yaw, face))).toBeLessThan(Math.abs(delta(thing, face)))
+  run(30, () => !director.gaze)
+  expect(director.point).toBeDefined()
+})
+
 describe('orders in a row', () => {
   test('are carried out one after another', () => {
     const { director, ask, run, events } = on()
@@ -332,6 +345,41 @@ describe('around the visitor', () => {
     expect(Math.abs(delta(director.yaw, 0))).toBeLessThan(0.35)
   })
 
+  test('lets a camera go round it, but turns to a person who does', () => {
+    const viewer = { x: 1.8, z: 0 }
+    const flat = on()
+    flat.run(3, () => false)
+    flat.see({ viewer, look: -Math.PI / 2 })
+    flat.run(3, () => false)
+    expect(Math.abs(delta(flat.director.yaw, 0))).toBeLessThan(0.05)
+    // Speaking, moving off by hand or finishing an order brings it round.
+    flat.see({ talking: true })
+    flat.run(3, () => false)
+    expect(Math.abs(delta(flat.director.yaw, Math.PI / 2))).toBeLessThan(0.35)
+
+    const near = on(room, { solid: true })
+    near.see({ viewer, look: -Math.PI / 2 })
+    near.run(3, () => false)
+    expect(Math.abs(delta(near.director.yaw, Math.PI / 2))).toBeLessThan(0.35)
+  })
+
+  test('a step to the side stays in the picture on a flat screen', () => {
+    const { director, ask, run } = on()
+    ask('Step to your left')
+    const start = { ...director.position }
+    run()
+    expect(Math.abs(director.position.x - start.x)).toBeGreaterThan(0.4)
+    expect(Math.abs(director.position.z - start.z)).toBeLessThan(0.05)
+  })
+
+  test('a guide starts talking on the way to a thing', () => {
+    const { ask, run, names, director } = on()
+    ask('Show me the window')
+    run(0.2, () => false)
+    expect(names()).toContain('say')
+    expect(director.moving).toBe(true)
+  })
+
   test('a spin goes all the way round and ends where it began', () => {
     const { director, ask, run } = on()
     ask('Give us a twirl')
@@ -374,6 +422,72 @@ test('pace has three steps and says which way it went', () => {
   expect(director.walker.pace).toBeLessThan(usual)
   ask('Walk normally')
   expect(director.walker.pace).toBe(usual)
+})
+
+describe('so far and no further', () => {
+  const field: Stage = {
+    ...room,
+    floor: { bounds: [rect(0, 0, 12, 12)], objects: [], circles: [] },
+    things: [],
+    seats: []
+  }
+
+  test.each<[string, Point]>([
+    ['Take three steps back', { x: 0, z: -1.95 }],
+    ['Take two steps to the left', { x: -1.3, z: 0 }],
+    ['Take two steps to your left', { x: 1.3, z: 0 }],
+    ['Move half a metre closer', { x: 0, z: 0.5 }],
+    ['Walk one step forward', { x: 0, z: 0.65 }]
+  ])('%s', (text, spot) => {
+    for (const solid of [false, true]) {
+      const { director, ask, run } = on(field, { solid })
+      ask(text)
+      run()
+      expect(distance(director.position, spot)).toBeLessThan(0.02)
+    }
+  })
+
+  test('goes as far as there is floor when that is less than was asked', () => {
+    const { director, ask, run, names } = on()
+    ask('Take ten steps back')
+    run()
+    // The table is a metre and a bit behind.
+    expect(names()).toEqual(['refused'])
+    expect(distance(director.position, room.start)).toBeLessThan(0.02)
+    const wide = on(field)
+    wide.ask('Take eight steps back')
+    wide.run()
+    expect(wide.director.position.z).toBeLessThan(-4)
+    expect(free(wide.director.position, field.floor)).toBe(true)
+  })
+
+  test('never walks into the visitor', () => {
+    for (const solid of [false, true]) {
+      const { director, ask, run } = on(field, { solid })
+      ask('Walk forward five metres')
+      run()
+      expect(distance(director.position, visitor.viewer)).toBeGreaterThan(0.86)
+    }
+  })
+
+  test('makes room before it dances, and not before it waves', () => {
+    const { director, ask, run, events } = on(field)
+    ask('Come here')
+    run()
+    expect(distance(director.position, visitor.viewer)).toBeLessThan(1.3)
+    ask('Wave')
+    run(1, () => false)
+    expect(distance(director.position, visitor.viewer)).toBeLessThan(1.3)
+    ask('Dance')
+    let far = 0
+    run(10, () => {
+      const dancing = events.some((event) => event.type === 'perform' && event.move === 'dance')
+      if (dancing && !far) far = distance(director.position, visitor.viewer)
+      return dancing
+    })
+    expect(far).toBeGreaterThan(2)
+    expect(Math.abs(delta(director.yaw, heading(director.position, visitor.viewer)))).toBeLessThan(0.2)
+  })
 })
 
 describe('steering by hand', () => {

@@ -28,6 +28,7 @@ import { createCueParser, type CueEvent, type CueNames, type CueParseResult, typ
 import { buildWordStarts, scheduleCues, type ScheduledCue, type WordStart } from './cues/cueSchedule'
 import { cleanText } from './tts/textUtils'
 import { PersonalitySettingsState } from './animation/personalityState'
+import { acknowledge, director, helpLine, onStageEvent, refuse, sentencesOf, takeOrders } from './stage'
 
 // STT service result interface (defined locally in sttService.ts)
 interface STTPerformResult {
@@ -60,6 +61,8 @@ export interface AgentConfig {
   // App behavior configuration
   autoSubmitEnabled?: boolean
   bargeInEnabled?: boolean
+  /** What the avatar answers to, which may open or close any order: "June, follow me". */
+  avatarName?: string
 }
 
 // Callback interfaces
@@ -541,6 +544,15 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
     replyRef.current = { interrupt: -1, text: '', streaming: false }
   }
 
+  /** Say and show a line of the avatar's own, which no model wrote. */
+  const sayLine = (line: string) => {
+    // A reply being streamed owns the chat's open message, and has more to say than this.
+    if (replyRef.current.streaming) return
+    // By the sentence, as replies are spoken, so a recorded one is found by its text.
+    for (const sentence of sentencesOf(line)) void tts.actions.speak(sentence)
+    conversation.actions.streamMessage(line, true)
+  }
+
   const nextInterrupt = () => {
     interruptCounterRef.current = Math.max(Date.now(), interruptCounterRef.current + 1)
     return interruptCounterRef.current
@@ -563,8 +575,16 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
     if (!transcript) dropTranscripts()
     cancelTurn()
     if (showInChat) conversation.actions.addMessage(text, true)
+    // An order to the avatar's body is carried out here, and never waits for a model. What is left of the
+    // sentence is conversation.
+    const heard = takeOrders(text, config.avatarName)
+    if (heard && !heard.question) {
+      const line = acknowledge(heard.actions)
+      if (line) sayLine(line)
+      return
+    }
     llmService.actions.processUserInput({
-      text,
+      text: heard?.question ?? text,
       human: true,
       final: true,
       bargein: appConfig.bargeInEnabled,
@@ -581,8 +601,21 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
 
   // The handlers of this render. A transcript comes back after later renders, and the actions handed to
   // the app may be kept, so both reach the handlers through this ref rather than close over them.
-  const turnsRef = useRef({ startTurn, cancelTurn, discardVoiceInput, dropTranscripts })
-  turnsRef.current = { startTurn, cancelTurn, discardVoiceInput, dropTranscripts }
+  const turnsRef = useRef({ startTurn, cancelTurn, discardVoiceInput, dropTranscripts, sayLine })
+  turnsRef.current = { startTurn, cancelTurn, discardVoiceInput, dropTranscripts, sayLine }
+
+  // What the avatar has to say about its own movements, whoever gave the order.
+  useEffect(
+    () =>
+      onStageEvent((event) => {
+        const turns = turnsRef.current
+        if (event.type === 'hush') turns.cancelTurn()
+        else if (event.type === 'say') turns.sayLine(event.thing.line ?? `This is the ${event.thing.label.toLowerCase()}.`)
+        else if (event.type === 'help') turns.sayLine(helpLine(director.stage))
+        else if (event.type === 'refused') turns.sayLine(refuse(event.trouble))
+      }),
+    []
+  )
 
   const speakingNow = () => tts.actions.getQueueStatus().isProcessing
 

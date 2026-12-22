@@ -18,6 +18,11 @@ export interface DynamicsUpdateParams {
   delta: number
   pointerX?: number
   pointerY?: number
+  /**
+   * What the avatar is looking at, as turns from straight ahead in radians: `yaw` to its left, `pitch` up.
+   * The pointer moves the gaze about this. Left out, the avatar looks straight ahead.
+   */
+  look?: { yaw: number; pitch: number }
   audioState?: AudioLipSyncState | null
   conversationState?: ConversationState
 }
@@ -52,6 +57,9 @@ const SACCADE_MAX_INTERVAL = 2.2
 const SACCADE_STRENGTH = 0.18
 const MAX_NECK_YAW = 0.45
 const MAX_NECK_PITCH = 0.25
+// Something to look at turns the head further than a cursor does, about as far as is comfortable to hold.
+const MAX_LOOK_YAW = 0.95
+const MAX_LOOK_PITCH = 0.42
 const HEAD_DAMPING = 0.12
 // Speech ends only after this much silence. audioState.isSpeaking drops between words, so a shorter
 // gap would restart the head motion's ease-in on every word.
@@ -150,6 +158,7 @@ export class AvatarDynamicsEngine {
       delta,
       pointerX = 0,
       pointerY = 0,
+      look,
       audioState,
       conversationState = 'idle'
     } = input
@@ -190,8 +199,10 @@ export class AvatarDynamicsEngine {
     this.currentSaccade.x = lerp(this.currentSaccade.x, this.targetSaccade.x, 0.08)
     this.currentSaccade.y = lerp(this.currentSaccade.y, this.targetSaccade.y, 0.08)
 
-    let effectiveGazeX = clamp(pointerX * 0.8 + this.currentSaccade.x, -1, 1)
-    let effectiveGazeY = clamp(pointerY * 0.8 + this.currentSaccade.y, -1, 1)
+    const lookYaw = look ? clamp(look.yaw, -MAX_LOOK_YAW, MAX_LOOK_YAW) : 0
+    const lookPitch = look ? clamp(look.pitch, -MAX_LOOK_PITCH, MAX_LOOK_PITCH) : 0
+    let effectiveGazeX = clamp(pointerX * 0.8 + lookYaw * 0.7 + this.currentSaccade.x, -1, 1)
+    let effectiveGazeY = clamp(pointerY * 0.8 + lookPitch * 0.9 + this.currentSaccade.y, -1, 1)
     if (isThinking) {
       effectiveGazeX = lerp(effectiveGazeX, 0.7, 0.5)
       effectiveGazeY = lerp(effectiveGazeY, 0.6, 0.5)
@@ -251,8 +262,16 @@ export class AvatarDynamicsEngine {
     blendshapes.cheekSquintLeft = Math.max(blendshapes.cheekSquintLeft || 0, this.smoothedCheek)
     blendshapes.cheekSquintRight = Math.max(blendshapes.cheekSquintRight || 0, this.smoothedCheek)
 
-    let targetHeadYaw = clamp(pointerX * 0.6, -MAX_NECK_YAW, MAX_NECK_YAW)
-    let targetHeadPitch = clamp(-pointerY * 0.35, -MAX_NECK_PITCH, MAX_NECK_PITCH)
+    let targetHeadYaw = clamp(
+      lookYaw + clamp(pointerX * 0.6, -MAX_NECK_YAW, MAX_NECK_YAW),
+      -MAX_LOOK_YAW,
+      MAX_LOOK_YAW
+    )
+    let targetHeadPitch = clamp(
+      clamp(-pointerY * 0.35, -MAX_NECK_PITCH, MAX_NECK_PITCH) - lookPitch,
+      -MAX_LOOK_PITCH,
+      MAX_LOOK_PITCH
+    )
     if (isThinking) {
       targetHeadYaw = lerp(targetHeadYaw, 0.3, 0.4)
       targetHeadPitch = lerp(targetHeadPitch, -0.2, 0.4)

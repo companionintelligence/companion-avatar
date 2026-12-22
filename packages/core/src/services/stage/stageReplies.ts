@@ -1,0 +1,72 @@
+import type { Action, Stage, Trouble } from '@ci-avatar/engine/walk'
+
+/**
+ * What the avatar says about its own movements. The lines are fixed, so they can be recorded, and short,
+ * because the visitor is watching the answer happen. A stop gets no words at all: silence is the answer.
+ */
+
+type Heading = 'follow' | 'come' | 'closer' | 'back' | 'explore' | 'sit' | 'stand' | 'home' | 'stay' | 'pace'
+
+export const ACKNOWLEDGEMENTS: Record<Heading, readonly string[]> = {
+  follow: ['Lead the way.', 'I’m right with you.'],
+  come: ['Coming.', 'On my way.'],
+  closer: ['Of course.', 'A little closer, then.'],
+  back: ['Sure, a little more room.', 'Of course.'],
+  explore: ['I’ll have a look around.', 'Good idea. I’ll stretch my legs.'],
+  sit: ['Don’t mind if I do.', 'Good idea.'],
+  stand: ['Up I get.', 'Ready when you are.'],
+  home: ['Back to where we started.', 'On my way.'],
+  stay: ['I’ll wait here.', 'Staying right here.'],
+  pace: ['Sure.', 'Of course.']
+}
+
+export const REFUSALS: Record<Trouble, readonly string[]> = {
+  route: ['I can’t find a way over there.', 'Something is in the way.'],
+  blocked: ['That spot is taken.', 'I can’t stand there.'],
+  floor: ['I need to see more of the floor first.'],
+  aim: ['Point at the floor first, then ask me again.'],
+  seat: ['There’s nowhere to sit here.'],
+  space: ['I’m out of room this way.', 'There’s no more room that way.'],
+  near: ['This is as close as I can get.'],
+  unknown: ['I’m not sure what you mean.']
+}
+
+const turns = new Map<string, number>()
+/** One line of a set, never the same one twice running. */
+function next(key: string, lines: readonly string[]): string {
+  const at = turns.get(key) ?? 0
+  turns.set(key, at + 1)
+  return lines[at % lines.length]
+}
+
+/** Something to say as an order starts. Nothing for gestures and turns, which answer for themselves. */
+export function acknowledge(actions: readonly Action[]): string | undefined {
+  // A thing being shown has its own line, said on the way.
+  if (actions.some((action) => action.do === 'show' || action.do === 'help')) return undefined
+  const first = actions.find((action): action is Action & { do: Heading } => action.do in ACKNOWLEDGEMENTS)
+  return first && next(first.do, ACKNOWLEDGEMENTS[first.do])
+}
+
+export const refuse = (trouble: Trouble) => next('no ' + trouble, REFUSALS[trouble])
+
+const list = (words: readonly string[], join: string) =>
+  words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} ${join} ${words.at(-1)}`
+
+/** What can be asked for here, in the avatar's own words. */
+export function helpLine({ things, seats }: Pick<Stage, 'things' | 'seats'>): string {
+  const places = things.slice(0, 3).map((thing) => 'the ' + thing.label.toLowerCase())
+  return [
+    `Ask me to come closer, follow you, turn around${seats.length ? ', have a seat' : ''} or wave.`,
+    places.length ? `I can show you ${list(places, 'or')}.` : 'I can walk to any clear spot you tap.',
+    'Say stop at any time.'
+  ].join(' ')
+}
+
+/** A line as the voice takes it, one sentence at a time, which is also how lines are recorded. */
+export const sentencesOf = (line: string): string[] =>
+  (line.match(/[^.!?]+[.!?]+["”’)]*|[^.!?]+$/g) ?? []).map((sentence) => sentence.trim()).filter(Boolean)
+
+/** Every sentence the avatar can say about moving, for the recordings and for a test of them. */
+export const movementSentences = (): string[] => [
+  ...new Set([...Object.values(ACKNOWLEDGEMENTS), ...Object.values(REFUSALS)].flat().flatMap(sentencesOf))
+]
