@@ -596,6 +596,16 @@ describe('what people say in a room', () => {
     for (const text of ['Tell me more about it', 'Explain it', 'What is it for?'])
       expect(hear(text, later).actions, text).toEqual([])
     expect(hear('Light it', later)).toEqual(only({ do: 'use', what: 'stove', on: true }))
+    // The walk that was stopped has to be named too: a bare "go on" is about the talk now.
+    const cut = { ...later, paused: true }
+    for (const text of ['Keep going', 'Go on', 'Continue']) expect(hear(text, cut).actions, text).toEqual([])
+    for (const text of [
+      'Go on with the tour',
+      'Keep walking',
+      'Back to the tour, please',
+      "Let's finish the tour"
+    ])
+      expect(hear(text, cut).actions, text).toEqual([{ do: 'resume' }])
     // Naming something in the same breath brings it back.
     expect(hear('Look at the radio and tell me about it', later).actions).toEqual([
       { do: 'look', at: 'radio' },

@@ -625,11 +625,35 @@ describe('a tour', () => {
     ask('What else is there?')
     run()
     expect(lines(events)).toEqual(['My books live here.', 'It looks out on the garden.'])
-    expect(events.some(({ type }) => type === 'toured')).toBe(false)
-    // With nothing left it starts again rather than have nothing to say.
+    expect(events.filter(({ type }) => type === 'toured')).toHaveLength(1)
+    // Asked again with nothing left, it says so and stays where it is.
     ask('What else is there?')
-    run()
-    expect(lines(events)).toHaveLength(3)
+    expect(run()).toBeLessThan(1)
+    expect(lines(events)).toHaveLength(2)
+    expect(events.filter(({ type }) => type === 'toured')).toHaveLength(2)
+    // A tour is a tour, whatever has been seen.
+    ask('Give me a tour')
+    run(60)
+    expect(lines(events)).toHaveLength(4)
+  })
+
+  test('"next" leaves what is being shown and goes on with the round', () => {
+    const { director, ask, run, events } = on()
+    ask('Give me a tour')
+    run(1, () => false)
+    const [first] = lines(events)
+    ask('Next')
+    run(60)
+    expect(lines(events)).toHaveLength(2)
+    expect(lines(events)[1]).not.toBe(first)
+    expect(events.filter(({ type }) => type === 'toured')).toHaveLength(1)
+    // On the last one there is no next.
+    ask('Give me a tour')
+    run(40, () => lines(events).length > 3)
+    ask('Next, please')
+    expect(run()).toBeLessThan(1)
+    expect(lines(events)).toHaveLength(4)
+    expect(director.status).toBe('Tour finished')
   })
 
   test('waits for the answer to a question on the way', () => {
@@ -671,6 +695,7 @@ describe('a tour', () => {
     const [first, second] = lines(events)
     expect(lines(events)).toEqual([first, second, second])
     expect(director.vocabulary().paused).toBe(false)
+    expect(events.filter(({ type }) => type === 'toured')).toHaveLength(1)
   })
 })
 
@@ -698,18 +723,18 @@ describe('carrying on', () => {
     expect(director.walker.mode).toBe('Follow')
   })
 
-  test('is forgotten once the talk has moved on, and after a while', () => {
+  test('has to be named once the talk has moved on, and is forgotten after a while', () => {
     const { director, ask, run } = on()
-    const stopped = () => {
-      ask('Go to the shelf')
-      run(1, () => false)
-      ask('Stop')
-      return director.vocabulary().paused
-    }
-    expect(stopped()).toBe(true)
+    ask('Go to the shelf')
+    run(1, () => false)
+    ask('Stop')
     director.listen()
-    expect(director.vocabulary().paused).toBe(false)
-    expect(stopped()).toBe(true)
+    expect(ask('Go on').question).toBe('Go on')
+    expect(director.busy).toBe(false)
+    ask('Keep walking')
+    expect(director.current).toEqual({ do: 'go', to: 'shelf' })
+    ask('Stop')
+    expect(director.vocabulary().paused).toBe(true)
     run(310, () => false)
     expect(director.vocabulary().paused).toBe(false)
   })
@@ -762,6 +787,21 @@ describe('around the visitor and around the furniture', () => {
       (sum, point, i) => sum + (i ? delta(heading(centre, points[i - 1]), heading(centre, point)) : 0),
       0
     )
+
+  test('stands on another side of a thing when a person has taken the usual one', () => {
+    const stand = { x: 0, z: -1.2 }
+    const taken: Stage = { ...hall, things: [{ ...hall.things[0], stand }] }
+    for (const solid of [false, true]) {
+      const scene = on(taken, { solid })
+      scene.director.place({ x: 2.4, z: 0.6, yaw: 0 })
+      scene.see({ viewer: { x: 0.1, z: -1.1 } })
+      scene.ask('Go to the table')
+      scene.run()
+      expect(scene.events.filter(({ type }) => type === 'refused')).toEqual([])
+      expect(distance(scene.director.position, stand) < 0.1).toBe(!solid)
+      if (solid) expect(distance(scene.director.position, { x: 0.1, z: -1.1 })).toBeGreaterThan(0.87)
+    }
+  })
 
   test('stands in front of the visitor, facing them', () => {
     const scene = on(hall, { solid: true })

@@ -396,12 +396,20 @@ const rules: Rule[] = [
       `^(?:what else (?:is (?:here|there|in here)|have you got|do you have|can (?:you show me|i see))${here}|show (?:me|us) (?:something|anything) else${here}|(?:show (?:me|us) )?(?:the )?next (?:one|thing|stop)|next(?=(?:,? please)?[.! ]*$))\\b`,
       'i'
     ),
-    to: (_, scene) => (sights(scene) ? { action: { do: 'tour', stops: 1 } } : undefined),
+    // A bare "next" is about the round only while there is one: something here has just been spoken of.
+    to: (hit, scene) =>
+      sights(scene) && (scene.it || !/^next$/i.test(hit[0]))
+        ? { action: { do: 'tour', stops: 1 } }
+        : undefined,
     strict: true
   },
   {
-    re: /^(?:keep (?:going|walking|moving|exploring)|carry on|go on|continue|resume)(?: (?:walking|exploring|(?:with )?(?:the|your) (?:tour|walk)|where (?:we|you) (?:left off|were)))?(?: then)?\b/i,
-    to: (_, scene) => (scene.paused ? { action: { do: 'resume' } } : undefined),
+    re: /^(?:(?:keep (?:going|walking|moving|exploring)|carry on|go on|continue|resume)(?: (?:walking|exploring|(?:with )?(?:the|your) (?:tour|walk)|where (?:we|you) (?:left off|were)))?(?: then)?|(?:(?:go|get) )?back to (?:the|your) tour|finish (?:the|your) (?:tour|walk))\b/i,
+    // Once the talk has moved on, "go on" is about the talk. "Go on with the tour" never is.
+    to: (hit, scene) =>
+      scene.paused && (!scene.moved || /tour|walk|explor|mov/i.test(hit[0]))
+        ? { action: { do: 'resume' } }
+        : undefined,
     strict: true
   },
   { re: /^show (?:me )?(it|them)(?: to (?:me|us))?\b(.*)$/i, to: aboutIt },

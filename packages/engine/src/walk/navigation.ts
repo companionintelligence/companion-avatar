@@ -88,6 +88,21 @@ export function route(a: Point, b: Point, area: Area): Point[] {
 export const lengthOf = (path: readonly Point[]) =>
   path.slice(1).reduce((sum, p, i) => sum + distance(p, path[i]), 0)
 
+/**
+ * The floor with a person standing on it. Routes go round them with a hand's width to spare: one that brushes
+ * past ends in "Giving you space". An avatar nearer than that already still has to be able to leave.
+ */
+export const around = (area: Area, person: Point, from: Point): Area => ({
+  ...area,
+  circles: [
+    ...area.circles,
+    {
+      ...person,
+      radius: Math.max(0.55, Math.min(personalSpace - radius + 0.05, distance(from, person) - radius - 0.02))
+    }
+  ]
+})
+
 /** The nearest free floor within `reach` metres, or the point itself when it is free. */
 export function nearestFree(
   p: Point,
@@ -264,10 +279,7 @@ export class Walker {
       return
     }
     const d = distance(this.position, viewer)
-    // Go round a person with a hand's width to spare. A route that brushes past them ends in "Giving you
-    // space". From nearer than that the avatar still has to be able to leave.
-    const berth = Math.max(0.55, Math.min(personalSpace - radius + 0.05, d - radius - 0.02))
-    const map = this.solid ? { ...area, circles: [...area.circles, { ...viewer, radius: berth }] } : area
+    const map = this.solid ? around(area, viewer, this.position) : area
     if (!free(this.position, area)) {
       this.sidestep(dt, area, viewer)
       return

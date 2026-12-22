@@ -1,6 +1,7 @@
 import { isStop, type Action, type Feeling, type Move, type Named, type Vocabulary } from './commands'
 import {
   Walker,
+  around,
   clear,
   lengthOf,
   delta,
@@ -273,8 +274,6 @@ export class Director {
     this.attend()
     this.patience = patience
     this.moved = true
-    // The talk has moved on, so "go on" is about the talk now.
-    if (!this.busy) this.paused = undefined
   }
 
   /** Whether the visitor is a person in the room, who needs space, or only a camera. */
@@ -407,6 +406,11 @@ export class Director {
       if (!this.paused) return this.refuse(list[0], 'unknown')
       list[0] = this.paused
       this.paused = undefined
+    }
+    // "Next!" on a tour leaves what is being shown and goes on with the round.
+    if (list[0].do === 'tour' && list[0].stops && this.current?.do === 'tour') {
+      if (this.it) this.seen(this.it)
+      if (!this.current.stops) list[0] = { do: 'tour', stops: this.unseen().length || 1 }
     }
     const errand = list.every((action) => errands.includes(action.do))
     this.paused = errand || isStop(list[0]) ? (underway ?? this.paused) : undefined
@@ -642,8 +646,7 @@ export class Director {
   /** All the way round a point, as near to it as there is floor but no nearer than `from`. */
   private *circle(centre: Point, from: number): Task {
     yield* this.rise()
-    const { area, viewer } = this.frame
-    const map = this.solid ? { ...area, circles: [...area.circles, { ...viewer, radius: 0.55 }] } : area
+    const map = this.ground
     const here = heading(centre, this.position)
     const count = 14
     const ring: Point[] = []
@@ -687,7 +690,7 @@ export class Director {
     if (!thing && !seat) return 'unknown'
     if (thing) this.mention(id)
     const spot = thing ? this.standFor(thing) : this.approach(seat!)
-    const way = spot ? route(this.position, spot, this.frame.area) : []
+    const way = spot ? route(this.position, spot, this.ground) : []
     if (!way.length) return 'route'
     let left = metres
     for (let i = 1; i < way.length; i++) {
@@ -804,9 +807,16 @@ export class Director {
     return this.stage.things.find((thing) => thing.id === id)
   }
 
+  /** The floor as a walk will find it. A person in the room stands on part of it. */
+  private get ground(): Area {
+    const { area, viewer } = this.frame
+    return this.solid ? around(area, viewer, this.position) : area
+  }
+
   /** Where to stand for a thing: the scene's own spot, or the best free floor around it. */
   standFor(thing: Thing): Point | undefined {
-    const { area, viewer } = this.frame
+    const { viewer } = this.frame
+    const area = this.ground
     if (thing.stand && free(thing.stand, area)) return thing.stand
     const centre = flat(thing.at)
     const toViewer = heading(centre, viewer)
@@ -892,8 +902,12 @@ export class Director {
     this.point = undefined
     this.walker.facing = undefined
     this.visited.push(id)
-    if (!this.shown.includes(id)) this.shown.push(id)
+    this.seen(id)
     return undefined
+  }
+
+  private seen(id: string) {
+    if (!this.shown.includes(id)) this.shown.push(id)
   }
 
   private unseen() {
@@ -902,9 +916,7 @@ export class Director {
 
   /** A guide's round: everything here one after another, or only so many that have not been shown. */
   private *tour(stops?: number): Task {
-    yield* this.rise()
-    // Nothing left to see, or a tour from the start: begin again.
-    if (!stops || !this.unseen().length) this.shown = []
+    if (!stops) this.shown = []
     for (let left = stops ?? Infinity; left > 0 && this.unseen().length; left--) {
       const [next] = this.unseen().sort(
         (a, b) => distance(this.position, flat(a.at)) - distance(this.position, flat(b.at))
@@ -912,12 +924,13 @@ export class Director {
       // The last one is said to the end, and a question on the way is answered, before moving on.
       while (this.frame.talking || this.patience > 0) yield
       yield* this.show(next.id, true)
-      if (!this.shown.includes(next.id)) this.shown.push(next.id)
+      this.seen(next.id)
       yield* this.wait(0.7)
     }
     while (this.frame.talking) yield
+    if (this.unseen().length) return undefined
     this.note = 'Tour finished'
-    if (!stops) this.onEvent({ type: 'toured' })
+    this.onEvent({ type: 'toured' })
     return undefined
   }
 
@@ -1074,7 +1087,7 @@ export class Director {
   /** Free floor in front of a seat, from which the last steps are taken backwards. */
   approach(seat: Seat): Point | undefined {
     const dock = this.dock(seat)
-    const { area } = this.frame
+    const area = this.ground
     for (const ahead of [0.2, 0.3, 0.42, 0.55])
       for (const off of [0, 0.35, -0.35, 0.7, -0.7]) {
         const spot = step(dock, seat.yaw + off, ahead)
