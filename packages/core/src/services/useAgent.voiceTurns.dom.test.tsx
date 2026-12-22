@@ -446,8 +446,10 @@ describe('audio during a visitor gesture', () => {
     await act(async () => { FakeSource.started[2].onended?.() })
     await flush()
     expect(control()?.action).toBe('Replay')
+    // The second sentence is fetched while the first is spoken, on both tries.
     expect(recordings.mock.calls.map((args: unknown[]) => args[0])).toEqual([
       '/assets/environments/bay07/june-00.mp3',
+      '/assets/environments/bay07/june-01.mp3',
       '/assets/environments/bay07/june-00.mp3',
       '/assets/environments/bay07/june-01.mp3'
     ])

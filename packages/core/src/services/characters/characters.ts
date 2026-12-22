@@ -70,7 +70,7 @@ export const CAST: readonly Character[] = [
     name: 'Iris',
     role: 'Science guide',
     about: 'an astronomer who explains the night sky with everyday things',
-    voice: { kokoro: 'bf_emma', gender: 'female', accent: 'en-GB' }
+    voice: { kokoro: 'bf_lily', gender: 'female', accent: 'en-GB' }
   },
   {
     id: 'theo',

@@ -3,6 +3,7 @@ import type { Action } from '@ci-avatar/engine/walk'
 import {
   ACKNOWLEDGEMENTS,
   REFUSALS,
+  SECRETS,
   acknowledge,
   helpLine,
   movementSentences,
@@ -29,6 +30,12 @@ test('what can be seen, or has a line of its own, is not announced', () => {
   expect(spoken({ do: 'help' })).toBeUndefined()
   expect(spoken({ do: 'use', what: 'stove', on: true })).toBeUndefined()
   expect(ACKNOWLEDGEMENTS.use).toContain(spoken({ do: 'use', what: 'stove', on: false }))
+})
+
+test('a secret is told in words, unless another order has something to say', () => {
+  expect(SECRETS).toContain(spoken({ do: 'perform', move: 'whisper' }))
+  expect(ACKNOWLEDGEMENTS.come).toContain(spoken({ do: 'come' }, { do: 'perform', move: 'whisper' }))
+  expect(movementSentences()).toEqual(expect.arrayContaining([...SECRETS]))
 })
 
 test('every trouble has an answer', () => {

@@ -55,6 +55,9 @@ export const ACKNOWLEDGEMENTS: Record<Heading, readonly string[]> = {
 /** At the end of a tour, so the visitor knows that was all of it. */
 export const TOURED = 'That’s everything here. Ask me about anything you’d like to see again.'
 
+/** A gesture that needs words: leaning over with a hand by the mouth and saying nothing is a strange secret. */
+export const SECRETS = ['I rehearse my wave when you’re not looking.', 'I still can’t whistle.'] as const
+
 export const REFUSALS: Record<Trouble, readonly string[]> = {
   route: ['I can’t find a way over there.', 'Something is in the way.'],
   blocked: ['That spot is taken.', 'I can’t stand there.'],
@@ -85,7 +88,10 @@ export function acknowledge(actions: readonly Action[]): string | undefined {
     (action.do === 'tour' && action.stops)
   if (actions.some(speaks)) return undefined
   const first = actions.find((action): action is Action & { do: Heading } => action.do in ACKNOWLEDGEMENTS)
-  return first && next(first.do, ACKNOWLEDGEMENTS[first.do])
+  if (first) return next(first.do, ACKNOWLEDGEMENTS[first.do])
+  return actions.some((action) => action.do === 'perform' && action.move === 'whisper')
+    ? next('whisper', SECRETS)
+    : undefined
 }
 
 export const refuse = (trouble: Trouble) => next('no ' + trouble, REFUSALS[trouble])
@@ -115,6 +121,6 @@ export const sentencesOf = (line: string): string[] =>
 /** Every sentence the avatar can say about moving, for the recordings and for a test of them. */
 export const movementSentences = (): string[] => [
   ...new Set(
-    [...Object.values(ACKNOWLEDGEMENTS), ...Object.values(REFUSALS), TOURED].flat().flatMap(sentencesOf)
+    [...Object.values(ACKNOWLEDGEMENTS), ...Object.values(REFUSALS), SECRETS, TOURED].flat().flatMap(sentencesOf)
   )
 ]
