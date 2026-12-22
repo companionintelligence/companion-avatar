@@ -37,13 +37,14 @@ module.exports=async function connect(link) {
  const ws=new WebSocket(link); ws.binaryType='arraybuffer'
  const stats=window.juneGpuStats=[]
  const mark=window.juneMark, now=()=>performance.now()
- let side=0
+ let side=0, avc=null
  let cur=null,pending=null,closed=false,drawing=0,ok,fail
  const start=new Promise((resolve,reject)=>{ok=resolve;fail=reject})
  const timer=setTimeout(()=>fail(Error('No GPU ready event')),8000)
  const cut=id=>{
   if(!cur||cur.id!==id)return
   if(!cur.done&&ws.readyState===1)ws.send(JSON.stringify({op:'stop',id}))
+  cur.decoder?.close()
   cur.queue.close()
   cur=null
  }
@@ -56,11 +57,36 @@ module.exports=async function connect(link) {
   stats.push(rec)
   const t=cur={id,rec,at:now()}
   t.ready=new Promise(resolve=>{t.notify=resolve})
+  const header={op:'speech',id,rate:24000,samples:pcm.length}
+  rec.format='jpeg'
+  rec.bytes=0
+  rec.decoded=0
+  t.frame=(index,bitmap)=>{
+    if(cur!==t||bitmap.width!==side||bitmap.height!==side){bitmap.close();return}
+    if(!rec.decoded)rec.firstDecodedMs=Math.round(now()-t.at)
+    rec.decoded++
+    t.queue.push(index,bitmap)
+  }
+  t.backlog=()=>t.queue.pending.size
+  t.fail=()=>{
+    if(cur!==t)return
+    avc=null
+    rec.decodeError=true
+    mark('decodeError',id)
+    cut(id)
+  }
+  if(avc){
+    try{
+      t.decoder=avc(t)
+      header.format=rec.format='h264'
+    }catch{avc=null}
+  }
   t.queue=new window.JunePortraitQueue({
     frames:Math.ceil(pcm.length/960), record:rec,created:t.at,ready:t.notify,
+    fastStart:!!t.decoder && window.juneAvcFastStart===true,
     recovery:window.juneFallbackCanvas?5:0
   })
-  ws.send(JSON.stringify({op:'speech',id,rate:24000,samples:pcm.length}))
+  ws.send(JSON.stringify(header))
   ws.send(pcm)
   mark('gpuSent',id)
  }
@@ -72,27 +98,42 @@ module.exports=async function connect(link) {
     if(side||![384,512].includes(h.side)||h.fps!==25){
      fail(Error('Unsupported portrait stream'));ws.close();return
     }
-    side=h.side;mark('ready',null,{side});ok();return
+    side=h.side
+    const ready=()=>{mark('ready',null,{side});ok()}
+    if(Array.isArray(h.formats)&&h.formats.includes('h264')&&window.juneAvc){
+      // Unsupported or slow hardware must not prevent baseline playback.
+      Promise.race([window.juneAvc(side),new Promise(resolve=>setTimeout(()=>resolve(null),400))])
+        .then(factory=>{avc=factory;ready()},ready)
+    }else ready()
+    return
    }
    if(h.op==='frame')pending=h
    else if(cur&&h.id===cur.id){
     cur.done=true;mark(h.op,h.id,{frames:h.frames})
     cur.rec.end=h.op
+    if(h.op==='done')cur.decoder?.finish()
+    else if(h.op==='cancelled'||h.op==='stop')cut(h.id)
    }
    return
   }
   const h=pending,t=cur;pending=null
-  if(!side||!h||(h.side!=null&&h.side!==side)||!t||t.id!==h.id||h.index!==t.rec.frames||ev.data.byteLength!==h.bytes||h.pts_ms!==h.index*40)return
+  if(!side||!h||!t||t.id!==h.id||t.done)return
+  if((h.side!=null&&h.side!==side)||h.index!==t.rec.frames||ev.data.byteLength!==h.bytes||
+     h.index>=t.queue.size||h.pts_ms!==h.index*40||(h.format??'jpeg')!==t.rec.format){
+    if(t.decoder)t.fail()
+    return
+  }
   const rec=t.rec
   if(!rec.frames){
    rec.firstMs=Math.round(now()-t.at)
    mark('gpuReceived',t.id,{firstMs:rec.firstMs})
   }
   rec.frames++
+  rec.bytes+=h.bytes
+  if(t.decoder){t.decoder.push(h.index,h.key,ev.data);return}
   if(h.index<=t.queue.last)return
   createImageBitmap(new Blob([ev.data],{type:'image/jpeg'})).then(bitmap=>{
-    if(cur!==t||t.queue.last>=h.index||bitmap.width!==side||bitmap.height!==side){bitmap.close();return}
-    t.queue.push(h.index,bitmap)
+    t.frame(h.index,bitmap)
   }).catch(()=>mark('decodeError',h.id))
  }
  ws.onerror=()=>fail(Error('GPU transport unavailable'))
@@ -115,6 +156,7 @@ module.exports=async function connect(link) {
   if(active){
     const was=t.rec.drawn, ms=s.elapsed*1000
     const live=t.queue.sample(ms,s.clockMs)
+    t.decoder?.pump()
     const channel=live?'flash':fallback?'lam':'wait'
     if(t.channel!==channel){
       t.channel=channel
