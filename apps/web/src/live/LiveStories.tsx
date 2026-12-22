@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { Mic, ArrowUp, Square, RotateCcw, Eye, BookOpen, X } from 'lucide-react'
+import { Mic, ArrowUp, Square, RotateCcw, Eye, BookOpen, X, Footprints, ArrowLeft, Trash2 } from 'lucide-react'
 import { LiveSession, type Mode } from './session'
 import stories from './stories.json'
 import { mount } from './stage.mjs'
@@ -63,9 +63,11 @@ export function LiveStories() {
       <header>
         <div className="live-brand">
           <a href="/?env=retrofutura" aria-label="Back to Companion Avatar">
+            <ArrowLeft aria-hidden="true" />
             Companion Avatar
           </a>
           <a href={'/?walk=' + story.id} style={{ color: story.accent }}>
+            <Footprints aria-hidden="true" />
             Walk
           </a>
           <span>{host ? 'Qwen4 · ' + host : 'Hub pool · Qwen4'}</span>
@@ -166,13 +168,16 @@ export function LiveStories() {
               else void agent.current?.record()
             }}
           >
-            {busy ? <Square size={15} /> : <Mic size={18} />}
+            {mode === 'Listening' ? <ArrowUp size={18} /> : busy ? <Square size={15} /> : <Mic size={18} />}
             {mic}
           </button>
         </form>
         <div className="live-info">
           {mode === 'Listening' ? (
-            <button onClick={() => agent.current?.stop()}>Discard recording</button>
+            <button onClick={() => agent.current?.stop()}>
+              <Trash2 size={16} />
+              Discard recording
+            </button>
           ) : (
             'Send shares speech with the voice server and text with the Hub pool.'
           )}

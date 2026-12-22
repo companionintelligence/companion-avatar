@@ -43,6 +43,15 @@ node scripts/simulate-avatar-walk.mjs moon
 
 Add `--voice` for the command server on port 5196 or `--live` for the conversation server on port 5179. Start that server first. Allow microphone access only when you choose to speak.
 
+Use **How to walk** (the question mark) for the input guide. In the simulator a mouse click emulates the trigger. Press **G** to squeeze and release the controller grip. Add `--hands` to start with a simulated pinch instead. For an automated placement, walk, follow and stop check, run both profiles.
+
+```sh
+node scripts/simulate-avatar-walk.mjs --check moon
+node scripts/simulate-avatar-walk.mjs --check --hands wheels
+```
+
+Use `--voice` on both commands with the local command server to check that a delayed transcript cannot restart a stopped walk.
+
 Click open floor on the left to place Iris, then on the right to send her around the table. Use the strip in the scene to choose Follow. Press **A** or **D** to move sideways, turn with the **arrow keys** and press **R** to reset your view. **Exit** returns to the courtyard. Close the browser to quit. Replace `moon` with any story ID from the links above.
 
 ## Use a compatible headset browser
@@ -56,6 +65,14 @@ Open the same path from a trusted HTTPS origin, or with a device-local loopback 
 | Mark four corners | Select four floor points around a clear rectangle in order, including your standing position. Use **Undo** or **Reset** to start again. |
 | No clear route | Pick a closer point with more clearance. Use **Place** if your starting location is blocked. |
 | Paused | Check tracking and your surroundings before selecting a new command. A reset of tracking space requires fresh placement. |
+
+| Input | Selection | Stop walking |
+| --- | --- | --- |
+| Tracked hand | Point and pinch using the browser's primary select gesture | Select **Stay** |
+| Tracked controller | Point and use the trigger | Select **Stay**, or squeeze and release the grip if the runtime supports it |
+| Touch or mouse | Tap or click a destination | Press **Stay** |
+
+The ray and ring show where the runtime is pointing. A coral target warns of a blocked or out-of-bounds destination. Pointing alone never selects anything. Hand tracking is optional. Walk uses the runtime target ray and select event, without recording or uploading joint positions. If a runtime supplies neither hands nor controllers, use its primary select action if available or return to the courtyard.
 
 In AR the courtyard disappears. Select the floor again to send the character there. The strip fades as they walk and brightens when targeted. **Block** toggles an obstacle. **Exit** ends the session and clears the room map.
 

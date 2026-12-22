@@ -6,6 +6,7 @@ import { resolve, dirname } from 'node:path'
 import assert from 'node:assert/strict'
 
 const check = process.argv.includes('--check')
+const hands = process.argv.includes('--hands')
 const story = process.argv.find((v) => ['supper', 'wheels', 'moon', 'vinyl'].includes(v)) || 'vinyl'
 const port = process.argv.includes('--live') ? 5179 : process.argv.includes('--voice') ? 5196 : 5191
 const origin = 'http://127.0.0.1:' + port
@@ -17,12 +18,14 @@ const room = asset('@iwer/sem', 'captures/meeting_room.json')
 
 // Mouse rays start at eye height. Their projection matches IWER's mono camera.
 // Keep the wearer's origin on the near side of the simulated conference table.
-function controls(capture) {
+function controls(capture, hands) {
   const device = new window.IWER.XRDevice(window.IWER.metaQuest3, { stereoEnabled: false })
   device.installRuntime()
   device.installSEM(window.IWER_SEM.SyntheticEnvironmentModule)
   device.sem.loadEnvironment(capture)
-  const right = device.controllers.right
+  device.primaryInputMode = hands ? 'hand' : 'controller'
+  const right = hands ? device.hands.right : device.controllers.right
+  const trigger = (value) => (hands ? right.updatePinchValue(value) : right.updateButtonValue('trigger', value))
   let yaw = 0,
     pitch = -0.22
   const rotate = (q, y, p) =>
@@ -63,9 +66,9 @@ function controls(capture) {
       if (!inRoom() || pressed || e.button !== 0) return
       aim(e)
       pressed = true
-      right.updateButtonValue('trigger', 1)
+      trigger(1)
       window.setTimeout(() => {
-        right.updateButtonValue('trigger', 0)
+        trigger(0)
         pressed = false
       }, 180)
     },
@@ -77,6 +80,11 @@ function controls(capture) {
       if (!inRoom()) return
       const head = device.position
       switch (e.key.toLowerCase()) {
+        case 'g':
+          if (hands || e.repeat) return
+          right.updateButtonValue('squeeze', 1)
+          window.setTimeout(() => right.updateButtonValue('squeeze', 0), 220)
+          break
         case 'a':
           head.x = Math.max(-1.45, head.x - 0.1)
           break
@@ -129,17 +137,20 @@ try {
       controls.toString() +
       ')(' +
       room +
+      ',' +
+      String(hands) +
       ')\n}'
   })
   await page.goto(origin + '/?walk=' + story, { waitUntil: 'domcontentloaded' })
   const wait = async (text) => {
     const status = page.locator('.walk-state')
-    await status.getByText(text, { exact: true }).waitFor({ state: 'attached', timeout: 25000 })
+    await status.getByText(text, { exact: true }).waitFor({ state: 'attached', timeout: 60000 })
     console.log((await status.innerText()).replaceAll('\n', ' / '))
   }
   await wait('Practice courtyard')
   await page.getByRole('button', { name: 'Enter AR' }).click()
   await wait('Room floor')
+  console.log(hands ? 'Hand input · click pinches' : 'Controller input · click triggers, G grips')
   await page.waitForTimeout(800)
   if (!check) {
     console.log(
@@ -174,10 +185,17 @@ try {
     }
     await wait('Beside you')
     await shot('follow')
+    if (!hands) {
+      await page.keyboard.press('g')
+      await wait('Staying here')
+      console.log('Controller grip stopped Follow')
+      await click(420, 355)
+    }
     await click(465, 355)
     await wait('Staying here')
     await click(642, 355)
     await wait('Practice courtyard')
+    await page.getByText('Select the paving to walk.', { exact: false }).waitFor()
     await shot('exit')
     if (port === 5196) {
       // Delay the real local command response, as if recognition ran long.

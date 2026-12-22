@@ -7,6 +7,7 @@ import { Walker, delta, heading, free, inside, distance, type Point, type Area }
 import { Room, corners } from './room'
 import { courtyard, demoArea, shadow } from './court'
 import { Panel } from './panel'
+import { gripStops, inputHint } from './inputs'
 import { frameWalker, resizeCourtyard } from './framing'
 import { walkRelative } from './relative'
 
@@ -103,6 +104,27 @@ export async function createWalk(
     new T.MeshBasicMaterial({ color: 0x8dffe3, depthTest: false, depthWrite: false })
   )
   cursor.renderOrder = 31
+  // Draw from the runtime ray, leaving a gap around the eye for head rays.
+  const beam = new T.Mesh(
+    new T.CylinderGeometry(0.0024, 0.0038, 1, 8, 1, true).rotateX(Math.PI / 2),
+    new T.MeshBasicMaterial({ color: 0x72ddd4, transparent: true, opacity: 0.82, depthWrite: false })
+  )
+  beam.visible = false
+  const endpoint = new T.Vector3()
+  let pointing = ''
+  scene.add(beam)
+  function showBeam(point: T.Vector3, valid = true) {
+    if (!session || !tracking) return
+    const origin = ray.ray.origin
+    const length = origin.distanceTo(point)
+    const gap = origin.distanceTo(head) < 0.18 ? 0.32 : 0.03
+    if (length <= gap) return
+    beam.visible = true
+    beam.material.color.setHex(valid ? 0x72ddd4 : 0xff8866)
+    beam.scale.z = length - gap
+    ray.ray.at((length + gap) / 2, beam.position)
+    beam.lookAt(point)
+  }
   const ring = (outer: number, color: number) =>
     new T.Mesh(
       new T.RingGeometry(outer - 0.019, outer, 48).rotateX(-Math.PI / 2),
@@ -175,7 +197,7 @@ export async function createWalk(
       const hint =
         missingRayAt !== undefined && performance.now() - missingRayAt > 2800
           ? 'No pointer · Switch to hands or controllers, then re-enter AR'
-          : message + '   ·   ' + source
+          : message + '   ·   ' + (pointing || source)
       panel.update(head, look, hint, [...buttons, 'Exit'], mode)
     }
   }
@@ -271,19 +293,26 @@ export async function createWalk(
   }
   function point(select: boolean) {
     const hit = session ? panel.pick(ray) : null
+    panel.hover = hit?.action
     cursor.visible = !!hit
     focus.visible = false
     if (hit) {
       cursor.position.copy(hit.point)
+      showBeam(hit.point)
       if (select && hit.action) command(hit.action)
       return
     }
-    const p = ray.ray.intersectPlane(plane, new T.Vector3())
+    const p = ray.ray.intersectPlane(plane, endpoint)
     if (!p || distance(p, head) > 9) return
     const q = { x: p.x, z: p.z }
     focus.visible = true
     focus.position.set(p.x, 0.018, p.z)
-    focus.material.color.setHex(!area.bounds.length || tool === 'Block' || free(p, area) ? 0x26b498 : 0xe66543)
+    const valid =
+      !area.bounds.length ||
+      (area.bounds.every((poly) => inside(p, poly)) &&
+        (tool === 'Block' || (free(p, area) && distance(p, head) >= 0.9)))
+    focus.material.color.setHex(valid ? 0x26b498 : 0xe66543)
+    showBeam(p, valid)
     if (select) at(q)
   }
   function mouse(e: PointerEvent) {
@@ -302,14 +331,21 @@ export async function createWalk(
     const mat = new T.Matrix4().fromArray(pose.transform.matrix)
     ray.ray.origin.setFromMatrixPosition(mat)
     ray.ray.direction.set(0, 0, -1).transformDirection(mat)
+    pointing = inputHint(input)
     point(select)
     return true
+  }
+  function grip(e: XRInputSourceEvent) {
+    if (gripStops(e.inputSource, tracking && session?.visibilityState === 'visible', placed)) command('Stay')
   }
   function selected(e: XRInputSourceEvent) {
     lastInput = e.inputSource
     if (aim(e.frame, e.inputSource, true)) missingRayAt = undefined
   }
   function halt() {
+    beam.visible = false
+    panel.hover = undefined
+    pointing = ''
     walker.stop('Paused')
     tracking = false
     missingRayAt = undefined
@@ -333,6 +369,7 @@ export async function createWalk(
     halt()
     space?.removeEventListener('reset', reset)
     session?.removeEventListener('select', selected)
+    session?.removeEventListener('squeeze', grip)
     session?.removeEventListener('visibilitychange', hidden)
     session = space = roomBound = lastInput = undefined
     room = new Room()
@@ -365,7 +402,7 @@ export async function createWalk(
     try {
       xr = await navigator.xr.requestSession('immersive-ar', {
         requiredFeatures: ['local-floor'],
-        optionalFeatures: ['bounded-floor', 'plane-detection', 'depth-sensing'],
+        optionalFeatures: ['bounded-floor', 'plane-detection', 'depth-sensing', 'hand-tracking'],
         depthSensing: {
           usagePreference: ['cpu-optimized'],
           dataFormatPreference: ['float32', 'luminance-alpha'],
@@ -396,6 +433,7 @@ export async function createWalk(
       if (!space) throw Error('No tracked floor')
       xr.addEventListener('end', ended, { once: true })
       xr.addEventListener('select', selected)
+      xr.addEventListener('squeeze', grip)
       xr.addEventListener('visibilitychange', hidden)
       space.addEventListener('reset', reset)
       reset()
@@ -438,6 +476,9 @@ export async function createWalk(
       cursor.visible = focus.visible = false
       // Input may arrive after the Android system sheet closes. A missing ray
       // should show recovery instructions, never auto-select a gaze target.
+      beam.visible = false
+      panel.hover = undefined
+      pointing = ''
       const tracked = (active && aim(frame, active)) || src.some((s) => s !== active && aim(frame, s))
       if (tracked) missingRayAt = undefined
       else missingRayAt ??= performance.now()

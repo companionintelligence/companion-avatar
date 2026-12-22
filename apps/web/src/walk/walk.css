@@ -344,3 +344,198 @@
     padding: 7px 10px;
   }
 }
+
+/* Scan's camera palette keeps the overlays readable over light paving. */
+.walking {
+  --stage: #05141cf5;
+  --surface: #1b3542;
+  --mint: #72ddd4;
+  --edge: #f0fbff26;
+}
+.walking :is(button, select, a) {
+  border-color: var(--edge);
+  background-color: var(--stage);
+  border-radius: 13px;
+}
+.walking header {
+  gap: 8px;
+}
+.walking header .walk-picker {
+  display: grid;
+  align-items: center;
+  position: relative;
+  width: auto;
+  min-width: 0;
+  margin: 0;
+}
+.walk-picker svg {
+  position: absolute;
+  left: 12px;
+  pointer-events: none;
+  color: var(--mint);
+}
+.walking header .walk-picker select {
+  max-width: 100%;
+  width: 100%;
+  padding-left: 36px;
+  text-overflow: ellipsis;
+  color-scheme: dark;
+}
+.walking header .walk-help,
+.walk-guide .guide-title button {
+  padding: 0;
+  width: 44px;
+  flex: 0 0 44px;
+}
+.walking .enter:not(:disabled),
+.walking .walk-actions button[aria-pressed='true'],
+.walking .walk-type button,
+.walking .walk-actions button.walk-talk {
+  color: #05141c;
+  background: var(--mint);
+}
+.walking .walk-actions button[aria-pressed='true'] {
+  background: #d0f9f2;
+}
+.walking .walk-actions button.walk-talk {
+  background: var(--walk-ink);
+}
+.walking .walk-actions button:is(:hover, :focus-visible):not(:disabled),
+.walking header button:is(:hover, :focus-visible):not(:disabled),
+.walking a:is(:hover, :focus-visible) {
+  color: #05141c;
+  background: #f0fafb;
+}
+.walk-card,
+.walk-quote {
+  background: var(--stage);
+  border: 1px solid var(--edge);
+  box-shadow: 0 6px 24px #02131b33;
+}
+.walk-card {
+  box-sizing: border-box;
+  width: min(100%, 605px);
+}
+.walk-state strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--mint);
+}
+.walking .walk-actions :is(button, a) {
+  background: var(--surface);
+}
+.walking svg {
+  stroke-width: 1.85;
+  flex: none;
+}
+.walking .walk-quote {
+  box-sizing: border-box;
+}
+.walking .walk-card p {
+  color: #d0e1e8;
+}
+.walking .walk-tip {
+  max-width: none;
+  color: #acd0d4;
+  margin-top: 4px;
+}
+.walking .walk-heard {
+  background: #082934;
+  color: var(--mint);
+}
+.walking .walk-guide {
+  color: #eef9fb;
+  background: #081d27;
+  padding: 20px;
+  box-sizing: border-box;
+  width: min(92vw, 476px);
+  max-height: 87dvh;
+  border: 1px solid var(--edge);
+  border-radius: 22px;
+  overflow: auto;
+}
+.walk-guide::backdrop {
+  background: #04131bb3;
+}
+.guide-title,
+.walk-guide dt {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.guide-title {
+  justify-content: space-between;
+}
+.guide-title h2 {
+  font-size: 23px;
+  margin: 0;
+}
+.walk-guide dt {
+  color: var(--mint);
+  font-weight: 700;
+  margin-top: 14px;
+}
+.walk-guide p,
+.walk-guide dd {
+  font-size: 14px;
+  color: #d9e8ec;
+}
+.walk-guide dd {
+  margin: 3px 0 0 28px;
+}
+.walk-guide dl {
+  margin-bottom: 0;
+}
+@media (max-width: 790px) {
+  .walking header .walk-picker {
+    flex: 1;
+  }
+  .walking header button.enter {
+    flex: 0 0 auto;
+  }
+  .walking header {
+    gap: 6px;
+  }
+  .walking header :is(button, select) {
+    min-height: 44px;
+  }
+  .walking .walk-state {
+    align-items: center;
+  }
+  .walk-state span {
+    max-width: 47%;
+  }
+}
+@media (max-width: 430px) {
+  .walking header .walk-picker select {
+    padding-left: 10px;
+  }
+  .walk-picker svg {
+    display: none;
+  }
+  .walk-actions button {
+    min-height: 44px;
+  }
+  .walking .walk-actions.extra > * {
+    min-height: 44px;
+  }
+}
+@media (max-width: 365px) {
+  .walking .walk-actions button {
+    font-size: 11px;
+    padding-inline: 3px;
+  }
+  .walking .walk-state strong svg {
+    display: none;
+  }
+  .walking .walk-actions:not(.extra) {
+    gap: 3px;
+  }
+  .walking .walk-actions:not(.extra) button {
+    min-width: 0;
+  }
+  .walking .walk-actions button[aria-label] {
+    flex: 0 0 31px;
+  }
+}

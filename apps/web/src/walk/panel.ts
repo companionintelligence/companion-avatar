@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { symbol } from './symbols'
 
 // A world-space strip, reachable by controller or the runtime's pinch ray.
 export class Panel {
@@ -8,6 +9,7 @@ export class Panel {
   private pixels = new Uint8Array(1296 * 228 * 4)
   private tex = new T.DataTexture(this.pixels, 1296, 228)
   private previous = ''
+  hover?: string
   private anchor = new T.Vector3()
   private placed = false
   private buttons: string[] = []
@@ -32,6 +34,7 @@ export class Panel {
   }
   reset() {
     this.placed = false
+    this.hover = undefined
   }
   update(head: T.Vector3, look: number, text: string, buttons: string[], active: string) {
     const pos = this.mesh.position
@@ -52,28 +55,30 @@ export class Panel {
       this.mesh.updateMatrixWorld()
     }
     this.buttons = buttons
-    const signature = text + buttons.join() + active
+    const signature = text + buttons.join() + active + this.hover
     if (signature === this.previous) return
     this.previous = signature
     const c = this.canvas.getContext('2d', { willReadFrequently: true })!
     c.clearRect(0, 0, 1296, 228)
-    c.fillStyle = 'rgba(6,29,32,.95)'
+    c.fillStyle = 'rgba(5,20,28,.96)'
     c.beginPath()
     c.roundRect(0, 0, 1296, 228, 40)
     c.fill()
     c.textAlign = 'center'
-    c.font = 'bold 36px sans-serif'
-    c.fillStyle = 'white'
+    c.font = '600 32px Manrope, sans-serif'
+    c.fillStyle = '#f0f9fb'
     c.fillText(text, 648, 59, 1218)
     const w = 1296 / buttons.length
     buttons.forEach((name, i) => {
-      c.fillStyle = active === name ? '#93edd8' : '#245358'
+      const target = this.hover === name
+      c.fillStyle = target ? '#edf9fa' : active === name ? '#72ddd4' : name === 'Talk' ? '#156066' : '#1b3542'
       c.beginPath()
       c.roundRect(i * w + 9, 85, w - 18, 127, 23)
       c.fill()
-      c.fillStyle = active === name ? '#102225' : '#ffffff'
-      c.font = 'bold 40px sans-serif'
-      c.fillText(name, (i + 0.5) * w, 161, w - 32)
+      c.fillStyle = target || active === name ? '#061922' : '#eff9fa'
+      symbol(c, name, (i + 0.5) * w, 125, 48)
+      c.font = '700 34px Manrope, sans-serif'
+      c.fillText(name, (i + 0.5) * w, 192, w - 28)
     })
     this.pixels.set(c.getImageData(0, 0, 1296, 228).data)
     this.tex.needsUpdate = true

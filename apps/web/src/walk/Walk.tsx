@@ -1,8 +1,28 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Glasses, Footprints, Hand, Compass, MapPin, Move, Mic, Square, Ellipsis } from 'lucide-react'
+import {
+  Glasses,
+  Footprints,
+  Hand,
+  Compass,
+  MapPin,
+  Move,
+  Mic,
+  Square,
+  Ellipsis,
+  ArrowUp,
+  AudioLines,
+  Ban,
+  ArrowLeft,
+  Minimize2,
+  Maximize2,
+  ScanLine,
+  UserRound,
+  X
+} from 'lucide-react'
 import stories from '../live/stories.json'
 import { LiveSession, type Mode, type WalkAction } from '../live/session'
 import { createWalk, type WalkState } from './engine'
+import { Guide } from './Guide'
 import './walk.css'
 
 export function Walk() {
@@ -180,20 +200,24 @@ export function Walk() {
           </small>
           <h1>Walk with {story.name}</h1>
         </div>
-        <select
-          value={story.id}
-          aria-label="Choose a companion"
-          onChange={(e) => location.assign('/?walk=' + e.target.value)}
-        >
-          {stories.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name} · {s.subject}
-            </option>
-          ))}
-        </select>
+        <div className="walk-picker">
+          <UserRound aria-hidden="true" />
+          <select
+            value={story.id}
+            aria-label="Choose a companion"
+            onChange={(e) => location.assign('/?walk=' + e.target.value)}
+          >
+            {stories.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name} · {s.subject}
+              </option>
+            ))}
+          </select>
+        </div>
+        <Guide voice={enabled} />
         <button className="enter" onClick={enter} disabled={!ar || !state || entering}>
           <Glasses />
-          {entering ? 'Check headset…' : ar ? 'Enter AR' : 'AR headset required'}
+          {entering ? 'Check headset…' : ar ? 'Enter AR' : 'AR unavailable'}
         </button>
       </header>
       <div className="walk-bottom" data-mode={status}>
@@ -209,7 +233,10 @@ export function Walk() {
         )}
         <div className="walk-card">
           <div className="walk-state" aria-live="polite">
-            <strong>{state?.source ?? 'Loading the scene…'}</strong>
+            <strong>
+              <ScanLine aria-hidden="true" />
+              {state?.source ?? 'Loading the scene…'}
+            </strong>
             <span>{state?.message}</span>
           </div>
           <div className="walk-actions">
@@ -226,18 +253,18 @@ export function Walk() {
             ))}
             {canDirect && (
               <button type="button" onClick={directVoice} title="Speak a movement command while the answer plays">
-                <Footprints />
+                <AudioLines />
                 Move
               </button>
             )}
             {label && (
               <button className="walk-talk" type="button" disabled={!state || pending} onClick={speak}>
-                {label === 'Stop' ? <Square /> : <Mic />}
+                {label === 'Stop' ? <Square /> : label === 'Send' ? <ArrowUp /> : <Mic />}
                 {pending ? 'Connecting' : label}
               </button>
             )}
             <button aria-label="More walk options" aria-expanded={more} onClick={() => setMore(!more)}>
-              <Ellipsis />
+              {more ? <X /> : <Ellipsis />}
             </button>
           </div>
           {more && enabled && (
@@ -258,7 +285,10 @@ export function Walk() {
                 maxLength={500}
                 onChange={(e) => setTyped(e.target.value)}
               />
-              <button disabled={pending || status !== 'Ready' || !typed.trim()}>Send</button>
+              <button disabled={pending || status !== 'Ready' || !typed.trim()}>
+                <ArrowUp />
+                Send
+              </button>
             </form>
           )}
           {more && (
@@ -267,7 +297,10 @@ export function Walk() {
                 <Move />
                 Move me
               </button>
-              <button onClick={() => command('Block')}>Mark obstacle</button>
+              <button onClick={() => command('Block')}>
+                <Ban />
+                Mark obstacle
+              </button>
               <button onClick={() => command('Place')}>
                 <MapPin />
                 Place
@@ -278,23 +311,23 @@ export function Walk() {
                   setSmall(!small)
                 }}
               >
+                {small ? <Maximize2 /> : <Minimize2 />}
                 {small ? 'Full size' : 'Small'}
               </button>
-              <a href={live ? '/?story=' + story.id : '/?env=retrofutura'}>Back to Avatar</a>
+              <a href={live ? '/?story=' + story.id : '/?env=retrofutura'}>
+                <ArrowLeft />
+                Back to Avatar
+              </a>
             </div>
           )}
           <p>
             {state?.mode === 'Follow'
-              ? 'Use More → Move me to simulate a change of position.'
-              : ar
-                ? 'Select the ground to walk. In AR, mark four clear corners if prompted, then place your companion.'
-                : 'Select the paving to walk around the planter. Try Follow, then More → Move me.'}
+              ? 'Choose More → Move me to move your marker.'
+              : state?.xr
+                ? 'Point at the floor, then pinch or press the trigger to select.'
+                : 'Select the paving to walk. Choose Follow to walk together.'}
           </p>
-          {ar && (
-            <p>
-              Stay in a clear, level indoor space. Check the floor yourself. Room detection can miss obstacles.
-            </p>
-          )}
+          {ar && <p>Before entering AR, check for obstacles the headset may miss.</p>}
           {enabled && (
             <p className="walk-tip">
               {status === 'Listening'
@@ -302,8 +335,8 @@ export function Walk() {
                 : canDirect
                   ? 'Select Move to give a walking command without stopping the answer.'
                   : only
-                    ? 'Talk, then Send · Try “follow me”, “walk right” or “stay here”. Speech stays on the voice server. No Hub requests.'
-                    : 'Talk, then Send · Your voice server transcribes speech. Questions go to the Hub pool.'}
+                    ? 'Try “walk right”, then Send. No Hub requests.'
+                    : 'Talk, then Send. Questions go to the Hub pool.'}
             </p>
           )}
         </div>

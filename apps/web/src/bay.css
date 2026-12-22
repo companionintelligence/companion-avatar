@@ -163,3 +163,38 @@
     padding-left: 0.4rem;
   }
 }
+
+.bay-console {
+  --bay-panel: #05141cf5;
+  --bay-face: #f0f8fa;
+  --bay-lamp: #72ddd4;
+  border: 1px solid #effafa29;
+  border-radius: 18px;
+  box-shadow: 0 6px 24px #02131b33;
+}
+.bay-framing,
+.bay-switches button {
+  border-radius: 11px;
+}
+.bay-switches button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: #1b3542;
+  color: var(--bay-face);
+}
+.bay-switches button svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+.bay-switches .bay-playback,
+.bay-switches button:is(:hover, [aria-pressed='true']) {
+  background: var(--bay-lamp);
+  color: #05141c;
+  box-shadow: none;
+}
+.bay-switches .bay-playback {
+  flex-basis: auto;
+}

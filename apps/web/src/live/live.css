@@ -236,3 +236,39 @@
     margin-top: 3px;
   }
 }
+
+.live-brand a,
+.live-info button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.34em;
+  text-decoration: none;
+}
+.live-brand a svg {
+  width: 1.08em;
+  height: 1.08em;
+  flex-shrink: 0;
+}
+.live-brand a:hover {
+  text-decoration: underline;
+}
+.live-tools :is(button, select) {
+  border: 1px solid #effafa2b;
+  background: #05141ce8;
+  color: #f2f8fa;
+  min-height: 44px;
+}
+.live-tools button:is(:hover, [aria-pressed='true'], [aria-expanded='true']) {
+  background: #72ddd4;
+  color: #05141c;
+}
+@media (max-width: 460px) {
+  .live-brand {
+    gap: 5px;
+    font-size: 13px;
+    flex-wrap: wrap;
+  }
+  .live-brand span {
+    letter-spacing: normal;
+  }
+}
