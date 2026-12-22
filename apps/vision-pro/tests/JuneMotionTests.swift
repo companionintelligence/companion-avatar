@@ -71,6 +71,12 @@ import simd
         precondition(stopped == m.point && m.target == nil && m.weight == 0)
         m.walk(to: stopped)
         precondition(m.target == nil)
+        m.walk(to: JuneMotion.marks[2])
+        m.play("present")
+        m.reposition(to: .init(.nan, 0))
+        precondition(m.target != nil)
+        m.reposition(to: JuneMotion.marks[0])
+        precondition(m.point == JuneMotion.marks[0] && m.target == nil && m.speed == 0 && m.gesture == nil)
         print("Bounds, interruption, tracking stall and overlay checks passed")
     }
 }

@@ -31,6 +31,12 @@ struct JuneMotion {
     static func permitted(_ p: SIMD2<Float>) -> Bool {
         p.x.isFinite && p.y.isFinite && abs(p.x) <= 1.6 && p.y >= -3.6 && p.y <= -1.65
     }
+    mutating func reposition(to p: SIMD2<Float>) {
+        guard Self.permitted(p) else { return }
+        self = JuneMotion()
+        point = p
+        yaw = atan2(-p.x, -p.y)
+    }
     mutating func walk(to p: SIMD2<Float>) {
         guard Self.permitted(p) else { return }
         if simd_distance(point, p) < 0.045 {

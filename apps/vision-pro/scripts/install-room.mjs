@@ -5,7 +5,16 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const here = fileURLToPath(new URL('.', import.meta.url))
-const files = ['JuneMotion.swift', 'JuneRig.swift', 'JuneSpace.swift', 'JuneRoom']
+const files = [
+  'JuneMotion.swift',
+  'JuneRig.swift',
+  'JuneSpace.swift',
+  'JuneNavigation.swift',
+  'JuneAudio.swift',
+  'JuneVoice.swift',
+  'JuneFeet.swift',
+  'JuneRoom'
+]
 
 function insert(source, needle, text) {
   if (source.split(needle).length !== 2) throw Error('Review WebSpatial template for ' + needle)

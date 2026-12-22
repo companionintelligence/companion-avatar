@@ -4,8 +4,10 @@
 <dict>
   <key>ITSAppUsesNonExemptEncryption</key>
   <false/>
+  <key>NSWorldSensingUsageDescription</key>
+  <string>When you choose to scan the room, June uses nearby floor and furniture surfaces to plan walking paths. The map stays on this device and clears when you leave the room.</string>
   <key>NSMicrophoneUsageDescription</key>
-  <string>Companion Avatar uses the microphone to transcribe your question when you choose voice input.</string>
+  <string>When you choose voice input, Companion Avatar uses the microphone to transcribe your question. In the room, your audio goes to your configured voice service.</string>
   <key>UIApplicationSceneManifest</key>
   <dict>
     <key>UIApplicationPreferredDefaultSceneSessionRole</key>

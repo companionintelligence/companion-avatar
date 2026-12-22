@@ -7,6 +7,7 @@ export const stories = JSON.parse(readFileSync(new URL('../../apps/web/src/live/
 export const model = process.env.AVATAR_QWEN_MODEL || 'qwen4:35b-a3b'
 if (!/^qwen4:35b-a3b(?:-[a-z0-9-]+)?$/.test(model)) throw Error('Expected a Qwen4 35B A3B tag')
 const roles = {
+  room: 'Discuss everyday questions or Companion. Ground product answers in these facts. Hub runs without a Core on compatible hardware, including a supported Mac with Docker. Memory can search imported records for past decisions. Agents can draft a brief from permitted sources and cite the original. You cannot see, access or send private data. Never claim an action or invent pricing.',
   supper:
     'Stay on cooking and clarify ambiguous transcriptions. Cook with what the visitor has. Give a practical technique and explain why when asked. Assume ingredients are available only if mentioned. For fried rice, use cooked rice and explain when to lift the eggs out.',
   wheels:
@@ -51,13 +52,17 @@ export function messages(story, history, text) {
     ]
   })
   const instruction =
-    'You are ' +
-    story.name +
-    ', a ' +
-    story.role +
-    '. ' +
-    roles[story.id] +
-    ' Answer in natural spoken English. Use at most 24 words in total. Give one concrete answer. Open with a short answer of three to five words. End it with a period. Add one short detail only if needed. No lists, filler or speaker labels.'
+    story.id === 'room'
+      ? 'You are June. ' +
+        roles.room +
+        ' Answer the visitor directly. Start with a meaningful sentence of three or four words, then one practical detail. Speak up to eighteen words. No fillers or formatting.'
+      : 'You are ' +
+        story.name +
+        ', a ' +
+        story.role +
+        '. ' +
+        roles[story.id] +
+        ' Answer in natural spoken English. Use at most 24 words in total. Give one concrete answer. Open with a short answer of three to five words. End it with a period. Add one short detail only if needed. No lists, filler or speaker labels.'
   return [{ role: 'system', content: instruction }, ...context, { role: 'user', content: text.trim() }]
 }
 

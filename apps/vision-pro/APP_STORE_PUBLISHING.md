@@ -6,6 +6,8 @@ The [v1.2.0-rc.2 candidate](../../release/candidate.json) sets the app version t
 
 The native preview and store builds include [June in your room](ROOM.md). Run the motion checks and test the mixed space on a headset before distributing a new build. A web-only deploy cannot update the native rig or controls.
 
+Run `zsh scripts/test-room.zsh` from this directory. Before uploading, verify the microphone and world-sensing purpose strings in the built app, review how the configured voice services handle recordings and transcripts, and reconcile the privacy notice and store disclosures with that deployment. On hardware, deny each permission separately and check manual movement. Then test a mapped detour, a blocked start, interrupted scanning, microphone cancellation and a fresh voice session. Do not include QA clips, test flags, gateway passes or Hub keys in the archive.
+
 ## Verify the inputs
 
 Use a clean release checkout on a Mac with Xcode and the visionOS SDK. Supply the values in an untracked `.env.local` inside `apps/vision-pro`. The [check](scripts/store-build.mjs) requires the registered team and bundle ID and public HTTPS endpoints without credentials or query strings.

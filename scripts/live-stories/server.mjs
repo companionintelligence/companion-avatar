@@ -1,4 +1,5 @@
 /** Single-user, loopback-only Companion Avatar server. No browser access to the account key. */
+import { nativeRoom, room } from './room.mjs'
 import { createServer } from 'node:http'
 import { createReadStream, readFileSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -13,6 +14,11 @@ import { clauses, pool, prepare, stories, messages, model, speechVocabulary } fr
 const root = resolve(fileURLToPath(new URL('../../apps/web/dist', import.meta.url)))
 const port = Number(process.env.AVATAR_PORT || 5179),
   origin = 'http://127.0.0.1:' + port
+const roomEnabled = process.env.AVATAR_ROOM === '1'
+const roomSecret =
+  roomEnabled && process.env.AVATAR_ROOM_TOKEN_FILE
+    ? readFileSync(process.env.AVATAR_ROOM_TOKEN_FILE, 'utf8').trim()
+    : null
 const media = {
   '.jpg': 'image/jpeg',
   '.png': 'image/png',
@@ -34,6 +40,11 @@ const expected = process.env.AVATAR_EXPECTED_NODE
 const walkOnly = process.env.AVATAR_WALK_ONLY === '1'
 if (!walkOnly && !process.env.AVATAR_POOL_SOCKET && !(process.env.AVATAR_KEY_FILE && process.env.AVATAR_HUB))
   throw Error('A Hub connection is required')
+if (
+  roomEnabled &&
+  (expected !== 'beta-max' || walkOnly || (roomSecret !== null && !/^[a-zA-Z0-9_-]{32,128}$/.test(roomSecret)))
+)
+  throw Error('Check room configuration')
 function worker(kind) {
   const child = spawn(
     process.env['AVATAR_' + kind.toUpperCase() + '_PYTHON'] || 'python3',
@@ -77,7 +88,7 @@ const fresh = () => ({ session: randomUUID(), history: [], busy: false })
 async function chat(input, res, signal) {
   const ts = performance.now(),
     elapsed = () => Math.round(performance.now() - ts)
-  const story = stories.find((x) => x.id === input.id)
+  const story = input.id === 'room' && roomEnabled ? room : stories.find((x) => x.id === input.id)
   if (
     !story ||
     (walkOnly && (input.walk !== 'only' || input.prepare)) ||
@@ -134,6 +145,7 @@ async function chat(input, res, signal) {
       if (reply.join(' ').length + data.text.length > 550) throw Error('Long answer')
       error = 'Voice synthesis failed. Retry the question.'
       const speech = await tts.call({ text: data.text, voice: story.voice }, signal)
+      if (story === room) delete speech.ipa
       emit({ speech, text: data.text, voice: story.voice })
       reply.push(data.text)
       error = 'The Hub reply was interrupted. Please retry.'
@@ -168,8 +180,10 @@ const server = createServer(async (req, res) => {
       res.setHeader('Content-Type', 'application/json')
       return res.end(JSON.stringify(walkOnly ? { state, mode: 'walk-only' } : { state, model, expected }))
     }
-    if (req.method === 'POST' && path === '/api/stories/turn') {
-      if (req.headers.origin !== origin || req.headers['content-type'] !== 'application/json') return deny(403)
+    const native = roomEnabled && path === '/api/room/turn'
+    if (req.method === 'POST' && (native || path === '/api/stories/turn')) {
+      const allowed = native ? nativeRoom(req.headers, roomSecret) : !roomEnabled && req.headers.origin === origin
+      if (!allowed || req.headers['content-type'] !== 'application/json') return deny(403)
       if (state !== 'ready') return deny(503)
       const ctrl = new AbortController()
       res.on('close', () => {
@@ -181,9 +195,15 @@ const server = createServer(async (req, res) => {
         raw += part
         if (raw.length > 870000) return deny(413)
       }
-      await chat(JSON.parse(raw), res, AbortSignal.any([ctrl.signal, AbortSignal.timeout(35000)]))
+      const input = JSON.parse(raw)
+      if (native) {
+        if (input.walk || input.id || (input.prepare && (input.pcm || input.text))) return deny(400)
+        input.id = 'room'
+      }
+      await chat(input, res, AbortSignal.any([ctrl.signal, AbortSignal.timeout(35000)]))
       return
     }
+    if (roomEnabled) return deny(404)
     if (req.method !== 'GET' && req.method !== 'HEAD') return deny(405)
     const target = resolve(root, '.' + (path === '/' ? '/index.html' : path))
     if (!target.startsWith(root + sep) || !statSync(target, { throwIfNoEntry: false })?.isFile()) return deny(404)
@@ -228,4 +248,7 @@ if (!walkOnly) {
   }
 }
 state = 'ready'
-console.log('Speech ready', origin + (walkOnly ? '/?walk=moon' : '/?story=supper'))
+console.log(
+  'Speech ready',
+  origin + (roomEnabled ? '/api/room/turn' : walkOnly ? '/?walk=moon' : '/?story=supper')
+)

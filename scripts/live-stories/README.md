@@ -57,3 +57,17 @@ With a private broker already running, set `AVATAR_POOL_SOCKET` to its restricte
 Close the adapter after the test and revoke the broker session. Other processes on this Mac can use its loopback port while it runs. Never expose it to a network or ship the QA endpoint. A standalone headset's loopback refers to the headset. A distribution build needs a separately authenticated backend.
 
 [Command tests](motion.test.mjs), [voice and interruption tests](../../apps/web/src/live/session.node.test.ts) and [Unity adapter tests](unity-bridge.test.mjs) exercise the separation between motion, conversation, and serving-host validation.
+
+## Native visionOS room
+
+Use the speech workers and server-side Hub account from [Run](#run). The native gateway runs in a dedicated, single-user process, separate from the web player. Use a private account broker via `AVATAR_POOL_SOCKET` or an HTTPS Hub with `AVATAR_HUB` and a restricted `AVATAR_KEY_FILE`. Choose an available context tier if needed. For the [native room](../../apps/vision-pro/ROOM.md) on the same Mac, run from the repository root.
+
+```sh
+AVATAR_ROOM=1 AVATAR_PORT=5199 AVATAR_EXPECTED_NODE=beta-max node scripts/live-stories/server.mjs
+```
+
+The simulator uses the exact origin `http://127.0.0.1:5199`. The server binds to loopback, rejects browser requests to the native route and disables the regular story endpoint and static site in room mode. Without a pass, any local process with access to that port can use the account. Use only a trusted host. Close the process and revoke temporary credentials after testing.
+
+A headset needs a private HTTPS gateway. Before starting the loopback process, set `AVATAR_ROOM_TOKEN_FILE` to a restricted file containing a separate random 32–128 character room pass (letters, digits, underscores and hyphens). Use a private TLS reverse proxy to forward only POST /api/room/turn, with upstream Host 127.0.0.1:5199, authorization and X-Companion-Room preserved and response buffering disabled. Disable request body and authorization logging. Never expose an unauthenticated loopback port. Enter the HTTPS origin and room pass in the gear panel. The pass and Hub key are separate.
+
+Recognition runs wherever the ASR worker is configured, including a remote worker if explicitly selected. Keep all remote worker links authenticated and encrypted. Do not record user audio in service logs. The server checks the serving node and model before voicing an answer. This does not pin the Hub scheduler. Verify the served node on every turn. Only the simulator harness exports private QA traces and audio.

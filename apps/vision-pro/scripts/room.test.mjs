@@ -23,7 +23,16 @@ test('package a mixed space alongside the pinned SDK window and volume', (t) => 
   assert.equal(main.match(/\.modifier\(RoomEntry/g)?.length, 1)
   assert.equal(main.match(/ImmersiveSpace\(id: "JuneRoom"\)/g)?.length, 1)
   assert.ok(main.includes('in: .mixed') && main.includes('.windowStyle(.volumetric)'))
-  for (const file of ['JuneRig.swift', 'JuneMotion.swift', 'JuneSpace.swift', 'JuneRoom']) {
+  for (const file of [
+    'JuneRig.swift',
+    'JuneMotion.swift',
+    'JuneSpace.swift',
+    'JuneAudio.swift',
+    'JuneVoice.swift',
+    'JuneFeet.swift',
+    'JuneNavigation.swift',
+    'JuneRoom'
+  ]) {
     assert.ok(pbx.includes(file + ' in ' + (file.endsWith('swift') ? 'Sources' : 'Resources')))
   }
   assert.throws(() => patchProject(project))
