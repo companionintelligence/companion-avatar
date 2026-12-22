@@ -28,6 +28,7 @@ import {
 import { playClap } from '../../../services/stage/clap'
 import { setEars, setVoicePosition } from '../../../services/tts/audioGraph'
 import { AvatarState } from '../avatar/avatarState'
+import { isOrbAvatarSource } from '../avatar/orb/orbCatalog'
 import { avatarName, roomName, type SceneSpec } from '../environment/scenes'
 import { handTurn, hands, hold } from '../xr/link'
 import { stageAnchors } from './anchors'
@@ -85,6 +86,10 @@ const roams: readonly Action['do'][] = [
 const wide = { landscape: 2.9, portrait: 3.2 }
 /** How near a wall the camera may back up to, metres. */
 const elbow = 0.35
+/** Seconds between two looks at the wall behind the camera while it steps back from somebody coming nearer. */
+const glances = 0.12
+/** How much of the upper half of the picture nothing lies over. */
+const clear = { landscape: 0.88, portrait: 0.72 }
 /** Seconds of quiet after a dance before the camera goes back to where it was. */
 const settle = 1.2
 /** How near two palms come before they have met, metres. */
@@ -188,7 +193,9 @@ export function Stage({
     eye: new Vector3(),
     hand: new Vector3(),
     ahead: new Vector3(),
-    up: new Vector3()
+    up: new Vector3(),
+    shown: new Vector3(),
+    glanced: 0
   }).current
 
   // Before the camera controls and the avatar's own layers, which all start from where this puts them.
@@ -276,13 +283,28 @@ export function Stage({
         if (!onlooker.managing) stepBack(away * scale)
       }
     }
+    if (onlooker.stepping && (scratch.glanced += dt) > glances) {
+      scratch.glanced = 0
+      stepBack(away * scale)
+    }
+    const { fov = 50, aspect = 1 } = camera as PerspectiveCamera
+    const half = Math.tan((fov * Math.PI) / 360)
     onlooker.update(
       dt,
-      { x: now.x, z: now.z, head: headHeight(), active: director.moving || director.steering || growing },
+      {
+        x: now.x,
+        z: now.z,
+        head: headHeight(),
+        active: director.moving || director.steering || growing,
+        floats: isOrbAvatarSource(selectedModel),
+        shows: director.showing && scratch.shown.fromArray(director.showing).applyMatrix4(group.matrixWorld)
+      },
       camera.position,
       view.target,
       {
-        half: Math.tan((((camera as PerspectiveCamera).fov ?? 50) * Math.PI) / 360),
+        half,
+        wide: half * aspect,
+        top: clear[portrait ? 'portrait' : 'landscape'],
         far: Math.max(4.2, away * 1.45) * scale,
         jump: less
       }

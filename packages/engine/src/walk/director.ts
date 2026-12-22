@@ -278,6 +278,8 @@ export class Director {
   touch?: Vec3
   /** The hands that are held up, or held out for the visitor's own. */
   palm?: Palm
+  /** What the visitor is being shown, until nothing more is said about it. It belongs in the picture. */
+  showing?: Vec3
   /** How far the seat in use sits above or below the clip's own chair, metres. */
   lift = 0
   /** The things that are on: a record playing, a stove lit. A new list whenever one changes. */
@@ -439,6 +441,7 @@ export class Director {
     this.point = undefined
     this.touch = undefined
     this.palm = undefined
+    this.showing = undefined
     this.hurry()
     this.walker.facing = undefined
     this.walker.ease = ease
@@ -652,6 +655,7 @@ export class Director {
     this.task = undefined
     this.hurry(action?.how)
     if (!action) return
+    this.showing = undefined
     if (action.do !== 'perform' && action.do !== 'again' && this.aside(action)) {
       this.now(action)
       return this.next()
@@ -1148,7 +1152,7 @@ export class Director {
     if (!spot) return 'route'
     const trouble = yield* this.walkTo(spot)
     if (trouble) return trouble
-    this.gaze = thing.at
+    this.gaze = this.showing = thing.at
     yield* this.turnTo(flat(thing.at), 0.5)
     yield* this.wait(0.9)
     this.gaze = undefined
@@ -1162,7 +1166,7 @@ export class Director {
     if (!thing) return 'unknown'
     this.mention(id)
     const at: Vec3 = 'at' in thing ? thing.at : [thing.x, thing.height, thing.z]
-    this.gaze = at
+    this.gaze = this.showing = at
     if (this.posture === 'stand')
       yield* pointing ? this.turnTo(this.open(at), 0.15) : this.turnTo(flat(at), 0.25)
     if (pointing) this.point = at
@@ -1178,6 +1182,7 @@ export class Director {
     const thing = this.find(id)
     if (!thing) return yield* this.go(id)
     this.mention(id)
+    this.showing = thing.at
     yield* this.rise()
     const spot = this.standFor(thing)
     // A guide talks on the way over. Waiting for the walk to end would leave the visitor in silence.
@@ -1222,6 +1227,7 @@ export class Director {
     }
     while (this.frame.talking) yield
     if (this.unseen().length) return undefined
+    this.showing = undefined
     this.note = 'Tour finished'
     this.onEvent({ type: 'toured' })
     return undefined
@@ -1238,6 +1244,7 @@ export class Director {
     const trouble = yield* this.walkTo(spot)
     if (trouble) return trouble
     const hand = thing.use?.hand ?? this.near(thing)
+    this.showing = thing.at
     this.gaze = hand
     yield* this.turnTo(flat(hand), 0.12)
     this.touch = hand
@@ -1263,6 +1270,7 @@ export class Director {
     if (!thing?.use) return 'unknown'
     this.mention(id)
     if (on === this.using.includes(id)) return 'already'
+    this.showing = thing.at
     yield* this.rise()
     const spot = this.standFor(thing)
     if (!spot) return 'route'
@@ -1599,6 +1607,7 @@ export class Director {
         if (!this.task) this.next()
       }
     }
+    if (!this.task && !frame.talking) this.showing = undefined
     const idle = !this.task && !this.steering && this.posture === 'stand' && this.walker.mode === 'Stay'
     if (idle && !this.solid) {
       this.attending = Math.max(0, this.attending - dt)

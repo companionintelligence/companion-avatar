@@ -114,6 +114,32 @@ describe('walking to things', () => {
     expect(director.gaze).toBeUndefined()
   })
 
+  test('says what belongs in the picture, from the first step until nothing more is said about it', () => {
+    const { director, ask, run, see } = on()
+    expect(director.showing).toBeUndefined()
+    ask('Show me the window')
+    run(0.1, () => false)
+    expect(director.showing).toEqual([-3.9, 1.5, -1])
+    see({ talking: true })
+    run()
+    run(2, () => false)
+    expect(director.showing).toEqual([-3.9, 1.5, -1])
+    see({ talking: false })
+    run(0.1, () => false)
+    expect(director.showing).toBeUndefined()
+    // Another order puts it out of mind at once, and a look has nothing said about it at all.
+    ask('Show me the shelf')
+    run(0.1, () => false)
+    ask('Come here')
+    expect(director.showing).toBeUndefined()
+    ask('Point at the shelf')
+    run(1, () => false)
+    expect(director.showing).toEqual([-1, 1.4, -4.8])
+    run()
+    run(0.1, () => false)
+    expect(director.showing).toBeUndefined()
+  })
+
   test('a question about a thing is shown without a line, because the reply will speak', () => {
     const { ask, run, names } = on()
     const heard = ask('What is that window?')
