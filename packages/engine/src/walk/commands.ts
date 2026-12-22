@@ -481,7 +481,7 @@ const rules: Rule[] = [
     strict: true
   },
   {
-    re: /^(?:help|what (?:commands|moves|tricks) (?:can you do|do you know|are there|can i use)|what can i (?:say|ask you to do)|(?:show(?: me)?|list)(?: me)? (?:the |your |all )?(?:commands|moves|tricks))\b/i,
+    re: /^(?:help|what (?:commands|moves|tricks) (?:can you do|do you know|are there|can i use)|what can i (?:say|ask you to do)|what can (?:i|we) do (?:in )?here|what can you show (?:me|us)|(?:show(?: me)?|list)(?: me)? (?:the |your |all )?(?:commands|moves|tricks))\b/i,
     to: say({ do: 'help' }),
     strict: true
   }

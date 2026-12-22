@@ -78,4 +78,18 @@ describe('what the avatar says about moving', () => {
       for (const thing of stage.things.slice(0, 3)) expect(help).toContain(thing.label.toLowerCase())
     }
   })
+
+  it('suggests in its help only what it then understands', () => {
+    const parts = (text: string) => text.split(/, | or /)
+    for (const { label, stage } of SCENES) {
+      const vocabulary = new Director(stage).vocabulary()
+      const orders = sentencesOf(helpLine(stage)).flatMap((line) => {
+        const [, how, what] = /^(Ask me to|I can show you|I could) (.*?)(?:, too)?\.$/.exec(line) ?? []
+        return how ? parts(what).map((it) => (how === 'I can show you' ? `show me ${it}` : it.replace('you', 'me'))) : []
+      })
+      expect(orders.length, label).toBeGreaterThan(3)
+      for (const order of orders)
+        expect(hear(order, vocabulary), `${label}: ${order}`).toEqual({ actions: [expect.anything()], question: '' })
+    }
+  })
 })

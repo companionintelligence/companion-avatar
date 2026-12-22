@@ -161,6 +161,8 @@ describe('orders to walk', () => {
     ['Stand up', { do: 'stand' }],
     ['Get up, please', { do: 'stand' }],
     ['What can I say?', { do: 'help' }],
+    ['What can we do here?', { do: 'help' }],
+    ['What can you show me?', { do: 'help' }],
     ['Help', { do: 'help' }]
   ])('%s', (text, action) => expect(hear(text, bay)).toEqual(only(action)))
 })
@@ -395,6 +397,8 @@ describe('orders and questions together', () => {
     'I will follow you.',
     'Walk me through it.',
     'Can you help me with my homework?',
+    'What can I do about a leaking tap?',
+    'What can you show me about whales?',
     'Help me write a letter.',
     'Stand up comedy is hard.'
   ])('leave in conversation: %s', (text) => expect(hear(text, bay)).toEqual({ actions: [], question: text }))

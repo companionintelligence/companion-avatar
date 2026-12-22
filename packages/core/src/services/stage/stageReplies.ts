@@ -73,9 +73,11 @@ const list = (words: readonly string[], join: string) =>
 /** What can be asked for here, in the avatar's own words. */
 export function helpLine({ things, seats }: Pick<Stage, 'things' | 'seats'>): string {
   const places = things.slice(0, 3).map((thing) => 'the ' + thing.label.toLowerCase())
+  const tasks = things.flatMap(({ use }) => (use ? [use.on[0].toLowerCase() + use.on.slice(1)] : []))
   return [
-    `Ask me to come closer, follow you, turn around${seats.length ? ', have a seat' : ''} or wave.`,
+    `Ask me to come closer, take two steps back, follow you${seats.length ? ', have a seat' : ''} or wave.`,
     places.length ? `I can show you ${list(places, 'or')}.` : 'I can walk to any clear spot you tap.',
+    ...(tasks.length ? [`I could ${list(tasks.slice(0, 2), 'or')}, too.`] : []),
     'Say stop at any time.'
   ].join(' ')
 }

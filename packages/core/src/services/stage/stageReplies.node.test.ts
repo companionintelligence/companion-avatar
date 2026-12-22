@@ -37,13 +37,22 @@ test('every trouble has an answer', () => {
 })
 
 test('the help names what is really here', () => {
-  const thing = (label: string) => ({ id: label, label, words: [label], at: [0, 1, 0] as const })
+  const thing = (label: string, on?: string) => ({
+    id: label,
+    label,
+    words: [label],
+    at: [0, 1, 0] as const,
+    use: on ? { on, off: 'Stop it', line: 'Now, then.' } : undefined
+  })
   const seat = { id: 'chair', label: 'Chair', words: ['chair'], x: 1, z: 1, yaw: 0, height: 0.47 }
-  const full = helpLine({ things: ['Stove', 'Window', 'Radio', 'Clock'].map(thing), seats: [seat] })
+  const things = [thing('Stove', 'Light the stove'), thing('Window'), thing('Radio', 'Play the radio'), thing('Clock')]
+  const full = helpLine({ things, seats: [seat] })
   expect(full).toContain('have a seat')
   expect(full).toContain('I can show you the stove, the window or the radio.')
+  expect(full).toContain('I could light the stove or play the radio, too.')
   const bare = helpLine({ things: [], seats: [] })
   expect(bare).not.toContain('seat')
+  expect(bare).not.toContain('I could')
   expect(bare).toContain('any clear spot you tap')
 })
 
