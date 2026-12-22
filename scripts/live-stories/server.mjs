@@ -102,7 +102,8 @@ async function chat(input, res, signal) {
     if (input.prepare === true) {
       error = 'Waiting for the requested Hub route.'
       if (turn.history.length) throw Error('Cannot prepare a conversation in progress')
-      turn.session = await prepare(story, expected, signal)
+      const [session] = await Promise.all([prepare(story, expected, signal), asr.call({ prepare: true }, signal)])
+      turn.session = session
       emit({ ready: true })
       return
     }

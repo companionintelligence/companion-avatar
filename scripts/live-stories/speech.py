@@ -30,13 +30,27 @@ def recognizer():
         if not text:
             raise ValueError("No speech")
         return {"text": text}
-    # Initialize the decoder with a synthetic tone, never a test question.
-    tone = (500*np.sin(np.arange(24000)*0.13)).astype("<i2")
-    try:
-        recognize({"pcm": base64.b64encode(tone)})
-    except ValueError:
-        pass
-    return recognize
+
+    # Wake the decoder after idle time. Discard all output from the synthetic tone.
+    tone = base64.b64encode((500*np.sin(np.arange(24000)*0.13)).astype("<i2"))
+    last_active = None
+
+    def run(req):
+        nonlocal last_active
+        if req == {"prepare": True}:
+            if last_active is None or time.monotonic()-last_active >= 12:
+                try:
+                    recognize({"pcm": tone})
+                except ValueError:
+                    pass  # No text from a tone is expected.
+                last_active = time.monotonic()
+            return {"ready": True}
+        result = recognize(req)
+        last_active = time.monotonic()
+        return result
+
+    run({"prepare": True})
+    return run
 
 
 def synthesizer():
