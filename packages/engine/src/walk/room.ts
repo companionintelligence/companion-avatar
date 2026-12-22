@@ -16,7 +16,7 @@ export function corners(points: Point[]) {
 
 // Normalized screen coordinates, optical-axis depth in meters. Only the projected
 // footprints stay in memory. Do not retain images, depth buffers or tracking poses.
-export function projectDepth(view: XRView, depth: XRCPUDepthInformation) {
+export function projectDepth(view: XRView, depth: XRCPUDepthInformation, level = 0) {
   const inv = new Matrix4().fromArray(view.projectionMatrix).invert()
   const world = new Matrix4().fromArray(view.transform.matrix)
   const v = new Vector3()
@@ -29,7 +29,7 @@ export function projectDepth(view: XRView, depth: XRCPUDepthInformation) {
       if (!(d > 0.4 && d < 5.5)) continue
       v.set(2 * u - 1, 1 - 2 * w, 0.5).applyMatrix4(inv)
       v.multiplyScalar(-d / v.z).applyMatrix4(world)
-      if (!(v.y > 0.16 && v.y < 1.85)) continue
+      if (!(v.y > level + 0.16 && v.y < level + 1.85)) continue
       const x = Math.round(v.x * 4) / 4,
         z = Math.round(v.z * 4) / 4
       const key = x + ',' + z
@@ -46,6 +46,11 @@ export class Room {
   area: Area = { bounds: [], objects: [], circles: [] }
   source = 'Waiting for floor'
   depth = false
+  /**
+   * The floor's height in the session's own space, metres. A headset reports its floor at 0; a phone,
+   * or a headset that guessed, can be out by a hand's breadth, and planes are read against this.
+   */
+  level = 0
   private samples = new Map<string, Point & { until: number }>()
   private last = -Infinity
   private floor?: Point[]
@@ -80,11 +85,11 @@ export class Room {
         if (
           plane.orientation !== 'vertical' &&
           high - low < 0.08 &&
-          Math.abs(high) < 0.12 &&
-          Math.abs(low) < 0.12
+          Math.abs(high - this.level) < 0.12 &&
+          Math.abs(low - this.level) < 0.12
         ) {
           if (inside(viewer, points)) floors.push(points)
-        } else if (low < 1.9 && high > 0.13) walls.push(points)
+        } else if (low < this.level + 1.9 && high > this.level + 0.13) walls.push(points)
       }
       // Keep the last known room if a scan temporarily stops reporting planes.
       if (floors.length) this.floor = floors[0]
@@ -95,7 +100,7 @@ export class Room {
       if (pose.views.length && frame.session.depthUsage === 'cpu-optimized') {
         const depth = frame.getDepthInformation(pose.views[0])
         if (depth) {
-          for (const p of projectDepth(pose.views[0], depth)) {
+          for (const p of projectDepth(pose.views[0], depth, this.level)) {
             if (distance(viewer, p) > 0.68)
               this.samples.set(p.x + ',' + p.z, { x: p.x, z: p.z, until: now + 3500 })
           }
@@ -120,7 +125,10 @@ export class Room {
     this.area = {
       bounds,
       objects: this.walls,
-      circles: [...this.markers, ...Array.from(this.samples.values(), (p) => ({ x: p.x, z: p.z, radius: 0.19 }))]
+      circles: [
+        ...this.markers,
+        ...Array.from(this.samples.values(), (p) => ({ x: p.x, z: p.z, radius: 0.19 }))
+      ]
     }
   }
 }

@@ -1,0 +1,373 @@
+import { describe, expect, test } from 'vitest'
+import { hear, isStop, MOVES, type Action, type Vocabulary } from './commands'
+
+const bay: Vocabulary = {
+  name: 'June',
+  things: [
+    { id: 'tapes', words: ['tape drives', 'tape drive', 'tape bank', 'tapes', 'reels'] },
+    { id: 'screen', words: ['green screen', 'terminal', 'left terminal'] },
+    { id: 'right', words: ['right terminal'] },
+    { id: 'door', words: ['door'] },
+    { id: 'bench', words: ['bench'], seat: true },
+    { id: 'chair', words: ['chair', 'armchair'], seat: true }
+  ],
+  repeat: true
+}
+const only = (action: Action) => ({ actions: [action], question: '' })
+const performs = (move: (typeof MOVES)[number]) => only({ do: 'perform', move })
+
+describe('a stop is obeyed however it is worded', () => {
+  test.each([
+    'Stop',
+    'stop.',
+    'Stop!',
+    'Stop, stop!',
+    'stop stop stop',
+    'Stop it',
+    'Stop now',
+    'Stop that.',
+    'No, stop!',
+    'OK stop',
+    'Okay, stop please.',
+    'Oh no, stop!',
+    'June, stop!',
+    'June! Stop!',
+    'Stop June',
+    'Please stop.',
+    'Can you stop?',
+    'Freeze!',
+    'Halt',
+    'Enough.',
+    "That's enough, thanks.",
+    'Cancel',
+    'Stop everything.',
+    'Stop dancing',
+    'Stop right now!',
+    'You can stop now.',
+    "Stop! Don't move."
+  ])('stop: %s', (text) => expect(hear(text, bay)).toEqual(only({ do: 'stop' })))
+
+  test.each([
+    'Stay',
+    'Stay here.',
+    'Stay there',
+    'Stay put!',
+    'Stay where you are.',
+    'Wait here',
+    'Wait',
+    'Wait!',
+    'Hold on.',
+    'Stop walking.',
+    'Stop following me.',
+    'stop right there',
+    "Don't follow me",
+    'Do not follow me.',
+    'Don’t move!',
+    "Please don't move.",
+    "Don't come any closer.",
+    'Hold still',
+    'June, please wait here.'
+  ])('stay: %s', (text) => expect(hear(text, bay)).toEqual(only({ do: 'stay' })))
+
+  test.each(['Be quiet.', 'Stop talking', 'Shush', 'Quiet please', 'Okay, stop talking now.'])(
+    'quiet: %s',
+    (text) => expect(hear(text, bay)).toEqual(only({ do: 'quiet' }))
+  )
+
+  test('a stop with a question keeps the question', () => {
+    expect(hear('Stop. What was that noise?', bay)).toEqual({
+      actions: [{ do: 'stop' }],
+      question: 'What was that noise?'
+    })
+    expect(hear('Wait, what does that mean?', bay)).toEqual({
+      actions: [{ do: 'stay' }],
+      question: 'what does that mean?'
+    })
+  })
+
+  test.each([
+    'Stop by the shop tomorrow.',
+    'Stop the music',
+    'Stop, no, never mind.',
+    'Wait until tomorrow.',
+    'Hold on to that thought.',
+    'Enough about me.',
+    'Freeze the leftovers for later.',
+    'Tell me to stop walking.',
+    'How do I stop a nosebleed?',
+    'Where does the bus stop?',
+    'Cancel my appointment.',
+    'Stay hungry, stay foolish.'
+  ])('not a stop: %s', (text) => expect(hear(text, bay)).toEqual({ actions: [], question: text }))
+})
+
+describe('orders to walk', () => {
+  test.each<[string, Action]>([
+    ['Walk with me!', { do: 'follow' }],
+    ['Follow me', { do: 'follow' }],
+    ['Okay, follow me.', { do: 'follow' }],
+    ['Will you follow me?', { do: 'follow' }],
+    ['Please can you follow me', { do: 'follow' }],
+    ['Hello June, follow me.', { do: 'follow' }],
+    ['Follow me, June.', { do: 'follow' }],
+    ['Keep following me', { do: 'follow' }],
+    ['Come along', { do: 'follow' }],
+    ['Follow me instead.', { do: 'follow' }],
+    ['Come here, please.', { do: 'come' }],
+    ['Come here', { do: 'come' }],
+    ['come over here please', { do: 'come' }],
+    ['Come over', { do: 'come' }],
+    ['Walk to me', { do: 'come' }],
+    ['Come back here', { do: 'come' }],
+    ['Come closer', { do: 'closer' }],
+    ['Come a little closer, please.', { do: 'closer' }],
+    ['Closer.', { do: 'closer' }],
+    ['Step back', { do: 'back' }],
+    ['Step back a bit', { do: 'back' }],
+    ['Back up a little', { do: 'back' }],
+    ['Move away from me', { do: 'back' }],
+    ['Give me some space.', { do: 'back' }],
+    ["You're too close", { do: 'back' }],
+    ['Walk to my left.', { do: 'side', side: 'left' }],
+    ['Walk right.', { do: 'side', side: 'right' }],
+    ['Go left', { do: 'side', side: 'left' }],
+    ['Stand on my right side', { do: 'side', side: 'right' }],
+    ['Move to your left', { do: 'side', side: 'right' }],
+    ['Turn around', { do: 'turn', side: 'around' }],
+    ['Turn left.', { do: 'turn', side: 'left' }],
+    ['Face me', { do: 'face' }],
+    ['Look at me', { do: 'face' }],
+    ['Turn back to me', { do: 'face' }],
+    ['Go back', { do: 'home' }],
+    ['Go back to your place', { do: 'home' }],
+    ['Go over there', { do: 'there' }],
+    ['Stand there', { do: 'there' }],
+    ["Walk where I'm pointing", { do: 'there' }],
+    ['June, please walk around.', { do: 'explore' }],
+    ["Let's go for a walk", { do: 'explore' }],
+    ['Explore the room', { do: 'explore' }],
+    ['Walk faster', { do: 'pace', pace: 'faster' }],
+    ['Slow down', { do: 'pace', pace: 'slower' }],
+    ['a bit slower please', { do: 'pace', pace: 'slower' }],
+    ['Walk normally', { do: 'pace', pace: 'normal' }],
+    ['Make yourself smaller', { do: 'size', size: 'smaller' }],
+    ['A little bigger', { do: 'size', size: 'bigger' }],
+    ['Life size', { do: 'size', size: 'life' }],
+    ['Sit down', { do: 'sit' }],
+    ['Have a seat', { do: 'sit' }],
+    ['Would you sit down, please?', { do: 'sit' }],
+    ['Sit on the bench', { do: 'sit', on: 'bench' }],
+    ['Take a seat in the armchair.', { do: 'sit', on: 'chair' }],
+    ['Stand up', { do: 'stand' }],
+    ['Get up, please', { do: 'stand' }],
+    ['What can I say?', { do: 'help' }],
+    ['Help', { do: 'help' }]
+  ])('%s', (text, action) => expect(hear(text, bay)).toEqual(only(action)))
+})
+
+describe('things in the scene', () => {
+  test.each<[string, Action]>([
+    ['Go to the tape drives', { do: 'go', to: 'tapes' }],
+    ['Walk over to the tape bank, please.', { do: 'go', to: 'tapes' }],
+    ['Go and stand by the door', { do: 'go', to: 'door' }],
+    ['June, stand next to the terminal', { do: 'go', to: 'screen' }],
+    ['Come to the right terminal', { do: 'go', to: 'right' }],
+    ['Go to the bench', { do: 'go', to: 'bench' }],
+    ['Show me the tape drives', { do: 'show', what: 'tapes' }],
+    ['Take me to the green screen.', { do: 'show', what: 'screen' }],
+    ['Go to the tape drives and tell me about them.', { do: 'show', what: 'tapes' }],
+    ['Look at the door', { do: 'look', at: 'door' }],
+    ['Point at the reels', { do: 'point', at: 'tapes' }],
+    ['Can you point to the left terminal?', { do: 'point', at: 'screen' }]
+  ])('%s', (text, action) => expect(hear(text, bay)).toEqual(only(action)))
+
+  test.each(['What are the tape drives for?', 'Tell me about the green screen.', 'What is that terminal?'])(
+    'a question about a thing is also shown: %s',
+    (text) => {
+      const heard = hear(text, bay)
+      expect(heard.actions).toHaveLength(1)
+      expect(heard.actions[0]).toMatchObject({ do: 'show', ask: true })
+      expect(heard.question).toBe(text)
+    }
+  )
+
+  test.each([
+    'Go to the doctor.',
+    'Show me how to cook pasta.',
+    'Look at this poem I wrote.',
+    'What is the capital of France?',
+    'Tell me about the Moon.',
+    'Go to the door store on Fifth Street and buy a hinge.',
+    'Show me the money.',
+    'Sit on the committee?',
+    'Point out the flaws in my plan.',
+    'What is the door policy at your venue, and who set it?'
+  ])('nothing here by that name: %s', (text) =>
+    expect(hear(text, bay)).toEqual({ actions: [], question: text })
+  )
+
+  test('a scene without things has no places to go', () =>
+    expect(hear('Go to the tape drives')).toEqual({ actions: [], question: 'Go to the tape drives' }))
+})
+
+describe('gestures', () => {
+  test.each<[string, (typeof MOVES)[number]]>([
+    ['Wave', 'wave'],
+    ['Wave at me!', 'wave'],
+    ['Can you wave hello?', 'wave'],
+    ['Take a bow', 'bow'],
+    ['Nod your head', 'nod'],
+    ['Shake your head', 'shake'],
+    ['Dance!', 'dance'],
+    ['Can you dance for me?', 'dance'],
+    ["Let's dance", 'dance'],
+    ['Show me your dance moves', 'dance'],
+    ['Do a little dance', 'dance'],
+    ['Clap your hands', 'clap'],
+    ['Celebrate!', 'cheer'],
+    ['Shrug', 'shrug'],
+    ['Strike a thinking pose', 'think'],
+    ['Salute', 'salute'],
+    ['Have a stretch', 'stretch'],
+    ['Give us a twirl', 'spin'],
+    ['Strike a pose', 'pose'],
+    ['Pose for a photo', 'pose'],
+    ['Have a drink', 'drink'],
+    ['Answer the phone', 'phone'],
+    ['Check your phone', 'text'],
+    ['Read the paper', 'read'],
+    ['Knock on the door', 'knock']
+  ])('%s', (text, move) => expect(hear(text, bay)).toEqual(performs(move)))
+
+  test('every gesture can be asked for by its own name or a plain phrase', () => {
+    const plain: Partial<Record<(typeof MOVES)[number], string>> = {
+      shake: 'shake your head',
+      think: 'look thoughtful',
+      phone: 'answer the phone',
+      text: 'check your phone',
+      read: 'read the paper'
+    }
+    for (const move of MOVES) expect(hear(plain[move] ?? move, bay)).toEqual(performs(move))
+  })
+
+  test('again repeats only when there is something to repeat', () => {
+    expect(hear('Do that again', bay)).toEqual(only({ do: 'again' }))
+    expect(hear('Do that again', { ...bay, repeat: false }).actions).toEqual([])
+  })
+
+  test.each([
+    'Wave functions confuse me.',
+    'Dance is my favourite hobby.',
+    'Bow ties are cool.',
+    'Cheer up!',
+    'Clap skates are fast.',
+    'Think about it.',
+    'Pose a question to the class.',
+    'Drink driving is dangerous.',
+    'Spin the bottle is a party game.',
+    'Read the paper I sent you and summarise it.',
+    'Salute to all the nurses out there',
+    'Stretch goals are useful.'
+  ])('conversation: %s', (text) => expect(hear(text, bay)).toEqual({ actions: [], question: text }))
+})
+
+describe('orders and questions together', () => {
+  test('orders run in the order they were given', () => {
+    expect(hear('Come here and wave.', bay)).toEqual({
+      actions: [{ do: 'come' }, { do: 'perform', move: 'wave' }],
+      question: ''
+    })
+    expect(hear('Go to the door, turn around, then take a bow.', bay)).toEqual({
+      actions: [
+        { do: 'go', to: 'door' },
+        { do: 'turn', side: 'around' },
+        { do: 'perform', move: 'bow' }
+      ],
+      question: ''
+    })
+  })
+
+  test.each<[string, Action, string]>([
+    [
+      'June, follow me and tell me why the moon follows us.',
+      { do: 'follow' },
+      'tell me why the moon follows us.'
+    ],
+    [
+      'Walk right. What does the $60 service cover?',
+      { do: 'side', side: 'right' },
+      'What does the $60 service cover?'
+    ],
+    ['Come here, I want to ask you something.', { do: 'come' }, 'I want to ask you something.'],
+    ['Come here June what is your job', { do: 'come' }, 'what is your job'],
+    [
+      'Walk with me. Instead of pasta, what can I cook?',
+      { do: 'follow' },
+      'Instead of pasta, what can I cook?'
+    ],
+    ['Can you dance? What music do you like?', { do: 'perform', move: 'dance' }, 'What music do you like?'],
+    ["Come here, don't be shy.", { do: 'come' }, "don't be shy."],
+    [
+      'Show me the tape drives and explain how they work.',
+      { do: 'show', what: 'tapes' },
+      'explain how they work.'
+    ]
+  ])('%s', (text, action, question) => expect(hear(text, bay)).toEqual({ actions: [action], question }))
+
+  test('an order at the end is obeyed and the rest is answered', () => {
+    expect(hear('I like it here. Can you sit down?', bay)).toEqual({
+      actions: [{ do: 'sit' }],
+      question: 'I like it here.'
+    })
+    expect(hear('Thanks! Come here.', bay)).toEqual({ actions: [{ do: 'come' }], question: 'Thanks!' })
+  })
+
+  test.each([
+    'Never follow me.',
+    'Why does the moon follow me?',
+    'Follow me on social media.',
+    'Walk right through the door.',
+    'Explore the market.',
+    'Maya, follow me.',
+    'The sign says “walk left”.',
+    'The sign says two things. Walk left.',
+    'Come here if you can.',
+    'Follow me? No thanks.',
+    "Follow me. No, don't.",
+    "Walk around and actually, please don't.",
+    'Come here. Cancel that.',
+    'Follow me and tell me about the Moon. Sorry, scratch that.',
+    'Walk left, never mind.',
+    'Walk around, do not move.',
+    'Walk right, on second thought, hold on.',
+    'Explore? What does that mean?',
+    "Walk right? That's what the sign says.",
+    "Take a walk, that's my advice for a headache.",
+    'Come on, tell me a joke.',
+    'Come up with a name for my cat.',
+    'Go right ahead.',
+    'Turn left at the lights and you will see it.',
+    'Sit-ups are hard.',
+    'Back up my files.',
+    'Look around the internet for me.',
+    'What does it mean to follow someone?',
+    'I will follow you.',
+    'Walk me through it.',
+    'Can you help me with my homework?',
+    'Help me write a letter.',
+    'Stand up comedy is hard.'
+  ])('leave in conversation: %s', (text) => expect(hear(text, bay)).toEqual({ actions: [], question: text }))
+})
+
+test('empty, very long and odd input is never an order', () => {
+  expect(hear('')).toEqual({ actions: [], question: '' })
+  expect(hear('   ')).toEqual({ actions: [], question: '' })
+  expect(hear('Follow me. ' + 'x'.repeat(500)).actions).toEqual([])
+  expect(hear(undefined as unknown as string)).toEqual({ actions: [], question: '' })
+  expect(hear('(((', { name: 'a+b(' }).actions).toEqual([])
+})
+
+test('isStop picks out only the orders that end something', () => {
+  expect(isStop({ do: 'stop' }) && isStop({ do: 'stay' }) && isStop({ do: 'quiet' })).toBe(true)
+  expect(isStop({ do: 'follow' })).toBe(false)
+})

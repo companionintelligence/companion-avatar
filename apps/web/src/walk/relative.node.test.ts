@@ -1,6 +1,5 @@
 import { test, expect } from 'vitest'
-import { distance, free, Walker, type Point, type Area } from './navigation'
-import { walkRelative } from './relative'
+import { distance, free, Walker, walkRelative, type Point, type Area } from './navigation'
 const box = (x: number, z: number, w: number, d: number) => [
   { x: x - w, z: z - d },
   { x: x + w, z: z - d },

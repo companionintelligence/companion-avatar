@@ -1,7 +1,17 @@
 import { expect, test, vi } from 'vitest'
 import { PerspectiveCamera, Matrix4 } from 'three'
-import { Walker, route, free, clear, distance, type Area, type Point } from './navigation'
-import { Room, corners, projectDepth } from './room'
+import {
+  Room,
+  Walker,
+  clear,
+  corners,
+  distance,
+  free,
+  projectDepth,
+  route,
+  type Area,
+  type Point
+} from './navigation'
 const box = (x: number, z: number) => [
   { x: -x, z: -z },
   { x, z: -z },

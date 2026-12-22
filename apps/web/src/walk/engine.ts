@@ -3,13 +3,23 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 import { loadBody } from '../live/stage.mjs'
 import { performer } from '../live/performance.mjs'
 import type { LiveSession } from '../live/session'
-import { Walker, delta, heading, free, inside, distance, type Point, type Area } from './navigation'
-import { Room, corners } from './room'
+import {
+  Room,
+  Walker,
+  corners,
+  delta,
+  distance,
+  free,
+  heading,
+  inside,
+  walkRelative,
+  type Area,
+  type Point
+} from './navigation'
 import { courtyard, demoArea, shadow } from './court'
 import { Panel } from './panel'
 import { gripStops, inputHint } from './inputs'
 import { frameWalker, resizeCourtyard } from './framing'
-import { walkRelative } from './relative'
 
 export interface WalkState {
   mode: string

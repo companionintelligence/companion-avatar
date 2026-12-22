@@ -1,0 +1,504 @@
+/**
+ * What a visitor can ask the avatar's body to do, read from their finished words.
+ *
+ * Only final visitor input comes here: a typed message or a finished transcript. Neither a model's
+ * reply nor a half-heard phrase may move the avatar. Plain TypeScript with no imports, so the browser,
+ * a headset and the local voice server all read the same grammar.
+ *
+ * Two rules decide every case. A stop is obeyed however it is worded, because standing still is never
+ * wrong. Everything else must be a whole clause: "follow me" is an order, "follow me on social media"
+ * is conversation and goes to the reply engine untouched.
+ */
+
+/** Gestures that can be asked for by name. Every one works on every human avatar. */
+export const MOVES = [
+  'wave',
+  'bow',
+  'nod',
+  'shake',
+  'dance',
+  'clap',
+  'cheer',
+  'shrug',
+  'think',
+  'salute',
+  'stretch',
+  'spin',
+  'pose',
+  'drink',
+  'phone',
+  'text',
+  'read',
+  'knock'
+] as const
+export type Move = (typeof MOVES)[number]
+
+export type Action =
+  /** Stop walking, talking and gesturing at once. */
+  | { do: 'stop' }
+  /** Stop walking and stay on this spot. */
+  | { do: 'stay' }
+  /** Stop talking, and carry on with the rest. */
+  | { do: 'quiet' }
+  | { do: 'follow' }
+  | { do: 'come' }
+  | { do: 'closer' }
+  | { do: 'back' }
+  /** A side of the visitor, as the visitor sees it. */
+  | { do: 'side'; side: 'left' | 'right' }
+  /** The avatar's own left or right, or all the way round. */
+  | { do: 'turn'; side: 'left' | 'right' | 'around' }
+  | { do: 'face' }
+  | { do: 'go'; to: string }
+  | { do: 'look'; at: string }
+  | { do: 'point'; at: string }
+  /** Walk to a thing, point it out and say what it is. `ask` when the visitor also put a question. */
+  | { do: 'show'; what: string; ask?: true }
+  /** The spot the visitor is pointing at. */
+  | { do: 'there' }
+  | { do: 'explore' }
+  | { do: 'sit'; on?: string }
+  | { do: 'stand' }
+  | { do: 'perform'; move: Move }
+  | { do: 'pace'; pace: 'slower' | 'faster' | 'normal' }
+  | { do: 'size'; size: 'bigger' | 'smaller' | 'life' }
+  /** Back to where the scene began. */
+  | { do: 'home' }
+  | { do: 'again' }
+  | { do: 'help' }
+
+/** Something in the scene that can be named. */
+export interface Named {
+  id: string
+  /** Every way to say it, without "the". */
+  words: readonly string[]
+  seat?: boolean
+}
+
+export interface Vocabulary {
+  /** The avatar's name, which may open or close any order. */
+  name?: string
+  things?: readonly Named[]
+  /** Whether there is a last gesture for "do that again" to repeat. */
+  repeat?: boolean
+}
+
+export interface Heard {
+  actions: Action[]
+  /** What is left for the reply engine: the whole text when nothing in it was an order. */
+  question: string
+}
+
+const LIMIT = 500
+const DEPTH = 4
+
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+const politeAsk =
+  /^(?:(?:can|could|will|would|won't|can't) (?:you|we)|would you mind|do you want to|why don't (?:you|we))\b[, ]*/i
+const filler =
+  /^(?:(?:ok(?:ay)?|al ?right|all right|well|so|now|then|and|hey|hi|hello|yo|um+|uh+|er+|oh|ah|yes|yeah|yep|sure|great|perfect|please|just|kindly|maybe|go ahead and|let's|let us|i(?:'d| would) like you to|i (?:want|need) you to|you (?:can|should|may)|try to)\b|right(?=,))[, .!]*/i
+
+/** Words that end an order without changing it. */
+const tail =
+  /^[, ]*\b(?:please|now|right now|right away|for (?:me|us)|with me|a (?:little )?bit|a little|thanks|thank you|okay|ok|again|instead|quickly|slowly|over there|together|everyone|my friend)\b/i
+
+/** A change of mind. It can come after the question too, in the same final transcript. */
+const retraction = new RegExp(
+  '(?:^|[.!?;,]\\s*)(?:(?:actually|please|wait|sorry|oops|but|on second thoughts?)[,\\s.!?]+){0,3}(?:' +
+    [
+      'no(?! (?:one|body|problem|worries|matter|way|doubt)\\b)',
+      "(?:do not|don't)(?=\\s*(?:[.!?,]|$)|\\s+(?:do|move|come|walk|go|follow|bother|sit|stand|wave|dance|stop)\\b)",
+      'never ?mind',
+      'never(?=\\s*(?:[.!?,]|$))',
+      'instead(?! of\\b)',
+      'cancel(?=\\s*(?:[.!?,]|$)| (?:that|it)\\b)',
+      'stop\\b',
+      'hold on\\b',
+      'forget (?:it|that)\\b',
+      'scratch that\\b',
+      "(?:i|i have|i've) changed my mind\\b"
+    ].join('|') +
+    ')',
+  'i'
+)
+/** The few things that take a stop back. "Stop! Don't move." is a stop said twice. */
+const unstop =
+  /\b(?:never ?mind|scratch that|cancel that|forget (?:it|that)|(?:i|i've|i have) changed my mind|keep going|carry on)\b/i
+
+/** Starts of a question or a request, to tell "take a walk and tell me" from "take a walk, that's my advice". */
+const asks =
+  /^(?:what|why|how|when|where|who|whom|whose|which|is|are|am|was|were|do|does|did|can|could|will|would|should|may|might|has|have|had|tell|show|explain|describe|let|give|sing|say|read|help|teach|remind|make|find|play|talk|introduce|name|list|compare|i|i'm|i've|i'd|we|you)\b/i
+
+interface Rule {
+  re: RegExp
+  /** The order, or nothing when the words that follow are not something in this scene. */
+  to: (hit: RegExpMatchArray, scene: Vocabulary) => { action: Action; rest?: string } | undefined
+  /** A stop: obeyed before anything else and never taken for a change of mind. */
+  stop?: true
+  /** Words people also use in conversation: what follows must be a question or a request. */
+  strict?: true
+}
+
+const say = (action: Action) => () => ({ action })
+const flip = { left: 'right', right: 'left' } as const
+type Side = keyof typeof flip
+const side = (text: string) => text.toLowerCase() as Side
+
+const article = /^(?:the|that|this|those|these|your|my|our|a|an|some)\s+/i
+
+/** The longest name at the start of a phrase, and what follows it. */
+export function findNamed(phrase: string, scene: Vocabulary, seat?: boolean) {
+  let text = phrase.trim()
+  for (let i = 0; i < 2; i++) text = text.replace(article, '')
+  let best: { id: string; rest: string; length: number } | undefined
+  for (const thing of scene.things ?? []) {
+    if (seat && !thing.seat) continue
+    for (const word of thing.words) {
+      const hit = text.match(new RegExp('^' + escape(word) + "(?:'s|s)?\\b", 'i'))
+      if (hit && hit[0].length > (best?.length ?? 0))
+        best = { id: thing.id, rest: text.slice(hit[0].length), length: hit[0].length }
+    }
+  }
+  return best
+}
+
+const named =
+  (action: (id: string) => Action, seat?: boolean): Rule['to'] =>
+  (hit, scene) => {
+    const found = findNamed(hit[1], scene, seat)
+    return found && { action: action(found.id), rest: found.rest }
+  }
+
+const perform = (move: Move, pattern: string): Rule => ({
+  re: new RegExp('^(?:' + pattern + ')\\b', 'i'),
+  to: say({ do: 'perform', move }),
+  strict: true
+})
+
+// The first match wins, so stops come first and longer phrases come before the shorter ones they contain.
+const rules: Rule[] = [
+  {
+    re: /^(?:stop (?:talking|speaking)|be quiet|quiet(?: down| please)?|shush|sh+|hush|shut up|silence|enough talking)\b/i,
+    to: say({ do: 'quiet' }),
+    stop: true
+  },
+  {
+    re: /^(?:stop (?:walking|moving|following(?: me)?|exploring|wandering|there|here|right (?:there|here)|where you are)|stay(?: (?:right )?(?:here|there)| put| still| where you are| in place)?|wait (?:right )?(?:here|there)|wait for me|(?:stand|hold|keep|sit) still|(?:do not|don't) (?:follow(?: me)?|move|walk(?: away)?|come (?:any )?(?:closer|nearer|here)|go(?: (?:anywhere|away))?|leave))\b/i,
+    to: say({ do: 'stay' }),
+    stop: true
+  },
+  {
+    re: /^(?:wait|hold on|hang on|one moment|just a (?:moment|second|sec))\b/i,
+    to: say({ do: 'stay' }),
+    stop: true
+  },
+  {
+    re: /^(?:stop(?:[,!. ]+stop)*(?: (?:it|that|this|everything|now|right now|at once|immediately|dancing|waving|clapping|doing that|what you're doing))?|freeze|halt|whoa|enough|that's enough|cancel(?: that| it)?)\b/i,
+    to: say({ do: 'stop' }),
+    stop: true
+  },
+  // Places and things come before sides, so "the right terminal" is a terminal and not a direction.
+  {
+    re: /^(?:(?:take|lead|bring|walk|guide) me (?:over )?to|(?:go |come )?(?:and )?(?:check out|have a look at|take a look at|visit)|go (?:and )?(?:see|look at|explain|show me)|show me(?: to)?|let me see|let's (?:see|look at)|introduce me to|i(?:'d| would) like to see|i want to see) (.+)$/i,
+    to: named((what) => ({ do: 'show', what }))
+  },
+  {
+    re: /^(?:tell me (?:more |something )?about|talk (?:to me )?about|explain|describe|what(?:'s| is| are)|what do) (.+)$/i,
+    to: (hit, scene) => {
+      const found = findNamed(hit[1], scene)
+      // "What are the tape drives for?" is still about them. The question goes on to the reply engine.
+      return found && /^[^,.;!?]{0,40}[.!?]*$/.test(found.rest)
+        ? { action: { do: 'show', what: found.id, ask: true }, rest: '' }
+        : undefined
+    }
+  },
+  {
+    re: /^(?:(?:go|walk|head|move|come|step|wander|stroll|run|get|return)(?: (?:back|on|right|straight|over|across|up|down|along|closer|nearer))*(?: and stand)? (?:to|towards?|by|near|next to|beside|in front of|over to|at)|stand (?:over )?(?:by|near|next to|beside|in front of|at)|approach) (.+)$/i,
+    to: named((to) => ({ do: 'go', to }))
+  },
+  {
+    re: /^(?:look|glance|gaze|turn)(?: over| back)? (?:at|towards?|to|to face) (.+)$/i,
+    to: named((at) => ({ do: 'look', at }))
+  },
+  { re: /^face (.+)$/i, to: named((at) => ({ do: 'look', at })) },
+  { re: /^point (?:over )?(?:at|to|towards?|out) (.+)$/i, to: named((at) => ({ do: 'point', at })) },
+  {
+    re: /^(?:follow (?:me|along)(?: around)?|follow behind me|keep following(?: me)?|keep up with me|come along(?: with me)?|(?:walk|come|stay|move) (?:along )?with me|(?:walk|stay) (?:beside|alongside|next to|close to|near) me|(?:go for|take) a walk with me)\b/i,
+    to: say({ do: 'follow' })
+  },
+  {
+    re: /^(?:(?:come|move|step|get|walk|stand)(?: in)?(?: a (?:little )?bit| a little| even| much)? (?:closer|nearer)(?: to me)?|closer|step in)\b/i,
+    to: say({ do: 'closer' })
+  },
+  {
+    re: /^(?:(?:step|move|stand|walk|scoot)(?: a (?:little )?bit| a little| a step| one step)? (?:back|backwards?|further away|away(?: from me)?)(?: a (?:little )?bit| a little| a step)?|back (?:up|off|away)(?: a (?:little )?bit| a little| a step)?|give me (?:some|a (?:little|bit of|little bit of)|more) (?:space|room)|(?:you're |that's )?too close)\b/i,
+    to: say({ do: 'back' })
+  },
+  {
+    re: /^(?:go (?:back )?home|go back(?: to (?:your (?:place|spot|mark|start(?:ing)? (?:point|place|position|spot))|where you (?:were|started|began)|the (?:start|beginning|middle)))?|return(?: to (?:your (?:place|spot)|the start))?|back to your (?:place|spot|mark)|reset(?: (?:your )?position)?)\b/i,
+    to: say({ do: 'home' })
+  },
+  {
+    re: /^(?:come (?:(?:right|straight|back|on) )?(?:over )?(?:here|to me|back)|come (?:on )?over|(?:walk|get|move) (?:right |back |over )*(?:here|to me)|get over here|over here|come)\b/i,
+    to: say({ do: 'come' })
+  },
+  {
+    re: /^(?:walk|go|move|step|come|stand)(?: over)?(?: to| on| by)?(?: (my|the|your))? (left|right)(?:(?: hand)? side(?: of me)?| of me)?\b/i,
+    to: (hit) => ({
+      // Facing the visitor, the avatar's own left is the visitor's right.
+      action: { do: 'side', side: hit[1]?.toLowerCase() === 'your' ? flip[side(hit[2])] : side(hit[2]) }
+    })
+  },
+  {
+    re: /^(?:face me|turn (?:(?:back )?(?:to|towards?) (?:me|face me)|back)|look (?:at|towards?|back at) (?:me|the camera)|look (?:over )?here|eyes on me)\b/i,
+    to: say({ do: 'face' })
+  },
+  {
+    re: /^(?:turn (?:all the way |right )?(?:around|round|about)|show me your back|face (?:away|the other way)|look (?:behind you|the other way))\b/i,
+    to: say({ do: 'turn', side: 'around' })
+  },
+  {
+    re: /^turn (?:to )?(?:the |your )?(left|right)\b/i,
+    to: (hit) => ({ action: { do: 'turn', side: side(hit[1]) } })
+  },
+  // Seats: a named one, or the nearest.
+  {
+    re: /^(?:sit(?: back)?(?: down)?|have a seat|take a seat|be seated)(?: over)? (?:on|in|at|by|next to|near) (.+)$/i,
+    to: named((on) => ({ do: 'sit', on }), true)
+  },
+  {
+    re: /^(?:sit (?:back )?down(?: (?:here|there|with me|next to me))?|sit (?:here|there|with me|next to me|beside me)|sit yourself down|(?:have|take|grab|find) a (?:seat|chair)|be seated|make yourself comfortable|sit)\b/i,
+    to: say({ do: 'sit' })
+  },
+  {
+    re: /^(?:stand (?:back )?up|get (?:back )?up|get (?:back )?(?:to|on) your feet|on your feet)\b/i,
+    to: say({ do: 'stand' })
+  },
+  {
+    re: /^(?:(?:go|walk|move|stand|come|head)(?: over| right| and stand| to)* (?:there|that (?:spot|place|point)|this (?:spot|place|point)|where i(?:'m| am) (?:pointing|looking))|over there)\b/i,
+    to: say({ do: 'there' })
+  },
+  {
+    re: /^(?:(?:walk|wander|look|roam|stroll|move) (?:around|about)(?: (?:the|this) (?:room|place|space|garden|shop|kitchen|workshop|studio|lab|hall|study|terrace))?|(?:take|have) a (?:walk|stroll|wander|look around)(?: around)?|go for a (?:walk|stroll|wander)|explore(?: (?:the|this) (?:room|place|space|garden|shop|kitchen|workshop|studio|lab|hall|study|terrace))?|stretch your legs)\b/i,
+    to: say({ do: 'explore' }),
+    strict: true
+  },
+  // Pace and size.
+  {
+    re: /^(?:(?:walk|go|move) )?(?:a (?:little )?bit |a little |much |even )?(?:(faster|quicker|more quickly)|(slower|more slowly))\b/i,
+    to: (hit) => ({ action: { do: 'pace', pace: hit[1] ? 'faster' : 'slower' } }),
+    strict: true
+  },
+  {
+    re: /^(?:speed up|hurry up|hurry|pick up the pace)\b/i,
+    to: say({ do: 'pace', pace: 'faster' }),
+    strict: true
+  },
+  {
+    re: /^(?:slow down|not so fast|take your time)\b/i,
+    to: say({ do: 'pace', pace: 'slower' }),
+    strict: true
+  },
+  {
+    re: /^(?:(?:walk|go) (?:normally|at (?:a )?normal (?:speed|pace))|normal (?:speed|pace))\b/i,
+    to: say({ do: 'pace', pace: 'normal' }),
+    strict: true
+  },
+  {
+    re: /^(?:(?:get|grow|be|become|make yourself) )?(?:a (?:little )?bit |a little |much |even )?(?:(bigger|larger|taller)|(smaller|tiny|shorter)|(life[- ]?sized?|(?:normal|full|real|actual) size))\b/i,
+    to: (hit) => ({ action: { do: 'size', size: hit[1] ? 'bigger' : hit[2] ? 'smaller' : 'life' } }),
+    strict: true
+  },
+  { re: /^grow\b/i, to: say({ do: 'size', size: 'bigger' }), strict: true },
+  { re: /^shrink\b/i, to: say({ do: 'size', size: 'smaller' }), strict: true },
+  // Gestures.
+  perform(
+    'wave',
+    'wave(?: (?:hello|hi|goodbye|bye|to me|at me|to the camera|your hand|your arm|back))*|give (?:me|us) a wave'
+  ),
+  perform('bow', '(?:take|do) a (?:little )?bow|give (?:me|us) a bow|bow(?: down| to me)?|curtsy'),
+  perform('nod', '(?:do|give (?:me|us)) a nod|nod(?: your head)?(?: yes)?'),
+  perform('shake', 'shake your head(?: no)?'),
+  perform(
+    'dance',
+    'dance(?: (?:for|with) (?:me|us)| a (?:little|bit))?|do (?:a|your|the|some|a little)(?: (?:little|happy|silly|funny))? danc(?:e|ing)|show (?:me|us) (?:your|some) (?:dance )?moves|start dancing|bust a move|boogie'
+  ),
+  perform(
+    'clap',
+    '(?:clap|applaud)(?: your hands)?(?: for (?:me|us|them))?|give (?:me|us|them|yourself) a (?:round of applause|clap|big hand)'
+  ),
+  perform(
+    'cheer',
+    'cheer(?: for (?:me|us))?|celebrate|do a (?:victory|happy) (?:pose|cheer)|throw your (?:hands|arms) (?:up )?in the air|punch the air'
+  ),
+  perform('shrug', 'shrug(?: your shoulders)?|give (?:me|us) a shrug'),
+  perform(
+    'think',
+    '(?:do|strike|make) a thinking (?:pose|face)|look thoughtful|pretend to think|have a think'
+  ),
+  perform('salute', 'salute(?: me)?|give (?:me|us) a salute'),
+  perform(
+    'stretch',
+    '(?:have|do|take) a (?:good |big )?stretch|stretch(?: (?:out|your arms|your back))?|yawn'
+  ),
+  perform(
+    'spin',
+    '(?:do|give (?:me|us)) a (?:little )?(?:spin|twirl|pirouette)|spin(?: around)?|twirl(?: around)?'
+  ),
+  perform(
+    'pose',
+    '(?:strike|do) a pose|pose(?: for (?:me|us|a (?:photo|picture|selfie)|the camera))?|smile for the camera'
+  ),
+  perform(
+    'drink',
+    '(?:have|take|grab) (?:a|some|your) (?:drink|sip|coffee|tea|water|cup of (?:tea|coffee))|drink(?: (?:something|some water|your (?:coffee|tea|drink)))?'
+  ),
+  perform(
+    'phone',
+    '(?:answer|pick up) (?:the|your) phone|take (?:a|the|that) call|pretend to be on the phone'
+  ),
+  perform('text', '(?:check|look at|get out|play with) your phone'),
+  perform('read', 'read (?:the|a|your) (?:paper|newspaper)'),
+  perform('knock', 'knock(?: (?:on|at) (?:the|that|a) (?:door|wall))?'),
+  {
+    re: /^(?:do (?:it|that) (?:again|one more time|once more)|again|one more time|once more|encore)\b/i,
+    to: (_, scene) => (scene.repeat ? { action: { do: 'again' } } : undefined),
+    strict: true
+  },
+  {
+    re: /^(?:help|what (?:commands|moves|tricks) (?:can you do|do you know|are there|can i use)|what can i (?:say|ask you to do)|(?:show(?: me)?|list)(?: me)? (?:the |your |all )?(?:commands|moves|tricks))\b/i,
+    to: say({ do: 'help' }),
+    strict: true
+  }
+]
+
+interface Clause {
+  actions: Action[]
+  question: string
+}
+
+/** Read one clause and whatever follows it. Undefined when it is not an order. */
+function read(
+  text: string,
+  scene: Vocabulary,
+  vocative: RegExp | undefined,
+  depth: number
+): Clause | undefined {
+  let s = text
+  let asked = false
+  for (let i = 0; i < 8; i++) {
+    const before = s
+    if (vocative) s = s.replace(vocative, '')
+    const polite = s.match(politeAsk)
+    if (polite) {
+      asked = true
+      s = s.slice(polite[0].length)
+    }
+    s = s.replace(filler, '')
+    if (s === before) break
+  }
+
+  for (const rule of rules) {
+    // "No, stop!" and "Oh no, wait" are stops. Elsewhere "no" is an answer.
+    const from = rule.stop ? s.replace(/^(?:(?:no|nope|hey|please|just)[,.! ]+)+/i, '') : s
+    const hit = from.match(rule.re)
+    const order = hit && rule.to(hit, scene)
+    if (!order) continue
+
+    let rest = order.rest ?? from.slice(hit[0].length)
+    let addressed = false
+    for (let i = 0; i < 6; i++) {
+      const before = rest
+      rest = rest.replace(tail, '')
+      if (scene.name)
+        rest = rest.replace(
+          new RegExp('^[, ]*' + escape(scene.name) + '\\b', 'i'),
+          () => ((addressed = true), '')
+        )
+      if (rest === before) break
+    }
+
+    if (rule.stop) {
+      if (unstop.test(rest)) return undefined
+      if (/^[\s,.;:!?-]*$/.test(rest)) return { actions: [order.action], question: '' }
+      // "Stop by the shop" and "wait until tomorrow" are not stops: a real one ends its clause.
+      const next = rest.match(/^\s*[,.;:!?-]+\s*(.+)$/) ?? (addressed ? rest.match(/^\s*(.+)$/) : null)
+      if (!next) continue
+      const more = read(next[1], scene, vocative, 0)
+      // A second stop says the same thing louder.
+      if (more && more.actions.every((action) => ['stop', 'stay', 'quiet'].includes(action.do)))
+        return { actions: strongest(order.action, more.actions), question: more.question }
+      return { actions: [order.action], question: next[1].trim() }
+    }
+
+    if (order.action.do === 'show' && order.action.ask)
+      return { actions: [order.action], question: text.trim() }
+    if (/^[\s,.!?]*$/.test(rest)) return { actions: [order.action], question: '' }
+    // Require a clause boundary. "Follow me on social media", "walk right through the door" and
+    // "explore the market" are conversation.
+    const clause =
+      rest.match(/^(?:\s*([,;.!?]+)\s*| +(?:and|then|while|so) +)(?:(?:and|then|so) +)?(.+)$/i) ??
+      (addressed ? rest.match(/^( )\s*(.+)$/) : null)
+    if (!clause) return undefined
+    const next = clause[2].trim()
+    if (!next || retraction.test(next)) return undefined
+    // "Explore? What does that mean?" asks about the word.
+    if (clause[1]?.includes('?') && !asked) return undefined
+
+    // "Go to the window and tell me about it" is one request.
+    if (
+      order.action.do === 'go' &&
+      /^(?:tell me (?:more )?about|show me|explain|describe) (?:it|them|that|this|those)\b[\s.!?]*$/i.test(
+        next
+      )
+    )
+      return { actions: [{ do: 'show', what: order.action.to }], question: '' }
+    if (depth > 0) {
+      const more = read(next, scene, vocative, depth - 1)
+      if (more) return { actions: [order.action, ...more.actions], question: more.question }
+    }
+    if (rule.strict && !asks.test(next)) return undefined
+    return { actions: [order.action], question: next }
+  }
+  return undefined
+}
+
+/** One action for a stop said several ways. */
+function strongest(first: Action, others: Action[]): Action[] {
+  const all = [first, ...others]
+  if (all.some((action) => action.do === 'stop')) return [{ do: 'stop' }]
+  return all.filter((action, i) => all.findIndex((other) => other.do === action.do) === i)
+}
+
+/** Text about words rather than an order: a quotation, a title, something somebody said. */
+const quoting =
+  /["“”]|\b(?:say|says|said|told|tells|sign|song|lyric|lyrics|title|called|word|words|phrase|spell|translate|mean|means)\b/i
+
+/**
+ * Split a visitor's finished words into what the body should do and what is left to answer.
+ * Text that holds no order comes back whole as the question.
+ */
+export function hear(text: string, scene: Vocabulary = {}): Heard {
+  const question = typeof text === 'string' ? text.trim() : ''
+  if (!question || question.length > LIMIT) return { actions: [], question }
+  const plain = question.replace(/[’‘`]/g, "'").replace(/\s+/g, ' ')
+  const vocative = scene.name
+    ? new RegExp('^(?:(?:hey|hi|hello|ok|okay|yo)[, ]+)?' + escape(scene.name) + '(?:[,.!?:;-]+ *| +|$)', 'i')
+    : undefined
+
+  const whole = read(plain, scene, vocative, DEPTH)
+  if (whole) return whole
+
+  // "I like it here. Can you sit down?" ends in an order. The rest is still answered.
+  const last = plain.match(/^(.{2,160}?[.!?])\s+([^.!?]+[.!?]*)$/)
+  if (last && !quoting.test(last[1]) && !retraction.test(last[2])) {
+    const order = read(last[2], scene, vocative, DEPTH)
+    if (order && !order.question) return { actions: order.actions, question: last[1].trim() }
+  }
+  return { actions: [], question }
+}
+
+/** Orders that end a walk, a gesture or a reply rather than begin one. */
+export const isStop = (action: Action) =>
+  action.do === 'stop' || action.do === 'stay' || action.do === 'quiet'
