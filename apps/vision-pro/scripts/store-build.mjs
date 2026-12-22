@@ -19,7 +19,13 @@ function publicUrl(value, key) {
 }
 
 export function plan(env, store, candidate = checkRelease()) {
-  const { appleVersion, build } = candidate
+  const { appleVersion } = candidate
+  // Apple keeps a separate build train per platform. Let an updated visionOS
+  // archive advance without changing the signed phone and tablet candidate.
+  const requested = env.XR_BUILD_NUMBER || String(candidate.build)
+  if (!/^[1-9]\d{0,8}$/.test(requested) || Number(requested) < candidate.build)
+    throw new Error('XR_BUILD_NUMBER must be a positive integer at least as large as the release build')
+  const build = Number(requested)
   const { XR_TEAM_ID: team, XR_BUNDLE_ID: id } = env
   if (!/^[A-Z0-9]{10}$/.test(team ?? '')) throw new Error('Set XR_TEAM_ID to the registered team')
   if (!/^[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+){2,}$/.test(id ?? '') || id === 'com.webspatial.test') {
@@ -98,7 +104,7 @@ async function main(mode) {
   const temp = mkdtempSync(join(tmpdir(), 'avatar-vision-'))
   try {
     const config = writeVisionConfig(temp, expected)
-    execFileSync('webspatial-builder', [...expected.args, '--export', folder], {
+    execFileSync(process.execPath, ['scripts/vision-builder.mjs', ...expected.args, '--export', folder], {
       env: { ...process.env, XR_ENV: 'avp', XCODE_XCCONFIG_FILE: config,
         VITE_XR_SENTRY_DSN: process.env.XR_SENTRY_DSN || '', VITE_XR_PACKAGE: 'vision' }, stdio: 'inherit'
     })
