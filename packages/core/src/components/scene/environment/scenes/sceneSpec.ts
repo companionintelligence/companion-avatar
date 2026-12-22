@@ -62,9 +62,10 @@ export interface SceneSpec {
   stage: Stage
   /** Whether there is a room around the avatar, which a voice should come from inside of. */
   room: boolean
-  /** Whether the room draws its own shadow under the avatar. */
-  ownShadow?: boolean
+  /** For a room lit from all over, where the avatar has a soft shadow at its feet and casts none. */
+  softShadow?: boolean
 }
 
-/** The name of the group a room is drawn in, for whoever needs to know where its walls are. */
+/** The names of the groups the room and the avatar are drawn in, for whoever needs to tell them apart. */
 export const roomName = 'scene-room'
+export const avatarName = 'scene-avatar'

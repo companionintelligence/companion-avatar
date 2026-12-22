@@ -11,7 +11,7 @@
  */
 import { ContactShadows, useGLTF } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, type ComponentProps } from 'react'
 import { getCaptureMode } from '../../../services/capture/captureMode'
 import * as THREE from 'three'
 import {
@@ -27,6 +27,7 @@ import {
   type DioramaPropName
 } from './DioramaProps'
 import { DETAIL_ROUGHNESS_MEAN, detailMapsFor } from './detailSurface'
+import { avatarName } from './scenes/sceneSpec'
 
 interface PropPlacement {
   name: DioramaPropName
@@ -685,6 +686,23 @@ function ResidentDesk() {
   )
 }
 
+/**
+ * Contact shadows of everything but the avatar. They are taken again after every render of the component, not
+ * only at first, so the avatar steps out of the picture on every frame.
+ */
+function StillShadows(shadows: ComponentProps<typeof ContactShadows>) {
+  const avatar = useRef<THREE.Object3D>(undefined)
+  useFrame(({ scene }) => {
+    if (!avatar.current?.parent) avatar.current = scene.getObjectByName(avatarName)
+    if (avatar.current) avatar.current.visible = false
+  }, -0.5)
+  // The child subscribed first, so its picture has been taken by now. The frame itself is drawn later.
+  useFrame(() => {
+    if (avatar.current) avatar.current.visible = true
+  })
+  return <ContactShadows {...shadows} />
+}
+
 export interface DatacenterDioramaProps {
   /** Include the floor/wall/ceiling shell. Off for compositing over an existing room. */
   showShell?: boolean
@@ -779,9 +797,11 @@ export function DatacenterDiorama({ showShell = true }: DatacenterDioramaProps) 
           draw calls per frame where the settled figures are ~40 and 108. 45 frames at
           resolution 512 halves both the length of that window and its cost.
 
+          The avatar is left out of it. It walks about, and brings a shadow of its own.
+
           `far` is 2.2 so the pass sees the machines (1.2-1.7 m) and the desk but not the
           2.8 m ceiling, which would otherwise occlude the entire floor. */}
-      <ContactShadows
+      <StillShadows
         position={[0, 0.008, -2.6]}
         width={13}
         height={11}

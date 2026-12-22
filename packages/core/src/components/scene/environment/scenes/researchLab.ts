@@ -6,7 +6,7 @@ export const researchLab: SceneSpec = {
   label: 'Research lab',
   about: 'Computers from 1956 to 1982',
   room: true,
-  ownShadow: true,
+  softShadow: true,
   look: {
     cameraDistance: 2.4,
     portraitCameraDistance: 3.6,

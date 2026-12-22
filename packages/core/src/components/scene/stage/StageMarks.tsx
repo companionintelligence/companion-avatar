@@ -25,6 +25,37 @@ export function GoalMark() {
   )
 }
 
+/** A soft dark spot, darkest between the feet. */
+function spot(): CanvasTexture | undefined {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 128
+  const context = canvas.getContext('2d')
+  if (!context) return undefined
+  const fade = context.createRadialGradient(64, 64, 4, 64, 64, 64)
+  for (const [at, dark] of [
+    [0, 0.62],
+    [0.35, 0.42],
+    [0.7, 0.12],
+    [1, 0]
+  ])
+    fade.addColorStop(at, `rgba(4, 9, 12, ${dark})`)
+  context.fillStyle = fade
+  context.fillRect(0, 0, 128, 128)
+  return new CanvasTexture(canvas)
+}
+
+/** What stands an avatar on the floor under lights that come from everywhere. */
+export function FootShadow() {
+  const texture = useMemo(spot, [])
+  useEffect(() => () => texture?.dispose(), [texture])
+  return (
+    <mesh rotation-x={-Math.PI / 2} position-y={0.012} renderOrder={1} raycast={() => null}>
+      <planeGeometry args={[1.15, 0.95]} />
+      <meshBasicMaterial map={texture} transparent depthWrite={false} toneMapped={false} />
+    </mesh>
+  )
+}
+
 /** Half the width of the marked floor, metres. */
 const reach = 3.6
 

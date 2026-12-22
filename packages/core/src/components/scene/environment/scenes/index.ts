@@ -4,7 +4,7 @@ import { researchLab } from './researchLab'
 import type { SceneSpec } from './sceneSpec'
 import { studio } from './studio'
 
-export { roomName, type SceneLook, type SceneSpec } from './sceneSpec'
+export { avatarName, roomName, type SceneLook, type SceneSpec } from './sceneSpec'
 
 /** Every scene, in the order the settings list them. A new one is a file here and a room in `rooms.tsx`. */
 export const SCENES: readonly SceneSpec[] = [bay07, studio, researchLab]

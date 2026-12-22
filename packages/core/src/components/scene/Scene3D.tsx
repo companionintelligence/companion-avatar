@@ -160,7 +160,7 @@ const SceneContent = ({
           the figure stops floating. Skipped when shadows are off — a mesh that
           can never darken is just an extra draw call. It goes along under a
           walking avatar, just above any floor the room has. */}
-      {useShadows && !scene.ownShadow && (
+      {useShadows && !scene.softShadow && (
         <mesh
           ref={shadowRef}
           receiveShadow

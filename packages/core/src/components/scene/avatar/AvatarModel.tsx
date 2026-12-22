@@ -633,6 +633,11 @@ const AvatarModelComponent = ({
     if (!isAvatarVisible) return
 
     const startupTimer = setTimeout(() => {
+      // The VRM greeting leans so far in that a close camera loses the face. On a stage, wave instead.
+      if (staged && isVRM && direct({ do: 'perform', move: 'wave' })) {
+        startupPlayedRef.current = true
+        return
+      }
       emoteService.actions.performAction({ emotion: 'happy', relaxTime: greetClip.duration })
 
       animationService.actions.performAction({
@@ -651,7 +656,7 @@ const AvatarModelComponent = ({
     }, 500)
 
     return () => clearTimeout(startupTimer)
-  }, [animationsEnabled, animationService, actions, mixer, emoteService, isAvatarVisible, greetClip, idleClip])
+  }, [animationsEnabled, animationService, actions, mixer, emoteService, isAvatarVisible, greetClip, idleClip, isVRM, staged])
 
   // 60 FPS Render & Animation Loop: Lip-sync + Autonomous Vitality + Animations
   // This cleanup must run before drei's internal mixer subscriber. The mixer

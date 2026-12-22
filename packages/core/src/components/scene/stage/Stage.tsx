@@ -26,10 +26,10 @@ import {
 } from '../../../services/stage'
 import { setEars, setVoicePosition } from '../../../services/tts/audioGraph'
 import { AvatarState } from '../avatar/avatarState'
-import { roomName, type SceneSpec } from '../environment/scenes'
+import { avatarName, roomName, type SceneSpec } from '../environment/scenes'
 import { stageAnchors } from './anchors'
 import type { Onlooker } from './onlooker'
-import { GoalMark, StudioFloor } from './StageMarks'
+import { FootShadow, GoalMark, StudioFloor } from './StageMarks'
 import { StageTouch } from './StageTouch'
 import { useArrowKeys } from './useArrowKeys'
 
@@ -254,7 +254,10 @@ export function Stage({
       <StageTouch stage={stage} />
       <GoalMark />
       {!scene.room && !inXR && <StudioFloor />}
-      <group ref={mover}>{children}</group>
+      <group ref={mover} name={avatarName}>
+        {scene.softShadow && <FootShadow />}
+        {children}
+      </group>
     </>
   )
 }
