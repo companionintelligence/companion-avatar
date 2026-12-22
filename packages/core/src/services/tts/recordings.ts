@@ -1,4 +1,4 @@
-import { juneRecording } from '../llm/config/bay07'
+import { cleanText } from './textUtils'
 
 /** When the words of a line fall, and its mouth shapes where they are known, in milliseconds. */
 export interface LineTimings {
@@ -14,14 +14,31 @@ export interface LineTimings {
 /** A sentence recorded in a character's voice. */
 export interface Recording {
   url: string
-  timings?: LineTimings
+  timings: Required<LineTimings>
 }
 
+/** One sentence in a character's file, as `scripts/voices/record.mjs` writes it. */
+type RecordedLine = Required<LineTimings> & { say: string; url: string }
+
 /**
- * The recording of a sentence by one of the cast, if there is one. The words must match exactly: a model's own
- * words, or a line changed since, are never given to a recording of something else.
+ * What the cast is recorded saying, a file for each of them. It is part of the app's code and not of its media, which
+ * a browser keeps for a year: a new release must never look for the recordings of an old one.
  */
-export function recordingOf(speaker: string | undefined, sentence: string): Recording | undefined {
-  const url = speaker === 'june' ? juneRecording(sentence) : undefined
-  return url ? { url } : undefined
-}
+const files = import.meta.glob<RecordedLine[]>('./recorded/*.json', { eager: true, import: 'default' })
+
+/** The voice service leaves out the marks nobody pronounces, so a sentence is looked up without them. */
+const key = (speaker: string, sentence: string) => `${speaker}: ${cleanText(sentence).trim()}`
+
+const recorded = new Map<string, Recording>(
+  Object.entries(files).flatMap(([file, lines]) => {
+    const speaker = file.slice('./recorded/'.length, -'.json'.length)
+    return lines.map(({ say, url, ...timings }) => [key(speaker, say), { url, timings }] as const)
+  })
+)
+
+/**
+ * The recording of a sentence by one of the cast. The words must match exactly: a model's own words, or a line changed
+ * since, are never given to a recording of something else.
+ */
+export const recordingOf = (speaker: string | undefined, sentence: string): Recording | undefined =>
+  speaker ? recorded.get(key(speaker, sentence)) : undefined

@@ -44,9 +44,9 @@ describe('voiceFor', () => {
     import.meta.env.VITE_POCKET_TTS_URL
   ].some(Boolean)
 
-  it.skipIf(envVoices)('leaves the voice to each engine by default, and keeps the Pocket TTS defaults', () => {
+  it.skipIf(envVoices)('chooses no voice by default, for Pocket TTS either', () => {
     expect(defaultTTSConfig.voice).toBe('')
     expect(voiceFor({ ...defaultTTSConfig, mode: 'local' })).toBe(DEFAULT_VITS_VOICE)
-    expect(defaultTTSConfig.pocketTts).toEqual({ serverUrl: 'http://localhost:8000', voice: 'marius' })
+    expect(defaultTTSConfig.pocketTts).toEqual({ serverUrl: 'http://localhost:8000', voice: '' })
   })
 })

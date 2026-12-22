@@ -1,5 +1,6 @@
 import { afterEach, expect, it } from "vitest";
 import {
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -7,7 +8,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { auditFiles, matrix } from "./release-candidate.mjs";
 
 const file = (path) =>
@@ -60,6 +61,44 @@ it.each([
   dir = mkdtempSync(join(tmpdir(), "june-"));
   writeFileSync(join(dir, name), "x");
   expect(() => auditFiles(dir)).toThrow();
+});
+const audit = (path) => {
+  dir = mkdtempSync(join(tmpdir(), "june-"));
+  mkdirSync(dirname(join(dir, path)), { recursive: true });
+  writeFileSync(join(dir, path), "x");
+  return auditFiles(dir).map((entry) => entry.path);
+};
+it.each([
+  "assets/environments/bay07.wav",
+  "assets/environments/bay07/june-10.mp3",
+  "assets/environments/kitchen/burner.mp3",
+  "assets/environments/record-shop/side-two.mp3",
+  "assets/voices/june/0772e427.mp3",
+  "assets/voices/felix/deadbeef.mp3",
+])("lets the sound of the rooms and the hosts through: %s", (path) => {
+  expect(audit(path)).toEqual([path]);
+});
+it.each([
+  "assets/environments/bay07/june-11.mp3",
+  "assets/environments/bay07/hum.mp3",
+  "assets/environments/kitchen.mp3",
+  "assets/environments/kitchen/Burner.mp3",
+  "assets/environments/kitchen/burner-2.mp3",
+  "assets/environments/kitchen/burner.wav",
+  "assets/environments/kitchen/-burner.mp3",
+  "assets/environments/kitchen/visitor.mp3",
+  "assets/environments/kitchen/take/burner.mp3",
+  "assets/environments/garden/birds.mp3",
+  "assets/voices/0772e427.mp3",
+  "assets/voices/june/hello.mp3",
+  "assets/voices/june/0772E427.mp3",
+  "assets/voices/june/0772e427.wav",
+  "assets/voices/june/0772e4270.mp3",
+  "assets/voices/june/raw/0772e427.mp3",
+  "other/assets/voices/june/0772e427.mp3",
+  "voices/june/0772e427.mp3",
+])("blocks any other sound: %s", (path) => {
+  expect(() => audit(path)).toThrow(/Unexpected audio|unexpected payload/);
 });
 it("hashes the actual bytes and refuses links", () => {
   dir = mkdtempSync(join(tmpdir(), "june-"));

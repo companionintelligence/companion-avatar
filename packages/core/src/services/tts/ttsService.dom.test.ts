@@ -22,7 +22,7 @@ import { DEFAULT_VITS_VOICE } from './vitsVoice'
  *
  * These exercise the real hook against a mocked Web Audio + fetch surface. Because
  * the queue keys on a module-global id counter, each test re-imports the module so
- * the counter starts from 0 and a freshly-mounted hook's cursor lines up.
+ * the ids start from 0.
  */
 
 // ---- Web Audio mock -------------------------------------------------------
@@ -65,6 +65,8 @@ class MockAnalyserNode {
 
 class MockAudioContext {
   static startedSources: MockAudioBufferSourceNode[] = []
+  /** What every sound decodes to. */
+  static decoded = { duration: 1 } as AudioBuffer
   // When held, decodeAudioData stays pending until a test releases it, so a barge-in
   // can land while playAudioBuffer is still between its awaits.
   static holdDecodes = false
@@ -90,9 +92,9 @@ class MockAudioContext {
   createGain() {
     return new MockGainNode()
   }
-  createBuffer(_channels: number, length: number) {
+  createBuffer(_channels: number, length: number, sampleRate: number) {
     const samples = new Float32Array(length)
-    return { getChannelData: () => samples }
+    return { duration: length / sampleRate, sampleRate, getChannelData: () => samples }
   }
   createBufferSource() {
     return new MockAudioBufferSourceNode()
@@ -101,7 +103,7 @@ class MockAudioContext {
     return new MockAnalyserNode()
   }
   decodeAudioData(_buffer: ArrayBuffer) {
-    const decoded = { duration: 1 } as AudioBuffer
+    const { decoded } = MockAudioContext
     if (!MockAudioContext.holdDecodes) return Promise.resolve(decoded)
     return new Promise<AudioBuffer>((resolve) => {
       MockAudioContext.heldDecodes.push(() => resolve(decoded))
@@ -188,6 +190,7 @@ let useTTSService: typeof import('./ttsService').useTTSService
 
 beforeEach(async () => {
   MockAudioContext.startedSources = []
+  MockAudioContext.decoded = { duration: 1 } as AudioBuffer
   MockAudioContext.holdDecodes = false
   MockAudioContext.heldDecodes = []
   MockAudioContext.startSuspended = false
@@ -242,6 +245,148 @@ describe('bundled June tour', () => {
     } finally {
       vi.unstubAllGlobals()
     }
+  })
+})
+
+describe('recorded lines', () => {
+  /** One of June's released files, which end with a long silence, and one with almost none. */
+  const tape = 'Those reels hold magnetic tape.'
+  const lamp = 'Every amber lamp is one bit of the machine’s memory.'
+
+  /** June, saying these lines one after another. */
+  async function june(...lines: string[]) {
+    vi.mocked(globalThis.fetch).mockImplementation(async () =>
+      mockFetchResponse(undefined, { headers: { 'Content-Type': 'audio/mpeg' } })
+    )
+    const onSpeechStart = vi.fn()
+    const { result } = renderHook(() =>
+      useTTSService({ config: { mode: 'browser', recordings: 'june' }, onSpeechStart })
+    )
+    await act(async () => {
+      for (const line of lines) await result.current.actions.speak(line)
+    })
+    await flush()
+    return { result, onSpeechStart }
+  }
+
+  /** The file played last comes to its end. */
+  async function end() {
+    act(() => MockAudioContext.startedSources.at(-1)!.onended?.())
+    await flush()
+  }
+  const breath = () => act(() => new Promise((resolve) => setTimeout(resolve, 320)))
+
+  it('are announced with their mouth shapes when their sound starts, and not before', async () => {
+    MockAudioContext.holdDecodes = true
+    const { result, onSpeechStart } = await june(tape)
+    expect(onSpeechStart).not.toHaveBeenCalled()
+    expect(result.current.actions.getSpeechTimings()).toBeNull()
+
+    MockAudioContext.heldDecodes[0]()
+    await flush()
+    expect(spokenTexts(onSpeechStart)).toEqual([tape])
+    const timings = result.current.actions.getSpeechTimings()
+    expect(timings?.words).toEqual(['Those', 'reels', 'hold', 'magnetic', 'tape'])
+    expect(timings?.visemes).toHaveLength(timings!.vtimes!.length)
+  })
+
+  it('have a breath between them, in which nothing drives the mouth', async () => {
+    const { result, onSpeechStart } = await june(lamp, tape, lamp)
+    await end()
+    expect(spokenTexts(onSpeechStart)).toEqual([lamp])
+    expect(result.current.actions.getAnalyser()).toBeUndefined()
+    expect(result.current.actions.getCurrentSpeechInfo().text).toBe(lamp)
+
+    await breath()
+    expect(spokenTexts(onSpeechStart)).toEqual([lamp, tape])
+    // This file has more than a breath of silence at its end.
+    await end()
+    expect(spokenTexts(onSpeechStart)).toEqual([lamp, tape, lamp])
+  })
+
+  it('are fetched one ahead, so that a slow connection makes no pause longer', async () => {
+    await june(lamp, tape, lamp)
+    const asked = vi.mocked(globalThis.fetch).mock.calls.map(([url]) => String(url))
+    expect(asked).toHaveLength(2)
+    expect(asked[1]).toBe('/assets/environments/bay07/june-00.mp3')
+  })
+
+  it('take no breath after a stop, and what waited for one is not said', async () => {
+    const { result, onSpeechStart } = await june(lamp, tape)
+    await end()
+    act(() => result.current.actions.stopSpeaking())
+    await act(async () => {
+      await result.current.actions.speak(lamp)
+    })
+    await flush()
+    expect(spokenTexts(onSpeechStart)).toEqual([lamp, lamp])
+    await breath()
+    expect(MockAudioContext.startedSources).toHaveLength(2)
+  })
+})
+
+describe('speech at another speed', () => {
+  it('is asked for whole, and its timings move with its sound', async () => {
+    const rate = 24000
+    const samples = new Float32Array(rate)
+    MockAudioContext.decoded = { duration: 1, sampleRate: rate, getChannelData: () => samples } as unknown as AudioBuffer
+    vi.mocked(globalThis.fetch).mockResolvedValue(
+      mockFetchResponse(
+        JSON.stringify({
+          audio: btoa('RIFF-wav-bytes'),
+          timings: { words: ['hello', 'there'], wtimes: [0, 300], wdurations: [300, 300] }
+        }),
+        { headers: { 'content-type': 'application/json' } }
+      )
+    )
+    const { result } = renderHook(() => useTTSService({ config: { mode: 'headtts', speed: 1.25 } }))
+    await act(async () => {
+      await result.current.actions.speak('hello there')
+    })
+    await flush()
+
+    const { headers } = vi.mocked(globalThis.fetch).mock.calls[0][1]!
+    expect(new Headers(headers).get('Accept')).toBe('application/json')
+    expect((MockAudioContext.startedSources[0].buffer as AudioBuffer).duration).toBeCloseTo(0.8)
+    expect(result.current.actions.getSpeechTimings()).toMatchObject({ wtimes: [0, 240], wdurations: [240, 240] })
+    expect(result.current.actions.getCurrentSpeechInfo().duration).toBeCloseTo(0.8)
+  })
+})
+
+describe('trying a voice', () => {
+  const words = () =>
+    vi.mocked(globalThis.fetch).mock.calls.map(([, init]) => JSON.parse(String(init?.body)).text as string)
+
+  it('says a sentence at once, in place of what is being said', async () => {
+    const { hearVoice, voiceSample } = await import('./hearVoice')
+    const { result, unmount } = renderHook(() => useTTSService({ config: { mode: 'remote' } }))
+    await act(async () => {
+      await result.current.actions.speak('A long reply.')
+    })
+    await flush()
+    let heard: boolean | undefined
+    await act(async () => {
+      heard = await hearVoice()
+    })
+    await flush()
+
+    expect(heard).toBe(true)
+    expect(words()).toEqual(['A long reply.', voiceSample])
+    expect(MockAudioContext.startedSources.map(({ stopped }) => stopped)).toEqual([true, false])
+
+    unmount()
+    expect(await hearVoice()).toBe(false)
+  })
+
+  it('tells when there was nothing to hear', async () => {
+    const { hearVoice } = await import('./hearVoice')
+    vi.mocked(globalThis.fetch).mockResolvedValue(mockFetchResponse('no such voice', { status: 422 }))
+    renderHook(() => useTTSService({ config: { mode: 'remote', voice: 'nobody' } }))
+    let heard: boolean | undefined
+    await act(async () => {
+      heard = await hearVoice()
+    })
+    expect(heard).toBe(false)
   })
 })
 
@@ -396,6 +541,19 @@ describe('TTS barge-in', () => {
 })
 
 describe('TTS queue ids', () => {
+  it('a service that starts after another has spoken still speaks', async () => {
+    for (const text of ['hello there', 'hello again']) {
+      const onSpeechStart = vi.fn()
+      const { result, unmount } = renderHook(() => useTTSService({ config: { mode: 'remote' }, onSpeechStart }))
+      await act(async () => {
+        await result.current.actions.speak(text)
+      })
+      await flush()
+      expect(spokenTexts(onSpeechStart)).toEqual([text])
+      unmount()
+    }
+  })
+
   // `cleanText` strips `* < > # % -`, so each of these is non-blank going in and blank
   // coming out. `---` is a markdown rule: a reply that ends in one is enough to hit
   // this. `* * *` is the same rule spelled with spaces, so cleaning leaves spaces
@@ -453,41 +611,35 @@ describe('the voice each engine is asked for', () => {
     expect(MockWorker.posted.map((request) => request.voice)).toEqual(['en_US-amy-medium'])
   })
 
-  it('uses the exact device voice selected in Settings', async () => {
-    class MockUtterance {
-      voice: SpeechSynthesisVoice | null = null
-      onboundary: ((event: unknown) => void) | null = null
-      onend: ((event: unknown) => void) | null = null
-      onerror: ((event: unknown) => void) | null = null
-      constructor(readonly text: string) {}
-    }
-    const voice = {
-      name: 'Samantha',
-      lang: 'en-US',
-      voiceURI: 'com.apple.voice.samantha',
-      default: false,
-      localService: true
-    } as SpeechSynthesisVoice
-    const utterances: MockUtterance[] = []
-    vi.stubGlobal('SpeechSynthesisUtterance', MockUtterance)
+  interface Said {
+    voice?: SpeechSynthesisVoice
+    lang?: string
+    rate?: number
+    onend?: (event: unknown) => void
+  }
+
+  /** A device with these voices, and what it is given to say. */
+  function deviceWith(voices: Partial<SpeechSynthesisVoice>[]) {
+    const said: Said[] = []
+    vi.stubGlobal('SpeechSynthesisUtterance', class {})
     vi.stubGlobal('speechSynthesis', {
-      speak: (utterance: MockUtterance) => {
-        utterances.push(utterance)
-        setTimeout(() => utterance.onend?.({} as SpeechSynthesisEvent), 0)
+      speak: (utterance: Said) => {
+        said.push(utterance)
+        setTimeout(() => utterance.onend?.({}), 0)
       },
       cancel: () => {},
-      getVoices: () => [voice],
+      getVoices: () => voices,
       addEventListener: () => {},
       removeEventListener: () => {}
     })
-    const { result } = renderHook(() => useTTSService({ config: { mode: 'browser', voice: voice.voiceURI } }))
+    return said
+  }
 
-    await act(async () => {
-      await result.current.actions.speak('hello there')
-      await new Promise((resolve) => setTimeout(resolve, 0))
-    })
-
-    expect(utterances[0]?.voice).toBe(voice)
+  it('uses the exact device voice selected in Settings', async () => {
+    const voice = { name: 'Samantha', lang: 'en-US', voiceURI: 'com.apple.voice.samantha' }
+    const said = deviceWith([{ name: 'Alex', lang: 'en-US', voiceURI: 'com.apple.voice.alex' }, voice])
+    await speakOnce({ mode: 'browser', voice: voice.voiceURI })
+    expect(said[0].voice).toBe(voice)
   })
 
   it.each([
@@ -495,50 +647,28 @@ describe('the voice each engine is asked for', () => {
     ['en_US-female-medium', 'Female Voice'],
     ['male', 'Male Voice']
   ])('uses the %s legacy hint to select the %s', async (hint, expectedName) => {
-    class MockUtterance {
-      voice: SpeechSynthesisVoice | null = null
-      onboundary: ((event: unknown) => void) | null = null
-      onend: ((event: unknown) => void) | null = null
-      onerror: ((event: unknown) => void) | null = null
-      constructor(readonly text: string) {}
-    }
+    const said = deviceWith([
+      { name: 'Male Voice', lang: 'en-US', voiceURI: 'male-voice-uri' },
+      { name: 'Female Voice', lang: 'en-US', voiceURI: 'female-voice-uri' }
+    ])
+    await speakOnce({ mode: 'browser', voice: hint })
+    expect(said[0].voice?.name).toBe(expectedName)
+  })
 
-    const voices = [
-      {
-        name: 'Male Voice',
-        lang: 'en-US',
-        voiceURI: 'male-voice-uri',
-        default: false,
-        localService: true
-      },
-      {
-        name: 'Female Voice',
-        lang: 'en-US',
-        voiceURI: 'female-voice-uri',
-        default: false,
-        localService: true
-      }
-    ] as SpeechSynthesisVoice[]
-    const utterances: MockUtterance[] = []
-    vi.stubGlobal('SpeechSynthesisUtterance', MockUtterance)
-    vi.stubGlobal('speechSynthesis', {
-      speak: (utterance: MockUtterance) => {
-        utterances.push(utterance)
-        setTimeout(() => utterance.onend?.({} as SpeechSynthesisEvent), 0)
-      },
-      cancel: () => {},
-      getVoices: () => voices,
-      addEventListener: () => {},
-      removeEventListener: () => {}
-    })
-    const { result } = renderHook(() => useTTSService({ config: { mode: 'browser', voice: hint } }))
+  it('speaks with the accent of the character on the device, at the speed that was chosen', async () => {
+    const said = deviceWith([
+      { name: 'Samantha', lang: 'en-US', voiceURI: 'samantha' },
+      { name: 'Kate', lang: 'en-GB', voiceURI: 'kate' }
+    ])
+    await speakOnce({ mode: 'browser', voice: 'female', accent: 'en-GB', speed: 1.2 })
+    expect(said[0]).toMatchObject({ voice: { name: 'Kate' }, lang: 'en-GB', rate: 1.2 })
+  })
 
-    await act(async () => {
-      await result.current.actions.speak('hello there')
-      await new Promise((resolve) => setTimeout(resolve, 0))
-    })
-
-    expect(utterances[0]?.voice?.name).toBe(expectedName)
+  it('asks for the accent alone when the device does not say which voices it has', async () => {
+    const said = deviceWith([])
+    await speakOnce({ mode: 'browser', voice: 'female', accent: 'en-GB' })
+    expect(said[0].lang).toBe('en-GB')
+    expect(said[0].voice).toBeUndefined()
   })
 
   /** Each request to the BFF, in order: its path and its JSON body. */
@@ -601,6 +731,22 @@ describe('the voice each engine is asked for', () => {
       ['/api/tts/timed', 'af_heart'],
       ['/api/tts', 'af_heart']
     ])
+  })
+
+  it('sends headtts mode the voice of the character, and leaves it out on the plain route, which may not know it', async () => {
+    vi.spyOn(console, 'info').mockImplementation(() => {})
+    answerTimedRoute(false)
+    await speakOnce({ mode: 'headtts', kokoro: 'bf_emma' })
+    expect(sentToBff()).toEqual([
+      { url: '/api/tts/timed', body: { text: 'hello there', voice: 'bf_emma', format: 'wav' } },
+      { url: '/api/tts', body: { text: 'hello there', format: 'mp3' } }
+    ])
+  })
+
+  it('sends headtts mode the chosen voice in place of the character’s own', async () => {
+    answerTimedRoute(true)
+    await speakOnce({ mode: 'headtts', kokoro: 'bf_emma', voice: 'af_heart' })
+    expect(sentToBff().map(({ body }) => body.voice)).toEqual(['af_heart'])
   })
 
   it('still sends Pocket TTS its own voice, marius by default', async () => {

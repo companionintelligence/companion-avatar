@@ -34,6 +34,10 @@ export interface TTSConfig {
      * `pocket` ignores it and reads `pocketTts.voice`.
      */
     voice: string
+    /** With "female" or "male" for a voice, the way of speaking to look for among a device's voices. See castVoice(). */
+    accent?: string
+    /** The character's own Kokoro voice, for a HeadTTS server that is sent no other. See castVoice(). */
+    kokoro?: string
     speed: number
     pitch: number
     volume: number
@@ -49,7 +53,8 @@ export interface TTSConfig {
     }
     pocketTts?: {
       serverUrl: string
-      voice: string // predefined voice name (marius, javert, jean, alba, fantine, cosette, eponine, azelma) or URL
+      /** One of its own (marius, javert, jean, alba, fantine, cosette, eponine, azelma) or a URL. Empty leaves it to us. */
+      voice: string
     }
   }
 
@@ -108,7 +113,8 @@ export type TTSConfigOverrides = Omit<Partial<TTSConfig>, 'pocketTts'> & {
     },
     pocketTts: {
       serverUrl: import.meta.env.VITE_POCKET_TTS_URL || 'http://localhost:8000',
-      voice: import.meta.env.VITE_POCKET_TTS_VOICE || 'marius' // male voice
+      // Empty, so that the character on screen can have a voice of their own.
+      voice: import.meta.env.VITE_POCKET_TTS_VOICE || ''
     }
   }
 

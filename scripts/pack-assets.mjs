@@ -2,17 +2,18 @@
 /**
  * pack-assets.mjs — package the shared avatar/environment media into an app's public dir.
  *
- * Single source of truth: /assets/{avatars,animations,props,environments} at the repo root.
- * Each app (apps/web, apps/vision-pro) keeps NO committed copy — its public/assets/{avatars,
- * animations,props,environments} are gitignored and regenerated here on `predev` /
+ * Single source of truth: /assets/{avatars,animations,props,environments,voices} at the repo
+ * root. Each app (apps/web, apps/vision-pro) keeps NO committed copy — its public/assets/{avatars,
+ * animations,props,environments,voices} are gitignored and regenerated here on `predev` /
  * `prebuild`, so the marketplace container build (`pnpm --filter @ci-avatar/web build`)
  * always ships the full, current media set with zero duplication or drift across apps.
  *
- * It is also the packaging GATE: every file referenced by AvatarOptions.ts, DioramaProps.ts
- * or StudioEnvironment.tsx must resolve to a real file under /assets/<subtree>, or the build
- * fails here (before Vite) rather than shipping an image whose catalog 404s at runtime. For
- * StudioEnvironment that file is the studio's HDRI: without it every scene would start on
- * the generated fallback lighting, which is a net for a bad deploy, not a build to ship.
+ * It is also the packaging GATE: every file referenced by AvatarOptions.ts, DioramaProps.ts,
+ * StudioEnvironment.tsx, a scene or the tables of recorded lines must resolve to a real file
+ * under /assets/<subtree>, or the build fails here (before Vite) rather than shipping an image
+ * whose catalog 404s at runtime. For StudioEnvironment that file is the studio's HDRI: without
+ * it every scene would start on the generated fallback lighting, which is a net for a bad
+ * deploy, not a build to ship.
  *
  * Usage:
  *   node scripts/pack-assets.mjs [web] [vision-pro] ...   # default: all apps
@@ -26,7 +27,7 @@ const repoRoot = resolve(scriptDir, '..')
 const canonical = join(repoRoot, 'assets')
 
 // Media subtrees that live in the shared source and get packed into each app.
-const MEDIA = ['avatars', 'animations', 'props', 'environments']
+const MEDIA = ['avatars', 'animations', 'props', 'environments', 'voices']
 // URL-path prefix -> canonical subdir (AvatarOptions/DioramaProps paths are absolute URLs).
 const URL_PREFIX = '/assets/'
 
@@ -47,6 +48,12 @@ const CATALOGS = [
     subtree: 'environments',
     path: 'packages/core/src/components/scene/environment/StudioEnvironment.tsx',
     label: 'StudioEnvironment'
+  },
+  {
+    // One table for each host, written by scripts/voices/record.mjs.
+    subtree: 'voices',
+    path: 'packages/core/src/services/tts/recorded',
+    label: 'the recorded lines'
   }
 ]
 
@@ -93,7 +100,9 @@ for (const { subtree, path, label } of CATALOGS) {
           .map((name) => join(repoRoot, 'packages/core/src/components/scene/environment', name)),
         join(repoRoot, 'packages/core/src/services/llm/config/bay07.ts')
       ]
-    : [catalogPath]
+    : statSync(catalogPath).isDirectory()
+      ? readdirSync(catalogPath).map((name) => join(catalogPath, name))
+      : [catalogPath]
   const src = files.map(file => readFileSync(file,'utf8')).join('\n')
   const prefix = `/assets/${subtree}/`
   const referenced = [...src.matchAll(new RegExp(`['"](${prefix.replace(/\//g, '\\/')}[^'"]+)['"]`, 'g'))].map(
@@ -112,7 +121,8 @@ for (const { subtree, path, label } of CATALOGS) {
   }
 
   const onDisk = listFiles(join(canonical, subtree), subtree)
-  const orphans = onDisk.filter((u) => !uniqueRefs.includes(u))
+  // The pictures of the avatars and scenes have names made from what they show, and tests look for each of them.
+  const orphans = onDisk.filter((u) => !uniqueRefs.includes(u) && !u.endsWith('.webp'))
   if (orphans.length) {
     console.warn(
       `[pack-assets] note: ${orphans.length} file(s) in assets/${subtree} not referenced by ` +
@@ -151,6 +161,6 @@ bytes = perApp
 
 const mb = (bytes / 1024 / 1024).toFixed(0)
 console.log(
-  `[pack-assets] packed ${totalCatalogRefs} catalog entries (avatars, props and the studio HDRI, + animations) into ` +
+  `[pack-assets] packed ${totalCatalogRefs} catalog entries (avatars, props, rooms and voices, + animations) into ` +
     `${apps.map((a) => a.name).join(', ')} — ${mb} MB/app, single source: assets/`
 )

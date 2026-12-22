@@ -4,6 +4,11 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
+const tables = fileURLToPath(new URL('../../../packages/core/src/services/tts/recorded/', import.meta.url))
+/** Every file the hosts' own lines are recorded in, from the tables the app plays them by. */
+export const hostLines = readdirSync(tables).flatMap(file =>
+  JSON.parse(readFileSync(join(tables, file), 'utf8')).map(({ url }) => url.slice(1)))
+
 export function verifyAssets(dist, expected = '') {
   const required = [
     'index.html',
@@ -13,6 +18,7 @@ export function verifyAssets(dist, expected = '') {
     'assets/avatars/rocketbox/Female_Adult_07.mid.glb',
     'assets/animations/rocketbox/rocketbox-anims-female.glb',
     ...Array.from({length: 11}, (_, i) => 'assets/environments/bay07/june-' + String(i).padStart(2, '0') + '.mp3'),
+    ...hostLines,
   ]
   for (const file of required) {
     const p = join(dist, file)
@@ -33,7 +39,7 @@ export function verifyAssets(dist, expected = '') {
   }
   if (!scripts) throw new Error('No bundled JavaScript')
   verifyReports(dist, expected)
-  return { scripts, tourClips: 11 }
+  return { scripts, tourClips: 11, hostLines: hostLines.length }
 }
 
 export function verify(dist, notices, expected) {
