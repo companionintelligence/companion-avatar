@@ -10,7 +10,7 @@ import {
   type Walker
 } from './navigation'
 
-export type Relative = 'Come' | 'Closer' | 'Back' | 'Left' | 'Right'
+export type Relative = 'Come' | 'Closer' | 'Back' | 'Left' | 'Right' | 'Front'
 
 /** Nearest an order may bring the avatar to a person, metres. */
 export const closest = 0.98
@@ -55,6 +55,16 @@ export function walkRelative(
     }
     const goal = step(viewer, heading(viewer, walker.position), next)
     if (!free(goal, area)) walker.stop('That spot is blocked')
+    else walker.command('Walk', goal)
+    return
+  }
+  if (order === 'Front') {
+    // Talking distance along the line of sight, or as near to it as the furniture allows.
+    const goal = [0, 0.3, -0.3, 0.6, -0.6]
+      .flatMap((off) => [1.45, 1.2, 1.7].map((far) => step(viewer, look + off, far)))
+      .find((point) => free(point, area))
+    if (!goal) walker.stop('That spot is blocked')
+    else if (distance(goal, walker.position) < 0.15) walker.stop('Arrived')
     else walker.command('Walk', goal)
     return
   }

@@ -1,6 +1,7 @@
 import type { VRM } from '@pixiv/three-vrm'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSimpleStore } from '@hexafield/simple-store/react'
+import type { Feeling } from '@ci-avatar/engine/walk'
 
 import { useAnimationService } from './animation/useAnimationService'
 import { useConversationService } from './conversation/useConversationService'
@@ -30,7 +31,7 @@ import { cleanText } from './tts/textUtils'
 import { PersonalitySettingsState } from './animation/personalityState'
 import { AvatarState } from '../components/scene/avatar/avatarState'
 import { characterName } from './characters'
-import { acknowledge, director, helpLine, onStageEvent, refuse, sentencesOf, takeOrders } from './stage'
+import { acknowledge, director, helpLine, onStageEvent, refuse, sentencesOf, takeOrders, TOURED } from './stage'
 
 // STT service result interface (defined locally in sttService.ts)
 interface STTPerformResult {
@@ -214,6 +215,20 @@ const VAD_SAMPLE_RATE = 16000
  * answered this long after a later one did is aborted, and the ones behind it are sent in order.
  */
 const TRANSCRIPT_HOLD_MS = 15_000
+
+/** The face for each look the visitor can ask for, and how long it stays before it fades, ms. */
+const LOOKS: Record<Feeling, EmotionType> = {
+  happy: 'happy',
+  sad: 'sad',
+  angry: 'angry',
+  surprised: 'alert',
+  scared: 'fear',
+  disgusted: 'disgust',
+  loving: 'love',
+  sleepy: 'sleep',
+  calm: 'neutral'
+}
+const LOOK_MS = 4000
 
 /** An utterance that is not yet sent or dropped. */
 interface PendingTranscript {
@@ -555,6 +570,9 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
     conversation.actions.streamMessage(line, true)
   }
 
+  /** A face that was asked for: "smile", "look surprised". */
+  const look = (emotion: EmotionType) => emotes.actions.performAction({ emotion, holdTime: LOOK_MS })
+
   const nextInterrupt = () => {
     interruptCounterRef.current = Math.max(Date.now(), interruptCounterRef.current + 1)
     return interruptCounterRef.current
@@ -603,8 +621,8 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
 
   // The handlers of this render. A transcript comes back after later renders, and the actions handed to
   // the app may be kept, so both reach the handlers through this ref rather than close over them.
-  const turnsRef = useRef({ startTurn, cancelTurn, discardVoiceInput, dropTranscripts, sayLine })
-  turnsRef.current = { startTurn, cancelTurn, discardVoiceInput, dropTranscripts, sayLine }
+  const turnsRef = useRef({ startTurn, cancelTurn, discardVoiceInput, dropTranscripts, sayLine, look })
+  turnsRef.current = { startTurn, cancelTurn, discardVoiceInput, dropTranscripts, sayLine, look }
 
   // What the avatar has to say about its own movements, whoever gave the order.
   useEffect(
@@ -613,6 +631,8 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
         const turns = turnsRef.current
         if (event.type === 'hush') turns.cancelTurn()
         else if (event.type === 'say') turns.sayLine(event.line)
+        else if (event.type === 'feel') turns.look(LOOKS[event.feeling])
+        else if (event.type === 'toured') turns.sayLine(TOURED)
         else if (event.type === 'help') turns.sayLine(helpLine(director.stage))
         else if (event.type === 'refused') turns.sayLine(refuse(event.trouble))
       }),

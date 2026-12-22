@@ -232,7 +232,7 @@ const updateEmotionRelaxation = (state: EmoteState, _delta: number): void => {
 
   // Calculate relaxation progress (0 = start, 1 = end)
   const totalRelaxationTime = state.relaxationTime - state.performanceStartTime
-  const relaxationProgress = 1 - (timeRemaining / totalRelaxationTime)
+  const relaxationProgress = Math.max(0, 1 - (timeRemaining / totalRelaxationTime))
   
   // Get current emotion configuration and neutral configuration
   const currentMoodConfig = moodConfigurations[state.currentEmotion.toLowerCase()]
@@ -258,7 +258,8 @@ export const startPerformance = (state: EmoteState, performanceData: Performance
   return safeExecute(() => {
     if (!performanceData) return
 
-    const startTime = performance.now()
+    // A look that is held starts to relax that much later.
+    const startTime = performance.now() + (performanceData.holdTime ?? 0)
 
     // Apply emotion if specified
     if (performanceData.emotion) {

@@ -33,6 +33,20 @@ export const MOVES = [
 ] as const
 export type Move = (typeof MOVES)[number]
 
+/** Looks for the face that can be asked for by name. */
+export const FEELINGS = [
+  'happy',
+  'sad',
+  'angry',
+  'surprised',
+  'scared',
+  'disgusted',
+  'loving',
+  'sleepy',
+  'calm'
+] as const
+export type Feeling = (typeof FEELINGS)[number]
+
 export type Action =
   /** Stop walking, talking and gesturing at once. */
   | { do: 'stop' }
@@ -52,19 +66,37 @@ export type Action =
   /** The avatar's own left or right, or all the way round. */
   | { do: 'turn'; side: 'left' | 'right' | 'around' }
   | { do: 'face' }
-  | { do: 'go'; to: string }
+  /** In front of the visitor, face to face. */
+  | { do: 'front' }
+  /** Out of the visitor's way. */
+  | { do: 'aside' }
+  /** Once round a thing, or in a small circle when none is named. */
+  | { do: 'round'; what?: string }
+  /** Once round the visitor. */
+  | { do: 'orbit' }
+  /** To a thing, or only so far toward it. */
+  | { do: 'go'; to: string; metres?: number }
   | { do: 'look'; at: string }
+  /** Look some way for a moment: the avatar's own left and right, or the spot the visitor points at. */
+  | { do: 'glance'; way: 'up' | 'down' | 'left' | 'right' | 'there' }
   | { do: 'point'; at: string }
   /** Walk to a thing, point it out and say what it is. `ask` when the visitor also put a question. */
   | { do: 'show'; what: string; ask?: true }
   /** Walk to a thing and start it or stop it. Without `on`, whichever it is not doing now. */
   | { do: 'use'; what: string; on?: boolean }
+  /** Walk to a thing and put a hand on it. */
+  | { do: 'touch'; what: string }
+  /** Show everything here, one thing after another. With `stops`, so many that have not been shown yet. */
+  | { do: 'tour'; stops?: number }
+  /** Carry on with the walk that a stop or a question cut short. */
+  | { do: 'resume' }
   /** The spot the visitor is pointing at. */
   | { do: 'there' }
   | { do: 'explore' }
   | { do: 'sit'; on?: string }
   | { do: 'stand' }
   | { do: 'perform'; move: Move }
+  | { do: 'feel'; feeling: Feeling }
   | { do: 'pace'; pace: 'slower' | 'faster' | 'normal' }
   | { do: 'size'; size: 'bigger' | 'smaller' | 'life' }
   /** Back to where the scene began. */
@@ -86,8 +118,12 @@ export interface Vocabulary {
   /** The avatar's name, which may open or close any order. */
   name?: string
   things?: readonly Named[]
-  /** What "it" means in "turn it on": the last thing the avatar was sent to. */
+  /** What "it" means in "turn it on" and "sit on it": the last thing that was spoken of. */
   it?: string
+  /** Whether the visitor has asked about something else since "it" was named. */
+  moved?: boolean
+  /** Whether there is a walk to carry on with. */
+  paused?: boolean
   /** Whether there is a last gesture for "do that again" to repeat. */
   repeat?: boolean
 }
@@ -106,11 +142,11 @@ const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const politeAsk =
   /^(?:(?:can|could|will|would|won't|can't) (?:you|we)|would you mind|do you want to|why don't (?:you|we))\b[, ]*/i
 const filler =
-  /^(?:(?:ok(?:ay)?|al ?right|all right|well|so|now|then|and|hey|hi|hello|yo|um+|uh+|er+|oh|ah|yes|yeah|yep|sure|great|perfect|please|just|kindly|maybe|go ahead and|let's|let us|i(?:'d| would) like you to|i (?:want|need) you to|you (?:can|should|may)|try to)\b|right(?=,))[, .!]*/i
+  /^(?:(?:ok(?:ay)?|al ?right|all right|well|so|now|then|and|hey|hi|hello|yo|um+|uh+|er+|oh|ah|yes|yeah|yep|sure|great|perfect|please|just|kindly|maybe|go ahead and|let(?: me|'s) see you(?= \w)|let's|let us|i(?:'d| would) like you to|i (?:want|need) you to|you (?:can|should|may)|try to)\b|right(?=,))[, .!]*/i
 
 /** Words that end an order without changing it. */
 const tail =
-  /^[, ]*\b(?:please|now|right now|right away|for (?:me|us)|with me|a (?:little )?bit|a little|thanks|thank you|okay|ok|again|instead|quickly|slowly|over there|together|everyone|my friend)\b/i
+  /^[, ]*\b(?:please|now|right now|right away|for (?:me|us|(?:a|one) (?:moment|minute|second|sec|bit|while))|with me|a (?:little )?bit|a little|thanks|thank you|okay|ok|again|instead|quickly|slowly|over there|together|everyone|my friend)\b/i
 
 /** A change of mind. It can come after the question too, in the same final transcript. */
 const retraction = new RegExp(
@@ -208,6 +244,15 @@ export function findNamed(phrase: string, scene: Vocabulary, seat?: boolean) {
   return best
 }
 
+/** What a phrase points to: something with a name, or "it" for the last thing that was spoken of. */
+function which(phrase: string, scene: Vocabulary, seat?: boolean, it = /^(?:it|them)\b/i) {
+  const found = findNamed(phrase, scene, seat)
+  if (found) return found
+  const hit = phrase.match(it)
+  const last = hit && scene.things?.find((thing) => thing.id === scene.it)
+  return last && (!seat || last.seat) ? { id: last.id, rest: phrase.slice(hit![0].length) } : undefined
+}
+
 const articles = /^(?:the|that|this|those|these|your|my|our|a|an|some)$/i
 /** "Play a record" also hears "play the record" and "play that record". */
 const loosely = (phrase: string) =>
@@ -221,24 +266,22 @@ const loosely = (phrase: string) =>
 function findUse(text: string, scene: Vocabulary) {
   const usable = (scene.things ?? []).filter((thing) => thing.use)
   let best: { what: string; on: boolean; rest: string } | undefined
-  for (const { id, use } of usable)
+  for (const { id, words, use } of usable)
     for (const on of [true, false])
       for (const phrase of use![on ? 'on' : 'off']) {
-        const hit = text.match(new RegExp('^' + loosely(phrase) + '\\b', 'i'))
+        // "Light the lamp" is also "light it", once the lamp has been spoken of.
+        const own = new RegExp(`\\b(?:(?:the|a|an|your|my) )?(?:${words.map(escape).join('|')})\\b`, 'i')
+        const ways = [loosely(phrase), ...(scene.it === id ? [escape(phrase.replace(own, 'it'))] : [])]
+        const hit = text.match(new RegExp(`^(?:${ways.join('|')})\\b`, 'i'))
         const rest = hit && text.slice(hit[0].length)
         if (rest != null && rest.length < (best?.rest.length ?? Infinity)) best = { what: id, on, rest }
       }
   if (best) return best
 
-  const which = (phrase: string) => {
-    const it = phrase.match(/^(?:it|that|this|them)\b/i)
-    if (it && scene.it) return { id: scene.it, rest: phrase.slice(it[0].length) }
-    return findNamed(phrase, scene)
-  }
   const verb = text.match(
-    /^(?:((?:turn|switch|put) on|start(?: up)?|use|try(?: out)?|run)|((?:turn|switch|shut|put) (?:off|out|down)|stop)|turn|switch|put|shut) (.+)$/i
+    /^(?:((?:turn|switch|put) on|start(?: up)?|use|try(?: out)?|run)|((?:turn|switch|shut|put) (?:off|out|down)|stop|pause)|turn|switch|put|shut) (.+)$/i
   )
-  const found = verb && which(verb[3])
+  const found = verb && which(verb[3], scene, false, /^(?:it|that|this|them)\b/i)
   if (!found || !usable.some(({ id }) => id === found.id)) return undefined
   if (verb[1] || verb[2]) return { what: found.id, on: !!verb[1], rest: found.rest }
   // "Turn the lamp on."
@@ -249,15 +292,65 @@ function findUse(text: string, scene: Vocabulary) {
 const named =
   (action: (id: string) => Action, seat?: boolean): Rule['to'] =>
   (hit, scene) => {
-    const found = findNamed(hit[1], scene, seat)
+    const found = which(hit[1], scene, seat)
     return found && { action: action(found.id), rest: found.rest }
   }
+
+/** After "go to the chair", "it" is the chair. */
+const spokenOf = (action: Action, scene: Vocabulary): Vocabulary => {
+  const it =
+    'what' in action
+      ? action.what
+      : 'to' in action
+        ? action.to
+        : 'at' in action
+          ? action.at
+          : action.do === 'sit'
+            ? action.on
+            : undefined
+  return it ? { ...scene, it, moved: false } : scene
+}
+
+/** Rooms as people call them, for "walk around the shop". */
+const room =
+  '(?:room|place|space|house|home|garden|shop|store|kitchen|workshop|garage|studio|lab|hall|study|terrace|observatory|bay)'
+const here = '(?: (?:here|in here|there|around here))?'
+
+const feelings: Record<Feeling, string> = {
+  happy: 'happy|cheerful|pleased|delighted|friendly',
+  sad: 'sad|unhappy|upset|miserable|disappointed',
+  angry: 'angry|cross|mad|furious|annoyed|grumpy',
+  surprised: 'surprised|shocked|amazed|astonished|startled',
+  scared: 'scared|afraid|frightened|worried|nervous|terrified',
+  disgusted: 'disgusted',
+  loving: 'in love|loving|lovestruck|smitten',
+  sleepy: 'sleepy|tired|drowsy',
+  calm: 'calm|normal|neutral|relaxed|serious'
+}
+/** "Smile", or "look surprised" and "pull a surprised face". */
+const feel = (feeling: Feeling, pattern?: string): Rule => ({
+  re: new RegExp(
+    `^(?:${pattern ? pattern + '|' : ''}(?:look|act|(?:pretend|try) to (?:be|look)|(?:make|pull|do|show (?:me|us)) (?:an?|your)) (?:very |really |a (?:bit|little) )?(?:${feelings[feeling]})(?: (?:face|look|expression))?)\\b`,
+    'i'
+  ),
+  to: say({ do: 'feel', feeling }),
+  strict: true
+})
 
 const perform = (move: Move, pattern: string): Rule => ({
   re: new RegExp('^(?:' + pattern + ')\\b', 'i'),
   to: say({ do: 'perform', move }),
   strict: true
 })
+
+/** Whether there is anything here to be shown. */
+const sights = (scene: Vocabulary) => !!scene.things?.some((thing) => !thing.seat)
+
+/** The thing at hand, shown and spoken about in the avatar's own words: a reply engine cannot know what "it" is. */
+const aboutIt: Rule['to'] = (hit, scene) => {
+  const found = scene.things?.find((thing) => thing.id === scene.it)
+  return found && { action: { do: 'show', what: found.id }, rest: hit[2] }
+}
 
 // The first match wins, so stops come first and longer phrases come before the shorter ones they contain.
 const rules: Rule[] = [
@@ -272,7 +365,7 @@ const rules: Rule[] = [
     stop: true
   },
   {
-    re: /^(?:wait|hold on|hang on|one moment|just a (?:moment|second|sec))\b/i,
+    re: /^(?:wait(?: a (?:moment|minute|second|sec|bit))?|hold (?:on|it)|hang on|pause|one moment|just a (?:moment|second|sec))\b/i,
     to: say({ do: 'stay' }),
     stop: true
   },
@@ -289,9 +382,40 @@ const rules: Rule[] = [
       return found && { action: { do: 'use', what: found.what, on: found.on }, rest: found.rest }
     }
   },
+  // A guide's round of the place, and whatever is left of it.
+  {
+    re: new RegExp(
+      `^(?:(?:(?:give|show|take) (?:me|us)(?: on)?|do|start) (?:a|the|your) (?:(?:quick|little|short|full|grand|guided) )*tour(?: (?:of|around|round) (?:the|this|your) ${room})?|show (?:me|us) (?:around|round|everything|what you(?:'ve got| have))(?: (?:the|this|your) ${room})?${here})\\b`,
+      'i'
+    ),
+    to: (_, scene) => (sights(scene) ? { action: { do: 'tour' } } : undefined),
+    strict: true
+  },
+  {
+    re: new RegExp(
+      `^(?:what else (?:is (?:here|there|in here)|have you got|do you have|can (?:you show me|i see))${here}|show (?:me|us) (?:something|anything) else${here}|(?:show (?:me|us) )?(?:the )?next (?:one|thing|stop)|next(?=(?:,? please)?[.! ]*$))\\b`,
+      'i'
+    ),
+    to: (_, scene) => (sights(scene) ? { action: { do: 'tour', stops: 1 } } : undefined),
+    strict: true
+  },
+  {
+    re: /^(?:keep (?:going|walking|moving|exploring)|carry on|go on|continue|resume)(?: (?:walking|exploring|(?:with )?(?:the|your) (?:tour|walk)|where (?:we|you) (?:left off|were)))?(?: then)?\b/i,
+    to: (_, scene) => (scene.paused ? { action: { do: 'resume' } } : undefined),
+    strict: true
+  },
+  { re: /^show (?:me )?(it|them)(?: to (?:me|us))?\b(.*)$/i, to: aboutIt },
+  {
+    re: /^(?:tell me (?:more |something )?about|explain|describe|what(?:'s| is| are)) (it|them|they)( for)?(?: to (?:me|us))?\b(.*)$/i,
+    to: (hit, scene) =>
+      // "What is it?" can be about anything, and so can the rest once the visitor has asked about something else.
+      scene.moved || (/^what/i.test(hit[0]) && !hit[2])
+        ? undefined
+        : aboutIt([hit[0], hit[1], hit[3]] as never, scene)
+  },
   // Places and things come before sides, so "the right terminal" is a terminal and not a direction.
   {
-    re: /^(?:(?:take|lead|bring|walk|guide) me (?:over )?to|(?:go |come )?(?:and )?(?:check out|have a look at|take a look at|visit)|go (?:and )?(?:see|look at|explain|show me)|show me(?: to)?|let me see|let's (?:see|look at)|introduce me to|i(?:'d| would) like to see|i want to see) (.+)$/i,
+    re: /^(?:(?:take|lead|bring|walk|guide) me (?:over )?to|(?:go |come )?(?:and )?(?:check out|have a look at|take a look at|visit)|(?:go|come) (?:and )?(?:see|look at|explain|show me)|show me(?: to)?|let me see|let's (?:see|look at)|introduce me to|i(?:'d| would) like to see|i want to see) (.+)$/i,
     to: named((what) => ({ do: 'show', what }))
   },
   {
@@ -305,11 +429,35 @@ const rules: Rule[] = [
     }
   },
   {
-    re: /^(?:(?:go|walk|head|move|come|step|wander|stroll|run|get|return)(?: (?:back|on|right|straight|over|across|up|down|along|closer|nearer))*(?: and stand)? (?:to|towards?|by|near|next to|beside|in front of|over to|at)|stand (?:over )?(?:by|near|next to|beside|in front of|at)|approach) (.+)$/i,
-    to: named((to) => ({ do: 'go', to }))
+    re: new RegExp(
+      `^(?:(?:take|walk|go|move|step|come) )?${amount} (?:closer |nearer )?(?:to|towards?) (.+)$`,
+      'i'
+    ),
+    to: (hit, scene) => {
+      const found = which(hit[4], scene)
+      return (
+        found && {
+          action: { do: 'go', to: found.id, metres: metres(hit[1], hit[2], hit[3]) },
+          rest: found.rest
+        }
+      )
+    }
   },
   {
-    re: /^(?:look|glance|gaze|turn)(?: over| back)? (?:at|towards?|to|to face) (.+)$/i,
+    re: /^(?:(?:go|walk|head|move|come|step|wander|stroll|run|get|return)(?: (?:back|on|right|straight|over|across|up|down|along|closer|nearer))*(?: and stand)? (?:to|towards?|by|near|next to|beside|in front of|over to|at)|stand (?:over )?(?:by|near|next to|beside|in front of|at)|(?:meet me|wait(?: for me)?) (?:over )?(?:at|by|near|next to|beside)|(?:go |come )(?:and )?look (?:out(?: of)?|through|in|into|inside)|approach) (.+)$/i,
+    to: named((to) => ({ do: 'go', to }))
+  },
+  { re: /^follow me (?:over |back )?to (.+)$/i, to: named(() => ({ do: 'follow' })) },
+  {
+    re: /^(?:(?:walk|go|run|stroll|wander|head)(?: (?:all the way|right|once))? (?:around|round)|circle(?: around| round)?) (.+)$/i,
+    to: named((what) => ({ do: 'round', what }))
+  },
+  {
+    re: /^(?:touch|tap|pat|stroke|feel|(?:put|lay|rest) (?:your|a) hand on|reach (?:out )?(?:for|to)) (.+)$/i,
+    to: named((what) => ({ do: 'touch', what }))
+  },
+  {
+    re: /^(?:look|glance|gaze|turn|stare|peek)(?: over| back)? (?:at|towards?|to face|to|out(?: of)?|through|into|inside) (.+)$/i,
     to: named((at) => ({ do: 'look', at }))
   },
   { re: /^face (.+)$/i, to: named((at) => ({ do: 'look', at })) },
@@ -333,6 +481,23 @@ const rules: Rule[] = [
     to: (hit) => ({ action: { do: 'back', metres: metres(hit[1], hit[2], hit[3]) } }),
     strict: true
   },
+  // Round the visitor, in front of them, and out of their way.
+  {
+    re: /^(?:(?:walk|go|run|dance)(?: (?:all the way|right|once))? (?:around|round) me|circle me|do a lap (?:around|of) me)\b/i,
+    to: say({ do: 'orbit' })
+  },
+  {
+    re: /^(?:(?:walk|go|run) (?:around )?in (?:a )?circles?|(?:walk|do|make) a (?:circle|lap)|do laps)\b/i,
+    to: say({ do: 'round' })
+  },
+  {
+    re: /^(?:(?:(?:come|go|get|walk|move|step|stand|wait)(?: (?:over|round|around|right|back|and stand))* )?(?:(?:in front of|opposite|across from) me|where i can see you|face to face(?: with me)?)|let me (?:see|have a look at) you|i (?:can't|cannot) see you)\b/i,
+    to: say({ do: 'front' })
+  },
+  {
+    re: /^(?:(?:(?:get|move|step|stand|go) )?(?:out of (?:the|my) (?:way|road)|aside|to one side)|make way|(?:let me|i need to|can i) get (?:past|through|by)|let me (?:past|through|by|pass)|you(?:'re| are) (?:standing )?in (?:the|my) way|you(?:'re| are) blocking (?:me|my view|the (?:view|way|door)))\b/i,
+    to: say({ do: 'aside' })
+  },
   {
     re: /^(?:(?:walk|move|step)(?: straight)? (?:forwards?|ahead)|(?:go|keep going|come) forwards?|(?:go|walk|keep going) straight (?:ahead|on)|straight ahead)\b/i,
     to: say({ do: 'ahead' })
@@ -346,12 +511,17 @@ const rules: Rule[] = [
     to: say({ do: 'closer' })
   },
   {
-    re: /^(?:(?:step|move|stand|walk|scoot)(?: a (?:little )?bit| a little| a step| one step)? (?:back|backwards?|further away|away(?: from me)?)(?: a (?:little )?bit| a little| a step)?|back (?:up|off|away)(?: a (?:little )?bit| a little| a step)?|give me (?:some|a (?:little|bit of|little bit of)|more) (?:space|room)|(?:you're |that's )?too close)\b/i,
+    re: /^(?:(?:step|move|stand|walk|scoot)(?: a (?:little )?bit| a little| a step| one step)? (?:back|backwards?|further away|away(?: from me)?)(?: a (?:little )?bit| a little| a step)?|back (?:up|off|away)(?: a (?:little )?bit| a little| a step)?|give me (?:some|a (?:little|bit of|little bit of)|more) (?:space|room)|(?:(?:you're|you are|that's) )?too close(?: to me)?)\b/i,
     to: say({ do: 'back' })
   },
+  { re: /^go away(?: from me)?\b/i, to: say({ do: 'back', metres: 2.5 }) },
   {
     re: /^(?:go (?:back )?home|go back(?: to (?:your (?:place|spot|mark|start(?:ing)? (?:point|place|position|spot))|where you (?:were|started|began)|the (?:start|beginning|middle)))?|return(?: to (?:your (?:place|spot)|the start))?|back to your (?:place|spot|mark)|reset(?: (?:your )?position)?)\b/i,
     to: say({ do: 'home' })
+  },
+  {
+    re: /^(?:come (?:over )?(?:and )?)?stand (?:right )?(?:here )?(?:next to|beside|by|near|alongside|with) me\b/i,
+    to: say({ do: 'come' })
   },
   {
     re: /^(?:come (?:(?:right|straight|back|on) )?(?:over )?(?:here|to me|back)|come (?:on )?over|(?:walk|get|move) (?:right |back |over )*(?:here|to me)|get over here|over here|come)\b/i,
@@ -365,16 +535,34 @@ const rules: Rule[] = [
     })
   },
   {
-    re: /^(?:face me|turn (?:(?:back )?(?:to|towards?) (?:me|face me)|back)|look (?:at|towards?|back at) (?:me|the camera)|look (?:over )?here|eyes on me)\b/i,
+    re: /^(?:face me|turn (?:(?:back )?(?:to|towards?) (?:me|face me)|back)|look (?:right |straight |back )?(?:at|towards?) (?:me|the camera)|look (?:over )?here|eyes on me)\b/i,
     to: say({ do: 'face' })
   },
   {
-    re: /^(?:turn (?:all the way |right )?(?:around|round|about)|show me your back|face (?:away|the other way)|look (?:behind you|the other way))\b/i,
+    re: /^(?:turn (?:all the way |right )?(?:around|round|about)|(?:show me|turn) your back(?: (?:on|to) me)?|face (?:away|the other way)|look (?:behind you|over your shoulder|the other way))\b/i,
     to: say({ do: 'turn', side: 'around' })
   },
   {
     re: /^turn (?:to )?(?:the |your )?(left|right)\b/i,
     to: (hit) => ({ action: { do: 'turn', side: side(hit[1]) } })
+  },
+  {
+    re: /^look (?:over |up |down )?there\b/i,
+    to: say({ do: 'glance', way: 'there' })
+  },
+  {
+    re: /^look (?:down )?at your (?:feet|shoes|boots|toes)\b/i,
+    to: say({ do: 'glance', way: 'down' })
+  },
+  {
+    re: /^look (?:(up|down)(?: (?:at|to) the (?:sky|stars|ceiling|floor|ground))?|(?:over )?(?:to )?(?:(my|your|the) )?(left|right))\b/i,
+    to: (hit) => {
+      const hand = hit[3] && side(hit[3])
+      // Facing the visitor, their left is the avatar's right.
+      const way = hand ? (hit[2]?.toLowerCase() === 'my' ? flip[hand] : hand) : hit[1].toLowerCase()
+      return { action: { do: 'glance', way: way as 'up' } }
+    },
+    strict: true
   },
   // Seats: a named one, or the nearest.
   {
@@ -382,7 +570,7 @@ const rules: Rule[] = [
     to: named((on) => ({ do: 'sit', on }), true)
   },
   {
-    re: /^(?:sit (?:back )?down(?: (?:here|there|with me|next to me))?|sit (?:here|there|with me|next to me|beside me)|sit yourself down|(?:have|take|grab|find) a (?:seat|chair)|be seated|make yourself comfortable|sit)\b/i,
+    re: /^(?:sit (?:back )?down(?: (?:here|there|with me|next to me))?|sit (?:here|there|with me|next to me|beside me)|sit yourself down|(?:have|take|grab|find|pull up) a (?:seat|chair)|be seated|(?:make yourself|get) comfortable|sit)\b/i,
     to: say({ do: 'sit' })
   },
   {
@@ -390,11 +578,14 @@ const rules: Rule[] = [
     to: say({ do: 'stand' })
   },
   {
-    re: /^(?:(?:go|walk|move|stand|come|head)(?: over| right| and stand| to)* (?:there|that (?:spot|place|point)|this (?:spot|place|point)|where i(?:'m| am) (?:pointing|looking))|over there)\b/i,
+    re: /^(?:(?:go|walk|move|stand|come|head)(?: over| right| and stand| to)* (?:there|that (?:spot|place|point)|this (?:spot|place|point)|where i(?:'m| am) (?:pointing|looking))|stand (?:right |over )*here|over there)\b/i,
     to: say({ do: 'there' })
   },
   {
-    re: /^(?:(?:walk|wander|look|roam|stroll|move) (?:around|about)(?: (?:the|this) (?:room|place|space|garden|shop|kitchen|workshop|studio|lab|hall|study|terrace))?|(?:take|have) a (?:walk|stroll|wander|look around)(?: around)?|go for a (?:walk|stroll|wander)|explore(?: (?:the|this) (?:room|place|space|garden|shop|kitchen|workshop|studio|lab|hall|study|terrace))?|stretch your legs)\b/i,
+    re: new RegExp(
+      `^(?:(?:walk|wander|look|roam|stroll|move) (?:around|about)(?: (?:the|this) ${room})?|(?:take|have) a (?:walk|stroll|wander|look around)(?: around)?|go for a (?:walk|stroll|wander)|explore(?: (?:the|this) ${room})?|stretch your legs)\\b`,
+      'i'
+    ),
     to: say({ do: 'explore' }),
     strict: true
   },
@@ -405,7 +596,7 @@ const rules: Rule[] = [
     strict: true
   },
   {
-    re: /^(?:speed up|hurry up|hurry|pick up the pace)\b/i,
+    re: /^(?:speed up|hurry up|hurry|pick up the pace|run(?: faster)?|jog)\b/i,
     to: say({ do: 'pace', pace: 'faster' }),
     strict: true
   },
@@ -426,6 +617,16 @@ const rules: Rule[] = [
   },
   { re: /^grow\b/i, to: say({ do: 'size', size: 'bigger' }), strict: true },
   { re: /^shrink\b/i, to: say({ do: 'size', size: 'smaller' }), strict: true },
+  // The face.
+  feel(
+    'happy',
+    '(?:smile(?! for the)|grin|beam)(?: (?:at|for) (?:me|us))?|give (?:me|us) a (?:(?:big|little|nice) )?(?:smile|grin)'
+  ),
+  feel('angry', 'frown|scowl'),
+  feel('sad', 'pout'),
+  ...FEELINGS.filter((feeling) => !['happy', 'angry', 'sad'].includes(feeling)).map((feeling) =>
+    feel(feeling)
+  ),
   // Gestures.
   perform(
     'wave',
@@ -569,7 +770,7 @@ function read(
     )
       return { actions: [{ do: 'show', what: order.action.to }], question: '' }
     if (depth > 0) {
-      const more = read(next, scene, vocative, depth - 1)
+      const more = read(next, spokenOf(order.action, scene), vocative, depth - 1)
       if (more) return { actions: [order.action, ...more.actions], question: more.question }
     }
     if (rule.strict && !asks.test(next)) return undefined

@@ -48,10 +48,17 @@ const gestures: readonly [Move, string, string][] = [
 
 export function commandsFor(
   { things, seats }: Pick<Stage, 'things' | 'seats'>,
-  { seated, following, away, using }: Pick<StageStatus, 'seated' | 'following' | 'away' | 'using'>
+  {
+    seated,
+    following,
+    away,
+    paused,
+    using
+  }: Pick<StageStatus, 'seated' | 'following' | 'away' | 'using'> & Partial<Pick<StageStatus, 'paused'>>
 ): StageCommands {
   return {
     walk: [
+      ...(paused ? [one('resume', 'Keep going', 'Keep going', { do: 'resume' })] : []),
       one('come', 'Come here', 'Come here', { do: 'come' }),
       following
         ? one('stay', 'Stay here', 'Stay there', { do: 'stay' })
@@ -70,6 +77,7 @@ export function commandsFor(
       ...(away ? [one('home', 'Go back', 'Go back to your place', { do: 'home' })] : [])
     ],
     show: [
+      ...(things.length > 1 ? [one('tour', 'Tour', 'Give me a tour', { do: 'tour' })] : []),
       ...things.map(({ id, label }) =>
         one('show-' + id, label, `Show me the ${label.toLowerCase()}`, { do: 'show', what: id })
       ),

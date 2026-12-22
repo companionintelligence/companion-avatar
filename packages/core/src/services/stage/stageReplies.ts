@@ -9,10 +9,16 @@ type Heading =
   | 'follow'
   | 'come'
   | 'closer'
+  | 'front'
   | 'back'
+  | 'aside'
   | 'ahead'
   | 'side'
+  | 'round'
+  | 'orbit'
   | 'explore'
+  | 'tour'
+  | 'resume'
   | 'use'
   | 'sit'
   | 'stand'
@@ -24,10 +30,16 @@ export const ACKNOWLEDGEMENTS: Record<Heading, readonly string[]> = {
   follow: ['Lead the way.', 'I’m right with you.'],
   come: ['Coming.', 'On my way.'],
   closer: ['Of course.', 'A little closer, then.'],
+  front: ['Coming.', 'On my way.'],
   back: ['Sure, a little more room.', 'Of course.'],
+  aside: ['Sorry, I’ll move.', 'After you.'],
   ahead: ['On my way.', 'Of course.'],
   side: ['On my way.', 'Of course.'],
+  round: ['Of course.', 'Once around, then.'],
+  orbit: ['Of course.', 'Once around, then.'],
   explore: ['I’ll have a look around.', 'Good idea. I’ll stretch my legs.'],
+  tour: ['Come along, I’ll show you around.', 'With pleasure. Follow me.'],
+  resume: ['Now, where were we?', 'Of course.'],
   use: ['Right away.', 'Of course.'],
   sit: ['Don’t mind if I do.', 'Good idea.'],
   stand: ['Up I get.', 'Ready when you are.'],
@@ -35,6 +47,9 @@ export const ACKNOWLEDGEMENTS: Record<Heading, readonly string[]> = {
   stay: ['I’ll wait here.', 'Staying right here.'],
   pace: ['Sure.', 'Of course.']
 }
+
+/** At the end of a tour, so the visitor knows that was all of it. */
+export const TOURED = 'That’s everything here. Ask me about anything you’d like to see again.'
 
 export const REFUSALS: Record<Trouble, readonly string[]> = {
   route: ['I can’t find a way over there.', 'Something is in the way.'],
@@ -59,8 +74,11 @@ function next(key: string, lines: readonly string[]): string {
 /** Something to say as an order starts. Nothing for gestures and turns, which answer for themselves. */
 export function acknowledge(actions: readonly Action[]): string | undefined {
   // A thing being shown or started has its own line, said on the way.
-  if (actions.some((action) => ['show', 'help'].includes(action.do) || (action.do === 'use' && action.on)))
-    return undefined
+  const speaks = (action: Action) =>
+    ['show', 'help'].includes(action.do) ||
+    (action.do === 'use' && action.on) ||
+    (action.do === 'tour' && action.stops)
+  if (actions.some(speaks)) return undefined
   const first = actions.find((action): action is Action & { do: Heading } => action.do in ACKNOWLEDGEMENTS)
   return first && next(first.do, ACKNOWLEDGEMENTS[first.do])
 }
@@ -74,8 +92,11 @@ const list = (words: readonly string[], join: string) =>
 export function helpLine({ things, seats }: Pick<Stage, 'things' | 'seats'>): string {
   const places = things.slice(0, 3).map((thing) => 'the ' + thing.label.toLowerCase())
   const tasks = things.flatMap(({ use }) => (use ? [use.on[0].toLowerCase() + use.on.slice(1)] : []))
+  const orders = ['come closer', 'take two steps back', 'follow you', 'wave']
+  if (seats.length) orders.splice(3, 0, 'have a seat')
+  if (things.length > 1) orders.push('give you a tour')
   return [
-    `Ask me to come closer, take two steps back, follow you${seats.length ? ', have a seat' : ''} or wave.`,
+    `Ask me to ${list(orders, 'or')}.`,
     places.length ? `I can show you ${list(places, 'or')}.` : 'I can walk to any clear spot you tap.',
     ...(tasks.length ? [`I could ${list(tasks.slice(0, 2), 'or')}, too.`] : []),
     'Say stop at any time.'
@@ -88,5 +109,7 @@ export const sentencesOf = (line: string): string[] =>
 
 /** Every sentence the avatar can say about moving, for the recordings and for a test of them. */
 export const movementSentences = (): string[] => [
-  ...new Set([...Object.values(ACKNOWLEDGEMENTS), ...Object.values(REFUSALS)].flat().flatMap(sentencesOf))
+  ...new Set(
+    [...Object.values(ACKNOWLEDGEMENTS), ...Object.values(REFUSALS), TOURED].flat().flatMap(sentencesOf)
+  )
 ]

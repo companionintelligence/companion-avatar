@@ -1,7 +1,8 @@
-import { isStop, type Action, type Move, type Named, type Vocabulary } from './commands'
+import { isStop, type Action, type Feeling, type Move, type Named, type Vocabulary } from './commands'
 import {
   Walker,
   clear,
+  lengthOf,
   delta,
   distance,
   free,
@@ -110,6 +111,8 @@ export type Trouble =
 
 export type StageEvent =
   | { type: 'perform'; move: Move }
+  /** A look on the face. */
+  | { type: 'feel'; feeling: Feeling }
   /** Something about a thing in the scene, said on the way to it. */
   | { type: 'say'; line: string }
   /** Stop speaking. */
@@ -119,6 +122,8 @@ export type StageEvent =
   | { type: 'size'; size: 'bigger' | 'smaller' | 'life' }
   | { type: 'home' }
   | { type: 'help' }
+  /** Everything here has been shown. */
+  | { type: 'toured' }
   | { type: 'refused'; action: Action; trouble: Trouble }
   | { type: 'done'; action: Action }
 
@@ -131,6 +136,15 @@ export const seatDepth = 0.45
 export const clipSeatHeight = 0.48
 const sitSeconds = 2.6
 const riseSeconds = 2.2
+/** Orders that a stop can cut short and "keep going" can take up again. */
+const resumable = ['come', 'closer', 'front', 'go', 'show', 'there', 'home', 'round', 'orbit', 'sit']
+/** Small errands. A walk together goes on after one, and a tour can be taken up again. */
+const errands = ['look', 'point', 'glance', 'face', 'show', 'use', 'touch']
+/** How long a visitor who has just spoken may wait for their answer to begin, seconds. */
+const patience = 8
+/** How long "it" stays the thing that was spoken of last, and how long a walk can be taken up again, seconds. */
+const memory = 90
+const recall = 300
 /** Standing turns smaller than this are left to the head, radians. */
 const ease = 0.3
 /** How long an arm takes to get to what it reaches for, seconds. */
@@ -186,8 +200,10 @@ export class Director {
   lift = 0
   /** The things that are on: a record playing, a stove lit. A new list whenever one changes. */
   using: readonly string[] = []
-  /** The last thing the avatar was sent to, which "it" means. */
+  /** The last thing that was shown or spoken of, which "it" means for a while. */
   it?: string
+  /** The walk that a stop or a question cut short, for "keep going". */
+  paused?: Action
   /** The last gesture, for "do that again". */
   last?: Move
   /** The order being carried out. */
@@ -207,6 +223,15 @@ export class Director {
   private dt = 0
   private note = 'Ready'
   private visited: string[] = []
+  /** What has been shown, for "what else is there?". */
+  private shown: string[] = []
+  /** What to go back to once the list is done: a walk together outlasts an errand. */
+  private then?: Action
+  /** Seconds a tour still gives an answer to begin. */
+  private patience = 0
+  private forget = 0
+  private moved = false
+  private lapse = 0
   /** Seconds left of turning to a visitor who is only a camera. */
   private attending = 0
 
@@ -241,6 +266,15 @@ export class Director {
    */
   attend(after = 0) {
     this.attending = attention + after
+  }
+
+  /** The visitor has asked something that somebody else will answer. A tour waits for that. */
+  listen() {
+    this.attend()
+    this.patience = patience
+    this.moved = true
+    // The talk has moved on, so "go on" is about the talk now.
+    if (!this.busy) this.paused = undefined
   }
 
   /** Whether the visitor is a person in the room, who needs space, or only a camera. */
@@ -286,8 +320,11 @@ export class Director {
     this.clear()
     this.place(stage.start)
     this.visited = []
+    this.shown = []
     this.using = []
     this.it = undefined
+    this.paused = undefined
+    this.patience = 0
     this.note = 'Ready'
   }
 
@@ -303,6 +340,7 @@ export class Director {
 
   private clear() {
     this.queue = []
+    this.then = undefined
     this.task = undefined
     this.current = undefined
     this.goal = undefined
@@ -339,7 +377,19 @@ export class Director {
       }),
       ...this.stage.seats.map((seat) => ({ ...called(seat), seat: true }))
     ]
-    return { name, things, it: this.it, repeat: !!this.last }
+    return { name, things, it: this.it, moved: this.moved, repeat: !!this.last, paused: !!this.paused }
+  }
+
+  /** What is going on now that could be taken up again later. */
+  private get underway(): Action | undefined {
+    const { current } = this
+    if (this.walker.mode === 'Follow') return { do: 'follow' }
+    if (this.walker.mode === 'Explore' || current?.do === 'explore') return { do: 'explore' }
+    if (current?.do === 'tour') {
+      const left = this.unseen().length
+      return left ? { do: 'tour', stops: Math.min(current.stops ?? left, left) } : undefined
+    }
+    return current && resumable.includes(current.do) ? current : undefined
   }
 
   /** Carry out orders one after another, replacing whatever was under way. */
@@ -352,7 +402,18 @@ export class Director {
       list.shift()
     }
     if (!list.length) return
+    const { underway } = this
+    if (list[0].do === 'resume') {
+      if (!this.paused) return this.refuse(list[0], 'unknown')
+      list[0] = this.paused
+      this.paused = undefined
+    }
+    const errand = list.every((action) => errands.includes(action.do))
+    this.paused = errand || isStop(list[0]) ? (underway ?? this.paused) : undefined
+    this.lapse = recall
+    this.patience = 0
     this.clear()
+    if (errand && underway?.do === 'follow') this.then = underway
     // A stop does not wait for the next frame.
     if (list[0].do === 'stop' || list[0].do === 'stay') {
       const [stop] = list
@@ -373,7 +434,7 @@ export class Director {
   private aside(action: Action): boolean {
     if (action.do === 'again') return !this.last || !wholeBody.includes(this.last)
     if (action.do === 'perform') return !wholeBody.includes(action.move)
-    return ['quiet', 'pace', 'size', 'help'].includes(action.do)
+    return ['quiet', 'pace', 'size', 'help', 'feel'].includes(action.do)
   }
 
   private now(action: Action) {
@@ -395,6 +456,9 @@ export class Director {
         break
       case 'help':
         this.onEvent({ type: 'help' })
+        break
+      case 'feel':
+        this.onEvent({ type: 'feel', feeling: action.feeling })
         break
       case 'again':
         if (!this.last) return this.refuse(action, 'unknown')
@@ -426,14 +490,16 @@ export class Director {
 
   private refuse(action: Action, trouble: Trouble) {
     this.note = notes[trouble] ?? 'No clear way'
-    // One order that fails ends the list: "go to the door and bow" is not a bow in the wrong place.
-    this.queue = []
+    // One order that fails ends the list: "go to the door and bow" is not a bow in the wrong place. "Play a
+    // record and dance" is still a dance when the record is playing already.
+    if (trouble !== 'already') this.queue = []
     this.onEvent({ type: 'refused', action, trouble })
   }
 
   /** Start the next order in the list. */
   private next(): void {
-    const action = this.queue.shift()
+    const action = this.queue.shift() ?? this.then
+    if (action === this.then) this.then = undefined
     this.current = action
     this.task = undefined
     if (!action) return
@@ -463,8 +529,22 @@ export class Director {
         return this.turn(action.side)
       case 'face':
         return this.face()
+      case 'front':
+        return this.beside('Front')
+      case 'aside':
+        return this.makeWay()
+      case 'round':
+        return this.round(action.what)
+      case 'orbit':
+        return this.circle(this.frame.viewer, 1.3)
       case 'go':
-        return this.go(action.to)
+        return action.metres ? this.toward(action.to, action.metres) : this.go(action.to)
+      case 'glance':
+        return this.glance(action.way)
+      case 'touch':
+        return this.feelOf(action.what)
+      case 'tour':
+        return this.tour(action.stops)
       case 'look':
         return this.regard(action.at, false)
       case 'point':
@@ -526,6 +606,96 @@ export class Director {
       .map((length) => step(this.position, way, length))
       .find((point) => clear(this.position, point, area) && distance(point, viewer) >= closest)
     return goal ? yield* this.walkTo(goal) : 'space'
+  }
+
+  /** A step across the visitor's view, to the side with more room or the one it is on already. */
+  private *makeWay(): Task {
+    yield* this.rise()
+    const { area, viewer, look } = this.frame
+    const off = delta(look, heading(viewer, this.position))
+    for (const side of off < 0 ? [-1, 1] : [1, -1]) {
+      const way = look + (side * Math.PI) / 2
+      const goal = [1.3, 1, 0.75]
+        .map((length) => step(this.position, way, length))
+        .find((point) => clear(this.position, point, area) && distance(point, viewer) >= closest)
+      if (goal) return yield* this.walkTo(goal)
+    }
+    return 'space'
+  }
+
+  /** Once round a thing or a seat, or in a small circle beside itself. */
+  private *round(id?: string): Task {
+    if (!id) {
+      yield* this.rise()
+      // Start along the way it faces, so the circle begins without a turn.
+      const centre = step(this.position, this.yaw + Math.PI / 2, 0.75)
+      const trouble = yield* this.circle(centre, 0.75)
+      return trouble ? yield* this.circle(step(this.position, this.yaw - Math.PI / 2, 0.75), 0.75) : trouble
+    }
+    const thing = this.find(id)
+    const seat = this.stage.seats.find((seat) => seat.id === id)
+    if (!thing && !seat) return 'unknown'
+    if (thing) this.mention(id)
+    return yield* this.circle(thing ? flat(thing.at) : seat!, 0.45)
+  }
+
+  /** All the way round a point, as near to it as there is floor but no nearer than `from`. */
+  private *circle(centre: Point, from: number): Task {
+    yield* this.rise()
+    const { area, viewer } = this.frame
+    const map = this.solid ? { ...area, circles: [...area.circles, { ...viewer, radius: 0.55 }] } : area
+    const here = heading(centre, this.position)
+    const count = 14
+    const ring: Point[] = []
+    for (let i = 0; i < count; i++) {
+      const angle = here + (i / count) * Math.PI * 2
+      let spot: Point | undefined
+      for (let far = from; far <= 2.6 && !spot; far += 0.1) {
+        const point = step(centre, angle, far)
+        if (free(point, map)) spot = point
+      }
+      // Something stands against a wall. There is no way round it.
+      if (!spot) return 'route'
+      ring.push(spot)
+    }
+    // Set off to whichever side is nearer the way it faces.
+    const [first, ...round] = ring
+    const turn = (point: Point) => Math.abs(delta(this.yaw, heading(this.position, point)))
+    if (turn(round.at(-1)!) < turn(round[0])) round.reverse()
+    const path: Point[] = []
+    let at = this.position
+    for (const point of [first, ...round, first]) {
+      if (distance(at, point) < 0.06) continue
+      const leg = clear(at, point, map) ? [at, point] : route(at, point, map)
+      // The next spot round is just beside this one. A long way to it is a way round something else.
+      if (!leg.length || (path.length && lengthOf(leg) > 2.5)) return 'route'
+      path.push(...leg.slice(1))
+      at = point
+    }
+    this.goal = at
+    this.walker.command('Walk', at)
+    this.walker.path = path
+    this.walker.status = 'Walking'
+    return yield* this.arrive()
+  }
+
+  /** Part of the way to a thing: three steps toward the window. */
+  private *toward(id: string, metres: number): Task {
+    yield* this.rise()
+    const thing = this.find(id)
+    const seat = this.stage.seats.find((seat) => seat.id === id)
+    if (!thing && !seat) return 'unknown'
+    if (thing) this.mention(id)
+    const spot = thing ? this.standFor(thing) : this.approach(seat!)
+    const way = spot ? route(this.position, spot, this.frame.area) : []
+    if (!way.length) return 'route'
+    let left = metres
+    for (let i = 1; i < way.length; i++) {
+      const leg = distance(way[i - 1], way[i])
+      if (leg >= left) return yield* this.walkTo(step(way[i - 1], heading(way[i - 1], way[i]), left))
+      left -= leg
+    }
+    return yield* this.walkTo(spot!)
   }
 
   /** Walk to a point and wait to get there. */
@@ -603,6 +773,33 @@ export class Director {
     return [p.x, 1.5, p.z]
   }
 
+  /** Look some way for a moment, with the head and eyes only. */
+  private *glance(way: 'up' | 'down' | 'left' | 'right' | 'there'): Task {
+    const { aim } = this.frame
+    if (way === 'there' && !aim) return 'aim'
+    const [x, , z] = this.ahead(this.yaw + (way === 'left' ? 1.1 : way === 'right' ? -1.1 : 0))
+    const near = step(this.position, this.yaw, 1)
+    this.gaze =
+      way === 'there'
+        ? [aim!.x, 0, aim!.z]
+        : way === 'up'
+          ? [x, 4.6, z]
+          : way === 'down'
+            ? [near.x, 0, near.z]
+            : [x, 1.5, z]
+    this.note = way === 'there' ? 'Looking there' : 'Looking ' + way
+    yield* this.wait(2.8)
+    this.gaze = undefined
+    return undefined
+  }
+
+  /** From here on "it" is this. */
+  private mention(id: string) {
+    this.it = id
+    this.forget = memory
+    this.moved = false
+  }
+
   private find(id: string) {
     return this.stage.things.find((thing) => thing.id === id)
   }
@@ -635,13 +832,14 @@ export class Director {
     if (seat) {
       const near = this.approach(seat)
       if (!near) return 'route'
+      this.mention(id)
       const trouble = yield* this.walkTo(near)
       if (!trouble) this.note = 'At the ' + seat.label.toLowerCase()
       return trouble
     }
     const thing = this.find(id)
     if (!thing) return 'unknown'
-    this.it = id
+    this.mention(id)
     yield* this.rise()
     const spot = this.standFor(thing)
     if (!spot) return 'route'
@@ -659,7 +857,7 @@ export class Director {
   private *regard(id: string, pointing: boolean): Task {
     const thing = this.find(id) ?? this.stage.seats.find((seat) => seat.id === id)
     if (!thing) return 'unknown'
-    this.it = id
+    this.mention(id)
     const at: Vec3 = 'at' in thing ? thing.at : [thing.x, thing.height, thing.z]
     this.gaze = at
     if (this.posture === 'stand')
@@ -676,7 +874,7 @@ export class Director {
   private *show(id: string, speak: boolean): Task {
     const thing = this.find(id)
     if (!thing) return yield* this.go(id)
-    this.it = id
+    this.mention(id)
     yield* this.rise()
     const spot = this.standFor(thing)
     // A guide talks on the way over. Waiting for the walk to end would leave the visitor in silence.
@@ -694,6 +892,54 @@ export class Director {
     this.point = undefined
     this.walker.facing = undefined
     this.visited.push(id)
+    if (!this.shown.includes(id)) this.shown.push(id)
+    return undefined
+  }
+
+  private unseen() {
+    return this.stage.things.filter((thing) => !this.shown.includes(thing.id))
+  }
+
+  /** A guide's round: everything here one after another, or only so many that have not been shown. */
+  private *tour(stops?: number): Task {
+    yield* this.rise()
+    // Nothing left to see, or a tour from the start: begin again.
+    if (!stops || !this.unseen().length) this.shown = []
+    for (let left = stops ?? Infinity; left > 0 && this.unseen().length; left--) {
+      const [next] = this.unseen().sort(
+        (a, b) => distance(this.position, flat(a.at)) - distance(this.position, flat(b.at))
+      )
+      // The last one is said to the end, and a question on the way is answered, before moving on.
+      while (this.frame.talking || this.patience > 0) yield
+      yield* this.show(next.id, true)
+      if (!this.shown.includes(next.id)) this.shown.push(next.id)
+      yield* this.wait(0.7)
+    }
+    while (this.frame.talking) yield
+    this.note = 'Tour finished'
+    if (!stops) this.onEvent({ type: 'toured' })
+    return undefined
+  }
+
+  /** Walk to a thing and lay a hand on it for a moment. */
+  private *feelOf(id: string): Task {
+    const thing = this.find(id)
+    if (!thing) return 'unknown'
+    this.mention(id)
+    yield* this.rise()
+    const spot = this.standFor(thing)
+    if (!spot) return 'route'
+    const trouble = yield* this.walkTo(spot)
+    if (trouble) return trouble
+    const hand = thing.use?.hand ?? thing.at
+    this.gaze = hand
+    yield* this.turnTo(flat(hand), 0.12)
+    this.touch = hand
+    this.note = 'At the ' + thing.label.toLowerCase()
+    yield* this.wait(reach + 1.6)
+    this.touch = undefined
+    this.gaze = undefined
+    this.walker.facing = undefined
     return undefined
   }
 
@@ -701,7 +947,7 @@ export class Director {
   private *use(id: string, on = !this.using.includes(id)): Task {
     const thing = this.find(id)
     if (!thing?.use) return 'unknown'
-    this.it = id
+    this.mention(id)
     if (on === this.using.includes(id)) return 'already'
     yield* this.rise()
     const spot = this.standFor(thing)
@@ -763,8 +1009,8 @@ export class Director {
       this.gaze = undefined
       this.walker.facing = undefined
       yield* this.wait(1.5 + this.random() * 2)
-      // Never wander off in the middle of a sentence.
-      while (this.frame.talking) yield
+      // Never wander off in the middle of a sentence, or before an answer.
+      while (this.frame.talking || this.patience > 0) yield
     }
   }
 
@@ -874,6 +1120,7 @@ export class Director {
       .sort((a, b) => distance(this.position, a.near) - distance(this.position, b.near))
     if (!seats.length) return id || !this.stage.seats.length ? 'seat' : 'route'
     const { seat, near } = seats[0]
+    this.mention(seat.id)
     const trouble = yield* this.walkTo(near)
     if (trouble) return trouble
     this.walker.stop('Sitting down')
@@ -1003,6 +1250,11 @@ export class Director {
     const area = frame.area ?? this.stage.floor
     // Nobody starts a sentence with their back to the person it is for.
     if (frame.talking && !this.frame.talking) this.attend()
+    // Once an answer has begun there is only its end to wait for.
+    if (frame.talking) this.patience = Math.min(this.patience, 0.6)
+    else this.patience = Math.max(0, this.patience - dt)
+    if ((this.forget -= dt) <= 0) this.it = undefined
+    if ((this.lapse -= dt) <= 0) this.paused = undefined
     this.frame = { ...frame, area }
     const yaw = this.yaw
     this.advance(dt)
@@ -1015,7 +1267,7 @@ export class Director {
         this.hands = this.posture !== 'stand'
         if (action && value) this.refuse(action, value)
         else if (action) this.onEvent({ type: 'done', action })
-        if (action && !['turn', 'stay', 'look'].includes(action.do)) this.attend()
+        if (action && !['turn', 'stay', 'look', 'glance'].includes(action.do)) this.attend()
         // `refuse` empties the list, and an event may have replaced it.
         if (!this.task) this.next()
       }

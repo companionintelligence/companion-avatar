@@ -481,3 +481,190 @@ describe('starting and stopping what is in the scene', () => {
     expect(hear('Spin around', shop)).toEqual(performs('spin'))
   })
 })
+
+describe('what people say in a room', () => {
+  const kitchen: Vocabulary = {
+    name: 'Maya',
+    it: 'stove',
+    things: [
+      {
+        id: 'stove',
+        words: ['stove', 'cooker'],
+        use: { on: ['light the stove', 'start the soup'], off: ['turn the stove down'] }
+      },
+      { id: 'radio', words: ['radio'], use: { on: ['play the radio'], off: ['stop the radio'] } },
+      { id: 'window', words: ['window'] },
+      { id: 'chair', words: ['chair', 'table'], seat: true }
+    ]
+  }
+
+  test.each<[string, Action]>([
+    ['Give me a tour', { do: 'tour' }],
+    ['Could you take us on a quick tour of the kitchen, please?', { do: 'tour' }],
+    ['Show me around', { do: 'tour' }],
+    ['Maya, show us round the place', { do: 'tour' }],
+    ['Show me everything', { do: 'tour' }],
+    ['What else is there?', { do: 'tour', stops: 1 }],
+    ['Show me something else', { do: 'tour', stops: 1 }],
+    ['Next', { do: 'tour', stops: 1 }],
+    ['Next one, please', { do: 'tour', stops: 1 }],
+    ['Stand in front of me', { do: 'front' }],
+    ['Come round in front of me', { do: 'front' }],
+    ['Come where I can see you', { do: 'front' }],
+    ['Let me see you', { do: 'front' }],
+    ["I can't see you", { do: 'front' }],
+    ['Stand next to me', { do: 'come' }],
+    ['Come and stand beside me', { do: 'come' }],
+    ['Move out of the way', { do: 'aside' }],
+    ['Step aside, please', { do: 'aside' }],
+    ['Let me through', { do: 'aside' }],
+    ["You're blocking my view", { do: 'aside' }],
+    ['Go away', { do: 'back', metres: 2.5 }],
+    ['You are too close to me', { do: 'back' }],
+    ['Walk around the table', { do: 'round', what: 'chair' }],
+    ['Go all the way round the stove', { do: 'round', what: 'stove' }],
+    ['Walk in a circle', { do: 'round' }],
+    ['Walk around me', { do: 'orbit' }],
+    ['Touch the stove', { do: 'touch', what: 'stove' }],
+    ['Put your hand on the window', { do: 'touch', what: 'window' }],
+    ['Look out of the window', { do: 'look', at: 'window' }],
+    ['Turn to face the window', { do: 'look', at: 'window' }],
+    ['Go and look out of the window', { do: 'go', to: 'window' }],
+    ['Meet me at the window', { do: 'go', to: 'window' }],
+    ['Wait for me by the stove', { do: 'go', to: 'stove' }],
+    ['Take three steps toward the window', { do: 'go', to: 'window', metres: 1.95 }],
+    ['Follow me to the window', { do: 'follow' }],
+    ['Look up', { do: 'glance', way: 'up' }],
+    ['Look up at the ceiling', { do: 'glance', way: 'up' }],
+    ['Look to your left', { do: 'glance', way: 'left' }],
+    // Facing the visitor, their left is the avatar's right.
+    ['Look to my left', { do: 'glance', way: 'right' }],
+    ['Look over there', { do: 'glance', way: 'there' }],
+    ['Turn your back', { do: 'turn', side: 'around' }],
+    ['Pull up a chair', { do: 'sit' }],
+    ['Stand here', { do: 'there' }],
+    ['Run!', { do: 'pace', pace: 'faster' }],
+    ['Hold it', { do: 'stay' }],
+    ['Wait a second', { do: 'stay' }],
+    ['Pause', { do: 'stay' }],
+    ['Smile', { do: 'feel', feeling: 'happy' }],
+    ['Give me a big smile', { do: 'feel', feeling: 'happy' }],
+    ['Look surprised', { do: 'feel', feeling: 'surprised' }],
+    ['Pull an angry face', { do: 'feel', feeling: 'angry' }],
+    ['Show me your sad face', { do: 'feel', feeling: 'sad' }],
+    ['Smile for the camera', { do: 'perform', move: 'pose' }],
+    ['Let me see you dance', { do: 'perform', move: 'dance' }],
+    ['Pause the radio', { do: 'use', what: 'radio', on: false }],
+    ["Let's see you spin", { do: 'perform', move: 'spin' }],
+    ['Next, please', { do: 'tour', stops: 1 }],
+    ['Look right at me', { do: 'face' }],
+    ['Look down at your shoes', { do: 'glance', way: 'down' }],
+    ['Look over your shoulder', { do: 'turn', side: 'around' }],
+    ['Circle the table', { do: 'round', what: 'chair' }],
+    ['Come and see the window', { do: 'show', what: 'window' }],
+    ['Stand here with me', { do: 'come' }],
+    ['Stand here for a moment', { do: 'there' }],
+    ['Sit down for a while', { do: 'sit' }],
+    ['Run faster', { do: 'pace', pace: 'faster' }],
+    ['What is it for?', { do: 'show', what: 'stove' }],
+    // "That radio" is the radio, whatever was spoken of last.
+    ['Turn that radio off', { do: 'use', what: 'radio', on: false }]
+  ])('%s', (text, action) => expect(hear(text, kitchen)).toEqual(only(action)))
+
+  test('"it" is what was spoken of last, before this or a moment ago', () => {
+    const [stove, chair] = ['stove', 'chair']
+    expect(hear('Light it', kitchen)).toEqual(only({ do: 'use', what: stove, on: true }))
+    expect(hear('Look at it', kitchen)).toEqual(only({ do: 'look', at: stove }))
+    expect(hear('Walk over to it', kitchen)).toEqual(only({ do: 'go', to: stove }))
+    expect(hear('Show it to me', kitchen)).toEqual(only({ do: 'show', what: stove }))
+    expect(hear('Tell me more about it', kitchen)).toEqual(only({ do: 'show', what: stove }))
+    expect(hear('Go to the chair and sit on it', { ...kitchen, it: undefined }).actions).toEqual([
+      { do: 'go', to: chair },
+      { do: 'sit', on: chair }
+    ])
+    expect(hear('Go to the stove and light it', { ...kitchen, it: undefined }).actions).toEqual([
+      { do: 'go', to: stove },
+      { do: 'use', what: stove, on: true }
+    ])
+    // Nobody sits on a stove, and nothing at all is "it" before anything has been named.
+    expect(hear('Sit on it', kitchen).actions).toEqual([])
+    expect(hear('Look at it', { ...kitchen, it: undefined }).actions).toEqual([])
+  })
+
+  test('"it" is for the conversation once that has moved on, except in an order', () => {
+    const later = { ...kitchen, moved: true }
+    for (const text of ['Tell me more about it', 'Explain it', 'What is it for?'])
+      expect(hear(text, later).actions, text).toEqual([])
+    expect(hear('Light it', later)).toEqual(only({ do: 'use', what: 'stove', on: true }))
+    // Naming something in the same breath brings it back.
+    expect(hear('Look at the radio and tell me about it', later).actions).toEqual([
+      { do: 'look', at: 'radio' },
+      { do: 'show', what: 'radio' }
+    ])
+  })
+
+  test('carrying on needs something to carry on with', () => {
+    for (const text of [
+      'Keep going',
+      'Carry on',
+      'Continue where you left off',
+      'Resume the tour',
+      'Go on, please'
+    ]) {
+      expect(hear(text, { ...kitchen, paused: true }), text).toEqual(only({ do: 'resume' }))
+      expect(hear(text, kitchen).actions, text).toEqual([])
+    }
+  })
+
+  test('there is no tour of an empty room', () => {
+    for (const text of ['Give me a tour', 'What else is there?', 'Next'])
+      expect(hear(text, { things: [{ id: 'chair', words: ['chair'], seat: true }] }).actions, text).toEqual(
+        []
+      )
+  })
+
+  test.each([
+    'Show me everything about whales',
+    'Next week I am away',
+    'Next, tell me a joke',
+    'What else is there to know about bread?',
+    'What is it?',
+    'Where did you go to school?',
+    'I want to see you tomorrow',
+    'Let me pass on that one',
+    'Touch wood',
+    'Feel free to ask',
+    'Look up the word serendipity',
+    'Look sad movies are fine by me',
+    'You look tired',
+    'Be serious',
+    'Run a marathon with me one day',
+    'Walk round the corner to the shop',
+    'Go around telling people',
+    'Stand by for news',
+    'Pause for thought',
+    'Continue the story',
+    'Make a circle with your arms',
+    "I can't see you tonight",
+    'Can I get by without eggs?',
+    'I need to get past this',
+    'Let me pass the salt',
+    'Stand by me is a great song',
+    'Go away for the weekend',
+    'Make way for ducklings',
+    'Follow me on Instagram',
+    'Next question',
+    'The next thing I want to know is your age',
+    'Give me a tour of your day',
+    'Explain it like I am five',
+    'Smile less',
+    'Look happy to see me',
+    'Carry on without me',
+    'Run along',
+    'Smile more often',
+    'Make a happy ending for the story',
+    'Take a tour of Paris'
+  ])('conversation: %s', (text) =>
+    expect(hear(text, { ...kitchen, paused: true })).toEqual({ actions: [], question: text })
+  )
+})

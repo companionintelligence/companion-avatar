@@ -2,6 +2,7 @@ import { act, renderHook } from '@testing-library/react'
 import type { Stage } from '@ci-avatar/engine/walk'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
+import type { PerformanceData } from './emote/emoteTypes'
 import type { AgentConfig } from './useAgent'
 
 /**
@@ -11,7 +12,8 @@ import type { AgentConfig } from './useAgent'
  */
 
 vi.mock('./emote/useEmoteService', () => {
-  const service = { state: {}, actions: { performAction: () => {}, reset: () => {}, onBargeIn: () => {} } }
+  const performAction = (look: PerformanceData) => void looks.push(look)
+  const service = { state: {}, actions: { performAction, reset: () => {}, onBargeIn: () => {} } }
   return { useEmoteService: () => service }
 })
 vi.mock('./visemes/useVisemeService', () => {
@@ -25,14 +27,23 @@ vi.mock('./animation/useAnimationService', () => {
   }
   return { useAnimationService: () => service }
 })
-vi.mock('./vad/vadAssets', () => ({ vadAssetPaths: () => ({ baseAssetPath: '/vad/', onnxWASMBasePath: '/vad/' }) }))
+vi.mock('./vad/vadAssets', () => ({
+  vadAssetPaths: () => ({ baseAssetPath: '/vad/', onnxWASMBasePath: '/vad/' })
+}))
 
 class FakeAudioContext {
   state = 'running'
   currentTime = 0
   destination = {}
   createGain = () => ({ gain: { value: 0 }, connect() {}, disconnect() {} })
-  createBufferSource = () => ({ buffer: null, onended: null, connect() {}, disconnect() {}, start() {}, stop() {} })
+  createBufferSource = () => ({
+    buffer: null,
+    onended: null,
+    connect() {},
+    disconnect() {},
+    start() {},
+    stop() {}
+  })
   createAnalyser = () => ({ connect() {}, disconnect() {} })
   decodeAudioData = () => Promise.resolve({ duration: 1 })
 }
@@ -41,6 +52,8 @@ class FakeAudioContext {
 let asked: string[] = []
 /** What was sent to be spoken. */
 let spoken: string[] = []
+/** What the face was asked to show. */
+let looks: PerformanceData[] = []
 /** Leaves the model's reply open after its first sentence, as if more were still to come. */
 let hold = false
 
@@ -93,6 +106,14 @@ const kitchen: Stage = {
   ],
   seats: []
 }
+/** The same kitchen with something more to see. */
+const pantry: Stage = {
+  ...kitchen,
+  things: [
+    ...kitchen.things,
+    { id: 'window', label: 'Window', words: ['window'], at: [-2.4, 1.4, -2], line: 'It looks onto the yard.' }
+  ]
+}
 const config: AgentConfig = {
   llm: { llm_provider: 'proxy', activation_state: 'chat-only', proxy_url: '/api/chat' },
   tts: { mode: 'remote' },
@@ -102,9 +123,9 @@ const config: AgentConfig = {
 
 const wait = (ms: number) => act(() => new Promise<void>((resolve) => setTimeout(resolve, ms)))
 
-async function mount() {
+async function mount(place = kitchen) {
   const [{ useAgent }, stage] = await Promise.all([import('./useAgent'), import('./stage')])
-  stage.enterStage(kitchen)
+  stage.enterStage(place)
   stage.setStageStatus({ ready: true })
   const hook = renderHook(() => useAgent(config))
   // The model service becomes ready 100 ms after mounting.
@@ -131,6 +152,7 @@ async function mount() {
 beforeEach(() => {
   asked = []
   spoken = []
+  looks = []
   hold = false
   vi.spyOn(console, 'log').mockImplementation(() => {})
   vi.spyOn(console, 'warn').mockImplementation(() => {})
@@ -207,6 +229,44 @@ it('stops talking and walking without a word', async () => {
   expect(asked).toEqual([])
   expect(spoken).toHaveLength(before)
   expect(chat().at(-1)).toBe('You: Stop')
+})
+
+it('smiles when asked to, without a word', async () => {
+  const { say } = await mount()
+  await say('Smile')
+  expect(looks).toEqual([{ emotion: 'happy', holdTime: expect.any(Number) }])
+  expect([asked, spoken]).toEqual([[], []])
+})
+
+it('gives a tour, answers a question on the way, and says when that was all', async () => {
+  const { stage, say, walk, chat } = await mount(pantry)
+  await say('Give me a tour')
+  await walk(6)
+  expect(stage.ACKNOWLEDGEMENTS.tour).toContain(spoken[0])
+  expect(spoken.slice(1)).toEqual(['Two rings are enough.'])
+  await say('Do you bake bread?')
+  expect(asked).toEqual(['Do you bake bread?'])
+  // The answer comes first. The tour goes on after it.
+  await walk(5)
+  expect(spoken.at(-1)).toBe('Bread wants time.')
+  await walk(20)
+  expect(spoken.at(-1)).toBe('It looks onto the yard.')
+  // The fake audio never ends, so the voice holds the last line back. The chat has it.
+  expect(chat().at(-1)).toBe(`Avatar: ${stage.TOURED}`)
+})
+
+it('picks a tour up where a stop left it, and otherwise takes "keep going" as conversation', async () => {
+  const { stage, say, walk } = await mount(pantry)
+  await say('Keep going')
+  expect(asked).toEqual(['Keep going'])
+  await say('Give me a tour')
+  await walk(2)
+  await say('Stop')
+  expect(stage.director.busy).toBe(false)
+  await say('Keep going')
+  expect(asked).toHaveLength(1)
+  expect(stage.director.current).toEqual({ do: 'tour', stops: 2 })
+  expect(stage.ACKNOWLEDGEMENTS.resume).toContain(spoken.at(-1))
 })
 
 it('does not talk over a reply when a button moves the avatar', async () => {

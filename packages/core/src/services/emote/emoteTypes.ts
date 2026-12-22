@@ -171,6 +171,8 @@ export interface PerformanceData {
   bcounter?: number // Utterance counter for gaze behavior
   bargein?: boolean // Interruption signal
   relaxTime?: number // Relaxation time 
+  /** How long the whole look stays before it starts to relax, ms: a smile that was asked for. */
+  holdTime?: number
 }
 
 // GazeOptions moved to emoteConfig.ts

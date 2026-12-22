@@ -29,6 +29,8 @@ export interface StageStatus {
   size: number
   /** Whether the avatar is away from its place, so "go back" means something. */
   away: boolean
+  /** Whether a walk was cut short that "keep going" would take up again. */
+  paused: boolean
   /** The ids of the things that are on: a record playing, a stove lit. */
   using: readonly string[]
 }
@@ -41,6 +43,7 @@ const atRest: StageStatus = {
   following: false,
   size: 1,
   away: false,
+  paused: false,
   using: []
 }
 
@@ -135,11 +138,8 @@ export interface Heard {
 export function takeOrders(text: string, name?: string): Heard | undefined {
   if (!StageState.get().ready) return undefined
   const { actions, question } = hear(text, director.vocabulary(name))
-  if (!actions.length) {
-    // Only talk, so the avatar turns to whoever is talking.
-    director.attend()
-    return undefined
-  }
   director.order(actions)
-  return { actions, question }
+  // The reply engine answers what is left. The avatar turns to whoever is asking, and a tour waits for the answer.
+  if (question) director.listen()
+  return actions.length ? { actions, question } : undefined
 }

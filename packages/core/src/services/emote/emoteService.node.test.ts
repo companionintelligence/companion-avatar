@@ -161,6 +161,25 @@ describe('startPerformance', () => {
     expect(s.relaxationTime).toBeGreaterThanOrEqual(s.performanceStartTime + 5000)
   })
 
+  it('keeps a look that is held, then lets it fade', () => {
+    let now = 1000
+    vi.spyOn(performance, 'now').mockImplementation(() => now)
+    const s = initializeEmoteState()
+    startPerformance(s, { emotion: 'happy', holdTime: 5000 }, 0)
+    const smile = () => {
+      emoteUpdate(s, 0.016, defaultEmoteConfig)
+      return s.targets.mouthSmile!
+    }
+    const full = moodConfigurations.happy.baseline.mouthSmile!
+    now = 5900
+    expect(smile()).toBeCloseTo(full, 5)
+    now = 7000
+    expect(smile()).toBeLessThan(full)
+    now = 8001
+    expect(smile()).toBeLessThan(0.01)
+    expect(s.currentEmotion).toBe('neutral')
+  })
+
   it('is a safe no-op when no performance data is supplied', () => {
     const s = initializeEmoteState()
     const res = startPerformance(s, undefined as never, 0)

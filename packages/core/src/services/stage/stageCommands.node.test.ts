@@ -6,15 +6,15 @@ import { commandsFor } from './stageCommands'
 import { acknowledge, helpLine, movementSentences, sentencesOf } from './stageReplies'
 
 const states = [
-  { seated: false, following: false, away: false, using: [] },
-  { seated: true, following: false, away: true, using: [] },
-  { seated: false, following: true, away: true, using: [] }
+  { seated: false, following: false, away: false, paused: false, using: [] },
+  { seated: true, following: false, away: true, paused: true, using: [] },
+  { seated: false, following: true, away: true, paused: false, using: [] }
 ]
 describe('the buttons', () => {
   it.each(SCENES.map((scene) => [scene.label, scene.stage] as const))(
     '%s: saying what a button says does what the button does',
     (_, stage) => {
-      const vocabulary = new Director(stage).vocabulary()
+      const vocabulary = { ...new Director(stage).vocabulary(), paused: true }
       const on = { ...states[0], using: stage.things.map(({ id }) => id) }
       for (const state of [...states, on])
         for (const command of Object.values(commandsFor(stage, state)).flat())
@@ -33,7 +33,8 @@ describe('the buttons', () => {
       commandsFor({ things: stage.things, seats: [seat] as never }, state).walk.map(({ id }) => id)
     expect(ids(states[0])).toEqual(expect.arrayContaining(['follow', 'sit']))
     expect(ids(states[0])).not.toEqual(expect.arrayContaining(['home']))
-    expect(ids(states[1])).toEqual(expect.arrayContaining(['stand', 'home']))
+    expect(ids(states[1])).toEqual(expect.arrayContaining(['stand', 'home', 'resume']))
+    expect(ids(states[2])).not.toContain('resume')
     expect(ids(states[1])).not.toContain('sit')
     expect(ids(states[2])).toContain('stay')
     expect(ids(states[2])).not.toContain('follow')
@@ -53,8 +54,13 @@ describe('what the avatar says about moving', () => {
   it('says something as a walk starts, and nothing for a stop or a gesture', () => {
     for (const order of ['Walk forward', 'Go three metres to the left', 'Come closer', 'Follow me'])
       expect(acknowledge(hear(order, {}).actions), order).toMatch(/[.!?]$/)
-    for (const order of ['Stop', 'Give me a wave', 'Turn around', 'Dance for me'])
+    for (const order of ['Stop', 'Give me a wave', 'Turn around', 'Dance for me', 'Smile', 'Look up'])
       expect(acknowledge(hear(order, {}).actions), order).toBeUndefined()
+  })
+
+  it('leads into a tour, and lets one more thing speak for itself', () => {
+    expect(acknowledge([{ do: 'tour' }])).toMatch(/[.!?]$/)
+    expect(acknowledge([{ do: 'tour', stops: 1 }])).toBeUndefined()
   })
 
   it('never says the same line twice running', () => {
@@ -75,6 +81,7 @@ describe('what the avatar says about moving', () => {
     for (const { stage } of SCENES) {
       const help = helpLine(stage)
       expect(help.includes('have a seat')).toBe(stage.seats.length > 0)
+      expect(help.includes('give you a tour')).toBe(stage.things.length > 1)
       for (const thing of stage.things.slice(0, 3)) expect(help).toContain(thing.label.toLowerCase())
     }
   })
@@ -85,11 +92,16 @@ describe('what the avatar says about moving', () => {
       const vocabulary = new Director(stage).vocabulary()
       const orders = sentencesOf(helpLine(stage)).flatMap((line) => {
         const [, how, what] = /^(Ask me to|I can show you|I could) (.*?)(?:, too)?\.$/.exec(line) ?? []
-        return how ? parts(what).map((it) => (how === 'I can show you' ? `show me ${it}` : it.replace('you', 'me'))) : []
+        return how
+          ? parts(what).map((it) => (how === 'I can show you' ? `show me ${it}` : it.replace('you', 'me')))
+          : []
       })
       expect(orders.length, label).toBeGreaterThan(3)
       for (const order of orders)
-        expect(hear(order, vocabulary), `${label}: ${order}`).toEqual({ actions: [expect.anything()], question: '' })
+        expect(hear(order, vocabulary), `${label}: ${order}`).toEqual({
+          actions: [expect.anything()],
+          question: ''
+        })
     }
   })
 })

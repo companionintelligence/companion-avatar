@@ -598,6 +598,293 @@ describe('starting and stopping a thing', () => {
   })
 })
 
+describe('a tour', () => {
+  const lines = (events: StageEvent[]) =>
+    events.flatMap((event) => (event.type === 'say' ? [event.line] : []))
+
+  test('shows everything, nearest first, waits for the talk to end, and says when it is over', () => {
+    const { director, ask, run, see, events } = on()
+    director.place({ x: -2.6, z: 1, yaw: 0 })
+    ask('Give me a tour')
+    run(40, () => lines(events).length > 0)
+    expect(lines(events)).toEqual(['It looks out on the garden.'])
+    // The voice is still going, so there is no second line over the first.
+    see({ talking: true })
+    run(15, () => false)
+    expect(lines(events)).toHaveLength(1)
+    see({ talking: false })
+    run(60, () => !director.busy)
+    expect(lines(events)).toEqual(['It looks out on the garden.', 'My books live here.'])
+    expect(events.filter(({ type }) => type === 'toured')).toHaveLength(1)
+  })
+
+  test('"what else is there?" shows one thing that has not been shown yet', () => {
+    const { ask, run, events } = on()
+    ask('Show me the shelf')
+    run()
+    ask('What else is there?')
+    run()
+    expect(lines(events)).toEqual(['My books live here.', 'It looks out on the garden.'])
+    expect(events.some(({ type }) => type === 'toured')).toBe(false)
+    // With nothing left it starts again rather than have nothing to say.
+    ask('What else is there?')
+    run()
+    expect(lines(events)).toHaveLength(3)
+  })
+
+  test('waits for the answer to a question on the way', () => {
+    const { director, ask, run, see, events } = on()
+    ask('Give me a tour')
+    run(30, () => !!director.point)
+    director.listen()
+    run(6, () => false)
+    see({ talking: true })
+    run(6, () => false)
+    expect(lines(events)).toHaveLength(1)
+    see({ talking: false })
+    run(30, () => lines(events).length > 1)
+    expect(lines(events)).toHaveLength(2)
+  })
+
+  test('goes on without an answer that never comes', () => {
+    const { director, ask, run, events } = on()
+    ask('Give me a tour')
+    run(30, () => !!director.point)
+    director.listen()
+    run(30, () => lines(events).length > 1)
+    expect(lines(events)).toHaveLength(2)
+  })
+
+  test('is taken up again where a stop or another order left it', () => {
+    const { director, ask, run, events } = on()
+    ask('Give me a tour')
+    run(40, () => lines(events).length > 1)
+    ask('Stop')
+    run(1, () => false)
+    expect(director.busy).toBe(false)
+    expect(director.vocabulary().paused).toBe(true)
+    ask('Look at the couch')
+    run()
+    ask('Keep going')
+    run(60)
+    // The second thing was cut short, so it is shown again. The first is not.
+    const [first, second] = lines(events)
+    expect(lines(events)).toEqual([first, second, second])
+    expect(director.vocabulary().paused).toBe(false)
+  })
+})
+
+describe('carrying on', () => {
+  test('a walk together outlasts an errand', () => {
+    const { director, ask, run, see } = on(room, { solid: true })
+    ask('Follow me')
+    see({ viewer: { x: 0, z: 2.6 } })
+    run(3, () => false)
+    ask('Look at the window')
+    expect(director.walker.mode).toBe('Stay')
+    run(8, () => director.walker.mode === 'Follow')
+    expect(director.walker.mode).toBe('Follow')
+  })
+
+  test('and a stop ends it until it is asked for again', () => {
+    const { director, ask, run } = on(room, { solid: true })
+    ask('Follow me')
+    run(1, () => false)
+    ask('Stop')
+    run(5, () => false)
+    expect(director.walker.mode).toBe('Stay')
+    ask('Keep going')
+    run(1, () => false)
+    expect(director.walker.mode).toBe('Follow')
+  })
+
+  test('is forgotten once the talk has moved on, and after a while', () => {
+    const { director, ask, run } = on()
+    const stopped = () => {
+      ask('Go to the shelf')
+      run(1, () => false)
+      ask('Stop')
+      return director.vocabulary().paused
+    }
+    expect(stopped()).toBe(true)
+    director.listen()
+    expect(director.vocabulary().paused).toBe(false)
+    expect(stopped()).toBe(true)
+    run(310, () => false)
+    expect(director.vocabulary().paused).toBe(false)
+  })
+
+  test('"it" is what was shown until the visitor asks about something else', () => {
+    const { director, ask, run, events } = on()
+    ask('Show me the window')
+    run()
+    expect(director.vocabulary()).toMatchObject({ it: 'window', moved: false })
+    director.listen()
+    expect(director.vocabulary()).toMatchObject({ it: 'window', moved: true })
+    ask('Sit on the couch')
+    run()
+    expect(director.vocabulary()).toMatchObject({ it: 'couch', moved: false })
+    expect(events.filter(({ type }) => type === 'refused')).toEqual([])
+  })
+
+  test('"it" is forgotten too', () => {
+    const { director, ask, run } = on()
+    ask('Look at the window')
+    run(60, () => false)
+    expect(director.vocabulary().it).toBe('window')
+    run(60, () => false)
+    expect(director.vocabulary().it).toBeUndefined()
+  })
+})
+
+describe('around the visitor and around the furniture', () => {
+  // An open floor with one table on it.
+  const hall: Stage = {
+    ...room,
+    floor: { bounds: [rect(0, -1, 9, 9)], objects: [rect(0, -2.2, 1.4, 0.8)], circles: [] },
+    things: [
+      { id: 'table', label: 'Table', words: ['table'], at: [0, 0.75, -2.2] },
+      { id: 'window', label: 'Window', words: ['window'], at: [-4.4, 1.5, -1] }
+    ]
+  }
+  /** Where the avatar has been, for the whole of an order. */
+  const trail = (scene: ReturnType<typeof on>, seconds = 60) => {
+    const points: Point[] = []
+    scene.run(seconds, () => {
+      points.push({ ...scene.director.position })
+      return !scene.director.busy
+    })
+    return points
+  }
+  /** Radians swept around a point: a full turn is one lap. */
+  const swept = (points: Point[], centre: Point) =>
+    points.reduce(
+      (sum, point, i) => sum + (i ? delta(heading(centre, points[i - 1]), heading(centre, point)) : 0),
+      0
+    )
+
+  test('stands in front of the visitor, facing them', () => {
+    const scene = on(hall, { solid: true })
+    scene.see({ viewer: { x: 1, z: 1.4 }, look: Math.PI / 2 })
+    scene.ask('Stand in front of me')
+    scene.run()
+    const { position } = scene.director
+    expect(distance(position, { x: 1, z: 1.4 })).toBeGreaterThan(1.1)
+    expect(distance(position, { x: 1, z: 1.4 })).toBeLessThan(1.75)
+    expect(Math.abs(delta(Math.PI / 2, heading({ x: 1, z: 1.4 }, position)))).toBeLessThan(0.35)
+    scene.run(3, () => false)
+    expect(Math.abs(delta(scene.director.yaw, heading(position, { x: 1, z: 1.4 })))).toBeLessThan(0.35)
+  })
+
+  test("steps out of the visitor's way, to the side it is on already", () => {
+    for (const x of [-0.2, 0.2]) {
+      const scene = on(hall, { solid: true })
+      scene.director.place({ x, z: 0, yaw: 0 })
+      scene.ask('Get out of the way')
+      scene.run()
+      expect(Math.sign(scene.director.position.x)).toBe(Math.sign(x))
+      expect(Math.abs(scene.director.position.x)).toBeGreaterThan(0.75)
+    }
+  })
+
+  test('walks all the way round a table and ends where it began', () => {
+    const scene = on(hall)
+    scene.ask('Walk around the table')
+    const points = trail(scene)
+    expect(Math.abs(swept(points, { x: 0, z: -2.2 }))).toBeGreaterThan(Math.PI * 1.9)
+    expect(points.every((point) => free(point, hall.floor))).toBe(true)
+    expect(Math.max(...points.map((point) => distance(point, { x: 0, z: -2.2 })))).toBeLessThan(2.6)
+    expect(scene.events.at(-1)).toMatchObject({ type: 'done' })
+  })
+
+  test('says so when there is no way round', () => {
+    const scene = on(hall)
+    scene.ask('Walk around the window')
+    scene.run()
+    expect(scene.events).toContainEqual(expect.objectContaining({ type: 'refused', trouble: 'route' }))
+  })
+
+  test('walks in a circle beside itself', () => {
+    const scene = on(hall)
+    scene.ask('Walk in a circle')
+    const points = trail(scene)
+    const length = points.reduce((sum, point, i) => sum + (i ? distance(points[i - 1], point) : 0), 0)
+    expect(length).toBeGreaterThan(4)
+    expect(length).toBeLessThan(5.5)
+    expect(distance(points[0], points.at(-1)!)).toBeLessThan(0.1)
+  })
+
+  test('goes round a person without crowding them', () => {
+    const scene = on(hall, { solid: true })
+    scene.ask('Walk around me')
+    const points = trail(scene)
+    expect(Math.abs(swept(points, visitor.viewer))).toBeGreaterThan(Math.PI * 1.9)
+    expect(Math.min(...points.map((point) => distance(point, visitor.viewer)))).toBeGreaterThan(0.9)
+  })
+
+  test('takes only so many steps toward a thing', () => {
+    const scene = on(hall)
+    scene.ask('Take two steps toward the window')
+    const points = trail(scene)
+    expect(distance(points[0], points.at(-1)!)).toBeCloseTo(1.3, 1)
+    expect(scene.director.position.x).toBeLessThan(-0.9)
+  })
+})
+
+describe('small things to ask for', () => {
+  test('looks some way for a moment without moving its feet', () => {
+    const { director, ask, run, see, events } = on()
+    ask('Look up')
+    run(1, () => false)
+    expect(director.gaze![1]).toBeGreaterThan(3)
+    ask('Look to your left')
+    run(1, () => false)
+    // Facing +Z, its own left is +X.
+    expect(director.gaze![0]).toBeGreaterThan(1)
+    run()
+    expect(director.gaze).toBeUndefined()
+    expect(distance(director.position, room.start)).toBe(0)
+
+    ask('Look over there')
+    run()
+    expect(events).toContainEqual(expect.objectContaining({ type: 'refused', trouble: 'aim' }))
+    see({ aim: { x: -2, z: 1 } })
+    ask('Look over there')
+    run(1, () => false)
+    expect(director.gaze).toEqual([-2, 0, 1])
+  })
+
+  test('lays a hand on a thing without starting it', () => {
+    const use = { on: 'Open the window', off: 'Close the window', line: 'Let some air in.' }
+    const { director, ask, run, names } = on({ ...room, things: [{ ...room.things[1], use }] })
+    ask('Touch the window')
+    run(30, () => !!director.touch)
+    expect(director.touch).toEqual([-3.9, 1.5, -1])
+    run()
+    expect(director.touch).toBeUndefined()
+    expect(director.using).toEqual([])
+    expect(names()).toEqual([])
+  })
+
+  test('smiles without breaking its stride', () => {
+    const { director, ask, run, events } = on()
+    ask('Go to the shelf')
+    run(1, () => false)
+    ask('Smile')
+    expect(events).toContainEqual({ type: 'feel', feeling: 'happy' })
+    expect(director.moving).toBe(true)
+  })
+
+  test('an order that is done already does not cost the next one', () => {
+    const use = { on: 'Open the window', off: 'Close the window', line: 'Let some air in.' }
+    const { ask, run, names, events } = on({ ...room, things: [{ ...room.things[1], use }] })
+    ask('Close the window and give me a wave')
+    run()
+    expect(names()).toEqual(['refused', 'perform'])
+    expect(events).toContainEqual({ type: 'perform', move: 'wave' })
+  })
+})
+
 describe('checkStage', () => {
   test('passes a room that works', () => expect(checkStage(room)).toEqual([]))
   test('names what is wrong with one that does not', () => {
