@@ -1,6 +1,6 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { stories, messages, model, partition, clauses, rows, prepare } from './turn.mjs'
+import { stories, messages, model, partition, clauses, rows, prepare, speechVocabulary } from './turn.mjs'
 
 const meta = { served: 'beta-max', status: 200, id: 'trial', reported: model, backend: 'ollama' }
 const reply = { model, done: true, message: { content: 'What are you cooking?' } }
@@ -18,7 +18,10 @@ test('A misplaced readiness probe uses a fresh session and never includes visito
 })
 test('Preparation is bounded, abortable and never retries a wrong model', async () => {
   const ctrl = new AbortController()
-  for (const [change, count] of [[{ served: 'peer' }, 3], [{ reported: 'other' }, 1]]) {
+  for (const [change, count] of [
+    [{ served: 'peer' }, 3],
+    [{ reported: 'other' }, 1]
+  ]) {
     let n = 0
     const request = () => {
       n++
@@ -96,4 +99,26 @@ test('Release the first clause early while preserving all spoken words', () => {
   }
   assert.deepEqual(phrases, ['The moon is very far away'])
   assert.equal([...phrases, ...partition(rest, true).phrases].join(' '), sentence)
+})
+
+test('Speak a meaningful short opener without waiting for the whole response', () => {
+  const text = "It's an optical illusion, because your brain compares sizes"
+  assert.deepEqual(partition(text, false, true), {
+    phrases: ["It's an optical illusion,"],
+    rest: 'because your brain compares sizes'
+  })
+  for (const start of ['Yes, of course', 'At noon, come in', 'It costs 19.95 today,']) {
+    assert.deepEqual(partition(start, false, true), { phrases: [], rest: start })
+  }
+  assert.deepEqual(partition(text), { phrases: [], rest: text })
+})
+
+test('Speech vocabulary stays local to the latest recipe and excludes visitor text', () => {
+  const meal = { id: 'supper' }
+  const context = [['Walk right. Can you help with my pasta?', 'Sure.']]
+  assert.equal(speechVocabulary(meal, []), undefined)
+  assert.equal(speechVocabulary({ id: 'wheels' }, context), undefined)
+  assert.equal(speechVocabulary(meal, context), 'pasta, sauce')
+  assert.equal(speechVocabulary(meal, [['Pasta', 'Lemon butter pasta']]), 'pasta, sauce, butter, lemon')
+  assert.equal(speechVocabulary(meal, [...context, ['Now rice', 'Got it.']]), undefined)
 })

@@ -30,6 +30,12 @@ A short readiness prompt primes the selected role. When the scheduler sends the 
 
 Run `pnpm exec vitest run scripts/live-stories apps/web/src/live` to exercise the cast, message history, stream decoding, phrase boundaries and route checks. Test timing separately using browser audio. Measure from the last visitor sound to the first generated speech sample and include interrupted or unavailable turns in the attempt log. A warm first conversation and a model cold start are separate measurements.
 
+## Hybrid speech
+
+Keep `AVATAR_ASR_PYTHON` on the client machine with its offline Whisper cache. For a supported Apple Metal installation set `AVATAR_ASR_DEVICE=mps`. Use `cpu` otherwise. Set `AVATAR_TTS_PYTHON` separately to a trusted, persistent Kokoro worker launcher. It receives the path to `speech.py` and the argument `tts`. For a private network worker, run the same script on the other machine with the same voices. Use an authenticated encrypted connection and forward the newline-delimited JSON pipes. Keep logs on stderr. Do not forward the Hub credentials.
+
+In this configuration microphone audio goes to the loopback recognizer, conversation text goes to the Hub, and only generated phrases go to the speech host. A movement-only turn skips both remote services. Set `AVATAR_EXPECTED_NODE` to require a particular serving host. Wait for readiness before recording. Before comparing timings, note the preparation time, model residency, concurrent encoders and simulator load. Retain slow attempts, cancellations and failures with the run.
+
 ## Walking and talking
 
 After building the app, start the regular server above with the required serving host, for example `AVATAR_EXPECTED_NODE=beta-max AVATAR_PORT=5179 node scripts/live-stories/server.mjs`. Open [Walk with Theo](http://127.0.0.1:5179/?walk=wheels) or another story ID. Use [Talk, Send and Move](../../docs/WALK.md#talk-and-walk) in the courtyard or on the immersive control strip.

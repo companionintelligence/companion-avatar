@@ -24,6 +24,7 @@ def recognizer():
             raise ValueError("Expected speech")
         segments, _ = engine.transcribe(audio, language="en", beam_size=1, best_of=1, temperature=0,
                                         condition_on_previous_text=False, without_timestamps=True,
+                                        hotwords=req.get("vocabulary"),
                                         chunk_length=min(24, len(audio)//16000+2))
         text = " ".join(s.text.strip() for s in segments if s.no_speech_prob < 0.85).strip()
         if not text:

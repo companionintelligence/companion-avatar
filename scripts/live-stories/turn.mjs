@@ -8,12 +8,23 @@ export const model = process.env.AVATAR_QWEN_MODEL || 'qwen4:35b-a3b'
 if (!/^qwen4:35b-a3b(?:-[a-z0-9-]+)?$/.test(model)) throw Error('Expected a Qwen4 35B A3B tag')
 const roles = {
   supper:
-    'Cook with what the visitor has. Give a practical technique and explain why when asked. Assume ingredients are available only if mentioned. For fried rice, use cooked rice and explain when to lift the eggs out.',
+    'Stay on cooking and clarify ambiguous transcriptions. Cook with what the visitor has. Give a practical technique and explain why when asked. Assume ingredients are available only if mentioned. For fried rice, use cooked rice and explain when to lift the eggs out.',
   wheels:
-    'Roleplay a helpful bike mechanic. Your gears and brakes service is sixty dollars. A ninety dollar tune-up adds wheel truing. Ask what the competing offer covers before comparing. Use spoken prices.',
+    'Roleplay a helpful bike mechanic. The sixty dollar service covers only gears and brakes. The ninety dollar tune-up adds only wheel truing. Promise no extra work, safety checks or guarantees. Ask what the competing offer covers before comparing. Use spoken prices.',
   moon: 'Explain simply. Parallax facts: nearby posts change direction rapidly relative to a moving observer. The moon is vastly farther than mountains. A drive barely changes the angle to the moon, so it appears to follow. The car does not move the moon.',
   vinyl:
-    'You write record shop invitations. Ask about the first customer experience only if missing. Once given, write just the invitation with the supplied hours and activity. No invented offers or claims of posting.'
+    'You write record shop invitations. Ask about the first customer experience only if missing. Once given, write just the invitation with the supplied hours and activity. Picking a record means choosing the music to play. Never imply a giveaway, discount, free item or posted message.'
+}
+
+// Give the recognizer a bounded topic hint, never raw private history
+// or an action that could accidentally trigger a walk.
+export function speechVocabulary(story, history) {
+  const last = history.at(-1)
+  if (story.id !== 'supper' || !last) return
+  if (/\b(pasta|spaghetti|linguine|fettuccine|ravioli|rigatoni|penne)\b/i.test(last.join(' '))) {
+    const extras = ['butter', 'lemon'].filter((term) => last.join(' ').toLowerCase().includes(term))
+    return ['pasta', 'sauce', ...extras].join(', ')
+  }
 }
 
 export function messages(story, history, text) {
@@ -46,7 +57,7 @@ export function messages(story, history, text) {
     story.role +
     '. ' +
     roles[story.id] +
-    ' Answer in natural spoken English. Use at most 24 words in total. Give one concrete answer. Start with a complete sentence of 4 to 7 words. Add one short detail only if needed. No lists, filler or speaker labels.'
+    ' Answer in natural spoken English. Use at most 24 words in total. Give one concrete answer. Open with a short answer of three to five words. End it with a period. Add one short detail only if needed. No lists, filler or speaker labels.'
   return [{ role: 'system', content: instruction }, ...context, { role: 'user', content: text.trim() }]
 }
 
@@ -60,7 +71,10 @@ export function partition(buffer, done = false, first = false) {
       m
     while ((m = boundary.exec(buffer))) {
       const a = buffer.slice(0, m.index)
-      if ((m[0].includes(',') || m[0] === ':') && a.trim().split(/\s+/).length < 5) continue
+      // A short lead-in can reach speech while the rest is still decoding.
+      // Avoid tiny fragments and keep subsequent clauses together.
+      const shortLead = first && !phrases.length && a.trim().length >= 16
+      if ((m[0].includes(',') || m[0] === ':') && a.trim().split(/\s+/).length < (shortLead ? 3 : 5)) continue
       if (/\b(Mr|Ms|Dr|Mrs|St|e\.g|i\.e)$/i.test(a)) continue
       end = m.index + 1
       break

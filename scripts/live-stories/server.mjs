@@ -8,7 +8,7 @@ import { createInterface } from 'node:readline'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { visitorTurn } from './motion.mjs'
-import { clauses, pool, prepare, stories, messages, model } from './turn.mjs'
+import { clauses, pool, prepare, stories, messages, model, speechVocabulary } from './turn.mjs'
 
 const root = resolve(fileURLToPath(new URL('../../apps/web/dist', import.meta.url)))
 const port = Number(process.env.AVATAR_PORT || 5179),
@@ -106,7 +106,9 @@ async function chat(input, res, signal) {
       emit({ ready: true })
       return
     }
-    const rawQuery = input.pcm ? (await asr.call({ pcm: input.pcm }, signal)).text : input.text
+    const rawQuery = input.pcm
+      ? (await asr.call({ pcm: input.pcm, vocabulary: speechVocabulary(story, turn.history) }, signal)).text
+      : input.text
     const query =
       story.id === 'wheels' && input.pcm
         ? rawQuery.replace(/\bgears and breaks\b/gi, 'gears and brakes')
