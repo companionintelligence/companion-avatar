@@ -56,6 +56,8 @@ let spoken: string[] = []
 let looks: PerformanceData[] = []
 /** Leaves the model's reply open after its first sentence, as if more were still to come. */
 let hold = false
+/** What the model answers. */
+let reply = ['Bread wants time', '.']
 
 const fakeFetch = vi.fn((input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
   const url = String(input)
@@ -66,7 +68,7 @@ const fakeFetch = vi.fn((input: RequestInfo | URL, init?: RequestInit): Promise<
   }
   if (url.startsWith('/api/chat')) {
     asked.push(body.messages.at(-1).content)
-    const events = ['Bread wants time', '.', ...(hold ? [' So does the dough', '.'] : [])].map((content) => ({
+    const events = [...reply, ...(hold ? [' So does the dough', '.'] : [])].map((content) => ({
       type: 'chunk',
       content
     }))
@@ -149,11 +151,14 @@ async function mount(place = kitchen) {
   return { hook, stage, say, walk, chat }
 }
 
+// Each test loads the agent again, which can take seconds on a busy machine.
+vi.setConfig({ testTimeout: 20_000 })
 beforeEach(() => {
   asked = []
   spoken = []
   looks = []
   hold = false
+  reply = ['Bread wants time', '.']
   vi.spyOn(console, 'log').mockImplementation(() => {})
   vi.spyOn(console, 'warn').mockImplementation(() => {})
   vi.stubGlobal('fetch', fakeFetch)
@@ -191,6 +196,16 @@ it('leaves conversation that only sounds like an order to the model', async () =
   await say('Can you follow a recipe?')
   expect(asked).toEqual(['Can you follow a recipe?'])
   expect(stage.director.busy).toBe(false)
+})
+
+it('takes no order from a reply, whatever the model writes', async () => {
+  reply = ['Follow me', '.', ' Light the stove', '.', ' Come here', '.']
+  const { stage, say, walk } = await mount()
+  await say('What should I say to you?')
+  await walk(2)
+  expect(asked).toHaveLength(1)
+  expect(spoken.join(' ')).toMatch(/^Follow me\. Light the stove\./)
+  expect([stage.director.busy, stage.director.current, stage.director.using]).toEqual([false, undefined, []])
 })
 
 it('says what a thing is started with, and nothing more', async () => {
