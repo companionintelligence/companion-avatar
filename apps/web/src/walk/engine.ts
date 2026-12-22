@@ -7,6 +7,7 @@ import { Walker, delta, heading, free, inside, distance, type Point, type Area }
 import { Room, corners } from './room'
 import { courtyard, demoArea, shadow } from './court'
 import { Panel } from './panel'
+import { frameWalker, resizeCourtyard } from './framing'
 import { walkRelative } from './relative'
 
 export interface WalkState {
@@ -388,6 +389,8 @@ export async function createWalk(
       roomBound = (await xr.requestReferenceSpace('bounded-floor').catch(() => undefined)) as
         | XRBoundedReferenceSpace
         | undefined
+      camera.clearViewOffset()
+      width = 0
       await renderer.xr.setSession(xr)
       space = renderer.xr.getReferenceSpace() ?? undefined
       if (!space) throw Error('No tracked floor')
@@ -444,12 +447,8 @@ export async function createWalk(
       if (width !== container.clientWidth || height !== container.clientHeight) {
         width = container.clientWidth
         height = container.clientHeight
-        camera.aspect = width / height
+        resizeCourtyard(camera, width, height)
         renderer.setSize(width, height, false)
-        const back = Math.max(5.65, 4.7 / camera.aspect)
-        camera.position.set(0, 2.85 + (back - 5.65) * 0.28, back)
-        camera.lookAt(0, 0.83, 0)
-        camera.updateProjectionMatrix()
       }
     }
     if (placed && session && (!area.bounds.length || !area.bounds.every((b) => inside(head, b))))
@@ -457,6 +456,7 @@ export async function createWalk(
     else if (placed) walker.tick(dt, area, head, look)
     model.visible = contact.visible = placed
     const p = walker.position
+    if (!session) frameWalker(camera, p)
     if (placed) {
       const live = host.session?.frame()
       const angle = T.MathUtils.clamp(delta(walker.yaw, heading(p, head)), -0.46, 0.46)
