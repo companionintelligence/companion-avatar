@@ -82,6 +82,11 @@ const roams: readonly Action['do'][] = [
   'ahead',
   'sit'
 ]
+/** Orders done on the spot that a close-up would miss. The camera steps back for them, and then comes back. */
+const onTheSpot = (action: Action) =>
+  ['point', 'raise', 'hand'].includes(action.do) ||
+  (action.do === 'glance' && !!action.arm) ||
+  (action.do === 'perform' && action.move === 'spin')
 /** From here the whole body fits, with room to move, metres. */
 const wide = { landscape: 2.9, portrait: 3.2 }
 /** How near a wall the camera may back up to, metres. */
@@ -276,10 +281,10 @@ export function Stage({
     const scale = group.scale.x * sight.size
     if (order.current !== current || director.steering) {
       order.current = current
-      const spins = current?.do === 'perform' && current.move === 'spin'
-      if (director.steering || (current && (roams.includes(current.do) || spins))) {
-        // A walk leaves the spot the close-up was for. A turn on the spot comes back to it.
-        watched.current = spins && !onlooker.managing ? 0 : undefined
+      const stays = !!current && onTheSpot(current)
+      if (director.steering || (current && roams.includes(current.do)) || stays) {
+        // A walk leaves the spot the close-up was for. A turn or a raised hand does not.
+        watched.current = stays && !onlooker.managing ? 0 : undefined
         if (!onlooker.managing) stepBack(away * scale)
       }
     }
