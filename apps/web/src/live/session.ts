@@ -1,6 +1,9 @@
 import type { Line, Phoneme } from './stage.mjs'
 export type Mode = 'Ready' | 'Opening microphone' | 'Listening' | 'Thinking' | 'Speaking'
+export const walkActions = ['Stay', 'Follow', 'Explore', 'Come', 'Left', 'Right'] as const
+export type WalkAction = (typeof walkActions)[number]
 type Events = {
+  movement?: { mode: 'mixed' | 'only'; apply: (action: WalkAction) => void }
   state: (mode: Mode) => void
   caption: (name: string, text: string) => void
   error: (text: string) => void
@@ -16,6 +19,8 @@ type Packet = {
   voice?: string
   done?: boolean
   ready?: boolean
+  motion?: WalkAction
+  local?: boolean
 }
 export async function* packets(stream: ReadableStream<Uint8Array>) {
   let tail = ''
@@ -58,6 +63,7 @@ export class LiveSession {
   private key = crypto.randomUUID()
   private abort?: AbortController
   private ctx?: AudioContext
+  private movementSuperseded = false
   private stream?: MediaStream
   private capture?: AudioContext
   private worklet?: AudioWorkletNode
@@ -112,8 +118,14 @@ export class LiveSession {
     this.stop()
     void this.ctx?.close()
   }
+  // A newer floor selection or Stay wins even when speech recognition is slow.
+  // Leave the conversational part of the original request and its audio intact.
+  supersedeMovement() {
+    this.movementSuperseded = true
+  }
   private begin() {
     this.stop()
+    this.movementSuperseded = false
     this.events.error('')
     this.abort = new AbortController()
     this.ctx ??= new AudioContext({ latencyHint: 'interactive' })
@@ -219,16 +231,46 @@ export class LiveSession {
       count = 0,
       done = false
     try {
-      const res = await request(this.story.id, this.key, payload, signal)
+      const movement = this.events.movement
+      let moved = false,
+        local = false
+      const res = await request(
+        this.story.id,
+        this.key,
+        movement ? { ...payload, walk: movement.mode } : payload,
+        signal
+      )
       if (!res.ok || !res.body) throw Error('No connection')
       for await (const part of packets(res.body)) {
         if (signal.aborted) return
+        if (done) throw Error('Unexpected extra packet')
         if (part.error) {
           this.stop()
           this.events.error(part.error)
           return
         }
         if (part.query) this.events.caption('You', part.query)
+        if (part.motion) {
+          if (
+            !part.query ||
+            !movement ||
+            !walkActions.includes(part.motion) ||
+            moved ||
+            route ||
+            part.speech ||
+            part.route
+          )
+            throw Error('Unexpected motion')
+          moved = true
+          if (!this.movementSuperseded) movement.apply(part.motion)
+        }
+        if (part.local) {
+          if (!moved || !part.done || route || part.speech || part.route) throw Error('Unexpected local result')
+          local = true
+          done = true
+          continue
+        }
+        if (movement?.mode === 'only' && (part.route || part.speech)) throw Error('Voice commands only')
         if (part.route) {
           this.events.route(part.route.served)
           route = true
@@ -240,7 +282,7 @@ export class LiveSession {
         }
         if (part.done) done = true
       }
-      if (!done || !count) throw Error('Disconnected')
+      if (!done || (!count && !local)) throw Error('Disconnected')
       this.finished = true
       this.complete()
     } catch {

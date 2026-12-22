@@ -7,7 +7,8 @@ import assert from 'node:assert/strict'
 
 const check = process.argv.includes('--check')
 const story = process.argv.find((v) => ['supper', 'wheels', 'moon', 'vinyl'].includes(v)) || 'vinyl'
-const origin = 'http://127.0.0.1:5191'
+const port = process.argv.includes('--live') ? 5179 : process.argv.includes('--voice') ? 5196 : 5191
+const origin = 'http://127.0.0.1:' + port
 const core = createRequire(resolve('packages/core/package.json'))
 const xr = createRequire(createRequire(core.resolve('@react-three/xr')).resolve('@pmndrs/xr'))
 const asset = (pkg, path) => readFileSync(resolve(dirname(xr.resolve(pkg)), '..', path), 'utf8')
@@ -178,6 +179,40 @@ try {
     await click(642, 355)
     await wait('Practice courtyard')
     await shot('exit')
+    if (port === 5196) {
+      // Delay the real local command response, as if recognition ran long.
+      // This regression uses typed input, so CI never opens the microphone.
+      const submit = async () => {
+        await page.getByRole('button', { name: 'More walk options' }).click()
+        const input = page.getByLabel('Type a command')
+        await input.fill('Follow me')
+        await input.press('Enter')
+      }
+      const delayed = Promise.withResolvers()
+      const url = origin + '/api/stories/turn'
+      await page.route(
+        url,
+        async (route) => {
+          const response = await route.fetch()
+          await delayed.promise
+          await route.fulfill({ response })
+        },
+        { times: 1 }
+      )
+      const pending = page.waitForRequest(url)
+      await submit()
+      await pending
+      await page.getByRole('button', { name: 'Stay', exact: true }).click()
+      await wait('Staying here')
+      delayed.resolve()
+      await page.locator('.walk-bottom[data-mode="Ready"]').waitFor()
+      assert.equal(await page.locator('[role=alert]').count(), 0)
+      assert.equal(await page.locator('.walk-heard').count(), 0)
+      await wait('Staying here')
+      await submit()
+      await page.getByRole('button', { name: 'Follow', pressed: true }).waitFor()
+      console.log('Stay superseded the delayed command. The next Follow worked.')
+    }
     assert.deepEqual(errors, [])
   }
 } finally {

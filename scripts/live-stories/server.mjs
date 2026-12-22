@@ -7,6 +7,7 @@ import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
+import { visitorTurn } from './motion.mjs'
 import { clauses, pool, prepare, stories, messages, model } from './turn.mjs'
 
 const root = resolve(fileURLToPath(new URL('../../apps/web/dist', import.meta.url)))
@@ -30,7 +31,8 @@ const media = {
   '.webmanifest': 'application/manifest+json'
 }
 const expected = process.env.AVATAR_EXPECTED_NODE
-if (!process.env.AVATAR_POOL_SOCKET && !(process.env.AVATAR_KEY_FILE && process.env.AVATAR_HUB))
+const walkOnly = process.env.AVATAR_WALK_ONLY === '1'
+if (!walkOnly && !process.env.AVATAR_POOL_SOCKET && !(process.env.AVATAR_KEY_FILE && process.env.AVATAR_HUB))
   throw Error('A Hub connection is required')
 function worker(kind) {
   const child = spawn(
@@ -68,7 +70,7 @@ function worker(kind) {
   }
 }
 const asr = worker('asr'),
-  tts = worker('tts')
+  tts = walkOnly ? undefined : worker('tts')
 const active = new Map()
 let state = 'warming'
 const fresh = () => ({ session: randomUUID(), history: [], busy: false })
@@ -78,6 +80,7 @@ async function chat(input, res, signal) {
   const story = stories.find((x) => x.id === input.id)
   if (
     !story ||
+    (walkOnly && (input.walk !== 'only' || input.prepare)) ||
     !/^[-0-9a-f]{36}$/.test(input.session) ||
     (!input.prepare && Boolean(input.pcm) === Boolean(input.text))
   )
@@ -108,8 +111,15 @@ async function chat(input, res, signal) {
       story.id === 'wheels' && input.pcm
         ? rawQuery.replace(/\bgears and breaks\b/gi, 'gears and brakes')
         : rawQuery
-    const messageList = messages(story, turn.history, query)
-    emit({ query })
+    const { motion, question } = visitorTurn(story, query, input.walk)
+    if (motion) emit({ query, motion })
+    if (input.walk === 'only' || (motion && !question)) {
+      if (!motion) emit({ error: 'Try “follow me”, “walk left” or “stay here”.' })
+      else emit({ done: true, local: true })
+      return
+    }
+    const messageList = messages(story, turn.history, question)
+    if (!motion) emit({ query })
     error = 'The requested Hub route is unavailable. Please try again.'
     const stream = pool({ session: turn.session, messages: messageList }, signal)
     const reply = []
@@ -126,7 +136,7 @@ async function chat(input, res, signal) {
       error = 'The Hub reply was interrupted. Please retry.'
     }
     signal.throwIfAborted()
-    turn.history = [...turn.history, [query, reply.join(' ')]].slice(-4)
+    turn.history = [...turn.history, [question, reply.join(' ')]].slice(-4)
     emit({ done: true })
   } catch {
     if (!signal.aborted) emit({ error })
@@ -153,7 +163,7 @@ const server = createServer(async (req, res) => {
     const path = new URL(req.url, origin).pathname
     if (path === '/api/stories/health' && req.method === 'GET') {
       res.setHeader('Content-Type', 'application/json')
-      return res.end(JSON.stringify({ state, model, expected }))
+      return res.end(JSON.stringify(walkOnly ? { state, mode: 'walk-only' } : { state, model, expected }))
     }
     if (req.method === 'POST' && path === '/api/stories/turn') {
       if (req.headers.origin !== origin || req.headers['content-type'] !== 'application/json') return deny(403)
@@ -177,7 +187,12 @@ const server = createServer(async (req, res) => {
     res.setHeader('Content-Type', media[extname(target)] || 'application/octet-stream')
     if (path === '/' || path === '/index.html')
       return res.end(
-        readFileSync(target, 'utf8').replace('<head>', '<head><meta name="avatar-live-stories" content="enabled">')
+        readFileSync(target, 'utf8').replace(
+          '<head>',
+          walkOnly
+            ? '<head><meta name="avatar-walk-only" content="enabled">'
+            : '<head><meta name="avatar-live-stories" content="enabled">'
+        )
       )
     createReadStream(target)
       .on('error', () => res.destroy())
@@ -190,22 +205,24 @@ const server = createServer(async (req, res) => {
 server.listen(port, '127.0.0.1')
 await once(server, 'listening')
 console.log('Starting speech workers', origin)
-await Promise.all([asr.ready, tts.ready])
-// An unrelated prompt exercises the actual requested route before enabling the microphone.
-try {
-  const seed = [
-    { role: 'system', content: 'Answer in one word.' },
-    { role: 'user', content: 'What shape is a coin?' }
-  ]
-  for await (const _ of clauses(
-    pool({ session: randomUUID(), messages: seed }, AbortSignal.timeout(30000)),
-    expected
-  )) {
-    /* Drain the warm-up without playing or saving it. */
+await Promise.all([asr.ready, tts?.ready])
+if (!walkOnly) {
+  // An unrelated prompt exercises the actual requested route before enabling the microphone.
+  try {
+    const seed = [
+      { role: 'system', content: 'Answer in one word.' },
+      { role: 'user', content: 'What shape is a coin?' }
+    ]
+    for await (const _ of clauses(
+      pool({ session: randomUUID(), messages: seed }, AbortSignal.timeout(30000)),
+      expected
+    )) {
+      /* Drain the warm-up without playing or saving it. */
+    }
+    console.log('Pool warm-up verified')
+  } catch {
+    console.warn('Placement pending. Every real turn will require its own verified route.')
   }
-  console.log('Pool warm-up verified')
-} catch {
-  console.warn('Placement pending. Every real turn will require its own verified route.')
 }
 state = 'ready'
-console.log('Speech ready', origin + '/?story=supper')
+console.log('Speech ready', origin + (walkOnly ? '/?walk=moon' : '/?story=supper'))

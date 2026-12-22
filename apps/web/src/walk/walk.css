@@ -223,3 +223,61 @@
     margin-bottom: 5px;
   }
 }
+.walk-heard {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 13px;
+  border-radius: 22px;
+  background: #0d5149;
+  font-size: 14px;
+  font-weight: 650;
+}
+.walk-actions .walk-talk {
+  background: #136458;
+}
+.walk-bottom[data-mode='Listening'] .walk-talk {
+  background: #ffdd92;
+  color: #092029;
+}
+.walk-type {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+.walk-type input {
+  min-width: 0;
+  flex: 1;
+  padding: 8px 12px;
+  font: inherit;
+  color: #142f32;
+  background: #eefbf7;
+  border: 0;
+  border-radius: 12px;
+}
+.walking .walk-tip {
+  display: block;
+  max-width: 485px;
+}
+@media (max-width: 600px) {
+  .walk-actions {
+    flex-wrap: wrap;
+  }
+  .walk-actions button {
+    padding-inline: 5px;
+    min-width: 38px;
+  }
+  .walk-bottom {
+    gap: 4px;
+  }
+  .walk-quote {
+    font-size: 14px;
+    padding: 8px 12px;
+  }
+}
+@media (max-height: 560px) {
+  .walking .walk-tip {
+    font-size: 11px;
+    margin-top: 4px;
+  }
+}

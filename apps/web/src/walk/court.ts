@@ -17,16 +17,22 @@ export const demoArea: Area = {
 export function shadow(soft = false) {
   const c = document.createElement('canvas')
   c.width = c.height = 128
-  const ctx = c.getContext('2d')!
+  const ctx = c.getContext('2d', { willReadFrequently: true })!
   const g = ctx.createRadialGradient(64, 64, 1, 64, 64, 64)
   g.addColorStop(0, soft ? '#182b24a2' : '#141715b8')
   g.addColorStop(0.55, '#1d1b1639')
   g.addColorStop(1, '#14171500')
   ctx.fillStyle = g
   ctx.fillRect(0, 0, 128, 128)
+  // As for the controls, keep the contact shadow independent of the
+  // accelerated canvas backing store across the switch to XR.
+  const pixels = new Uint8Array(ctx.getImageData(0, 0, 128, 128).data)
+  const map = new T.DataTexture(pixels, 128, 128)
+  map.minFilter = map.magFilter = T.LinearFilter
+  map.needsUpdate = true
   const mesh = new T.Mesh(
     new T.PlaneGeometry(1, 1),
-    new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), transparent: true, depthWrite: false })
+    new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false })
   )
   mesh.rotation.x = -Math.PI / 2
   return mesh

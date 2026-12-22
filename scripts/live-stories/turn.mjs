@@ -46,7 +46,7 @@ export function messages(story, history, text) {
     story.role +
     '. ' +
     roles[story.id] +
-    ' Answer in natural spoken English. Two short sentences maximum. Make the first sentence brief and specific. No filler, markup or speaker labels.'
+    ' Answer in natural spoken English. Use at most 24 words in total. Give one concrete answer. Start with a complete sentence of 4 to 7 words. Add one short detail only if needed. No lists, filler or speaker labels.'
   return [{ role: 'system', content: instruction }, ...context, { role: 'user', content: text.trim() }]
 }
 

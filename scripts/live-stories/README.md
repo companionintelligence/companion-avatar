@@ -29,3 +29,25 @@ The worklet collects mono 16 kHz PCM in the browser. Only Send transmits a clip.
 A short readiness prompt primes the selected role. When the scheduler sends the probe to another node, the server can make two further attempts with fresh pool sessions. The server never automatically resubmits a visitor question. Prompt and speech model initialization take place before the visitor's first turn. Streaming text is split at sentence or clause boundaries. Kokoro returns speech and phoneme durations together. The player trims the leading silence and shifts the phonemes by exactly the same amount, then schedules face motion against the audio clock. The local QA account, remote workers, recordings and operator credentials are excluded from source control.
 
 Run `pnpm exec vitest run scripts/live-stories apps/web/src/live` to exercise the cast, message history, stream decoding, phrase boundaries and route checks. Test timing separately using browser audio. Measure from the last visitor sound to the first generated speech sample and include interrupted or unavailable turns in the attempt log. A warm first conversation and a model cold start are separate measurements.
+
+## Walking and talking
+
+After building the app, start the regular server above with the required serving host, for example `AVATAR_EXPECTED_NODE=beta-max AVATAR_PORT=5179 node scripts/live-stories/server.mjs`. Open [Walk with Theo](http://127.0.0.1:5179/?walk=wheels) or another story ID. Use [Talk, Send and Move](../../docs/WALK.md#talk-and-walk) in the courtyard or on the immersive control strip.
+
+For local commands without a Hub account, use only the offline recognizer from step 2 and its cached model. Set `AVATAR_ASR_PYTHON` to its Python executable. Leave remote voice configuration unset.
+
+```sh
+AVATAR_WALK_ONLY=1 AVATAR_PORT=5196 node scripts/live-stories/server.mjs
+# In a second terminal, after Speech ready
+node scripts/simulate-avatar-walk.mjs moon --voice
+```
+
+The opt-in command server also serves [the courtyard](http://127.0.0.1:5196/?walk=moon). It starts no synthesizer or Hub session. The full server sends finalized visitor transcripts through the parser before inference. Standalone commands finish locally and leave the conversation history unchanged. Only the remaining question goes to Qwen4. Move uses an independent command session while audio plays. No model output enters the command parser. Recognition takes place where you configured the speech workers. Give these single-user servers only trusted local input.
+
+### Unity Editor QA
+
+With a private broker already running, set `AVATAR_POOL_SOCKET` to its restricted socket and run `node scripts/live-stories/unity-bridge.mjs`. Use `http://127.0.0.1:5198` for Unity's Ollama client and select `qwen4:35b-a3b`. This adapter only implements model listing and nonstreaming text requests on `/api/chat` and `/api/generate`. It checks that beta-max served the answer, and refuses images, tools and other models. It does not supply a moderation model. Check native speech, moderation and device networking separately.
+
+Close the adapter after the test and revoke the broker session. Other processes on this Mac can use its loopback port while it runs. Never expose it to a network or ship the QA endpoint. A standalone headset's loopback refers to the headset. A distribution build needs a separately authenticated backend.
+
+[Command tests](motion.test.mjs), [voice and interruption tests](../../apps/web/src/live/session.node.test.ts) and [Unity adapter tests](unity-bridge.test.mjs) exercise the separation between motion, conversation, and serving-host validation.

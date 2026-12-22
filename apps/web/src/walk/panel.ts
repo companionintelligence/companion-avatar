@@ -3,7 +3,10 @@ import * as T from 'three'
 // A world-space strip, reachable by controller or the runtime's pinch ray.
 export class Panel {
   private canvas = document.createElement('canvas')
-  private tex = new T.CanvasTexture(this.canvas)
+  // Upload both halves of the strip together. Android XR's accelerated canvas
+  // copy can leave one triangle sampling the previous courtyard frame.
+  private pixels = new Uint8Array(1296 * 228 * 4)
+  private tex = new T.DataTexture(this.pixels, 1296, 228)
   private previous = ''
   private anchor = new T.Vector3()
   private placed = false
@@ -22,6 +25,8 @@ export class Panel {
   constructor() {
     this.canvas.width = 1296
     this.canvas.height = 228
+    this.tex.flipY = true
+    this.tex.magFilter = this.tex.minFilter = T.LinearFilter
     this.tex.colorSpace = T.SRGBColorSpace
     this.mesh.renderOrder = 30
   }
@@ -50,7 +55,7 @@ export class Panel {
     const signature = text + buttons.join() + active
     if (signature === this.previous) return
     this.previous = signature
-    const c = this.canvas.getContext('2d')!
+    const c = this.canvas.getContext('2d', { willReadFrequently: true })!
     c.clearRect(0, 0, 1296, 228)
     c.fillStyle = 'rgba(6,29,32,.95)'
     c.beginPath()
@@ -70,6 +75,7 @@ export class Panel {
       c.font = 'bold 40px sans-serif'
       c.fillText(name, (i + 0.5) * w, 161, w - 32)
     })
+    this.pixels.set(c.getImageData(0, 0, 1296, 228).data)
     this.tex.needsUpdate = true
   }
   pick(ray: T.Raycaster) {

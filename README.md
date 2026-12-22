@@ -40,6 +40,8 @@ Where configured, **Settings → Share error codes** lets you opt in to sending 
 
 Open [Maya's practice courtyard](http://127.0.0.1:5191/?walk=supper) after starting the preview below. Click the paving beyond the planter to send her around it. Choose **Follow**, then **More → Move me** to move your viewpoint marker. The same four characters can walk in an immersive WebXR room. Start with the [Quest browser simulation and setup guide](docs/WALK.md) before trying a headset.
 
+For voice commands, try “walk right” or “follow me and tell me what the service includes.” The [private voice setup](scripts/live-stories/README.md#walking-and-talking) supports movement alone or a live Qwen4 conversation. The static build works without speech or a Hub account.
+
 ```sh
 pnpm --filter @ci-avatar/web build
 pnpm --filter @ci-avatar/web exec vite preview --host 127.0.0.1 --port 5191 --strictPort

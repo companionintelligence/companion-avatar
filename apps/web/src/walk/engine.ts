@@ -7,6 +7,7 @@ import { Walker, delta, heading, free, inside, distance, type Point, type Area }
 import { Room, corners } from './room'
 import { courtyard, demoArea, shadow } from './court'
 import { Panel } from './panel'
+import { walkRelative } from './relative'
 
 export interface WalkState {
   mode: string
@@ -19,6 +20,9 @@ type Host = {
   update: (state: WalkState) => void
   speak: () => void
   voice: () => string
+  motion?: LiveSession
+  direct: () => boolean
+  directVoice: () => void
   session?: LiveSession
 }
 export async function createWalk(
@@ -134,6 +138,7 @@ export async function createWalk(
     tracking = false,
     entering = false
   let lastInput: XRInputSource | undefined
+  let missingRayAt: number | undefined
   const manual: Area['circles'] = []
   const say = (s: string) => {
     note = s
@@ -154,18 +159,31 @@ export async function createWalk(
       host.update(state)
       shown = key
     }
-    if (session)
-      panel.update(
-        head,
-        look,
-        message + '   ·   ' + source,
-        !area.bounds.length
-          ? ['Undo', 'Reset', 'Exit']
-          : ['Follow', 'Stay', 'Explore', 'Block', 'Place', ...(host.voice() ? [host.voice()] : []), 'Exit'],
-        mode
-      )
+    if (session) {
+      const buttons = !area.bounds.length
+        ? ['Undo', 'Reset']
+        : [
+            'Follow',
+            'Stay',
+            'Explore',
+            'Block',
+            'Place',
+            ...(host.voice() ? [host.voice()] : []),
+            ...(host.direct() ? ['Move'] : [])
+          ]
+      const hint =
+        missingRayAt !== undefined && performance.now() - missingRayAt > 2800
+          ? 'No pointer · Switch to hands or controllers, then re-enter AR'
+          : message + '   ·   ' + source
+      panel.update(head, look, hint, [...buttons, 'Exit'], mode)
+    }
   }
-  function command(name: string) {
+  function supersedeMovement() {
+    host.session?.supersedeMovement()
+    host.motion?.supersedeMovement()
+  }
+  function command(name: string, fromVoice = false) {
+    if (!fromVoice && ['Stay', 'Follow', 'Explore', 'Block', 'Place'].includes(name)) supersedeMovement()
     note = ''
     until = 0
     if (name === 'Exit') {
@@ -194,9 +212,14 @@ export async function createWalk(
       return
     }
     tool = ''
+    if (name === 'Come' || name === 'Left' || name === 'Right') {
+      if (placed && (!session || tracking)) walkRelative(name, walker, area, head, look)
+      return
+    }
     if (name === 'Follow' || name === 'Stay' || name === 'Explore') {
       if (placed) walker.command(name)
-    } else if (name === host.voice()) host.speak()
+    } else if (name === 'Move' && host.direct()) host.directVoice()
+    else if (name === host.voice()) host.speak()
   }
   function at(p: Point) {
     if (!Number.isFinite(p.x + p.z)) return
@@ -236,6 +259,7 @@ export async function createWalk(
       say('Select a spot farther away')
       return
     }
+    supersedeMovement()
     if (tool === 'Place' || !placed) {
       walker = new Walker(p)
       walker.yaw = heading(p, head)
@@ -278,14 +302,17 @@ export async function createWalk(
     ray.ray.origin.setFromMatrixPosition(mat)
     ray.ray.direction.set(0, 0, -1).transformDirection(mat)
     point(select)
+    return true
   }
   function selected(e: XRInputSourceEvent) {
     lastInput = e.inputSource
-    aim(e.frame, e.inputSource, true)
+    if (aim(e.frame, e.inputSource, true)) missingRayAt = undefined
   }
   function halt() {
     walker.stop('Paused')
     tracking = false
+    missingRayAt = undefined
+    host.motion?.stop()
     host.session?.stop()
     cursor.visible = focus.visible = false
   }
@@ -348,6 +375,7 @@ export async function createWalk(
         await xr.end()
         return
       }
+      host.motion?.stop()
       host.session?.stop()
       session = xr
       court.visible = me.visible = model.visible = contact.visible = focus.visible = cursor.visible = false
@@ -378,6 +406,7 @@ export async function createWalk(
       entering = false
     }
   }
+  const headForward = new T.Vector3()
   function draw(ms: number, frame?: XRFrame) {
     if (disposed) return
     const dt = Math.min(0.05, Math.max(0, (ms - prev) / 1000))
@@ -394,7 +423,9 @@ export async function createWalk(
       }
       tracking = true
       head.setFromMatrixPosition(new T.Matrix4().fromArray(pose.transform.matrix))
-      const forward = new T.Vector3(0, 0, -1).transformDirection(new T.Matrix4().fromArray(pose.transform.matrix))
+      const forward = headForward
+        .set(0, 0, -1)
+        .transformDirection(new T.Matrix4().fromArray(pose.transform.matrix))
       if (Math.hypot(forward.x, forward.z) > 0.15) look = Math.atan2(forward.x, forward.z)
       room.update(frame, space, pose, ms)
       area = room.area
@@ -402,7 +433,11 @@ export async function createWalk(
       const active =
         lastInput && src.includes(lastInput) ? lastInput : (src.find((s) => s.handedness === 'right') ?? src[0])
       cursor.visible = focus.visible = false
-      if (active) aim(frame, active)
+      // Input may arrive after the Android system sheet closes. A missing ray
+      // should show recovery instructions, never auto-select a gaze target.
+      const tracked = (active && aim(frame, active)) || src.some((s) => s !== active && aim(frame, s))
+      if (tracked) missingRayAt = undefined
+      else missingRayAt ??= performance.now()
     } else {
       if (entering || !container.clientWidth || !container.clientHeight) return
       area = { ...demoArea, circles: manual }

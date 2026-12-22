@@ -1,13 +1,15 @@
-import { useEffect, useRef, useState } from 'react'
-import { Glasses, Footprints, Hand, Compass, MapPin, Move, MessageCircle, Ellipsis } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Glasses, Footprints, Hand, Compass, MapPin, Move, Mic, Square, Ellipsis } from 'lucide-react'
 import stories from '../live/stories.json'
-import { LiveSession, type Mode } from '../live/session'
+import { LiveSession, type Mode, type WalkAction } from '../live/session'
 import { createWalk, type WalkState } from './engine'
 import './walk.css'
 
 export function Walk() {
   const story = stories.find((s) => s.id === new URLSearchParams(location.search).get('walk')) ?? stories[0]
   const live = !!document.querySelector('meta[name="avatar-live-stories"]')
+  const only = !!document.querySelector('meta[name="avatar-walk-only"]')
+  const enabled = live || only
   const screen = useRef<HTMLDivElement>(null)
   const engine = useRef<Awaited<ReturnType<typeof createWalk>> | undefined>(undefined)
   const chat = useRef<LiveSession | undefined>(undefined)
@@ -18,33 +20,113 @@ export function Walk() {
   const [line, setLine] = useState('')
   const [small, setSmall] = useState(false)
   const [more, setMore] = useState(false)
+  const motion = useRef<LiveSession | undefined>(undefined)
   const mode = useRef<Mode>('Ready')
-  const [voice, setVoice] = useState('')
-  const voiceLabel = () => (mode.current === 'Listening' ? 'Send' : mode.current === 'Ready' ? 'Talk' : 'Stop')
-  const speak = () => {
-    if (mode.current === 'Listening') chat.current?.send()
-    else if (mode.current === 'Ready') void chat.current?.record()
-    else chat.current?.stop()
+  const side = useRef<Mode>('Ready')
+  const [label, setLabel] = useState('')
+  const [canDirect, setCanDirect] = useState(false)
+  const [host, setHost] = useState('')
+  const [hint, setHint] = useState('')
+  const [typed, setTyped] = useState('')
+  const waiting = useRef(live)
+  const [pending, setPending] = useState(live)
+  const [status, setStatus] = useState<Mode>('Ready')
+  const direct = useCallback(
+    () =>
+      !!motion.current && side.current === 'Ready' && (mode.current === 'Thinking' || mode.current === 'Speaking'),
+    []
+  )
+  const voiceLabel = () => {
+    const active = side.current !== 'Ready' ? side.current : mode.current
+    return active === 'Listening' ? 'Send' : active === 'Ready' ? 'Talk' : 'Stop'
   }
+  const speak = () => {
+    const aux = side.current !== 'Ready'
+    const session = aux ? motion.current : chat.current
+    const active = aux ? side.current : mode.current
+    if (active === 'Listening') session?.send()
+    else if (active === 'Ready') void session?.record()
+    else session?.stop()
+  }
+  const directVoice = useCallback(() => {
+    if (direct()) {
+      chat.current?.supersedeMovement()
+      void motion.current?.record()
+    }
+  }, [direct])
   useEffect(() => {
     const ctrl = new AbortController()
-    if (live)
-      chat.current = new LiveSession(story, {
+    let timer = 0
+    const apply = (action: WalkAction) => {
+      engine.current?.command(action, true)
+      setHint(
+        {
+          Follow: 'Follow me',
+          Left: 'Walk left',
+          Right: 'Walk right',
+          Come: 'Come here',
+          Stay: 'Stay here',
+          Explore: 'Walk around'
+        }[action]
+      )
+      window.clearTimeout(timer)
+      timer = window.setTimeout(() => setHint(''), 3200)
+    }
+    const refresh = () => {
+      setLabel(voiceLabel())
+      setCanDirect(direct())
+      setStatus(side.current === 'Ready' ? mode.current : side.current)
+    }
+    if (enabled) {
+      const main = (chat.current = new LiveSession(story, {
         state: (s) => {
           mode.current = s
-          setVoice(voiceLabel())
+          refresh()
         },
+        movement: { mode: only ? 'only' : 'mixed', apply },
         error: setError,
-        route: () => {},
+        route: setHost,
         caption: (n, t) => setLine(n + ' · ' + t)
-      })
-    if (live) setVoice('Talk')
+      }))
+      if (live) {
+        motion.current = new LiveSession(story, {
+          state: (s) => {
+            side.current = s
+            refresh()
+          },
+          movement: { mode: 'only', apply },
+          error: setError,
+          route: () => {},
+          caption: () => {}
+        })
+        void main
+          .prepare(ctrl.signal)
+          .catch(() => {
+            if (!ctrl.signal.aborted) setError('Hub route pending. Walking is available.')
+          })
+          .finally(() => {
+            if (!ctrl.signal.aborted) {
+              waiting.current = false
+              setPending(false)
+            }
+          })
+      }
+      refresh()
+    }
     if (!navigator.xr) setAR(false)
     else void navigator.xr.isSessionSupported('immersive-ar').then(setAR, () => setAR(false))
     void createWalk(
       screen.current!,
       story,
-      { update: setState, session: chat.current, speak, voice: () => (live ? voiceLabel() : '') },
+      {
+        update: setState,
+        session: chat.current,
+        speak,
+        voice: () => (enabled && !waiting.current ? voiceLabel() : ''),
+        motion: motion.current,
+        direct,
+        directVoice
+      },
       ctrl.signal
     )
       .then((e) => {
@@ -53,10 +135,12 @@ export function Walk() {
       .catch(() => setError('Unable to load the 3D view. Check WebGL and reload.'))
     return () => {
       ctrl.abort()
+      window.clearTimeout(timer)
+      motion.current?.dispose()
       chat.current?.dispose()
     }
     // A new walk always opens on a fresh URL.
-  }, [story, live])
+  }, [story, live, only, enabled, direct, directVoice])
   const command = (c: string) => {
     engine.current?.command(c)
     setMore(false)
@@ -64,6 +148,8 @@ export function Walk() {
   async function enter() {
     setError('')
     setMore(false)
+    motion.current?.stop()
+    chat.current?.stop()
     setEntering(true)
     try {
       await engine.current?.enter()
@@ -83,7 +169,15 @@ export function Walk() {
       <div className="walk-view" ref={screen} aria-label="Select a spot on the paving to walk there" />
       <header>
         <div>
-          <small>Companion Avatar</small>
+          <small>
+            {only
+              ? 'Local voice controls'
+              : host
+                ? 'Qwen4 · ' + host
+                : live
+                  ? 'Companion · Qwen4'
+                  : 'Companion Avatar'}
+          </small>
           <h1>Walk with {story.name}</h1>
         </div>
         <select
@@ -102,7 +196,12 @@ export function Walk() {
           {entering ? 'Check headset…' : ar ? 'Enter AR' : 'AR headset required'}
         </button>
       </header>
-      <div className="walk-bottom">
+      <div className="walk-bottom" data-mode={status}>
+        {hint && (
+          <div className="walk-heard" role="status">
+            <Mic /> {hint}
+          </div>
+        )}
         {(error || line) && (
           <div className="walk-quote" role={error ? 'alert' : 'status'}>
             {error || line}
@@ -125,16 +224,43 @@ export function Walk() {
                 {name}
               </button>
             ))}
-            {voice && (
-              <button onClick={speak}>
-                <MessageCircle />
-                {voice}
+            {canDirect && (
+              <button type="button" onClick={directVoice} title="Speak a movement command while the answer plays">
+                <Footprints />
+                Move
+              </button>
+            )}
+            {label && (
+              <button className="walk-talk" type="button" disabled={!state || pending} onClick={speak}>
+                {label === 'Stop' ? <Square /> : <Mic />}
+                {pending ? 'Connecting' : label}
               </button>
             )}
             <button aria-label="More walk options" aria-expanded={more} onClick={() => setMore(!more)}>
               <Ellipsis />
             </button>
           </div>
+          {more && enabled && (
+            <form
+              className="walk-type"
+              onSubmit={(e) => {
+                e.preventDefault()
+                if (pending || !typed.trim() || status !== 'Ready') return
+                chat.current?.ask(typed)
+                setTyped('')
+                setMore(false)
+              }}
+            >
+              <input
+                aria-label="Type a command"
+                value={typed}
+                placeholder={only ? 'Walk right' : 'Follow me and tell me…'}
+                maxLength={500}
+                onChange={(e) => setTyped(e.target.value)}
+              />
+              <button disabled={pending || status !== 'Ready' || !typed.trim()}>Send</button>
+            </form>
+          )}
           {more && (
             <div className="walk-actions extra">
               <button onClick={() => command('Move me')}>
@@ -169,7 +295,17 @@ export function Walk() {
               Stay in a clear, level indoor space. Check the floor yourself. Room detection can miss obstacles.
             </p>
           )}
-          {live && <p>Send shares speech with your voice server and text with the Hub pool.</p>}
+          {enabled && (
+            <p className="walk-tip">
+              {status === 'Listening'
+                ? 'Listening · Select Send when you finish.'
+                : canDirect
+                  ? 'Select Move to give a walking command without stopping the answer.'
+                  : only
+                    ? 'Talk, then Send · Try “follow me”, “walk right” or “stay here”. Speech stays on the voice server. No Hub requests.'
+                    : 'Talk, then Send · Your voice server transcribes speech. Questions go to the Hub pool.'}
+            </p>
+          )}
         </div>
       </div>
     </main>

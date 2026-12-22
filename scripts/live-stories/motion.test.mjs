@@ -1,0 +1,53 @@
+import { describe, expect, test } from 'vitest'
+import { splitMotion, visitorTurn } from './motion.mjs'
+const iris = { name: 'Iris' }
+describe('only visitor speech can control the walk', () => {
+  test.each([
+    ['Walk with me!', 'Follow'],
+    ['Come here, please.', 'Come'],
+    ['Iris, please walk around.', 'Explore'],
+    ['Hey Iris! Stay here.', 'Stay'],
+    ['Can you follow me?', 'Follow'],
+    ['Stop following me.', 'Stay'],
+    ['Walk to my left.', 'Left'],
+    ['Walk right.', 'Right'],
+    ['Stop walking.', 'Stay']
+  ])('accept %s', (input, motion) => expect(splitMotion(input, 'Iris')).toEqual({ motion, question: '' }))
+  test.each([
+    'Never follow me.',
+    'Why does the moon follow me?',
+    'Follow me on social media.',
+    'Walk right through the door.',
+    'Explore the market.',
+    'Stop, no, never mind.',
+    'Maya, follow me.',
+    'The sign says “walk left”.',
+    'Come here if you can.',
+    'Tell me to stop walking.',
+    'Stop by the shop tomorrow.',
+    'Follow me? No thanks.',
+    "Follow me. No, don't.",
+    "Walk around and actually, please don't.",
+    'Come here. Cancel that.',
+    'Follow me and tell me about the Moon. Sorry, scratch that.',
+    'Walk left, never mind.',
+    'Walk around, do not move.',
+    'Walk right, on second thought, hold on.'
+  ])('leave %s in conversation', (q) => expect(splitMotion(q, 'Iris')).toEqual({ question: q }))
+  test('only the question goes to conversation and its history', () => {
+    const sentence = 'Iris, follow me and tell me why the moon follows us.'
+    expect(visitorTurn(iris, sentence, 'mixed')).toEqual({
+      motion: 'Follow',
+      question: 'tell me why the moon follows us.'
+    })
+    expect(visitorTurn(iris, sentence, 'only')).toEqual({ motion: 'Follow', question: '' })
+    expect(visitorTurn(iris, sentence)).toEqual({ question: sentence })
+    expect(visitorTurn(iris, 'Walk right. What does the $60 service cover?', 'mixed')).toEqual({
+      motion: 'Right',
+      question: 'What does the $60 service cover?'
+    })
+    expect(visitorTurn(iris, 'What does that cost?', 'only').question).toBe('')
+    expect(() => visitorTurn(iris, 'Stop', true)).toThrow()
+    expect(() => splitMotion('Follow me. ' + 'x'.repeat(500), 'Iris')).toThrow()
+  })
+})
