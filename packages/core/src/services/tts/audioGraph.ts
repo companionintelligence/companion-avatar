@@ -38,14 +38,18 @@ export interface SharedAudioGraph {
  * The shared graph, created on first use.
  *
  * Autoplay policy means a context created before a user gesture starts
- * `suspended`; callers should `resume()` when they have one. Returns null in a
- * non-browser environment rather than throwing, so node tests can import this.
+ * `suspended`; callers should `resume()` when they have one. Returns null where
+ * there is no sound to be had: in node, and on a device that refuses a context.
  */
 export function getAudioGraph(): SharedAudioGraph | null {
   if (typeof window === 'undefined' || typeof AudioContext === 'undefined') return null
 
   if (!context || context.state === 'closed') {
-    context = new AudioContext()
+    try {
+      context = new AudioContext()
+    } catch {
+      return null
+    }
     analyser = null
   }
 

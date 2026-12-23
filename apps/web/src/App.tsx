@@ -284,6 +284,8 @@ export const App = () => {
         if (!queue.isProcessing && !queue.queueLength) machine.send('AUDIO_ENDED')
       }
       if (!isListening && was.listening && !isThinking && !isSpeaking) machine.send('MIC_CLOSED')
+      // The machine drops MIC_OPENED while the avatar speaks, and the microphone may still be open afterwards.
+      if (isListening && machine.current === 'idle') machine.send('MIC_OPENED')
       sensedRef.current = { speaking: isSpeaking, thinking: isThinking, listening: isListening }
 
       // `loading` is a model-download concern, not a conversational state, so it

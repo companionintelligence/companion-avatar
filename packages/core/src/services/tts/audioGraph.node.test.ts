@@ -9,6 +9,19 @@ describe('shared audio graph', () => {
     __resetAudioGraph()
     expect(getAudioGraph()).toBeNull()
   })
+
+  it('returns null on a device that refuses a context, and tries again the next time', () => {
+    __resetAudioGraph()
+    const refuse = vi.fn(function () {
+      throw new Error('no audio device')
+    })
+    vi.stubGlobal('window', {})
+    vi.stubGlobal('AudioContext', refuse)
+    expect(getAudioGraph()).toBeNull()
+    expect(getAudioGraph()).toBeNull()
+    expect(refuse).toHaveBeenCalledTimes(2)
+    vi.unstubAllGlobals()
+  })
 })
 
 describe('a voice with a place in the room', () => {

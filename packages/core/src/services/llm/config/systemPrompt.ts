@@ -11,8 +11,11 @@ const PERSONALITY_GUIDANCE: Readonly<Record<string, string>> = {
 }
 
 
-/** `avatar` is the one in the scene, whose part the model plays. */
-export const buildSystemPrompt = (personality = 'friendly', avatar?: string): string => {
+/**
+ * `avatar` is the one in the scene, whose part the model plays. In the visitor's own room, `realRoom`, there is
+ * nothing of the scene for it to talk about.
+ */
+export const buildSystemPrompt = (personality = 'friendly', avatar?: string, realRoom = false): string => {
 
   // Common role and behavior sections
   const roleSection = `## Your Role:
@@ -30,11 +33,11 @@ You are an AI companion designed to provide professional, educational, and helpf
 Remember: Your responses will be spoken aloud, so write in a way that sounds natural when spoken.`
 
   const guidance = PERSONALITY_GUIDANCE[personality] ?? PERSONALITY_GUIDANCE.friendly
-  const role = rolePrompt(openScene(), avatar)
+  const role = rolePrompt(realRoom ? undefined : openScene(), avatar)
   return `${roleSection}${role ? '\n' + role : ''}\n\n## Conversation style:\n${guidance}`
 }
 
 // Export the system prompt builder for use in LLM service
-export const getSystemPrompt = (personality = 'friendly', avatar?: string): string => {
-  return buildSystemPrompt(personality, avatar)
+export const getSystemPrompt = (personality = 'friendly', avatar?: string, realRoom = false): string => {
+  return buildSystemPrompt(personality, avatar, realRoom)
 }

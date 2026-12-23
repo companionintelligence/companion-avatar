@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { sceneFor } from '../../../components/scene/environment/scenes'
 import { getSystemPrompt } from './systemPrompt'
 
 describe('personality guidance', () => {
@@ -15,5 +16,18 @@ describe('personality guidance', () => {
 
   it('falls back to the friendly style for an unknown preference', () => {
     expect(getSystemPrompt('unknown')).toBe(getSystemPrompt('friendly'))
+  })
+})
+
+describe('what the model is told of the place', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('is the scene on the page, and nothing of it in the visitor’s own room', () => {
+    vi.stubGlobal('window', { location: { search: '?env=kitchen' } })
+    const { host, guide } = sceneFor('kitchen')
+    expect(getSystemPrompt('friendly', host)).toContain(guide!.setting)
+    const own = getSystemPrompt('friendly', host, true)
+    expect(own).not.toContain(guide!.setting)
+    expect(own).toContain('You play Maya')
   })
 })

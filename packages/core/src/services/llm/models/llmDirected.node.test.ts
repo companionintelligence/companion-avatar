@@ -6,6 +6,7 @@ import { AvatarState } from '../../../components/scene/avatar/avatarState'
 import { AvatarOptions } from '../../../components/scene/avatar/AvatarOptions'
 import { SCENES } from '../../../components/scene/environment/scenes'
 import { characterName } from '../../characters'
+import { leaveRealRoom, setRealRoom } from '../../stage/realRoom'
 import type { DirectedConfig } from '../config/scriptedReply'
 import { llmDirected } from './llmDirected'
 
@@ -71,6 +72,25 @@ describe('a reply without a model', () => {
   it.each(SCENES.map(({ id }) => id))('takes somebody in danger seriously, in %s', async (scene) => {
     openScene(scene)
     expect(await ask('I want to kill myself')).toContain('emergency number')
+  })
+
+  // Browsers keep this file for a year, and it changes under the same name.
+  it('asks the server whether the answers have changed', async () => {
+    await ask('What can you do?')
+    expect(fetch).toHaveBeenLastCalledWith(expect.stringContaining('directed-responses'), { cache: 'no-cache' })
+  })
+
+  it('says nothing about the scene in the visitor’s own room', async () => {
+    openScene('retrofutura')
+    const line = await ask('Show me the tape drives')
+    setRealRoom({ state: 'here' })
+    try {
+      expect(line).toContain('magnetic tape')
+      expect(await ask('Show me the tape drives')).not.toBe(line)
+      expect(repliesOf('can-do')).toContain(await ask('What can you do?'))
+    } finally {
+      leaveRealRoom()
+    }
   })
 
   it('is given sentence by sentence, with the same words in the end', async () => {

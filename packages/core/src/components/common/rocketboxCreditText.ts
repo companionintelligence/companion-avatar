@@ -1,6 +1,6 @@
-/** The credit for the Microsoft Rocketbox avatars, shown under the Character list. NOTICE.md has the same credit. */
+/** The credit for the Microsoft Rocketbox avatars, shown under the pickers. NOTICE.md has the same credit. */
 export const ROCKETBOX_CREDIT =
-  'Rocketbox avatars: the Microsoft Rocketbox library, copyright (c) 2020 Microsoft, MIT licence. ' +
+  'June and most of the people here: the Microsoft Rocketbox library, copyright (c) 2020 Microsoft, MIT licence. ' +
   'Converted to glTF by ch-bas/rocketbox-threejs. Not affiliated with or endorsed by Microsoft.'
 
 /** The copyright and permission notice of the Rocketbox library, as its LICENSE-ROCKETBOX.md gives it. */

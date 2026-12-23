@@ -31,6 +31,7 @@
  * - Provides status callbacks for UI updates
  */
 
+import { useSimpleStore } from '@hexafield/simple-store/react'
 import type { WebWorkerMLCEngine } from '@mlc-ai/web-llm'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
@@ -40,6 +41,7 @@ import { llmLocal } from './models/llmLocal'
 import { llmOllama } from './models/llmOllama'
 import { llmProxy } from './models/llmProxy'
 import { askToSend, ConsentDeclinedError, consentApplies, serverDestination } from '../consent/remoteConsent'
+import { RealRoomState } from '../stage/realRoom'
 import { defaultLLMConfig, type LLMConfig, AVAILABLE_LOCAL_MODELS } from './config/llmConfig'
 import { getSystemPrompt } from './config/systemPrompt'
 import type { LLMStatusUpdate, LLMResponse, LLMState, LLMPerformRequest } from './llmTypes'
@@ -86,9 +88,10 @@ type LLMServiceProps = {
 
 export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse }: LLMServiceProps) => {
   const config = useMemo(() => ({ ...defaultLLMConfig, ...configPartial }), [configPartial])
+  const realRoom = useSimpleStore(RealRoomState)[0].state !== 'off'
   const systemPrompt = useMemo(
-    () => getSystemPrompt(config.personality, config.avatar),
-    [config.personality, config.avatar]
+    () => getSystemPrompt(config.personality, config.avatar, realRoom),
+    [config.personality, config.avatar, realRoom]
   )
   const [state, setState] = useState<LLMState>({
     messages: [{ role: 'system', content: systemPrompt }],

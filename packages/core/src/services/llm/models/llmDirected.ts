@@ -2,6 +2,7 @@ import { AvatarState } from '../../../components/scene/avatar/avatarState'
 import { openScene } from '../../../components/scene/environment/scenes/openScene'
 import { characterName } from '../../characters'
 import { EMOTIONS } from '../../emote/emoteTypes'
+import { inRealRoom } from '../../stage/realRoom'
 import { sentencesOf } from '../../stage/stageReplies'
 import { guideReply } from '../config/guide'
 import { DIRECTED_RESPONSES_URL } from '../config/llmConfig'
@@ -18,7 +19,8 @@ async function loadDirectedResponses(): Promise<DirectedConfig> {
   }
 
   try {
-    const response = await fetch(DIRECTED_RESPONSES_URL)
+    // Browsers keep everything in this folder for a year. This file changes under the same name.
+    const response = await fetch(DIRECTED_RESPONSES_URL, { cache: 'no-cache' })
     if (!response.ok) {
       throw new Error(`Failed to load responses: ${response.statusText}`)
     }
@@ -50,8 +52,9 @@ export async function llmDirected(params: LLMParams): Promise<LLMResult> {
   setThinking?.(true)
 
   try {
-    // A scene with a host has a script of its own. The rest share one file.
-    const scene = openScene()
+    // A scene with a host has a script of its own. The rest share one file, and so does the visitor's own room:
+    // none of the scene's things are there.
+    const scene = inRealRoom() ? undefined : openScene()
     const name = characterName(AvatarState.get().selectedModel)
     let directedResponse = urgentReply(userMessage) ?? (scene && guideReply(scene, userMessage, name))
     // Several words, such as "Casual Person", describe an avatar and are no name to give.
