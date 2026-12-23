@@ -12,7 +12,7 @@ const height = 34
 const letters = 17
 
 interface NameTagProps {
-  thing: Thing
+  thing: Pick<Thing, 'id' | 'label' | 'at' | 'size' | 'use'>
   /** How high the avatar's head is in the scene, metres. */
   headHeight: () => number
 }

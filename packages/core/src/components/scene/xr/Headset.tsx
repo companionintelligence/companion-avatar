@@ -8,6 +8,7 @@ import {
   emptyStage,
   heading,
   nearestFree,
+  seatAt,
   seatsIn,
   type Pose,
   type Seat,
@@ -276,7 +277,8 @@ function InRoom({ origin, voice, name, headHeight }: SessionProps) {
       } else if (tap && placement.state === 'here') {
         const spot = chooseSpot(tap, eyes, area, surfaces)
         aimAt(nearestFree(spot, openFloor(area, [eyes, spot]), 1.2) ?? spot)
-        direct({ do: 'there' })
+        const seat = seatAt(pointedAt(tap, surfaces), surfaces, director.stage.seats)
+        direct(seat ? { do: 'sit', on: seat.id } : { do: 'there' })
       }
     },
     (moved) => {

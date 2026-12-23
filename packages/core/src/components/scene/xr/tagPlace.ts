@@ -14,7 +14,12 @@ const nose = 0.05
  * for eyes a metre away: over the thing, and in front of the wall that the thing hangs on. A thing behind the
  * avatar has its name over the avatar's head, never over its face.
  */
-export function hangTag({ at, size = [0.3, 0.3, 0.3] }: Thing, plate: Plate, eyes: Spot, head: Spot) {
+export function hangTag(
+  { at, size = [0.3, 0.3, 0.3] }: Pick<Thing, 'at' | 'size'>,
+  plate: Plate,
+  eyes: Spot,
+  head: Spot
+) {
   const [wide, high, deep] = size
   const [dx, dz] = [eyes.x - at[0], eyes.z - at[2]]
   const far = Math.hypot(dx, dz) || 1

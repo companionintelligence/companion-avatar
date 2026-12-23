@@ -43,7 +43,7 @@ export interface Use {
   /** More ways to ask for each, in lower case. "Turn it on" and "start the turntable" always work. */
   onWords?: readonly string[]
   offWords?: readonly string[]
-  /** What the avatar says on the way to start it. */
+  /** What the avatar says when it has started it. */
   line: string
   /** Where the hand goes, when that is not the middle of the thing, metres. */
   hand?: Vec3
@@ -138,7 +138,7 @@ export type StageEvent =
   | { type: 'perform'; move: Move }
   /** A look on the face. */
   | { type: 'feel'; feeling: Feeling }
-  /** Something about a thing in the scene, said on the way to it. */
+  /** Something about a thing in the scene: on the way there to show it, or as it starts. */
   | { type: 'say'; line: string }
   /** Stop speaking. */
   | { type: 'hush' }
@@ -181,10 +181,12 @@ const resumable = [
   'back',
   'ahead',
   'side',
+  'aside',
   'front',
   'behind',
   'go',
   'show',
+  'touch',
   'there',
   'home',
   'round',
@@ -209,7 +211,7 @@ const tricks: readonly Move[] = [
   'salute',
   'clap'
 ]
-/** Orders with a line of their own to say on the way. */
+/** Orders with a line of their own to say. */
 const speaks = (action: Action) =>
   action.do === 'tour' ||
   action.do === 'fetch' ||
@@ -255,12 +257,23 @@ const troubles: Record<string, Trouble> = {
   'As close as I can': 'near'
 }
 
+/** A share of a movement that sets off gently and settles gently. */
+const smooth = (share: number) => {
+  const t = Math.min(1, Math.max(0, share))
+  return t * t * (3 - 2 * t)
+}
+
 /** Whether an order is about a thing here. */
 const names = (action: Action) => 'to' in action || 'at' in action || 'what' in action
 
-type Task = Generator<void, Trouble | undefined, void>
+/** An order being carried out. It yields once a frame, and ends with what went wrong, if anything did. */
+type Task = Generator<void, Trouble | void, void>
 
 const flat = (at: Vec3): Point => ({ x: at[0], z: at[2] })
+
+/** The first of these by some measure of how far it is. */
+const nearest = <T>(list: readonly T[], far: (item: T) => number): T | undefined =>
+  [...list].sort((a, b) => far(a) - far(b))[0]
 
 /**
  * Carries out orders one after another: walk there, turn, sit, point it out, say something about it.
@@ -275,10 +288,6 @@ export class Director {
   posture: Posture = 'stand'
   /** How far through sitting down or standing up, 0 to 1. */
   progress = 0
-  /** Radians turned on the spot, which a turning clip's phase follows. */
-  turned = 0
-  /** Turning speed on the spot, radians a second. */
-  turning = 0
   /** What the eyes are on when it is not the visitor. */
   gaze?: Vec3
   /** What the arm points at. */
@@ -289,7 +298,9 @@ export class Director {
   palm?: Palm
   /** What the visitor is being shown, until nothing more is said about it. It belongs in the picture. */
   showing?: Vec3
-  /** How far the seat in use sits above or below the clip's own chair, metres. */
+  /** The seat in use, from going down on it to being up again. */
+  seat?: Seat
+  /** How far that seat sits above or below the clip's own chair, metres. */
   lift = 0
   /** The things that are on: a record playing, a stove lit. A new list whenever one changes. */
   using: readonly string[] = []
@@ -313,7 +324,6 @@ export class Director {
   private dancing = false
   /** The task moves the body itself, across floor the walker would refuse: into a seat and out of it. */
   private hands = false
-  private seat?: Seat
   private frame: Required<Pick<Frame, 'viewer' | 'look' | 'area'>> & Frame
   private dt = 0
   private note = 'Ready'
@@ -404,10 +414,12 @@ export class Director {
   get moving() {
     return this.walker.speed > 0.05 || this.walker.path.length > 0 || (this.hands && this.posture === 'stand')
   }
-  /** How far into a seat the body is: 0 on its feet, 1 seated. */
+  /** How far into a seat the body is: 0 on its feet, 1 seated. People go down, and up, in the first half of it. */
   get seating() {
-    if (this.posture === 'seated') return 1
-    return this.posture === 'sitting' ? this.progress : this.posture === 'rising' ? 1 - this.progress : 0
+    const moved = smooth((this.progress - 0.15) / 0.4)
+    if (this.posture === 'sitting') return moved
+    if (this.posture === 'rising') return 1 - moved
+    return this.posture === 'seated' ? 1 : 0
   }
   /** In a few words, for a status line. */
   get status() {
@@ -449,15 +461,20 @@ export class Director {
     this.current = undefined
     this.goal = undefined
     this.hands = false
+    this.showing = undefined
+    this.hurry()
+    this.relax()
+    this.walker.ease = ease
+    if (this.walker.mode !== 'Stay') this.walker.stop('Staying here')
+  }
+
+  /** Eyes, arms and hands off whatever they were on, and the body free to turn to the visitor. */
+  private relax() {
     this.gaze = undefined
     this.point = undefined
     this.touch = undefined
     this.palm = undefined
-    this.showing = undefined
-    this.hurry()
     this.walker.facing = undefined
-    this.walker.ease = ease
-    if (this.walker.mode !== 'Stay') this.walker.stop('Staying here')
   }
 
   /** Walk quickly or slowly for one order, and at the usual pace again from the next. */
@@ -508,8 +525,8 @@ export class Director {
     const { aim } = this.frame
     if (!aim || this.sinceAim > pointed) return undefined
     const far = (thing: Thing) => distance(flat(thing.at), aim)
-    const [nearest] = [...this.stage.things].sort((a, b) => far(a) - far(b))
-    return nearest && far(nearest) < 1.2 ? nearest : undefined
+    const thing = nearest(this.stage.things, far)
+    return thing && far(thing) < 1.2 ? thing : undefined
   }
 
   /** What is going on now that could be taken up again later. */
@@ -521,6 +538,8 @@ export class Director {
       const left = this.unseen().length
       return left ? { do: 'tour', stops: Math.min(current.stops ?? left, left) } : undefined
     }
+    // Once a thing is on, or off, nothing is left of the order.
+    if (current?.do === 'use') return current.on === !this.using.includes(current.what) ? current : undefined
     return current && resumable.includes(current.do) ? current : undefined
   }
 
@@ -581,8 +600,11 @@ export class Director {
 
   /** A gesture of its own choosing, but not the last one again. */
   private trick(): Move {
-    const fresh = tricks.filter((move) => move !== this.last)
-    return fresh[Math.min(fresh.length - 1, Math.floor(this.random() * fresh.length))]
+    return this.pick(tricks.filter((move) => move !== this.last))
+  }
+
+  private pick<T>(list: readonly T[]): T {
+    return list[Math.min(list.length - 1, Math.floor(this.random() * list.length))]
   }
 
   private gestural(action: Action) {
@@ -604,12 +626,7 @@ export class Director {
       case 'pace':
         this.walker.pace = this.nextPace(action.pace)
         this.lent = undefined
-        this.note =
-          action.pace === 'faster'
-            ? 'Walking faster'
-            : action.pace === 'slower'
-              ? 'Walking slower'
-              : 'Walking normally'
+        this.note = 'Walking ' + (action.pace === 'normal' ? 'normally' : action.pace)
         break
       case 'size':
         this.onEvent({ type: 'size', size: action.size })
@@ -645,11 +662,7 @@ export class Director {
   private nextPace(change: keyof typeof paces) {
     if (change === 'normal') return this.usualPace
     const steps = this.gaits
-    const at = steps.reduce(
-      (best, pace, i) =>
-        Math.abs(pace - this.walker.pace) < Math.abs(steps[best] - this.walker.pace) ? i : best,
-      0
-    )
+    const at = nearest([0, 1, 2], (i) => Math.abs(steps[i] - this.walker.pace))!
     return steps[Math.max(0, Math.min(2, at + (change === 'faster' ? 1 : -1)))]
   }
 
@@ -741,7 +754,7 @@ export class Director {
       case 'sit':
         return this.sit(action.on, action.by)
       case 'stand':
-        return this.stand()
+        return this.rise()
       case 'home':
         return this.home()
       case 'perform':
@@ -749,19 +762,13 @@ export class Director {
       case 'again':
         return this.act(this.last)
       default:
-        return this.nothing()
+        return this.wait(0)
     }
-  }
-
-  // eslint-disable-next-line require-yield
-  private *nothing(): Task {
-    return undefined
   }
 
   private *follow(): Task {
     yield* this.rise()
     this.walker.command('Follow')
-    return undefined
   }
 
   private *beside(order: Relative, metres?: number): Task {
@@ -776,63 +783,46 @@ export class Director {
 
   /** Behind a person, near enough to be in the same picture. Behind a camera nobody would see it. */
   private *behind(): Task {
-    // Behind a camera is out of the picture.
     if (!this.solid) return 'route'
     yield* this.rise()
     const { viewer, look } = this.frame
-    const map = this.ground
     const goal = [0, 0.35, -0.35, 0.7, -0.7]
       .flatMap((off) => [1.1, 1.3, 1.6].map((far) => step(viewer, look + Math.PI + off, far)))
-      .find((point) => free(point, map) && route(this.position, point, map).length)
+      .find((spot) => this.reachable(spot))
     return goal ? yield* this.walkTo(goal) : 'route'
   }
 
   /** To and fro across the visitor's view, ending where it began. */
   private *stroll(): Task {
     yield* this.rise()
-    const { area, look, viewer } = this.frame
+    const { look } = this.frame
     const from = this.position
-    const ends = [1, -1].flatMap((side) => {
-      const end = [1.8, 1.5, 1.2, 0.9, 0.6]
-        .map((length) => step(from, look + (side * Math.PI) / 2, length))
-        .find((point) => clear(from, point, area) && distance(point, viewer) >= closest)
-      return end ? [end] : []
-    })
+    const ends = [1, -1].flatMap(
+      (side) => this.longest(look + (side * Math.PI) / 2, [1.8, 1.5, 1.2, 0.9, 0.6]) ?? []
+    )
     if (!ends.length) return 'space'
     for (const end of [...ends, from]) {
       const trouble = yield* this.walkTo(end)
       if (trouble) return trouble
     }
-    return undefined
   }
 
   /** To the far side of a thing as the visitor sees it, or halfway between two. */
   private *goRound(id: string, other?: string): Task {
-    const spotOf = (id: string) => {
-      const thing = this.find(id)
-      return thing ? flat(thing.at) : this.stage.seats.find((seat) => seat.id === id)
-    }
-    const [one, two] = [spotOf(id), other && spotOf(other)]
+    const [one, two] = [this.whereIs(id), other && this.whereIs(other)]
     if (!one || (other && !two)) return 'unknown'
     this.mention(id)
     yield* this.rise()
     const { viewer } = this.frame
-    const map = this.ground
-    const reachable = (point: Point) => free(point, map) && route(this.position, point, map).length > 0
-    let goal: Point | undefined
-    if (two) goal = nearestFree({ x: (one.x + two.x) / 2, z: (one.z + two.z) / 2 }, map, 0.9)
-    else {
-      const away = heading(viewer, one)
-      goal = [0, 0.35, -0.35, 0.7, -0.7, 1, -1]
-        .flatMap((off) => [0.6, 0.8, 1, 1.3].map((far) => step(one, away + off, far)))
-        .find(reachable)
-    }
-    if (!goal) return 'route'
-    const trouble = yield* this.walkTo(goal)
+    const away = heading(viewer, one)
+    const goal = two
+      ? nearestFree({ x: (one.x + two.x) / 2, z: (one.z + two.z) / 2 }, this.ground, 0.9)
+      : [0, 0.35, -0.35, 0.7, -0.7, 1, -1]
+          .flatMap((off) => [0.6, 0.8, 1, 1.3].map((far) => step(one, away + off, far)))
+          .find((spot) => this.reachable(spot))
+    const trouble = goal ? yield* this.walkTo(goal) : 'route'
     if (trouble) return trouble
     yield* this.turnTo(viewer)
-    this.walker.facing = undefined
-    return undefined
   }
 
   /** Straight on, the way the body faces, but not through the visitor. */
@@ -841,25 +831,27 @@ export class Director {
     return yield* this.stride(this.yaw, metres)
   }
 
-  /** So far in one direction, or the most of it there is floor for. */
-  private *stride(way: number, metres: number): Task {
+  /** Where the longest of these strides ends that there is floor for, and that keeps clear of the visitor. */
+  private longest(way: number, lengths: readonly number[]): Point | undefined {
     const { area, viewer } = this.frame
-    const goal = shorter(metres)
+    return lengths
       .map((length) => step(this.position, way, length))
       .find((point) => clear(this.position, point, area) && distance(point, viewer) >= closest)
+  }
+
+  /** So far in one direction, or the most of it there is floor for. */
+  private *stride(way: number, metres: number): Task {
+    const goal = this.longest(way, shorter(metres))
     return goal ? yield* this.walkTo(goal) : 'space'
   }
 
-  /** A step across the visitor's view, to the side with more room or the one it is on already. */
+  /** A step across the visitor's view, to the side it is on already, or else to the other. */
   private *makeWay(): Task {
     yield* this.rise()
-    const { area, viewer, look } = this.frame
+    const { viewer, look } = this.frame
     const off = delta(look, heading(viewer, this.position))
     for (const side of off < 0 ? [-1, 1] : [1, -1]) {
-      const way = look + (side * Math.PI) / 2
-      const goal = [1.3, 1, 0.75]
-        .map((length) => step(this.position, way, length))
-        .find((point) => clear(this.position, point, area) && distance(point, viewer) >= closest)
+      const goal = this.longest(look + (side * Math.PI) / 2, [1.3, 1, 0.75])
       if (goal) return yield* this.walkTo(goal)
     }
     return 'space'
@@ -870,15 +862,13 @@ export class Director {
     if (!id) {
       yield* this.rise()
       // Start along the way it faces, so the circle begins without a turn.
-      const centre = step(this.position, this.yaw + Math.PI / 2, 0.75)
-      const trouble = yield* this.circle(centre, 0.75)
-      return trouble ? yield* this.circle(step(this.position, this.yaw - Math.PI / 2, 0.75), 0.75) : trouble
+      const beside = (side: number) => step(this.position, this.yaw + (side * Math.PI) / 2, 0.75)
+      return (yield* this.circle(beside(1), 0.75)) && (yield* this.circle(beside(-1), 0.75))
     }
-    const thing = this.find(id)
-    const seat = this.stage.seats.find((seat) => seat.id === id)
-    if (!thing && !seat) return 'unknown'
-    if (thing) this.mention(id)
-    return yield* this.circle(thing ? flat(thing.at) : seat!, 0.45)
+    const spot = this.whereIs(id)
+    if (!spot) return 'unknown'
+    this.mention(id)
+    return yield* this.circle(spot, 0.45)
   }
 
   /** All the way round a point, as near to it as there is floor but no nearer than `from`. */
@@ -922,12 +912,11 @@ export class Director {
 
   /** Part of the way to a thing: three steps toward the window. */
   private *toward(id: string, metres: number): Task {
+    const place = this.named(id)
+    if (!place) return 'unknown'
+    this.mention(id)
     yield* this.rise()
-    const thing = this.find(id)
-    const seat = this.stage.seats.find((seat) => seat.id === id)
-    if (!thing && !seat) return 'unknown'
-    if (thing) this.mention(id)
-    const spot = thing ? this.standFor(thing) : this.approach(seat!)
+    const spot = this.standFor(place)
     const way = spot ? route(this.position, spot, this.ground) : []
     if (!way.length) return 'route'
     let left = metres
@@ -942,7 +931,7 @@ export class Director {
   /** Walk to a point and wait to get there. */
   private *walkTo(goal: Point, backward = false): Task {
     yield* this.rise()
-    if (distance(this.position, goal) < 0.06) return undefined
+    if (distance(this.position, goal) < 0.06) return
     this.goal = goal
     this.walker.command('Walk', goal, backward)
     return yield* this.arrive()
@@ -955,7 +944,7 @@ export class Director {
     const status = this.walker.status
     if (status === 'Arrived' || status === 'Beside you') {
       this.note = status
-      return undefined
+      return
     }
     return troubles[status] ?? 'route'
   }
@@ -964,19 +953,15 @@ export class Director {
   private *turnTo(face: Point | number, within = 0.08): Task {
     this.walker.facing = face
     this.walker.ease = 0
+    const wanted = () => (typeof face === 'number' ? face : heading(this.position, face))
     // A turn never takes longer than this, whatever the floor does under it.
-    for (let left = 4; left > 0; left -= this.dt) {
-      const wanted = typeof face === 'number' ? face : heading(this.position, face)
-      if (Math.abs(delta(this.yaw, wanted)) < within) break
-      yield
-    }
+    yield* this.wait(4, () => Math.abs(delta(this.yaw, wanted())) < within)
     this.walker.ease = ease
-    return undefined
   }
 
-  private *wait(seconds: number): Task {
-    for (let left = seconds; left > 0; left -= this.dt) yield
-    return undefined
+  /** Let so many seconds pass, or fewer when what it waits for has come. */
+  private *wait(seconds: number, enough: () => unknown = () => false): Task {
+    for (let left = seconds; left > 0 && !enough(); left -= this.dt) yield
   }
 
   private *turn(side: 'left' | 'right' | 'around', degrees = side === 'around' ? 180 : 90): Task {
@@ -993,19 +978,14 @@ export class Director {
     }
     this.note = 'Turned'
     // Hold the pose to be looked at, then come back to the visitor when either of them speaks.
-    for (let left = this.queue.length ? 0.6 : 12; left > 0 && !this.frame.talking; left -= this.dt) yield
-    this.gaze = undefined
-    this.walker.facing = undefined
-    return undefined
+    yield* this.wait(this.queue.length ? 0.6 : 12, () => this.frame.talking)
   }
 
   private *face(): Task {
     this.gaze = undefined
-    if (this.posture !== 'stand') return undefined
+    if (this.posture !== 'stand') return
     yield* this.turnTo(this.frame.viewer)
-    this.walker.facing = undefined
     this.note = 'Facing you'
-    return undefined
   }
 
   /** Half turned from a thing to the visitor, as a guide stands: an arm for one and the face for the other. */
@@ -1015,9 +995,10 @@ export class Director {
     return to + Math.sign(turn) * Math.min(Math.abs(turn) / 2, 0.8)
   }
 
-  private ahead(yaw: number): Vec3 {
-    const p = step(this.position, yaw, 3)
-    return [p.x, 1.5, p.z]
+  /** A point to look at, so far away and so high. */
+  private ahead(yaw: number, far = 3, height = 1.5): Vec3 {
+    const { x, z } = step(this.position, yaw, far)
+    return [x, height, z]
   }
 
   /** Look some way for a moment, with the head and eyes only, or point there as well. */
@@ -1028,27 +1009,15 @@ export class Director {
       if (this.posture === 'stand') yield* this.turnTo(viewer, 0.3)
       this.point = [viewer.x, 1.35, viewer.z]
       this.note = 'Pointing at you'
-      yield* this.wait(2.2)
-      this.point = undefined
-      this.walker.facing = undefined
-      return undefined
+      return yield* this.wait(2.2)
     }
-    const [x, , z] = this.ahead(this.yaw + (way === 'left' ? 1.1 : way === 'right' ? -1.1 : 0))
-    const near = step(this.position, this.yaw, 1)
-    this.gaze =
-      way === 'there'
-        ? [aim!.x, 0, aim!.z]
-        : way === 'up'
-          ? [x, 4.6, z]
-          : way === 'down'
-            ? [near.x, 0, near.z]
-            : [x, 1.5, z]
+    if (way === 'there') this.gaze = [aim!.x, 0, aim!.z]
+    else if (way === 'up') this.gaze = this.ahead(this.yaw, 3, 4.6)
+    else if (way === 'down') this.gaze = this.ahead(this.yaw, 1, 0)
+    else this.gaze = this.ahead(this.yaw + (way === 'left' ? 1.1 : -1.1))
     this.note = (arm ? 'Pointing ' : 'Looking ') + way
     if (arm) this.point = this.gaze
     yield* this.wait(2.8)
-    this.point = undefined
-    this.gaze = undefined
-    return undefined
   }
 
   /** Nothing here can be carried. Say so, and show where it is instead. */
@@ -1061,7 +1030,6 @@ export class Director {
   private *linger(seconds: number): Task {
     this.note = 'Waiting a moment'
     yield* this.wait(seconds)
-    return undefined
   }
 
   /** Put one hand up, or both. */
@@ -1069,8 +1037,6 @@ export class Director {
     this.palm = { way: 'up', hand }
     this.note = 'Hands up'
     yield* this.wait(3.2)
-    this.palm = undefined
-    return undefined
   }
 
   /**
@@ -1104,7 +1070,6 @@ export class Director {
     }
     this.palm = undefined
     yield* this.wait(0.4)
-    return undefined
   }
 
   /** From here on "it" is this. */
@@ -1118,18 +1083,40 @@ export class Director {
     return this.stage.things.find((thing) => thing.id === id)
   }
 
+  /** The thing or the seat of this name. */
+  private named(id: string): Thing | Seat | undefined {
+    return this.find(id) ?? this.stage.seats.find((seat) => seat.id === id)
+  }
+
+  /** Where that is on the floor. */
+  private whereIs(id: string): Point | undefined {
+    const place = this.named(id)
+    return place && 'at' in place ? flat(place.at) : place
+  }
+
   /** The floor as a walk will find it. A person in the room stands on part of it. */
   private get ground(): Area {
     const { area, viewer } = this.frame
     return this.solid ? around(area, viewer, this.position) : area
   }
 
-  /** Where to stand for a thing: the scene's own spot, or the best free floor around it. */
-  standFor(thing: Thing): Point | undefined {
+  /** Whether the body can stand on a spot and get there. */
+  private reachable(spot: Point) {
+    const area = this.ground
+    if (!free(spot, area)) return false
+    return distance(this.position, spot) < 0.06 || route(this.position, spot, area).length > 0
+  }
+
+  /**
+   * Where to stand for a thing: the scene's own spot, or the best free floor around it. A seat is come to from the
+   * front.
+   */
+  standFor(place: Thing | Seat): Point | undefined {
+    if (!('at' in place)) return this.before(place).find((spot) => this.reachable(spot))
     const { viewer } = this.frame
     const area = this.ground
-    if (thing.stand && free(thing.stand, area)) return thing.stand
-    const centre = flat(thing.at)
+    if (place.stand && free(place.stand, area)) return place.stand
+    const centre = flat(place.at)
     const toViewer = heading(centre, viewer)
     const spots: { spot: Point; cost: number }[] = []
     for (const away of [0.75, 1, 1.3, 1.7])
@@ -1142,41 +1129,32 @@ export class Director {
         const cost = distance(this.position, spot) * 0.4 + away + (off < 0.5 ? 1.2 : 0) + (off > 2 ? 1.5 : 0)
         spots.push({ spot, cost })
       }
-    return spots
-      .sort((a, b) => a.cost - b.cost)
-      .find(({ spot }) => distance(this.position, spot) < 0.06 || route(this.position, spot, area).length > 0)
-      ?.spot
+    return spots.sort((a, b) => a.cost - b.cost).find(({ spot }) => this.reachable(spot))?.spot
+  }
+
+  /** Walk to where one stands for a thing or a seat. */
+  private *goTo(place: Thing | Seat): Task {
+    yield* this.rise()
+    const spot = this.standFor(place)
+    return spot ? yield* this.walkTo(spot) : 'route'
   }
 
   private *go(id: string): Task {
-    const seat = this.stage.seats.find((seat) => seat.id === id)
-    if (seat) {
-      const near = this.approach(seat)
-      if (!near) return 'route'
-      this.mention(id)
-      const trouble = yield* this.walkTo(near)
-      if (!trouble) this.note = 'At the ' + seat.label.toLowerCase()
-      return trouble
-    }
-    const thing = this.find(id)
-    if (!thing) return 'unknown'
+    const place = this.named(id)
+    if (!place) return 'unknown'
     this.mention(id)
-    yield* this.rise()
-    const spot = this.standFor(thing)
-    if (!spot) return 'route'
-    const trouble = yield* this.walkTo(spot)
+    const trouble = yield* this.goTo(place)
     if (trouble) return trouble
-    this.gaze = this.showing = thing.at
-    yield* this.turnTo(flat(thing.at), 0.5)
-    yield* this.wait(0.9)
-    this.gaze = undefined
-    this.walker.facing = undefined
-    this.note = 'At the ' + thing.label.toLowerCase()
-    return undefined
+    if ('at' in place) {
+      this.gaze = this.showing = place.at
+      yield* this.turnTo(flat(place.at), 0.5)
+      yield* this.wait(0.9)
+    }
+    this.note = 'At the ' + place.label.toLowerCase()
   }
 
   private *regard(id: string, pointing: boolean): Task {
-    const thing = this.find(id) ?? this.stage.seats.find((seat) => seat.id === id)
+    const thing = this.named(id)
     if (!thing) return 'unknown'
     this.mention(id)
     const at: Vec3 = 'at' in thing ? thing.at : [thing.x, thing.height, thing.z]
@@ -1186,10 +1164,6 @@ export class Director {
     if (pointing) this.point = at
     this.note = (pointing ? 'Pointing at the ' : 'Looking at the ') + thing.label.toLowerCase()
     yield* this.wait(pointing ? 3 : 4.5)
-    this.point = undefined
-    this.gaze = undefined
-    this.walker.facing = undefined
-    return undefined
   }
 
   private *show(id: string, speak: boolean): Task {
@@ -1198,11 +1172,10 @@ export class Director {
     this.mention(id)
     this.showing = thing.at
     yield* this.rise()
-    const spot = this.standFor(thing)
     // A guide talks on the way over. Waiting for the walk to end would leave the visitor in silence.
     if (speak) this.onEvent({ type: 'say', line: thing.line ?? `This is the ${thing.label.toLowerCase()}.` })
     // Out of reach is still worth showing from here.
-    if (spot) yield* this.walkTo(spot)
+    yield* this.goTo(thing)
     this.gaze = thing.at
     yield* this.turnTo(this.open(thing.at), 0.15)
     this.point = thing.at
@@ -1211,11 +1184,15 @@ export class Director {
     // The hand stays on the thing while the eyes come back to see whether it is being looked at.
     this.gaze = undefined
     yield* this.wait(1.7)
-    this.point = undefined
-    this.walker.facing = undefined
+    this.relax()
     this.visited.push(id)
     this.seen(id)
-    return undefined
+    yield* this.sayOn()
+  }
+
+  /** In a list, all there is to say about one thing is said before the next order: "light the lamp, then sit". */
+  private *sayOn(): Task {
+    if (this.queue.length) yield* this.wait(8, () => !this.frame.talking)
   }
 
   private seen(id: string) {
@@ -1230,9 +1207,7 @@ export class Director {
   private *tour(stops?: number): Task {
     if (!stops) this.shown = []
     for (let left = stops ?? Infinity; left > 0 && this.unseen().length; left--) {
-      const [next] = this.unseen().sort(
-        (a, b) => distance(this.position, flat(a.at)) - distance(this.position, flat(b.at))
-      )
+      const next = nearest(this.unseen(), (thing) => distance(this.position, flat(thing.at)))!
       // The last one is said to the end, and a question on the way is answered, before moving on.
       while (this.frame.talking || this.patience > 0) yield
       yield* this.show(next.id, true)
@@ -1240,11 +1215,10 @@ export class Director {
       yield* this.wait(0.7)
     }
     while (this.frame.talking) yield
-    if (this.unseen().length) return undefined
+    if (this.unseen().length) return
     this.showing = undefined
     this.note = 'Tour finished'
     this.onEvent({ type: 'toured' })
-    return undefined
   }
 
   /** Walk to a thing and lay a hand on it for a moment. */
@@ -1252,22 +1226,19 @@ export class Director {
     const thing = this.find(id)
     if (!thing) return 'unknown'
     this.mention(id)
-    yield* this.rise()
-    const spot = this.standFor(thing)
-    if (!spot) return 'route'
-    const trouble = yield* this.walkTo(spot)
+    const trouble = yield* this.goTo(thing)
     if (trouble) return trouble
-    const hand = thing.use?.hand ?? this.near(thing)
     this.showing = thing.at
+    yield* this.reachFor(thing.use?.hand ?? this.near(thing))
+    this.note = 'At the ' + thing.label.toLowerCase()
+    yield* this.wait(reach + 1.6)
+  }
+
+  /** Look at something within reach and put a hand on it. */
+  private *reachFor(hand: Vec3): Task {
     this.gaze = hand
     yield* this.turnTo(flat(hand), 0.12)
     this.touch = hand
-    this.note = 'At the ' + thing.label.toLowerCase()
-    yield* this.wait(reach + 1.6)
-    this.touch = undefined
-    this.gaze = undefined
-    this.walker.facing = undefined
-    return undefined
   }
 
   /** Where a hand meets a thing: on the side of it that the avatar stands at, not in its middle. */
@@ -1285,15 +1256,9 @@ export class Director {
     this.mention(id)
     if (on === this.using.includes(id)) return 'already'
     this.showing = thing.at
-    yield* this.rise()
-    const spot = this.standFor(thing)
-    if (!spot) return 'route'
-    const trouble = yield* this.walkTo(spot)
+    const trouble = yield* this.goTo(thing)
     if (trouble) return trouble
-    const hand = thing.use.hand ?? thing.at
-    this.gaze = hand
-    yield* this.turnTo(flat(hand), 0.12)
-    this.touch = hand
+    yield* this.reachFor(thing.use.hand ?? thing.at)
     this.note = on ? thing.use.on : thing.use.off
     yield* this.wait(reach)
     this.using = on ? [...this.using, id] : this.using.filter((other) => other !== id)
@@ -1303,9 +1268,7 @@ export class Director {
     this.touch = undefined
     // A moment to watch it start.
     yield* this.wait(on ? 1.4 : 0.6)
-    this.gaze = undefined
-    this.walker.facing = undefined
-    return undefined
+    yield* this.sayOn()
   }
 
   private *there(): Task {
@@ -1321,7 +1284,7 @@ export class Director {
     yield* this.rise()
     if (this.stage.things.length < 2) {
       this.walker.command('Explore')
-      return undefined
+      return
     }
     this.visited = []
     for (;;) {
@@ -1331,10 +1294,9 @@ export class Director {
         yield
         continue
       }
-      const thing = fresh[Math.min(fresh.length - 1, Math.floor(this.random() * fresh.length))]
+      const thing = this.pick(fresh)
       this.visited.push(thing.id)
-      const spot = this.standFor(thing)
-      if (!spot || (yield* this.walkTo(spot))) {
+      if (yield* this.goTo(thing)) {
         yield* this.wait(0.8)
         continue
       }
@@ -1342,8 +1304,7 @@ export class Director {
       yield* this.turnTo(flat(thing.at), 0.3)
       this.note = 'Looking at the ' + thing.label.toLowerCase()
       yield* this.wait(3 + this.random() * 2)
-      this.gaze = undefined
-      this.walker.facing = undefined
+      this.relax()
       yield* this.wait(1.5 + this.random() * 2)
       // Never wander off in the middle of a sentence, or before an answer.
       while (this.frame.talking || this.patience > 0) yield
@@ -1355,22 +1316,19 @@ export class Director {
     const trouble = yield* this.walkTo(this.stage.start)
     if (trouble) return trouble
     yield* this.turnTo(this.stage.start.yaw, 0.12)
-    this.walker.facing = undefined
     this.note = 'Back at the start'
-    return undefined
   }
 
   /** Step back first when a dance would be in the visitor's face. */
   private *makeRoom(metres: number): Task {
     const { area, viewer } = this.frame
     const short = metres - distance(viewer, this.position)
-    if (short < 0.15) return undefined
+    if (short < 0.15) return
     const out = heading(viewer, this.position)
     const goal = shorter(short)
       .map((length) => step(this.position, out, length))
       .find((point) => clear(this.position, point, area))
     if (goal) yield* this.walkTo(goal, true)
-    return undefined
   }
 
   private *act(move?: Move): Task {
@@ -1386,23 +1344,21 @@ export class Director {
       const from = this.yaw
       const seconds = 1.7
       for (let t = 0; t < seconds; t += this.dt) {
-        const k = Math.min(1, t / seconds)
         this.hands = true
-        this.walker.yaw = from + Math.PI * 2 * (k * k * (3 - 2 * k))
+        this.walker.yaw = from + Math.PI * 2 * smooth(t / seconds)
         yield
       }
       this.walker.yaw = from
       this.hands = false
-      return undefined
+      return
     }
     this.perform(move)
     yield* this.wait(0.4)
     // What comes next waits for the end of this one: "wave, then bow". It may still be on its way here.
     if (this.queue.length && this.frame.gesturing !== undefined) {
-      for (let left = 1.5; left > 0 && !this.frame.gesturing; left -= this.dt) yield
-      for (let left = 14; left > 0 && this.frame.gesturing; left -= this.dt) yield
+      yield* this.wait(1.5, () => this.frame.gesturing)
+      yield* this.wait(14, () => !this.frame.gesturing)
     }
-    return undefined
   }
 
   // ── Sitting ──────────────────────────────────────────────────────────────
@@ -1412,17 +1368,15 @@ export class Director {
     return step(seat, seat.yaw, seatDepth)
   }
 
-  /** Free floor in front of a seat, from which the last steps are taken backwards. */
-  approach(seat: Seat): Point | undefined {
+  /**
+   * The floor in front of a seat, the nearest and the straightest first. The last steps are taken backwards from
+   * it.
+   */
+  private before(seat: Seat, ...further: number[]): Point[] {
     const dock = this.dock(seat)
-    const area = this.ground
-    for (const ahead of [0.2, 0.3, 0.42, 0.55])
-      for (const off of [0, 0.35, -0.35, 0.7, -0.7]) {
-        const spot = step(dock, seat.yaw + off, ahead)
-        if (!free(spot, area)) continue
-        if (distance(this.position, spot) < 0.06 || route(this.position, spot, area).length) return spot
-      }
-    return undefined
+    return [0.2, 0.3, 0.42, 0.55, ...further].flatMap((ahead) =>
+      [0, 0.35, -0.35, 0.7, -0.7].map((off) => step(dock, seat.yaw + off, ahead))
+    )
   }
 
   /** Move in a straight line whatever the floor says, for the last half metre to a seat. */
@@ -1432,8 +1386,9 @@ export class Director {
       this.walker.shuffle(goal, speed, this.dt)
       yield
     }
+    // To the point: free floor may end within the last centimetre, and no walk can start off it.
+    this.walker.position = goal
     this.walker.speed = 0
-    return undefined
   }
 
   private *swivel(yaw: number, rate = 2.4): Task {
@@ -1443,29 +1398,27 @@ export class Director {
       this.walker.yaw += Math.sign(turn) * Math.min(Math.abs(turn), rate * this.dt)
       yield
     }
-    return undefined
   }
 
   private *sit(id?: string, by?: string): Task {
     const thing = by && this.find(by)
     if (thing) {
-      const far = (seat: Seat) => distance(seat, flat(thing.at))
-      id = [...this.stage.seats].sort((a, b) => far(a) - far(b))[0]?.id
+      id = nearest(this.stage.seats, (seat) => distance(seat, flat(thing.at)))?.id
       if (!id) return 'seat'
     }
-    if ((this.posture === 'sitting' || this.posture === 'seated') && (!id || this.seat?.id === id))
-      return undefined
+    if ((this.posture === 'sitting' || this.posture === 'seated') && (!id || this.seat?.id === id)) return
     yield* this.rise()
     const asked = this.stage.seats.filter((seat) => !id || seat.id === id)
     if (!asked.length) return 'seat'
     const vacant = asked.filter((seat) => !this.taken(seat))
     if (!vacant.length) return 'blocked'
-    const seats = vacant
-      .map((seat) => ({ seat, near: this.approach(seat) }))
-      .filter((option): option is { seat: Seat; near: Point } => !!option.near)
-      .sort((a, b) => distance(this.position, a.near) - distance(this.position, b.near))
-    if (!seats.length) return 'route'
-    const { seat, near } = seats[0]
+    const ways = vacant.flatMap((seat) => {
+      const near = this.standFor(seat)
+      return near ? [{ seat, near }] : []
+    })
+    const best = nearest(ways, ({ near }) => distance(this.position, near))
+    if (!best) return 'route'
+    const { seat, near } = best
     this.mention(seat.id)
     const trouble = yield* this.walkTo(near)
     if (!trouble) {
@@ -1483,19 +1436,11 @@ export class Director {
     // `advance` carries the posture on, so a stop here still lands on the seat rather than in mid-air.
     while (this.posture === 'sitting') yield
     this.note = 'Seated'
-    return undefined
-  }
-
-  private *stand(): Task {
-    if (this.posture === 'stand') return undefined
-    yield* this.rise()
-    this.note = 'Standing'
-    return undefined
   }
 
   /** Get up from a seat and step clear of it. Nothing to do when already on both feet. */
   private *rise(): Task {
-    if (this.posture === 'stand') return undefined
+    if (this.posture === 'stand') return
     const { seat } = this
     while (this.posture === 'sitting') yield
     if (this.posture === 'seated') {
@@ -1503,12 +1448,12 @@ export class Director {
       this.progress = 0
     }
     while (this.posture === 'rising') yield
+    this.note = 'Standing'
     if (seat) {
       const near = this.approachFrom(seat)
       if (near) yield* this.glide(near, 0.6)
     }
     this.hands = false
-    return undefined
   }
 
   /** Whether the visitor is on a seat already, or too near it for the two of them. */
@@ -1523,12 +1468,8 @@ export class Director {
     const dock = this.dock(seat)
     const least = this.solid ? Math.min(distance(dock, viewer), personalSpace) - 1e-6 : 0
     const roomy = (spot: Point) => segmentDistance(viewer, dock, spot) >= least
-    for (const ahead of [0.2, 0.3, 0.42, 0.55, 0.7])
-      for (const off of [0, 0.35, -0.35, 0.7, -0.7]) {
-        const spot = step(dock, seat.yaw + off, ahead)
-        if (free(spot, area) && roomy(spot)) return spot
-      }
-    return nearestFree(dock, area, 1.2, roomy)
+    const spot = this.before(seat, 0.7).find((spot) => free(spot, area) && roomy(spot))
+    return spot ?? nearestFree(dock, area, 1.2, roomy)
   }
 
   /** Carry a posture on. It never stops halfway, whatever is ordered meanwhile. */
@@ -1620,7 +1561,6 @@ export class Director {
     this.sinceAim = frame.aim === this.frame.aim ? this.sinceAim + dt : 0
     this.frame = { ...frame, area }
     if (!this.spotted) [this.spot, this.spotted] = [frame.aim, true]
-    const yaw = this.yaw
     this.advance(dt)
 
     // An order given while the visitor steers by hand waits until they let go.
@@ -1629,6 +1569,7 @@ export class Director {
       if (done) {
         const action = this.current
         this.task = undefined
+        this.relax()
         this.hands = this.posture !== 'stand'
         if (action && value) this.refuse(action, value)
         else if (action) this.onEvent({ type: 'done', action })
@@ -1647,10 +1588,6 @@ export class Director {
     // With no order and no floor there is nothing to walk on, and nothing to complain about either.
     if (!this.hands && this.posture === 'stand' && !this.steering && area.bounds.length)
       this.walker.tick(dt, area, frame.viewer, frame.look)
-
-    const turned = delta(yaw, this.yaw)
-    this.turning = dt > 0 ? turned / dt : 0
-    if (this.walker.speed < 0.08) this.turned += turned
   }
 
   /** Whether a stop is what the visitor wants, so a caller can act on it before anything else. */
@@ -1694,7 +1631,7 @@ export function checkStage(stage: Stage, visitor: Point = { x: 0, z: 1.8 }): str
       )
   }
   for (const seat of stage.seats) {
-    if (!director.approach(seat)) problems.push(`${seat.id} has no clear floor in front of it`)
+    if (!director.standFor(seat)) problems.push(`${seat.id} has no clear floor in front of it`)
     if (seat.height < clipSeatHeight - 0.12 || seat.height > clipSeatHeight + 0.12)
       problems.push(`${seat.id} is ${seat.height} m high`)
   }

@@ -26,7 +26,8 @@ import { useCameraFraming } from './useCameraFraming'
 import { useRendererConfig } from './rendering/useRendererConfig'
 import { configureRenderer, createWebGLContext } from './rendering/RendererConfig'
 import type { DeviceCapabilities, RenderQuality } from './rendering/RendererConfig'
-import { desktopRenderer, requestsWebGPU } from './rendering/guideRenderer'
+import { requestsWebGPU } from '../../utils/useHasWebGPU'
+import { desktopRenderer } from './rendering/guideRenderer'
 import { PostProcessing } from './rendering/PostProcessing'
 import { XREnhancements } from './rendering/XREnhancements'
 import { Headset } from './xr/Headset'
@@ -48,8 +49,8 @@ interface Scene3DProps {
 
 export interface SceneActions {
   recenter: () => void
-  scaleBy: (delta: number) => void
-  resetScale: () => void
+  /** The avatar grows or shrinks by one step, and the room around it stays as it is. */
+  resize: (size: 'bigger' | 'smaller') => void
 }
 
 /** Says that what is beside it has loaded, or has failed to. */
@@ -70,10 +71,9 @@ const SceneContent = ({
   quality,
   capabilities,
   worldGroupRef,
-  worldScale,
   setRecenterHandler,
   onArrived
-}: Scene3DProps & { store: XRStore; quality: RenderQuality; capabilities: DeviceCapabilities; worldGroupRef: React.RefObject<THREE.Group | null>; worldScale: number; setRecenterHandler?: (fn: () => void) => void; onArrived: (arrived: true) => void }) => {
+}: Scene3DProps & { store: XRStore; quality: RenderQuality; capabilities: DeviceCapabilities; worldGroupRef: React.RefObject<THREE.Group | null>; setRecenterHandler?: (fn: () => void) => void; onArrived: (arrived: true) => void }) => {
   const controlsRef = useRef<React.ComponentRef<typeof OrbitControls> | null>(null)
   const { camera, gl, size: viewportSize } = useThree()
   const inXR = camera === gl.xr?.getCamera()
@@ -83,7 +83,7 @@ const SceneContent = ({
   const { look } = scene
   // The scene's own light would be wrong in the visitor's room, which nothing here can match. Plain light,
   // a little below a studio's, is right most often.
-  const [rigScale, iblIntensity] = real ? [0.7, 0.7] : [look.rigScale, look.iblIntensity]
+  const [rigScale, iblIntensity] = real ? [0.7, 0.32] : [look.rigScale, look.iblIntensity]
   const lightRef = useRef<THREE.DirectionalLight>(null)
   const shadowRef = useRef<THREE.Mesh>(null)
   const onlooker = useMemo(() => new Onlooker(), [])
@@ -189,8 +189,7 @@ const SceneContent = ({
         </mesh>
       )}
 
-      {/* Somebody who stands in it sees the scene at life size. */}
-      <group ref={worldGroupRef} scale={inXR ? 1 : worldScale}>
+      <group ref={worldGroupRef}>
         {/* Each waits for its own files. A file of the room that is missing takes nobody along, and while
             another avatar is on its way the room stays, as somebody in a headset is standing in it. */}
         <EnvironmentBoundary fallback={null}>
@@ -257,7 +256,6 @@ const Scene3DComponent = ({ talk, sceneConfig, visemeService, emoteService, anim
   const { capabilities, quality, isLoading } = useRendererConfig()
   const worldGroupRef = useRef<THREE.Group>(null)
   const recenterSceneRef = useRef<(() => void) | undefined>(undefined)
-  const [worldScale, setWorldScale] = useState(1)
   const [lost, setLost] = useState(false)
   const [opened, setOpened] = useState(false)
 
@@ -269,28 +267,15 @@ const Scene3DComponent = ({ talk, sceneConfig, visemeService, emoteService, anim
 
   useEffect(() => {
     if (!onSceneActionsReady) return
-    // Somebody in a headset is brought round to the avatar, and it is the avatar that grows, not the room
-    // around them.
-    const worn = () => !!store.getState().session
-    const actions: SceneActions = {
+    onSceneActionsReady({
+      // Somebody in a headset is brought round to the avatar. On the page the view goes back to it, at life size.
       recenter: () => {
-        if (worn()) return headset.recenter()
+        if (store.getState().session) return headset.recenter()
+        direct({ do: 'size', size: 'life' })
         recenterSceneRef.current?.()
-        setWorldScale(1)
       },
-      scaleBy: (delta: number) => {
-        if (worn()) return void direct({ do: 'size', size: delta > 0 ? 'bigger' : 'smaller' })
-        setWorldScale((prev) => {
-          const next = Math.min(2, Math.max(0.5, prev + delta))
-          return next
-        })
-      },
-      resetScale: () => {
-        if (worn()) direct({ do: 'size', size: 'life' })
-        else setWorldScale(1)
-      }
-    }
-    onSceneActionsReady(actions)
+      resize: (size) => void direct({ do: 'size', size })
+    })
   }, [onSceneActionsReady, store])
 
   if (isLoading) {
@@ -313,7 +298,7 @@ const Scene3DComponent = ({ talk, sceneConfig, visemeService, emoteService, anim
         // Out of sight until the first avatar is there, as only its head tells the camera where to stand, and
         // while the graphics chip has let go of it, when a browser may paint it white.
         style={{ background: 'transparent', opacity: opened && !lost ? 1 : 0 }}
-        shadows={quality.useShadows}
+        shadows={quality.useShadows && quality.shadowEdges}
         dpr={quality.pixelRatio}
         gl={desktopGPU && capabilities.isDesktop && capabilities.hasWebGPU ? desktopRenderer(glConfig) : glConfig}
         onCreated={(state) => {
@@ -351,7 +336,6 @@ const Scene3DComponent = ({ talk, sceneConfig, visemeService, emoteService, anim
           quality={quality}
           capabilities={capabilities}
           worldGroupRef={worldGroupRef}
-          worldScale={worldScale}
           setRecenterHandler={(fn) => {
             recenterSceneRef.current = fn
           }}

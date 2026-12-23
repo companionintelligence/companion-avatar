@@ -34,11 +34,8 @@ test('turns the avatar as far as asked, and it stays that way', () => {
   const { director, hand, run } = scene()
   run(0.2)
   for (let i = 0; i < 4; i++) hand.by(Math.PI / 8)
-  run(0.1)
-  expect(director.turning).toBeGreaterThan(0)
   run(6)
   expect(delta(director.yaw, Math.PI / 2)).toBeCloseTo(0)
-  expect(director.turning).toBe(0)
 })
 
 test('is over as soon as the avatar has something else to do', () => {

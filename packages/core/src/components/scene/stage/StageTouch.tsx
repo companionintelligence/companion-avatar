@@ -2,8 +2,8 @@ import { useCursor } from '@react-three/drei'
 import type { ThreeEvent } from '@react-three/fiber'
 import { useSimpleStore } from '@hexafield/simple-store/react'
 import { useMemo, useRef, useState } from 'react'
-import { ExtrudeGeometry, Shape, ShapeGeometry, type Group } from 'three'
-import type { Point, Stage } from '@ci-avatar/engine/walk'
+import { CylinderGeometry, ExtrudeGeometry, Shape, ShapeGeometry, type Group } from 'three'
+import { distance, inside, type Action, type Point, type Stage } from '@ci-avatar/engine/walk'
 import { StageState, aimAt, direct, director, type StageStatus } from '../../../services/stage'
 import { RealRoomState, type RealRoomStatus } from '../../../services/stage/realRoom'
 import { NameTag } from '../xr/NameTag'
@@ -12,6 +12,8 @@ import { wasDrag } from './onlooker'
 
 /** High enough that a tap on a table is a tap on the table, and low enough to see over. */
 const furniture = 1.3
+/** What a tap takes a seat for: a box from the floor to the top of a chair's back. */
+const chair = [0.7, 1, 0.7] as const
 
 /** A floor outline, drawn on its back so that it lies flat once turned over. */
 const outline = (points: readonly Point[]) => {
@@ -21,6 +23,37 @@ const outline = (points: readonly Point[]) => {
   return shape
 }
 
+const sitOn = (id: string): Action => ({ do: 'sit', on: id })
+
+/** Everything in a scene that has a name and can be tapped, and what a tap on it asks for. */
+const named = ({ things, seats }: Stage) => [
+  ...things.flatMap(({ id, label, at, size, use }) => {
+    const tap = (): Action => ({
+      do: use && director.it === id && !director.moving ? 'use' : 'show',
+      what: id
+    })
+    return size ? [{ id, label, at, size, use, tap }] : []
+  }),
+  ...seats.map(({ id, label, x, z }) => {
+    const at = [x, chair[1] / 2, z] as const
+    return { id, label, at, size: chair, use: undefined, tap: () => sitOn(id) }
+  })
+]
+
+/** What stands on a scene's floor, and the seat it is, if it is one. */
+const standing = ({ floor, seats }: Stage) => [
+  ...floor.objects.map((object) => ({
+    block: new ExtrudeGeometry(outline(object), { depth: furniture, bevelEnabled: false }).rotateX(
+      -Math.PI / 2
+    ),
+    seat: seats.find((seat) => inside(seat, object))?.id
+  })),
+  ...floor.circles.map(({ radius, ...middle }) => ({
+    block: new CylinderGeometry(radius, radius, furniture, 16).translate(middle.x, furniture / 2, middle.z),
+    seat: seats.find((seat) => distance(seat, middle) < radius)?.id
+  }))
+]
+
 interface StageTouchProps {
   stage: Stage
   inXR: boolean
@@ -29,14 +62,15 @@ interface StageTouchProps {
 }
 
 /**
- * What can be tapped, clicked or pointed a headset's ray at: the floor to walk there, and each thing to be
- * shown it. A second tap on a thing the avatar is at starts it, or stops it. None of it is drawn. Furniture
- * takes its own taps, so a tap on a desk is not one on the floor behind it, and the avatar walks up to the
- * desk.
+ * What can be tapped, clicked or pointed a headset's ray at: the floor to walk there, a seat to sit on, and each
+ * thing to be shown it. A second tap on a thing the avatar is at starts it, or stops it. None of it is drawn.
+ * Furniture takes its own taps, so a tap on a desk is not one on the floor behind it, and the avatar walks up to
+ * the desk. The seat the avatar is on takes none. They are for the avatar.
  *
  * A headset has no cursor that changes over a thing, so there the thing's name appears.
  */
 export function StageTouch({ stage, inXR, headHeight }: StageTouchProps) {
+  const [{ seated }] = useSimpleStore(StageState) as [StageStatus, unknown]
   const group = useRef<Group>(null)
   const [over, setOver] = useState<string>()
   useCursor(over !== undefined)
@@ -45,59 +79,62 @@ export function StageTouch({ stage, inXR, headHeight }: StageTouchProps) {
     () => new ShapeGeometry(stage.floor.bounds.map(outline)).rotateX(-Math.PI / 2),
     [stage]
   )
-  const blocks = useMemo(
-    () =>
-      stage.floor.objects.map((object) =>
-        new ExtrudeGeometry(outline(object), { depth: furniture, bevelEnabled: false }).rotateX(-Math.PI / 2)
-      ),
-    [stage]
-  )
+  const blocks = useMemo(() => standing(stage), [stage])
+  const targets = useMemo(() => named(stage), [stage])
+  const taken = seated ? director.seat?.id : undefined
 
   const spot = ({ point }: ThreeEvent<MouseEvent>): Point => {
     const { x, z } = group.current?.worldToLocal(point.clone()) ?? point
     return { x, z }
   }
-  const walk = (event: ThreeEvent<MouseEvent>) => {
+  const press = (order: (event: ThreeEvent<MouseEvent>) => Action) => (event: ThreeEvent<MouseEvent>) => {
     event.stopPropagation()
-    if (wasDrag(event)) return
-    aimAt(spot(event))
-    direct({ do: 'there' })
+    if (!wasDrag(event)) direct(order(event))
   }
+  const walk = press((event) => {
+    aimAt(spot(event))
+    return { do: 'there' }
+  })
+  const under = (id: string) => ({
+    onPointerOver: (event: ThreeEvent<PointerEvent>) => {
+      event.stopPropagation()
+      setOver(id)
+    },
+    onPointerOut: () => setOver((now) => (now === id ? undefined : now))
+  })
   const point = inXR ? (event: ThreeEvent<PointerEvent>) => pointTo(spot(event)) : undefined
-  const named = inXR && stage.things.find(({ id }) => id === over)
+  const tagged = inXR && targets.find(({ id }) => id === over)
 
   return (
     <group ref={group} pointerEventsType={{ allow: 'ray' }}>
-      {named && <NameTag thing={named} headHeight={headHeight} />}
+      {tagged && <NameTag thing={tagged} headHeight={headHeight} />}
       <mesh name="stage-floor" geometry={floor} visible={false} onClick={walk} onPointerMove={point} />
-      {blocks.map((block, i) => (
-        <mesh key={i} geometry={block} visible={false} onClick={walk} />
-      ))}
-      {stage.floor.circles.map((circle, i) => (
-        <mesh key={i} position={[circle.x, furniture / 2, circle.z]} visible={false} onClick={walk}>
-          <cylinderGeometry args={[circle.radius, circle.radius, furniture, 16]} />
-        </mesh>
-      ))}
-      {stage.things.map(
-        ({ id, at, size, use }) =>
-          size && (
+      {blocks.map(({ block, seat }, i) =>
+        seat ? (
+          seat !== taken && (
+            <mesh
+              key={i}
+              geometry={block}
+              visible={false}
+              onClick={press(() => sitOn(seat))}
+              {...under(seat)}
+            />
+          )
+        ) : (
+          <mesh key={i} geometry={block} visible={false} onClick={walk} />
+        )
+      )}
+      {targets.map(
+        ({ id, at, size, tap }) =>
+          id !== taken && (
             <mesh
               key={id}
               name={`stage-thing-${id}`}
               position={[...at]}
               visible={false}
-              onClick={(event) => {
-                event.stopPropagation()
-                if (wasDrag(event)) return
-                const again = use && director.it === id && !director.moving
-                direct({ do: again ? 'use' : 'show', what: id })
-              }}
-              onPointerOver={(event) => {
-                event.stopPropagation()
-                setOver(id)
-              }}
+              onClick={press(tap)}
               onPointerMove={inXR ? () => pointTo({ x: at[0], z: at[2] }) : undefined}
-              onPointerOut={() => setOver((now) => (now === id ? undefined : now))}
+              {...under(id)}
             >
               <boxGeometry args={[...size]} />
             </mesh>

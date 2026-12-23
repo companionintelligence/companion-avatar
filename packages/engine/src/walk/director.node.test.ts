@@ -258,6 +258,26 @@ describe('a stop', () => {
 })
 
 describe('sitting', () => {
+  test('brings the body down in the first half, and up again in the first half, as it is seen to move', () => {
+    const { director, ask, run } = on()
+    const half = () => director.progress >= 0.5
+    ask('Sit down')
+    run(30, () => director.posture === 'sitting' && half())
+    expect(director.seating).toBeGreaterThan(0.9)
+    run()
+    expect(director.seating).toBe(1)
+    const told = new Set<string>()
+    ask('Stand up')
+    run(30, half)
+    expect(director.seating).toBeLessThan(0.1)
+    run(30, () => {
+      told.add(director.status)
+      return !director.busy
+    })
+    expect([...told]).toEqual(['Standing up', 'Standing'])
+    expect(director.seating).toBe(0)
+  })
+
   test('walks round, backs up to the seat, sits, and gets up before walking on', () => {
     const { director, ask, run } = on()
     ask('Sit down, please.')
@@ -337,6 +357,23 @@ describe('sitting', () => {
     expect(director.posture).toBe('stand')
     expect(nearest).toBeGreaterThan(from - 0.01)
     expect(free(director.position, room.floor)).toBe(true)
+  })
+
+  test('gets up to go to another seat, and to stand before its own', () => {
+    const stool = { ...room.seats[0], id: 'stool', words: ['stool'], x: -3, z: 1.6, yaw: Math.PI / 2 }
+    const { director, ask, run, names } = on({ ...room, seats: [...room.seats, stool] })
+    for (const [order, seat] of [
+      ['Go to the stool', stool],
+      ['Go to the couch', room.seats[0]]
+    ] as const) {
+      ask('Sit on the couch')
+      run()
+      ask(order)
+      run()
+      expect(names()).toEqual([])
+      expect(director.posture).toBe('stand')
+      expect(distance(director.position, seat)).toBeLessThan(0.9)
+    }
   })
 
   test('says so when there is nowhere to sit', () => {
@@ -748,6 +785,30 @@ describe('starting and stopping a thing', () => {
     expect(director.using).toEqual([])
   })
 
+  test('is taken up again after a stop, unless the hand has done its work', () => {
+    const { director, ask, run } = on(airy)
+    ask('Open the window')
+    run(0.8, () => false)
+    ask('Stop')
+    ask('Keep going')
+    run(30, () => !!director.using.length)
+    expect(director.using).toEqual(['window'])
+    ask('Stop')
+    expect(director.vocabulary().paused).toBe(false)
+  })
+
+  test.each(['Open', 'Show me'])('"%s the window, then come here" finishes the line first', (order) => {
+    const { director, ask, run, see, events } = on(airy)
+    ask(`${order} the window, then come here`)
+    run(30, () => events.some(({ type }) => type === 'say'))
+    see({ talking: true })
+    run(9, () => false)
+    expect(director.showing).toEqual([-3.9, 1.5, -1])
+    see({ talking: false })
+    run(0.1, () => false)
+    expect(director.current).toEqual({ do: 'come' })
+  })
+
   test('without on or off it does whichever it is not doing', () => {
     const { director, run } = on(airy)
     for (const after of [['window'], []]) {
@@ -897,7 +958,13 @@ describe('carrying on', () => {
     expect(director.walker.mode).toBe('Follow')
   })
 
-  test.each(['Go to my left', 'Take three steps back', 'Take two steps forward'])('after a stop, with %s', (order) => {
+  test.each([
+    'Go to my left',
+    'Take three steps back',
+    'Take two steps forward',
+    'Get out of my way',
+    'Touch the shelf'
+  ])('after a stop, with %s', (order) => {
     const { director, ask, run, see } = on({ ...room, floor: { ...room.floor, objects: [] } })
     see({ viewer: { x: 0, z: 2.9 } })
     ask(order)
@@ -959,6 +1026,18 @@ describe('carrying on', () => {
     expect(director.vocabulary()).toMatchObject({ it: 'couch', moved: false })
     expect(events.filter(({ type }) => type === 'refused')).toEqual([])
   })
+
+  test.each(['Go to the couch', 'Walk around the couch', 'Take two steps toward the couch'])(
+    '"it" is a seat as well: %s',
+    (order) => {
+      const { director, ask, run } = on()
+      ask(order)
+      run()
+      ask('Sit on it')
+      run()
+      expect(director.posture).toBe('seated')
+    }
+  )
 
   test('"it" is forgotten too', () => {
     const { director, ask, run } = on()
@@ -1206,10 +1285,15 @@ describe('where to be', () => {
     run(4, () => false)
     expect(director.yaw).toBeCloseTo(Math.PI / 2, 0)
     ask('Turn 270 degrees to the left')
-    const from = director.turned
-    run(6, () => false)
+    let turned = 0
+    let last = director.yaw
+    run(6, () => {
+      turned += delta(last, director.yaw)
+      last = director.yaw
+      return false
+    })
     expect(Math.abs(delta(director.yaw, Math.PI * 2))).toBeLessThan(0.15)
-    expect(Math.abs(director.turned - from)).toBeGreaterThan(4.2)
+    expect(turned).toBeGreaterThan(4.2)
   })
 })
 

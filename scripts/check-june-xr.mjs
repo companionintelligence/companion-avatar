@@ -349,6 +349,15 @@ async function leave(page, visitor, by = 'push') {
   await until(page, 'the end of the session', () => window.visitor.visits().at(-1).ended)
 }
 
+/** Do something with the panel put away, which would otherwise hang between the hand and the furniture. */
+async function withoutPanel(page, visitor, act) {
+  await visitor.push('hide')
+  await until(page, 'the panel to be put away', () => window.visitor.label('menu'))
+  await act()
+  await visitor.push('menu')
+  await until(page, 'the panel to be back', () => window.visitor.label('hide'))
+}
+
 /** One visit for check-june-browser.mjs: in, a look at the sizes, one turn of talk, and out, all from inside. */
 export async function exerciseXR(page, button, mode) {
   console.log('enter', mode)
@@ -395,6 +404,8 @@ function check(what, holds, found) {
 }
 const near = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2])
 const idle = () => !window.visitor.has('stop')
+const seated = () => window.visitor.has('stand') && !window.visitor.has('stop')
+const middleOf = (points) => [0, 1, 2].map((i) => points.reduce((sum, at) => sum + at[i], 0) / points.length)
 const floorOf = (surfaces) => surfaces.find(({ label }) => label === 'floor').points[0][1]
 /** Whether a spot is under a surface. */
 const under = ([x, , z], { points }) =>
@@ -417,10 +428,7 @@ async function inScene(page, button, picture) {
   check('it has a button to talk', (await visitor.label('talk')) === 'Talk to Maya', start.buttons)
   await picture('scene-panel')
 
-  await visitor.push('hide')
-  await until(page, 'the panel to be put away', () => window.visitor.label('menu'))
-  await visitor.push('menu')
-  await until(page, 'the panel to be back', () => window.visitor.label('hide'))
+  await withoutPanel(page, visitor, () => {})
   check('the panel can be put away and called back', true)
   await visitor.push('gestures', 0.1)
   await until(page, 'the gestures', () => window.visitor.has('wave'))
@@ -457,6 +465,13 @@ async function inScene(page, button, picture) {
   await visitor.push('stop')
   await until(page, 'an end to the walk and to the voice', idle)
   check('Stop on the panel ends both the walk and what is being said', true)
+
+  await withoutPanel(page, visitor, async () => {
+    await visitor.pointAt('stage-thing-chair')
+    await visitor.press()
+  })
+  await until(page, 'a seated avatar', seated)
+  check('a press on a chair sits the avatar down on it', true)
   await leave(page, visitor)
 }
 
@@ -569,8 +584,9 @@ async function inOffice(page, button, picture) {
 
 /** With bare hands, in a music room that has a couch at its far end. */
 async function inMusicRoom(page, button, picture) {
+  const doorway = [-0.6, 1.6, 2.2]
   await visitorIn(page).bareHanded()
-  await visitorIn(page).look([-0.6, 1.6, 2.2], [0.2, 0.7, -0.6])
+  await visitorIn(page).look(doorway, [0.2, 0.7, -0.6])
   const visitor = await placed(page, button, picture, [0.1, 0.06, 0.3])
   await until(page, 'a seat', () => window.visitor.has('sit'))
   await visitor.push('gestures')
@@ -580,16 +596,32 @@ async function inMusicRoom(page, button, picture) {
   await until(page, 'the walks', () => window.visitor.has('sit'))
   check('and so does the tip of a finger', true)
   await visitor.touch('sit')
-  await until(page, 'a seated avatar', () => window.visitor.has('stand') && !window.visitor.has('stop'))
+  await until(page, 'a seated avatar', seated)
+  // So near the wall the panel hangs close by, where a hand touches and does not point.
   await visitor.look([-0.6, 1.5, 0.6], [0.5, 0.7, -1.9])
   await visitor.frames(30)
-  const { hips, feet } = await visitor.state()
-  const floor = floorOf(await visitor.surfaces())
+  const { avatar, hips, feet } = await visitor.state()
+  const surfaces = await visitor.surfaces()
+  const floor = floorOf(surfaces)
   check('it sits on the couch', hips - floor > 0.35 && hips - floor < 0.65, { hips, floor })
   check('with its feet on the floor', Math.abs(feet - floor) < 0.08, { feet, floor })
   await picture('room-seated')
-  // So near the wall the panel hangs close by, where a hand touches and does not point.
-  await leave(page, visitor, 'touch')
+  await visitor.touch('stand')
+  await until(page, 'an avatar on its feet', () => window.visitor.has('sit') && !window.visitor.has('stop'))
+
+  // The panel comes along, unless a hand points at it on its way.
+  await visitor.look(doorway, [-0.6, 1.6, -2])
+  // Another couch has no floor in front to come from. The avatar stands before the middle of this one.
+  const byAvatar = (a, b) => near(a, avatar) - near(b, avatar)
+  const couches = surfaces.filter(({ label }) => label === 'couch').map(({ points }) => points)
+  const [couch] = couches.sort((a, b) => byAvatar(middleOf(a), middleOf(b)))
+  await withoutPanel(page, visitor, async () => {
+    await visitor.aim(middleOf([middleOf(couch), [...couch].sort(byAvatar).at(-1)]))
+    await visitor.press()
+  })
+  await until(page, 'a seated avatar', seated)
+  check('a pinch at the couch sits it down there', true)
+  await leave(page, visitor)
 }
 
 async function main([address = 'http://localhost:5173', ...rest]) {

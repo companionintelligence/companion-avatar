@@ -105,6 +105,12 @@ export function seatsIn(surfaces: readonly Surface[], level: number, area: Area,
   return seats
 }
 
+/** The seat on the couch or chair at this spot, among the seats found there before. */
+export function seatAt(spot: Point | undefined, surfaces: readonly Surface[], seats: readonly Seat[]) {
+  const here = surfaces.filter(({ label = '', points }) => seating[label] && spot && inside(spot, points))
+  return seats.find((seat) => here.some(({ points }) => inside(seat, points)))
+}
+
 export function corners(points: Point[]) {
   if (points.length !== 4) return false
   const signs = points.map((p, i) => {

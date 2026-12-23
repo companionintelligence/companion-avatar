@@ -18,8 +18,10 @@ phone and desktop apps open in the scene they were left in, unless you have chos
 
 <!-- /scenes -->
 
-With no model connected, a host answers from a script and says so when asked something it does not cover. With one
-connected, the model is told who the host is and what is in the room.
+With no model connected, a host answers from the script of the scene, and says so when asked something it does not
+cover. In a scene without a host the avatar knows what each thing is, and answers the rest from
+[one shared script](../apps/web/public/assets/directed-responses.json). In your own room it has that script alone. A
+connected model is told who it plays, what is in the room, and that the app moves its body.
 
 ## What to say
 
@@ -34,13 +36,14 @@ things that scene has. The examples are from Maya's kitchen.
 | Come near, or give you room | “Come here” · “Come closer” · “Come here in a minute” · “Take two steps back” · “Get out of the way” |
 | Stand somewhere | “Stand in front of me” · “Go to my left” · “Go over there” · “Take three steps toward the radio” · “Go behind the lamp” · “Stand between the stove and the radio” · “Go back to your place” |
 | Walk round something | “Walk around the table” · “Walk around me” · “Walk in a circle” · “Walk up and down” |
-| See what is here | “Give me a tour” · “Next” · “What else is there?” · “Show me the herbs” · “Point at the radio” · “Bring me the jars” |
+| See what is here | “Give me a tour” · “Next” · “What should I look at first?” · “What else is there?” · “Show me the herbs” · “Point at the radio” · “Bring me the jars” |
 | Start and stop things | “Light the stove” · “Play the radio” · “Turn it off” |
 | Look, point and touch | “Look at the jars” · “Look up” · “Look to your left” · “Point at me” · “Touch the stove” |
 | Sit and stand | “Have a seat” · “Sit on the bench” · “Sit by the window” · “Stand up” |
 | Turn, and set the pace | “Turn around” · “Turn left” · “Turn 90 degrees to the right” · “Face me” · “Walk faster” · “Run to the stove” · “Tiptoe to the window” |
 | Gestures and faces | “Wave” · “Dance” · “Take a bow” · “Do a squat” · “Spin three times” · “Raise your hand” · “Tell me a secret” · “Surprise me” · “Do that again” · “Smile” · “Look surprised” |
 | Meet its hand | “High five” · “Shake my hand” |
+| Have it in your own room | “Follow me to the kitchen” · “Come over to the window” · “Sit next to me on the couch” · “Get off the table” · “Wave to grandma” · “Let’s take a selfie” · “Get smaller” · “Life size” |
 | Take up a walk again | “Keep going” · “Go on with the tour” |
 | Get help | “What can I say?” |
 
@@ -55,19 +58,21 @@ things that scene has. The examples are from Maya's kitchen.
 - For a high five or a handshake it steps up and holds a hand out. In a headset it waits for yours. On a screen it goes
   through with it alone.
 - “Stop” ends a walk, a gesture and a reply. “Keep going” takes the walk up again for the next five minutes.
-- Words that only sound like an order stay conversation: “Follow me on Instagram”, “Walk me through it”.
+- In your own room it knows no furniture by name, unless a headset has named a seat. “Come over to the window” brings it
+  to you there. To send it somewhere you are not, tap or point at the floor.
+- Words that only sound like an order stay conversation: “Follow me on social media”, “Walk me through it”.
 
-You can also tap the floor to send the avatar there, tap a thing to be shown it, tap the avatar for a wave, steer with
-the arrow keys, or drag the stick under **Move**. The gallery's **Things to say** page has a button for each of these
-and for what the host of the scene can be asked.
+You can also tap the floor to send the avatar there, tap a seat to have it sit down, tap a thing to be shown it, tap the
+avatar for a wave, or steer with the arrow keys. The gallery's **Things to say** page has buttons to try: orders for the
+scene you are in, and questions for its host.
 
 ## How it works
 
 `hear` in [`commands.ts`](../packages/engine/src/walk/commands.ts) splits what the visitor said into orders and a
 question. The [`Director`](../packages/engine/src/walk/director.ts) carries the orders out one after another. The
-[`Walker`](../packages/engine/src/walk/navigation.ts) finds the way and keeps off furniture and people. All three are
-pure functions of time and place, without a renderer. [`Stage.tsx`](../packages/core/src/components/scene/stage/Stage.tsx)
-moves the avatar to where they say.
+[`Walker`](../packages/engine/src/walk/navigation.ts) finds the way and keeps off furniture and people. None of the
+three needs a renderer: they work from words, times and places alone.
+[`Stage.tsx`](../packages/core/src/components/scene/stage/Stage.tsx) moves the avatar to where they say.
 
 | What holds | Test |
 | --- | --- |
@@ -76,8 +81,10 @@ moves the avatar to where they say.
 | Each button does what its words do | [`stageCommands.node.test.ts`](../packages/core/src/services/stage/stageCommands.node.test.ts) |
 | A stop takes effect in the same moment, wherever the walk had got to | [`director.node.test.ts`](../packages/engine/src/walk/director.node.test.ts) |
 | On a screen the camera keeps the avatar and what it shows in one picture | [`onlooker.node.test.ts`](../packages/core/src/components/scene/stage/onlooker.node.test.ts) |
-| The avatar never walks through furniture, or closer to a person than 0.87 m | [`director.fuzz.node.test.ts`](../packages/engine/src/walk/director.fuzz.node.test.ts) |
+| The avatar never walks through furniture, or up to a person in a headset or behind a phone nearer than 0.84 m (0.55 m while it is steered by hand or sits down) | [`director.fuzz.node.test.ts`](../packages/engine/src/walk/director.fuzz.node.test.ts) |
 | Every thing and seat in every scene can be reached | [`scenes.node.test.ts`](../packages/core/src/components/scene/environment/scenes/scenes.node.test.ts) |
+| Whoever shows a thing stands beside it, not in front of it | the same |
+| In the four baked rooms nothing stands where the avatar can walk, and no arm, head or back goes through the furniture | [`rooms.test.mjs`](../scripts/rooms/rooms.test.mjs) |
 
 Orders are understood in English only. The avatar can start and stop things and lay a hand on them, but it cannot pick
 them up. Floors are flat, on one level.

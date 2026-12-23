@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { director, enterStage, leaveStage } from '../../services/stage'
+import { StageState, director, enterStage, leaveStage, setStageStatus, sight } from '../../services/stage'
 import { locateAvatarHead } from './avatar/headLocate'
 import type { Framing } from './bayFraming'
 import { roomName } from './environment/scenes'
@@ -88,20 +88,6 @@ describe('camera framing', () => {
     }
   })
 
-  it('brings an avatar chosen while enlarged back to its head at scale 1', () => {
-    const atScaleOne = scene()
-    atScaleOne.open(avatarFacing(1))
-
-    const enlarged = scene()
-    enlarged.world.scale.setScalar(1.2)
-    enlarged.open(avatarFacing(1))
-    expect(enlarged.view()).not.toEqual(atScaleOne.view())
-
-    enlarged.world.scale.setScalar(1) // as Recenter does
-    enlarged.recenter()
-    expect(enlarged.view()).toEqual(atScaleOne.view())
-  })
-
   it('goes back to the configured view while no head has been found', () => {
     const { flick, recenter, view } = scene()
     const opened = view()
@@ -163,6 +149,7 @@ describe('a view of an avatar that has gone somewhere', () => {
   })
   afterEach(() => {
     leaveStage()
+    sight.size = 1
     vi.useRealTimers()
     vi.restoreAllMocks()
   })
@@ -182,7 +169,9 @@ describe('a view of an avatar that has gone somewhere', () => {
     /** Frames as the stage runs them. */
     const run = (seconds: number) => {
       for (let i = 0; i < seconds * 60; i++) {
-        const at = { ...director.position, head: 1.6, active: false }
+        const { size } = sight
+        sight.size += (StageState.get().size - size) / 12
+        const at = { ...director.position, head: 1.6 * size, size, active: false }
         onlooker.update(1 / 60, at, camera.position, orbit.target, lens)
         vi.advanceTimersByTime(1000 / 60)
       }
@@ -239,6 +228,33 @@ describe('a view of an avatar that has gone somewhere', () => {
     run(6)
     camera.position.toArray().forEach((value, i) => expect(value).toBeCloseTo([0, 1.6, 3][i], 2))
     expect(onlooker.managing).toBe(false)
+  })
+
+  it('is from the place for the size that the avatar has been told to be, and may still be growing to', () => {
+    const { camera, result } = mount()
+    setStageStatus({ size: 0.5 })
+    act(() => result.current.recenter())
+    expect(camera.position.distanceTo(new THREE.Vector3(0, 0.8, 1.2))).toBeCloseTo(0, 9)
+  })
+
+  it.each([false, true])('comes as near a growing avatar as the controls let it, gliding: %s', (glide) => {
+    const { camera, result, run } = mount()
+    act(() => result.current.frameHead([0, 1.6, 0], [0, 1.6, 0.3]))
+    sight.size = 0.5
+    act(() => result.current.recenter(glide))
+    run(glide ? 6 : 0)
+    const [x, y, z] = camera.position.toArray()
+    expect(Math.hypot(x, y - 1.6, z - 0.5)).toBeLessThan(0.01)
+  })
+
+  it('ends on the face of an avatar that grows or shrinks while it glides', () => {
+    const [still, changing] = [mount(), mount()]
+    still.pick('head')
+    sight.size = 1.6
+    changing.pick('head')
+    changing.run(1)
+    expect(changing.orbit.target.distanceTo(still.orbit.target)).toBeLessThan(0.01)
+    expect(changing.camera.position.distanceTo(still.camera.position)).toBeLessThan(0.01)
   })
 
   it('leaves the camera to an order that begins while it glides', () => {

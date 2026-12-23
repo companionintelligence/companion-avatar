@@ -31,8 +31,6 @@ export class HandTurn {
     const step = Math.sign(this.left) * Math.min(Math.abs(this.left), speed * dt)
     this.left -= step
     director.walker.yaw += step
-    director.turned += step
-    director.turning = step / dt
     // An idle avatar turns to face the visitor once they are this far to its side.
     director.walker.ease = Math.PI
   }

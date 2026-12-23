@@ -2,15 +2,21 @@
 const share = (left: number, half: number) => Math.min(1, Math.max(0.2, left / half))
 
 /**
- * How much of the picture the open chat leaves free above its middle and to the right of it, 0 to 1. On a phone
- * held upright the chat hangs from the top, and elsewhere it stands at the right.
+ * How much of the picture the page leaves free above its middle and to the right of it, 0 to 1. The logo hangs
+ * from the top in a scene without a host, and the host's own bar does on a phone held upright. So does the open
+ * chat there. Elsewhere it stands at the right.
  */
 export function uncovered(picture: Element) {
-  const chat = document.querySelector('.chat-panel[data-open="true"]:not([data-docked])')
-  if (!chat) return { top: 1, right: 1 }
-  const [page, panel] = [picture.getBoundingClientRect(), chat.getBoundingClientRect()]
+  const box = (selector: string) => document.querySelector(selector)?.getBoundingClientRect()
+  const page = picture.getBoundingClientRect()
   const [x, y] = [page.width / 2, page.height / 2]
-  return panel.width > page.width * 0.7
-    ? { top: share(page.top + y - panel.bottom, y), right: 1 }
-    : { top: 1, right: share(panel.left - page.left - x, x) }
+  /** Where something ends that lies across the picture, and not in a corner of it. */
+  const across = (over?: DOMRect) => (over && over.width > page.width * 0.7 ? over.bottom : 0)
+  const chat = box('.chat-panel[data-open="true"]:not([data-docked])')
+  const logo = box('.logo-overlay > *')?.bottom ?? 0
+  const lowest = Math.max(page.top, logo, across(box('.bay-console')), across(chat))
+  return {
+    top: share(page.top + y - lowest, y),
+    right: chat && !across(chat) ? share(chat.left - page.left - x, x) : 1
+  }
 }

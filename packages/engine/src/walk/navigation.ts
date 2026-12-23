@@ -19,7 +19,7 @@ export const step = (a: Point, angle: number, length: number) => ({
   z: a.z + Math.cos(angle) * length
 })
 
-export function inside(p: Point, poly: Point[]) {
+export function inside(p: Point, poly: readonly Point[]) {
   let odd = false
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
     const a = poly[i],

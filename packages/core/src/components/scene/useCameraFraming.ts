@@ -2,7 +2,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState, type RefObject
 import type * as THREE from 'three'
 import { delta, distance, heading } from '@ci-avatar/engine/walk'
 
-import { director } from '../../services/stage'
+import { StageState, director } from '../../services/stage'
 import { canDolly, composeView, type CameraView, type Framing } from './bayFraming'
 import type { SceneConfig } from './sceneTypes'
 import { stageAnchors, type Anchors } from './stage/anchors'
@@ -19,18 +19,6 @@ interface FramingControls {
   update: () => unknown
   addEventListener?: (type: 'start', listener: () => void) => void
   removeEventListener?: (type: 'start', listener: () => void) => void
-}
-
-/**
- * The view of a head found while the avatar was drawn at `scale`, as it is at scale 1. The avatar
- * scales about the floor, so the head moves in proportion and the camera moves with it.
- */
-const atScaleOne = ({ target, position }: CameraView, scale: number): CameraView => {
-  const shift = target.map((value) => value / scale - value)
-  return {
-    target: target.map((value, axis) => value + shift[axis]) as Vec3,
-    position: position.map((value, axis) => value + shift[axis]) as Vec3
-  }
 }
 
 /**
@@ -95,8 +83,14 @@ export function useCameraFraming(
     const { start: home, now } = places
     const yaw = same ? sideOf(camera.position, position, places, worldGroupRef.current) : now.yaw
     const here = { ...now, yaw }
-    const to = carry(position, home, here)
     const aim = carry(target, home, here)
+    // The avatar may still be growing. This is the place for the size it was told to be, no nearer than the
+    // controls let the camera come, and the look goes along with the avatar.
+    const grown = { ...here, size: StageState.get().size }
+    const [head, to] = [target, position].map((at) => camera.position.clone().set(...carry(at, home, grown)))
+    to.sub(head)
+      .clampLength(controls?.minDistance ?? 0, Infinity)
+      .add(head)
 
     // Only glide on an explicit shot change, or when asked to. Load, recenter, resize and XR exit are instant.
     const glides = prior?.view === view ? prior.shot !== shot : view.glide
@@ -107,16 +101,14 @@ export function useCameraFraming(
       typeof requestAnimationFrame !== 'undefined' &&
       !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     if (controls && dolly && prior.view !== view && onlooker) {
-      // It has watched the avatar until now, and walks the rest of the way. The controls keep it no nearer.
-      const [end, focus] = [camera.position.clone().set(...to), controls.target.clone().set(...aim)]
-      const away = Math.max(end.distanceTo(focus), controls.minDistance ?? 0)
-      onlooker.goTo(end.sub(focus).setLength(away).add(focus).toArray(), aim, here)
+      // It has watched the avatar until now, and walks the rest of the way.
+      onlooker.goTo(to.toArray(), aim, here)
       return
     }
     // A view asked for is the view to keep, whatever the camera had stepped back to watch.
     onlooker?.letGo()
     if (!controls || !dolly) {
-      camera.position.set(...to)
+      camera.position.copy(to)
       camera.lookAt(...aim)
       controls?.target.set(...aim)
       controls?.update()
@@ -124,9 +116,7 @@ export function useCameraFraming(
     }
 
     const from = camera.position.clone()
-    const focus = controls.target.clone()
-    const end = from.clone().set(...to)
-    const focusEnd = focus.clone().set(...aim)
+    const [focus, focusEnd] = [controls.target.clone(), controls.target.clone()]
     const start = performance.now()
     let frame: number
     const stop = () => {
@@ -138,10 +128,11 @@ export function useCameraFraming(
       if (onlooker?.managing) return stop()
       const t = Math.min(1, Math.max(0, (now - start) / 560))
       const eased = t * t * (3 - 2 * t)
-      camera.position.lerpVectors(from, end, eased)
-      controls.target.lerpVectors(focus, focusEnd, eased)
-      // The avatar may be walking meanwhile.
+      // The avatar may be growing or walking meanwhile.
       const { now: there } = anchors()
+      focusEnd.set(...carry(target, home, { ...here, size: there.size }))
+      camera.position.lerpVectors(from, to, eased)
+      controls.target.lerpVectors(focus, focusEnd, eased)
       for (const place of [camera.position, controls.target]) {
         place.x += there.x - here.x
         place.z += there.z - here.z
@@ -161,11 +152,10 @@ export function useCameraFraming(
       // The head is found on its feet wherever they are, and its view is kept as from the start.
       const { start, feet } = anchors()
       const view = { target: carry(target, feet, start), position: carry(position, feet, start) }
-      // Kept as it is at scale 1, which Recenter goes back to.
-      headViewRef.current = atScaleOne(view, worldGroupRef.current?.scale.x ?? 1)
+      headViewRef.current = view
       setView(view)
     },
-    [anchors, worldGroupRef]
+    [anchors]
   )
 
   const recenter = useCallback(
@@ -180,8 +170,8 @@ export function useCameraFraming(
   const headHeight = useCallback(() => {
     const { now } = anchors()
     const head = headViewRef.current?.position[1] ?? cameraTarget[1]
-    return head * now.size * (worldGroupRef.current?.scale.x ?? 1) + now.y
-  }, [anchors, cameraTarget, worldGroupRef])
+    return head * now.size + now.y
+  }, [anchors, cameraTarget])
 
   return { target, frameHead, recenter, headHeight }
 }

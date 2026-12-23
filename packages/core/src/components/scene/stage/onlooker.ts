@@ -22,7 +22,9 @@ export const seatDrop = 0.42
 export interface Subject extends Point {
   /** Height of its head above the floor. */
   head: number
-  /** Whether it is moving about or changing size, so the picture may have to change with it. */
+  /** How large it is now, against life. */
+  size: number
+  /** Whether it is moving about, getting up or changing size, so the picture may have to change with it. */
   active: boolean
   /** Whether it is still at what it was told to do, a gesture included. */
   busy?: boolean
@@ -122,6 +124,8 @@ interface View {
  */
 export class Onlooker {
   private last?: Point
+  /** How large the avatar was a frame ago. */
+  private size?: number
   /** Without one, the view is the visitor's own and only goes along with the avatar. */
   private view?: View
   /** Whether it stands back to see everything, waits to be come to, or is on its way back to its view. */
@@ -137,6 +141,7 @@ export class Onlooker {
   /** A new scene or a new character: nothing to carry over. */
   reset() {
     this.last = undefined
+    this.size = undefined
     this.letGo()
   }
 
@@ -218,9 +223,12 @@ export class Onlooker {
     const { easing } = this
     const from = this.last ?? avatar
     const [dx, dz] = [avatar.x - from.x, avatar.z - from.z]
+    // Of a body that grows or shrinks, the look keeps to the same part.
+    const grown = avatar.size / (this.size ?? avatar.size)
     this.last = { x: avatar.x, z: avatar.z }
+    this.size = avatar.size
     target.x += dx - this.added.x
-    target.y -= this.added.y
+    target.y = (target.y - this.added.y) * grown
     target.z += dz - this.added.z
     const ease = (easing: Easing, point: Place, goal: Place, rate: number, most?: number) => {
       if (jump) [point.x, point.y, point.z] = [goal.x, goal.y, goal.z]
@@ -232,6 +240,7 @@ export class Onlooker {
       if (this.quiet > settle) this.mode = 'return'
     }
     const { view, managing, watching } = this
+    if (view) view.at.y *= grown
     const returning = managing && !watching
     if (view && returning) {
       view.from.x += dx
@@ -240,10 +249,12 @@ export class Onlooker {
     ease(easing.camera, camera, this.stand(avatar, camera, lens), eager, pace)
 
     // From afar the whole body is the picture. Up close it is the face, which must never leave the frame:
-    // look no lower than leaves the crown just inside the top edge.
+    // look no lower than leaves the head just inside the top edge. It is round, and of a tall avatar close by the
+    // brow is higher in the picture than the crown.
     const away = flat(camera, target)
-    const crown = Math.atan2(avatar.head * 1.12 - camera.y, away)
-    const lowest = camera.y + away * Math.tan(crown - Math.atan(half) * top)
+    const [up, round] = [avatar.head - camera.y, avatar.head * 0.12]
+    const highest = Math.atan2(up, away) + Math.asin(Math.min(1, round / Math.hypot(up, away)))
+    const lowest = camera.y + away * Math.tan(highest - Math.atan(half) * top)
     // Where there is a bar over the top of the picture there are buttons over the foot of it, too.
     const middle = avatar.head * (avatar.floats ? 1 : top < 0.8 ? 0.5 : 0.6)
     const low = target.y < lowest && (watching || (!managing && avatar.active))

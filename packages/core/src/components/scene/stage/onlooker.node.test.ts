@@ -9,7 +9,7 @@ const half = Math.tan((25 * Math.PI) / 180)
 const lens = { half, wide: half * 1.6, near: 2.9, far: 4.2 }
 /** A phone held upright, with a bar across the top of the picture. */
 const phone = { half, wide: half * 0.46, top: 0.72, near: 3.2, far: 4.6 }
-const standing = { x: 0, z: 0, head: 1.6, active: false }
+const standing = { x: 0, z: 0, head: 1.6, size: 1, active: false }
 
 describe('the flat-screen camera', () => {
   const view = () => ({ camera: { x: 0, y: 1.6, z: 2.27 }, target: { x: -0.24, y: 1.4, z: 0 } })
@@ -215,8 +215,10 @@ describe('the flat-screen camera', () => {
   it('looks up when the avatar grows out of a close-up', () => {
     const picture = view()
     picture.camera.z = 1
-    run(new Onlooker(), picture, 3, { ...standing, head: 2.2, active: true })
-    expect(crown(picture, 2.2)).toBeLessThan(0.9)
+    const eye = new Onlooker()
+    run(eye, picture, 1)
+    run(eye, picture, 3, { ...standing, size: 1.4, head: 2.24 })
+    expect(crown(picture, 2.24)).toBeLessThan(0.9)
   })
 
   /** Where a point is in the picture: 1 is the right edge, and the top one. */
@@ -228,6 +230,40 @@ describe('the flat-screen camera', () => {
     return new Vector3(at.x, at.y, at.z).project(eye)
   }
   const face = { x: 0, y: 1.6, z: 0 }
+
+  it('keeps the brow of a tall avatar in the picture too, which is nearer than the crown', () => {
+    const picture = { camera: { x: 0, y: 1.6, z: 1 }, target: { x: 0, y: 1.6, z: 0 } }
+    const tall = { ...standing, head: 2.56, active: true }
+    run(new Onlooker(), picture, 2, tall, { ...lens, top: 0.78 })
+    const brow = Math.atan2(2.75 - 1.6, 1 - 0.23)
+    const look = Math.atan2(picture.target.y - 1.6, 1)
+    expect(Math.tan(brow - look) / half).toBeLessThan(0.78)
+  })
+
+  it('keeps looking at the same part of an avatar that grows or shrinks, from where it is', () => {
+    const picture = view()
+    const eye = new Onlooker()
+    run(eye, picture, 1)
+    for (const size of [1.2, 1.6, 0.5, 1]) {
+      run(eye, picture, 4, { ...standing, size, head: 1.6 * size })
+      expect(picture.target.y).toBeCloseTo(1.4 * size, 2)
+      expect(picture.camera).toEqual(view().camera)
+      expect(eye.managing).toBe(false)
+    }
+  })
+
+  it('returns to the same part of an avatar that got smaller as it danced', () => {
+    const picture = view()
+    const eye = new Onlooker()
+    hear(eye, picture, { do: 'perform', move: 'dance' })
+    run(eye, picture, 2, { ...standing, busy: true })
+    const small = { ...standing, size: 0.5, head: 0.8 }
+    run(eye, picture, 2, { ...small, busy: true })
+    run(eye, picture, 6, small)
+    expect(eye.managing).toBe(false)
+    expect(picture.target.y).toBeCloseTo(0.7, 2)
+    expect(from(picture, view().camera)).toBeLessThan(0.01)
+  })
 
   it('turns to what it is shown beside the avatar, and back again', () => {
     const picture = view()

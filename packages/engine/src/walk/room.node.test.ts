@@ -2,7 +2,7 @@ import { Matrix4, PerspectiveCamera, Vector3 } from 'three'
 import { describe, expect, test } from 'vitest'
 import { Director, emptyStage, seatDepth } from './director'
 import { Walker, distance, free, heading, step, type Point } from './navigation'
-import { Room, floorLevel, seatsIn, type Surface } from './room'
+import { Room, floorLevel, seatAt, seatsIn, type Surface } from './room'
 
 const rect = (x: number, z: number, w: number, d: number): Point[] => [
   { x: x - w / 2, z: z - d / 2 },
@@ -123,6 +123,15 @@ describe('somewhere to sit in a real room', () => {
     expect(seat.z).toBeLessThan(0)
     const short = flat(0.47, rect(2.1, 0, 0.6, 0.9), 'couch')
     expect(seatsIn([short], 0, area(short), { x: 2.05, z: 0 })).toEqual([])
+  })
+
+  test('is the one a visitor taps, anywhere on the couch', () => {
+    const surfaces = [flat(0, floor, 'floor'), couch, low]
+    const seats = seatsIn(surfaces, 0, area(couch, low), visitor)
+    expect(seatAt({ x: 2.2, z: -0.8 }, surfaces, seats)).toBe(seats[0])
+    expect(seatAt({ x: 1.1, z: -0.35 }, surfaces, seats)).toBeUndefined()
+    expect(seatAt({ x: 0, z: 1 }, surfaces, seats)).toBeUndefined()
+    expect(seatAt(undefined, surfaces, seats)).toBeUndefined()
   })
 
   test('is nowhere with no clear floor in front, or at the wrong height', () => {

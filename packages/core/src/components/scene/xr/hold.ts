@@ -20,7 +20,6 @@ export class Hold {
     this.lost = true
     // Nothing moves the legs on until it is found, so they must not be left in the middle of a step.
     this.director.steer(0, 0, 0)
-    this.director.turning = 0
     this.stop()
   }
 

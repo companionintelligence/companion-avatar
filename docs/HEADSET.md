@@ -1,8 +1,9 @@
 # In a headset, or through a phone's camera
 
 Open **Controls** and choose **Enter VR** to stand in the scene with the avatar, or **Enter AR** to have the avatar
-stand in your own room. The buttons are greyed out in a browser without WebXR. [SCENES.md](SCENES.md#what-to-say) lists
-what you can say. Entering never turns on the microphone.
+stand in your own room. In a browser without WebXR the buttons are greyed out on a computer, and a phone or a tablet
+has none. If a session does not start, a line under the buttons says so. [SCENES.md](SCENES.md#what-to-say) lists what
+you can say. Entering never turns on the microphone.
 
 ## The panel
 
@@ -29,6 +30,7 @@ which only the page can ask you.
 | To | Do this |
 | --- | --- |
 | Send the avatar somewhere | Point at the floor and select |
+| Have it sit down | Point at a seat and select |
 | Be shown a thing | Point at it until its name appears, and select |
 | Start or stop it | Select it again when the avatar has got there. The name has changed to what that does, such as “Light the stove” |
 | Say which one you mean | Point at it and call it “that”: “What’s that?”, “Go to that”, “Turn that on” |
@@ -60,9 +62,10 @@ ask to follow your hands, because that shows a permission sheet and a pinch work
 3. Select. Where there is no room for it, the ring turns red and the panel says so.
 
 Then ask as you would in a scene. Point at the floor and select to send the avatar there, or point and say “go over
-there”. The left stick steers it. It walks around the furniture that your headset knows of. “Have a seat” works when the
-headset has marked a couch, a bench, a chair or a stool with clear floor in front of it. The scene's own things are not
-in your room, so they are not offered either, and there is nothing for “that” to mean.
+there”. The left stick steers it. It walks around the furniture that your headset knows of. When the headset has marked a
+couch, a bench, a chair or a stool with clear floor in front of it, point at that and select, or say “have a seat”, and
+the avatar sits down there. The scene's own things are not in your room, so they are not offered either, and there is
+nothing for “that” to mean.
 
 What a headset knows of a room can be incomplete or wrong. The ways it finds are for the avatar. Watch your own step.
 

@@ -1,9 +1,10 @@
 import { useSimpleStore } from '@hexafield/simple-store/react'
 import type { Stage } from '@ci-avatar/engine/walk'
 import { Footprints, Square, X } from 'lucide-react'
-import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type WheelEvent } from 'react'
+import { useId, useRef, useState, type KeyboardEvent, type WheelEvent } from 'react'
 
 import { StageState, commandsFor, direct, type StageStatus } from '../../services/stage'
+import { useHeightVariable } from '../common/useHeightVariable'
 
 interface MovePanelProps {
   /** What the avatar answers to. */
@@ -29,15 +30,7 @@ export function MovePanel({ name, stage, open, onOpenChange }: MovePanelProps) {
   const tabs = useRef<HTMLDivElement>(null)
   const strip = useRef<HTMLElement>(null)
   // The message box stands on the strip, and some moves have more rows of buttons than others.
-  useLayoutEffect(() => {
-    const page = strip.current?.parentElement
-    if (!strip.current || !page) return
-    const size = new ResizeObserver(([{ target }]) => {
-      page.style.setProperty('--strip-height', `${(target as HTMLElement).offsetHeight}px`)
-    })
-    size.observe(strip.current)
-    return () => size.disconnect()
-  }, [open, status.ready])
+  useHeightVariable('--strip-height', strip, open && status.ready)
   if (!status.ready) return null
 
   const commands = commandsFor(stage, status)

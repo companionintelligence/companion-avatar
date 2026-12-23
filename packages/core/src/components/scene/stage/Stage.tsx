@@ -1,6 +1,14 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useXR } from '@react-three/xr'
-import { useCallback, useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  type ReactNode,
+  type RefObject
+} from 'react'
 import { useSimpleStore } from '@hexafield/simple-store/react'
 import { Matrix4, Vector3, type DirectionalLight, type Group, type Mesh, type PerspectiveCamera } from 'three'
 import { delta as turnBetween, distance, type Action, type Point } from '@ci-avatar/engine/walk'
@@ -24,7 +32,7 @@ import { isOrbAvatarSource } from '../avatar/orb/orbCatalog'
 import { avatarName, type SceneSpec } from '../environment/scenes'
 import { handTurn, hands, hold } from '../xr/link'
 import { stageAnchors } from './anchors'
-import { clearance } from './clearance'
+import { clearance, headroom } from './clearance'
 import type { Onlooker, Place } from './onlooker'
 import { FootShadow, GoalMark, StudioFloor } from './StageMarks'
 import { AvatarTouch, StageTouch } from './StageTouch'
@@ -61,9 +69,9 @@ interface StageProps {
 const wide = { landscape: 2.9, portrait: 3.2 }
 /** How near a wall the camera may back up to, and how far it may go in all, metres. */
 const [elbow, longest] = [0.35, 4]
-/** How much of the upper half of the picture nothing lies over, with the chat closed. */
+/** How much of the upper half of the picture is used at most. What the page lays over it can leave less. */
 const clear = { landscape: 0.88, portrait: 0.72 }
-/** Seconds between two looks at how much of the picture an open chat covers. */
+/** Seconds between two looks at how much of the picture the page covers. */
 const glances = 0.25
 /** How near two palms come before they have met, metres. */
 const clapped = 0.14
@@ -92,8 +100,11 @@ export function Stage({
   children
 }: StageProps) {
   const mover = useRef<Group>(null)
+  /** The last size that was held against the ceiling. */
+  const fitted = useRef(1)
   const real = useXR((state) => state.mode === 'immersive-ar')
   const [{ selectedModel }] = useSimpleStore(AvatarState)
+  const calm = useMemo(() => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)'), [])
   useArrowKeys()
 
   // A new scene, a new character and a new kind of visitor each start from the scene's own mark, or in the
@@ -104,6 +115,7 @@ export function Stage({
     const here = real ? director.stage : stage
     enterStage(here)
     onlooker.reset()
+    fitted.current = 1
     sight.life = life
     sight.size = life * StageState.get().size
     mover.current?.position.set(here.start.x, 0, here.start.z)
@@ -197,7 +209,15 @@ export function Stage({
     }
     const { position, yaw, walker, current } = director
     const { start } = director.stage
-    const less = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    const less = calm?.matches
+    // It grows no further than the ceiling lets it. That of the visitor's own room is not known.
+    const asked = StageState.get().size
+    if (asked > 1 && asked !== fitted.current && !real) {
+      const { feet, now } = stageAnchors(group)
+      const most = headroom(group, feet, (headHeight() - now.y) / now.size)
+      fitted.current = Math.min(asked, Math.floor(most * 100) / 100)
+      setStageStatus({ size: fitted.current })
+    }
     const size = life * StageState.get().size
     const growing = Math.abs(size - sight.size) > 1e-3
     sight.life = life
@@ -218,7 +238,8 @@ export function Stage({
     })
 
     const { now } = stageAnchors(group)
-    if (placed) setVoicePosition([now.x, headHeight(), now.z], 0.05)
+    const head = headHeight()
+    if (placed) setVoicePosition([now.x, head, now.z], 0.05)
     if (light.current) {
       light.current.position.set(now.x + sun[0], sun[1], now.z + sun[2])
       light.current.target.position.set(now.x, 0, now.z)
@@ -229,21 +250,25 @@ export function Stage({
     // The camera.
     const view = controls.current
     if (inXR || !view) return
-    const scale = group.scale.x * sight.size
+    // It goes by the size the avatar is changing to. What a small one shows has kept its size, so that one is
+    // seen from as far away as any other.
+    const scale = Math.max(1, size)
     const { fov = 50, aspect = 1 } = camera as PerspectiveCamera
     const half = Math.tan((fov * Math.PI) / 360)
     if ((scratch.glanced += dt) > glances) {
       scratch.glanced = 0
       scratch.free = uncovered(picture)
     }
-    const { showing } = director
+    const { showing, posture } = director
     onlooker.update(
       dt,
       {
         x: now.x,
         z: now.z,
-        head: headHeight(),
-        active: director.moving || director.steering || growing,
+        head,
+        size: sight.size,
+        active:
+          director.moving || director.steering || growing || posture === 'sitting' || posture === 'rising',
         busy: director.busy || sight.gesturing,
         floats: isOrbAvatarSource(selectedModel),
         shows: showing && {

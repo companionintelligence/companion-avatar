@@ -12,18 +12,16 @@ export interface Anchors {
   now: Anchor
 }
 
-/** A pose on the stage as the drawn world has it, which the visitor may have moved, turned or resized. */
-export function stageAnchors(world: Pick<Object3D, 'position' | 'rotation' | 'scale'> | null): Anchors {
-  const scale = world?.scale.x ?? 1
+/** A pose on the stage as the drawn world has it, which the visitor may have moved or turned. */
+export function stageAnchors(world: Pick<Object3D, 'position' | 'rotation'> | null): Anchors {
   const turned = world?.rotation.y ?? 0
   const at = (pose: Pose, size: number, sunk = 0): Anchor => {
     // The hips end up behind the feet by about as much as the head comes down.
-    const [x, z] = [pose.x - Math.sin(pose.yaw) * sunk, pose.z - Math.cos(pose.yaw) * sunk].map(
-      (v) => v * scale
-    )
+    const x = pose.x - Math.sin(pose.yaw) * sunk
+    const z = pose.z - Math.cos(pose.yaw) * sunk
     return {
       x: (world?.position.x ?? 0) + x * Math.cos(turned) + z * Math.sin(turned),
-      y: (world?.position.y ?? 0) - sunk * scale,
+      y: (world?.position.y ?? 0) - sunk,
       z: (world?.position.z ?? 0) - x * Math.sin(turned) + z * Math.cos(turned),
       yaw: pose.yaw + turned,
       size
