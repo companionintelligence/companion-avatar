@@ -41,18 +41,8 @@ from mappings import RPM_BONES, RPM_CONTRACT_BONES  # noqa: E402
 # app's shared GLB animation clips target.
 _REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 RPM_REFERENCE_GLB = os.path.join(
-    _REPO_ROOT, 'apps', 'web', 'public', 'assets', 'avatars',
-    'rpm-mixamo-t-posed.glb',
+    _REPO_ROOT, 'assets', 'avatars', 'rpm-mixamo-t-posed.glb',
 )
-
-# Fallback: the animation-library T-poses (armature only — their mesh is a
-# placeholder Icosphere, so they can't be a weight-transfer source; kept for the
-# armature if the in-tree reference is unavailable).
-RPM_LIBRARY = '/Users/liam/devel/3d/animation-library-master'
-RPM_TPOSE_FALLBACK = {
-    'male':   os.path.join(RPM_LIBRARY, 'masculine', 'glb', 'Masculine_TPose.glb'),
-    'female': os.path.join(RPM_LIBRARY, 'feminine',  'glb', 'Feminine_TPose.glb'),
-}
 
 
 def _require_bpy():

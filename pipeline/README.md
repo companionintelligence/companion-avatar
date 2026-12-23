@@ -19,7 +19,7 @@ download is needed to install:
 | SimpleBake | 2.8.4 | `SimpleBake 2.8.4.zip` |
 | SpeedRetopo | 0.4.1 (Blender 5.1) | `speedretopo_*.zip` |
 | glTF exporter (patched) | — | `io_scene_gltf2.zip` |
-| RPM animation library | v1.0.0 | `animation-library-master.zip` (also unzipped at `~/devel/3d/animation-library-master`) |
+| RPM animation library | v1.0.0 | `animation-library-master.zip` |
 
 > ⚠️ This machine is **arm64 (Apple Silicon)**, but only `AI_macIntel_1.20.zip`
 > (Auto-Rig-Pro AI, Intel) is present — base ARP works; the AI auto-detect feature
@@ -167,16 +167,12 @@ Fetch a **Blender-4.5-compatible** release of
 [`saturday06/VRM-Addon-for-Blender`](https://github.com/saturday06/VRM-Addon-for-Blender)
 (module `io_scene_vrm`). Only needed if you emit `vrm`.
 
-### 4. RPM animation library (already on this machine)
+### 4. RPM reference body
 
-```
-/Users/liam/devel/3d/animation-library-master
-```
-
-Provides the RPM T-pose armatures the re-skin binds to
-(`masculine/glb/Masculine_TPose.glb`, `feminine/glb/Feminine_TPose.glb`) — these
-are the exact RPM/Mixamo rig, verified bone-for-bone against the app's shipping
-`rpm-mixamo-t-posed.glb`.
+Nothing to install: the re-skin reads `assets/avatars/rpm-mixamo-t-posed.glb`, which has
+the RPM/Mixamo rig and a body skinned to it. The T-poses of the RPM animation library
+(`masculine/glb/Masculine_TPose.glb`, `feminine/glb/Feminine_TPose.glb`) have the same
+rig, bone for bone.
 
 ## Install the addons (once)
 
@@ -200,7 +196,7 @@ scriptable via the `hg3d.cpackinstall` operator, no GUI/BlenderMCP needed.
   --background --factory-startup \
   --python pipeline/generate_avatar.py -- \
   --seed 42 --gender female --name Aria --height 1.68 \
-  --emit glb,vrm --out apps/web/public/assets/avatars \
+  --emit glb,vrm --out assets/avatars \
   --content-path ~/Documents/HumGen
 ```
 
@@ -221,8 +217,8 @@ non-zero exit if any avatar fails to build or violates the rig contract.
 ## Validate an avatar (CI gate)
 
 ```bash
-node pipeline/validate_avatar.mjs apps/web/public/assets/avatars/Aria.glb
-node pipeline/validate_avatar.mjs apps/web/public/assets/avatars/Aria.glb --json
+node pipeline/validate_avatar.mjs assets/avatars/Aria.glb
+node pipeline/validate_avatar.mjs assets/avatars/Aria.glb --json
 ```
 
 Asserts the `viseme_*` set, ARKit contract morphs, and RPM bones are all present;
@@ -252,8 +248,8 @@ app-ready GLB in one headless run:
 "/Applications/Blender 4.5.app/Contents/MacOS/Blender" --background --factory-startup \
   --python pipeline/generate_avatar.py -- \
   --seed 12 --gender female --name humgen-aria-01 --height 1.68 \
-  --emit glb --out apps/web/public/assets/avatars --content-path ~/HumGen_content
-node pipeline/validate_avatar.mjs apps/web/public/assets/avatars/humgen-aria-01.glb
+  --emit glb --out assets/avatars --content-path ~/HumGen_content
+node pipeline/validate_avatar.mjs assets/avatars/humgen-aria-01.glb
 #   ✓ visemes 15/15   ✓ ARKit morphs 35/35   ✓ RPM bones 8/8   PASS
 ```
 
@@ -273,8 +269,6 @@ What's DONE and verified:
   dropped. Output rides the RPM skeleton bone-for-bone (Hips→…→Head/LeftEye/RightEye).
 - **GLB export** (`glb_export.py`) — ✅ bakes textures, prunes non-face shape keys,
   exports position-only morph deltas (≈17 MB for a full female avatar).
-
-```
 
 ## Native VRM 1.0 path (`generate_vrm.py`) — the recommended avatar export
 
@@ -404,7 +398,7 @@ the RAW bones directly):
 
 ### Verified visually (three-vrm + headless Chromium)
 
-Loaded `assets/avatars/humgen-aria-01.vrm` the way the app does (`VRMLoaderPlugin`
+Loaded the first export, `humgen-aria-01.vrm`, the way the app does (`VRMLoaderPlugin`
 + a shared VRMA via `createVRMAnimationClip`, dropping the clip's neck/head tracks
 exactly like `AvatarModel.tsx`) and rendered shaded. Confirmed in an animated
 arms-up gesture and a mouth-open (`aa`) close-up: **head attached to the neck,
