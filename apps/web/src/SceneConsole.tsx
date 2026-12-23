@@ -136,7 +136,7 @@ export function SceneConsole({
         )}
         {talk ? (
           <>
-            <button aria-pressed={talk.stage === 'recording'} onClick={talk.toggle}>
+            <button data-on={talk.stage === 'recording'} onClick={talk.toggle}>
               {talk.stage === 'recording' ? <ArrowUp /> : <Mic />}
               {talk.label}
             </button>
@@ -176,7 +176,8 @@ export function SceneConsole({
               onPause={() => setSound(false)}
             />
             <button
-              aria-pressed={sound}
+              // Not aria-pressed: its label changes, and "Mute room, pressed" would say the opposite.
+              data-on={sound}
               onClick={() => {
                 const audio = bed.current
                 if (!audio) return

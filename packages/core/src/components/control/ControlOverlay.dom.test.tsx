@@ -13,6 +13,7 @@ vi.mock('../../services/talk/useTalkService', () => ({ useTalkService: () => ({}
 afterEach(() => {
   AppConfigState.set(initialAppConfig)
   Reflect.deleteProperty(navigator, 'xr')
+  vi.unstubAllGlobals()
 })
 
 /** A browser that can, or cannot, show the scene in a headset and in the room. */
@@ -56,10 +57,42 @@ it('has its buttons right after the one that shows them, for the Tab key', async
 })
 
 describe('VR and AR', () => {
-  it('says nothing about them where there are none', async () => {
-    const { container } = render(overlay(null))
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Enter VR' })).toBeDisabled())
-    expect(container.querySelector('p')).toBeNull()
+  it('says on a computer that has none why they cannot be pressed', async () => {
+    render(overlay(null))
+    for (const mode of ['VR', 'AR']) {
+      const button = screen.getByRole('button', { name: `Enter ${mode}` })
+      expect(button).toBeDisabled()
+      expect(button).toHaveAccessibleDescription(`No ${mode} on this device`)
+    }
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+  })
+
+  it('offers on a phone or a tablet only what its browser can do', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(pointer: coarse)' }))
+    const { unmount } = render(overlay(null))
+    await act(async () => {})
+    expect(screen.queryByRole('button', { name: /^Enter/ })).toBeNull()
+    unmount()
+
+    browserWith('immersive-ar')
+    render(overlay(fakeXR().store))
+    expect(await screen.findByRole('button', { name: 'Enter AR' })).toBeEnabled()
+    expect(screen.queryByRole('button', { name: 'Enter VR' })).toBeNull()
+  })
+
+  it.each([
+    ['NotAllowedError', 'AR needs your permission to start.'],
+    ['NotSupportedError', 'AR could not start this time.']
+  ])('says so when a session does not start (%s), until the next try', async (name, said) => {
+    browserWith('immersive-ar')
+    const enter = vi.fn().mockRejectedValueOnce(new DOMException('', name)).mockResolvedValue(undefined)
+    render(overlay(fakeXR(enter).store))
+    await screen.findByText('AR ready')
+    await userEvent.click(screen.getByRole('button', { name: 'Enter AR' }))
+    expect(screen.getByRole('status')).toHaveTextContent(said)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Enter AR' }))
+    expect(screen.getByRole('status')).toHaveTextContent('AR ready')
   })
 
   it('says which of them are ready', async () => {
@@ -68,7 +101,7 @@ describe('VR and AR', () => {
     expect(await screen.findByText('VR and AR ready')).toBeInTheDocument()
   })
 
-  it('offers the way out only while there is one', async () => {
+  it('offers the way out in place of the ways in, while a session is on', async () => {
     browserWith('immersive-ar')
     const { store, change } = fakeXR()
     render(overlay(store))
@@ -78,11 +111,13 @@ describe('VR and AR', () => {
     const end = vi.fn()
     change({ mode: 'immersive-ar', session: { end } })
     expect(screen.getByText('AR is on')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Enter/ })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Exit XR' }))
     expect(end).toHaveBeenCalledOnce()
 
     change({ mode: null })
     expect(screen.queryByRole('button', { name: 'Exit XR' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Enter AR' })).toBeEnabled()
   })
 })
 

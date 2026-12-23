@@ -1,4 +1,5 @@
 import { useSimpleStore } from '@hexafield/simple-store/react'
+import type { XRStore } from '@react-three/xr'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useState } from 'react'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
@@ -8,9 +9,12 @@ import { AvatarCaptionOverlay } from '../components/avatar/AvatarCaptionOverlay'
 import { AvatarStatusPill } from '../components/avatar/AvatarStatusPill'
 import { ChatOverlay } from '../components/chat/ChatOverlay'
 import { ChatPanel } from '../components/chat/ChatPanel'
+import { MicrophoneNotice } from '../components/common/MicrophoneNotice'
 import { ControlOverlay } from '../components/control/ControlOverlay'
 import { MovePanel } from '../components/control/MovePanel'
 import { Gallery, GalleryButton } from '../components/gallery/Gallery'
+// The gallery fetches it when it opens. On a busy machine that takes longer than a story waits.
+import '../components/gallery/GalleryPanel'
 import { GalleryState } from '../components/gallery/galleryState'
 import { sceneFor } from '../components/scene/environment/scenes'
 import type { ConversationMessage } from '../services/conversation/conversationType'
@@ -19,6 +23,8 @@ import { defaultTTSConfig } from '../services/tts/ttsConfig'
 import type { AgentService } from '../services/useAgent'
 
 const agent = { state: {}, actions: {} } as unknown as AgentService
+const refuse = () => Promise.reject(new DOMException('', 'NotAllowedError'))
+const xrStore = { enterVR: refuse, enterAR: refuse, subscribe: () => () => {} } as unknown as XRStore
 const line = 'These hold the whole ledger, and they have to be cleaned every single night.'
 const messages: ConversationMessage[] = Array.from({ length: 6 }, (_, turn) => ({
   id: String(turn),
@@ -32,6 +38,8 @@ interface PageProps {
   narrow: boolean
   /** The chat stands on the message box, as it does on a phone in a scene with a host. */
   docked: boolean
+  /** The microphone could not be used, and a notice says so. */
+  warned?: boolean
 }
 
 /** Everything that stands over a scene, put together as the app does it, while June speaks. */
@@ -54,7 +62,8 @@ function Page(props: PageProps) {
   )
 }
 
-function Scene({ narrow, docked }: PageProps) {
+function Scene({ narrow, docked, warned }: PageProps) {
+  const [{ open: gallery }] = useSimpleStore(GalleryState)
   const [open, setOpen] = useState<'controls' | 'moves' | null>(null)
   const [chatOpen, setChatOpen] = useState(false)
   const controls = open === 'controls'
@@ -68,6 +77,7 @@ function Scene({ narrow, docked }: PageProps) {
           characterName="June"
           messages={messages}
           startCollapsed
+          makeRoom={gallery && !narrow}
           dockAboveInput={docked}
           onVisibilityChange={setChatOpen}
           activationState="demo-only"
@@ -81,7 +91,7 @@ function Scene({ narrow, docked }: PageProps) {
           config={initialAppConfig}
           handleAppStateChange={() => {}}
           agent={agent}
-          xrStore={null}
+          xrStore={xrStore}
           controlsOpen={controls}
           onControlsOpenChange={(shown) => setOpen(shown ? 'controls' : null)}
         />
@@ -98,12 +108,14 @@ function Scene({ narrow, docked }: PageProps) {
           }}
         />
       )}
-      <AvatarCaptionOverlay
-        characterName="June"
-        text={line}
-        visible={!(narrow && chatOpen)}
-        style={{ bottom: 'var(--caption-bottom)', width: 'var(--caption-width)', boxSizing: 'border-box' }}
-      />
+      <div className="captions" aria-hidden>
+        <AvatarCaptionOverlay
+          characterName="June"
+          text={line}
+          visible={!(narrow && chatOpen)}
+          style={{ bottom: 'var(--caption-bottom)', width: 'var(--caption-width)', boxSizing: 'border-box' }}
+        />
+      </div>
       {!(narrow && controls) && (
         <>
           <MovePanel
@@ -115,6 +127,7 @@ function Scene({ narrow, docked }: PageProps) {
           <GalleryButton />
         </>
       )}
+      <MicrophoneNotice problem={warned ? 'denied' : null} onDismiss={() => {}} />
     </div>
   )
 }
@@ -130,7 +143,8 @@ const parts = {
   'Controls button': '[data-corner="bottom-left"]',
   chat: '.chat-panel',
   'Chat button': '[data-corner="right"]',
-  gallery: '.gallery'
+  gallery: '.gallery',
+  notice: '[role="alert"]'
 }
 
 /** What is wrong with the page: parts that lie across each other, stick out of it, or cover the avatar's face. */
@@ -140,9 +154,13 @@ function tangles(page: Element) {
     .filter(({ part }) => part?.checkVisibility({ visibilityProperty: true, opacityProperty: true }))
     .map(({ name, part }) => ({ name, box: part!.getBoundingClientRect() }))
   const [width, height] = [window.innerWidth, window.innerHeight]
+  const scene = page.querySelector('.viewport-container')!.getBoundingClientRect()
   // Where the camera keeps it, in every scene and on every page, and over a phone's gallery.
-  const [top, high] = page.querySelector('.with-gallery') ? [0.12, 0.05] : [0.27, 0.09]
-  const face = { name: 'face', box: new DOMRect(0.45 * width, top * height, 0.1 * width, high * height) }
+  const [top, high] = page.querySelector('.with-gallery') && scene.width === width ? [0.12, 0.05] : [0.27, 0.09]
+  const face = {
+    name: 'face',
+    box: new DOMRect(0.45 * scene.width, top * height, 0.1 * scene.width, high * height)
+  }
   const across = (a: DOMRect, b: DOMRect) =>
     Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
     Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1
@@ -158,6 +176,23 @@ function tangles(page: Element) {
   )
   // Its button is on the corner of the rail.
   return [...out, ...pairs].filter((pair) => pair !== 'chat and Chat button')
+}
+
+/** Nothing is in the way of anything else, `but` for these. */
+const inOrder = async (page: Element, but = /^$/) => {
+  // A store tells its readers a moment later, and what was measured is used in the frame after that. A look that
+  // comes too early finds the page as it was, and all well.
+  for (let frame = 0; frame < 4; frame++) await new Promise(requestAnimationFrame)
+  await Promise.allSettled(page.getAnimations({ subtree: true }).map(({ finished }) => finished))
+  await waitFor(() => expect(tangles(page).filter((pair) => !but.test(pair))).toEqual([]))
+}
+
+/** With and without the Stop button that is there while she walks. */
+const walkingOrNot = async (page: Element) => {
+  for (const busy of [true, false]) {
+    StageState.set((prev) => ({ ...prev, busy, text: busy ? 'Walking to the tape drives' : '' }))
+    await inOrder(page)
+  }
 }
 
 const size = (width: number, height: number) => ({
@@ -176,9 +211,11 @@ const meta = {
         smallPhone: size(320, 568),
         phone: size(390, 844),
         phoneOnItsSide: size(844, 390),
+        smallPhoneOnItsSide: size(667, 375),
         tablet: size(768, 1024),
         smallLaptop: size(1024, 768),
-        laptop: size(1280, 800)
+        laptop: size(1280, 800),
+        zoomedLaptop: size(427, 267)
       }
     }
   },
@@ -192,18 +229,11 @@ const meta = {
   },
   play: async ({ canvasElement }) => {
     const page = within(canvasElement)
-    /** With and without the Stop button that is there while she walks. */
-    const inOrder = async () => {
-      for (const busy of [true, false]) {
-        StageState.set((prev) => ({ ...prev, busy, text: busy ? 'Walking to the tape drives' : '' }))
-        await waitFor(() => expect(tangles(canvasElement)).toEqual([]))
-      }
-    }
     const press = async (role: 'button' | 'tab', name: string) => {
       await userEvent.click(page.getByRole(role, { name }))
-      await inOrder()
+      await walkingOrNot(canvasElement)
     }
-    await inOrder()
+    await walkingOrNot(canvasElement)
     await press('button', 'Show Chat')
     await press('button', 'Show moves')
     await press('tab', 'Show me')
@@ -212,6 +242,12 @@ const meta = {
     await press('button', 'Show Controls')
     await press('button', 'Show Chat')
     await press('button', 'Hide Controls')
+    // The message box grows with what is written in it, and the chat and the captions make room.
+    await userEvent.click(page.getByRole('textbox', { name: 'Message' }))
+    await userEvent.paste(`${line} `.repeat(4))
+    await walkingOrNot(canvasElement)
+    await press('button', 'Hide Chat')
+    await press('button', 'Show moves')
   }
 } satisfies Meta<typeof Page>
 
@@ -235,7 +271,7 @@ const withTheGallery: Story['play'] = async ({ canvasElement }) => {
   await page.findByRole('tab', { name: 'Moves' })
   for (const busy of [true, false]) {
     StageState.set((prev) => ({ ...prev, busy }))
-    await waitFor(() => expect(tangles(canvasElement)).toEqual([]))
+    await inOrder(canvasElement)
     // One to silence her is in the status pill.
     await expect(page.getAllByRole('button', { name: 'Stop' })).toHaveLength(busy ? 2 : 1)
   }
@@ -251,6 +287,11 @@ export const PhoneOnItsSide: Story = {
   globals: { viewport: { value: 'phoneOnItsSide' } }
 }
 
+export const SmallPhoneOnItsSide: Story = {
+  args: { narrow: true, docked: false },
+  globals: { viewport: { value: 'smallPhoneOnItsSide' } }
+}
+
 export const Tablet: Story = {
   args: { narrow: true, docked: true },
   globals: { viewport: { value: 'tablet' } }
@@ -264,4 +305,86 @@ export const SmallLaptop: Story = {
 export const Laptop: Story = {
   args: { narrow: false, docked: false },
   globals: { viewport: { value: 'laptop' } }
+}
+
+/** Beside the gallery there is less of the page. The chat can be opened there too. */
+const besideTheGallery: Pick<Story, 'play'> = {
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement)
+    await userEvent.click(page.getByRole('button', { name: 'Open the gallery' }))
+    await page.findByRole('tab', { name: 'Moves' })
+    for (const name of ['Show Chat', 'Show moves', 'Show Controls', 'Hide Controls']) {
+      await userEvent.click(page.getByRole('button', { name }))
+      await walkingOrNot(canvasElement)
+    }
+    await userEvent.click(page.getByRole('button', { name: 'Close the gallery' }))
+  }
+}
+
+export const SmallLaptopWithTheGallery: Story = { ...SmallLaptop, ...besideTheGallery }
+
+export const LaptopWithTheGallery: Story = { ...Laptop, ...besideTheGallery }
+
+/** In a browser that can show the avatar in a headset or in the room, the control bar has a line about that. */
+const withXR: Pick<Story, 'beforeEach' | 'play'> = {
+  beforeEach: () => {
+    Object.defineProperty(navigator, 'xr', { configurable: true, value: { isSessionSupported: async () => true } })
+    return () => void Reflect.deleteProperty(navigator, 'xr')
+  },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement)
+    await userEvent.click(page.getByRole('button', { name: 'Show Controls' }))
+    await page.findByText('VR and AR ready')
+    await inOrder(canvasElement)
+    await userEvent.click(page.getByRole('button', { name: 'Enter VR' }))
+    await page.findByText('VR needs your permission to start.')
+    await inOrder(canvasElement)
+  }
+}
+
+export const SmallPhoneWithXR: Story = { ...SmallPhone, ...withXR }
+
+export const PhoneOnItsSideWithXR: Story = { ...PhoneOnItsSide, ...withXR }
+
+export const LaptopWithXR: Story = { ...Laptop, ...withXR }
+
+/** In a headset's browser the message box and the control bar are larger. */
+export const Headset: Story = {
+  ...Laptop,
+  beforeEach: () => {
+    Object.defineProperties(navigator, {
+      userAgent: { configurable: true, value: 'Mozilla/5.0 (X11; Linux x86_64; Quest 3) OculusBrowser/40.0' },
+      xr: { configurable: true, value: { isSessionSupported: async () => true } }
+    })
+    return () => {
+      Reflect.deleteProperty(navigator, 'userAgent')
+      Reflect.deleteProperty(navigator, 'xr')
+    }
+  }
+}
+
+/** A notice that the microphone is blocked leaves the avatar's face free, and the buttons to go on with. */
+const withAWarning: Story['play'] = ({ canvasElement }) => inOrder(canvasElement, /^caption and notice$/)
+
+export const SmallPhoneWithAWarning: Story = {
+  ...SmallPhone,
+  args: { narrow: true, docked: true, warned: true },
+  play: withAWarning
+}
+
+export const PhoneOnItsSideWithAWarning: Story = {
+  ...PhoneOnItsSide,
+  args: { narrow: true, docked: false, warned: true },
+  play: withAWarning
+}
+
+/** At 300 % zoom there is no room for the avatar as well, but all the buttons and the message box can be used. */
+export const ZoomedLaptop: Story = {
+  args: { narrow: true, docked: false },
+  globals: { viewport: { value: 'zoomedLaptop' } },
+  play: async ({ canvasElement }) => {
+    await inOrder(canvasElement, /face|caption/)
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Show moves' }))
+    await inOrder(canvasElement, /face|caption/)
+  }
 }

@@ -9,6 +9,8 @@ import { ChatBubble } from './ChatBubble'
 interface ChatPanelProps {
   characterName?: string
   startCollapsed?: boolean
+  /** Something else stands beside the avatar. The panel is closed until a press opens it, and afterwards as it was. */
+  makeRoom?: boolean
   /** On a phone, stand on the message box and not under the logo. For a scene whose console is up there. */
   dockAboveInput?: boolean
   onVisibilityChange?: (open: boolean) => void
@@ -19,12 +21,14 @@ interface ChatPanelProps {
 }
 
 /** What has been said, and the button that shows and hides it. Its place on each page is in globals.css. */
-export const ChatPanel = ({ messages, characterName, startCollapsed = false, dockAboveInput = false, onVisibilityChange, activationState = 'unverified', onReport }: ChatPanelProps) => {
+export const ChatPanel = ({ messages, characterName, startCollapsed = false, makeRoom = false, dockAboveInput = false, onVisibilityChange, activationState = 'unverified', onReport }: ChatPanelProps) => {
   const { isXR } = useXRLayout()
   const log = useRef<HTMLDivElement>(null)
   const atEnd = useRef(true)
 
-  const [open, setOpen] = useState(!startCollapsed)
+  const [usual, setUsual] = useState(!startCollapsed)
+  const [inLessRoom, setInLessRoom] = useState(false)
+  const [open, setOpen] = makeRoom ? [inLessRoom, setInLessRoom] : [usual, setUsual]
   useEffect(() => onVisibilityChange?.(open), [open, onVisibilityChange])
 
   // The end stays in view until the reader scrolls back. Opening the log and speaking go to the end again.

@@ -49,8 +49,8 @@ import {
   writeTTSLocalOverrides
 } from '../../config/appConfigService'
 import { loadRuntimeConfig } from '../../config/runtimeConfig'
-import { AppConfigState, initialAppConfig } from '../../app/appConfig'
-import { useHasWebGPU } from '../../utils/useHasWebGPU'
+import { AppConfigState, initialAppConfig, keepSwitches } from '../../app/appConfig'
+import { requestsWebGPU, useHasWebGPU } from '../../utils/useHasWebGPU'
 import { useXRLayout } from '../../utils/useXRLayout'
 import { useVisibleViewportInsets } from '../../utils/useVisibleViewportInsets'
 import { AvatarOptions } from '../scene/avatar/AvatarOptions'
@@ -312,6 +312,7 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
     if (selectedModel !== before.current?.avatar.selectedModel) setSelectedAvatarModel(selectedModel)
     if (selected !== before.current?.personality.selected) setPersonalityPreference(selected)
     for (const change of voiceChanges.current) writeTTSLocalOverrides(change)
+    if (AppConfigState.get() !== before.current?.switches) keepSwitches()
     before.current = shownAtOnce()
     voiceChanges.current = []
   }, [])
@@ -439,6 +440,7 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
     TTSSettingsState.set(resolveTTSConfig(runtime, {}))
     setPersonalityPreference('friendly')
     AppConfigState.set((now) => ({ ...initialAppConfig, microphone: now.microphone }))
+    keepSwitches()
     forgetChosenAvatar()
     onClose()
   }, [onClose])
@@ -525,7 +527,8 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden',
-          padding: isXR ? '1.75rem' : '1.4rem',
+          // Tighter on a low page, so that more than a line of the fields is in view at 300 % zoom.
+          padding: isXR ? '1.75rem' : 'min(1.4rem, 4vh)',
           borderRadius: 'var(--radius-xl)',
           background: 'var(--xr-glass-bg)',
           border: '0.0625rem solid var(--xr-glass-border)',
@@ -543,7 +546,7 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
             gap: '0.5rem',
             fontSize: isXR ? '1.35rem' : '1.15rem',
             fontWeight: 700,
-            margin: '0 0 1rem'
+            margin: '0 0 min(1rem, 2.5vh)'
           }}
         >
           <SettingsIcon size={isXR ? 22 : 18} aria-hidden />
@@ -734,7 +737,7 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
         />
         <ToggleRow
           label="Send when you pause"
-          hint="What you say is sent by itself, with no button to press"
+          hint="What you say is sent by itself. When this is off, it waits in the message box"
           checked={appConfig.autoSubmitEnabled}
           onChange={(v) => AppConfigState.set((prev) => ({ ...prev, autoSubmitEnabled: v }))}
         />
@@ -842,14 +845,18 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
           isXR={isXR}
         />
 
-        <SectionHeader icon={<MonitorCog size={13} aria-hidden />}>Graphics</SectionHeader>
-        <ToggleRow
-          label="Faster graphics (WebGPU)"
-          hint={hasWebGPU ? 'Turn it off if anything looks wrong' : 'Not supported on this device'}
-          checked={appConfig.webGPUEnabled}
-          disabled={!hasWebGPU}
-          onChange={(v) => AppConfigState.set((prev) => ({ ...prev, webGPUEnabled: v }))}
-        />
+        {requestsWebGPU() && (
+          <>
+            <SectionHeader icon={<MonitorCog size={13} aria-hidden />}>Graphics</SectionHeader>
+            <ToggleRow
+              label="Faster graphics (WebGPU)"
+              hint={hasWebGPU ? 'Turn it off if anything looks wrong' : 'Not supported on this device'}
+              checked={appConfig.webGPUEnabled}
+              disabled={!hasWebGPU}
+              onChange={(v) => AppConfigState.set((prev) => ({ ...prev, webGPUEnabled: v }))}
+            />
+          </>
+        )}
 
         </div>
 
@@ -860,8 +867,8 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
             gap: '0.6rem',
             justifyContent: 'space-between',
             alignItems: 'center',
-            marginTop: '1rem',
-            paddingTop: '1rem',
+            marginTop: 'min(1rem, 2.5vh)',
+            paddingTop: 'min(1rem, 2.5vh)',
             borderTop: '0.0625rem solid var(--border)'
           }}
         >
@@ -876,6 +883,7 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
               fontSize: isXR ? '0.95rem' : '0.85rem',
               cursor: 'pointer',
               textDecoration: 'underline',
+              minWidth: '2.75rem',
               minHeight: '2.75rem',
               padding: '0.4rem 0',
               // "Reset to defaults" + Cancel + Save is about 5 px wider than a

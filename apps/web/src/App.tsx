@@ -27,6 +27,7 @@ import {
   AvatarStatusPill,
   ChatOverlay,
   ChatPanel,
+  ReplyAnnouncer,
   LogoOverlay,
   ControlOverlay,
   OnboardingOverlay,
@@ -51,6 +52,8 @@ import {
   type SceneConfig,
   type ActivationState,
   setConversationStatus,
+  tellMachine,
+  ConversationStatusState,
   type AvatarConversationStatus,
   askConsent,
   consentApplies,
@@ -244,60 +247,47 @@ export const App = () => {
   const [voiceCaption, setVoiceCaption] = useState('')
   const [voiceAnalyser, setVoiceAnalyser] = useState<AnalyserNode | undefined>(undefined)
 
+  const lastReply = agent.state.messages.length
+    ? agent.services.conversation.actions.getMessagebyId(agent.state.messages[agent.state.messages.length - 1])
+    : null
+  const unanswered = Boolean(lastReply?.isUser)
+
   /**
    * The conversation's declared state machine.
    *
    * The polling below is a SENSOR — it reads whether TTS is producing audio,
-   * whether the LLM is in flight, whether a mic is open. It used to also be the
-   * decision, via a priority cascade of booleans, which is how combinations that
-   * should be impossible ("speaking" with no turn in flight, "thinking" forever
-   * after an error) became reachable. The sensor now raises EVENTS and the
-   * machine decides; illegal sequences are dropped and counted rather than
-   * producing a wrong avatar state.
+   * whether the LLM is in flight, whether a mic is open. `tellMachine` makes
+   * EVENTS of that and the machine decides.
    */
   const machineRef = useRef(new ConversationMachine())
-  const sensedRef = useRef({ speaking: false, thinking: false, listening: false })
+  const wasThinking = useRef(false)
 
   // TTS uses refs for frame-rate-sensitive state, so poll the small presentation
   // surface instead of forcing the render loop to become React stateful.
   useEffect(() => {
     const updateVoiceSurface = () => {
       const speechInfo = agent.services.tts.actions.getCurrentSpeechInfo()
+      const queue = agent.services.tts.actions.getQueueStatus()
       const isSpeaking = Boolean(speechInfo.text)
       const isThinking = agent.state.llmThinking
-      const isListening = talk?.stage === 'recording' || agent.state.vadIsListening || agent.state.sttIsListening
-
-      // Edges, not levels: the machine wants "audio started", not "audio is on".
-      const machine = machineRef.current
-      const was = sensedRef.current
-      if (isListening && !was.listening) machine.send('MIC_OPENED')
-      if (isThinking && !was.thinking) machine.send('USER_SUBMITTED')
-      if (isSpeaking && !was.speaking) {
-        // A quick scripted turn can finish generating between two samples.
-        if (machine.current === 'idle' || machine.current === 'listening') machine.send('USER_SUBMITTED')
-        machine.send('AUDIO_STARTED')
-      }
-      if (!isSpeaking && was.speaking) machine.send('AUDIO_ENDED')
-      if (!isThinking && !isSpeaking && machine.current === 'thinking') {
-        // Text-only replies and unavailable system voices can finish with no playback edge.
-        const queue = agent.services.tts.actions.getQueueStatus()
-        if (!queue.isProcessing && !queue.queueLength) machine.send('AUDIO_ENDED')
-      }
-      if (!isListening && was.listening && !isThinking && !isSpeaking) machine.send('MIC_CLOSED')
-      // The machine drops MIC_OPENED while the avatar speaks, and the microphone may still be open afterwards.
-      if (isListening && machine.current === 'idle') machine.send('MIC_OPENED')
-      sensedRef.current = { speaking: isSpeaking, thinking: isThinking, listening: isListening }
+      tellMachine(machineRef.current, {
+        speaking: isSpeaking,
+        asked: isThinking && (unanswered || !wasThinking.current),
+        coming: isThinking || queue.isProcessing || queue.queueLength > 0,
+        listening: talk?.stage === 'recording' || agent.state.vadIsListening || agent.state.sttIsListening
+      })
+      wasThinking.current = isThinking
 
       // `loading` is a model-download concern, not a conversational state, so it
       // sits outside the machine and simply outranks it in presentation.
-      const nextStatus: AvatarConversationStatus = agent.state.llmLoading
-        ? 'loading'
-        : toDisplayStatus(machine.current)
-      setVoiceStatus(nextStatus)
-      // Share it with the avatar's dynamics engine, not just the status pill.
-      setConversationStatus(nextStatus)
+      setConversationStatus(agent.state.llmLoading ? 'loading' : toDisplayStatus(machineRef.current.current))
+      // The avatar and the page say the same: a short silence before the rest of a reply still counts as speaking.
+      const { status } = ConversationStatusState.get()
+      setVoiceStatus(status)
       setVoiceAnalyser(agent.services.tts.actions.getAnalyser())
-      setVoiceCaption(isSpeaking ? speechInfo.text : agent.state.currentTranscript)
+      setVoiceCaption((shown) =>
+        isSpeaking ? speechInfo.text : status === 'speaking' ? shown : agent.state.currentTranscript
+      )
     }
     updateVoiceSurface()
     const timer = window.setInterval(updateVoiceSurface, 100)
@@ -309,7 +299,8 @@ export const App = () => {
     agent.state.llmThinking,
     agent.state.sttIsListening,
     agent.state.vadIsListening,
-    talk?.stage
+    talk?.stage,
+    unanswered
   ])
 
   useEffect(() => {
@@ -318,9 +309,6 @@ export const App = () => {
     }
   }, [])
 
-  const lastReply = agent.state.messages.length
-    ? agent.services.conversation.actions.getMessagebyId(agent.state.messages[agent.state.messages.length - 1])
-    : null
   const handleContinue = useCallback(() => {
     setShowOnboarding(false)
     // Closing the card must not undo a check: onboarding has its own Check connection button, and a
@@ -336,6 +324,7 @@ export const App = () => {
       {/* From the top left to the bottom right, which is the way the Tab key goes. Where everything stands on each page is
           in the core's globals.css. */}
       <div className={controlsOpen ? 'viewport-container controls-open' : 'viewport-container'}>
+        <ReplyAnnouncer characterName={avatarName} conversation={agent.services.conversation.state} />
         <Viewport3D
           talk={talk}
           sceneConfig={activeSceneConfig}
@@ -363,10 +352,10 @@ export const App = () => {
           ask={agent.actions.submitMessage} /> : <LogoOverlay />}
         <div className="transcript">
           <ChatPanel
-            // Beside a gallery the chat would cover the avatar. It starts closed there, and a press opens it.
-            key={String(galleryOpen && !isMobile)}
             characterName={avatarName}
-            startCollapsed={tour || galleryOpen}
+            startCollapsed={tour}
+            // Beside a gallery the chat would cover the avatar. A phone's gallery hides it.
+            makeRoom={galleryOpen && !isMobile}
             dockAboveInput={dockTranscript}
             onVisibilityChange={setTranscriptOpen}
             messages={agent.state.messages.map((id) => 
@@ -420,14 +409,16 @@ export const App = () => {
             agent.actions.toggleMicrophone(false)
           }}
         />
-        <AvatarCaptionOverlay
-          characterName={avatarName}
-          // A phone has room for the chat or the caption, and both say the same.
-          visible={voiceStatus === 'listening' || (!(isMobile && transcriptOpen && !galleryOpen) && (voiceStatus === 'speaking' || Boolean(tour && lastReply && !lastReply.isUser && !lastReply.reported && !controlsOpen)))}
-          text={voiceStatus === 'listening' || voiceStatus === 'speaking' ? voiceCaption : tour && !lastReply?.reported ? lastReply?.text ?? '' : ''}
-          speaker={voiceStatus === 'listening' ? 'user' : 'avatar'}
-          style={{ bottom: 'var(--caption-bottom)', width: 'var(--caption-width)', boxSizing: 'border-box' }}
-        />
+        <div className="captions" aria-hidden>
+          <AvatarCaptionOverlay
+            characterName={avatarName}
+            // A phone has room for the chat or the caption, and both say the same.
+            visible={voiceStatus === 'listening' || (!(isMobile && transcriptOpen && !galleryOpen) && (voiceStatus === 'speaking' || Boolean(tour && lastReply && !lastReply.isUser && !lastReply.reported && !controlsOpen)))}
+            text={voiceStatus === 'listening' || voiceStatus === 'speaking' ? voiceCaption : tour && !lastReply?.reported ? lastReply?.text ?? '' : ''}
+            speaker={voiceStatus === 'listening' ? 'user' : 'avatar'}
+            style={{ bottom: 'var(--caption-bottom)', width: 'var(--caption-width)', boxSizing: 'border-box' }}
+          />
+        </div>
         {!(isMobile && controlsOpen) && (
           <MovePanel
             name={avatarName}

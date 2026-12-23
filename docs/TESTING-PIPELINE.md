@@ -66,14 +66,14 @@ We test that promise on two axes:
 
 ### P1 — Body system (animation)
 `services/animation/*` — a pure state machine over `THREE.AnimationMixer` with native
-`crossFadeTo` blending, a one-shot→idle queue, personality cycling, and a
+`crossFadeTo` blending, a one-shot→idle queue, and a
 skeleton-aware catalog (`GLB_CLIPS` for RPM/Mixamo/HumGen, `VRMA_CLIPS` for VRM).
 On a stage, which is how the app shows every avatar, the mixer mostly plays the idle.
 Steps, gestures, the chair and the talking hands come from `packages/engine/src/motion/`
 and are laid over it ([two layers](animation.md#two-layers)).
 
 - **L1**: transition gating (`isTransitioning`), `finished`-event queue advance,
-  loop/clamp config, `pickLoadedClipByCategory`, personality filtering.
+  loop/clamp config, no clip by chance that travels or yawns (`getRandomClip`).
 - **L1**, for the layer on top: the clips that ship, on every kind of skeleton
   ([what holds, and its test](animation.md#what-is-tested)).
 - **L1**, for walking and orders: no renderer needed, and every scene's floor, things and
@@ -95,9 +95,9 @@ expressions (`aa/ee/ih/oh/ou`, auto-migrated from VRM0 `a/i/u/e/o`).
 
 ### P3 — Face system B: emotes / mood
 `services/emote/*` — emotion → facial morph targets (ARKit-ish) + head/gaze, with
-blinking, facial ticks, and barge-in relax.
+blinking and barge-in relax.
 
-- **L1**: `applyEmotion` target math, mood configs, barge-in handling, blink/tick timers.
+- **L1**: `applyEmotion` target math, mood configs, looks that come and go, barge-in handling, blink timers.
 - **L3**: `*-emote-{happy,sad,angry}` face clips.
 
 ### P4 — Avatars (GLB · VRM · HumGen pipeline)
@@ -114,10 +114,9 @@ contract: RPM/ARKit/viseme morphs (GLB) or humanoid + expression manager (VRM). 
 ### P5 — Conversation (chat → response → embodiment)
 `useAgent` + `integration/*` — the orders in a chat turn go to the avatar's body
 ([how](SCENES.md#how-it-works)). The rest drives text emotion detection →
-`emotionIntegration` emote + TTS lip-sync, skeleton-agnostically. `reactionIntegration`
-also names a gesture category, which finds a clip only where there is no stage.
+`emotionIntegration` emote + TTS lip-sync, skeleton-agnostically.
 
-- **L1**: `detectEmotionFromText`, `EMOTION_TO_CATEGORY` mapping, `shouldTriggerBargeIn`.
+- **L1**: `detectEmotionFromText`, `shouldTriggerBargeIn`.
   Which phrases are orders, and which scripted reply answers the others
   ([question bank](../tests/README.md#question-bank-dataquestionbankts)).
 - **L1**: a visitor's words move the avatar and a reply never does

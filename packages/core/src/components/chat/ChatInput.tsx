@@ -1,6 +1,7 @@
-import { useMemo, memo, useCallback } from "react"
+import { useMemo, memo, useCallback, useRef } from "react"
 import { ArrowUp } from 'lucide-react'
 import { useXRLayout } from '../../utils/useXRLayout'
+import { useHeightVariable } from '../common/useHeightVariable'
 
 interface ChatInputProps {
   message: string
@@ -27,6 +28,9 @@ export const ChatInput = memo(({
   sttListening = false
 }: ChatInputProps) => {
   const { isXR } = useXRLayout()
+  const composer = useRef<HTMLDivElement>(null)
+  // The captions stand on it, and it grows with a long message.
+  useHeightVariable('--composer-height', composer)
 
   // The detector can listen for minutes between utterances. Only the live
   // utterance owns the field. Preserve any typed draft while showing it.
@@ -51,6 +55,7 @@ export const ChatInput = memo(({
 
   return (
     <div
+      ref={composer}
       className="chat-composer"
       data-xr={isXR || undefined}
       data-hearing={vadDetecting ? 'voice' : sttListening ? 'words' : undefined}

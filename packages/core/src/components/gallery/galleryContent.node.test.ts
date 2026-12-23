@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { CAST } from '../../services/characters'
 import { guideReply } from '../../services/llm/config/guide'
 import { findGroup, type DirectedConfig } from '../../services/llm/config/scriptedReply'
-import { SCENES } from '../scene/environment/scenes'
+import { SCENES, sceneFor } from '../scene/environment/scenes'
 import { FACES, SMALL_TALK, addressOf, lineOf, movesFor, ordersFor, questionsFor } from './galleryContent'
 import { SECTIONS, galleryInUrl } from './galleryState'
 
@@ -54,6 +54,11 @@ describe.each(scenes)('the gallery in %s', (_, scene) => {
       expect([address.get('env'), galleryInUrl(address.toString())]).toEqual([scene.id, section])
     }
   })
+})
+
+it('writes the names of things as a sentence does', () => {
+  const phrases = ordersFor(sceneFor('datacenter-1970s')).flatMap((group) => group.phrases)
+  expect(phrases).toEqual(expect.arrayContaining(['Show me the Xerox Alto', 'Show me the disk storage']))
 })
 
 it('has an answer for all its small talk but the awkward', () => {

@@ -36,6 +36,7 @@ export const ControlButton = ({
       onClick={onClick}
       disabled={disabled}
       aria-label={ariaLabel ?? tooltipContent}
+      aria-description={ariaLabel && tooltipContent}
       aria-pressed={isActive}
       style={{ width: `${size}px`, height: `${size}px` }}
     >

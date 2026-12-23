@@ -35,13 +35,17 @@ export const MicrophoneNotice = ({ problem, onDismiss }: MicrophoneNoticeProps) 
       role="alert"
       style={{
         position: 'absolute',
-        top: 'calc(env(safe-area-inset-top) + 5rem)',
+        // Where the captions are, clear of the avatar's face, but all on a page that is no higher than the notice.
+        bottom: 'min(var(--caption-bottom, 11rem), 100% - 11rem)',
         left: 0,
         right: 0,
         margin: '0 auto',
         width: 'min(22rem, calc(100% - 2rem))',
         boxSizing: 'border-box',
         zIndex: 1100,
+        display: 'flex',
+        alignItems: 'center',
+        gap: '0.75rem',
         padding: '1rem',
         borderRadius: 'var(--radius-lg)',
         background: 'var(--card)',
@@ -50,12 +54,10 @@ export const MicrophoneNotice = ({ problem, onDismiss }: MicrophoneNoticeProps) 
         color: 'var(--card-foreground)'
       }}
     >
-      <p style={{ margin: '0 0 0.75rem', fontSize: '0.9rem', lineHeight: 1.5 }}>{wording(problem, isNativeShell())}</p>
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-        <button type="button" onClick={onDismiss} style={sheetButtonStyle}>
-          OK
-        </button>
-      </div>
+      <p style={{ flex: 1, margin: 0, fontSize: '0.9rem', lineHeight: 1.5 }}>{wording(problem, isNativeShell())}</p>
+      <button type="button" onClick={onDismiss} style={sheetButtonStyle}>
+        OK
+      </button>
     </div>
   )
 }

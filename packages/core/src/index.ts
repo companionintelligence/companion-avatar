@@ -42,7 +42,6 @@ export {
   emoteUpdate,
   startPerformance,
   handleBargeIn,
-  applyEmoteStateToVRM,
   setupEmoteStateForVRM
 } from './services/emote/emoteService'
 export { useEmoteService } from './services/emote/useEmoteService'
@@ -185,6 +184,7 @@ export {
 // Components - Chat
 export { ChatOverlay } from './components/chat/ChatOverlay'
 export { ChatPanel } from './components/chat/ChatPanel'
+export { ReplyAnnouncer } from './components/chat/ReplyAnnouncer'
 export { ChatInput } from './components/chat/ChatInput'
 export { ChatBubble } from './components/chat/ChatBubble'
 
@@ -220,7 +220,8 @@ export type { Theme } from './theme/ThemeProvider'
 
 // App utilities
 export { AppConfigState, initialAppConfig } from './app/appConfig'
-export type { AppConfig, AppState } from './app/appConfig'
+export type { AppConfig } from './app/appConfig'
+export { tellMachine } from './app/conversationSensor'
 export { useResponsiveLayout } from './app/layoutService'
 
 // Runtime configuration

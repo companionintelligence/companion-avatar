@@ -43,6 +43,25 @@ describe('chat keyboard on send', () => {
     expect(submitMessage).toHaveBeenCalledExactlyOnceWith('draft')
   })
 
+  it('adds what was said to the draft while nothing is sent by itself', () => {
+    const submitMessage = vi.fn()
+    const heard = (dictated?: { text: string }) => (
+      <ChatOverlay config={{ microphone: true } as AppConfig} agent={{
+        actions: { submitMessage },
+        state: { dictated }
+      } as unknown as AgentService} />
+    )
+    const view = render(heard())
+    const field = screen.getByRole('textbox') as HTMLTextAreaElement
+    view.rerender(heard({ text: 'water the plants' }))
+    expect(field.value).toBe('water the plants')
+    fireEvent.change(field, { target: { value: 'Please water the plants' } })
+    view.rerender(heard({ text: 'and feed the cat' }))
+    fireEvent.click(screen.getByRole('button'))
+    expect(submitMessage).toHaveBeenCalledExactlyOnceWith('Please water the plants and feed the cat')
+    expect(field.value).toBe('')
+  })
+
   it.each(['Return', 'button'])('reveals the avatar on touch after %s', (via) => {
     const { input, submitMessage } = setup(true)
     if (via === 'Return') fireEvent.keyPress(input, { key: 'Enter', charCode: 13 })

@@ -1,4 +1,4 @@
-import { memo, useCallback, useState } from 'react'
+import { memo, useCallback, useEffect, useState } from 'react'
 
 import { ChatInput } from './ChatInput'
 import { type AppConfig } from '../../app/appConfig'
@@ -15,6 +15,10 @@ export const ChatOverlay = memo(({
   agent,
 }: ChatOverlayProps) => {
   const [currentInputMessage, setCurrentInputMessage] = useState('')
+  const { dictated } = agent.state
+  useEffect(() => {
+    if (dictated) setCurrentInputMessage((draft) => `${draft} ${dictated.text}`.trim())
+  }, [dictated])
   const handleSubmit = useCallback((message: string) => {
     if (!message.trim()) return
     // On phones WebKit pans the entire scene to reveal the field. Dismiss the

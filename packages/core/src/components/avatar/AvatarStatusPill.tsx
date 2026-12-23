@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 
 export type AvatarConversationStatus = 'loading' | 'idle' | 'listening' | 'thinking' | 'speaking'
 
@@ -95,27 +95,14 @@ export function AvatarStatusPill({
         ? 'Initializing ' + loadingLabel
         : STATUS_LABELS[status]
   const dotColor = micError ? '#f87171' : status === 'loading' ? '#fbbf24' : status === 'listening' ? '#fb7185' : accentColor
-  const isActionable = status !== 'loading'
-
-  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (!isActionable || (event.key !== 'Enter' && event.key !== ' ')) return
-    event.preventDefault()
-    if (status === 'idle') onPillClick?.()
-    else onStopClick?.()
-  }
+  const atRest = status === 'idle'
 
   return (
     <div
       role="status"
-      aria-live="polite"
+      // At rest there is nothing to tell, and while the avatar speaks the reply itself is read.
+      aria-live={atRest || status === 'speaking' ? 'off' : 'polite'}
       aria-label={label}
-      onClick={() => {
-        if (!isActionable) return
-        if (status === 'idle') onPillClick?.()
-        else onStopClick?.()
-      }}
-      onKeyDown={handleKeyDown}
-      tabIndex={isActionable ? 0 : -1}
       style={{
         position: 'absolute',
         left: '1.25rem',
@@ -132,7 +119,7 @@ export function AvatarStatusPill({
         backdropFilter: 'blur(18px)',
         boxShadow: '0 10px 28px rgba(0,0,0,0.28)',
         fontFamily: 'inherit',
-        cursor: isActionable ? 'pointer' : 'wait',
+        cursor: 'wait',
         userSelect: 'none',
         zIndex: 20,
         ...style
@@ -151,26 +138,37 @@ export function AvatarStatusPill({
       {showWaveform && (status === 'listening' || status === 'speaking') && (
         <canvas ref={canvasRef} width={64} height={20} aria-hidden style={{ display: 'block', opacity: 0.9 }} />
       )}
-      {status !== 'idle' && status !== 'loading' && (
-        <button
-          type="button"
-          onClick={(event) => {
-            event.stopPropagation()
-            onStopClick?.()
-          }}
+      {!atRest && status !== 'loading' && (
+        <span
+          aria-hidden
           style={{
             border: '1px solid rgba(248,113,113,0.55)',
             borderRadius: '999px',
             padding: '0.25rem 0.55rem',
             color: '#fecaca',
             background: 'rgba(127,29,29,0.32)',
-            font: 'inherit',
-            fontSize: '0.68rem',
-            cursor: 'pointer'
+            fontSize: '0.68rem'
           }}
         >
           Stop
-        </button>
+        </span>
+      )}
+      {status !== 'loading' && (
+        // All of the pill is the button, and it is the same one in every state, so that it keeps the focus.
+        <button
+          type="button"
+          aria-label={atRest ? label : 'Stop'}
+          onClick={atRest ? onPillClick : onStopClick}
+          style={{
+            position: 'absolute',
+            // Over the border too, so that it is 44 px high.
+            inset: -1,
+            border: 0,
+            borderRadius: 'inherit',
+            background: 'none',
+            cursor: 'pointer'
+          }}
+        />
       )}
     </div>
   )

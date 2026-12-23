@@ -1,4 +1,4 @@
-import { FEELINGS, MOVES, type Move, type Stage } from '@ci-avatar/engine/walk'
+import { FEELINGS, MOVES, inSentence, type Move, type Stage } from '@ci-avatar/engine/walk'
 import { characterName, type Character } from '../../services/characters'
 import { commandsFor, type StageCommand } from '../../services/stage'
 import { SCENES, type SceneSpec } from '../scene/environment/scenes'
@@ -72,10 +72,6 @@ export interface Phrases {
   title: string
   phrases: string[]
 }
-
-/** A thing's label inside a sentence: "the tape drives", but "the RAMAC 305". */
-const inSentence = (label: string) =>
-  /^[A-Z][a-z]/.test(label) ? label[0].toLowerCase() + label.slice(1) : label
 
 const long =
   'I have been thinking all day about what to ask you, and I wrote down a list, and then I lost the list, so now I am ' +
@@ -156,7 +152,8 @@ export function ordersFor({ stage }: Pick<SceneSpec, 'stage'>): Phrases[] {
         'Follow me',
         'Take two steps back',
         'Go to my left',
-        'Walk around me',
+        // Among furniture there is no way all round the visitor.
+        first ? 'Walk up and down' : 'Walk around me',
         'Have a look around',
         'Walk a little faster',
         'Come here, then turn around',

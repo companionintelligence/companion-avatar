@@ -33,7 +33,8 @@ export const AllActions: Story = {
     onScaleUp: fn(),
     onScaleDown: fn(),
     xrCanEnterVR: true,
-    xrCanEnterAR: true
+    xrCanEnterAR: true,
+    xrStatusText: 'VR and AR ready'
   }
 }
 

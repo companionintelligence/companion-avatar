@@ -35,6 +35,14 @@ const TALK_LABELS = {
   error: 'Talk live'
 } as const
 
+/** What to tell the visitor when a session does not start. */
+function whyNotStarted(mode: 'AR' | 'VR', error: unknown): string {
+  const { name } = error as DOMException
+  // Pressed again while the first press is being answered.
+  if (name === 'InvalidStateError') return ''
+  return name === 'NotAllowedError' ? `${mode} needs your permission to start.` : `${mode} could not start this time.`
+}
+
 export const ControlOverlay = memo(({
   config,
   handleAppStateChange,
@@ -53,15 +61,18 @@ export const ControlOverlay = memo(({
   const [xrMode, setXrMode] = useState<XRSessionMode | null>(null)
   const [xrSessionActive, setXrSessionActive] = useState(false)
   const [xrSupport, setXrSupport] = useState({ ar: false, vr: false })
+  const [xrProblem, setXrProblem] = useState('')
   const talk = useTalkService()
-  
+
   // Changing the display mode must never change microphone permission or voice intent.
   const handleEnterARMode = useCallback(() => {
-    void xrStore?.enterAR().catch(() => console.warn('Could not start AR'))
+    setXrProblem('')
+    xrStore?.enterAR().catch((error) => setXrProblem(whyNotStarted('AR', error)))
   }, [xrStore])
 
   const handleEnterVRMode = useCallback(() => {
-    void xrStore?.enterVR().catch(() => console.warn('Could not start VR'))
+    setXrProblem('')
+    xrStore?.enterVR().catch((error) => setXrProblem(whyNotStarted('VR', error)))
   }, [xrStore])
 
   const handleExitXR = useCallback(() => {
@@ -74,11 +85,11 @@ export const ControlOverlay = memo(({
   }, [sceneActions])
 
   const handleScaleUp = useCallback(() => {
-    sceneActions?.scaleBy(0.1)
+    sceneActions?.resize('bigger')
   }, [sceneActions])
 
   const handleScaleDown = useCallback(() => {
-    sceneActions?.scaleBy(-0.1)
+    sceneActions?.resize('smaller')
   }, [sceneActions])
 
   useEffect(() => {
@@ -93,6 +104,7 @@ export const ControlOverlay = memo(({
   }, [xrStore])
 
   useEffect(() => {
+    if (!xrStore) return
     let cancelled = false
     async function checkSupport() {
       if (!('xr' in navigator) || !navigator.xr?.isSessionSupported) {
@@ -113,16 +125,18 @@ export const ControlOverlay = memo(({
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [xrStore])
 
-  // The apps' web views mostly have no WebXR, where these buttons could only ever do nothing.
-  const showXRControls = !isNativeShell() || xrSupport.ar || xrSupport.vr || xrSessionActive
+  // A mouse can find out why a button is off. On a touch screen and in the apps only what works is offered.
+  const [saysWhyNot] = useState(() => !isNativeShell() && !window.matchMedia('(pointer: coarse)').matches)
+  const offersXR = (possible: boolean) => !xrSessionActive && (possible || saysWhyNot)
 
   const xrStatusText = useMemo(() => {
     if (xrSessionActive) return xrMode === 'immersive-vr' ? 'VR is on' : 'AR is on'
+    if (xrProblem) return xrProblem
     const ready = [xrSupport.vr && 'VR', xrSupport.ar && 'AR'].filter(Boolean)
     return ready.length ? `${ready.join(' and ')} ready` : ''
-  }, [xrSessionActive, xrMode, xrSupport])
+  }, [xrSessionActive, xrMode, xrSupport, xrProblem])
   return (
     <>
       <ToggleButton
@@ -135,8 +149,8 @@ export const ControlOverlay = memo(({
         config={config} 
         isRecording={config.microphone}
         handleAppStateChange={handleAppStateChange}
-        onEnterARMode={showXRControls ? handleEnterARMode : undefined}
-        onEnterVRMode={showXRControls ? handleEnterVRMode : undefined}
+        onEnterARMode={offersXR(xrSupport.ar) ? handleEnterARMode : undefined}
+        onEnterVRMode={offersXR(xrSupport.vr) ? handleEnterVRMode : undefined}
         onExitXR={xrSessionActive ? handleExitXR : undefined}
         onRecenter={handleRecenter}
         onScaleUp={handleScaleUp}

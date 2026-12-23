@@ -18,6 +18,16 @@ describe('ChatPanel', () => {
     expect(onVisibilityChange).toHaveBeenLastCalledWith(false)
   })
 
+  it('makes room until a press opens it there, and comes back as the visitor left it', async () => {
+    const { rerender } = render(<ChatPanel messages={[]} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Hide Chat' }))
+    rerender(<ChatPanel messages={[]} makeRoom />)
+    await userEvent.click(screen.getByRole('button', { name: 'Show Chat' }))
+    rerender(<ChatPanel messages={[]} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Show Chat' }))
+    expect(screen.getByRole('button', { name: 'Hide Chat' })).toBeInTheDocument()
+  })
+
   it('has its history right after the button that shows it, for the Tab key', async () => {
     render(<ChatPanel messages={[]} startCollapsed />)
     await userEvent.click(screen.getByRole('button', { name: 'Show Chat' }))

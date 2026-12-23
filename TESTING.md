@@ -61,8 +61,9 @@ job in that workflow and does not block a PR.
 then runs axe through `@storybook/addon-a11y`. The config is `apps/web/vitest.config.ts`, not
 one of the projects above, so `pnpm test` still needs no browser.
 
-- The stories sit beside their components under `packages/core/src/components`;
-  `apps/web/.storybook/main.ts` finds them.
+- The stories sit beside their components under `packages/core/src/components`, and those of the
+  whole page in `packages/core/src/styles/overTheScene.stories.tsx`; `apps/web/.storybook/main.ts`
+  finds them.
 - `parameters.a11y.test` is `'error'` in `apps/web/.storybook/preview.tsx`, so an axe
   violation fails the story. Setting a story to `parameters: { a11y: { test: 'todo' } }` needs
   the owner's review in the same pull request, and a comment naming the rule: at `'todo'` the
@@ -71,9 +72,9 @@ one of the projects above, so `pnpm test` still needs no browser.
   with one (`FiresOnClick`, `CollapsesOnToggle`), so the state stories look the same in
   Storybook. A story that changes shared state, such as a store or localStorage, puts it back
   from `beforeEach` (see `SettingsPanel.stories.tsx`).
-- axe sees the DOM only. The WebGL scene has no stories. Every story but the gallery's
-  `OnAPhone` renders at the addon's 1200 by 900 viewport, so no other phone layout is tested
-  here.
+- axe sees the DOM only. The WebGL scene has no stories. A story renders at the addon's 1200 by
+  900 viewport unless it names another; `overTheScene.stories.tsx` puts the parts of the page
+  together at eight sizes from a small phone to a laptop.
 - Run the stories of one file by name: `pnpm test:stories ChatPanel`.
 - `pnpm check:stories` is the registry check (`scripts/check-stories.mjs`). It typechecks the
   stories and the Storybook config (`apps/web/tsconfig.stories.json`), then runs the

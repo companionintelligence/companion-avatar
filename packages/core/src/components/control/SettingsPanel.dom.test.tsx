@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 
 import { SettingsPanel } from './SettingsPanel'
-import { AppConfigState } from '../../app/appConfig'
+import { AppConfigState, SWITCHES_STORAGE_KEY } from '../../app/appConfig'
 import { AvatarOptions } from '../scene/avatar/AvatarOptions'
 import { AvatarState, AVATAR_SELECTION_STORAGE_KEY } from '../scene/avatar/avatarState'
 import { LLMSettingsState, TTSSettingsState } from '../../config/settingsStore'
@@ -337,6 +337,16 @@ describe('SettingsPanel: what Cancel, Save and Reset do', () => {
     expect(localStorage.getItem(PERSONALITY_STORAGE_KEY)).toBe('energetic')
     expect(localStorage.getItem(LLM_OVERRIDES_KEY)).toBeNull()
     expect(LLMSettingsState.get()).toBe(before.connection)
+  })
+
+  it('keeps a switch for the next visit at Save, and drops it at Reset', async () => {
+    render(<SettingsPanel isOpen onClose={vi.fn()} />)
+    await userEvent.click(screen.getByRole('switch', { name: 'Send when you pause' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(localStorage.getItem(SWITCHES_STORAGE_KEY)).toBe('{"autoSubmitEnabled":false}')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Reset to defaults' }))
+    await waitFor(() => expect(localStorage.getItem(SWITCHES_STORAGE_KEY)).toBe('{}'))
   })
 
   it('shows the avatar of an address that is still in the box at Save, and stays open when there is none', async () => {

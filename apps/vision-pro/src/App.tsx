@@ -21,6 +21,7 @@ import {
   ControlOverlay,
   OnboardingOverlay,
   ConsentSheet,
+  ReplyAnnouncer,
   ReportSheet,
   appReportDestination,
   askConsent,
@@ -34,6 +35,7 @@ import {
   TTSSettingsState,
   STTSettingsState,
   setConversationStatus,
+  tellMachine,
   type AppConfig,
   defaultVadConfig,
   defaultTTSConfig,
@@ -238,6 +240,11 @@ export const App = () => {
   // so preferWebGPU gates the user toggle rather than forcing it everywhere.
   const webGPUEnabled = appState.webGPUEnabled && hasWebGPU && renderPreset.preferWebGPU
 
+  const lastReply = agent.state.messages.length
+    ? agent.services.conversation.actions.getMessagebyId(agent.state.messages[agent.state.messages.length - 1])
+    : null
+  const unanswered = Boolean(lastReply?.isUser)
+
   /**
    * The conversation's declared state machine — see apps/web for the rationale.
    * Without it this app never told the avatar what the conversation was doing, so
@@ -245,36 +252,23 @@ export const App = () => {
    * the thinking gaze aversion) sat inert on the surface where presence matters most.
    */
   const machineRef = useRef(new ConversationMachine())
-  const sensedRef = useRef({ speaking: false, thinking: false, listening: false })
+  const wasThinking = useRef(false)
 
   useEffect(() => {
     const tick = () => {
-      const speechInfo = agent.services.tts.actions.getCurrentSpeechInfo()
-      const isSpeaking = Boolean(speechInfo.text)
       const isThinking = agent.state.llmThinking
-      const isListening = talk?.stage === 'recording' || agent.state.vadIsListening || agent.state.sttIsListening
-
-      const machine = machineRef.current
-      const was = sensedRef.current
-      if (isListening && !was.listening) machine.send('MIC_OPENED')
-      if (isThinking && !was.thinking) machine.send('USER_SUBMITTED')
-      if (isSpeaking && !was.speaking) {
-        // A quick scripted turn can finish generating between two samples.
-        if (machine.current === 'idle' || machine.current === 'listening') machine.send('USER_SUBMITTED')
-        machine.send('AUDIO_STARTED')
-      }
-      if (!isSpeaking && was.speaking) machine.send('AUDIO_ENDED')
-      if (!isThinking && !isSpeaking && machine.current === 'thinking') {
-        // Text-only replies and unavailable system voices can finish with no playback edge.
-        const queue = agent.services.tts.actions.getQueueStatus()
-        if (!queue.isProcessing && !queue.queueLength) machine.send('AUDIO_ENDED')
-      }
-      if (!isListening && was.listening && !isThinking && !isSpeaking) machine.send('MIC_CLOSED')
-      sensedRef.current = { speaking: isSpeaking, thinking: isThinking, listening: isListening }
+      const queue = agent.services.tts.actions.getQueueStatus()
+      tellMachine(machineRef.current, {
+        speaking: Boolean(agent.services.tts.actions.getCurrentSpeechInfo().text),
+        asked: isThinking && (unanswered || !wasThinking.current),
+        coming: isThinking || queue.isProcessing || queue.queueLength > 0,
+        listening: talk?.stage === 'recording' || agent.state.vadIsListening || agent.state.sttIsListening
+      })
+      wasThinking.current = isThinking
 
       const status: ConversationStatus = agent.state.llmLoading
         ? 'loading'
-        : toDisplayStatus(machine.current)
+        : toDisplayStatus(machineRef.current.current)
       setConversationStatus(status)
     }
     tick()
@@ -286,7 +280,8 @@ export const App = () => {
     agent.state.llmThinking,
     agent.state.sttIsListening,
     agent.state.vadIsListening,
-    talk?.stage
+    talk?.stage,
+    unanswered
   ])
 
   useEffect(() => {
@@ -303,9 +298,6 @@ export const App = () => {
     markOnboarded()
   }, [llmSettings.llm_provider])
 
-  const lastReply = agent.state.messages.length
-    ? agent.services.conversation.actions.getMessagebyId(agent.state.messages[agent.state.messages.length - 1])
-    : null
   const guideVisible = tour && !controlsOpen && !showOnboarding && !reporting
   // Bay 07 uses absolutely positioned panels. An independent WebSpatial layer
   // would have zero height and clip the Chat and Controls buttons in visionOS.
@@ -317,6 +309,7 @@ export const App = () => {
   return (
     <div className="min-h-screen bg-gradient-to-b from-gray-900 to-black text-white">
       <div className="relative h-screen w-full">
+        <ReplyAnnouncer characterName={avatarName} conversation={agent.services.conversation.state} />
         <Viewport3D
           talk={talk}
           sceneConfig={activeSceneConfig}
@@ -339,9 +332,11 @@ export const App = () => {
           ask={agent.actions.submitMessage}
         />}
         {guideVisible && !chatOpen && lastReply && !lastReply.isUser && !lastReply.reported && (
-          <AvatarCaptionOverlay characterName={avatarName} text={lastReply.text} style={{
-            bottom: 'calc(14rem + env(safe-area-inset-bottom))', fontSize: '1.12rem', width: 'min(42rem, 78%)', background: '#051e26ed'
-          }}/>
+          <div aria-hidden>
+            <AvatarCaptionOverlay characterName={avatarName} text={lastReply.text} style={{
+              bottom: 'calc(14rem + env(safe-area-inset-bottom))', fontSize: '1.12rem', width: 'min(42rem, 78%)', background: '#051e26ed'
+            }}/>
+          </div>
         )}
         {!tour && <div {...spatial(PANEL_DEPTH.logo)}><LogoOverlay /></div>}
         <ChatOverlay config={appState} agent={agent} />

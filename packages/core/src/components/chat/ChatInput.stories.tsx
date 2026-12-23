@@ -31,6 +31,14 @@ export const WithText: Story = {
   args: { message: 'What is on my calendar tomorrow?' }
 }
 
+/** Three lines of a long message are in view, not one. */
+export const LongMessage: Story = {
+  args: { message: 'What is for supper, is there enough for two more, and are the herbs good for it? '.repeat(3) },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByRole('textbox').clientHeight).toBe(96)
+  }
+}
+
 export const Recording: Story = {
   args: { isRecording: true, vadDetecting: true }
 }

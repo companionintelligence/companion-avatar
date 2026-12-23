@@ -7,6 +7,8 @@ import { defaultTTSConfig } from '../../services/tts/ttsConfig'
 import { AvatarState } from '../scene/avatar/avatarState'
 import { sceneFor } from '../scene/environment/scenes'
 import { Gallery, GalleryButton } from './Gallery'
+// The gallery fetches it when it opens. On a busy machine that takes longer than a story waits.
+import './GalleryPanel'
 import { GalleryState, closeGallery, type Section } from './galleryState'
 
 /** The gallery at a section, with June on her feet beside it. The stores are put back afterwards. */
@@ -52,7 +54,7 @@ const meta = {
     voice: defaultTTSConfig,
     agent: { actions: { submitMessage: fn(), speak: fn(), stopSpeaking: fn() } }
   },
-  // It comes in a file of its own, and there is nothing to look at before that.
+  // There is nothing to look at before it.
   play: async ({ canvasElement }) => void (await within(canvasElement).findByRole('tablist'))
 } satisfies Meta<typeof Gallery>
 

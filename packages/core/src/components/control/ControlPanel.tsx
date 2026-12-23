@@ -1,4 +1,4 @@
-import { memo, type ReactNode } from 'react'
+import { memo, useRef, type ReactNode } from 'react'
 import {
   AudioLines,
   Crosshair,
@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import { type AppConfig } from '../../app/appConfig'
 import { ControlButton } from '../common/ControlButton'
+import { useHeightVariable } from '../common/useHeightVariable'
 import { useResponsiveLayout } from '../../app/layoutService'
 import { useXRLayout } from '../../utils/useXRLayout'
 
@@ -26,7 +27,7 @@ interface ControlPanelProps {
   onScaleUp?: () => void
   onScaleDown?: () => void
   onOpenSettings?: () => void
-  /** Said above the bar, when there is something to say. */
+  /** Said under the buttons, when there is something to say. */
   xrStatusText?: string
   xrCanEnterAR?: boolean
   xrCanEnterVR?: boolean
@@ -98,6 +99,8 @@ export const ControlPanel = memo(({
 }: ControlPanelProps) => {
   const { isMobile } = useResponsiveLayout(768)
   const { isXR } = useXRLayout()
+  const bar = useRef<HTMLDivElement>(null)
+  useHeightVariable('--bar-height', bar)
 
   // Per-surface sizing: larger, glove-friendly hit targets in XR; compact on mobile.
   const controlButtonSize = isXR ? 56 : isMobile ? 44 : 48
@@ -114,8 +117,7 @@ export const ControlPanel = memo(({
   )
 
   return (
-    <div className="control-bar" data-open={isVisible} data-xr={isXR || undefined}>
-      {xrStatusText && <p>{xrStatusText}</p>}
+    <div ref={bar} className="control-bar" data-open={isVisible} data-xr={isXR || undefined}>
       <div>
         <LabeledControl
           icon={micIcon}
@@ -207,6 +209,9 @@ export const ControlPanel = memo(({
             tooltipContent="Avatar, voice and connection"
           />
         )}
+
+        {/* Always there, so that a change in it is read out. */}
+        <p role="status">{xrStatusText}</p>
       </div>
     </div>
   )

@@ -53,8 +53,13 @@ const Fits: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const dialog = canvas.getByRole('dialog', { name: 'Settings' })
-    const last = canvas.getByRole('switch', { name: 'Faster graphics (WebGPU)' })
+    const controls = () =>
+      [...dialog.querySelectorAll('button, a, input, select, summary')]
+        .map((control) => control.closest('label') ?? control)
+        .filter((control) => control.checkVisibility())
     const save = canvas.getByRole('button', { name: 'Save' })
+    // After the last setting come Reset, Cancel and Save.
+    const last = controls().at(-4)!
     // The text of the page takes its final size when its font has loaded.
     await waitFor(() => {
       last.scrollIntoView({ block: 'end' })
@@ -66,10 +71,7 @@ const Fits: Story = {
     })
     await expect(last.getBoundingClientRect().bottom).toBeLessThanOrEqual(save.getBoundingClientRect().top)
 
-    const small = [...dialog.querySelectorAll('button, a, input, select, summary')]
-      .map((control) => control.closest('label') ?? control)
-      .filter((control) => control.checkVisibility())
-      .filter((control) => control.getBoundingClientRect().height < 44)
+    const small = controls().filter((control) => control.getBoundingClientRect().height < 44)
     await expect(small.map((control) => control.textContent)).toEqual([])
   }
 }
