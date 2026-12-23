@@ -47,16 +47,6 @@ function runFfmpeg(input, output) {
   }
 }
 
-async function waitForAssistant(page, before, timeoutMs = 15000) {
-  const deadline = Date.now() + timeoutMs
-  const assistants = page.getByText('Assistant', { exact: true })
-  while (Date.now() < deadline) {
-    if ((await assistants.count()) > before) return
-    await page.waitForTimeout(100)
-  }
-  throw new Error('Timed out waiting for a visible assistant response')
-}
-
 async function captureStill(page, slug) {
   const path = join(STILLS_DIR, `${slug}.png`)
   await page.screenshot({ path })
@@ -64,11 +54,13 @@ async function captureStill(page, slug) {
 }
 
 async function sendTurn(page, message) {
-  const before = await page.getByText('Assistant', { exact: true }).count()
+  const bubbles = page.locator('[data-chat-text]')
+  const before = await bubbles.count()
   const input = page.locator('textarea.chat-input').first()
   await input.fill(message)
   await input.press('Enter')
-  await waitForAssistant(page, before)
+  // The message itself, then the reply.
+  await bubbles.nth(before + 1).waitFor({ state: 'visible', timeout: 15000 })
   await page.waitForTimeout(1800)
 }
 

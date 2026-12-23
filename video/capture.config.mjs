@@ -88,15 +88,13 @@
  *    advances from the pinned instant. So `fixedTime` stays on.
  *
  * 4. Scripted replies are chosen with Math.random(), NOT round-robin.
- *    llmDirected.ts picks `Math.floor(Math.random() * group.responses.length)`
- *    over the 8 greeting variants in assets/directed-responses.json. The kit
+ *    scriptedReply.ts picks one of a group's answers in
+ *    assets/directed-responses.json that way, and never the last one again. The kit
  *    seeds Math.random, but the emote/gaze/facial-tick/animation services draw
  *    from that same seeded stream on wall-clock timers, so the *number of draws
  *    before* the reply is timing-dependent and the reply text would drift.
  *    MITIGATION (below): we stub /assets/directed-responses.json with a single
  *    fixed response, so the transcript is byte-stable regardless of the PRNG.
- *    Note llmDirected splits on /[^.!?]+[.!?]+/ — a response without terminal
- *    punctuation streams as an EMPTY bubble, hence the full stops in the stub.
  *
  * 5. Onboarding state is localStorage, and shot order matters.
  *    App.tsx shows OnboardingOverlay when `ci_avatar_onboarded` is unset. Each
@@ -435,11 +433,11 @@ if (process.env.CAPTURE_GPU !== "software") {
 }
 
 /**
- * Single deterministic reply, standing in for the 8-way random greeting set.
+ * Single deterministic reply, standing in for the random pick among the greetings.
  *
- * The trigger list carries the storyboard's own prompt verbatim so llmDirected's
- * exact-match branch fires (llmDirected.ts findMatch: `triggers.includes(lowerMessage)`),
- * with "default" kept as the belt-and-braces fallback for any other prompt.
+ * The trigger list carries the storyboard's own prompt verbatim, so scriptedReply.ts
+ * finds it by its very words (`findGroup`), with "default" kept as the belt-and-braces
+ * fallback for any other prompt.
  */
 const SCRIPTED_RESPONSES = {
   triggers: [
@@ -495,7 +493,7 @@ export default {
       window.__CI_CAPTURE_MODE__ = true;
     });
 
-    // Freeze the transcript: one fixed reply instead of an 8-way Math.random pick.
+    // Freeze the transcript: one fixed reply instead of a Math.random pick.
     await context.route("**/assets/directed-responses.json", (route) =>
       route.fulfill({
         status: 200,
