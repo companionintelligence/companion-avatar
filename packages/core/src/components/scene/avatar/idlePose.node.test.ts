@@ -259,9 +259,7 @@ describe('every shipped avatar at idle', () => {
   })
 })
 
-// The walk comes in over the idle within a few frames. If the two had an arm rolled about its length differently,
-// it would swing out and back on the way from one to the other.
-describe('every shipped avatar setting off', async () => {
+describe('every shipped avatar told what to do', async () => {
   const [female, male] = await Promise.all(
     ['female', 'male'].map(async (set) => {
       const { animations, scene } = await parse(`/assets/animations/rocketbox/rocketbox-anims-${set}.glb`)
@@ -269,9 +267,7 @@ describe('every shipped avatar setting off', async () => {
     })
   )
   const still: BodyStep = {
-    speed: 0,
-    travelled: 0,
-    turned: 0,
+    place: { x: 0, z: 0, yaw: 0 },
     posture: 'stand',
     progress: 0,
     seat: 0.48,
@@ -279,20 +275,32 @@ describe('every shipped avatar setting off', async () => {
     gesture: 0
   }
   const setsOff: Record<string, (seconds: number) => BodyStep> = {
-    'to walk': (seconds) => ({ ...still, speed: 1.05, travelled: 1.05 * seconds }),
-    'to turn left': (seconds) => ({ ...still, turned: 2 * seconds }),
-    'to turn right': (seconds) => ({ ...still, turned: -2 * seconds })
+    // As the walker gets up to its usual pace.
+    'to walk': (seconds) => {
+      const z = seconds < 0.4 ? 1.3 * seconds ** 2 : 0.208 + 1.05 * (seconds - 0.4)
+      return { ...still, place: { x: 0, z, yaw: 0 } }
+    },
+    'to turn left': (seconds) => ({ ...still, place: { x: 0, z: 0, yaw: 2 * seconds } }),
+    'to turn right': (seconds) => ({ ...still, place: { x: 0, z: 0, yaw: -2 * seconds } })
   }
 
-  it.each(AVATARS)('%s: its hands stay by its sides', async (url) => {
-    const { scene, humanoid, mixer, bones, pose } = await loadAtIdle(url)
+  const loadBody = async (url: string) => {
+    const loaded = await loadAtIdle(url)
+    const { scene, humanoid, pose } = loaded
     const rig = rigOf(scene, humanoid && ({ humanoid } as VRM))!
     const body = new BodyMotion(rig, isFeminine(url) ? female : male, new Shape(rig, scene))
     pose(0)
+    return { ...loaded, body }
+  }
+
+  // The walk comes in over the idle within a few frames. If the two had an arm rolled about its length differently,
+  // it would swing out and back on the way from one to the other.
+  it.each(AVATARS)('%s: sets off with its hands by its sides', async (url) => {
+    const { scene, mixer, bones, body } = await loadBody(url)
     for (const [way, step] of Object.entries(setsOff)) {
       const last: Record<string, THREE.Vector3> = {}
       let fastest = 0
-      for (let i = -30; i < 20; i++) {
+      for (let i = -30; i < 45; i++) {
         body.restore()
         mixer.update(1 / 60)
         body.update(1 / 60, step(Math.max(0, i) / 60))
@@ -303,7 +311,35 @@ describe('every shipped avatar setting off', async () => {
           last[slot] = at
         }
       }
-      expect(fastest, way).toBeLessThan(2.5)
+      expect(fastest, way).toBeLessThan(2.3)
+    }
+  })
+
+  it.each(AVATARS)('%s: puts up either hand, points with it and lays it on a thing', async (url) => {
+    const { scene, bones, pose, body } = await loadBody(url)
+    const at = (slot: string) => bones[slot].getWorldPosition(new THREE.Vector3())
+    const hold = (step: Partial<BodyStep>) => {
+      for (let i = 0; i < 25; i++) {
+        body.restore()
+        pose(0)
+        body.update(1 / 15, { ...still, ...step })
+      }
+      scene.updateMatrixWorld(true)
+    }
+    for (const side of ['left', 'right'] as const) {
+      const out = side === 'left' ? 1 : -1
+      hold({ palm: { way: 'up', hand: side } })
+      const arm = at(`${side}Arm`).distanceTo(at(`${side}ForeArm`)) + at(`${side}ForeArm`).distanceTo(at(`${side}Hand`))
+      expect((at(`${side}Hand`).y - at(`${side}Arm`).y) / arm, `${side} hand up`).toBeGreaterThan(0.9)
+
+      const point = new THREE.Vector3(out * 1.2, 1.1, 1.6)
+      hold({ point })
+      const [way, aim] = [at(`${side}Hand`), point.clone()].map((to) => to.sub(at(`${side}Arm`)))
+      expect(way.angleTo(aim), `${side} hand pointing`).toBeLessThan(0.3)
+
+      const touch = new THREE.Vector3(out * 0.25, 0.95, 0.42)
+      hold({ touch })
+      expect(body.palm(side).distanceTo(touch), `${side} hand on a thing`).toBeLessThan(0.11)
     }
   })
 })

@@ -23,20 +23,16 @@ import {
 } from './figure'
 import { isArm, isFinger, isHead, readRig, type Joint, type MotionRig } from './joints'
 import { Retarget, readTake, takeOf, type Root, type Take } from './retarget'
-import { Stance } from './stance'
-import type { Shape } from './shape'
+import { Stance, type Place } from './stance'
+import { spotOf, type Shape, type Spot } from './shape'
 
 /** Extra turns of the head, the back and the arms, radians: x tips a part forward, y turns it to the avatar's left. */
 export type Turns = Partial<Record<Joint, { x: number; y: number; z: number }>>
 
 /** What the body is doing this frame, as the director tells it. */
 export interface BodyStep {
-  /** Metres a second over the floor, whichever way. */
-  speed: number
-  /** Metres walked since the scene began. It falls while stepping back. */
-  travelled: number
-  /** Radians turned on the spot since the scene began. */
-  turned: number
+  /** Where it stands in the room, metres, and which way it faces. Its feet hold on to the floor there. */
+  place: Place
   posture: 'stand' | 'sitting' | 'seated' | 'rising'
   /** How far through sitting down or standing up, 0 to 1. */
   progress: number
@@ -123,6 +119,13 @@ export interface BodyClips {
 }
 
 const wrap = (value: number, size: number) => ((value % size) + size) % size
+
+/** How fast the slower walking clip goes, metres a second on the source's legs. */
+const strolling = 0.93
+/** Shares of a loop since a foot's heel was farthest ahead: when it stands, lifts off, and the other goes by it. */
+const lands = 0.1
+const leaves = 0.62
+const passing = 0.36
 
 /** The Rocketbox chair, and how far behind the feet its hips land, metres. */
 const chair = 0.48
@@ -299,7 +302,7 @@ const outward = (side: Side, angle: number) => about('z', side === 'left' ? angl
  *
  * It runs after the mixer has posed the skeleton. `restore` puts the mixer's own pose back before the
  * next frame, because a mixer only writes the values that changed and would otherwise blend with this.
- * The feet follow the ground covered, not the clock, so they hold still while the body passes over them.
+ * A foot holds on to its spot in the room while the body passes over it, and the walk keeps time with it.
  */
 export class BodyMotion {
   private readonly retarget: Retarget
@@ -326,9 +329,16 @@ export class BodyMotion {
     rise: 0
   }
   private readonly toHips: Matrix4
+  /** How far through a loop the walk is, 0 to 1. The left heel is farthest ahead at 0, and the right one at half. */
   private stride = 0
-  private walked?: number
-  private spun?: number
+  /** How fast the body goes ahead, metres a second, without the jolts. */
+  private going = 0
+  /** Where it stood a frame ago. */
+  private stood?: Place
+  /** How high the pose of the walk has the lower sole, metres, evened out. */
+  private level = 0
+  /** The spot each foot stood on a frame ago. */
+  private readonly on: Partial<Record<Side, Spot>> = {}
   private turnedBy = { left: 0, right: 0 }
   private clock = 0
   private pace = 1
@@ -423,12 +433,8 @@ export class BodyMotion {
   /** Lay this frame's motion over the pose the mixer left in the nodes. */
   update(dt: number, step: BodyStep) {
     dt = clamp(dt, 0, 0.1)
-    // How far each foot has carried the body since the last frame. A jump is a new place, not a stride.
-    const went = clamp(step.travelled - (this.walked ?? step.travelled), -0.2, 0.2) / step.size
-    const spun = clamp(step.turned - (this.spun ?? step.turned), -0.4, 0.4)
-    this.walked = step.travelled
-    this.spun = step.turned
-    this.follow(dt, step, went, spun)
+    const went = this.move(step)
+    this.follow(dt, step, went)
 
     const { figure } = this
     this.read()
@@ -442,7 +448,7 @@ export class BodyMotion {
     const chest = figure.chest()
     if (step.turns) this.add(step.turns, gaze)
     const turned = figure.chest()
-    this.stand(dt, step, went, spun, 1 - hold.legs)
+    this.stand(dt, step, went, 1 - hold.legs)
     this.rest()
     if (this.pointing.share > 0) this.present(this.pointing)
     if (this.touching.share > 0) this.take(this.touching)
@@ -453,23 +459,45 @@ export class BodyMotion {
     this.write()
   }
 
+  /** How far the body has gone over the floor since the last frame, as it sees it: z is ahead, and x its left. */
+  private move({ place, size }: BodyStep): Place {
+    const last = this.stood ?? place
+    this.stood = { ...place }
+    const [x, z] = [(place.x - last.x) / size, (place.z - last.z) / size]
+    const yaw = wrap(place.yaw - last.yaw + Math.PI, 2 * Math.PI) - Math.PI
+    // A jump is a new place, and the feet come along.
+    if (Math.hypot(x, z) > 0.2 || Math.abs(yaw) > 0.4) return { x: 0, z: 0, yaw: 0 }
+    const [sin, cos] = [Math.sin(place.yaw), Math.cos(place.yaw)]
+    return { x: x * cos - z * sin, z: x * sin + z * cos, yaw }
+  }
+
   /** Work out what the body is doing now, and ease each part of it in or out. */
-  private follow(dt: number, step: BodyStep, went: number, spun: number) {
-    const { clips } = this
+  private follow(dt: number, step: BodyStep, went: Place) {
+    const { clips, weight, stance } = this
     const legs = this.retarget.scale
     const standing = step.posture === 'stand'
-    const speed = Math.abs(step.speed) / step.size / legs
-    const fast = clamp((speed - 0.93) / 0.28, 0, 1)
+    // Only the way ahead or back is walked. Steps to the side are the feet's own.
+    if (dt > 0) this.going += (went.z / dt - this.going) * (1 - Math.exp(-dt * 12))
+    const { going } = this
+    const speed = Math.abs(going) / legs
+    // It sets off as the one foot goes by the other.
+    if (weight.walk === 0) this.stride = passing + (stance.first(going) === 'right' ? 0 : 0.5)
+    const fast = clamp((speed - strolling) / 0.28, 0, 1)
     this.pace += (fast - this.pace) * Math.min(1, dt * 6)
-    const length = clips.stroll.length + (clips.walk.length - clips.stroll.length) * this.pace
-    this.stride = wrap(this.stride + went / (length * legs), 1)
-    this.settle('walk', smooth(speed / 0.32), 5, 4, dt)
+    // Slow steps are short ones.
+    this.settle('walk', speed < 0.02 ? 0 : Math.min(1, speed / strolling), 5, 4, dt)
+    const reach = Math.max(0.3, smooth(weight.walk)) * legs
+    const length = reach * (clips.stroll.length + (clips.walk.length - clips.stroll.length) * this.pace)
+    // The clip keeps time with the feet on the floor, whatever else moves the pose.
+    const late = clamp(stance.ahead * 8, -0.3 * Math.abs(going), 0.3 * Math.abs(going))
+    this.stride = wrap(this.stride + ((going - late) * dt) / length, 1)
 
-    const turning = standing && speed < 0.08 && Math.abs(spun) > dt * 0.35
+    const turning = standing && Math.hypot(went.x, went.z) < dt * 0.08 && Math.abs(went.yaw) > dt * 0.35
     for (const side of sides) {
-      const mine = side === 'left' ? spun : -spun
+      const mine = side === 'left' ? went.yaw : -went.yaw
       if (turning && mine > 0) this.turnedBy[side] = wrap(this.turnedBy[side] + mine, Math.PI / 2)
-      this.settle(side, turning && mine > 0 ? 1 : 0, 7, 3.6, dt)
+      // Nobody shifts their weight as fast as a stick can turn them.
+      this.settle(side, turning && mine > 0 ? smooth(mine / dt, 6, 3) : 0, 7, 3.6, dt)
       if (this.weight[side] === 0) this.turnedBy[side] = 0
     }
 
@@ -729,7 +757,7 @@ export class BodyMotion {
    * Put the body on its feet or its seat, with the soles on the floor and the weight where it should be. `ours` is
    * how much of the legs no gesture has.
    */
-  private stand(dt: number, step: BodyStep, went: number, spun: number, ours: number) {
+  private stand(dt: number, step: BodyStep, went: Place, ours: number) {
     const { rig, figure, weight, retarget, shape, touching } = this
     const { pose } = figure
     this.flatten()
@@ -737,7 +765,11 @@ export class BodyMotion {
       1,
       channels.reduce((total, channel) => total + weight[channel], 0)
     )
-    const [low, high] = sides.map((side) => shape.sole(figure, side)).sort((a, b) => a - b)
+    const [lower, high] = sides.map((side) => shape.sole(figure, side)).sort((a, b) => a - b)
+    // A walk keeps the body level: the heel that lands and the toes that push off both leave the floor a little, and
+    // following them would shake it.
+    this.level += (lower - this.level) * (1 - Math.exp(-dt * 4))
+    const low = lower + (this.level - lower) * smooth(weight.walk)
     // Steps and seats keep to the floor. Feet that hang a little above it in the avatar's own clip were only
     // recorded on other legs. A gesture was made over for these legs, and may jump.
     const meet = low > 0 ? smooth(low, 0.06, 0.025) * low : Math.min(0, high)
@@ -746,7 +778,8 @@ export class BodyMotion {
     const sat = Math.min(1, weight.sit + weight.seated + weight.rise)
     const tall = rig.joints.hips!.at.y
     const down = clamp((tall - pose.hips.y) / (tall * 0.33), 0, 1) * sat
-    const [left, right] = sides.map((side) => this.foot(side, lift))
+    const walks = weight.walk > 0 && Math.abs(this.going) > 0.05
+    const [left, right] = sides.map((side) => this.foot(side, lift, walks ? this.swing(side) : undefined))
     // Standing, the whole body moves to meet the floor. Seated, the seat holds the hips and the legs bend.
     pose.hips.y += lift * (1 - down) + clamp(step.seat / step.size - chair * retarget.scale, -0.3, 0.3) * down
     pose.hips.z -= clamp(0.45 / step.size - depth * retarget.scale, -0.2, 0.2) * down
@@ -755,16 +788,22 @@ export class BodyMotion {
     this.lean((step.weight ?? 0) * free, (step.lean ?? 0) * ours)
     if (touching.share > 0) this.bow(touching, free)
 
-    this.stance.settle(dt, { left, right }, went, spun, ours * (1 - smooth(weight.walk)))
-    const ankle = ({ at, ankle, heading, pointed }: typeof left) =>
-      ankle.applyAxisAngle(UP, heading - pointed).add(at)
-    figure.plant({ left: ankle(left), right: ankle(right) })
+    this.stance.settle(dt, { left, right }, went, ours)
+    figure.plant({ left: left.ankle, right: right.ankle })
     for (const { side, turn, heading, pointed } of [left, right]) {
       // A foot that points another way than in the pose is turned from the hip, and only the rest of it in the ankle.
       figure.roll(legOf(side), 0.7 * (heading - pointed))
       figure.set(`${side}Foot`, turn.premultiply(about('y', heading - pointed)))
     }
     figure.trace()
+  }
+
+  /** How much of its step a foot of the walk has left to do, from 1 to 0. It has none left while it stands. */
+  private swing(side: Side): number {
+    const since = this.stride - (side === 'left' ? 0 : 0.5)
+    const done = wrap(since - leaves, 1) / wrap(lands - leaves, 1)
+    if (done >= 1) return 0
+    return this.going < 0 ? done : 1 - done
   }
 
   /** Keep the toes flat while the heel comes up. Many a recording leaves them stiff, and they go through the floor. */
@@ -778,30 +817,35 @@ export class BodyMotion {
     const floor = Math.min(...feet.map(({ high }) => high))
     for (const { toe, high } of feet) {
       const ahead = FRONT.clone().applyQuaternion(figure.turned(toe))
-      const dip = Math.asin(clamp(-ahead.y, 0, 1)) * smooth(high - floor, 0.06, 0.02)
+      const dip = Math.asin(clamp(-ahead.y, 0, 1)) * smooth(high - floor, 0.15, 0.02)
       if (dip < 0.001) continue
       const across = ahead.cross(UP).normalize()
       figure.set(toe, new Quaternion().setFromAxisAngle(across, dip).multiply(figure.world[toe]!))
     }
   }
 
-  /** Where the pose has one foot, moved up or down with the floor. */
-  private foot(side: Side, lift: number) {
-    const { figure, rig, shape } = this
+  /** Where the pose has one foot, moved up or down with the floor. `swing` is how much of a step it has left. */
+  private foot(side: Side, lift: number, swing?: number) {
+    const { figure, rig, shape, on } = this
     const joint = `${side}Foot` as const
     const turn = figure.world[joint]!.clone()
     const front = FRONT.clone()
       .applyQuaternion(rig.joints[joint]!.world.clone().invert())
       .applyQuaternion(turn)
     const heading = Math.atan2(front.x, front.z)
-    const low = shape.sole(figure, side) + lift
-    const at = figure.at(rig.joints[`${side}Toe`] ? `${side}Toe` : joint)
-    const ankle = figure.at(joint).sub(at)
+    const lowest = shape.lowest(figure, side)
+    const at = spotOf(figure, lowest)
+    const rolled = at.clone().sub(spotOf(figure, on[side] ?? lowest))
+    on[side] = lowest
+    const ankle = figure.at(joint)
+    const low = lowest.high + lift
     // When the other foot has met the floor and this one is still under it, its own knee makes room. On a chair
     // both of them rest, and one that hangs just over the floor comes down.
-    const up = Math.max(0, low) * (1 - smooth(low, 0.06, 0.025) * this.weight.seated)
-    at.y += lift + up - low
-    return { side, at, heading, low: up, ankle, turn, pointed: heading }
+    const hangs = Math.max(0, low) * (1 - smooth(low, 0.06, 0.025) * this.weight.seated)
+    // The foot of a walk is down when its step ends, also on legs of another build than the recorded ones.
+    const up = swing === undefined ? hangs : Math.min(hangs, 0.25 * swing)
+    ankle.y += lift + up - low
+    return { side, at, rolled, heading, low: up, swing, ankle, turn, pointed: heading }
   }
 
   /** Stand on one leg more than the other, and lean in. The shoulders level out what the hips do. */
@@ -1021,7 +1065,7 @@ export class BodyMotion {
       const to = kept[side].clone()
       if (far > 1e-4) {
         const way = off.clone().divideScalar(far)
-        to.addScaledVector(way, Math.max(0, far - to.dot(way)) * (1 - Math.exp(-dt * 60)))
+        to.addScaledVector(way, Math.max(0, far - to.dot(way)) * (1 - Math.exp(-dt * 35)))
       }
       to.lerp(off, 1 - Math.exp(-dt * 12)).sub(kept[side])
       kept[side].add(to.clampLength(0, dt * outSpeed))

@@ -249,11 +249,10 @@ export class Figure {
       const [hip, knee, ankle] = legOf(side).map((joint) => this.at(joint))
       const [a, b] = [hip.distanceTo(knee), knee.distanceTo(ankle)]
       const { x, y, z } = hip.sub(ankles[side])
-      const nearest = spanAt(a, b, closed.knee)
-      return {
-        short: shortBy(Math.hypot(x, y, z), a + b),
-        folded: Math.sqrt(Math.max(0, nearest * nearest - x * x - z * z)) - y
-      }
+      const span = Math.hypot(x, y, z)
+      /** How high the hip is over the ankle when the one is so far from the other. */
+      const above = (far: number) => Math.sqrt(Math.max(0, far * far - x * x - z * z))
+      return { short: y - above(span - shortBy(span, a + b)), folded: above(spanAt(a, b, closed.knee)) - y }
     })
     const down = Math.max(...legs.map(({ short }) => short))
     const up = Math.max(...legs.map(({ folded }) => folded))

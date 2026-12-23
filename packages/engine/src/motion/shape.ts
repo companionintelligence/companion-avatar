@@ -1,4 +1,4 @@
-import { Matrix4, Quaternion, Vector3, type Bone, type Object3D, type SkinnedMesh } from 'three'
+import { MathUtils, Matrix4, Quaternion, Vector3, type Bone, type Object3D, type SkinnedMesh } from 'three'
 import { smooth, type Figure, type Side } from './figure'
 import type { Joint, MotionRig } from './joints'
 
@@ -28,12 +28,23 @@ interface Part {
   back: Quaternion
 }
 
+/** One spot of a body, fixed to one of its joints. */
+export interface Spot {
+  joint: Joint
+  spot: Vector3
+}
+
+/** Where a spot of a body is now. */
+export const spotOf = (figure: Figure, { joint, spot }: Spot) =>
+  spot.clone().applyQuaternion(figure.world[joint]!).add(figure.at(joint))
+
 /** The spots of a foot that can be the lowest, fixed to one of its joints. */
 interface Tread {
   joint: Joint
   spots: Vector3[]
 }
 
+const { lerp } = MathUtils
 const UP = new Vector3(0, 1, 0)
 const p = new Vector3()
 const out = new Vector3()
@@ -71,10 +82,19 @@ export class Shape {
 
   /** The height of a foot's lowest point. */
   sole(figure: Figure, side: Side): number {
-    let low = Infinity
+    return this.lowest(figure, side).high
+  }
+
+  /** The spot of a foot that is on the floor, or the nearest to it, and how high that is. */
+  lowest(figure: Figure, side: Side): Spot & { high: number } {
+    const [first] = this.treads[side]
+    const low = { joint: first.joint, spot: first.spots[0], high: Infinity }
     for (const { joint, spots } of this.treads[side]) {
       const { y } = figure.at(joint, out)
-      for (const spot of spots) low = Math.min(low, y + p.copy(spot).applyQuaternion(figure.world[joint]!).y)
+      for (const spot of spots) {
+        const high = y + p.copy(spot).applyQuaternion(figure.world[joint]!).y
+        if (high < low.high) Object.assign(low, { joint, spot, high })
+      }
     }
     return low
   }
@@ -120,17 +140,12 @@ function depthIn({ joint, bottom, rows }: Part, point: Vector3, thick: number, s
   const level = (point.y - bottom) / slice - 0.5
   if (level < -0.5 || level > rows.length - 0.5) return 0
   const low = Math.max(0, Math.floor(level))
-  const [a, b] = [rows[low], rows[Math.min(rows.length - 1, low + 1)]]
+  const a = rows[low]
+  const b = rows[Math.min(rows.length - 1, low + 1)]
   const share = Math.min(1, Math.max(0, level - low))
-  const [x, z] = [point.x - a.x - (b.x - a.x) * share, point.z - a.z - (b.z - a.z) * share]
-  const depth = (x: number, z: number) => {
-    const way = ((Math.atan2(z, x) / (2 * Math.PI)) * ways + ways) % ways
-    const [i, j, k] = [Math.floor(way) % ways, (Math.floor(way) + 1) % ways, way % 1]
-    const at = (row: Row) => row.skin[i] + (row.skin[j] - row.skin[i]) * k
-    const skin = at(a) + (at(b) - at(a)) * share
-    return skin <= 0 ? 0 : skin + thick - Math.hypot(x, z)
-  }
-  const deep = depth(x, z)
+  const x = point.x - a.x - (b.x - a.x) * share
+  const z = point.z - a.z - (b.z - a.z) * share
+  const deep = under(a, b, share, x, z, thick)
   if (deep <= 0) return 0
   // Straight out from the middle, but for a lean to the hand's own side and to the front, which decides where the
   // middle itself comes out.
@@ -141,11 +156,20 @@ function depthIn({ joint, bottom, rows }: Part, point: Vector3, thick: number, s
   point.normalize()
   let gone = 0
   for (let i = 0; i < 8; i++) {
-    const left = depth(x + point.x * gone, z + point.z * gone)
+    const left = under(a, b, share, x + point.x * gone, z + point.z * gone, thick)
     if (left < 0.0005) break
     gone += left
   }
   return gone
+}
+
+/** How far a spot at a height between two rows is under the skin there, or nearer to it than `thick`, metres. */
+function under(a: Row, b: Row, share: number, x: number, z: number, thick: number): number {
+  const way = ((Math.atan2(z, x) / (2 * Math.PI)) * ways + ways) % ways
+  const i = Math.floor(way) % ways
+  const j = (i + 1) % ways
+  const skin = lerp(lerp(a.skin[i], a.skin[j], way % 1), lerp(b.skin[i], b.skin[j], way % 1), share)
+  return skin <= 0 ? 0 : skin + thick - Math.hypot(x, z)
 }
 
 /** Every joint's own skin: the vertices that follow it most, where they are with the body at rest. */

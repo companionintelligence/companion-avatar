@@ -2,14 +2,12 @@ import type { AnimationCategory, AnimationClip } from '../animationTypes'
 import * as THREE from 'three'
 
 /**
- * Animation catalogs, split by skeleton family (see docs/ANIMATION-PIPELINE.md):
- *   - VRMA_CLIPS  → VRM humanoid avatars (Erik, Yuki, Work Boy, …). Retargeted per-VRM at load.
- *   - GLB_CLIPS   → RPM/Mixamo GLB avatars (all CI models incl. the default 'Greg').
+ * Animation catalogs, split by skeleton family (see docs/animation.md):
+ *   - VRMA_CLIPS  → VRM humanoid avatars (Erik, Yuki, Toby, …). Retargeted per-VRM at load.
+ *   - GLB_CLIPS   → RPM/Mixamo GLB avatars (Greg and the other CI models) and the Companion.
  *   - ROCKETBOX_* → Microsoft Rocketbox Biped avatars, one female and one male set (NOTICE.md).
  *
- * `getAvatarCatalog(isVRM, feminine, rocketbox)` returns the right one; the loader in AvatarModel picks by the
- * active avatar so GLB avatars finally get real body animation (previously only VRMA were
- * wired, leaving GLB avatars frozen).
+ * `getAvatarCatalog(isVRM, feminine, rocketbox)` returns the one for an avatar.
  */
 
 // ---- VRMA clips (VRM avatars) ----
@@ -18,24 +16,18 @@ export const VRMA_CLIPS = {
     name: 'idle_loop',
     path: '/assets/animations/vrm/idle_loop.vrma',
     duration: 5000,
-    weight: 1,
     blendTime: 1000,
     category: 'idle',
-    priority: 1,
     loopCount: Infinity,
-    blendCurve: 'easeInOut',
     speed: 1
   },
   victory_sign: {
     name: 'victory_sign',
     path: '/assets/animations/vrm/victory_sign.vrma',
     duration: 2500,
-    weight: 0.5,
     blendTime: 600,
     category: 'action',
-    priority: 3,
     loopCount: 1,
-    blendCurve: 'easeOut',
     speed: 0.8
   },
   surprise_greet: {
@@ -43,12 +35,9 @@ export const VRMA_CLIPS = {
     path: '/assets/animations/vrm/surprise_greet.vrma',
     asked: true,
     duration: 3000,
-    weight: 0.6,
     blendTime: 700,
     category: 'gesture',
-    priority: 2,
     loopCount: 1,
-    blendCurve: 'easeInOut',
     speed: 0.9
   },
   pose: {
@@ -56,24 +45,18 @@ export const VRMA_CLIPS = {
     path: '/assets/animations/vrm/pose.vrma',
     asked: true,
     duration: 2000,
-    weight: 0.3,
     blendTime: 500,
     category: 'gesture',
-    priority: 2,
     loopCount: 1,
-    blendCurve: 'easeInOut',
     speed: 1
   },
   finger_gun: {
     name: 'finger_gun',
     path: '/assets/animations/vrm/finger_gun.vrma',
     duration: 2000,
-    weight: 0.4,
     blendTime: 500,
     category: 'action',
-    priority: 3,
     loopCount: 1,
-    blendCurve: 'easeOut',
     speed: 1
   },
   dance_move: {
@@ -81,12 +64,9 @@ export const VRMA_CLIPS = {
     path: '/assets/animations/vrm/dance_move.vrma',
     asked: true,
     duration: 3500,
-    weight: 0.7,
     blendTime: 800,
     category: 'action',
-    priority: 5,
     loopCount: 1,
-    blendCurve: 'easeInOut',
     speed: 0.9
   }
 } as Record<string, AnimationClip>
@@ -95,12 +75,12 @@ export const VRMA_CLIPS = {
 export const ANIMATION_CLIPS = VRMA_CLIPS
 
 // ---- GLB clips (RPM/Mixamo avatars) ----
-// Compact builder: [fileBaseName, category, { loop?, blend?, speed?, priority?, asked? }]
-type GlbDef = [string, AnimationCategory, Partial<Pick<AnimationClip, 'loopCount' | 'blendTime' | 'speed' | 'priority' | 'weight' | 'asked'>>?]
+// Compact builder: [fileBaseName, category, { loop?, blend?, speed?, asked? }]
+type GlbDef = [string, AnimationCategory, Partial<Pick<AnimationClip, 'loopCount' | 'blendTime' | 'speed' | 'asked'>>?]
 
 const GLB_DEFS: GlbDef[] = [
   // idle (looping base)
-  ['idle-stable', 'idle', { loopCount: Infinity, blendTime: 1000, priority: 1 }],
+  ['idle-stable', 'idle', { loopCount: Infinity, blendTime: 1000 }],
   ['basic-idle', 'idle', { loopCount: Infinity, blendTime: 1000 }],
   ['standing-idle-watch', 'idle', { loopCount: Infinity, blendTime: 1000 }],
   // communication (talking)
@@ -130,8 +110,8 @@ const GLB_DEFS: GlbDef[] = [
   ['Shaking-It-Off', 'expression', { blendTime: 450, asked: true }],
   ['Cocky-Head-Turn', 'expression', { blendTime: 500 }],
   // action
-  ['dance', 'action', { blendTime: 800, priority: 5, asked: true }],
-  ['dance-action', 'action', { blendTime: 800, priority: 5, asked: true }],
+  ['dance', 'action', { blendTime: 800, asked: true }],
+  ['dance-action', 'action', { blendTime: 800, asked: true }],
   ['bow', 'action', { blendTime: 600, asked: true }],
   ['throw', 'action', { blendTime: 500, asked: true }],
   ['Praying', 'action', { blendTime: 600, asked: true }],
@@ -149,10 +129,8 @@ const buildGlbClips = (defs: GlbDef[], dir = ''): Record<string, AnimationClip> 
         name,
         path: `/assets/animations/${dir}${name}.glb`,
         duration: 3000, // updated from the real clip after load
-        weight: opts.weight ?? 1,
         blendTime: opts.blendTime ?? 500,
         category,
-        priority: opts.priority ?? (category === 'idle' ? 1 : 3),
         loopCount: opts.loopCount ?? 1,
         speed: opts.speed ?? 1,
         asked: opts.asked
@@ -167,13 +145,13 @@ export const GLB_CLIPS: Record<string, AnimationClip> = buildGlbClips(GLB_DEFS)
 // masculine and feminine avatars move differently (see docs/ANIMATION-PIPELINE.md).
 // The RPM library shares the Mixamo skeleton — no retargeting needed.
 const FEM_DEFS: GlbDef[] = [
-  ['F_Standing_Idle_001', 'idle', { loopCount: Infinity, blendTime: 1000, priority: 1 }],
+  ['F_Standing_Idle_001', 'idle', { loopCount: Infinity, blendTime: 1000 }],
   ['F_Standing_Idle_Variations_002', 'idle', { loopCount: Infinity, blendTime: 1000 }],
   ['F_Talking_Variations_001', 'communication', { blendTime: 500 }],
   ['F_Talking_Variations_002', 'communication', { blendTime: 500 }],
-  ['F_Dances_001', 'action', { blendTime: 800, priority: 5, asked: true }],
-  ['F_Dances_005', 'action', { blendTime: 800, priority: 5, asked: true }],
-  ['F_Dances_006', 'action', { blendTime: 800, priority: 5, asked: true }]
+  ['F_Dances_001', 'action', { blendTime: 800, asked: true }],
+  ['F_Dances_005', 'action', { blendTime: 800, asked: true }],
+  ['F_Dances_006', 'action', { blendTime: 800, asked: true }]
 ]
 
 export const FEMININE_CLIPS: Record<string, AnimationClip> = buildGlbClips(FEM_DEFS, 'rpm/feminine/')
@@ -204,7 +182,7 @@ const ROCKETBOX_SET_FILES = {
 } as const
 
 const ROCKETBOX_DEFS: GlbDef[] = [
-  ['idle', 'idle', { loopCount: Infinity, blendTime: 1000, priority: 1 }],
+  ['idle', 'idle', { loopCount: Infinity, blendTime: 1000 }],
   ['idle_breathe', 'idle', { loopCount: Infinity, blendTime: 1000 }],
   ['idle_look_around', 'idle', { loopCount: Infinity, blendTime: 1000 }],
   ['talk', 'communication', { loopCount: Infinity, blendTime: 500 }],
@@ -224,10 +202,8 @@ const buildRocketboxClips = (set: keyof typeof ROCKETBOX_SET_FILES): Record<stri
           path: ROCKETBOX_SET_FILES[set],
           fileAnimation: clip,
           duration: 3000, // updated from the real clip after load
-          weight: opts.weight ?? 1,
           blendTime: opts.blendTime ?? 500,
           category,
-          priority: opts.priority ?? (category === 'idle' ? 1 : 3),
           loopCount: opts.loopCount ?? 1,
           speed: opts.speed ?? 1,
           asked: opts.asked
@@ -278,9 +254,6 @@ export const updateAnimationDurations = (threeAnimations: THREE.AnimationClip[])
   })
 }
 
-export const getAnimationClips = (catalog: Record<string, AnimationClip> = VRMA_CLIPS): AnimationClip[] =>
-  Object.values(catalog)
-
 export const getClipsByCategory = (
   category: AnimationClip['category'],
   catalog: Record<string, AnimationClip> = VRMA_CLIPS
@@ -296,6 +269,3 @@ export const getRandomClip = (
   )
   return clips[Math.floor(Math.random() * clips.length)]
 }
-
-export type AnimationKey = keyof typeof VRMA_CLIPS
-export const getAnimationByKey = (key: AnimationKey): AnimationClip => VRMA_CLIPS[key]

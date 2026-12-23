@@ -94,7 +94,6 @@ export class AvatarBody {
     | 'position'
     | 'yaw'
     | 'walker'
-    | 'turned'
     | 'posture'
     | 'progress'
     | 'seating'
@@ -165,7 +164,7 @@ export class AvatarBody {
    * the caller to make, which is all of them until the clips have arrived.
    */
   update(dt: number, moment: Moment): BoneOffsets {
-    const { walker, turned, posture, progress, lift, gaze, point, touch, palm, moving } = this.stage
+    const { position, yaw, walker, posture, progress, lift, gaze, point, touch, palm, moving } = this.stage
     const { manner, still, left } = moment
     if (manner !== this.manner) {
       this.manner = manner
@@ -196,9 +195,7 @@ export class AvatarBody {
     this.subdued = moment.sad || (speaking && this.subdued)
     this.gesture += ((moment.busyHands ? 1 : 0) - this.gesture) * Math.min(1, dt * 6)
     this.motion.update(dt, {
-      speed: walker.speed,
-      travelled: walker.travelled,
-      turned,
+      place: { ...position, yaw },
       posture,
       progress,
       seat: lift + clipSeatHeight,
@@ -316,10 +313,17 @@ export function useAvatarBody(options: AvatarBodyOptions): AvatarBody {
 
   useEffect(() => {
     if (!staged) return
+    /** The look that came with the last gesture. */
+    let worn: EmotionType | undefined
     const make = async (ways: readonly Cut[], face?: EmotionType) => {
       const seconds = await body.make(ways)
-      if (face && seconds)
-        latest.current.emoteService?.actions.performAction({ emotion: face, holdTime: seconds * 600 })
+      const emotes = latest.current.emoteService
+      if (!seconds || !emotes) return
+      // It goes when another gesture takes over, but a look that was asked for by itself stays.
+      const over = worn && worn === emotes.state.emote.currentEmotion
+      worn = face
+      if (face) emotes.actions.performAction({ emotion: face, holdTime: seconds * 600 })
+      else if (over) emotes.actions.performAction({ emotion: 'neutral' })
     }
     const stop = onStageEvent((event) => {
       const failed = (error: unknown) => console.warn('[avatar] a gesture did not load:', error)
@@ -329,7 +333,7 @@ export function useAvatarBody(options: AvatarBodyOptions): AvatarBody {
         else if (move !== 'spin') make(GESTURES[move], FACES[move]).catch(failed)
       }
       const bearing = event.type === 'feel' && BEARING[event.feeling]
-      if (bearing) make(bearing).catch(failed)
+      if (bearing) body.make(bearing).catch(failed)
       if (event.type === 'still') {
         body.rest()
         const { animationService, idle } = latest.current

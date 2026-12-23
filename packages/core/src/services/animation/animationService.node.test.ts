@@ -11,15 +11,13 @@ import {
   GLB_CLIPS,
   ROCKETBOX_FEMALE_CLIPS,
   ROCKETBOX_MALE_CLIPS,
-  VRMA_CLIPS
+  VRMA_CLIPS,
+  getRandomClip
 } from './config/animationClips'
-import type { AnimationClip, AnimationState } from './animationTypes'
 import {
-  applyPersonality,
   getCurrentAnimationInfo,
   initializeAnimationState,
   initializeDefaultAnimation,
-  pickLoadedClipByCategory,
   resetAnimationState,
   setupAnimationState,
   startPerformance,
@@ -36,7 +34,6 @@ function fakeAction() {
     paused: false,
     timeScale: 1,
     clampWhenFinished: false,
-    blendMode: 0 as number,
     loop: 0 as number,
     reps: 0 as number,
     reset: vi.fn(() => {
@@ -94,23 +91,11 @@ function makeHarness(clipNames: string[]) {
 }
 
 describe('initializeAnimationState', () => {
-  it('starts on the professional personality with cycling off', () => {
+  it('starts switched on, with nothing playing', () => {
     const s = initializeAnimationState()
-    expect(s.currentPersonality).toBe('professional')
-    expect(s.cyclingState.cyclingEnabled).toBe(false)
+    expect(s.enabled).toBe(true)
     expect(s.currentClip).toBeNull()
     expect(s.isTransitioning).toBe(false)
-  })
-})
-
-describe('applyPersonality', () => {
-  it('adopts the personality cycle interval and filtered clip set', () => {
-    const s = initializeAnimationState()
-    applyPersonality(s, 'calm') // categories: idle, expression; interval 12000
-    expect(s.cyclingState.cycleInterval).toBe(12000)
-    // idle_loop is the only 'idle' clip; no 'expression' clips are configured.
-    expect(s.cachedClips.map((c) => c.name)).toContain('idle_loop')
-    expect(s.cachedClips.every((c) => c.category === 'idle' || c.category === 'expression')).toBe(true)
   })
 })
 
@@ -119,7 +104,7 @@ describe('setup + initializeDefaultAnimation', () => {
     const h = makeHarness(['idle_loop'])
     expect(h.mixer.addEventListener).toHaveBeenCalledWith('finished', expect.any(Function))
 
-    initializeDefaultAnimation(h.state, 'professional', ANIMATION_CLIPS.idle_loop)
+    initializeDefaultAnimation(h.state, ANIMATION_CLIPS.idle_loop)
 
     expect(h.state.currentClip?.name).toBe('idle_loop')
     expect(h.actions.idle_loop.play).toHaveBeenCalled()
@@ -131,9 +116,9 @@ describe('setup + initializeDefaultAnimation', () => {
 describe('crossfade on immediate performance', () => {
   it('crossfades from the current clip to the requested clip', () => {
     const h = makeHarness(['idle_loop', 'surprise_greet'])
-    initializeDefaultAnimation(h.state, 'professional', ANIMATION_CLIPS.idle_loop)
+    initializeDefaultAnimation(h.state, ANIMATION_CLIPS.idle_loop)
 
-    startPerformance(h.state, { clip: ANIMATION_CLIPS.surprise_greet, immediate: true, blendTime: 300 }, 0)
+    startPerformance(h.state, { clip: ANIMATION_CLIPS.surprise_greet, immediate: true, blendTime: 300 })
 
     expect(h.state.currentClip?.name).toBe('surprise_greet')
     expect(h.state.isTransitioning).toBe(true)
@@ -145,28 +130,28 @@ describe('crossfade on immediate performance', () => {
 
   it('an immediate performance interrupts an in-flight transition (never stalls in the queue)', () => {
     const h = makeHarness(['idle_loop', 'surprise_greet'])
-    initializeDefaultAnimation(h.state, 'professional', ANIMATION_CLIPS.idle_loop)
-    startPerformance(h.state, { clip: ANIMATION_CLIPS.surprise_greet, immediate: true, blendTime: 300 }, 0)
+    initializeDefaultAnimation(h.state, ANIMATION_CLIPS.idle_loop)
+    startPerformance(h.state, { clip: ANIMATION_CLIPS.surprise_greet, immediate: true, blendTime: 300 })
 
     // A second immediate request while transitioning now plays through — crossFadeTo
     // interrupts the in-flight fade rather than queueing (and stalling behind idle).
-    startPerformance(h.state, { clip: ANIMATION_CLIPS.idle_loop, immediate: true, blendTime: 500 }, 0)
+    startPerformance(h.state, { clip: ANIMATION_CLIPS.idle_loop, immediate: true, blendTime: 500 })
     expect(getCurrentAnimationInfo(h.state).queueLength).toBe(0)
     expect(h.state.currentClip?.name).toBe('idle_loop')
   })
 
   it('a NON-immediate performance is queued', () => {
     const h = makeHarness(['idle_loop', 'surprise_greet'])
-    initializeDefaultAnimation(h.state, 'professional', ANIMATION_CLIPS.idle_loop)
-    startPerformance(h.state, { clip: ANIMATION_CLIPS.surprise_greet, immediate: false, blendTime: 300 }, 0)
+    initializeDefaultAnimation(h.state, ANIMATION_CLIPS.idle_loop)
+    startPerformance(h.state, { clip: ANIMATION_CLIPS.surprise_greet, immediate: false, blendTime: 300 })
     expect(getCurrentAnimationInfo(h.state).queueLength).toBe(1)
     expect(h.state.currentClip?.name).toBe('idle_loop')
   })
 
   it('drains a queued performance behind an INFINITE idle on the next tick (regression: mixing not working)', () => {
     const h = makeHarness(['idle_loop', 'surprise_greet'])
-    initializeDefaultAnimation(h.state, 'professional', ANIMATION_CLIPS.idle_loop) // infinite idle, no 'finished'
-    startPerformance(h.state, { clip: ANIMATION_CLIPS.surprise_greet, immediate: false, blendTime: 300 }, 0)
+    initializeDefaultAnimation(h.state, ANIMATION_CLIPS.idle_loop) // infinite idle, no 'finished'
+    startPerformance(h.state, { clip: ANIMATION_CLIPS.surprise_greet, immediate: false, blendTime: 300 })
     expect(getCurrentAnimationInfo(h.state).queueLength).toBe(1)
     expect(h.state.isTransitioning).toBe(false)
 
@@ -180,9 +165,9 @@ describe('crossfade on immediate performance', () => {
 describe('finished event advances the queue', () => {
   it('plays the queued clip when the active finite clip finishes', () => {
     const h = makeHarness(['idle_loop', 'surprise_greet'])
-    initializeDefaultAnimation(h.state, 'professional', ANIMATION_CLIPS.idle_loop)
-    startPerformance(h.state, { clip: ANIMATION_CLIPS.surprise_greet, immediate: true, blendTime: 300 }, 0)
-    startPerformance(h.state, { clip: ANIMATION_CLIPS.idle_loop, loopCount: Infinity, blendTime: 400 }, 0)
+    initializeDefaultAnimation(h.state, ANIMATION_CLIPS.idle_loop)
+    startPerformance(h.state, { clip: ANIMATION_CLIPS.surprise_greet, immediate: true, blendTime: 300 })
+    startPerformance(h.state, { clip: ANIMATION_CLIPS.idle_loop, loopCount: Infinity, blendTime: 400 })
 
     // surprise_greet completes → advance to the queued idle_loop.
     h.fireFinished('surprise_greet')
@@ -193,8 +178,8 @@ describe('finished event advances the queue', () => {
 
   it('ignores finished events from a clip that is only fading out', () => {
     const h = makeHarness(['idle_loop', 'surprise_greet'])
-    initializeDefaultAnimation(h.state, 'professional', ANIMATION_CLIPS.idle_loop)
-    startPerformance(h.state, { clip: ANIMATION_CLIPS.surprise_greet, immediate: true, blendTime: 300 }, 0)
+    initializeDefaultAnimation(h.state, ANIMATION_CLIPS.idle_loop)
+    startPerformance(h.state, { clip: ANIMATION_CLIPS.surprise_greet, immediate: true, blendTime: 300 })
 
     // idle_loop is the outgoing clip; its finished event must not advance anything.
     h.fireFinished('idle_loop')
@@ -205,8 +190,8 @@ describe('finished event advances the queue', () => {
 describe('updateAnimation transition bookkeeping', () => {
   it('clears the transition and stops the faded-out action once the blend elapses', () => {
     const h = makeHarness(['idle_loop', 'surprise_greet'])
-    initializeDefaultAnimation(h.state, 'professional', ANIMATION_CLIPS.idle_loop)
-    startPerformance(h.state, { clip: ANIMATION_CLIPS.surprise_greet, immediate: true, blendTime: 300 }, 0)
+    initializeDefaultAnimation(h.state, ANIMATION_CLIPS.idle_loop)
+    startPerformance(h.state, { clip: ANIMATION_CLIPS.surprise_greet, immediate: true, blendTime: 300 })
 
     // Advance the mixer past the 300ms blend (delta is in seconds).
     updateAnimation(h.state, 0.2)
@@ -226,21 +211,14 @@ describe('updateAnimation transition bookkeeping', () => {
 describe('resetAnimationState', () => {
   it('detaches the finished listener and clears the queue', () => {
     const h = makeHarness(['idle_loop', 'surprise_greet'])
-    initializeDefaultAnimation(h.state, 'professional', ANIMATION_CLIPS.idle_loop)
-    startPerformance(h.state, { clip: ANIMATION_CLIPS.surprise_greet, blendTime: 300 }, 0)
+    initializeDefaultAnimation(h.state, ANIMATION_CLIPS.idle_loop)
+    startPerformance(h.state, { clip: ANIMATION_CLIPS.surprise_greet, blendTime: 300 })
 
     resetAnimationState(h.state)
 
     expect(h.mixer.removeEventListener).toHaveBeenCalledWith('finished', expect.any(Function))
     expect(h.state.currentClip).toBeNull()
     expect(getCurrentAnimationInfo(h.state).queueLength).toBe(0)
-  })
-})
-
-describe('blend mode constant wiring', () => {
-  it('exposes three additive/normal constants for layered playback', () => {
-    expect(THREE.AdditiveAnimationBlendMode).toBeTypeOf('number')
-    expect(THREE.NormalAnimationBlendMode).toBeTypeOf('number')
   })
 })
 
@@ -259,12 +237,6 @@ const travel = async (path: string) => {
 }
 
 describe('a clip picked by chance', () => {
-  // Every clip of a catalog has loaded.
-  const loaded = (catalog: Record<string, AnimationClip>) =>
-    ({
-      catalog,
-      actions: Object.fromEntries(Object.keys(catalog).map((name) => [name, {}]))
-    }) as AnimationState
   const catalogs = {
     VRM: VRMA_CLIPS,
     GLB: GLB_CLIPS,
@@ -279,7 +251,7 @@ describe('a clip picked by chance', () => {
     (_family, catalog) => {
       for (const category of categories)
         for (let i = 0; i < 30; i++) {
-          const clip = pickLoadedClipByCategory(loaded(catalog), category)
+          const clip = getRandomClip(category, catalog)
           if (clip) expect(clip.category).toBe(category)
         }
     }
@@ -287,13 +259,7 @@ describe('a clip picked by chance', () => {
 
   it('leaves a sad reply to the face of an avatar that could only yawn, dance or greet somebody', () => {
     for (const catalog of [VRMA_CLIPS, ROCKETBOX_FEMALE_CLIPS, ROCKETBOX_MALE_CLIPS])
-      expect(pickLoadedClipByCategory(loaded(catalog), 'expression')).toBeUndefined()
-  })
-
-  it('has loaded', () => {
-    const state = loaded(GLB_CLIPS)
-    expect(pickLoadedClipByCategory({ ...state, actions: {} }, 'gesture')).toBeUndefined()
-    expect(pickLoadedClipByCategory(state, undefined)).toBeUndefined()
+      expect(getRandomClip('expression', catalog)).toBeUndefined()
   })
 
   it('stays on the spot, in every catalog', async () => {

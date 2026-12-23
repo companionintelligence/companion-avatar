@@ -41,7 +41,7 @@ lives reliably in the owner's space.
 |------|-------|
 | Rendering | VRM avatar (three.js r182 / R3F 9 / three-vrm 3.5), WebGL default + opt-in WebGPU MToon |
 | Voice | STT + VAD + TTS with viseme lip-sync, barge-in |
-| Animation | Native `crossFadeTo` + additive scaffolding + event-driven cycling |
+| Animation | Native `crossFadeTo`, with steps, gestures and idle movement laid over it |
 | LLM | Local (Ollama/WebLLM) + **new same-origin BFF proxy** (multi-upstream, streaming, abortable) |
 | Config | **Runtime `/config.json`** + in-app Settings; no rebuild to repoint |
 | XR | WebXR AR + VR sessions (Quest / Vision Pro / XREAL) + browser/iPad fallback |

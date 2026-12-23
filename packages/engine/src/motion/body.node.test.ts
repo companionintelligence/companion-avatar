@@ -3,6 +3,7 @@ import {
   AnimationMixer,
   Euler,
   Line3,
+  MathUtils,
   Quaternion,
   QuaternionKeyframeTrack,
   Vector3,
@@ -12,10 +13,11 @@ import {
 import { beforeAll, describe, expect, it } from 'vitest'
 
 import { BodyMotion, measureClips, type BodyClips, type BodyStep } from './body'
-import { Figure, emptyPose, sides } from './figure'
+import { Figure, emptyPose, sides, type Side } from './figure'
 import { isHead, jointOf, mixamoRig, readRig, vrmBoneOf, type Joint } from './joints'
 import { Retarget, takeOf } from './retarget'
-import { Shape } from './shape'
+import { Shape, spotOf, type Spot } from './shape'
+import type { Place } from './stance'
 import { loadBody, loadClips } from './testing'
 
 // Read from the shipped files, because every fault here is one a made-up skeleton would not have: the
@@ -32,15 +34,14 @@ const AVATARS = [
   'avatars/vrm/casualman.vrm',
   'avatars/vrm/kenji.vrm',
   'avatars/vrm/maya.vrm',
-  'avatars/humgen-aria-02.vrm',
+  'avatars/humgen-aria-03.vrm',
   'avatars/ci-companion-teal-01.glb'
 ]
 const feminine = (file: string) => /female|aria|maya/i.test(file)
 const FRAME = 1 / 60
+const UP = new Vector3(0, 1, 0)
 const still: BodyStep = {
-  speed: 0,
-  travelled: 0,
-  turned: 0,
+  place: { x: 0, z: 0, yaw: 0 },
   posture: 'stand',
   progress: 0,
   seat: 0.48,
@@ -87,33 +88,74 @@ const stage = async (file: string) => {
   return { root, rig, body, shape, at, read, play }
 }
 
-/** How fast the toes on the floor move over it, metres a second, and how much of the time they are on it. */
-const slide = async (
-  file: string,
-  step: (i: number) => BodyStep,
-  place: (toe: Vector3, i: number) => Vector3
-) => {
-  const { rig, shape, at, read, play } = await stage(file)
-  let sunk = 0
-  const tracks: [Vector3[], Vector3[]] = [[], []]
-  play(300, step, (i) => {
-    const figure = read()
-    sides.forEach((side, k) => {
-      sunk = Math.min(sunk, shape.sole(figure, side))
-      if (i > 60) tracks[k].push(place(at(rig.nodes[`${side}Toe`] ? `${side}Toe` : `${side}Foot`), i))
-    })
-  })
-  let moved = 0
-  let held = 0
-  for (const track of tracks) {
-    const floor = Math.min(...track.map(({ y }) => y))
-    track.forEach((toe, i) => {
-      if (!i || toe.y > floor + 0.012) return
-      moved += Math.hypot(toe.x - track[i - 1].x, toe.z - track[i - 1].z)
-      held += FRAME
-    })
+/** Somebody who sets off after half a second, keeps a pace, and stops after three: how far they are, metres. */
+const trip = (pace: number) => {
+  const gone = [0]
+  for (let i = 1, speed = 0; i < 240; i++) {
+    if (i > 30) speed = i < 180 ? Math.min(pace, speed + 2.6 * FRAME) : Math.max(0, speed - 4 * FRAME)
+    gone.push(gone[i - 1] + speed * FRAME)
   }
-  return { speed: moved / held, share: held / (240 * FRAME) / 2, sunk }
+  return (i: number) => gone[i]
+}
+
+/** Walks and turns, by where they have the body in each frame. */
+const WAYS: Record<string, (i: number) => Place> = (() => {
+  const [walk, back, aside, round, turn] = [1.05, 0.55, 0.72, 1.05, 1.8].map(trip)
+  return {
+    walking: (i) => ({ x: 0, z: walk(i), yaw: 0 }),
+    'stepping back': (i) => ({ x: 0, z: -back(i), yaw: 0 }),
+    'stepping aside': (i) => ({ x: aside(i), z: 0, yaw: 0 }),
+    'walking round a bend': (i) => {
+      const [radius, yaw] = [1.2, round(i) / 1.2]
+      return { x: radius * (1 - Math.cos(yaw)), z: radius * Math.sin(yaw), yaw }
+    },
+    'turning on the spot': (i) => ({ x: 0, z: 0, yaw: turn(i) })
+  }
+})()
+
+/**
+ * What the feet do in the room on the way somewhere: how far the farthest foot slid from where it was set down, how
+ * high the lower one was and how deep, metres, how far one turned out, degrees, and how many steps they took.
+ */
+const treads = async (file: string, way: (i: number) => Place) => {
+  const { rig, shape, read, play } = await stage(file)
+  const most = { slid: 0, off: 0, sunk: 0, out: 0, steps: 0 }
+  const feet = { left: { slid: 0, up: false }, right: { slid: 0, up: false } }
+  const last: Partial<Record<Side, { lowest: Spot; at: Vector3; high: number }>> = {}
+  play(
+    240,
+    (i) => ({ ...still, place: way(i) }),
+    (i) => {
+      const figure = read()
+      const { x, z, yaw } = way(i)
+      const place = (spot: Spot) => spotOf(figure, spot).applyAxisAngle(UP, yaw).add(new Vector3(x, 0, z))
+      const highs = sides.map((side) => {
+        const lowest = shape.lowest(figure, side)
+        const { high } = lowest
+        const before = last[side]
+        // The spot that was on the floor a frame ago, if it still is.
+        const now = before && place(before.lowest)
+        const foot = feet[side]
+        if (now && before.high < 0.003 && now.y < 0.003) {
+          foot.slid += Math.hypot(now.x - before.at.x, now.z - before.at.z)
+          most.slid = Math.max(most.slid, foot.slid)
+        } else foot.slid = 0
+        if (high > 0.02 && !foot.up) most.steps++
+        foot.up = high > 0.02 || (foot.up && high > 0.003)
+        last[side] = { lowest, at: place(lowest), high }
+
+        const front = new Vector3(0, 0, 1)
+          .applyQuaternion(rig.joints[`${side}Foot`]!.world.clone().invert())
+          .applyQuaternion(figure.world[`${side}Foot`]!)
+        const heading = MathUtils.radToDeg(Math.atan2(front.x, front.z))
+        if (high < 0.003) most.out = Math.max(most.out, side === 'left' ? heading : -heading)
+        return high
+      })
+      most.off = Math.max(most.off, Math.min(...highs))
+      most.sunk = Math.max(most.sunk, -Math.min(...highs))
+    }
+  )
+  return most
 }
 
 /** Watches the hands, or other joints: how fast they go, and how much that changes in one frame, metres a second. */
@@ -199,38 +241,13 @@ describe.each(AVATARS)('%s', { timeout: 30_000 }, (file) => {
     expect(Math.hypot(off.x, off.z)).toBeLessThan(0.02)
   })
 
-  it('walks without its feet sliding or going through the floor', async () => {
-    const pace = 1.05
-    const run = await slide(
-      file,
-      (i) => ({ ...still, speed: pace, travelled: i * pace * FRAME }),
-      (toe, i) => toe.add(new Vector3(0, 0, i * pace * FRAME))
-    )
-    expect(run.speed).toBeLessThan(0.2)
-    expect(run.share).toBeGreaterThan(0.3)
-    expect(run.sunk).toBeGreaterThan(-0.03)
-  })
-
-  it('steps back the same way', async () => {
-    const pace = 0.55
-    const run = await slide(
-      file,
-      (i) => ({ ...still, speed: pace, travelled: -i * pace * FRAME }),
-      (toe, i) => toe.sub(new Vector3(0, 0, i * pace * FRAME))
-    )
-    expect(run.speed).toBeLessThan(0.2)
-  })
-
-  it('steps round when it turns on the spot, instead of sliding its toes round', async () => {
-    const rate = 1.8
-    const run = await slide(
-      file,
-      (i) => ({ ...still, turned: i * rate * FRAME }),
-      (toe, i) => toe.applyAxisAngle(new Vector3(0, 1, 0), i * rate * FRAME)
-    )
-    expect(run.speed).toBeLessThan(0.12)
-    expect(run.share).toBeLessThan(0.9)
-    expect(run.sunk).toBeGreaterThan(-0.02)
+  it.each(Object.entries(WAYS))('%s, each foot stands where it was put down', async (_, way) => {
+    const feet = await treads(file, way)
+    expect(feet.slid).toBeLessThan(0.01)
+    expect(feet.off).toBeLessThan(0.008)
+    expect(feet.sunk).toBeLessThan(0.005)
+    expect(feet.out).toBeLessThan(62)
+    expect(feet.steps).toBeGreaterThan(4)
   })
 
   it('goes from one quarter turn into the next with a foot on the floor and no jump', async () => {
@@ -245,7 +262,7 @@ describe.each(AVATARS)('%s', { timeout: 30_000 }, (file) => {
       let off = 0
       play(
         300,
-        (i) => ({ ...still, turned: i * rate * FRAME }),
+        (i) => ({ ...still, place: { x: 0, z: 0, yaw: i * rate * FRAME } }),
         (i) => {
           if (i < 60) return
           for (const { look } of Object.values(watched)) look()
@@ -265,7 +282,7 @@ describe.each(AVATARS)('%s', { timeout: 30_000 }, (file) => {
     const { seen, look } = watch(at)
     play(
       240,
-      (i) => ({ ...still, speed: 1.05, travelled: i * 1.05 * FRAME }),
+      (i) => ({ ...still, place: { x: 0, z: i * 1.05 * FRAME, yaw: 0 } }),
       (i) => i > 60 && look()
     )
     expect(seen.speed).toBeLessThan(3)
@@ -481,7 +498,7 @@ describe.each(AVATARS)('%s', { timeout: 30_000 }, (file) => {
           deepest = Math.max(deepest, point.distanceTo(was))
         }
     }
-    play(150, (i) => ({ ...still, speed: 1.05, travelled: i * 1.05 * FRAME }), judge)
+    play(150, (i) => ({ ...still, place: WAYS.walking(i) }), judge)
     play(150, (i) => ({ ...still, posture: 'sitting', progress: Math.min(1, i / 140) }), judge)
     play(150, () => ({ ...still, posture: 'seated' }), judge)
     expect(deepest).toBeLessThan(0.015)
@@ -492,7 +509,7 @@ describe.each(AVATARS)('%s', { timeout: 30_000 }, (file) => {
     const pose = () =>
       Object.values(rig.nodes).map((node) => [node.quaternion.toArray(), node.position.toArray()])
     const before = pose()
-    play(30, (i) => ({ ...still, speed: 1, travelled: i / 60, point: new Vector3(1, 1, 1) }))
+    play(30, (i) => ({ ...still, place: { x: 0, z: i / 60, yaw: 0 }, point: new Vector3(1, 1, 1) }))
     expect(pose()).not.toEqual(before)
     body.restore()
     expect(pose()).toEqual(before)

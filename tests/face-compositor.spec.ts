@@ -299,7 +299,7 @@ test.describe('face compositor on a VRM head', () => {
       )
 
     // Closures first, from a face no override has touched. Nothing else at idle drives ou or aa: emotion owns
-    // no jaw, and the idle mood's smile lands on ee.
+    // no jaw, and at rest a drawn person shows the whole neutral face of its file.
     for (const [key, shape] of [
       ['viseme:PP', 'ou'],
       ['viseme:sil', 'aa']

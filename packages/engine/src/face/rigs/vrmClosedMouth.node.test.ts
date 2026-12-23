@@ -20,17 +20,19 @@ const MOUTH = ['aa', 'ee', 'ih', 'oh', 'ou'] as const
 const YUKI = 'neutral aa ih ou ee oh blink blinkLeft blinkRight angry relaxed happy sad Surprised Extra'.split(' ')
 
 /**
- * Aria (HumGen, VRM 1.0): the VRM presets plus 35 ARKit names as custom expressions, read from
- * humgen-aria-02.vrm. `mouthClose` and `mouthPucker` are among them, but `viseme:` keys fold onto the five
+ * Aria (HumGen, VRM 1.0): the VRM presets plus 45 ARKit names as custom expressions, read from
+ * humgen-aria-03.vrm. `mouthClose` and `mouthPucker` are among them, but `viseme:` keys fold onto the five
  * presets on every VRM that does not export the Oculus names, Aria included.
  */
 const ARIA = [
   'aa angry blink blinkLeft blinkRight ee happy ih lookDown lookLeft lookRight lookUp neutral oh ou relaxed sad',
-  'surprised browDownLeft browDownRight browInnerUp browOuterUpLeft browOuterUpRight cheekSquintLeft',
+  'surprised browDownLeft browDownRight browInnerUp browOuterUpLeft browOuterUpRight cheekPuff cheekSquintLeft',
   'cheekSquintRight eyeBlinkLeft eyeBlinkRight eyeSquintLeft eyeSquintRight eyeWideLeft eyeWideRight eyesClosed',
-  'jawForward mouthClose mouthDimpleLeft mouthDimpleRight mouthFrownLeft mouthFrownRight mouthFunnel mouthLeft',
-  'mouthPressLeft mouthPucker mouthRollLower mouthRollUpper mouthShrugLower mouthShrugUpper mouthSmile',
-  'mouthStretchLeft mouthStretchRight mouthUpperUpLeft mouthUpperUpRight noseSneerLeft noseSneerRight'
+  'jawForward jawLeft jawOpen jawRight mouthClose mouthDimpleLeft',
+  'mouthDimpleRight mouthFrownLeft mouthFrownRight mouthFunnel mouthLeft mouthLowerDownLeft mouthLowerDownRight',
+  'mouthPressLeft mouthPressRight mouthPucker mouthRight mouthRollLower mouthRollUpper mouthShrugLower',
+  'mouthShrugUpper mouthSmile mouthSmileLeft mouthSmileRight mouthStretchLeft mouthStretchRight',
+  'mouthUpperUpLeft mouthUpperUpRight noseSneerLeft noseSneerRight'
 ]
   .join(' ')
   .split(' ')

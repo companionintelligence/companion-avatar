@@ -296,7 +296,7 @@ describe('isFeminine', () => {
   it.each([
     ['/assets/avatars/rocketbox/Female_Adult_01.mid.glb', true],
     ['/assets/avatars/25-1-3_CI_model_female_Ash.glb', true],
-    ['/assets/avatars/humgen-aria-02.vrm', true],
+    ['/assets/avatars/humgen-aria-03.vrm', true],
     ['/assets/avatars/rpm-mixamo-t-posed.glb', true],
     ['/assets/avatars/rocketbox/Male_Adult_05.mid.glb', false],
     ['/assets/avatars/25-1-3_CI_model_male_Greg.glb', false],

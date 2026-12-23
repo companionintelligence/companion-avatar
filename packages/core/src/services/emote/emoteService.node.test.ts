@@ -5,7 +5,6 @@ import { defaultEmoteConfig } from './configs/emoteConfig'
 import { moodConfigurations } from './configs/moodConfigurations'
 import {
   applyEmotion,
-  applyEmoteStateToMorphTargets,
   emoteUpdate,
   handleBargeIn,
   initializeEmoteState,
@@ -15,7 +14,6 @@ import {
   startPerformance
 } from './emoteService'
 import type { EmotionType, EmoteState } from './emoteTypes'
-import { updateFacialTicks } from './modules/facialTicksService'
 import { updateGaze } from './modules/gazeService'
 
 const ALL_EMOTIONS: EmotionType[] = [
@@ -48,54 +46,58 @@ describe('initializeEmoteState', () => {
     expect(s.performanceStartTime).toBe(0)
     expect(s.blinkState.isBlinking).toBe(false)
     expect(s.blinkState.nextBlinkTime).toBeGreaterThan(0)
-    expect(s.tickState.currentTick).toBeNull()
   })
 })
+
+/** Long enough for all of a look to have come on. */
+const settle = (s: EmoteState) => emoteUpdate(s, 2, defaultEmoteConfig)
 
 describe('applyEmotion — baseline target math', () => {
   it('writes the mood baseline onto state.targets', () => {
     const s = initializeEmoteState()
     const res = applyEmotion(s, 'happy')
+    settle(s)
 
     expect(res.success).toBe(true)
     // happy baseline: mouthSmile 0.6, eyesLookDown 0.1.
-    expect(s.targets.mouthSmile).toBe(0.6)
-    expect(s.targets.eyesLookDown).toBe(0.1)
+    expect(s.targets.mouthSmile).toBeCloseTo(0.6)
+    expect(s.targets.eyesLookDown).toBeCloseTo(0.1)
     expect(s.currentEmotion).toBe('happy')
   })
 
   it('applies the angry baseline including hand-fist targets', () => {
     const s = initializeEmoteState()
     applyEmotion(s, 'angry')
-    expect(s.targets.browDownLeft).toBe(0.6)
-    expect(s.targets.handFistLeft).toBe(1)
+    settle(s)
+    expect(s.targets.browDownLeft).toBeCloseTo(0.6)
+    expect(s.targets.handFistLeft).toBeCloseTo(1)
     expect(s.currentEmotion).toBe('angry')
   })
 
   it('clears sparse baseline keys when the emotion changes', () => {
     const s = initializeEmoteState()
     applyEmotion(s, 'angry')
+    settle(s)
     applyEmotion(s, 'happy')
+    settle(s)
+    settle(s)
 
-    expect(s.targets.browDownLeft).toBe(0)
-    expect(s.targets.mouthFrownLeft).toBe(0)
-    expect(s.targets.mouthSmile).toBe(0.6)
+    expect(s.targets.browDownLeft ?? 0).toBe(0)
+    expect(s.targets.mouthFrownLeft ?? 0).toBe(0)
+    expect(s.targets.mouthSmile).toBeCloseTo(0.6)
   })
 
-  it('applies the alert baseline with fear-like wide eyes and inner brow, mapped to the surprised VRM expression', () => {
+  it('applies the alert baseline with fear-like wide eyes and inner brow', () => {
     const s = initializeEmoteState()
     const res = applyEmotion(s, 'alert')
+    settle(s)
 
     expect(res.success).toBe(true)
     expect(s.currentEmotion).toBe('alert')
     // alert reuses fear's wide-eye and inner-brow targets.
-    expect(s.targets).toMatchObject({
-      browInnerUp: 0.7,
-      eyeWideLeft: 0.6,
-      eyeWideRight: 0.6,
-      // mapEmotionToVRM maps alert to the surprised VRM expression at 0.8.
-      surprised: 0.8
-    })
+    expect(s.targets.browInnerUp).toBeCloseTo(0.7)
+    expect(s.targets.eyeWideLeft).toBeCloseTo(0.6)
+    expect(s.targets.eyeWideRight).toBeCloseTo(0.6)
   })
 
   it('still reports an unknown mood as a failure with a warning', () => {
@@ -134,18 +136,12 @@ describe('moodConfigurations completeness', () => {
       }
     }
   })
-
-  it('provides a speech profile for every configured mood', () => {
-    for (const key of Object.keys(moodConfigurations)) {
-      expect(moodConfigurations[key].speech).toBeDefined()
-    }
-  })
 })
 
 describe('startPerformance', () => {
   it('marks the state performing and schedules a relaxation window', () => {
     const s = initializeEmoteState()
-    const res = startPerformance(s, { emotion: 'happy' }, 0)
+    const res = startPerformance(s, { emotion: 'happy' })
 
     expect(res.success).toBe(true)
     expect(s.isPerforming).toBe(true)
@@ -157,7 +153,7 @@ describe('startPerformance', () => {
 
   it('honors a longer explicit relaxTime over the 2s floor', () => {
     const s = initializeEmoteState()
-    startPerformance(s, { emotion: 'sad', relaxTime: 5000 }, 0)
+    startPerformance(s, { emotion: 'sad', relaxTime: 5000 })
     expect(s.relaxationTime).toBeGreaterThanOrEqual(s.performanceStartTime + 5000)
   })
 
@@ -165,10 +161,10 @@ describe('startPerformance', () => {
     let now = 1000
     vi.spyOn(performance, 'now').mockImplementation(() => now)
     const s = initializeEmoteState()
-    startPerformance(s, { emotion: 'happy', holdTime: 5000 }, 0)
+    startPerformance(s, { emotion: 'happy', holdTime: 5000 })
     const smile = () => {
-      emoteUpdate(s, 0.016, defaultEmoteConfig)
-      return s.targets.mouthSmile!
+      settle(s)
+      return s.targets.mouthSmile ?? 0
     }
     const full = moodConfigurations.happy.baseline.mouthSmile!
     now = 5900
@@ -182,7 +178,7 @@ describe('startPerformance', () => {
 
   it('is a safe no-op when no performance data is supplied', () => {
     const s = initializeEmoteState()
-    const res = startPerformance(s, undefined as never, 0)
+    const res = startPerformance(s, undefined as never)
     expect(res.success).toBe(true)
     expect(s.isPerforming).toBe(false)
   })
@@ -191,7 +187,7 @@ describe('startPerformance', () => {
 describe('handleBargeIn', () => {
   it('relaxes a performing state back to neutral', () => {
     const s = initializeEmoteState()
-    startPerformance(s, { emotion: 'angry' }, 0)
+    startPerformance(s, { emotion: 'angry' })
     expect(s.isPerforming).toBe(true)
 
     handleBargeIn(s)
@@ -202,21 +198,18 @@ describe('handleBargeIn', () => {
     expect(s.relaxationTime).toBe(0)
   })
 
-  it('zeros the bound GLB morphs instead of leaving an interrupted emotion frozen', () => {
+  it('lets an interrupted look fade instead of leaving it frozen', () => {
     const s = initializeEmoteState()
-    const morphs = [{ morphTargetInfluences: [0, 0] }]
-    setupEmoteStateForMorphTargets(s, morphs, {
-      browDownLeft: [0],
-      mouthFrownLeft: [1]
-    })
-
-    applyEmotion(s, 'angry')
-    applyEmoteStateToMorphTargets(s, morphs, s.dictionary!)
-    expect(morphs[0].morphTargetInfluences).toEqual([0.6, 0.7])
+    startPerformance(s, { emotion: 'angry' })
+    settle(s)
+    expect(s.targets.browDownLeft).toBeGreaterThan(0.5)
 
     handleBargeIn(s)
+    settle(s)
+    settle(s)
 
-    expect(morphs[0].morphTargetInfluences).toEqual([0, 0])
+    expect(s.targets.browDownLeft ?? 0).toBe(0)
+    expect(s.targets.mouthFrownLeft ?? 0).toBe(0)
   })
 })
 
@@ -248,7 +241,7 @@ describe('avatar switch VRM → GLB (regression: emote state leak)', () => {
     const morphs = [{ morphTargetInfluences: [0, 0] }]
     setupEmoteStateForMorphTargets(s, morphs, { mouthSmile: [1] })
 
-    expect(s.vrm).toBeUndefined() // the leak fix — updateVRMSystems/applyToVRM now no-op on GLB
+    expect(s.vrm).toBeUndefined() // the leak fix — the gaze no longer drives the old VRM
     expect(s.morphs).toBe(morphs)
   })
 
@@ -262,45 +255,6 @@ describe('avatar switch VRM → GLB (regression: emote state leak)', () => {
     expect(s.morphs).toBeUndefined()
     expect(s.dictionary).toBeUndefined()
     expect(s.vrm).toBeDefined()
-  })
-})
-
-describe('facial tick clears on reset, barge-in and rig change (M24)', () => {
-  // Tick at Math.random 0 so the VRM pulse picks relaxed and a clear timer is scheduled.
-  const scheduleRelaxedPulse = (s: EmoteState) => {
-    vi.spyOn(Math, 'random').mockReturnValue(0)
-    updateFacialTicks(s, 0.016, defaultEmoteConfig)
-  }
-
-  it('cancels pending tick clears on reset', () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-    const s = initializeEmoteState()
-    scheduleRelaxedPulse(s)
-    expect(vi.getTimerCount()).toBe(1)
-
-    resetEmoteState(s)
-
-    expect(vi.getTimerCount()).toBe(0)
-  })
-
-  it('cancels pending tick clears on barge-in', () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-    const s = initializeEmoteState()
-    scheduleRelaxedPulse(s)
-
-    handleBargeIn(s)
-
-    expect(vi.getTimerCount()).toBe(0)
-  })
-
-  it('cancels pending tick clears when the avatar rig changes', () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-    const s = initializeEmoteState()
-    scheduleRelaxedPulse(s)
-
-    setupEmoteStateForMorphTargets(s, [{ morphTargetInfluences: [0] }], { mouthSmile: [0] })
-
-    expect(vi.getTimerCount()).toBe(0)
   })
 })
 

@@ -16,7 +16,7 @@ const AVATARS = {
   Mixamo: 'avatars/25-1-3_CI_model_male_Greg.glb',
   'Ready Player Me': 'avatars/rpm-mixamo-t-posed.glb',
   'VRM 0': 'avatars/vrm/kenji.vrm',
-  'VRM 1': 'avatars/humgen-aria-02.vrm',
+  'VRM 1': 'avatars/humgen-aria-03.vrm',
   Companion: 'avatars/ci-companion-teal-01.glb',
   'short shins and broad hips': 'avatars/vrm/maya.vrm',
   'long palms': 'avatars/vrm/scout.vrm',
@@ -31,9 +31,7 @@ const EVERY = Object.entries({ ...GESTURES, waiting: WAITING }).flatMap(([name, 
 const FPS = 10
 const FRONT = new Vector3(0, 0, 1)
 const still: BodyStep = {
-  speed: 0,
-  travelled: 0,
-  turned: 0,
+  place: { x: 0, z: 0, yaw: 0 },
   posture: 'stand',
   progress: 0,
   seat: 0.48,

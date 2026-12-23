@@ -187,12 +187,10 @@ const resetGazeToNeutral = (state: EmoteState): void => {
   }
 }
 
-export const initiateGaze = (state: EmoteState , options: { delay?: number, duration?: number, randomness?: number }): void => {
+export const initiateGaze = (state: EmoteState , options: { delay?: number, duration?: number }): void => {
   if (!state.bones?.neck) return
 
-  const { delay = -1, duration = -1, randomness = 0 } = options
-  // Don't always gaze
-  if (randomness > 0 && Math.random() > randomness) return
+  const { delay = -1, duration = -1 } = options
 
   const currentTime = performance.now()
   const actualDelay = delay < 0 ? Math.random() * 1000 : delay

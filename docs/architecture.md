@@ -141,7 +141,7 @@ flowchart TD
 | STT | `services/stt` | Whisper transcription of mic input |
 | VAD | `services/vad` | Voice-activity detection to gate STT |
 | Viseme | `services/visemes` | `whisper → sequence → rig`; 14 Oculus visemes (GLB) or 5 VRM mouth expressions — see [avatar.md](avatar.md#face-system-a--visemes--lip-sync) |
-| Emote | `services/emote` | Emotion → facial morphs/expressions + blink/gaze/ticks + barge-in relax |
+| Emote | `services/emote` | Emotion → facial morphs/expressions + blink/gaze + barge-in relax |
 | Animation | `services/animation` | The body **mixer** — the idle, the clips a reply names, crossfade and queue — see [animation.md](animation.md#the-mixer) |
 | Stage | `services/stage` | Orders to the avatar's body, what it answers to them, and the buttons for them — see [SCENES.md](SCENES.md) |
 | Characters | `services/characters` | Who the avatars are, their voices and clothes, and the shelves of the picker — see [avatar.md](avatar.md) |
@@ -164,6 +164,16 @@ detects the **surface** and picks a render preset (see [WEBSPATIAL-PLAN.md](WEBS
 Rendering is WebGL by default; a WebGPU path (`MToonNodeMaterial`, `useHasWebGPU`) is
 gated per surface. XR uses WebXR in the browser and WebSpatial in the native builds. What a visitor sees and does in a
 headset, or through a phone's camera, is in [HEADSET.md](HEADSET.md).
+
+On a flat screen the camera stands in for the visitor and has a place of its own in the room. It turns to keep the avatar
+in the picture, stands back to see all of it, comes along when it goes far, and is in its place again when the avatar
+returns ([`onlooker.ts`](../packages/core/src/components/scene/stage/onlooker.ts),
+[test](../packages/core/src/components/scene/stage/onlooker.node.test.ts)). A thing that the avatar shows comes into the
+same picture, clear of the logo, the chat and the bar that a host has across the top of a phone
+([test](../packages/core/src/components/scene/stage/uncovered.dom.test.ts)). A drag or a pinch gives the camera another
+place. The framings and **Recenter** bring it back to the avatar, wherever that is by then
+([`useCameraFraming.ts`](../packages/core/src/components/scene/useCameraFraming.ts),
+[test](../packages/core/src/components/scene/useCameraFraming.dom.test.ts)). A headset moves its own camera.
 
 ## Deployment
 

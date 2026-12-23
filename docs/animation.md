@@ -126,8 +126,8 @@ npx vitest run --project engine-node packages/engine/src/motion/gestures.node.te
 Steps, quarter turns and the chair come from the Rocketbox clips, carried over to the avatar in every frame. They were
 recorded on slim actors with long legs, so four things are put right on the way:
 
-- **Feet** follow the ground covered, not the clock. While the avatar turns or settles, they step to their new places
-  one at a time, and the other foot holds still.
+- **Feet** stay where they were put down in the room, also in a walk, and the clip keeps time with them. While the
+  avatar turns, stops or steps aside, they go to their new places one at a time, and the other foot holds still.
 - **Turns** go from one quarter into the next without a seam.
 - **Arms** are held out on an avatar with broad hips, just far enough for its hands to swing past them. How far is
   worked out once, when it loads.
@@ -146,6 +146,17 @@ recorded on slim actors with long legs, so four things are put right on the way:
 
 No clip is played by chance on a stage. A clip marked `asked` in the catalogue is not played by chance anywhere. That is
 every clip that travels, and every one that says something of its own: a yawn is a poor answer to bad news.
+
+## Looks
+
+A feeling shows in the face when the visitor asks for it (“look sad”), when a gesture has one, and when a reply is marked
+with one. [`look.ts`](../packages/core/src/services/emote/modules/look.ts) brings it on.
+
+- It comes on over about a quarter of a second, stays for as long as it was asked for, fades over two seconds, and
+  leaves the face as it was. The look of a gesture goes when the gesture is cut off.
+- The moods in [`moodConfigurations.ts`](../packages/core/src/services/emote/configs/moodConfigurations.ts) are made of
+  single shapes: a brow, a lid, a corner of the mouth. Drawn people have hardly any of those, but their files bring whole
+  faces, and they show these. While they speak, half of such a face is left, because the mouth in it is not the voice's.
 
 ## Personalities
 
@@ -170,7 +181,7 @@ The personality chosen in the settings shows in how the avatar carries itself. T
 | Every gesture, on an avatar of each kind of skeleton and three of unusual build: no joint past its limit or out of its hinge, no sole more than 3 cm under the floor, no hand in the body, no jump at the start or the end | [`gestures.node.test.ts`](../packages/engine/src/motion/gestures.node.test.ts) |
 | A standing foot slides hardly more than it does in the recording, and the fingers lie as they do there | the same |
 | A hand over the mouth leaves the eyes free | the same |
-| Feet hold still while walking, stepping back and turning on the spot, and one is always on the floor | [`body.node.test.ts`](../packages/engine/src/motion/body.node.test.ts) |
+| Feet hold still while walking, stepping back or aside and turning, and one is always on the floor | [`body.node.test.ts`](../packages/engine/src/motion/body.node.test.ts) |
 | Hands swing past the hips and come to lie on the thighs, without a jump | the same |
 | Hips on the seat, soles on the floor, and up again | the same |
 | The nearer hand gets to a thing in reach, and stretches toward one that is not | the same |
@@ -181,6 +192,8 @@ The personality chosen in the settings shows in how the avatar carries itself. T
 | The hands stop with the line | [`talk.node.test.ts`](../packages/engine/src/motion/talk.node.test.ts) |
 | The head goes with the words and comes to rest after them | [`poise.node.test.ts`](../packages/engine/src/motion/poise.node.test.ts) |
 | The eyes hold still while the head nods, turns and tilts | [`avatarDynamics.node.test.ts`](../packages/core/src/services/emote/avatarDynamics.node.test.ts) |
+| A look comes and goes over a moment and leaves nothing behind, and each drawn person shows every feeling | [`look.node.test.ts`](../packages/core/src/services/emote/modules/look.node.test.ts) |
+| The look of a gesture goes with it, and one that was asked for stays | [`avatarBody.dom.test.ts`](../packages/core/src/components/scene/avatar/avatarBody.dom.test.ts) |
 | Each personality moves in its own way, and a new gesture takes over from the one before | [`avatarBody.node.test.ts`](../packages/core/src/components/scene/avatar/avatarBody.node.test.ts) |
 | Nothing that travels, and no yawn, is played by chance | [`animationService.node.test.ts`](../packages/core/src/services/animation/animationService.node.test.ts) |
 

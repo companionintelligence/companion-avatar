@@ -48,7 +48,7 @@ a GLB and a VRM since the rest axes differ. This remains a proposal.
 | Complete gesture playback | Queued idle returns only after a finite gesture emits the mixer's `finished` event; the crossfade duration cannot truncate authored motion. | Animation service regression and the rendered Greg browser probe. |
 | Emotion cleanup | Sparse emotion baselines clear keys owned by the previous emotion, and reset/barge-in zeros bound GLB morphs instead of leaving a frozen face. | `emoteService.node.test.ts`. |
 | Status pill with waveform | Reusable `AvatarStatusPill` supports loading, idle, listening, thinking, speaking, analyser waveform, reduced motion, microphone/engine warning, and stop interaction. | Mounted in the canonical web app and exported from `@ci-avatar/core`. |
-| Captions | Reusable `AvatarCaptionOverlay` renders the active speech/transcript text with accessible live-region semantics. | Mounted in `apps/web/src/App.tsx`. |
+| Captions | Reusable `AvatarCaptionOverlay` renders the active speech/transcript text. `ReplyAnnouncer` gives each reply to screen readers. | Mounted in `apps/web/src/App.tsx`. |
 | Lighting presets | `AvatarLightingRig` provides studio, cyberpunk violet, cool azure, warm amber, clean white, and none presets. | `Scene3D` accepts `lightingPreset`. |
 | Avatar size presets | `avatarSizing` provides compact, bust, half-body, full-body, and portrait scale presets. | `Scene3D` accepts `avatarSize`. |
 | Custom GLB support | Existing `AvatarModel` loader remains the source of truth; the rig adapter accepts common VRM, RPM, Mixamo, and lower-case aliases for head, spine, eyes, shoulders, arms, forearms, and hands. | Avatar roster render matrix plus asset packing gate. |

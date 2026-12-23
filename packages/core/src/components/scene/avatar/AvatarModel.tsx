@@ -1,6 +1,5 @@
 import { useSimpleStore } from '@hexafield/simple-store/react'
-import { VRM, VRMCore, VRMLoaderPlugin, VRMUtils, MToonMaterialLoaderPlugin } from '@pixiv/three-vrm'
-import { MToonNodeMaterial } from '@pixiv/three-vrm/nodes'
+import { VRM, VRMCore, VRMUtils } from '@pixiv/three-vrm'
 import { createVRMAnimationClip, VRMAnimation, VRMAnimationLoaderPlugin } from '@pixiv/three-vrm-animation'
 import { useAnimations } from '@react-three/drei'
 import { useFrame, useLoader, useThree } from '@react-three/fiber'
@@ -16,6 +15,7 @@ import { mixSpeech } from '../../../services/face/neuralSpeech'
 import { AvatarOptions, isRocketboxAvatar } from './AvatarOptions'
 import { AvatarState } from './avatarState'
 import { AvatarBoundary } from './AvatarBoundary'
+import { forgetAvatarFile, useAvatarFile } from './avatarFile'
 import { VRM0_HEAD_OFFSET_X, locateAvatarHead } from './headLocate'
 import { OrbAvatar } from './orb/OrbAvatar'
 import { isOrbAvatarSource } from './orb/orbCatalog'
@@ -50,6 +50,7 @@ import { AudioLipSync } from '../../../services/visemes/audioLipSync'
 import { PhonemeTimingEngine, blendAudioAndText } from '../../../services/visemes/phonemeTiming'
 import { ARKIT_LIP_SYNC_TARGETS, type VisemeWeights } from '../../../services/visemes/visemeTable'
 import { AvatarDynamicsEngine } from '../../../services/emote/avatarDynamics'
+import { publishLook } from '../../../services/emote/modules/look'
 import { SpringChain, detectSpringChains, type SpringBoneLike } from '@ci-avatar/engine'
 
 /** Scratch vector for the spring solver's world<->local conversions; avoids per-frame allocation. */
@@ -72,7 +73,6 @@ import {
   setFaceSpeechDebug
 } from '../../../services/face/faceCompositorRegistry'
 import { createFaceRig, NULL_FACE_RIG } from '../../../services/face/faceRigFactory'
-import { translateEmoteTargets } from '../../../services/face/emoteVocabulary'
 import { ScheduledSpeechSource, selectSpeechSource } from '../../../services/face/speechSource'
 import { mark as markLatency } from '../../../services/telemetry/latency'
 import { setVoicePosition } from '../../../services/tts/audioGraph'
@@ -144,6 +144,9 @@ interface AvatarModelProps {
 const greetings: readonly Move[] = ['wave', 'nod', 'cheer', 'shrug']
 const straightAhead = { pointerX: 0, pointerY: 0 }
 
+/** Made once: the shared loader keeps what it is given, and a function made in the component would keep the avatar too. */
+const readMotion = (parser: GLTFParser) => new VRMAnimationLoaderPlugin(parser)
+
 // Custom hook to load external animation files, including VRMA animations.
 // Exported alongside AvatarModel because it is the loader for exactly that component;
 // the app harness also imports it directly.
@@ -162,7 +165,7 @@ export const useExternalAnimations = (
   const isVrmCatalog = Boolean(vrm)
   const extendLoader = useCallback(
     (loader: GLTFLoader) => {
-      if (isVrmCatalog) loader.register((parser: GLTFParser) => new VRMAnimationLoaderPlugin(parser))
+      if (isVrmCatalog) loader.register(readMotion)
       loader.setMeshoptDecoder(MeshoptDecoder)
     },
     [isVrmCatalog]
@@ -301,16 +304,7 @@ const AvatarModelComponent = ({
     (renderer as unknown as { isWebGPURenderer?: boolean }).isWebGPURenderer
   )
 
-  const gltf = useLoader(GLTFLoader, selectedModel, (loader) => {
-    loader.setMeshoptDecoder(MeshoptDecoder)
-    loader.register((parser: GLTFParser) => {
-      if (!rendererIsNodeBased) return new VRMLoaderPlugin(parser)
-      const mtoonMaterialPlugin = new MToonMaterialLoaderPlugin(parser, {
-        materialType: MToonNodeMaterial
-      })
-      return new VRMLoaderPlugin(parser, { mtoonMaterialPlugin })
-    })
-  })
+  const gltf = useAvatarFile(selectedModel, rendererIsNodeBased)
 
   const isVRM = selectedModel.toLowerCase().endsWith('.vrm')
   const vrm = isVRM ? (gltf.userData.vrm as VRM) : undefined
@@ -343,16 +337,6 @@ const AvatarModelComponent = ({
       if (avatarOwners.get(object) === owner) avatarOwners.delete(object)
     }
   }, [avatarScene])
-
-  // An avatar holds tens of megabytes on the graphics chip. When another has taken its place, it lets go of them.
-  useEffect(
-    () => () => {
-      if (AvatarState.get().selectedModel === selectedModel) return
-      useLoader.clear(GLTFLoader, selectedModel)
-      VRMUtils.deepDispose(gltf.scene)
-    },
-    [gltf, selectedModel]
-  )
 
   // Before the first picture, so that no shader is made twice.
   useLayoutEffect(() => lightByAngle(vrm?.materials), [vrm])
@@ -415,9 +399,7 @@ const AvatarModelComponent = ({
       }
     })
 
-    // On a stage the hands go with what is being said, so a reply finds no clip to play by chance.
-    const catalog = staged ? { [idleClip.name]: idleClip } : avatarCatalog
-    animationService.actions.setup(validActions, mixer, avatarRef.current || undefined, idleClip, catalog)
+    animationService.actions.setup(validActions, mixer, idleClip)
 
     let raf = 0
     const startedAt = performance.now()
@@ -769,6 +751,7 @@ const AvatarModelComponent = ({
       Boolean(speechInfo?.text) &&
       spokenElapsed < (speechInfo?.duration ?? 0) + SPEECH_TAIL_SECONDS
     const isSpeaking = Boolean(audioState?.isSpeaking) || textSpeaking
+    const talking = isSpeaking || conversationStatus === 'speaking'
     const manner = mannerOf(PersonalitySettingsState.get().selected)
     const dynamics = dynamicsEngineRef.current.update({
       elapsedTime: threeState.clock.getElapsedTime(),
@@ -798,18 +781,15 @@ const AvatarModelComponent = ({
       visemeService.actions.update(delta)
     }
     if (emotesEnabled && emoteService) {
-      emoteService.actions.update(delta)
+      emoteService.actions.update(delta, talking)
     }
 
     // 6. Publish contributions, lowest layer first.
     if (emotesEnabled && emoteService) {
-      const { weights, unmapped } = translateEmoteTargets(
-        emoteService.state.emote.targets as unknown as Record<string, unknown>
-      )
-      compositor.setAll(FACE_LAYERS.EMOTION, weights)
-      if (unmapped.length > 0 && !warnedUnmappedRef.current) {
+      const unknown = publishLook(compositor, faceRigRef.current, emoteService.state.emote.targets)
+      if (unknown.length > 0 && !warnedUnmappedRef.current) {
         warnedUnmappedRef.current = true
-        console.warn('[avatar] emote targets with no canonical mapping:', unmapped.join(', '))
+        console.warn('[avatar] emote targets with no canonical mapping:', unknown.join(', '))
       }
     }
 
@@ -871,7 +851,6 @@ const AvatarModelComponent = ({
 
     // 8. Lay the body's own motion over the authored animation: the walk or the seat, gestures, hands that go with
     //    speech, and the turns of the head and the back worked out above.
-    const talking = isSpeaking || conversationStatus === 'speaking'
     let turns = dynamics.boneRotations
     if (staged) {
       const playing = animationsEnabled && animationService?.actions.getCurrentInfo().currentClip
@@ -992,7 +971,7 @@ export const AvatarModel = (props: AvatarModelProps) => {
 /** Goes back to the default model after one failed, and forgets the failure so it can be tried again. */
 function showDefaultAvatar(source: string) {
   if (source === AVATAR_MODEL) return
-  useLoader.clear(GLTFLoader, source)
+  forgetAvatarFile(source)
   AvatarState.set((prev) => ({ ...prev, selectedModel: AVATAR_MODEL, failedModel: source }))
 }
 

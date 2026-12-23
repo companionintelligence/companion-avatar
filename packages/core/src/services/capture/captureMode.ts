@@ -35,7 +35,7 @@
  *
  *   - the avatar plays the looping idle only, with the mixer's timeScale at 0
  *     and the action's time written every frame, so the pose is a constant;
- *   - the greet, blink, gaze, facial ticks and visemes do not run;
+ *   - the greet, blink, gaze and visemes do not run;
  *   - the indicator lamps hold a fixed phase.
  *
  * ── WHAT IT IS NOT ───────────────────────────────────────────────────────────

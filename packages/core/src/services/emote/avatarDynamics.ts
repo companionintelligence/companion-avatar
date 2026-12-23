@@ -370,6 +370,3 @@ export class AvatarDynamicsEngine {
     this.smoothedCheek = 0
   }
 }
-
-export type DynamicsOutputs = DynamicsOutput
-export type DynamicsInput = DynamicsUpdateParams
