@@ -219,13 +219,20 @@ it('takes no order from a reply, whatever the model writes', async () => {
   expect([stage.director.busy, stage.director.current, stage.director.using]).toEqual([false, undefined, []])
 })
 
-it('says what a thing is started with, and nothing more', async () => {
+it('answers at once, and says its line about a thing as that starts', async () => {
   const { stage, say, walk } = await mount()
   await say('Light the stove')
-  await walk(12)
+  await walk(0.2)
+  const answer = [...spoken]
+  expect(stage.ACKNOWLEDGEMENTS.use).toContain(answer.join())
+  while (!stage.director.using.length) {
+    expect(spoken).toEqual(answer)
+    await walk(0.1)
+  }
+  await walk(0.1)
   expect(stage.director.using).toEqual(['stove'])
   expect(asked).toEqual([])
-  expect(spoken).toEqual(['A little flame, then.'])
+  expect(spoken).toEqual([...answer, 'A little flame, then.'])
   await say('Light the stove')
   await walk(1)
   expect(spoken.at(-1)).toBe(stage.REFUSALS.already[0])

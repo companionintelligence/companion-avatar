@@ -178,6 +178,9 @@ const riseSeconds = 2.2
 const resumable = [
   'come',
   'closer',
+  'back',
+  'ahead',
+  'side',
   'front',
   'behind',
   'go',
@@ -1285,7 +1288,6 @@ export class Director {
     yield* this.rise()
     const spot = this.standFor(thing)
     if (!spot) return 'route'
-    if (on) this.onEvent({ type: 'say', line: thing.use.line })
     const trouble = yield* this.walkTo(spot)
     if (trouble) return trouble
     const hand = thing.use.hand ?? thing.at
@@ -1295,6 +1297,8 @@ export class Director {
     this.note = on ? thing.use.on : thing.use.off
     yield* this.wait(reach)
     this.using = on ? [...this.using, id] : this.using.filter((other) => other !== id)
+    // Said now, because it is about what is to be seen and heard from here on.
+    if (on) this.onEvent({ type: 'say', line: thing.use.line })
     yield* this.wait(0.5)
     this.touch = undefined
     // A moment to watch it start.

@@ -35,8 +35,9 @@ test('what can be seen, or has a line of its own, is not announced', () => {
   expect(spoken({ do: 'perform', move: 'wave' })).toBeUndefined()
   expect(spoken({ do: 'show', what: 'stove' })).toBeUndefined()
   expect(spoken({ do: 'help' })).toBeUndefined()
-  expect(spoken({ do: 'use', what: 'stove', on: true })).toBeUndefined()
-  expect(ACKNOWLEDGEMENTS.use).toContain(spoken({ do: 'use', what: 'stove', on: false }))
+  // The line about a thing comes when it starts, a walk later.
+  for (const on of [true, false])
+    expect(ACKNOWLEDGEMENTS.use).toContain(spoken({ do: 'use', what: 'stove', on }))
 })
 
 test('what is done already is not said to begin', () => {

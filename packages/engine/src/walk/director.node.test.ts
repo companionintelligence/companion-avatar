@@ -705,13 +705,15 @@ describe('starting and stopping a thing', () => {
   const use = { on: 'Open the window', off: 'Close the window', line: 'Let some air in.' }
   const airy: Stage = { ...room, things: [room.things[0], { ...room.things[1], use }] }
 
-  test('walks there and puts a hand on it before anything changes', () => {
+  test('walks there and puts a hand on it before anything changes, and says its line as it starts', () => {
     const { director, ask, run, events } = on(airy)
     ask('Open the window')
     run(30, () => !!director.touch)
     expect(distance(director.position, { x: -3.1, z: -0.6 })).toBeLessThan(0.02)
     expect(director.touch).toEqual([-3.9, 1.5, -1])
     expect(director.using).toEqual([])
+    expect(events.map(({ type }) => type)).not.toContain('say')
+    run(30, () => !!director.using.length)
     expect(events).toContainEqual({ type: 'say', line: 'Let some air in.' })
     run()
     expect(director.using).toEqual(['window'])
@@ -893,6 +895,19 @@ describe('carrying on', () => {
     ask('Keep going')
     run(1, () => false)
     expect(director.walker.mode).toBe('Follow')
+  })
+
+  test.each(['Go to my left', 'Take three steps back', 'Take two steps forward'])('after a stop, with %s', (order) => {
+    const { director, ask, run, see } = on({ ...room, floor: { ...room.floor, objects: [] } })
+    see({ viewer: { x: 0, z: 2.9 } })
+    ask(order)
+    run(0.5, () => false)
+    ask('Stop')
+    run(1, () => false)
+    const { x, z } = director.position
+    ask('Keep going')
+    run()
+    expect(distance(director.position, { x, z })).toBeGreaterThan(0.3)
   })
 
   test('goes on to the spot that was pointed at, wherever the hand has moved since', () => {

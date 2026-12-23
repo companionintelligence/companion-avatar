@@ -100,11 +100,9 @@ function settled(action: Action): string | undefined {
 
 /** Something to say as an order starts. Nothing for gestures and turns, which answer for themselves. */
 export function acknowledge(actions: readonly Action[]): string | undefined {
-  // A thing being shown or started has its own line, said on the way.
+  // A thing being shown has its own line, said on the way.
   const speaks = (action: Action) =>
-    ['show', 'help'].includes(action.do) ||
-    (action.do === 'use' && action.on) ||
-    (action.do === 'tour' && action.stops)
+    ['show', 'help'].includes(action.do) || (action.do === 'tour' && action.stops)
   if (actions.some(speaks)) return undefined
   const told = actions.filter((action): action is Action & { do: Heading } => action.do in ACKNOWLEDGEMENTS)
   // "Wait, come back" is answered by the coming, and "stand up and follow me" by the following if it stands.
