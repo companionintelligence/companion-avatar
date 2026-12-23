@@ -2,6 +2,7 @@ import { afterEach, expect, it } from "vitest";
 import {
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   symlinkSync,
@@ -77,6 +78,19 @@ it.each([
   "assets/voices/felix/deadbeef.mp3",
 ])("lets the sound of the rooms and the hosts through: %s", (path) => {
   expect(audit(path)).toEqual([path]);
+});
+it("lets every sound in assets/ through, so a new room is added to the list", () => {
+  const assets = new URL("../assets/", import.meta.url);
+  const sounds = readdirSync(assets, { recursive: true })
+    .filter((name) => /\.(?:mp3|wav)$/.test(name))
+    .map((name) => "assets/" + name.replaceAll("\\", "/"));
+  expect(sounds).toContain("assets/environments/bay07.wav");
+  dir = mkdtempSync(join(tmpdir(), "june-"));
+  for (const name of sounds) {
+    mkdirSync(dirname(join(dir, name)), { recursive: true });
+    writeFileSync(join(dir, name), "x");
+  }
+  expect(auditFiles(dir)).toHaveLength(sounds.length);
 });
 it.each([
   "assets/environments/bay07/june-11.mp3",
