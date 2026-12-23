@@ -255,8 +255,9 @@ def on_wall(room, angle, y=0, off=0.0):
 def dots(room, places, mat, large=0.045):
     """Little flat lights: (place, radius, the way it faces). Those smaller than `large` have only four corners.
 
-    A star has to fill some dots of the texture or it bakes black, and all of them together take next to none of it.
+    A star has to fill some dots of the texture or it bakes black. All those of one light are alike and share a place.
     """
+    mat['plain'] = True
     points, faces = [], []
     for at, r, out in places:
         side = out.orthogonal().normalized()

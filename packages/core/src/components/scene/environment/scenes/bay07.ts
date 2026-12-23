@@ -11,6 +11,8 @@ export const bay07: SceneSpec = {
   title: 'Night shift',
   about: 'June’s 1976 computer room',
   room: true,
+  // Rows of lamps hang over the whole floor, and nothing in the hall throws a hard shadow.
+  softShadow: true,
   host: AvatarOptions['Rocketbox Female 07'],
   sound: '/assets/environments/bay07.wav',
   guide: {

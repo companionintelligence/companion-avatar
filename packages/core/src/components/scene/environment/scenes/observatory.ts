@@ -282,7 +282,7 @@ export const observatory: SceneSpec = {
         label: 'Moon globe',
         words: ['moon', 'moon globe', 'globe', 'craters', 'crater', 'dark patches', 'seas', 'lava'],
         at: [-1.97, 1.07, -0.46],
-        stand: { x: -1.28, z: -0.1 },
+        stand: { x: -1.1, z: -0.02 },
         size: [0.7, 0.8, 0.7],
         line: 'From Earth we only ever see this side. The dark patches are called seas, but they’re old lava, set hard billions of years ago.'
       },
@@ -316,7 +316,7 @@ export const observatory: SceneSpec = {
         label: 'Star lantern',
         words: ['star lantern', 'lantern', 'projector', 'star projector', 'brass ball', 'lamp', 'light'],
         at: [2.65, 1.04, 1.29],
-        stand: { x: 2.1, z: 1 },
+        stand: { x: 1.94, z: 0.9 },
         size: [0.6, 0.7, 0.6],
         line: 'This lantern is for cloudy nights. Light it, and the holes in the brass throw stars onto the dome.',
         use: {

@@ -190,7 +190,8 @@ export const workshop: SceneSpec = {
         { x: 1.95, z: -1.2, radius: 0.2 },
         // The head of the work lamp, at the height of a chest.
         { x: 1.53, z: -2.24, radius: 0.14 },
-        { x: 2.72, z: 3.28, radius: 0.3 }
+        // The plant by the door. Its leaves reach further than its pot.
+        { x: 2.66, z: 3.14, radius: 0.41 }
       ]
     },
     start: { x: 0, z: 0, yaw: 0 },
@@ -263,7 +264,7 @@ export const workshop: SceneSpec = {
           onWords: ['lamp on', 'light on'],
           offWords: ['light off'],
           line: 'There. Now a crack has nowhere to hide.',
-          hand: [1.58, 1.51, -2.29]
+          hand: [1.46, 1.49, -2.21]
         }
       },
       {

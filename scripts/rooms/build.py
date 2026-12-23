@@ -294,7 +294,7 @@ uv = shape.loops.layers.uv.active
 near, detail = shape.faces.layers.float['near'], shape.faces.layers.float['detail']
 shape.faces.ensure_lookup_table()
 island = [-1] * len(shape.faces)
-islands = []
+islands, twins, place_of = [], [], {}
 for face in shape.faces:
     if island[face.index] >= 0:
         continue
@@ -315,6 +315,14 @@ for face in shape.faces:
                 if same:
                     island[next_face.index] = len(islands)
                     todo.append(next_face)
+    # What is `plain` is the same all over, so all of it shares one place. Hundreds of stars with a place each would lie
+    # bright among the thin dark parts of the room, and shine into them wherever the app draws the texture small.
+    light = mesh.materials[face.material_index]
+    if light.get('plain') and place_of.setdefault(light.name, len(islands)) < len(islands):
+        twins.append(([one.index for one in group], place_of[light.name]))
+        for one in group:
+            one.hide_set(True)
+        continue
     islands.append(group)
 for group in islands:
     area = sum(f.calc_area() for f in group)
@@ -332,7 +340,7 @@ for group in islands:
 islands = [[face.index for face in group] for group in islands]
 shape.to_mesh(mesh)
 shape.free()
-say(len(islands), 'islands')
+say(len(islands), 'islands, and', len(twins), 'more that share a place')
 bpy.ops.object.mode_set(mode='EDIT')
 bpy.ops.mesh.select_all(action='SELECT')
 bpy.ops.uv.select_all(action='SELECT')
@@ -349,6 +357,9 @@ for group in islands:
     low, high = places[loops].min(0), places[loops].max(0)
     middle = (low + high) / 2
     places[loops] = middle + (places[loops] - middle) * np.maximum(1, 1.05 / opts.size / np.maximum(high - low, 1e-9))
+for group, twin in twins:
+    shared = places[[loop for index in islands[twin] for loop in mesh.polygons[index].loop_indices]]
+    places[[loop for index in group for loop in mesh.polygons[index].loop_indices]] = shared.mean(0)
 mesh.uv_layers.active.data.foreach_set('uv', places.ravel())
 say('packed')
 

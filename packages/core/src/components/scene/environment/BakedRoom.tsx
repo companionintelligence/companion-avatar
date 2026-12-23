@@ -1,7 +1,7 @@
 import { useGLTF } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import { Suspense, useMemo } from 'react'
-import type { Mesh, MeshBasicMaterial, Object3D } from 'three'
+import { ShaderChunk, type Mesh, type MeshBasicMaterial, type Object3D } from 'three'
 import { director } from '../../../services/stage'
 import { RoomLamp } from './RoomLamp'
 import { EnvironmentBoundary } from './StudioEnvironment'
@@ -19,6 +19,17 @@ interface Piece {
   pace: number
 }
 
+/**
+ * Reads the texture where the face is. At an edge the middle of a pixel can lie just beside it, and a dark face would
+ * shine there in the colour of whatever is next to it on the texture.
+ */
+const insideFace: MeshBasicMaterial['onBeforeCompile'] = (shader) => {
+  const from = (chunk: string) => chunk.replace('varying vec2 vMapUv', 'centroid varying vec2 vMapUv')
+  const { uv_pars_vertex, uv_pars_fragment } = ShaderChunk
+  shader.vertexShader = shader.vertexShader.replace('#include <uv_pars_vertex>', from(uv_pars_vertex))
+  shader.fragmentShader = shader.fragmentShader.replace('#include <uv_pars_fragment>', from(uv_pars_fragment))
+}
+
 function Walls({ model }: Pick<BakedRoomSpec, 'model'>) {
   const { scene } = useGLTF(model)
   const [room, pieces] = useMemo(() => {
@@ -32,6 +43,7 @@ function Walls({ model }: Pick<BakedRoomSpec, 'model'>) {
       // The texture holds light brighter than white by keeping all of it that many times darker.
       material.color.setScalar(material.userData.headroom ?? 1)
       material.map.anisotropy = 8
+      material.onBeforeCompile = insideFace
     })
     return [copy, pieces]
   }, [scene])

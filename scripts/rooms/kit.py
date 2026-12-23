@@ -458,6 +458,9 @@ class Room:
         b = bmesh.new()
         b.from_mesh(mesh)
         bmesh.ops.recalc_face_normals(b, faces=b.faces)
+        # Blender can turn a soft, closed shape such as a pillow inside out, and nobody could see it then.
+        if all(len(edge.link_faces) == 2 for edge in b.edges) and b.calc_volume(signed=True) < 0:
+            bmesh.ops.reverse_faces(b, faces=b.faces)
         b.to_mesh(mesh)
         b.free()
         return mesh

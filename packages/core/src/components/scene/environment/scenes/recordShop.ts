@@ -242,10 +242,11 @@ export const recordShop: SceneSpec = {
         ]
       ],
       circles: [
-        // The side table, the stool and the umbrellas.
+        // The side table, the stool, the umbrellas and the cord of the neon sign.
         { x: -1.47, z: -1.2, radius: 0.24 },
         { x: 2.72, z: -0.1, radius: 0.2 },
-        { x: -2.12, z: 2.76, radius: 0.13 }
+        { x: -2.12, z: 2.76, radius: 0.13 },
+        { x: 0.95, z: -2.55, radius: 0.02 }
       ]
     },
     start: { x: 0, z: 0, yaw: 0 },

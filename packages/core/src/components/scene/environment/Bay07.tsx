@@ -25,7 +25,8 @@ export function Bay07() {
   return (
     <>
       <pointLight position={[-1.45, 1.92, 0.32]} intensity={1.35} distance={3.3} color="#ffd099" />
-      <pointLight position={[1.25, 1.35, 0.2]} intensity={0.66} distance={2.7} color="#80ffdc" />
+      {/* On the glass of the second screen. Out on the open floor it would shine into people. */}
+      <pointLight position={[1.62, 1.12, -0.53]} intensity={0.5} distance={3} color="#80ffdc" />
       <hemisphereLight args={['#fff0c9', '#b57959', 0.58]} />
       <directionalLight position={[-2, 3, -2]} intensity={1.12} color="#ffcca0" />
       <EnvironmentBoundary fallback={null}>

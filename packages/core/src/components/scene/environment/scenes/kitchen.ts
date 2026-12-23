@@ -275,7 +275,7 @@ export const kitchen: SceneSpec = {
         label: 'Radio',
         words: ['radio', 'wireless', 'music', 'tune', 'song'],
         at: [-2.83, 1.02, -0.26],
-        stand: { x: -2.24, z: -0.44 },
+        stand: { x: -2.14, z: -0.45 },
         size: [0.5, 0.5, 0.5],
         line: 'This radio is older than I am. It knows one happy tune, and that’s plenty.',
         use: {
@@ -284,7 +284,7 @@ export const kitchen: SceneSpec = {
           onWords: ['play some music', 'play music', 'play the music', 'radio on', 'music on'],
           offWords: ['radio off', 'music off', 'turn the music off', 'turn off the music'],
           line: 'Good idea. Onions like a bit of company.',
-          hand: [-2.78, 0.95, -0.36]
+          hand: [-2.72, 0.95, -0.35]
         }
       },
       {
