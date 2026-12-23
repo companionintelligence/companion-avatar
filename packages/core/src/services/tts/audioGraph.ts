@@ -175,15 +175,18 @@ export function setEars(at: Place, ahead: Place, up: Place): void {
   }
 }
 
-/** Resume a suspended context — call from a user-gesture handler. */
+/** Whether anything has asked for sound yet. */
+export const hasAudioGraph = (): boolean => context !== null
+
+/** Let sound out again after the browser has held it back — call from a user-gesture handler. */
 export async function resumeAudioGraph(): Promise<void> {
   const graph = getAudioGraph()
-  if (graph && graph.context.state === 'suspended') {
-    try {
-      await graph.context.resume()
-    } catch {
-      // A resume outside a gesture is rejected; the next gesture will retry.
-    }
+  // Not only "suspended": a phone calls it "interrupted" when a call or another app took the sound away.
+  if (!graph || graph.context.state === 'running') return
+  try {
+    await graph.context.resume()
+  } catch {
+    // A resume outside a gesture is rejected; the next gesture will retry.
   }
 }
 

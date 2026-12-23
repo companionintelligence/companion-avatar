@@ -117,7 +117,7 @@ export async function playTimedStream(
   signal.addEventListener('abort', stop, { once: true })
   try {
     signal.throwIfAborted()
-    if (context.state === 'suspended') {
+    if (context.state !== 'running') {
       // A browser awaiting a gesture can leave resume pending indefinitely.
       // Let a cancelled turn settle even if that gesture never arrives.
       await new Promise<void>((resolve, reject) => {

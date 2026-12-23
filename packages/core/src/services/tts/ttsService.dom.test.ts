@@ -1,4 +1,4 @@
-import { act, renderHook } from '@testing-library/react'
+import { act, cleanup, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { TTSConfig } from './ttsConfig'
@@ -65,22 +65,20 @@ class MockAnalyserNode {
 
 class MockAudioContext {
   static startedSources: MockAudioBufferSourceNode[] = []
+  static gains: MockGainNode[] = []
   /** What every sound decodes to. */
   static decoded = { duration: 1 } as AudioBuffer
   // When held, decodeAudioData stays pending until a test releases it, so a barge-in
   // can land while playAudioBuffer is still between its awaits.
   static holdDecodes = false
   static heldDecodes: Array<() => void> = []
-  // A context created before a user gesture starts suspended; resume() then stays
-  // pending until a test releases it.
-  static startSuspended = false
+  // A context created before a user gesture starts suspended, and a phone call leaves one interrupted. Its resume()
+  // then stays pending until a test releases it.
+  static startState: AudioContextState = 'running'
   static heldResumes: Array<() => void> = []
-  state: 'suspended' | 'running'
+  state = MockAudioContext.startState
   currentTime = 0
   destination = {}
-  constructor() {
-    this.state = MockAudioContext.startSuspended ? 'suspended' : 'running'
-  }
   resume() {
     return new Promise<void>((resolve) => {
       MockAudioContext.heldResumes.push(() => {
@@ -90,7 +88,9 @@ class MockAudioContext {
     })
   }
   createGain() {
-    return new MockGainNode()
+    const node = new MockGainNode()
+    MockAudioContext.gains.push(node)
+    return node
   }
   createBuffer(_channels: number, length: number, sampleRate: number) {
     const samples = new Float32Array(length)
@@ -193,7 +193,7 @@ beforeEach(async () => {
   MockAudioContext.decoded = { duration: 1 } as AudioBuffer
   MockAudioContext.holdDecodes = false
   MockAudioContext.heldDecodes = []
-  MockAudioContext.startSuspended = false
+  MockAudioContext.startState = 'running'
   MockAudioContext.heldResumes = []
   vi.spyOn(console, 'log').mockImplementation(() => {})
   vi.spyOn(console, 'warn').mockImplementation(() => {})
@@ -304,6 +304,21 @@ describe('recorded lines', () => {
     expect(spokenTexts(onSpeechStart)).toEqual([lamp, tape, lamp])
   })
 
+  it('are played louder than they are, because the voices of a device are', async () => {
+    await june(tape)
+    const recorded = MockAudioContext.gains.at(-1)!.gain.value
+
+    vi.mocked(globalThis.fetch).mockImplementation(async () => mockFetchResponse())
+    const { result } = renderHook(() => useTTSService({ config: { mode: 'remote' } }))
+    await act(async () => {
+      await result.current.actions.speak(tape)
+    })
+    await flush()
+    expect(MockAudioContext.startedSources).toHaveLength(2)
+    expect(MockAudioContext.gains.at(-1)!.gain.value).toBe(1)
+    expect(recorded).toBe(1.4)
+  })
+
   it('are fetched one ahead, so that a slow connection makes no pause longer', async () => {
     await june(lamp, tape, lamp)
     const asked = vi.mocked(globalThis.fetch).mock.calls.map(([url]) => String(url))
@@ -350,6 +365,172 @@ describe('speech at another speed', () => {
     expect((MockAudioContext.startedSources[0].buffer as AudioBuffer).duration).toBeCloseTo(0.8)
     expect(result.current.actions.getSpeechTimings()).toMatchObject({ wtimes: [0, 240], wdurations: [240, 240] })
     expect(result.current.actions.getCurrentSpeechInfo().duration).toBeCloseTo(0.8)
+  })
+})
+
+describe('sound that the browser holds back until a tap', () => {
+  const june: Partial<TTSConfig> = { mode: 'browser', recordings: 'june' }
+
+  it('is let out by any tap, so that a line which comes a moment later is heard', async () => {
+    MockAudioContext.startState = 'suspended'
+    const { unmount } = renderHook(() => useTTSService({ config: june }))
+    act(() => document.body.click())
+    expect(MockAudioContext.heldResumes).toHaveLength(1)
+    unmount()
+    act(() => document.body.click())
+    expect(MockAudioContext.heldResumes).toHaveLength(1)
+  })
+})
+
+describe('the voice of the device', () => {
+  /** A sentence the device was given, and what it reports of it. */
+  interface Said {
+    text: string
+    onstart?: (event: unknown) => void
+    onend?: (event: unknown) => void
+    onerror?: (event: unknown) => void
+  }
+
+  /** A device that says nothing of what it was given until the test does. `takes` decides whether it even listens. */
+  function silentDevice(takes: () => boolean = () => true) {
+    const said: Said[] = []
+    vi.stubGlobal(
+      'SpeechSynthesisUtterance',
+      class {
+        constructor(readonly text: string) {}
+      }
+    )
+    const device = {
+      speaking: false,
+      speak(utterance: Said) {
+        if (!takes()) return
+        said.push(utterance)
+        device.speaking = utterance.text !== ''
+      },
+      cancel: () => void (device.speaking = false),
+      getVoices: () => []
+    }
+    vi.stubGlobal('speechSynthesis', device)
+    return said
+  }
+
+  function onDevice() {
+    const onSpeechStart = vi.fn()
+    const onSpeechEnd = vi.fn()
+    const hook = renderHook(() => useTTSService({ config: { mode: 'browser' }, onSpeechStart, onSpeechEnd }))
+    const { actions } = hook.result.current
+    const say = (...texts: string[]) =>
+      act(async () => {
+        for (const text of texts) await actions.speak(text)
+      })
+    return { ...hook, actions, say, onSpeechStart, onSpeechEnd }
+  }
+  const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+  const texts = (said: Said[]) => said.map(({ text }) => text).filter(Boolean)
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    cleanup()
+    vi.unstubAllGlobals()
+  })
+
+  it('moves the lips when it begins to speak, and not before', async () => {
+    const said = silentDevice()
+    const { say, actions, onSpeechStart } = onDevice()
+    await say('hello there')
+    expect(texts(said)).toEqual(['hello there'])
+    expect(onSpeechStart).not.toHaveBeenCalled()
+    expect(actions.getCurrentSpeechInfo().text).toBe('')
+
+    act(() => said[0].onstart?.({}))
+    expect(spokenTexts(onSpeechStart)).toEqual(['hello there'])
+    expect(actions.getCurrentSpeechInfo().text).toBe('hello there')
+  })
+
+  it('is given up when it takes a sentence and never begins it, and the rest of the reply with it', async () => {
+    const said = silentDevice()
+    const { say, actions, onSpeechStart, onSpeechEnd } = onDevice()
+    await say('one', 'two', 'three')
+    await pass(7000)
+    expect(actions.getQueueStatus().isProcessing).toBe(true)
+    await pass(2000)
+    expect(actions.getQueueStatus()).toMatchObject({ isProcessing: false, queueLength: 0 })
+    expect(onSpeechEnd).toHaveBeenCalledTimes(1)
+    expect(onSpeechStart).not.toHaveBeenCalled()
+    expect(texts(said)).toEqual(['one'])
+  })
+
+  it('is tried again after the next tap', async () => {
+    const said = silentDevice()
+    const { say, onSpeechStart } = onDevice()
+    await say('one')
+    await pass(9000)
+    act(() => document.body.click())
+    await say('two')
+    act(() => said.at(-1)!.onstart?.({}))
+    expect(spokenTexts(onSpeechStart)).toEqual(['two'])
+  })
+
+  it('goes on past the limit once it has begun', async () => {
+    const said = silentDevice()
+    const { say, actions } = onDevice()
+    await say('a very long sentence', 'and another')
+    act(() => said[0].onstart?.({}))
+    await pass(30_000)
+    expect(actions.getQueueStatus().queueLength).toBe(2)
+    act(() => said[0].onend?.({}))
+    await pass(0)
+    expect(texts(said)).toEqual(['a very long sentence', 'and another'])
+  })
+
+  it('has a moment after it was cut off, or Safari takes the end of that sentence for the end of the next', async () => {
+    const said = silentDevice()
+    const { say, actions } = onDevice()
+    await say('one')
+    act(() => actions.stopSpeaking())
+    // What is asked of an avatar stops it twice: once for the message, and once for its own answer.
+    act(() => actions.stopSpeaking())
+    await say('two')
+    await pass(50)
+    expect(texts(said)).toEqual(['one'])
+    await pass(100)
+    expect(texts(said)).toEqual(['one', 'two'])
+
+    act(() => actions.stopSpeaking())
+    await say('three')
+    act(() => actions.stopSpeaking())
+    await pass(1000)
+    expect(texts(said)).toEqual(['one', 'two'])
+  })
+
+  it('is let out on a phone by any tap, though the sentence comes a moment later', async () => {
+    // Safari on a phone drops every sentence, without a word, until one is given to it during a tap.
+    let tapping = false
+    let free = false
+    const said = silentDevice(() => (free ||= tapping))
+    const { say } = onDevice()
+    tapping = true
+    act(() => document.body.click())
+    tapping = false
+    await say('hello there')
+    expect(texts(said)).toEqual(['hello there'])
+  })
+
+  it.each([
+    ['begins', true, (sentence: Said) => sentence.onstart?.({})],
+    ['fails', false, (sentence: Said) => sentence.onerror?.({ error: 'voice-unavailable' })],
+    ['says nothing at all', false, () => {}]
+  ])('is told apart when it is tried in the settings and %s', async (_what, heard, happens) => {
+    const said = silentDevice()
+    const { hearVoice } = await import('./hearVoice')
+    onDevice()
+    let result: boolean | undefined
+    await act(async () => void hearVoice().then((yes) => (result = yes)))
+    act(() => happens(said.at(-1)!))
+    await pass(9000)
+    expect(result).toBe(heard)
   })
 })
 
@@ -515,8 +696,8 @@ describe('TTS barge-in', () => {
     expect(MockAudioContext.startedSources).toHaveLength(1)
   })
 
-  it('C1: a barge-in while the context is still resuming does not start the stale buffer', async () => {
-    MockAudioContext.startSuspended = true
+  it.each(['suspended', 'interrupted'] as const)('C1: a barge-in while the %s context is still resuming does not start the stale buffer', async (state) => {
+    MockAudioContext.startState = state
     const { result } = renderHook(() => useTTSService({ config: { mode: 'remote' } }))
 
     await act(async () => {

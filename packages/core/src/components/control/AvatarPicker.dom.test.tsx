@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -38,6 +38,18 @@ describe('AvatarPicker', () => {
         expect(cards[index].closest('label')!.querySelector('img, svg'), name).toBeTruthy()
       })
     }
+  })
+
+  it('has the sign of a person where a picture cannot be loaded, and pictures for everybody else', async () => {
+    show(maya.source)
+    const card = (name: RegExp) => screen.getByRole('radio', { name }).closest('label')!
+    const now = document.querySelector('.avatar-now')!
+    for (const place of [now, card(/^Maya/)]) {
+      fireEvent.error(place.querySelector('img')!)
+      expect(place.querySelector('.avatar-portrait svg')).toBeTruthy()
+    }
+    await userEvent.click(screen.getByRole('radio', { name: /^June/ }))
+    expect(now.querySelector('.avatar-portrait img')).toBeTruthy()
   })
 
   it('shows who is on screen, and puts somebody else there', async () => {

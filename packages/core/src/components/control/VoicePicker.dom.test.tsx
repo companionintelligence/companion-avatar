@@ -1,8 +1,9 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState, type ComponentProps } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
+import { resolveTTSConfig, writeTTSLocalOverrides } from '../../config/appConfigService'
 import { CAST } from '../../services/characters'
 import { defaultTTSConfig, type TTSConfig, type TTSConfigOverrides } from '../../services/tts/ttsConfig'
 import { VoicePicker } from './VoicePicker'
@@ -83,9 +84,21 @@ describe('the list of voices', () => {
   it('has Kokoro’s voices by name, accent and gender, and saves the one that is chosen', async () => {
     const onChange = open({ mode: 'headtts' })
     await userEvent.selectOptions(voices(), 'George (British man)')
-    expect(onChange).toHaveBeenLastCalledWith({ voice: 'bm_george' })
+    expect(onChange).toHaveBeenLastCalledWith({ mode: 'headtts', voice: 'bm_george' })
     await userEvent.selectOptions(voices(), 'Automatic: June’s voice')
     expect(onChange).toHaveBeenLastCalledWith({ voice: '' })
+  })
+
+  it('stays with the voice of the device that was chosen, whatever a server is set up for later', async () => {
+    localStorage.clear()
+    const onChange = open({ mode: 'browser' })
+    onChange.mockImplementation(writeTTSLocalOverrides)
+    await userEvent.selectOptions(voices(), 'Daniel, British English')
+    expect(resolveTTSConfig({ tts: { mode: 'headtts' } })).toMatchObject({ mode: 'browser', voice: 'voice:Daniel' })
+
+    await userEvent.selectOptions(voices(), 'Automatic: June’s voice')
+    expect(resolveTTSConfig().voice).toBe('')
+    localStorage.clear()
   })
 
   it('saves a voice of Pocket TTS where that server’s settings are, and says where it is looked for', async () => {
@@ -103,13 +116,25 @@ describe('the list of voices', () => {
     expect(names()).toContain('af_sky')
   })
 
+  it('says so when the device has the chosen voice no longer, once its voices are known', async () => {
+    open({ mode: 'browser', voice: 'voice:Serena' })
+    expect(voices().value).toBe('voice:Serena')
+    expect(screen.getByText(/^This device does not have that voice/)).toBeInTheDocument()
+    await userEvent.selectOptions(voices(), 'Daniel, British English')
+    expect(screen.queryByText(/^This device does not have that voice/)).toBeNull()
+
+    cleanup()
+    open({ mode: 'browser', voice: 'voice:Serena' }, { deviceVoices: [] })
+    expect(screen.queryByText(/^This device does not have that voice/)).toBeNull()
+  })
+
   it('takes any name for a speech server, and suggests the usual ones', async () => {
     const onChange = open({ mode: 'remote' })
     const name = screen.getByRole<HTMLInputElement>('combobox', { name: 'Voice' })
     expect(name.placeholder).toBe('Automatic: the server’s own voice')
     expect([...name.list!.options].map(({ value }) => value)).toContain('coral')
     await userEvent.type(name, 'my-voice')
-    expect(onChange).toHaveBeenLastCalledWith({ voice: 'my-voice' })
+    expect(onChange).toHaveBeenLastCalledWith({ mode: 'remote', voice: 'my-voice' })
   })
 })
 

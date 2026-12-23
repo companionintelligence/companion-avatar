@@ -110,8 +110,11 @@ export function VoicePicker({
     setHeard(undefined)
     onChange(patch)
   }
-  const choose = (next: string) =>
-    change(kind === 'pocket' ? { pocketTts: { voice: next } } : { voice: next })
+  const choose = (next: string) => {
+    if (kind === 'pocket') change({ pocketTts: { voice: next } })
+    // Only its own kind of voice knows a name, so the two are saved together, whatever is set up on a server later.
+    else change(next ? { mode: kind, voice: next } : { voice: '' })
+  }
   const tryVoice = async () => {
     const mine = ++tries.current
     setHeard('waiting')
@@ -184,6 +187,9 @@ export function VoicePicker({
         </select>
       )}
       {kind === 'browser' && !deviceVoices.length && <p>This browser lists no voices of the device.</p>}
+      {kind === 'browser' && deviceVoices.length > 0 && unlisted && (
+        <p>This device does not have that voice, so another one speaks.</p>
+      )}
       {kind === 'local' && !piperVoices.length && <p>The list of voices has not loaded.</p>}
 
       <label htmlFor="settings-tts-speed">Speed</label>

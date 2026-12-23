@@ -11,13 +11,14 @@ interface AvatarPickerProps {
   onChoose: (source: string) => void
 }
 
-/** Their picture. A model from an address has none. */
+/** Their picture. A model from an address has none, and a picture may not load. */
 function Portrait({ source }: { source: string }) {
   const picture = portraitOf(source)
+  const [missing, setMissing] = useState<string>()
   return (
     <span className="avatar-portrait" aria-hidden>
-      {picture ? (
-        <img src={picture} alt="" width={160} height={200} loading="lazy" />
+      {picture && picture !== missing ? (
+        <img src={picture} alt="" width={160} height={200} loading="lazy" onError={() => setMissing(picture)} />
       ) : (
         <UserRound size="45%" />
       )}

@@ -134,7 +134,7 @@ It takes the sentences from the app's own source, speaks the new and changed one
 [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) and deletes the files nobody says any more. A second run
 changes nothing. `--check` measures every file: loudness, peak, pace, the silence at both ends, the times, and whether
 anything follows the last word. It needs `ffmpeg` and `lame`. The log shows the sounds Kokoro chose, and the words that
-are not in its dictionary.
+are not in its dictionary. A word that a voice says wrong can be written in sounds there (`spelled` in `record.mjs`).
 
 Kokoro gives the last sound of a short line up to half a second, and some voices fill what is left of it with a hiss or
 a murmur, so that "After you" is heard as "after youth". The recorder ends a line where its last sound ends

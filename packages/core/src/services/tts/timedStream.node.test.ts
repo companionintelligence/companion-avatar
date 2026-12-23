@@ -111,6 +111,16 @@ describe('timed PCM frames', () => {
     await expect(done).rejects.toMatchObject({ name: 'AbortError' })
     expect(f.start).not.toHaveBeenCalled()
   })
+  it.each(['suspended', 'interrupted'])('wakes a context that is %s', async (state) => {
+    const f = fixture()
+    const resume = vi.fn(async () => Object.assign(f.context, { state: 'running' }))
+    Object.assign(f.context, { state, resume })
+    f.input.enqueue(line())
+    f.input.enqueue(new Uint8Array(1280))
+    void f.play().catch(() => {})
+    await vi.waitFor(() => expect(f.start).toHaveBeenCalledOnce())
+    f.signal.abort()
+  })
   it('stops a full queue while waiting for playback capacity', async () => {
     const f = fixture()
     f.input.enqueue(line({ frames: 80000 }))

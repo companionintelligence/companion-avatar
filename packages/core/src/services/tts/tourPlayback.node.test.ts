@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
+import { SCENES } from '../../components/scene/environment/scenes'
+import { characterFor } from '../characters'
 import { juneRecording, tourReply } from '../llm/config/bay07'
+import { guideReply } from '../llm/config/guide'
+import { helpLine } from '../stage/stageReplies'
+import { recordingOf } from './recordings'
 import { tourPlayback } from './tourPlayback'
 
 const tourAgent = () => ({
@@ -37,6 +42,20 @@ describe('Bay 07 recorded tour transport', () => {
     expect(lines.every(juneRecording)).toBe(true)
     expect(agent.actions.submitMessage).not.toHaveBeenCalled()
     expect(agent.actions.stopSpeaking).not.toHaveBeenCalled()
+  })
+
+  it.each(SCENES.filter(({ guide }) => guide))('replays every answer that the host of $label gives', (scene) => {
+    const host = characterFor(scene.host)!
+    const asked = [...scene.stage.things, ...scene.guide!.topics].map(({ words }) => words[0])
+    const replies = ['hello', 'something else', ...asked].map((words) => guideReply(scene, words)!.response)
+    const uses = scene.stage.things.flatMap(({ use }) => use?.line ?? [])
+    for (const text of [...replies, ...uses, helpLine(scene.stage)]) {
+      const agent = tourAgent()
+      tourPlayback(agent, { ...answer, text }, host)?.run()
+      const lines = agent.actions.speak.mock.calls.map(([line]) => line)
+      expect(lines.join(' ')).toBe(text)
+      expect(lines.filter((line) => !recordingOf(host.id, line))).toEqual([])
+    }
   })
 
   it.each([{ ttsAudioQueue: 1 }, { llmThinking: true }, { ttsIsSpeaking: true }])('stops a turn at any stage %j', progress => {

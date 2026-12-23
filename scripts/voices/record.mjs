@@ -29,6 +29,12 @@ const root = fileURLToPath(new URL('../../', import.meta.url))
 const tables = join(root, 'packages/core/src/services/tts/recorded')
 const media = join(root, 'assets/voices')
 
+/**
+ * How to write a sentence for Kokoro, where some voices say a word of it wrong. “Lead” has a stress mark in the
+ * dictionary, and is heard as “laid” or “lied” with it.
+ */
+const spelled = { 'Lead the way.': '[Lead](/liːd/) the way.' }
+
 /** What to record, from the app's own source, so that the list cannot fall behind it. */
 async function castLines() {
   const { createServer } = await import(
@@ -49,10 +55,12 @@ async function castLines() {
     return linesToRecord().map(({ character: { id, voice }, lines }) => ({
       id,
       lines: lines.map((say) => {
-        const name = createHash('sha256').update(`${voice.kokoro}\n${say}`).digest('hex').slice(0, 8)
+        const text = spelled[say] ?? say
+        const name = createHash('sha256').update(`${voice.kokoro}\n${text}`).digest('hex').slice(0, 8)
         // June's first lines are released recordings. They get mouth shapes, and are never written again.
         const released = id === 'june' ? juneRecording(say) : undefined
-        return { say, url: released ?? `/assets/voices/${id}/${name}.mp3`, voice: voice.kokoro, released }
+        const url = released ?? `/assets/voices/${id}/${name}.mp3`
+        return { say, text, url, voice: voice.kokoro, released }
       })
     }))
   } finally {
@@ -82,7 +90,7 @@ async function speak(jobs, { python, voices }, done) {
       child.on('error', reject)
       child.on('close', (code) => (code ? reject(new Error(`speak.py stopped with ${code}`)) : resolve()))
     })
-    child.stdin.end(JSON.stringify(jobs.map(({ say, voice }, i) => ({ words: say, voice, out: out(i) }))))
+    child.stdin.end(JSON.stringify(jobs.map(({ text, voice }, i) => ({ words: text, voice, out: out(i) }))))
     let i = 0
     for await (const line of createInterface(child.stdout)) {
       done(jobs[i], JSON.parse(line), out(i))
