@@ -141,12 +141,14 @@
 .walk-actions button {
   background: #214349;
   flex: 1;
+  /* They share the row evenly. Seven of them have to fit while an answer plays. */
+  padding-inline: 5px;
 }
 .walk-actions button[aria-label] {
-  flex: 0;
+  flex: none;
+  min-width: 44px;
 }
 .walking .extra {
-  margin-top: 9px;
   flex-wrap: wrap;
 }
 .walking .extra > * {
@@ -213,7 +215,7 @@
     flex: 0 1 auto;
   }
   .walk-actions button {
-    min-height: 38px;
+    min-height: 44px;
     flex-direction: row;
   }
   .walk-card {
@@ -243,7 +245,7 @@
 .walk-type {
   display: flex;
   gap: 8px;
-  margin-top: 10px;
+  margin-bottom: 10px;
 }
 .walk-type input {
   min-width: 0;
@@ -286,7 +288,7 @@
 .walking .walk-actions.extra > * {
   flex: 1 0 auto;
   padding-inline: 10px;
-  min-height: 42px;
+  min-height: 44px;
   flex-direction: row;
 }
 @media (max-width: 600px) {
@@ -296,9 +298,6 @@
   .walk-card {
     max-height: 55dvh;
     overflow-y: auto;
-  }
-  .walk-card:has(.extra) p {
-    display: none;
   }
   .walk-quote {
     max-height: 14dvh;
@@ -333,7 +332,6 @@
     padding: 4px 5px;
     gap: 3px;
   }
-  .walking .walk-card:has(.extra) p,
   .walking .walk-heard {
     display: none;
   }
@@ -400,9 +398,8 @@
 .walking .walk-actions button.walk-talk {
   background: var(--walk-ink);
 }
-.walking .walk-actions button:is(:hover, :focus-visible):not(:disabled),
-.walking header button:is(:hover, :focus-visible):not(:disabled),
-.walking a:is(:hover, :focus-visible) {
+.walking .walk-actions :is(button, a):is(:hover, :focus-visible):not(:disabled),
+.walking header button:is(:hover, :focus-visible):not(:disabled) {
   color: #05141c;
   background: #f0fafb;
 }
@@ -412,9 +409,26 @@
   border: 1px solid var(--edge);
   box-shadow: 0 6px 24px #02131b33;
 }
+/* More opens above the row that is always there, so a second press in the same place puts it away. */
 .walk-card {
   box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
   width: min(100%, 605px);
+}
+.walk-card > .walk-actions:not(.extra) {
+  flex: none;
+  order: 1;
+}
+/* On a short screen it scrolls. The padding is room for the ring round a focused button, which scrolling cuts off. */
+.walk-card > .extra {
+  margin: -5px -5px 4px;
+  padding: 5px;
+  overflow-y: auto;
+}
+.walk-card > p {
+  align-self: center;
+  order: 2;
 }
 .walk-state strong {
   display: inline-flex;
@@ -517,9 +531,6 @@
   .walk-actions button {
     min-height: 44px;
   }
-  .walking .walk-actions.extra > * {
-    min-height: 44px;
-  }
 }
 @media (max-width: 365px) {
   .walking .walk-actions button {
@@ -536,6 +547,6 @@
     min-width: 0;
   }
   .walking .walk-actions button[aria-label] {
-    flex: 0 0 31px;
+    flex: 0 0 44px;
   }
 }

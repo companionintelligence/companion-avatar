@@ -194,10 +194,10 @@ function wear(room) {
         await visitor.frames(1)
       }
     },
-    /** Press a button of the panel by its ray. */
-    async push(id) {
+    /** Press a button of the panel by its ray, from the visitor's side or from this far in front of it. */
+    async push(id, out) {
       await settled()
-      visitor.aim(button(id))
+      hold(right(), out ? button(id, out) : hand(), button(id))
       await visitor.press()
     },
     /** Put the tip of a bare index finger through a button of the panel, and take it back. */
@@ -422,6 +422,14 @@ async function inScene(page, button, picture) {
   await visitor.push('menu')
   await until(page, 'the panel to be back', () => window.visitor.label('hide'))
   check('the panel can be put away and called back', true)
+  await visitor.push('gestures', 0.1)
+  await until(page, 'the gestures', () => window.visitor.has('wave'))
+  await visitor.push('walk', 0.1)
+  await until(page, 'the walks', () => window.visitor.has('come'))
+  check(
+    'a hand right in front of the panel presses that, and not the floor behind it',
+    !(await visitor.has('stop'))
+  )
 
   const spot = [-1, 0, -1.5]
   await visitor.aim(spot)

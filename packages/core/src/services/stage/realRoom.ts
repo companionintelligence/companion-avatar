@@ -25,6 +25,9 @@ const atRest: RealRoomStatus = { state: 'off', hint: '', waiting: false, stage: 
 
 export const RealRoomState = createSimpleStore<RealRoomStatus>({ ...atRest })
 
+/** Whether the avatar is in the visitor's own room. Nothing of the scene is there to talk about. */
+export const inRealRoom = (): boolean => RealRoomState.get().state !== 'off'
+
 /** Publish what changed. The scene calls this every frame, so an unchanged status must cost nothing. */
 export function setRealRoom(change: Partial<RealRoomStatus>): void {
   const now = RealRoomState.get() as RealRoomStatus

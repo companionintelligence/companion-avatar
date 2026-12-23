@@ -41,8 +41,8 @@ import { PlacingRing } from './PlacingRing'
 import { calm, handTurn, headset, hold, pointTo } from './link'
 import { hintFor } from './hints'
 import { PanelPlace } from './panelPlace'
-import { Placement } from './placement'
-import { RingHolder, chooseSpot, openFloor, pointedAt, type Ray } from './placing'
+import { Placement, notices } from './placement'
+import { RingHolder, Taps, chooseSpot, openFloor, pointedAt, type Ray } from './placing'
 import { RealFloor } from './realFloor'
 import { sticksOf } from './sticks'
 import { useHands } from './useHands'
@@ -66,6 +66,10 @@ interface SessionProps extends Omit<HeadsetProps, 'talk'> {
   name?: string
 }
 
+const nothing = () => {}
+/** Ends what the avatar is saying, and nothing else. A walk waits for the visitor's word. */
+const hush = () => void direct({ do: 'quiet' })
+
 /**
  * The visitor in a headset, or behind a phone's camera: where they stand, what they hold in front of them,
  * and what their sticks and rays do. The headset moves its own camera. Only the origin that it measures
@@ -78,9 +82,9 @@ export function Headset({ talk, ...props }: HeadsetProps) {
   const [{ selectedModel }] = useSimpleStore(AvatarState)
   const name = characterName(selectedModel)
   const voice = useVoice(name, talk)
-  const { cancel, stopSpeaking } = voice ?? {}
+  const { cancel = nothing, stopSpeaking = hush } = voice ?? {}
   useEffect(() => {
-    if (session && cancel) return watchXRVoiceSession(session, cancel, stopSpeaking)
+    if (session) return watchXRVoiceSession(session, cancel, stopSpeaking)
   }, [session, cancel, stopSpeaking])
   useHands(origin)
   const Session = real ? InRoom : InScene
@@ -131,7 +135,8 @@ function InScene({ origin, voice, name, stage, headHeight }: SessionProps) {
   useFrame(() => {
     const { waiting } = hold
     const state = tracking.lost ? 'lost' : 'here'
-    setRealRoom({ waiting, hint: hintFor(state, { name, waiting, phone: false, free: true }) })
+    const covered = session?.visibilityState === 'visible-blurred'
+    setRealRoom({ waiting, hint: hintFor(state, { name, waiting, covered, phone: false, free: true }) })
   }, -18)
   useLayoutEffect(() => leaveRealRoom, [])
 
@@ -167,11 +172,12 @@ function InRoom({ origin, voice, name, headHeight }: SessionProps) {
   const [floor] = useState(() => new RealFloor())
   const [placement] = useState(() => new Placement(patience[holds]))
   const [ring] = useState(() => new RingHolder())
+  const [taps] = useState(() => new Taps())
   const [place] = useState(() => new PanelPlace())
   const hits = useHitTest(session)
   const catcher = useRef<Mesh>(null)
   /** What the visitor has asked for since the last frame. */
-  const asked = useRef<{ press?: number; tap?: Ray; bring?: boolean }>({})
+  const asked = useRef<{ tap?: Ray; bring?: boolean }>({})
   const steered = useRef(false)
   const mapped = useRef<unknown>(undefined)
 
@@ -214,7 +220,7 @@ function InRoom({ origin, voice, name, headHeight }: SessionProps) {
 
   /** Seats among the furniture, for an avatar who is free to notice them. */
   const sit = (eyes: Stand) => {
-    if (mapped.current === floor.area || director.busy || director.posture !== 'stand') return
+    if (mapped.current === floor.area || !notices(director)) return
     mapped.current = floor.area
     const seats = seatsIn(floor.surfaces, 0, floor.area, eyes)
     if (sameSeats(seats, director.stage.seats)) return
@@ -258,12 +264,12 @@ function InRoom({ origin, voice, name, headHeight }: SessionProps) {
       if (pointed) pointTo(pointed)
 
       const { tap, bring } = asked.current
-      asked.current = { press: asked.current.press }
+      asked.current = {}
       if (bring) {
         const ahead = { x: Math.sin(eyes.yaw), y: 0, z: Math.cos(eyes.yaw) }
         const spot = chooseSpot({ from: eyes, toward: ahead }, eyes, area, surfaces, talking)
-        if (spot.free) stand({ ...spot, yaw: heading(spot, eyes) }, frame, space)
-        placement.keep()
+        const pose = placement.recall(spot, eyes)
+        if (pose) stand(pose, frame, space)
       } else if (tap && placement.state === 'placing') {
         const spot = placement.choose()
         if (spot) stand(spot, frame, space)
@@ -281,7 +287,9 @@ function InRoom({ origin, voice, name, headHeight }: SessionProps) {
   useFrame(() => {
     const { waiting } = hold
     const state = tracking.lost ? 'lost' : placement.state
-    setRealRoom({ state, waiting, hint: hintFor(state, { name, phone, waiting, free: !placement.crowded }) })
+    const covered = session?.visibilityState === 'visible-blurred'
+    const free = !placement.crowded
+    setRealRoom({ state, waiting, hint: hintFor(state, { name, phone, waiting, covered, free }) })
   }, -18)
   useEffect(
     () => () => {
@@ -316,11 +324,12 @@ function InRoom({ origin, voice, name, headHeight }: SessionProps) {
         onPointerMove={(event) => void point(event)}
         onPointerDown={(event) => {
           point(event, true)
-          asked.current.press = event.pointerId
+          taps.press(event.pointerId)
         }}
+        onPointerLeave={(event) => taps.leave(event.pointerId)}
         onPointerUp={(event) => {
-          const ray = point(event)
-          if (asked.current.press === event.pointerId) asked.current = { tap: ray }
+          const tap = point(event)
+          if (taps.release(event.pointerId)) asked.current = { tap }
         }}
       >
         <boxGeometry args={[14, 6, 14]} />

@@ -4,6 +4,7 @@ import {
   FloorHits,
   Pointing,
   RingHolder,
+  Taps,
   chooseSpot,
   onFloor,
   openFloor,
@@ -156,5 +157,30 @@ describe('the floor from hit tests', () => {
     let level: number | undefined
     for (let i = 0; i < 12; i++) level = hits.add(-1.42, 0.05)
     expect(level).toBeCloseTo(-1.42)
+  })
+})
+
+describe('a tap on the room', () => {
+  test('begins and ends there', () => {
+    const taps = new Taps()
+    taps.press(1)
+    expect(taps.release(1)).toBe(true)
+    // Letting go again is not another one, and neither is a press that began on the panel.
+    expect(taps.release(1)).toBe(false)
+  })
+
+  test('is not one that has been to the panel, and leaves nothing behind for the next', () => {
+    const taps = new Taps()
+    taps.press(1)
+    taps.leave(1)
+    expect(taps.release(1)).toBe(false)
+  })
+
+  test('is one for two hands that press together, and the other hand cannot take it away', () => {
+    const taps = new Taps()
+    taps.press(1)
+    taps.press(2)
+    taps.leave(1)
+    expect([taps.release(1), taps.release(2)]).toEqual([false, true])
   })
 })

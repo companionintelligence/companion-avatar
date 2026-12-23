@@ -1,6 +1,15 @@
 import { expect, test } from 'vitest'
-import { delta, distance, free, heading, type Point } from '@ci-avatar/engine/walk'
-import { Placement, type Look } from './placement'
+import {
+  Director,
+  delta,
+  distance,
+  emptyStage,
+  free,
+  heading,
+  type Action,
+  type Point
+} from '@ci-avatar/engine/walk'
+import { Placement, notices, type Look } from './placement'
 
 const rect = (x: number, z: number, w: number, d: number): Point[] => [
   { x: x - w / 2, z: z - d / 2 },
@@ -75,4 +84,34 @@ test('keeps the old place when the visitor thinks better of it, if there is one'
   placement.again()
   placement.keep()
   expect(placement.state).toBe('here')
+})
+
+test('brought back where there is no room for it, the avatar stays and the visitor chooses a spot', () => {
+  const placement = new Placement(2)
+  run(placement, 0.1, at(1.2, -1))
+  placement.choose()
+  expect(placement.recall({ x: 0, z: -1.6, free: true }, visitor)).toMatchObject({ x: 0, z: -1.6, yaw: 0 })
+  expect(placement.state).toBe('here')
+  expect(placement.recall({ x: 0, z: -3, free: false }, visitor)).toBeUndefined()
+  expect(placement.state).toBe('placing')
+  placement.keep()
+  expect(placement.state).toBe('here')
+})
+
+test('an avatar who follows takes in a couch on the way, and one that is walking to a seat does not', () => {
+  const couch = { id: 'couch', label: 'Couch', words: ['couch'], x: 2, z: -2, yaw: 0, height: 0.45 }
+  const stage = { ...emptyStage, floor: { ...area, objects: [] }, seats: [couch] }
+  const after = (action: Action, seconds: number) => {
+    const director = new Director(stage, { solid: true })
+    director.order(action)
+    for (let t = 0; t < seconds; t += 1 / 60) director.tick(1 / 60, { viewer: { x: 0, z: 3 }, look: Math.PI })
+    return notices(director)
+  }
+  expect(after({ do: 'follow' }, 0.5)).toBe(true)
+  expect(after({ do: 'follow' }, 6)).toBe(true)
+  expect(after({ do: 'explore' }, 2)).toBe(true)
+  expect(after({ do: 'come' }, 0.5)).toBe(false)
+  expect(after({ do: 'come' }, 6)).toBe(true)
+  expect(after({ do: 'sit' }, 0.5)).toBe(false)
+  expect(after({ do: 'sit' }, 20)).toBe(false)
 })

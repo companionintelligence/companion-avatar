@@ -18,7 +18,7 @@ import {
 } from './navigation'
 import { courtyard, demoArea, shadow } from './court'
 import { Panel } from './panel'
-import { gripStops, inputHint } from './inputs'
+import { gripStops, inputHint, pointerMissing } from './inputs'
 import { frameWalker, resizeCourtyard } from './framing'
 import { Tracking } from './tracking'
 
@@ -195,10 +195,12 @@ export async function createWalk(
   const tell = () => {
     const source = session ? room.source : 'Practice courtyard'
     const held = walker.held && tracking.on && walker.status === 'Paused'
-    let message = performance.now() < until ? note : held ? 'Paused. Select Resume to carry on' : walker.status
+    let message = held ? 'Paused. Select Resume to carry on' : walker.status
     if (tool === 'Block') message = 'Point at an obstacle to mark or remove it'
     if (tool === 'Move me') message = 'Select a new position for yourself'
     if (tool === 'Place' || !placed) message = 'Select clear floor to place ' + story.name
+    // Why the last spot was refused, whatever it was chosen for.
+    if (performance.now() < until) message = note
     if (session && !area.bounds.length)
       message = 'Select clear floor corners in order · ' + room.manual.length + ' / 4'
     const mode = tool || walker.mode
@@ -222,10 +224,9 @@ export async function createWalk(
               ...(host.direct() ? ['Move'] : []),
               'More'
             ]
-      const hint =
-        missingRayAt !== undefined && performance.now() - missingRayAt > 2800
-          ? 'No pointer · Switch to hands or controllers, then re-enter AR'
-          : message + '   ·   ' + (pointing || source)
+      const hint = pointerMissing(missingRayAt, performance.now(), session.interactionMode)
+        ? 'No pointer · Switch to hands or controllers, then re-enter AR'
+        : message + '   ·   ' + (pointing || source)
       panel.update(head, look, hint, [...buttons, 'Exit'], mode)
     }
   }
@@ -284,6 +285,7 @@ export async function createWalk(
   }
   function at(p: Point) {
     if (!Number.isFinite(p.x + p.z)) return
+    until = 0
     if (!area.bounds.length && session) {
       if (room.manual.length >= 4 || distance(p, head) > 6) return
       room.manual.push({ ...p })

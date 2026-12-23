@@ -15,6 +15,12 @@ import { Component, Suspense, useEffect, useMemo, useRef, useState, type ReactNo
 import type { Object3D } from 'three'
 import { press } from './press'
 
+/**
+ * The library's rays pass through whatever is within 20 cm of the hand, and the panel hangs that near. A press
+ * would go to the floor behind it and send the avatar off.
+ */
+const ray = { ...press, minDistance: 0 }
+
 /** Real hands show through a camera. A model that only hides what is behind it keeps them in front. */
 const mask = { colorWrite: false, renderOrder: -1 }
 
@@ -40,7 +46,7 @@ export function Controller() {
   const real = useXR((state) => state.mode === 'immersive-ar')
   return (
     <>
-      <DefaultXRController model={false} grabPointer={false} rayPointer={press} />
+      <DefaultXRController model={false} grabPointer={false} rayPointer={ray} />
       <Optional>
         <XRControllerModel {...(real && mask)} />
       </Optional>
@@ -56,7 +62,7 @@ export function Hand() {
       <DefaultXRHand
         model={false}
         grabPointer={false}
-        rayPointer={press}
+        rayPointer={ray}
         touchPointer={{ ...press, downRadius: 0.015 }}
       />
       <Optional>

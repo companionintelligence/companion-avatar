@@ -1,4 +1,12 @@
-import { delta, heading, type Area, type Point, type Pose, type Surface } from '@ci-avatar/engine/walk'
+import {
+  delta,
+  heading,
+  type Area,
+  type Director,
+  type Point,
+  type Pose,
+  type Surface
+} from '@ci-avatar/engine/walk'
 import { chooseSpot, type Ray, type Spot } from './placing'
 
 /** What a frame has to say about the room. */
@@ -12,6 +20,15 @@ export interface Look {
   surfaces: readonly Surface[]
   /** The furthest spot that can be meant, metres. Left out for a hand that points. */
   most?: number
+}
+
+/**
+ * Whether the avatar can take in furniture that has just been found. On an errand it may be on its way to a
+ * seat that is not where it was. Following somebody into the next room, it has to.
+ */
+export function notices({ busy, posture, walker }: Director): boolean {
+  const roams = walker.mode === 'Follow' || walker.mode === 'Explore'
+  return posture === 'stand' && (!busy || roams)
 }
 
 /** How long a ring has been where there is no room before the visitor is told, seconds. */
@@ -69,6 +86,16 @@ export class Placement {
     this.state = 'placing'
     this.turned = 0
     this.stuck = 0
+  }
+
+  /** Bring it back to this spot in front of the visitor. With no room there, they choose another. */
+  recall({ x, z, free }: Spot, visitor: Point): Pose | undefined {
+    if (!free) {
+      this.again()
+      return undefined
+    }
+    this.keep()
+    return { x, z, yaw: heading({ x, z }, visitor) }
   }
 
   /** Leave it where it stands after all. */

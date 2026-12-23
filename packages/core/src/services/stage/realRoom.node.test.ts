@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { RealRoomState, leaveRealRoom, realRoom, setRealRoom } from './realRoom'
+import { RealRoomState, inRealRoom, leaveRealRoom, realRoom, setRealRoom } from './realRoom'
 
 afterEach(leaveRealRoom)
 
@@ -22,4 +22,14 @@ test('forgets the room, and who answered for it, when the visitor leaves', () =>
   expect(place).not.toHaveBeenCalled()
   expect(RealRoomState.get()).toMatchObject({ state: 'off', waiting: false })
   expect(RealRoomState.get().stage.seats).toHaveLength(0)
+})
+
+test('counts as the visitor’s own room from the first look for a floor until they leave', () => {
+  expect(inRealRoom()).toBe(false)
+  for (const state of ['looking', 'placing', 'here', 'lost'] as const) {
+    setRealRoom({ state })
+    expect(inRealRoom()).toBe(true)
+  }
+  leaveRealRoom()
+  expect(inRealRoom()).toBe(false)
 })

@@ -1,8 +1,8 @@
 import { useFrame } from '@react-three/fiber'
 import { useXR } from '@react-three/xr'
-import { useEffect, useState, type RefObject } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { Vector3, type Group } from 'three'
-import { onStageEvent } from '../../../services/stage'
+import { onStageEvent, sight } from '../../../services/stage'
 import { hands } from './link'
 
 /** The middle of a palm: a controller's grip is made to be there, and a bare hand has a joint near it. */
@@ -20,6 +20,8 @@ export function useHands(origin: RefObject<Group | null>) {
   const session = useXR((state) => state.session)
   const space = useXR((state) => state.originReferenceSpace)
   const [places] = useState(() => [new Vector3(), new Vector3()])
+  /** What each of the hands holds, in the same order. */
+  const pads = useRef<(Gamepad | undefined)[]>([])
 
   // After the origin has been put where the visitor is, and before the avatar.
   useFrame((_, _dt, frame) => {
@@ -32,6 +34,7 @@ export function useHands(origin: RefObject<Group | null>) {
       const place = places[hands.length]
       if (!pose || !place) continue
       const { x, y, z } = pose.transform.position
+      pads.current[hands.length] = source.gamepad
       hands.push(from.localToWorld(place.set(x, y, z)))
     }
   }, -19)
@@ -45,10 +48,12 @@ export function useHands(origin: RefObject<Group | null>) {
   useEffect(
     () =>
       onStageEvent((event) => {
-        if (event.type !== 'met') return
-        for (const { gamepad } of session?.inputSources ?? [])
-          void gamepad?.hapticActuators?.[0]?.pulse?.(0.7, event.way === 'five' ? 70 : 220)
+        const { palm } = sight
+        if (event.type !== 'met' || !palm) return
+        const apart = hands.map((hand) => hand.distanceTo(palm))
+        const pad = pads.current[apart.indexOf(Math.min(...apart))]
+        void pad?.hapticActuators?.[0]?.pulse?.(0.7, event.way === 'five' ? 70 : 220)
       }),
-    [session]
+    []
   )
 }

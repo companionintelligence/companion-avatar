@@ -155,6 +155,27 @@ export class RingHolder {
   }
 }
 
+/** Knows a tap on the room: a press that begins on it, ends on it, and has not been on the panel in between. */
+export class Taps {
+  private pressed?: number
+
+  press(pointer: number) {
+    this.pressed = pointer
+  }
+
+  /** The pointer is on something else now. */
+  leave(pointer: number) {
+    if (this.pressed === pointer) this.pressed = undefined
+  }
+
+  /** Whether letting go here makes it a tap. */
+  release(pointer: number): boolean {
+    const tapped = this.pressed === pointer
+    this.leave(pointer)
+    return tapped
+  }
+}
+
 /** How still a pointing hand has to be, and for how long, to mean the spot, metres and milliseconds. */
 const steady = { within: 0.25, long: 350 }
 

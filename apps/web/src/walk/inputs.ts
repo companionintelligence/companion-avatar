@@ -17,6 +17,11 @@ export function inputHint(input: Source) {
   }
 }
 
+/** Whether the strip says that nothing points at it. On a phone nothing does until a finger touches the glass. */
+export function pointerMissing(since: number | undefined, now: number, mode?: XRInteractionMode) {
+  return mode !== 'screen-space' && since !== undefined && now - since > 2800
+}
+
 export function gripStops(input: Source, active: boolean, placed: boolean) {
   return active && placed && inputKind(input) === 'controller'
 }

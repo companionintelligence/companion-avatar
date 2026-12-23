@@ -176,6 +176,9 @@ try {
       extra = 8
     const shot = async (label) => page.screenshot({ path: out + '/walk-' + story + '-' + label + '.jpg' })
     await shot('place')
+    // The table is no place to stand.
+    await click(530, 560)
+    await wait('That spot is blocked')
     await click(294, 565)
     await wait('Ready')
     await click(788, 568)
