@@ -1,5 +1,10 @@
 import { useState, useEffect } from "react";
 
+/** The desktop guide draws with WebGPU only at an address that asks for it. Immersive sessions need WebGL. */
+export function requestsWebGPU() {
+  return typeof location !== 'undefined' && new URLSearchParams(location.search).get('renderer') === 'webgpu'
+}
+
 export const useHasWebGPU = () => {
     const [available, setAvailable] = useState<boolean>(true);
   

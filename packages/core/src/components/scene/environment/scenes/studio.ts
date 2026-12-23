@@ -12,7 +12,8 @@ export const studio: SceneSpec = {
     portraitCameraDistance: 1.46,
     cameraTargetDrop: 0,
     portraitCameraTargetDrop: 0,
-    iblIntensity: 1,
+    // Any more burns out the folds of a white shirt, and a fair forehead over it.
+    iblIntensity: 0.45,
     rigScale: 1
   },
   stage: {

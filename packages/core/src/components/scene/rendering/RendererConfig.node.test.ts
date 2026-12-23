@@ -85,6 +85,15 @@ describe('device tier', () => {
     expect(getRenderQuality(capabilities).shadowMapSize).toBe(512)
   })
 
+  // three draws 'soft' and 'basic' alike, with edges like stairs.
+  it.each([
+    ['filters the edges of shadows on a desktop', MAC_UA, 0, 'percentage'],
+    ['spares the chip of a tablet that', IPAD_UA, 5, 'basic']
+  ])('%s', async (_label, userAgent, touchPoints, edges) => {
+    asDevice(userAgent, touchPoints, 1280)
+    expect(getRenderQuality(await detectCapabilities())).toMatchObject({ useShadows: true, shadowEdges: edges })
+  })
+
   it('keeps an Android tablet on the tablet tier', async () => {
     asDevice(ANDROID_TABLET_UA, 5, 1280)
     const capabilities = await detectCapabilities()

@@ -13,13 +13,13 @@ const startingSelection = async (stored: string | null): Promise<string> => {
 describe('avatarState: the stored avatar selection', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it('loads the new file for one that was replaced', async () => {
-    expect(await startingSelection('/assets/avatars/humgen-aria-01.vrm')).toBe(AvatarOptions.Aria)
+  it.each(['humgen-aria-01.vrm', 'humgen-aria-02.vrm'])('loads the new file for %s, which was replaced', async (file) => {
+    expect(await startingSelection(`/assets/avatars/${file}`)).toBe(AvatarOptions.Aria)
   })
 
   it('loads the one that is left of two that were the same', async () => {
     const jack = '/assets/avatars/25-1-3_CI_model_male_Jack.glb'
-    expect(await startingSelection(jack)).toBe(AvatarOptions['Glasses Short Hair'])
+    expect(await startingSelection(jack)).toBe(AvatarOptions.Noor)
   })
 
   it('keeps any other selection', async () => {

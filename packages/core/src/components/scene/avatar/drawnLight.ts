@@ -1,11 +1,12 @@
 import type { Material, ShaderMaterial } from 'three'
 
 const BY_EVERY_LIGHT = 'getDiffuse( material, shading, directLight.color )'
-const BY_ANGLE = 'getDiffuse( material, shading, directLight.color * smoothstep( -1.0, 1.0, dotNL ) )'
+const BY_ANGLE = 'getDiffuse( material, shading, directLight.color * pow2( 0.5 * dotNL + 0.5 ) )'
 
 /**
  * A drawn (MToon) material adds up every light in full, even one that shines on the avatar’s back: the sun in
- * a room’s window burns face and clothes out. With this, a light counts by how far in front of a spot it is.
+ * a room’s window burns face and clothes out. With this, a light counts by how far in front of a spot it is:
+ * softer than on real skin, so that a drawn face keeps its flat look, and nothing at all from behind.
  */
 export const lightByAngle = (materials: Material[] = []) => {
   for (const material of materials as ShaderMaterial[]) {

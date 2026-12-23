@@ -48,6 +48,11 @@ export interface RenderQuality {
   outputColorSpace: THREE.ColorSpace
   maxLights: number
   useShadows: boolean
+  /**
+   * How the canvas draws the edge of a shadow: filtered, or with one sample a pixel where the chip is a phone's.
+   * Not 'soft': this version of three no longer has it, and draws it like 'basic'.
+   */
+  shadowEdges: 'percentage' | 'basic'
   /** Whether the avatar's own meshes receive shadows. With shadows on, they cast onto the floor either way. */
   avatarSelfShadows: boolean
   useFXAA: boolean
@@ -160,7 +165,7 @@ export const getRenderQuality = (capabilities: DeviceCapabilities, forceQuality?
   }
 
   // Base settings
-  const settings: Record<'low' | 'medium' | 'high', Omit<RenderQuality, 'avatarSelfShadows'>> = {
+  const settings: Record<'low' | 'medium' | 'high', Omit<RenderQuality, 'shadowEdges' | 'avatarSelfShadows'>> = {
     low: {
       shadowMapSize: 512,
       antialiasing: false,
@@ -199,9 +204,13 @@ export const getRenderQuality = (capabilities: DeviceCapabilities, forceQuality?
     }
   }
 
-  // An iPad's shadows are unfiltered (BasicShadowMap) and its 1024 map covers 10 m, about a centimetre a
-  // texel, so a figure that shades itself shows square patches on the face, hair and clothes.
-  return { ...settings[quality], avatarSelfShadows: !capabilities.isIPad }
+  return {
+    ...settings[quality],
+    shadowEdges: capabilities.isMobile ? 'basic' : 'percentage',
+    // An iPad's shadows are unfiltered and its 1024 map covers 10 m, about a centimetre a texel, so a figure
+    // that shades itself shows square patches on the face, hair and clothes.
+    avatarSelfShadows: !capabilities.isIPad
+  }
 }
 
 /**
@@ -232,12 +241,6 @@ export const configureRenderer = (
 ): void => {
   // Set pixel ratio
   renderer.setPixelRatio(quality.pixelRatio)
-
-  // Enable/disable shadows
-  renderer.shadowMap.enabled = quality.useShadows
-  if (quality.useShadows) {
-    renderer.shadowMap.type = capabilities.isMobile ? THREE.BasicShadowMap : THREE.PCFSoftShadowMap
-  }
 
   // Tone mapping
   renderer.toneMapping = quality.toneMapping

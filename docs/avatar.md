@@ -13,9 +13,13 @@ Code: `packages/core/src/components/scene/avatar/` (`AvatarModel.tsx`, `AvatarOp
 whatever the rig exposes, and loads the animation catalog for that skeleton. Selecting a
 new model remounts cleanly (fresh refs/effects).
 
+[`avatarFile.ts`](../packages/core/src/components/scene/avatar/avatarFile.ts) reads the file. The first
+avatar's sets out before the 3D view is ready to ask for it. An avatar that was replaced, or passed over on
+its way, is let go of ([test](../packages/core/src/components/scene/avatar/avatarFile.dom.test.tsx)).
+
 ```mermaid
 flowchart TD
-  sel["AvatarState.selectedModel"] --> load["useLoader(GLTFLoader + VRMLoaderPlugin)"]
+  sel["AvatarState.selectedModel"] --> load["useAvatarFile (GLTFLoader + VRMLoaderPlugin)"]
   load --> isvrm{"path ends .vrm ?"}
   isvrm -->|VRM| vrm["vrm.expressionManager<br/>vrm.humanoid"]
   isvrm -->|GLB| glb["traverse scene:<br/>morph targets + bones"]
@@ -63,7 +67,8 @@ flowchart LR
 ## Face system B — emotes / mood
 
 `EmotionType` → a `FacialTarget` (ARKit-vocabulary channels) + head/gaze, with automatic
-blink, gaze, and facial ticks, and a barge-in relax. `EmotionType` =
+blink and gaze, and a barge-in relax. A drawn person shows the whole faces in its file instead
+([looks](animation.md#looks)). `EmotionType` =
 `neutral · happy · angry · sad · fear · disgust · love · sleep · alert`.
 
 | Emotion | Signature facial channels (from `moodConfigurations`) |
@@ -117,11 +122,11 @@ folder: every file is in the catalog, has a name, and has a head and two eyes th
 | Family | Avatars | Face |
 |---|---|---|
 | GLB, Microsoft Rocketbox (Biped skeleton, `mid` level) | the cast below, all but Companion | ARKit shapes and the 15 visemes |
-| VRM 1.0, made with HumGen | Aria | ARKit-52 as custom expressions |
+| VRM 1.0, made with HumGen | Aria | five visemes, and most of ARKit-52 as custom expressions |
 | GLB, our own figure | Companion | the 15 visemes, a smile and blinks |
-| GLB, Ready Player Me | Greg (default), Ash, Cara, Courtney, Shanee, Brad, Glasses Short Hair, Unbranded Woman Short Hair, RPM Mixamo T-Pose | ARKit shapes and the 15 visemes |
-| GLB, Ready Player Me, one morph | Brit, Liam, Liam CES | `mouthOpen` and `mouthSmile` |
-| VRM, illustrated | Work Boy, Casual Person, Casual Man, Yuki, Kenji, Sport Boy, Sport Woman | five visemes and the emotion presets |
+| GLB, Ready Player Me | Greg (default), Ash, Cara, Courtney, Shanee, Brad, Noor, Tess, Nia | ARKit shapes and the 15 visemes |
+| GLB, Ready Player Me, one morph | Brit, Liam, Liam in silver | `mouthOpen` and `mouthSmile` |
+| VRM, illustrated | Toby, Rowan, Marco, Yuki, Kenji, Finn, Lena | five visemes and the emotion presets |
 | VRM, unbound expressions | Erik, Mira, Scout | body motion only |
 
 Three more VRM avatars, all CC0, are fetched when somebody chooses one (`cc0Avatars.ts`). Everything else about where
@@ -171,7 +176,8 @@ all the rest from. That makes it 200 KB instead of 1.2 MB. Her own file has to s
 |---|---|
 | `scripts/avatars/outfits.mjs` | the other clothes: only pixels with the garment's own colour change |
 | `scripts/avatars/companion.mjs` | the Companion, from the figure that Companion Unity builds: larger, with eyes that turn, in four colours |
-| `scripts/avatars/portraits.mjs` | the pictures for the picker, taken in the app: all framed by the eyes and the top of the head |
+| `scripts/avatars/aria.mjs` | Aria as she ships, from her export: hair, brows, lashes, mouth, neckline and materials |
+| `scripts/avatars/portraits.mjs` | the pictures for the picker, taken in the app and in the studio's light: all framed by the eyes and the top of the head |
 
 ### Adding an avatar
 
@@ -195,7 +201,7 @@ quantised clips are a little short of unit length.
 `Greg` is the default because it is fully rigged (ARKit morphs + Oculus visemes), so the
 out-of-box companion lip-syncs and emotes.
 
-The **one-morph** heads (Brit, Liam, Liam CES) carry only `mouthOpen` and `mouthSmile`, read from
+The **one-morph** heads (Brit, Liam, Liam in silver) carry only `mouthOpen` and `mouthSmile`, read from
 their GLB files. Speech can open the mouth and nothing else: the acoustic tier writes `jawOpen`,
 which reaches `mouthOpen` through the rig's legacy alias, and the timed tiers' `viseme:` keys are
 folded onto the same jaw (`packages/engine/src/face/rigs/visemeFold.ts`), so the jaw follows the
@@ -251,11 +257,14 @@ flowchart LR
   rest --> exp["bind VRM expressions:<br/>5 visemes + presets + ARKit-52 custom"]
   exp --> vrm["export .vrm (io_scene_vrm)"]
   vrm --> bind["optimize, then bring the mesh<br/>into the skeleton's pose"]
+  bind --> looks["repair hair, lashes, mouth shapes,<br/>neckline and materials"]
 ```
 
 Entry: `pipeline/generate_vrm.py` + `lib/vrm_export.py`. The export moves the skeleton into a T-pose and
 leaves the mesh in HumGen's A-pose, so raised arms would stretch. `scripts/rebind-aria-vrm.mjs` brings the
 two together before the file ships ([commands](../pipeline/README.md#native-vrm-10-path-generate_vrmpy--the-recommended-avatar-export)).
+The export also loses much of her looks: `scripts/avatars/aria.mjs` says what, and puts it right, and
+[`aria.test.mjs`](../scripts/avatars/aria.test.mjs) checks the shipped file for it.
 After that the `.vrm` drops into the catalog like any VRM and is validated visually via the capture harness.
 
 [`vrmBind.node.test.ts`](../packages/core/src/components/scene/avatar/vrmBind.node.test.ts) measures in every VRM of the

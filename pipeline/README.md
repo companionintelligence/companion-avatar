@@ -303,13 +303,15 @@ one):
 
 ```bash
 node scripts/optimize-vrm.mjs ~/humgen-aria-export.vrm ~/humgen-aria-optimized.vrm
-node scripts/rebind-aria-vrm.mjs ~/humgen-aria-optimized.vrm assets/avatars/humgen-aria-02.vrm \
+node scripts/rebind-aria-vrm.mjs ~/humgen-aria-optimized.vrm ~/humgen-aria-rebound.vrm \
   --correctives ~/humgen-aria-export.vrm
+node scripts/avatars/aria.mjs ~/humgen-aria-rebound.vrm assets/avatars/humgen-aria-03.vrm
 ```
 
-The repair script has this body's joints (`--seed 6`) written into it, so another
-human needs its own. `/assets/` is cached for a year: a changed avatar needs a new
-file name.
+The last step repairs how she looks: hair, brows and lashes, the mouth shapes, the
+neckline and the materials. Both repair scripts have this body (`--seed 6`) written
+into them, so another human needs its own. `/assets/` is cached for a year: a changed
+avatar needs a new file name.
 
 ### Verified io_scene_vrm 4.3.1 API + the hard-won gotchas
 

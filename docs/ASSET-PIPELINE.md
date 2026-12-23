@@ -157,7 +157,7 @@ came out.
 7. **Licensing** — HumGen has a separate "Human Generator Asset License" governing
    commercial use of generated humans. RPM library is free but "intended for RPM avatars" —
    Strategy D keeps outputs on the RPM skeleton (the intended use). For the files already in
-   `assets/` (humgen-aria-02 and the RPM clips included), the owner stated it has permission to
+   `assets/` (humgen-aria-03 and the RPM clips included), the owner stated it has permission to
    redistribute them on 2026-11-14, and the native builds ship them; `NOTICE.md` credits them. A
    new generated avatar or clip still needs its licence checked before it is added.
 

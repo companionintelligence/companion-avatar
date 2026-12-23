@@ -89,7 +89,7 @@ was not measured again:
   recorded voices 7.3.
 - The 10 VRM files under `assets/avatars/vrm/` total 119.0 MB. `NOTICE.md` records their embedded
   terms: redistribution prohibited, author only, or no commercial use. Two are VRoid Hub terms.
-- `assets/avatars/humgen-aria-02.vrm` (22.6 MB) is Companion Intelligence's own avatar, made with
+- `assets/avatars/humgen-aria-03.vrm` (21.8 MB) is Companion Intelligence's own avatar, made with
   Human Generator 3D. The four Companion avatars (0.7 MB) are Companion Intelligence's own as well.
 - The 12 Ready Player Me avatars total 46.2 MB. They are Avatar Creator output, published under
   CC BY-NC 4.0. Eleven carry the glTF copyright "Ready Player Me". `rpm-mixamo-t-posed.glb`, which

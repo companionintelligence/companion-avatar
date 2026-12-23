@@ -38,7 +38,7 @@ export const LogoOverlay = ({ logoSrc = '/assets/2024_CI__Logo_Banner_Color.svg'
             pointerEvents: 'none'
           }}
           src={logoSrc}
-          alt="Logo"
+          alt="Companion Intelligence"
         />
       </div>
     </div>

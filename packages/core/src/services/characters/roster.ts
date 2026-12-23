@@ -23,7 +23,7 @@ const limits: Readonly<Record<string, string>> = {
   [AvatarOptions.Mira]: 'Body motion only',
   [AvatarOptions.Brit]: 'Basic mouth motion',
   [AvatarOptions.Liam]: 'Basic mouth motion',
-  [AvatarOptions['Liam CES']]: 'Basic mouth motion'
+  [AvatarOptions['Liam in silver']]: 'Basic mouth motion'
 }
 
 const choices = (avatars: Readonly<Record<string, string>>, note?: string): Choice[] =>

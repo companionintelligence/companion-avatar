@@ -63,7 +63,7 @@ The main `Scene3D.tsx` now includes:
 - **Ambient** - Base illumination (0.5 intensity)
 
 Shadow settings adapt to device:
-- Desktop: PCF Soft Shadows at 2048px
+- Desktop: filtered (PCF) shadows at 2048px
 - Mobile: Basic Shadows at 512px or disabled
 
 #### Performance Optimizations

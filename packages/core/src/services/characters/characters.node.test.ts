@@ -35,6 +35,9 @@ describe('the cast', () => {
     expect(characterName(AvatarOptions['Rocketbox Female 07'])).toBe('June')
     expect(characterName(AvatarOptions.Aria)).toBe('Aria')
     expect(characterName('orb:violet')).toBe('Violet Orb')
+    // As files are called: "RPM Mixamo T-Pose", "Unbranded Woman Short Hair".
+    for (const { avatars } of ROSTER)
+      for (const { name } of avatars) expect(name).not.toMatch(/RPM|CES|T-Pose|\b(Boy|Man|Woman|Person|Hair)\b/)
     expect(characterName('https://example.com/me.vrm')).toBeUndefined()
     expect(characterFor(null)).toBeUndefined()
   })

@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
-const source = `/@fs${root}packages/core/src/services/`
+const source = `/@fs${root}packages/core/src/`
 const [server = 'http://127.0.0.1:5173', ...only] = process.argv.slice(2)
 
 const width = 160
@@ -36,8 +36,12 @@ await page.addInitScript(() => {
 })
 
 /** Lets some time pass in the scene, then takes its picture: the eyes always in the same place, a head always as big. */
-async function pose({ namedEyes, seconds }) {
+async function pose({ namedEyes, studioScene, seconds }) {
   const { namedEyeNodes } = await import(namedEyes)
+  const { studio } = await import(studioScene)
+  // They greet when they arrive, some for ten seconds. Here they only stand.
+  const { captureClip, listClips } = window.__harness
+  captureClip(listClips().find((clip) => /idle/i.test(clip)))
   const { setFrameloop, clock } = window.stage().getState()
   setFrameloop('never')
   for (let now = clock.elapsedTime, end = now + seconds; now < end; now += 1 / 30)
@@ -72,6 +76,8 @@ async function pose({ namedEyes, seconds }) {
     camera.position.set(x, aim, z + tall / 2 / Math.tan(Math.PI / 18))
     camera.lookAt(x, aim, z)
   }
+  // This page has more of the studio’s light than the app, enough to burn out a white shirt.
+  scene.environmentIntensity = studio.look.iblIntensity
   gl.render(scene, camera)
 }
 
@@ -90,7 +96,7 @@ try {
     return listed
       .map(({ name, source }) => ({ name, source, file: portraitOf(source) }))
       .filter((each) => each.file)
-  }, `${source}characters/index.ts`)
+  }, `${source}services/characters/index.ts`)
 
   for (const { name, source: avatar, file } of avatars) {
     if (only.length && !only.includes(name)) continue
@@ -101,8 +107,12 @@ try {
       window.__harness.selectAvatar(avatar)
     }, avatar)
     await page.waitForFunction(() => window.__avatarLoaded)
-    // Long enough for the wave they greet with to be over.
-    await page.evaluate(pose, { namedEyes: `${source}emote/modules/faceFrame.ts`, seconds: 8 })
+    // Long enough for hair and clothes to hang still.
+    await page.evaluate(pose, {
+      namedEyes: `${source}services/emote/modules/faceFrame.ts`,
+      studioScene: `${source}components/scene/environment/scenes/studio.ts`,
+      seconds: 3
+    })
     const taken = join(scratch, 'portrait.png')
     await page.screenshot({ path: taken })
     const portrait = join(root, file)

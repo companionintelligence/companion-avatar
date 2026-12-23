@@ -11,7 +11,8 @@ export const AVATAR_SELECTION_STORAGE_KEY = 'ci_avatar_selected_model'
  */
 const REPLACED_MODELS = new Map([
   ['/assets/avatars/humgen-aria-01.vrm', AvatarOptions.Aria],
-  ['/assets/avatars/25-1-3_CI_model_male_Jack.glb', AvatarOptions['Glasses Short Hair']]
+  ['/assets/avatars/humgen-aria-02.vrm', AvatarOptions.Aria],
+  ['/assets/avatars/25-1-3_CI_model_male_Jack.glb', AvatarOptions.Noor]
 ])
 
 function readSelectedModel(): string {

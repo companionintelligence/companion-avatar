@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { canUseDesktopGPU, requestsWebGPU } from './guideRenderer'
+import { requestsWebGPU } from '../../../utils/useHasWebGPU'
+import { canUseDesktopGPU } from './guideRenderer'
 
 describe('desktop guide renderer', () => {
   it('requires a deliberate request', () => {

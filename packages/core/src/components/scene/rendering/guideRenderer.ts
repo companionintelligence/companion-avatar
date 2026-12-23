@@ -1,10 +1,5 @@
 import { WebGLRenderer } from 'three'
 
-/** Select WebGPU explicitly for the desktop guide. Keep immersive sessions on the XR-compatible GL path. */
-export function requestsWebGPU() {
-  return typeof location !== 'undefined' && new URLSearchParams(location.search).get('renderer') === 'webgpu'
-}
-
 export async function canUseDesktopGPU(xr?: Pick<XRSystem, 'isSessionSupported'>) {
   if (!xr) return true
   try {
