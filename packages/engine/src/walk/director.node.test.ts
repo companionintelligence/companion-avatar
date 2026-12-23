@@ -297,6 +297,48 @@ describe('sitting', () => {
     expect(director.posture).toBe('stand')
   })
 
+  test('never sits down on a person who has the seat already', () => {
+    const { director, ask, run, see, events } = on(room, { solid: true })
+    const viewer = { x: 2.45, z: -1 }
+    see({ viewer, look: -Math.PI / 2 })
+    ask('Sit down')
+    run()
+    expect(director.posture).toBe('stand')
+    expect(events.at(-1)).toMatchObject({ type: 'refused', trouble: 'blocked' })
+    // Nor when they take it while the avatar is on its way, or is turning round to sit down.
+    for (const late of [
+      () => distance(director.position, { x: 2.5, z: -1 }) < 1.4,
+      () => director.walker.status === 'Sitting down'
+    ]) {
+      see({ viewer: visitor.viewer })
+      ask('Sit down')
+      run(30, late)
+      see({ viewer })
+      run()
+      expect(director.posture).toBe('stand')
+      expect(events.at(-1)).toMatchObject({ type: 'refused', trouble: 'blocked' })
+    }
+  })
+
+  test('gets up past somebody who stands in front of the seat, not into them', () => {
+    const { director, ask, run, see } = on(room, { solid: true })
+    ask('Sit down')
+    run()
+    expect(director.posture).toBe('seated')
+    const viewer = { x: 1.25, z: -1.1 }
+    see({ viewer })
+    const from = distance(director.position, viewer)
+    ask('Stand up')
+    let nearest = Infinity
+    run(8, () => {
+      nearest = Math.min(nearest, distance(director.position, viewer))
+      return false
+    })
+    expect(director.posture).toBe('stand')
+    expect(nearest).toBeGreaterThan(from - 0.01)
+    expect(free(director.position, room.floor)).toBe(true)
+  })
+
   test('says so when there is nowhere to sit', () => {
     const { ask, run, events } = on({ ...room, seats: [] })
     ask('Sit down')
@@ -496,6 +538,58 @@ describe('so far and no further', () => {
     }
   })
 
+  test('steps back from somebody who has come too close, and never toward them', () => {
+    const { director, ask, run, see, events } = on(field, { solid: true })
+    see({ viewer: { x: 0, z: 0.6 } })
+    // It is giving way already when it is asked.
+    run(0.2, () => false)
+    ask('Step back')
+    let last = distance(director.position, { x: 0, z: 0.6 })
+    let fastest = 0
+    run(20, () => {
+      const now = distance(director.position, { x: 0, z: 0.6 })
+      expect(now).toBeGreaterThan(last - 1e-6)
+      fastest = Math.max(fastest, (now - last) * 60)
+      last = now
+      return !director.busy
+    })
+    expect(last).toBeGreaterThan(1.3)
+    expect(fastest).toBeLessThan(0.6)
+    expect(events).toEqual([{ type: 'done', action: { do: 'back' } }])
+  })
+
+  test('gets out from between a wall and somebody close to it', () => {
+    const viewer = { x: -2, z: 1.86 }
+    const { director, ask, run, see, events } = on(room, { solid: true })
+    see({ viewer, look: 0 })
+    director.place({ x: -2, z: 2.66, yaw: Math.PI })
+    ask('Go to the window')
+    let nearest = Infinity
+    run(20, () => {
+      nearest = Math.min(nearest, distance(director.position, viewer))
+      return !director.busy
+    })
+    expect(events.at(-1)).toEqual({ type: 'done', action: { do: 'go', to: 'window' } })
+    expect(nearest).toBeGreaterThan(0.79)
+  })
+
+  test('says so when somebody has it in a corner, and goes when they make way', () => {
+    const viewer = { x: 3.1, z: 2.1 }
+    const { director, ask, run, see, names } = on(room, { solid: true })
+    const corner = { x: 3.65, z: 2.65, yaw: -2.4 }
+    see({ viewer, look: 0.8 })
+    director.place(corner)
+    ask('Go to the window')
+    expect(run(10)).toBeLessThan(5)
+    expect(names()).toEqual(['refused'])
+    expect(distance(director.position, corner)).toBeLessThan(0.01)
+    ask('Go to the window')
+    run(1.5, () => false)
+    see({ viewer: { x: 0, z: 0 } })
+    run()
+    expect(distance(director.position, { x: -3.1, z: -0.6 })).toBeLessThan(0.02)
+  })
+
   test('makes room before it dances, and not before it waves', () => {
     const { director, ask, run, events } = on(field)
     ask('Come here')
@@ -544,6 +638,44 @@ describe('steering by hand', () => {
       expect(free(director.position, room.floor)).toBe(true)
     }
     expect(director.walker.travelled).toBeGreaterThan(8)
+  })
+
+  test('an order given meanwhile waits until the visitor lets go', () => {
+    const { director, ask, run } = on()
+    const steer = (right: number) =>
+      run(6, () => {
+        director.steer(right, 0, 1 / 60)
+        expect(director.point).toBeUndefined()
+        return false
+      })
+    ask('Go to the shelf')
+    steer(1)
+    ask('Point at the window')
+    steer(-1)
+    run(6, () => {
+      director.steer(0, 0, 1 / 60)
+      return !!director.point
+    })
+    expect(director.point).toEqual([-3.9, 1.5, -1])
+  })
+
+  test('stops in front of the camera of a flat screen, passes it by, and walks off again', () => {
+    const { director, run } = on()
+    const steer = (right: number, forward: number) => {
+      let near = Infinity
+      run(6, () => {
+        director.steer(right, forward, 1 / 60)
+        near = Math.min(near, distance(director.position, visitor.viewer))
+        return false
+      })
+      return near
+    }
+    expect(steer(0, -1)).toBeGreaterThan(1.05)
+    expect(director.position.x).toBeCloseTo(0, 1)
+    expect(steer(0.7, -0.7)).toBeGreaterThan(1.05)
+    expect(director.position.z).toBeGreaterThan(visitor.viewer.z)
+    steer(0, 1)
+    expect(director.position.z).toBeLessThan(-1)
   })
 
   test('gets up from a seat first', () => {
@@ -761,6 +893,27 @@ describe('carrying on', () => {
     ask('Keep going')
     run(1, () => false)
     expect(director.walker.mode).toBe('Follow')
+  })
+
+  test('goes on to the spot that was pointed at, wherever the hand has moved since', () => {
+    const spot = { x: 1.6, z: 1.4 }
+    const { director, ask, run, see } = on()
+    see({ aim: spot })
+    ask('Go over there')
+    run(0.6, () => false)
+    ask('Stop')
+    see({ aim: { x: -2, z: 1 } })
+    run(1, () => false)
+    ask('Keep going')
+    run()
+    expect(distance(director.position, spot)).toBeLessThan(0.02)
+    // Nor does it follow the hand while something else comes first.
+    see({ aim: spot })
+    ask('Take two steps back, then go over there')
+    run(0.3, () => false)
+    see({ aim: { x: -2, z: 1 } })
+    run()
+    expect(distance(director.position, spot)).toBeLessThan(0.02)
   })
 
   test('has to be named once the talk has moved on, and is forgotten after a while', () => {

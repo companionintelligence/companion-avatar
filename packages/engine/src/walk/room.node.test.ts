@@ -116,6 +116,15 @@ describe('somewhere to sit in a real room', () => {
     expect(distance(step(director.position, director.yaw, -seatDepth), seats[0])).toBeLessThan(0.05)
   })
 
+  test('is beside a visitor who is on the couch already, or nowhere when they fill it', () => {
+    const settled = { x: 2.05, z: 0.35 }
+    const [seat] = seatsIn([couch], 0, area(couch), settled)
+    expect(distance(seat, settled)).toBeGreaterThan(0.6)
+    expect(seat.z).toBeLessThan(0)
+    const short = flat(0.47, rect(2.1, 0, 0.6, 0.9), 'couch')
+    expect(seatsIn([short], 0, area(short), { x: 2.05, z: 0 })).toEqual([])
+  })
+
   test('is nowhere with no clear floor in front, or at the wrong height', () => {
     const blocked = flat(0.45, rect(1.2, 0, 0.7, 2.4), 'table')
     expect(seatsIn([couch], 0, area(couch, blocked), visitor)).toEqual([])

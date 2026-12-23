@@ -107,10 +107,12 @@ export function StageTouch({ stage, inXR, headHeight }: StageTouchProps) {
   )
 }
 
-/** The avatar, for a headset's ray. It waves back, and is out of the way while it is being placed. */
+/** The avatar, for a tap or a headset's ray. It waves back, and is out of the way while it is being placed. */
 export function AvatarTouch() {
   const [{ ready }] = useSimpleStore(StageState) as [StageStatus, unknown]
   const [{ state }] = useSimpleStore(RealRoomState) as [RealRoomStatus, unknown]
+  const [over, setOver] = useState(false)
+  useCursor(over)
   return (
     <mesh
       name="avatar-touch"
@@ -120,8 +122,13 @@ export function AvatarTouch() {
       pointerEventsType={{ allow: 'ray' }}
       onClick={(event) => {
         event.stopPropagation()
-        direct({ do: 'perform', move: 'wave' })
+        if (!wasDrag(event)) direct({ do: 'perform', move: 'wave' })
       }}
+      onPointerOver={(event) => {
+        event.stopPropagation()
+        setOver(true)
+      }}
+      onPointerOut={() => setOver(false)}
     >
       <cylinderGeometry args={[0.24, 0.24, 1.7, 12]} />
     </mesh>

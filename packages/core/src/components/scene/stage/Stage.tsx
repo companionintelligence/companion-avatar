@@ -2,16 +2,8 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useXR } from '@react-three/xr'
 import { useCallback, useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react'
 import { useSimpleStore } from '@hexafield/simple-store/react'
-import {
-  Matrix4,
-  Raycaster,
-  Vector3,
-  type DirectionalLight,
-  type Group,
-  type Mesh,
-  type PerspectiveCamera
-} from 'three'
-import { delta as turnBetween, distance, wholeBody, type Action } from '@ci-avatar/engine/walk'
+import { Matrix4, Vector3, type DirectionalLight, type Group, type Mesh, type PerspectiveCamera } from 'three'
+import { delta as turnBetween, distance, type Action, type Point } from '@ci-avatar/engine/walk'
 import { ConversationStatusState } from '../../../services/conversation/conversationStatus'
 import {
   StageState,
@@ -29,12 +21,14 @@ import { playClap } from '../../../services/stage/clap'
 import { setEars, setVoicePosition } from '../../../services/tts/audioGraph'
 import { AvatarState } from '../avatar/avatarState'
 import { isOrbAvatarSource } from '../avatar/orb/orbCatalog'
-import { avatarName, roomName, type SceneSpec } from '../environment/scenes'
+import { avatarName, type SceneSpec } from '../environment/scenes'
 import { handTurn, hands, hold } from '../xr/link'
 import { stageAnchors } from './anchors'
-import type { Onlooker } from './onlooker'
+import { clearance } from './clearance'
+import type { Onlooker, Place } from './onlooker'
 import { FootShadow, GoalMark, StudioFloor } from './StageMarks'
 import { AvatarTouch, StageTouch } from './StageTouch'
+import { uncovered } from './uncovered'
 import { useArrowKeys } from './useArrowKeys'
 
 /** The part of OrbitControls that is moved along with the avatar. */
@@ -63,40 +57,14 @@ interface StageProps {
   children: ReactNode
 }
 
-/** Orders that take the avatar somewhere worth stepping back to watch. */
-const roams: readonly Action['do'][] = [
-  'go',
-  'show',
-  'use',
-  'touch',
-  'fetch',
-  'tour',
-  'resume',
-  'there',
-  'explore',
-  'stroll',
-  'round',
-  'orbit',
-  'aside',
-  'side',
-  'ahead',
-  'sit'
-]
-/** Orders done on the spot that a close-up would miss. The camera steps back for them, and then comes back. */
-const onTheSpot = (action: Action) =>
-  ['point', 'raise', 'hand'].includes(action.do) ||
-  (action.do === 'glance' && !!action.arm) ||
-  (action.do === 'perform' && action.move === 'spin')
 /** From here the whole body fits, with room to move, metres. */
 const wide = { landscape: 2.9, portrait: 3.2 }
-/** How near a wall the camera may back up to, metres. */
-const elbow = 0.35
-/** Seconds between two looks at the wall behind the camera while it steps back from somebody coming nearer. */
-const glances = 0.12
-/** How much of the upper half of the picture nothing lies over. */
+/** How near a wall the camera may back up to, and how far it may go in all, metres. */
+const [elbow, longest] = [0.35, 4]
+/** How much of the upper half of the picture nothing lies over, with the chat closed. */
 const clear = { landscape: 0.88, portrait: 0.72 }
-/** Seconds of quiet after a dance before the camera goes back to where it was. */
-const settle = 1.2
+/** Seconds between two looks at how much of the picture an open chat covers. */
+const glances = 0.25
 /** How near two palms come before they have met, metres. */
 const clapped = 0.14
 
@@ -148,50 +116,32 @@ export function Stage({
   /** Whether a voice comes from somewhere. On a flat screen without a room there is nowhere for it to be. */
   const placed = scene.room || inXR
   const away = wide[portrait ? 'portrait' : 'landscape']
-  const camera = useThree((state) => state.camera)
-  const ray = useRef(new Raycaster()).current
-  /** Step back this far, or as far as the wall behind the camera allows. */
-  const stepBack = useCallback(
-    (wanted: number) => {
-      const walls = world.current?.getObjectByName(roomName)
-      const view = controls.current
-      if (walls && view) {
-        ray.ray.origin.set(view.target.x, camera.position.y, view.target.z)
-        ray.ray.direction.subVectors(camera.position, ray.ray.origin).normalize()
-        ray.far = wanted + elbow
-        const [wall] = ray.intersectObject(walls, true)
-        if (wall) wanted = Math.min(wanted, wall.distance - elbow)
-      }
-      onlooker.stepBack(wanted)
+  const picture = useThree((state) => state.gl.domElement)
+  /** How far back from there the camera can go. It may stand in a doorway, so the look begins a step ahead. */
+  const room = useCallback(
+    (from: Place, way: Point) => {
+      const start = { x: from.x - way.x * elbow, y: from.y, z: from.z - way.z * elbow }
+      return clearance(world.current, start, { ...way, y: 0 }, longest + elbow * 2) - elbow * 2
     },
-    [camera, controls, onlooker, ray, world]
+    [world]
   )
-  /** Seconds since a gesture that the camera stepped back for ended. Undefined when it did not. */
-  const watched = useRef<number>(undefined)
   useEffect(
     () =>
       onStageEvent((event) => {
-        if (event.type === 'perform' && wholeBody.includes(event.move)) {
-          if (!onlooker.managing) watched.current = 0
-          stepBack(away * sight.size)
-        }
         if (event.type === 'done' && event.action.do === 'home' && !inXR) recenter(true)
         if (event.type === 'met' && event.way === 'five') playClap(placed ? sight.palm : undefined)
       }),
-    [away, inXR, onlooker, placed, recenter, stepBack]
+    [inXR, placed, recenter]
   )
   useEffect(() => {
     const view = controls.current
     if (inXR || !view) return
-    const taken = () => {
-      onlooker.letGo()
-      watched.current = undefined
-    }
+    const taken = () => onlooker.letGo()
     view.addEventListener('start', taken)
     return () => view.removeEventListener('start', taken)
   }, [controls, inXR, onlooker])
 
-  const order = useRef<Action>(undefined)
+  const order = useRef<Action | 'steer'>(undefined)
   const heading = useRef(Math.PI)
   const scratch = useRef({
     stage: new Matrix4(),
@@ -200,6 +150,7 @@ export function Stage({
     ahead: new Vector3(),
     up: new Vector3(),
     shown: new Vector3(),
+    free: { top: 1, right: 1 },
     glanced: 0
   }).current
 
@@ -279,21 +230,13 @@ export function Stage({
     const view = controls.current
     if (inXR || !view) return
     const scale = group.scale.x * sight.size
-    if (order.current !== current || director.steering) {
-      order.current = current
-      const stays = !!current && onTheSpot(current)
-      if (director.steering || (current && roams.includes(current.do)) || stays) {
-        // A walk leaves the spot the close-up was for. A turn or a raised hand does not.
-        watched.current = stays && !onlooker.managing ? 0 : undefined
-        if (!onlooker.managing) stepBack(away * scale)
-      }
-    }
-    if (onlooker.stepping && (scratch.glanced += dt) > glances) {
-      scratch.glanced = 0
-      stepBack(away * scale)
-    }
     const { fov = 50, aspect = 1 } = camera as PerspectiveCamera
     const half = Math.tan((fov * Math.PI) / 360)
+    if ((scratch.glanced += dt) > glances) {
+      scratch.glanced = 0
+      scratch.free = uncovered(picture)
+    }
+    const { showing } = director
     onlooker.update(
       dt,
       {
@@ -301,25 +244,29 @@ export function Stage({
         z: now.z,
         head: headHeight(),
         active: director.moving || director.steering || growing,
+        busy: director.busy || sight.gesturing,
         floats: isOrbAvatarSource(selectedModel),
-        shows: director.showing && scratch.shown.fromArray(director.showing).applyMatrix4(group.matrixWorld)
+        shows: showing && {
+          ...scratch.shown.fromArray(showing).applyMatrix4(group.matrixWorld),
+          size: director.stage.things.find(({ at }) => at === showing)?.size
+        }
       },
       camera.position,
       view.target,
       {
         half,
         wide: half * aspect,
-        top: clear[portrait ? 'portrait' : 'landscape'],
+        top: Math.min(clear[portrait ? 'portrait' : 'landscape'], scratch.free.top),
+        right: scratch.free.right,
+        near: away * scale,
         far: Math.max(4.2, away * 1.45) * scale,
         jump: less
       }
     )
-    if (watched.current !== undefined) {
-      if (director.busy || sight.gesturing) watched.current = 0
-      else if ((watched.current += dt) > settle) {
-        watched.current = undefined
-        recenter(true)
-      }
+    const doing = director.steering ? 'steer' : current
+    if (order.current !== doing) {
+      order.current = doing
+      if (doing) onlooker.heed(doing, camera.position, view.target, room, director.last)
     }
   }, -2)
 
@@ -332,7 +279,7 @@ export function Stage({
         {(scene.softShadow || real) && <FootShadow faint={real} />}
         {/* A headset's rays are cast every frame, and a skinned body is far too much to cast them at. */}
         <group pointerEvents={inXR ? 'none' : undefined}>{children}</group>
-        {inXR && <AvatarTouch />}
+        <AvatarTouch />
       </group>
     </>
   )

@@ -28,46 +28,64 @@ export function inside(p: Point, poly: Point[]) {
   }
   return odd
 }
-function segmentDistance(p: Point, a: Point, b: Point) {
+/** How near a line from a to b comes to a point. */
+export function segmentDistance(p: Point, a: Point, b: Point) {
   const dx = b.x - a.x,
     dz = b.z - a.z
   const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1)))
   return Math.hypot(p.x - a.x - dx * t, p.z - a.z - dz * t)
 }
-function nearEdge(p: Point, poly: Point[]) {
-  return poly.some((a, i) => segmentDistance(p, a, poly[(i + 1) % poly.length]) < radius + 0.01)
-}
-export function free(p: Point, area: Area) {
+/** Above 0 on one side of the line from a to b, and below it on the other. */
+const side = (a: Point, b: Point, p: Point) => (b.x - a.x) * (p.z - a.z) - (b.z - a.z) * (p.x - a.x)
+const cross = (a: Point, b: Point, c: Point, d: Point) =>
+  side(a, b, c) > 0 !== side(a, b, d) > 0 && side(c, d, a) > 0 !== side(c, d, b) > 0
+
+/** What has to be free round the centre. A hair under a round number, which plans are drawn in. */
+const need = radius + 0.01 - 1e-9
+
+/** Whether the avatar can stand here, with so much to spare all round. */
+export function free(p: Point, area: Area, spare = 0) {
+  const reach = need + spare
+  const nearEdge = (poly: Point[]) =>
+    poly.some((a, i) => segmentDistance(p, a, poly[(i + 1) % poly.length]) < reach)
   return (
     Number.isFinite(p.x) &&
     Number.isFinite(p.z) &&
     area.bounds.length > 0 &&
-    area.bounds.every((poly) => inside(p, poly) && !nearEdge(p, poly)) &&
-    !area.circles.some((c) => distance(p, c) < radius + c.radius + 0.01) &&
-    !area.objects.some((poly) => inside(p, poly) || nearEdge(p, poly))
+    area.bounds.every((poly) => inside(p, poly) && !nearEdge(poly)) &&
+    !area.circles.some((c) => distance(p, c) < reach + c.radius) &&
+    !area.objects.some((poly) => inside(p, poly) || nearEdge(poly))
   )
 }
+/**
+ * Whether the avatar can walk straight from a to b. It looks at the whole line. Looks taken here and there along
+ * it would miss a corner that it brushes, where the walk itself then stops for good.
+ */
 export function clear(a: Point, b: Point, area: Area) {
-  const len = distance(a, b)
-  if (!Number.isFinite(len) || len > 20) return false
-  const n = Math.max(1, Math.ceil(len / 0.07))
-  for (let i = 0; i <= n; i++)
-    if (!free({ x: a.x + ((b.x - a.x) * i) / n, z: a.z + ((b.z - a.z) * i) / n }, area)) return false
-  return true
+  const blocks = (poly: Point[]) =>
+    poly.some((p, i) => segmentDistance(p, a, b) < need || cross(a, b, p, poly[(i + 1) % poly.length]))
+  return (
+    free(a, area) &&
+    free(b, area) &&
+    !area.bounds.some(blocks) &&
+    !area.objects.some(blocks) &&
+    !area.circles.some((c) => segmentDistance(c, a, b) < need + c.radius)
+  )
 }
-// The planner sees only a local patch. Off-grid endpoints are checked again after smoothing.
-export function route(a: Point, b: Point, area: Area): Point[] {
-  if (distance(a, b) > 9 || !free(a, area) || !free(b, area)) return []
-  if (clear(a, b, area)) return [a, b]
+/** Cells that are quick to search, and finer ones for a narrow way that falls between those, metres. */
+const cells = [0.16, 0.08]
+function search(a: Point, b: Point, area: Area, cellSize: number): Point[] {
+  // With this to spare round every cell, a step from one to the next cannot brush anything either.
+  const spare = Math.hypot(need, cellSize / Math.SQRT2) - need
   try {
     const result = findAStarWalkPath(a, b, {
       minX: a.x - 9.6,
       minZ: a.z - 9.6,
       maxX: a.x + 9.6,
       maxZ: a.z + 9.6,
-      cellSize: 0.16,
+      cellSize,
       obstacles: [],
-      blocked: (p) => !free(p, area),
+      blocked: (p) => !free(p, area, spare),
       reach: (point, cell) => clear(point, cell, area)
     })
     const path = [a]
@@ -82,6 +100,16 @@ export function route(a: Point, b: Point, area: Area): Point[] {
   } catch {
     return []
   }
+}
+/** The way from a to b in straight legs, or nothing when there is none. The planner sees only a local patch. */
+export function route(a: Point, b: Point, area: Area): Point[] {
+  if (distance(a, b) > 9 || !free(a, area) || !free(b, area)) return []
+  if (clear(a, b, area)) return [a, b]
+  for (const cellSize of cells) {
+    const path = search(a, b, area, cellSize)
+    if (path.length) return path
+  }
+  return []
 }
 
 /** The length of a route, metres. */
@@ -124,6 +152,7 @@ export function nearestFree(
 export class Walker {
   position: Point
   yaw = 0
+  /** How fast it goes, whichever way: never below 0. */
   speed = 0
   /** Metres walked, which a walk clip's phase follows. It falls while stepping backwards. */
   travelled = 0
@@ -248,6 +277,35 @@ export class Walker {
       else this.status = this.reverse ? 'Stepping back' : 'Walking'
     }
   }
+  /** Toward a point without turning, as somebody does to make room, on legs that step. */
+  shuffle(goal: Point, pace: number, dt: number) {
+    const way = heading(this.position, goal)
+    const stride = Math.min(distance(this.position, goal), pace * dt)
+    this.position = step(this.position, way, stride)
+    this.travelled += Math.cos(delta(this.yaw, way)) < 0 ? -stride : stride
+    this.speed = stride / dt || 0
+  }
+  /** A person has come close: straight back from them, or off to a side when a wall is there, but never nearer. */
+  private giveWay(dt: number, area: Area, viewer: Point) {
+    this.status = 'Giving you space'
+    this.speed = 0
+    this.path = []
+    this.cooldown = 0
+    const d = distance(this.position, viewer)
+    const far = personalSpace + 0.03
+    // At right angles to the line between the two. Any further round would lead past them.
+    const widest = Math.acos(d / far)
+    const out =
+      this.yields && d > 0.02
+        ? [0, 0.5, -0.5, 1, -1]
+            .map((side) => step(viewer, heading(viewer, this.position) + side * widest, far))
+            .find((point) => clear(this.position, point, area))
+        : undefined
+    if (out) {
+      this.crowded = 0
+      this.shuffle(out, 0.55, dt)
+    } else if ((this.crowded += dt) > 3 && this.mode === 'Walk') this.stop('No clear route')
+  }
   /** Something stands where the avatar does: a marked obstacle, a passer-by, a stray depth reading. */
   private sidestep(dt: number, area: Area, viewer: Point) {
     this.crowded += dt
@@ -255,12 +313,16 @@ export class Walker {
     this.path = []
     if (this.crowded < 0.5) return
     // Out of the way of a person, never toward one.
-    const near = this.solid ? Math.min(distance(this.position, viewer), personalSpace) : 0
-    const out = nearestFree(this.position, area, 0.8, (q) => !this.solid || distance(q, viewer) >= near)
+    const near = this.solid ? Math.min(distance(this.position, viewer), personalSpace) - 1e-6 : 0
+    const out = nearestFree(
+      this.position,
+      area,
+      0.8,
+      (q) => segmentDistance(viewer, this.position, q) >= near
+    )
     if (out && this.crowded < 6) {
       this.status = 'Moving out of the way'
-      const stride = Math.min(distance(this.position, out), dt * 0.5)
-      this.position = step(this.position, heading(this.position, out), stride)
+      this.shuffle(out, 0.5, dt)
       return
     }
     if (this.mode === 'Stay' || this.crowded > 6) this.stop('Check floor and place again')
@@ -284,21 +346,11 @@ export class Walker {
       this.sidestep(dt, area, viewer)
       return
     }
-    this.crowded = 0
     if (this.solid && d < personalSpace) {
-      const back = step(viewer, heading(viewer, this.position), personalSpace + 0.2)
-      this.path = []
-      this.speed = 0
-      this.status = 'Giving you space'
-      this.cooldown = 0
-      if (this.yields && d > 0.02 && clear(this.position, back, area)) {
-        const stride = Math.min(distance(this.position, back), dt * 0.55)
-        this.position = step(this.position, heading(this.position, back), stride)
-        this.travelled -= stride
-        this.speed = -stride / dt || 0
-      }
+      this.giveWay(dt, area, viewer)
       return
     }
+    this.crowded = 0
     if (this.mode === 'Stay' && this.status === 'Giving you space') this.status = 'Staying here'
     if (this.mode === 'Follow' && d <= 1.26) {
       this.path = []
@@ -337,7 +389,7 @@ export class Walker {
         this.reverse ? Math.min(this.pace, 0.55) : this.pace,
         Math.sqrt(3 * (this.path.length > 1 ? remaining + 0.14 : remaining))
       ) * Math.max(0, Math.cos(turn))
-    this.speed += Math.max(-dt * 4, Math.min(dt * 2.6, desired - Math.abs(this.speed)))
+    this.speed += Math.max(-dt * 4, Math.min(dt * 2.6, desired - this.speed))
     if (Math.abs(turn) > 1.0) this.speed = 0
     const stride = Math.min(remaining, this.speed * dt)
     const next = step(this.position, heading(this.position, target), stride)

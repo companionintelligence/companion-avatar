@@ -1,9 +1,12 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import type * as THREE from 'three'
+import { delta, distance, heading } from '@ci-avatar/engine/walk'
 
+import { director } from '../../services/stage'
 import { canDolly, composeView, type CameraView, type Framing } from './bayFraming'
 import type { SceneConfig } from './sceneTypes'
-import { stageAnchors } from './stage/anchors'
+import { stageAnchors, type Anchors } from './stage/anchors'
+import { clearance } from './stage/clearance'
 import { carry, type Onlooker } from './stage/onlooker'
 
 type Vec3 = [number, number, number]
@@ -12,6 +15,7 @@ type Vec3 = [number, number, number]
 interface FramingControls {
   target: THREE.Vector3
   enableDamping: boolean
+  minDistance?: number
   update: () => unknown
   addEventListener?: (type: 'start', listener: () => void) => void
   removeEventListener?: (type: 'start', listener: () => void) => void
@@ -30,6 +34,19 @@ const atScaleOne = ({ target, position }: CameraView, scale: number): CameraView
 }
 
 /**
+ * Which way round the avatar a view is taken from. Where it started that is as the scene opened, and elsewhere in
+ * front of its face, if it is at leisure and a camera has room there. While it is at a stove, or walks away, the
+ * visitor keeps their own side.
+ */
+const sideOf = (camera: THREE.Vector3, view: Vec3, { start, now }: Anchors, world: THREE.Object3D | null) => {
+  if (distance(now, start) < 0.3 && Math.abs(delta(now.yaw, start.yaw)) < 0.6) return start.yaw
+  const far = Math.hypot(view[0] - start.x, view[2] - start.z)
+  const way = { x: Math.sin(now.yaw), y: 0, z: Math.cos(now.yaw) }
+  const free = () => clearance(world, { x: now.x, y: view[1], z: now.z }, way, far) >= far
+  return !director.busy && !director.steering && free() ? now.yaw : heading(now, camera)
+}
+
+/**
  * Owns the scene camera. It starts on the config's view, moves in front of the avatar's head once that
  * is found, which is the view the app opens on, and `recenter` brings it back there. The config's
  * camera only stands in until then: it is behind a GLB avatar.
@@ -43,7 +60,7 @@ export function useCameraFraming(
   worldGroupRef: RefObject<THREE.Group | null>,
   { cameraTarget, cameraPosition, bayFraming = 'room' }: SceneConfig,
   flatShiftX = 0,
-  onlooker?: Pick<Onlooker, 'letGo'>
+  onlooker?: Onlooker
 ) {
   const [view, setView] = useState<CameraView & { glide?: boolean }>({ target: cameraTarget, position: cameraPosition })
   const headViewRef = useRef<CameraView | null>(null)
@@ -61,8 +78,10 @@ export function useCameraFraming(
     const prior = previous.current
     previous.current = camera ? { camera, shot, view } : null
     if (!camera) return
-    // A view asked for is the view to keep, whatever the camera had stepped back to watch.
-    onlooker?.letGo()
+    const same = prior?.camera === camera
+    const asked = prior?.shot !== shot || (prior.view !== view && view.glide !== undefined)
+    // Turning a phone changes what the opening view is, and not what the visitor is watching.
+    if (same && !asked && onlooker?.watching) return
     const controls = controlsRef.current
     if (controls) {
       // Damping still owes the rest of the last drag, and would carry it on from the new view.
@@ -72,18 +91,31 @@ export function useCameraFraming(
       controls.enableDamping = damping
     }
 
-    const { start: home, now: here } = anchors()
+    const places = anchors()
+    const { start: home, now } = places
+    const yaw = same ? sideOf(camera.position, position, places, worldGroupRef.current) : now.yaw
+    const here = { ...now, yaw }
     const to = carry(position, home, here)
     const aim = carry(target, home, here)
 
     // Only glide on an explicit shot change, or when asked to. Load, recenter, resize and XR exit are instant.
     const glides = prior?.view === view ? prior.shot !== shot : view.glide
-    if (
-      !controls || prior?.camera !== camera || !glides ||
-      !canDolly(carry(camera.position.toArray(), here, home), view) ||
-      typeof requestAnimationFrame === 'undefined' ||
-      globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    ) {
+    const dolly =
+      same &&
+      glides &&
+      canDolly(carry(camera.position.toArray(), here, home), view) &&
+      typeof requestAnimationFrame !== 'undefined' &&
+      !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    if (controls && dolly && prior.view !== view && onlooker) {
+      // It has watched the avatar until now, and walks the rest of the way. The controls keep it no nearer.
+      const [end, focus] = [camera.position.clone().set(...to), controls.target.clone().set(...aim)]
+      const away = Math.max(end.distanceTo(focus), controls.minDistance ?? 0)
+      onlooker.goTo(end.sub(focus).setLength(away).add(focus).toArray(), aim, here)
+      return
+    }
+    // A view asked for is the view to keep, whatever the camera had stepped back to watch.
+    onlooker?.letGo()
+    if (!controls || !dolly) {
       camera.position.set(...to)
       camera.lookAt(...aim)
       controls?.target.set(...aim)
@@ -102,6 +134,8 @@ export function useCameraFraming(
       controls.removeEventListener?.('start', stop)
     }
     const advance = (now: number) => {
+      // An order has begun meanwhile, and the camera watches that.
+      if (onlooker?.managing) return stop()
       const t = Math.min(1, Math.max(0, (now - start) / 560))
       const eased = t * t * (3 - 2 * t)
       camera.position.lerpVectors(from, end, eased)
@@ -120,7 +154,7 @@ export function useCameraFraming(
     controls.addEventListener?.('start', stop)
     frame = requestAnimationFrame(advance)
     return stop
-  }, [view, position, target, shot, camera, controlsRef, anchors, onlooker])
+  }, [view, position, target, shot, camera, controlsRef, worldGroupRef, anchors, onlooker])
 
   const frameHead = useCallback(
     (target: Vec3, position: Vec3) => {

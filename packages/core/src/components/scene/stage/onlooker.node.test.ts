@@ -1,30 +1,53 @@
 import { describe, expect, it } from 'vitest'
 
 import { PerspectiveCamera, Vector3 } from 'three'
+import type { Action, Point } from '@ci-avatar/engine/walk'
 
 import { Onlooker, carry, lookAngles, wasDrag, type Anchor, type Lens, type Subject } from './onlooker'
 
 const half = Math.tan((25 * Math.PI) / 180)
-const lens = { half, wide: half * 1.6, far: 4.2 }
+const lens = { half, wide: half * 1.6, near: 2.9, far: 4.2 }
 /** A phone held upright, with a bar across the top of the picture. */
-const phone = { half, wide: half * 0.46, top: 0.72, far: 4.6 }
+const phone = { half, wide: half * 0.46, top: 0.72, near: 3.2, far: 4.6 }
 const standing = { x: 0, z: 0, head: 1.6, active: false }
 
 describe('the flat-screen camera', () => {
   const view = () => ({ camera: { x: 0, y: 1.6, z: 2.27 }, target: { x: -0.24, y: 1.4, z: 0 } })
+  type View = ReturnType<typeof view>
   const run = (
     eye: Onlooker,
-    { camera, target }: ReturnType<typeof view>,
+    { camera, target }: View,
     seconds: number,
     at: Subject = standing,
     through: Lens = lens
   ) => {
     for (let i = 0; i < seconds * 60; i++) eye.update(1 / 60, at, camera, target, through)
   }
-  const apart = ({ camera, target }: ReturnType<typeof view>) =>
-    Math.hypot(camera.x - target.x, camera.z - target.z)
+  /** An order, in a room with this much floor behind the camera. */
+  const hear = (eye: Onlooker, { camera, target }: View, order: Action | 'steer', room = 4) =>
+    eye.heed(order, camera, target, () => room)
+  const go: Action = { do: 'stroll' }
+  /** The avatar walks from one place to another at its usual pace, and the picture with it. */
+  const walk = (
+    eye: Onlooker,
+    picture: View,
+    from: Point,
+    to: Point,
+    through: Lens = lens,
+    seen = () => {}
+  ) => {
+    const seconds = Math.hypot(to.x - from.x, to.z - from.z) / 1.1
+    for (let i = 0; i <= seconds * 60; i++) {
+      const t = Math.min(1, i / 60 / seconds)
+      const at = { x: from.x + (to.x - from.x) * t, z: from.z + (to.z - from.z) * t }
+      eye.update(1 / 60, { ...standing, ...at, active: true }, picture.camera, picture.target, through)
+      seen()
+    }
+  }
+  const apart = ({ camera, target }: View) => Math.hypot(camera.x - target.x, camera.z - target.z)
+  const from = ({ camera }: View, at: Point) => Math.hypot(camera.x - at.x, camera.z - at.z)
   /** How much of the picture above its middle the top of the head takes up: 1 is the top edge. */
-  const crown = (picture: ReturnType<typeof view>, head: number) => {
+  const crown = (picture: View, head: number) => {
     const rise = (height: number) => Math.atan2(height - picture.camera.y, apart(picture))
     return Math.tan(rise(head * 1.12) - rise(picture.target.y)) / half
   }
@@ -48,55 +71,143 @@ describe('the flat-screen camera', () => {
 
   it('comes along when it is left behind, without catching up', () => {
     const picture = view()
-    const eye = new Onlooker()
-    for (let i = 0; i <= 900; i++)
-      eye.update(
-        1 / 60,
-        { ...standing, z: -Math.min(6, i / 60), active: true },
-        picture.camera,
-        picture.target,
-        lens
-      )
-    expect(apart(picture)).toBeCloseTo(4.2, 1)
+    walk(new Onlooker(), picture, standing, { x: 0, z: -6 })
+    expect(from(picture, { x: 0, z: -6 })).toBeCloseTo(4.7, 0)
     expect(picture.camera.y).toBe(1.6)
   })
 
-  it('steps back once from a close-up to show the whole body, and leaves the view alone after that', () => {
+  it('stands back from a close-up to show the whole body', () => {
     const picture = view()
     picture.camera.z = 0.73
     const eye = new Onlooker()
-    eye.stepBack(2.9)
-    run(eye, picture, 4)
-    expect(apart(picture)).toBeGreaterThan(2.87)
+    hear(eye, picture, go)
+    run(eye, picture, 5)
+    expect(from(picture, standing)).toBeCloseTo(2.9, 2)
     expect(picture.target.y).toBeCloseTo(0.96, 2)
-    expect(eye.stepping).toBe(false)
-    picture.camera.z = 1
-    run(eye, picture, 1)
-    expect(picture.camera.z).toBe(1)
   })
 
-  it('never steps in', () => {
+  it('stands no nearer than it did', () => {
     const picture = view()
     picture.camera.z = 3.6
     const eye = new Onlooker()
-    eye.stepBack(2.9)
+    hear(eye, picture, go)
     run(eye, picture, 4)
-    expect(picture.camera.z).toBe(3.6)
+    expect(picture.camera.z).toBeCloseTo(3.6, 6)
+  })
+
+  it('stops before the wall behind it', () => {
+    const picture = view()
+    picture.camera.z = 1.5
+    const eye = new Onlooker()
+    hear(eye, picture, go, 0.6)
+    run(eye, picture, 5)
+    expect(from(picture, { x: 0, z: 1.5 })).toBeCloseTo(0.6, 2)
+  })
+
+  it('has the whole avatar in the picture wherever it goes, and is in its place again when it comes back', () => {
+    const picture = view()
+    const eye = new Onlooker()
+    hear(eye, picture, go)
+    run(eye, picture, 4)
+    const place = { ...picture.camera }
+    const [far, close] = [
+      { x: -2, z: -3 },
+      { x: 0.4, z: 1.2 }
+    ]
+    walk(eye, picture, standing, far)
+    run(eye, picture, 2, { ...standing, ...far })
+    hear(eye, picture, { do: 'show', what: 'mouse' })
+    walk(eye, picture, far, close)
+    run(eye, picture, 3, { ...standing, ...close })
+    expect(from(picture, close)).toBeGreaterThan(2.85)
+    hear(eye, picture, { do: 'home' })
+    walk(eye, picture, close, standing)
+    run(eye, picture, 4)
+    expect(from(picture, place)).toBeLessThan(0.01)
+  })
+
+  it('sets off, walks and stops as a person does, without a jerk', () => {
+    const picture = view()
+    const eye = new Onlooker()
+    run(eye, picture, 0.1)
+    let last = { ...picture.camera }
+    let speed = 0
+    const seen = () => {
+      const now = Math.hypot(picture.camera.x - last.x, picture.camera.z - last.z) * 60
+      expect(Math.abs(now - speed)).toBeLessThan(0.25)
+      expect(now).toBeLessThan(1.8)
+      ;[last, speed] = [{ ...picture.camera }, now]
+    }
+    let at: Point = standing
+    for (const to of [
+      { x: -1, z: -5 },
+      { x: 1.5, z: 1.6 },
+      { x: 3, z: -4 },
+      { x: 0, z: 0 }
+    ]) {
+      hear(eye, picture, go)
+      walk(eye, picture, at, to, lens, seen)
+      at = to
+    }
+  })
+
+  it('waits where it is for an avatar that has been called', () => {
+    const picture = view()
+    const eye = new Onlooker()
+    hear(eye, picture, go)
+    walk(eye, picture, standing, { x: 0, z: -1.5 })
+    run(eye, picture, 2, { ...standing, z: -1.5 })
+    const { z } = picture.camera
+    hear(eye, picture, { do: 'come' })
+    walk(eye, picture, { x: 0, z: -1.5 }, { x: 0, z: 1 })
+    run(eye, picture, 2, { ...standing, z: 1 })
+    expect(picture.camera.z).toBeCloseTo(z, 1)
+    // All of that is near, and its face is still in the picture.
+    expect(crown(picture, 1.6)).toBeLessThan(0.9)
+  })
+
+  it('stands back for a dance, and returns to the close-up it was in', () => {
+    const picture = view()
+    picture.camera.z = 0.73
+    const eye = new Onlooker()
+    run(eye, picture, 0.1)
+    const before = structuredClone(picture)
+    hear(eye, picture, { do: 'perform', move: 'dance' })
+    run(eye, picture, 4, { ...standing, busy: true })
+    expect(from(picture, standing)).toBeGreaterThan(2.8)
+    run(eye, picture, 6)
+    expect(picture.camera.z).toBeCloseTo(before.camera.z, 2)
+    expect(picture.target.y).toBeCloseTo(before.target.y, 2)
+    expect(eye.managing).toBe(false)
+  })
+
+  it('stays in a close-up for a gesture that fits one', () => {
+    const picture = view()
+    const eye = new Onlooker()
+    hear(eye, picture, { do: 'perform', move: 'wave' })
+    run(eye, picture, 2, { ...standing, busy: true })
+    expect(picture).toEqual(view())
+  })
+
+  it('walks back to the view it is sent to, and along with an avatar that has not stopped yet', () => {
+    const picture = view()
+    const eye = new Onlooker()
+    run(eye, picture, 0.1, { ...standing, x: 2 })
+    eye.goTo([2, 1.6, 1.5], [2, 1.5, 0], { x: 2, z: 0 })
+    walk(eye, picture, { x: 2, z: 0 }, { x: 2.5, z: 0 })
+    run(eye, picture, 5, { ...standing, x: 2.5 })
+    const { camera, target } = picture
+    ;[camera.x, camera.y, camera.z].forEach((v, i) => expect(v).toBeCloseTo([2.5, 1.6, 1.5][i], 2))
+    ;[target.x, target.y, target.z].forEach((v, i) => expect(v).toBeCloseTo([2.5, 1.5, 0][i], 2))
+    expect(eye.managing).toBe(false)
   })
 
   it('keeps the face in the picture as the avatar comes close', () => {
     const picture = view()
     const eye = new Onlooker()
-    eye.stepBack(2.9)
+    hear(eye, picture, go, 0)
     run(eye, picture, 4)
-    for (let i = 0; i <= 120; i++)
-      eye.update(
-        1 / 60,
-        { ...standing, z: (i / 120) * 1.6, active: true },
-        picture.camera,
-        picture.target,
-        lens
-      )
+    walk(eye, picture, standing, { x: 0, z: 1.6 })
     run(eye, picture, 2, { ...standing, z: 1.6 })
     expect(crown(picture, 1.6)).toBeLessThan(0.9)
   })
@@ -109,11 +220,7 @@ describe('the flat-screen camera', () => {
   })
 
   /** Where a point is in the picture: 1 is the right edge, and the top one. */
-  const seen = (
-    { camera, target }: ReturnType<typeof view>,
-    at: { x: number; y: number; z: number },
-    { half, wide }: Lens
-  ) => {
+  const seen = ({ camera, target }: View, at: { x: number; y: number; z: number }, { half, wide }: Lens) => {
     const eye = new PerspectiveCamera((Math.atan(half) * 360) / Math.PI, wide / half)
     eye.position.set(camera.x, camera.y, camera.z)
     eye.lookAt(target.x, target.y, target.z)
@@ -125,7 +232,7 @@ describe('the flat-screen camera', () => {
   it('turns to what it is shown beside the avatar, and back again', () => {
     const picture = view()
     const eye = new Onlooker()
-    eye.stepBack(3.2)
+    hear(eye, picture, go)
     run(eye, picture, 4, standing, phone)
     const before = { ...picture.target }
     const jars = { x: 0.95, y: 1.5, z: -0.4 }
@@ -139,13 +246,43 @@ describe('the flat-screen camera', () => {
     expect(picture.target.z).toBeCloseTo(before.z, 3)
   })
 
+  it('has all of a wide thing in the picture, with the avatar beside it', () => {
+    const picture = view()
+    const eye = new Onlooker()
+    hear(eye, picture, go)
+    const sign = { x: 0.45, y: 1.7, z: -1.2, size: [1.2, 0.7, 0.1] as const }
+    run(eye, picture, 6, { ...standing, shows: sign }, phone)
+    const [left, right] = [-0.6, 0.6].map((off) => seen(picture, { ...sign, x: sign.x + off }, phone).x)
+    expect(right).toBeLessThan(1)
+    expect(left).toBeGreaterThan(-1)
+    expect(seen(picture, { ...face, x: -0.25 }, phone).x).toBeGreaterThan(-1)
+  })
+
+  it('turns further where the chat stands over that side of the picture', () => {
+    const picture = view()
+    const eye = new Onlooker()
+    hear(eye, picture, go)
+    const thing = { x: 1, y: 1.4, z: -0.5 }
+    run(eye, picture, 6, { ...standing, shows: thing }, { ...lens, right: 0.34 })
+    expect(seen(picture, thing, lens).x).toBeLessThan(0.34)
+  })
+
+  it('keeps the face below a chat that hangs from the top of a phone', () => {
+    const picture = view()
+    const eye = new Onlooker()
+    hear(eye, picture, go)
+    const under = { ...phone, top: 0.3 }
+    run(eye, picture, 6, standing, under)
+    expect(seen(picture, { ...face, y: 1.6 * 1.12 }, under).y).toBeLessThan(0.32)
+  })
+
   it.each([
     ['a computer', lens, 0.88],
     ['a phone', phone, 0.72]
   ])('looks up to a sign above the avatar on %s', (_, through, top) => {
     const picture = view()
     const eye = new Onlooker()
-    eye.stepBack(3.2)
+    hear(eye, picture, go)
     run(eye, picture, 4, standing, through)
     const sign = { x: 0, y: 2.8, z: -1.3 }
     expect(seen(picture, sign, through).y).toBeGreaterThan(top)
@@ -157,7 +294,7 @@ describe('the flat-screen camera', () => {
   it('keeps the avatar in the picture when what it shows is on the far side of the room', () => {
     const picture = view()
     const eye = new Onlooker()
-    eye.stepBack(3.2)
+    hear(eye, picture, go)
     run(eye, picture, 6, { ...standing, shows: { x: 5, y: 1, z: 1 } }, phone)
     expect(seen(picture, { ...face, x: -0.25 }, phone).x).toBeGreaterThan(-1)
   })
@@ -165,7 +302,7 @@ describe('the flat-screen camera', () => {
   it('does not turn a view that the visitor has taken hold of', () => {
     const picture = view()
     const eye = new Onlooker()
-    eye.stepBack(2.9)
+    hear(eye, picture, go)
     run(eye, picture, 1, { ...standing, shows: { x: 3, y: 2.6, z: 0 } })
     eye.letGo()
     const held = structuredClone(picture)
@@ -176,7 +313,7 @@ describe('the flat-screen camera', () => {
   it('leaves room for the bar over the top of a phone’s picture', () => {
     const picture = view()
     const eye = new Onlooker()
-    eye.stepBack(3.2)
+    hear(eye, picture, go)
     run(eye, picture, 4, standing, phone)
     expect(seen(picture, { ...face, y: 1.6 * 1.12 }, phone).y).toBeLessThan(0.73)
     // The feet are clear of the buttons at the foot of it.
@@ -186,7 +323,7 @@ describe('the flat-screen camera', () => {
   it('looks at a voice without a body, and not at the floor under it', () => {
     const picture = view()
     const eye = new Onlooker()
-    eye.stepBack(3.2)
+    hear(eye, picture, go)
     run(eye, picture, 4, { ...standing, floats: true })
     expect(picture.target.y).toBeCloseTo(1.6, 2)
   })
@@ -195,20 +332,31 @@ describe('the flat-screen camera', () => {
     const picture = view()
     picture.camera.z = 0.73
     const eye = new Onlooker()
-    eye.stepBack(2.9)
+    hear(eye, picture, go)
     eye.update(1 / 60, standing, picture.camera, picture.target, { ...lens, jump: true })
-    expect(apart(picture)).toBeCloseTo(2.9, 6)
+    expect(from(picture, standing)).toBeCloseTo(2.9, 6)
   })
 
   it('gives way to the visitor’s hand', () => {
     const picture = view()
     picture.camera.z = 0.73
     const eye = new Onlooker()
-    eye.stepBack(2.9)
+    hear(eye, picture, go)
     eye.letGo()
     run(eye, picture, 1)
     expect(picture.camera.z).toBe(0.73)
     expect(picture.target.y).toBe(1.4)
+  })
+
+  it('takes up where it is after a minute in another tab', () => {
+    const picture = view()
+    picture.camera.z = 0.73
+    const eye = new Onlooker()
+    hear(eye, picture, go)
+    run(eye, picture, 0.3)
+    eye.update(60, standing, picture.camera, picture.target, lens)
+    run(eye, picture, 4)
+    expect(from(picture, standing)).toBeCloseTo(2.9, 1)
   })
 })
 

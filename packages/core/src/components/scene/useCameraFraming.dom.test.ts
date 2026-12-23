@@ -1,10 +1,14 @@
 import { act, renderHook } from '@testing-library/react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { director, enterStage, leaveStage } from '../../services/stage'
 import { locateAvatarHead } from './avatar/headLocate'
+import type { Framing } from './bayFraming'
+import { roomName } from './environment/scenes'
 import { sceneConfig } from './sceneTypes'
+import { Onlooker } from './stage/onlooker'
 import { useCameraFraming } from './useCameraFraming'
 
 /** An avatar with its head 1.6 m up and its eyes on the side it faces: +z for a GLB, -z for a VRM. */
@@ -140,4 +144,111 @@ it('drops the landscape composition offset in portrait and keeps the headset cen
   expect(result.current.target[0]).toBe(0)
   rerender({ shift: -0.24, xr: true })
   expect(result.current.target[0]).toBe(0)
+})
+
+describe('a view of an avatar that has gone somewhere', () => {
+  const square = [-6, 6].flatMap((x) => (x < 0 ? [-6, 6] : [6, -6]).map((z) => ({ x, z })))
+  const lens = { half: 0.466, wide: 0.75, near: 2.9, far: 4.2 }
+  /** At a counter with its back to the visitor, who looks on from where the scene opened. */
+  const atTheCounter = { x: -1, z: -1.2, yaw: Math.PI }
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    enterStage({
+      floor: { bounds: [square], objects: [], circles: [] },
+      start: { x: 0, z: 0, yaw: 0 },
+      things: [],
+      seats: []
+    })
+  })
+  afterEach(() => {
+    leaveStage()
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  const mount = () => {
+    const camera = new THREE.PerspectiveCamera(50)
+    const orbit = new OrbitControls(camera, document.createElement('div'))
+    orbit.minDistance = 0.5
+    const [controls, world] = [{ current: orbit }, { current: new THREE.Group() }]
+    const onlooker = new Onlooker()
+    const { result, rerender } = renderHook(
+      ({ shot }: { shot: Framing }) =>
+        useCameraFraming(camera, controls, world, { ...sceneConfig, bayFraming: shot }, 0, onlooker),
+      { initialProps: { shot: 'room' as Framing } }
+    )
+    act(() => result.current.frameHead([0, 1.4, 0], [0, 1.6, 2.4]))
+    /** Frames as the stage runs them. */
+    const run = (seconds: number) => {
+      for (let i = 0; i < seconds * 60; i++) {
+        const at = { ...director.position, head: 1.6, active: false }
+        onlooker.update(1 / 60, at, camera.position, orbit.target, lens)
+        vi.advanceTimersByTime(1000 / 60)
+      }
+    }
+    const pick = (shot: Framing) => {
+      rerender({ shot })
+      run(1)
+    }
+    run(0.1)
+    return { camera, orbit, world, onlooker, result, run, pick }
+  }
+
+  it('is taken from the visitor’s own side while the avatar is at something', () => {
+    const { camera, pick } = mount()
+    director.place(atTheCounter)
+    vi.spyOn(director, 'busy', 'get').mockReturnValue(true)
+    pick('mid')
+    expect(camera.position.z).toBeGreaterThan(atTheCounter.z + 1)
+    expect(Math.hypot(camera.position.x + 1, camera.position.z + 1.2)).toBeCloseTo(1.47 * 1.18, 1)
+  })
+
+  it('is taken from the visitor’s own side when there is a wall before the avatar’s face', () => {
+    const { camera, world, pick } = mount()
+    director.place(atTheCounter)
+    pick('mid')
+    expect(camera.position.z).toBeLessThan(atTheCounter.z - 1)
+
+    const room = new THREE.Group()
+    room.name = roomName
+    room.add(new THREE.Mesh(new THREE.BoxGeometry(8, 3, 0.1)))
+    room.position.set(0, 1.5, -2)
+    world.current.add(room)
+    world.current.updateMatrixWorld(true)
+    camera.position.set(0, 1.6, 2.4)
+    pick('upper')
+    expect(camera.position.z).toBeGreaterThan(atTheCounter.z + 0.8)
+  })
+
+  it('stays what the visitor is watching when the phone is turned, and is the new one after that', () => {
+    const { camera, orbit, onlooker, result, run } = mount()
+    onlooker.heed({ do: 'stroll' }, camera.position, orbit.target, () => 4)
+    director.place(atTheCounter)
+    run(3)
+    const watching = camera.position.clone()
+    act(() => result.current.frameHead([-1, 1.4, -1.2], [-1, 1.6, -4.2]))
+    expect(camera.position).toEqual(watching)
+
+    director.place({ x: 0, z: 0, yaw: 0.2 })
+    run(1 / 60)
+    act(() => result.current.recenter(true))
+    const last = camera.position.clone()
+    run(1 / 60)
+    expect(camera.position.distanceTo(last)).toBeLessThan(0.05)
+    run(6)
+    camera.position.toArray().forEach((value, i) => expect(value).toBeCloseTo([0, 1.6, 3][i], 2))
+    expect(onlooker.managing).toBe(false)
+  })
+
+  it('leaves the camera to an order that begins while it glides', () => {
+    const { camera, orbit, onlooker, pick, run } = mount()
+    pick('full')
+    pick('head')
+    const close = camera.position.z
+    expect(close).toBeLessThan(1)
+    onlooker.heed({ do: 'stroll' }, camera.position, orbit.target, () => 4)
+    run(4)
+    expect(camera.position.z).toBeCloseTo(2.9, 1)
+  })
 })
