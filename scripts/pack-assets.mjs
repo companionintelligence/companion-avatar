@@ -47,7 +47,7 @@ const CATALOGS = [
   {
     subtree: 'environments',
     path: 'packages/core/src/components/scene/environment/StudioEnvironment.tsx',
-    label: 'StudioEnvironment'
+    label: 'StudioEnvironment and the scenes'
   },
   {
     // One table for each host, written by scripts/voices/record.mjs.

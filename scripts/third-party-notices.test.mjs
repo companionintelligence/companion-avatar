@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 
 import { describe, expect, it } from 'vitest'
 
-import { ASSET_DECISION, ASSET_GROUPS, catalogueFiles } from './third-party/assets.mjs'
+import { ASSET_DECISION, ASSET_FOLDERS, ASSET_GROUPS, catalogueFiles } from './third-party/assets.mjs'
 import {
   LOCAL_PATH,
   MAVEN_GROUPS,
@@ -284,6 +284,42 @@ describe('the asset catalogue', () => {
     expect(hdri.source).toContain('polyhaven.com/a/studio_small_03')
     expect(hdri.license).toContain('CC0')
     expect(hdri.licenseUrl).toBe('https://creativecommons.org/publicdomain/zero/1.0/')
+  })
+
+  it('credits the rooms and the recorded voices to us, and names the model that speaks', () => {
+    const credit = (file) => ASSET_GROUPS.find((g) => g.files?.includes('environments/' + file))
+    const speech = [credit('bay07/june-00.mp3'), ASSET_GROUPS.find((g) => g.title === 'What the hosts say')]
+    for (const group of [...['bay07.glb', 'kitchen.glb', 'record-shop/side-two.mp3'].map(credit), ...speech]) {
+      expect(group.author, group.title).toBe('Companion Intelligence')
+      expect(group.license, group.title).toContain('PolyForm Noncommercial License 1.0.0')
+    }
+    for (const { title, notes } of speech) {
+      expect(notes.join(' '), title).toMatch(/Kokoro-82M.*Apache License 2\.0.*No model weights/)
+    }
+  })
+
+  it('says that the avatars and props in a picture of a scene keep their terms', () => {
+    const cards = ASSET_GROUPS.find((g) => g.files?.includes('environments/datacenter-1970s/card.webp'))
+    const said = [cards.license, ...cards.notes].join(' ')
+    for (const words of ['keep the terms', '(MIT)', 'museudocomputador', 'maxdragon', 'CC BY 4.0']) {
+      expect(said).toContain(words)
+    }
+  })
+})
+
+describe('the media folders that scripts/pack-assets.mjs copies into each app', () => {
+  const read = (file) => readFileSync(path.join(ROOT, file), 'utf8')
+
+  it('are the ones with credits', () => {
+    expect(/const MEDIA = \[(.+)\]/.exec(read('scripts/pack-assets.mjs'))[1].match(/\w+/g)).toEqual(ASSET_FOLDERS)
+  })
+
+  it('are ignored there by git and by Docker', () => {
+    const [git, docker] = ['.gitignore', '.dockerignore'].map((file) => read(file).split('\n'))
+    for (const folder of ASSET_FOLDERS) {
+      expect(git).toContain(`apps/*/public/assets/${folder}/`)
+      expect(docker).toContain(`apps/*/public/assets/${folder}`)
+    }
   })
 })
 

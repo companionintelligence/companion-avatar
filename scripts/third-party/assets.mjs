@@ -58,6 +58,10 @@ const VRM1_AUTHOR_ONLY =
   'VRM Public License 1.0 (https://vrm.dev/licenses/1.0/): avatar use by the author only; ' +
   'personal non-profit use; credit required; redistribution not allowed; modification prohibited'
 
+const SYNTHETIC =
+  'Synthetic speech from the model Kokoro-82M, which is under the Apache License 2.0. ' +
+  'No model weights or voice embeddings are bundled with these recordings.'
+
 export const ASSET_GROUPS = [
   {
     title: 'Ready Player Me avatars',
@@ -274,7 +278,7 @@ export const ASSET_GROUPS = [
       'Tools~/avatar/build_ci_companion.py generates all of it in Blender (sha256 ' +
       'd674d0d826fec5fde4984a577ae53ca721943b26a62e9b08684d08d4623f2f65). First-party.',
     license: 'PolyForm Noncommercial License 1.0.0, as the rest of the app',
-    changes: 'Made larger, given eyes that turn, and its hoodie recoloured, by scripts/avatars/companion.mjs.',
+    changes: 'Made larger and given eyes that turn, in four sets of colours, by scripts/avatars/companion.mjs.',
     files: [
       'avatars/ci-companion-teal-01.glb',
       'avatars/ci-companion-coral-01.glb',
@@ -387,7 +391,7 @@ export const ASSET_GROUPS = [
     files: ['animations/rename.sh', 'animations/test.js']
   },
   {
-    title: 'Diorama props (1970s datacenter, shown with ?env=datacenter-1970s)',
+    title: 'Diorama props (the 1970s datacenter, which the app calls "Research lab")',
     source: 'Sketchfab',
     license: 'CC BY 4.0, as listed per file',
     licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
@@ -443,30 +447,52 @@ export const ASSET_GROUPS = [
     files: ['environments/bay07.glb', 'environments/bay07.wav']
   },
   {
+    title: 'The kitchen, the workshop, the observatory and the record shop',
+    author: 'Companion Intelligence',
+    source:
+      'Each room is modelled and lit by the script of its name in scripts/rooms and baked by scripts/rooms/build.py. ' +
+      'Its sounds are computed by the script of its name in scripts/rooms/sounds.',
+    license: 'PolyForm Noncommercial License 1.0.0, as the rest of the app',
+    notes: [
+      'No outside model, picture or recording went into them. The lettering is set in the font that comes with Blender.'
+    ],
+    files: [
+      'kitchen.glb', 'kitchen/sizzle.mp3', 'kitchen/tune.mp3',
+      'workshop.glb', 'workshop/chain.mp3', 'workshop/wheel.mp3',
+      'observatory.glb', 'observatory/bells.mp3', 'observatory/drive.mp3', 'observatory/orrery.mp3',
+      'record-shop.glb', 'record-shop/neon.mp3', 'record-shop/side-two.mp3'
+    ].map((file) => 'environments/' + file)
+  },
+  {
     title: 'Night Shift tour recordings',
     author: 'Companion Intelligence',
     source: 'Original tour script in packages/core/src/services/llm/config/bay07.ts, rendered with https://huggingface.co/hexgrad/Kokoro-82M using bf_emma.',
     license: 'PolyForm Noncommercial License 1.0.0 for the app tour script and bundled recordings',
-    notes: ['Synthetic speech. No model weights or voice embeddings are bundled with these recordings.'],
+    notes: [SYNTHETIC],
     files: Array.from({ length: 11 }, (_, i) => 'environments/bay07/june-' + String(i).padStart(2, '0') + '.mp3')
   },
   {
     title: 'What the hosts say',
     author: 'Companion Intelligence',
     source:
-      'Original scripts, gathered by packages/core/src/services/tts/linesToRecord.ts and rendered by ' +
-      'scripts/voices/record.mjs with https://huggingface.co/hexgrad/Kokoro-82M, in the voices ' +
+      'Original scripts, gathered by packages/core/src/services/tts/linesToRecord.ts. scripts/voices/record.mjs renders ' +
+      'them on the computer it runs on, with https://huggingface.co/hexgrad/Kokoro-82M, in the voices ' +
       'packages/core/src/services/characters/characters.ts names.',
     license: 'PolyForm Noncommercial License 1.0.0 for the scripts and the bundled recordings',
-    notes: ['Synthetic speech. No model weights or voice embeddings are bundled with these recordings.'],
+    notes: [SYNTHETIC],
     files: HOST_LINES
   },
   {
     title: 'Pictures of the scenes',
-    author: 'Companion Intelligence',
+    author: 'Companion Intelligence, of the rooms, avatars and props credited above',
     source: 'Taken in the app by scripts/rooms/cards.mjs.',
-    license: 'PolyForm Noncommercial License 1.0.0, as the rest of the app',
-    notes: ['The avatars in them have entries of their own in this list.'],
+    license:
+      'PolyForm Noncommercial License 1.0.0, as the rest of the app, for what is our own in them. ' +
+      'The avatars and props in them keep the terms they have in this list.',
+    notes: [
+      'Night Shift (retrofutura), the kitchen, the workshop, the observatory and the record shop are rooms of our own, each with a Microsoft Rocketbox avatar (MIT) in it. The studio (none) and the 1970s datacenter have a Companion avatar of our own in them.',
+      'The 1970s datacenter is furnished with the diorama props: models by museudocomputador and maxdragon under CC BY 4.0, changed as their entry says, and the Commodore PET, whose author and licence are not known.'
+    ],
     files: ['retrofutura', 'kitchen', 'workshop', 'observatory', 'record-shop', 'none', 'datacenter-1970s'].map(
       (scene) => 'environments/' + scene + '/card.webp'
     )
@@ -486,7 +512,7 @@ export const ASSET_GROUPS = [
     notes: [
       'Poly Haven licenses all of its assets as CC0 (https://polyhaven.com/license), and its API names Greg Zaal as the only author of this one (https://api.polyhaven.com/info/studio_small_03, read 2026-11-24).',
       'CC0 lets anyone reuse this file for any purpose. The owner\'s decision above is not what lets the apps ship it, and the request not to reuse the files outside the app does not apply to it.',
-      'The scene lights itself with it. The apps used to fetch it from raw.githack.com every time the scene started; they now carry it.'
+      'The studio is lit with it, and the other scenes use less of it. The apps used to fetch it from raw.githack.com every time the scene started; they now carry it.'
     ],
     files: ['environments/studio_small_03_1k.hdr']
   }
