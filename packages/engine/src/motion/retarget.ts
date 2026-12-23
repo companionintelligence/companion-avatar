@@ -447,7 +447,7 @@ export class Retarget {
 
   /** The clip made over for the target, as tracks on its own nodes, so an ordinary mixer can play it. */
   clip(take: Take, name: string, options: ClipOptions = {}): AnimationClip {
-    const { fps = 30, from = 0, to = take.duration, upper = false, head = false } = options
+    const { fps = 30, from = 0, to = take.duration, upper = false, head = false, round = false } = options
     const { target } = this
     const frames = Math.max(2, Math.round((to - from) * fps) + 1)
     const times = Float32Array.from({ length: frames }, (_, i) => ((to - from) * i) / (frames - 1))
@@ -465,10 +465,11 @@ export class Retarget {
     const stance = this.stance()
     const drift = upper ? undefined : this.drift(take, from, times, stance)
     for (let i = 0; i < frames; i++) {
-      this.sample(take, from + times[i], sampled)
-      if (drift) sampled.hips.sub(drift[i])
+      const at = round && i === frames - 1 ? 0 : i
+      this.sample(take, from + times[at], sampled)
+      if (drift) sampled.hips.sub(drift[at])
       this.pose(figure, options, sampled.hips)
-      if (drift) this.tread(figure, stance, drift[i])
+      if (drift) this.tread(figure, stance, drift[at])
       for (const joint of joints) {
         const turn = figure.pose.turns[joint]!
         const row = values.get(joint)!
@@ -500,4 +501,6 @@ export interface ClipOptions {
   head?: boolean
   /** Have the left arm do what the right one does. */
   both?: boolean
+  /** End in the pose it begins in, so that it can go round. Some recordings leave out the frame that closes them. */
+  round?: boolean
 }

@@ -16,7 +16,7 @@ export interface Cut {
   span: Pair
   masculine?: Pair
   speed?: number
-  /** How many times over. */
+  /** How many times over. The span is then one whole round, up to where the next begins. */
   loops?: number
   /** Seconds to ease into it and out of it again. */
   ease?: Pair
@@ -45,11 +45,11 @@ export const GESTURES: Readonly<Record<Exclude<Move, 'nod' | 'shake' | 'spin'>, 
   dance: [
     { file: 'dance.glb', span: [0, 11], ...whole },
     { file: 'dance.glb', span: [11, 21.9], ...whole },
-    { file: 'dance-action.glb', span: [0, 3.9], loops: 3, ...whole },
+    { file: 'dance-action.glb', span: [0.034, 3.867], loops: 3, ...whole },
     { file: 'vrm/dance_move.vrma', span: [0.6, 7.6], ...whole },
     { file: 'vrm/spin_dance.vrma', span: [0.3, 11.4], ...whole }
   ],
-  clap: [{ file: 'Clapping.glb', span: [0, 1.2], loops: 4 }],
+  clap: [{ file: 'Clapping.glb', span: [0, 1.208], loops: 4 }],
   cheer: [{ file: 'Waving.glb', span: [0.1, 3.1] }],
   shrug: [{ file: 'Whatever-Gesture.glb', span: [0, 1.4], speed: 0.8, head: true }],
   think: [{ file: 'Thinking.glb', span: [0, 4.2], speed: 0.9, head: true }],
@@ -105,12 +105,12 @@ export function takeCut(
   feminine: boolean,
   fps?: number
 ): Take | undefined {
-  const { file, own, legs, head, both } = cut
+  const { file, own, loops, legs, head, both } = cut
   const clip = own ? animations.find(({ name }) => name === own) : animations[0]
   if (!clip) return undefined
   const [from, end] = spanOf(cut, feminine)
-  const to = Math.min(end, clip.duration)
-  const options = { from, to, fps, upper: !legs, head, both }
+  const to = loops ? end : Math.min(end, clip.duration)
+  const options = { from, to, fps, upper: !legs, head, both, round: !!loops }
   return takeOf(new Retarget(source, target).clip(takeOf(clip, source), own ?? file!, options), target)
 }
 

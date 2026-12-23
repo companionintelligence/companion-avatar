@@ -116,18 +116,18 @@ const slide = async (
   return { speed: moved / held, share: held / (240 * FRAME) / 2, sunk }
 }
 
-/** Watches the hands: how fast they go, and how much that changes in one frame, metres a second. */
-const watch = (at: (joint: Joint) => Vector3) => {
+/** Watches the hands, or other joints: how fast they go, and how much that changes in one frame, metres a second. */
+const watch = (at: (joint: Joint) => Vector3, joints: readonly Joint[] = ['leftHand', 'rightHand']) => {
   const seen = { speed: 0, jump: 0 }
   const last: Partial<Record<Joint, { place: Vector3; went?: Vector3 }>> = {}
   const look = () => {
-    for (const hand of ['leftHand', 'rightHand'] as const) {
-      const place = at(hand)
-      const before = last[hand]
+    for (const joint of joints) {
+      const place = at(joint)
+      const before = last[joint]
       const went = before && place.clone().sub(before.place).divideScalar(FRAME)
       if (went) seen.speed = Math.max(seen.speed, went.length())
       if (went && before.went) seen.jump = Math.max(seen.jump, went.distanceTo(before.went))
-      last[hand] = { place, went }
+      last[joint] = { place, went }
     }
   }
   return { seen, look }
@@ -234,22 +234,29 @@ describe.each(AVATARS)('%s', { timeout: 30_000 }, (file) => {
   })
 
   it('goes from one quarter turn into the next with a foot on the floor and no jump', async () => {
-    for (const rate of [1.8, -1.8]) {
+    // As fast as the walker turns on the spot.
+    for (const rate of [2.15, -2.15]) {
       const { shape, at, read, play } = await stage(file)
-      const { seen, look } = watch(at)
+      const watched = {
+        hands: watch(at),
+        knees: watch(at, ['leftLeg', 'rightLeg']),
+        hips: watch(at, ['hips'])
+      }
       let off = 0
       play(
         300,
         (i) => ({ ...still, turned: i * rate * FRAME }),
         (i) => {
           if (i < 60) return
-          look()
+          for (const { look } of Object.values(watched)) look()
           const figure = read()
           off = Math.max(off, Math.min(...sides.map((side) => shape.sole(figure, side))))
         }
       )
-      expect(seen.jump).toBeLessThan(1)
-      expect(off).toBeLessThan(0.03)
+      expect(watched.hands.seen.jump).toBeLessThan(1)
+      expect(watched.knees.seen.jump).toBeLessThan(1.8)
+      expect(watched.hips.seen.jump).toBeLessThan(0.7)
+      expect(off).toBeLessThan(0.008)
     }
   })
 
@@ -263,6 +270,50 @@ describe.each(AVATARS)('%s', { timeout: 30_000 }, (file) => {
     )
     expect(seen.speed).toBeLessThan(3)
     expect(seen.jump).toBeLessThan(1)
+  })
+
+  it('does not twitch as a hanging hand comes to its hip and leaves it again', async () => {
+    const { root, rig, body, shape, at, read, play } = await stage(file)
+    /** A turn about one of the avatar's own axes, for a joint that hangs as it does at rest. */
+    const turn = (joint: Joint, axis: Vector3, angle: number) => {
+      const own = axis.clone().applyQuaternion(rig.joints[joint]!.world.clone().invert())
+      return new Quaternion().setFromAxisAngle(own, angle)
+    }
+    const arms = sides.map((side) => {
+      const [upper, fore] = [rig.nodes[`${side}Arm`]!, rig.nodes[`${side}ForeArm`]!]
+      const rest = [upper.quaternion.clone(), fore.quaternion.clone()]
+      // The elbow a little past straight, as many a recording has it.
+      const bent = rest[1].clone().multiply(turn(`${side}ForeArm`, new Vector3(1, 0, 0), 0.08))
+      const hang = (inward: number) => {
+        const angle = side === 'left' ? -inward : inward
+        upper.quaternion.copy(rest[0]).multiply(turn(`${side}Arm`, new Vector3(0, 0, 1), angle))
+        fore.quaternion.copy(bent)
+      }
+      const touches = (inward: number) => {
+        hang(inward)
+        root.updateMatrixWorld(true)
+        const figure = read()
+        shape.follow(figure)
+        return shape.push(figure, figure.at(`${side}Hand`), 0.03, side)
+      }
+      const along = rig.joints[`${side}ForeArm`]!.at.clone().sub(rig.joints[`${side}Arm`]!.at)
+      let inward = Math.atan2(Math.abs(along.x), -along.y) - 0.6
+      while (inward < 2 && !touches(inward)) inward += 0.005
+      const back = () => [upper, fore].forEach((node, i) => node.quaternion.copy(rest[i]))
+      return { hang, inward, back }
+    })
+    const { seen, look } = watch(at, ['leftForeArm', 'rightForeArm'])
+    play(
+      480,
+      (i) => {
+        for (const { hang, inward } of arms) hang(inward + 0.03 * Math.sin((i / 240) * 2 * Math.PI))
+        return still
+      },
+      (i) => i > 30 && look()
+    )
+    body.restore()
+    for (const { back } of arms) back()
+    expect(seen.jump).toBeLessThan(0.12)
   })
 
   it('lays its hands on its thighs as it sits down', async () => {
@@ -470,6 +521,47 @@ describe('a gesture coming in', { timeout: 30_000 }, () => {
     play(60, (i) => ({ ...still, acts: [Object.assign(act, { time: i / 60, share: i / 60 })] }), look)
     expect(seen.speed).toBeGreaterThan(0.1)
     expect(seen.speed).toBeLessThan(1)
+  })
+})
+
+describe('a hand that is all at once inside the body', { timeout: 30_000 }, () => {
+  it('comes out quickly, and without a leap', async () => {
+    const { shape, at, play } = await stage('avatars/25-1-3_CI_model_male_Greg.glb')
+    // As at a chin, which a finger can be just under in one frame and well inside in the next.
+    let skin = -Infinity
+    shape.push = (_figure, point) => {
+      if (point.z >= skin) return false
+      point.z = skin
+      return true
+    }
+    play(10, () => still)
+    const before = at('leftHand').z
+    skin = before + 0.08
+    const { seen, look } = watch(at)
+    look()
+    play(9, () => still, look)
+    expect(at('leftHand').z - before).toBeGreaterThan(0.06)
+    expect(seen.speed).toBeLessThan(1.5)
+  })
+})
+
+describe('a leg that comes out of straight', { timeout: 30_000 }, () => {
+  it('bends its knee little by little', async () => {
+    const { rig } = await loadBody('avatars/25-1-3_CI_model_male_Greg.glb')
+    // The feet come up a millimetre at a time, from out of reach to well within it.
+    const knees = Array.from({ length: 60 }, (_, i) => {
+      const figure = new Figure(rig)
+      for (const joint of rig.order) figure.set(joint, rig.joints[joint]!.world)
+      figure.pose.hips.copy(rig.joints.hips!.at)
+      figure.trace()
+      const up = new Vector3(0, (i - 30) / 1000, 0)
+      figure.plant({ left: figure.at('leftFoot').add(up), right: figure.at('rightFoot').add(up) })
+      figure.trace()
+      return figure.at('leftLeg').sub(figure.at('leftFoot'))
+    })
+    const steps = knees.slice(1).map((knee, i) => knee.distanceTo(knees[i]))
+    expect(knees.at(-1)!.distanceTo(knees[0])).toBeGreaterThan(0.06)
+    expect(Math.max(...steps)).toBeLessThan(0.005)
   })
 })
 

@@ -33,6 +33,8 @@ const closed = { elbow: 0.5, knee: 0.35 }
 /** How far a wrist bends, radians, and how much of a bend it takes to say which way a limb folds. */
 const wristBend = 1.45
 const clearly = 0.17
+/** A leg gives a little over the last of its reach, as a share of its length, and is never quite straight. */
+const give = 0.02
 /** How near a limb's end can come to where it starts, given its two bones and the angle between them. */
 const spanAt = (a: number, b: number, angle: number) => Math.sqrt(a * a + b * b - 2 * a * b * Math.cos(angle))
 const v = new Vector3()
@@ -204,6 +206,13 @@ export class Figure {
     this.set(end, kept)
   }
 
+  /** Turn a limb about the line between its ends, which stay where they are. */
+  roll([top, middle, end]: Limb, angle: number) {
+    const along = this.at(top).sub(this.at(end)).normalize()
+    const turn = new Quaternion().setFromAxisAngle(along, angle)
+    for (const joint of [top, middle]) this.set(joint, turn.clone().multiply(this.world[joint]!))
+  }
+
   /** Bring a hand's knuckles or its wrist to a place, turned a given way as far as the wrist allows. */
   hold(side: Side, part: 'Middle1' | 'Hand', at: Vector3, turn: Quaternion) {
     const arm = armOf(side)
@@ -242,7 +251,7 @@ export class Figure {
       const { x, y, z } = hip.sub(ankles[side])
       const nearest = spanAt(a, b, closed.knee)
       return {
-        short: Math.hypot(x, y, z) - (a + b) * 0.999,
+        short: shortBy(Math.hypot(x, y, z), a + b),
         folded: Math.sqrt(Math.max(0, nearest * nearest - x * x - z * z)) - y
       }
     })
@@ -309,6 +318,16 @@ export class Figure {
     this.set(fore, world[fore]!.clone().slerp(foreTurn, weight))
     this.set(hand, world[hand]!.clone().slerp(handTurn, weight))
   }
+}
+
+/**
+ * How far a leg falls short of a place, metres. It gives before it is straight, because the last millimetre of a
+ * straight leg would throw its knee about by twenty.
+ */
+function shortBy(span: number, length: number): number {
+  const soft = give * length
+  const over = Math.max(0, span - length + soft)
+  return over - soft * (1 - Math.exp(-over / soft))
 }
 
 /** A frame with X along one direction and Y as near as it can be to another. */

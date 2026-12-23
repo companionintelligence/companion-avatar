@@ -152,6 +152,9 @@ export function measureClips(animations: readonly AnimationClip[], root: Object3
   }
   const turn = (take: Take): Turn => {
     const steps = 120
+    // Between two steps the body waits for its feet, and a turn that does not wait would leap over that part of the
+    // clip. So the heading is evened out over this many moments either way.
+    const near = Math.round((0.15 / take.duration) * steps)
     const heading = new Float32Array(steps + 1)
     const start = readTake(take, 0, pose).turns.hips!.clone().invert()
     const from = pose.hips.clone()
@@ -166,7 +169,11 @@ export function measureClips(animations: readonly AnimationClip[], root: Object3
     }
     return {
       take,
-      heading,
+      heading: heading.map((_, i) => {
+        const reach = Math.min(near, i, steps - i)
+        const around = heading.subarray(i - reach, i + reach + 1)
+        return around.reduce((sum, angle) => sum + angle, 0) / around.length
+      }),
       end: { x: pose.hips.x - from.x, z: pose.hips.z - from.z, yaw: Math.atan2(front.x, front.z) }
     }
   }
@@ -267,6 +274,9 @@ const HAND = [
   ['Pinky3', 0.012],
   ['Thumb3', 0.012]
 ] as const
+
+/** How fast a hand is taken out of the body, metres a second. It can be all at once deep inside: a chin has an edge. */
+const outSpeed = 1.2
 
 const UP = new Vector3(0, 1, 0)
 const FRONT = new Vector3(0, 0, 1)
@@ -749,8 +759,11 @@ export class BodyMotion {
     const ankle = ({ at, ankle, heading, pointed }: typeof left) =>
       ankle.applyAxisAngle(UP, heading - pointed).add(at)
     figure.plant({ left: ankle(left), right: ankle(right) })
-    for (const { side, turn, heading, pointed } of [left, right])
+    for (const { side, turn, heading, pointed } of [left, right]) {
+      // A foot that points another way than in the pose is turned from the hip, and only the rest of it in the ankle.
+      figure.roll(legOf(side), 0.7 * (heading - pointed))
       figure.set(`${side}Foot`, turn.premultiply(about('y', heading - pointed)))
+    }
     figure.trace()
   }
 
@@ -1003,15 +1016,17 @@ export class BodyMotion {
         off.y += rise
         for (const { point } of points) point.y += rise
       }
-      // Out at once, and back without a snap. The way out can turn as the hand passes a thigh.
+      // Out quickly, and back without a snap. The way out can turn as the hand passes a thigh.
       const far = off.length()
+      const to = kept[side].clone()
       if (far > 1e-4) {
         const way = off.clone().divideScalar(far)
-        const short = Math.max(0, far - kept[side].dot(way))
-        kept[side].addScaledVector(way, short * (1 - Math.exp(-dt * 60)))
+        to.addScaledVector(way, Math.max(0, far - to.dot(way)) * (1 - Math.exp(-dt * 60)))
       }
-      kept[side].lerp(off, 1 - Math.exp(-dt * 12))
-      if (kept[side].lengthSq() > 1e-7) figure.bend(arm, figure.at(arm[2]).add(kept[side]))
+      to.lerp(off, 1 - Math.exp(-dt * 12)).sub(kept[side])
+      kept[side].add(to.clampLength(0, dt * outSpeed))
+      // Also with nothing in the way: this turns the elbow into its own hinge, which must not come and go.
+      figure.bend(arm, figure.at(arm[2]).add(kept[side]))
       figure.ease(side)
     }
   }

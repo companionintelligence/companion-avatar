@@ -196,6 +196,19 @@ describe('every gesture there is', { timeout: 60_000 }, () => {
     }
   })
 
+  it('ends where it began when it goes round more than once', async () => {
+    const { rig, makeOver } = await actor(AVATARS.Mixamo)
+    for (const { name, cut } of EVERY.filter(({ cut }) => cut.loops)) {
+      const take = await makeOver(cut)
+      const hands = (time: number) => {
+        const { turns, hips } = readTake(take, time, emptyPose(rig.order))
+        return sides.map((side) => placeOf(rig, turns, hips, `${side}Hand`))
+      }
+      const ends = hands(take.duration)
+      hands(0).forEach((hand, i) => expect(hand.distanceTo(ends[i]), name).toBeLessThan(0.002))
+    }
+  })
+
   it('leaves the ground for a jump, and comes down where it was', async () => {
     const { shape, figure, perform } = await actor(AVATARS.Mixamo)
     const up: number[] = []
