@@ -70,7 +70,7 @@ describe('EnvironmentBoundary', () => {
     )
     expect(screen.getByTestId('fallback')).toBeTruthy()
     expect(warn).toHaveBeenCalledTimes(1)
-    expect(String(warn.mock.calls[0][0])).toContain('studio environment failed to load')
+    expect(String(warn.mock.calls[0][0])).toContain('a part of the scene failed to load')
     expect(String(warn.mock.calls[0][1])).toContain('studio_small_03_1k.hdr')
   })
 

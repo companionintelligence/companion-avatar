@@ -54,7 +54,7 @@ export class EnvironmentBoundary extends Component<EnvironmentBoundaryProps, Env
   }
 
   componentDidCatch(error: unknown): void {
-    console.warn('[scene] the studio environment failed to load; the scene is lit by a generated one instead:', error)
+    console.warn('[scene] a part of the scene failed to load, and the rest carries on without it:', error)
   }
 
   render(): ReactNode {

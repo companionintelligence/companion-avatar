@@ -692,10 +692,14 @@ function ResidentDesk() {
  */
 function StillShadows(shadows: ComponentProps<typeof ContactShadows>) {
   const avatar = useRef<THREE.Object3D>(undefined)
+  const visitor = useRef<THREE.Object3D | null>(null)
   const target = useRef<THREE.WebGLRenderTarget | null>(null)
   useFrame(({ gl, scene }) => {
     if (!avatar.current?.parent) avatar.current = scene.getObjectByName(avatarName)
     if (avatar.current) avatar.current.visible = false
+    // What a headset's visitor has about them hangs on the same group as their eyes: rays, a panel, hands.
+    visitor.current = gl.xr.isPresenting ? gl.xr.getCamera().parent : null
+    if (visitor.current) visitor.current.visible = false
     // In a headset the picture would be taken from the visitor's eyes, and the headset would keep the shadow
     // camera's short sight for the rest of the visit.
     target.current = gl.getRenderTarget()
@@ -704,6 +708,7 @@ function StillShadows(shadows: ComponentProps<typeof ContactShadows>) {
   // The child subscribed first, so its picture has been taken by now. The frame itself is drawn later.
   useFrame(({ gl }) => {
     if (avatar.current) avatar.current.visible = true
+    if (visitor.current) visitor.current.visible = true
     gl.xr.enabled = gl.xr.isPresenting
     gl.setRenderTarget(target.current)
   })
@@ -831,6 +836,3 @@ export function DatacenterDiorama({ showShell = true }: DatacenterDioramaProps) 
     </group>
   )
 }
-
-// Preload every catalog prop so the diorama pops in without a per-item Suspense stutter.
-Object.values(DioramaProps).forEach((url) => useGLTF.preload(url))

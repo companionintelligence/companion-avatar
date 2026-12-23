@@ -151,6 +151,8 @@ const SceneContent = ({
             castShadow={useShadows}
             shadow-mapSize={[shadowMapSize, shadowMapSize]}
             shadow-bias={-0.0001}
+            // Without this a round face throws dotted rings of shadow on itself.
+            shadow-normalBias={0.02}
             shadow-camera-near={0.5}
             shadow-camera-far={15}
             shadow-camera-left={-5}

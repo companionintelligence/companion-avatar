@@ -2,7 +2,7 @@ import { useSimpleStore } from '@hexafield/simple-store/react'
 import { VRM, VRMCore, VRMLoaderPlugin, VRMUtils, MToonMaterialLoaderPlugin } from '@pixiv/three-vrm'
 import { MToonNodeMaterial } from '@pixiv/three-vrm/nodes'
 import { createVRMAnimationClip, VRMAnimation, VRMAnimationLoaderPlugin } from '@pixiv/three-vrm-animation'
-import { useAnimations, useGLTF } from '@react-three/drei'
+import { useAnimations } from '@react-three/drei'
 import { useFrame, useLoader, useThree } from '@react-three/fiber'
 import type { ThreeEvent } from '@react-three/fiber'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -20,6 +20,7 @@ import { VRM0_HEAD_OFFSET_X, locateAvatarHead } from './headLocate'
 import { OrbAvatar } from './orb/OrbAvatar'
 import { isOrbAvatarSource } from './orb/orbCatalog'
 import { setAvatarShadows } from './avatarShadows'
+import { lightByAngle } from './drawnLight'
 import { addBoneOffsets, removeBoneOffsets, type AddedOffsets } from './boneOffsets'
 import { updateVrmFrameMotion } from './vrmFrameMotion'
 import { bindTracksToRawBones, captureBoneRests } from './vrmaRetarget'
@@ -342,6 +343,19 @@ const AvatarModelComponent = ({
       if (avatarOwners.get(object) === owner) avatarOwners.delete(object)
     }
   }, [avatarScene])
+
+  // An avatar holds tens of megabytes on the graphics chip. When another has taken its place, it lets go of them.
+  useEffect(
+    () => () => {
+      if (AvatarState.get().selectedModel === selectedModel) return
+      useLoader.clear(GLTFLoader, selectedModel)
+      VRMUtils.deepDispose(gltf.scene)
+    },
+    [gltf, selectedModel]
+  )
+
+  // Before the first picture, so that no shader is made twice.
+  useLayoutEffect(() => lightByAngle(vrm?.materials), [vrm])
 
   // Normalize a VRM once, independently of the landscape/portrait camera marks.
   useEffect(() => {
@@ -982,8 +996,3 @@ function showDefaultAvatar(source: string) {
   AvatarState.set((prev) => ({ ...prev, selectedModel: AVATAR_MODEL, failedModel: source }))
 }
 
-useGLTF.preload(AVATAR_MODEL)
-
-// Preload all animation files using a loop over ANIMATION_CLIPS
-
-// Loop through all animation clips and preload them
