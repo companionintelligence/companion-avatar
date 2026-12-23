@@ -75,6 +75,9 @@ function chatServerUrl(config: LLMConfig): string | null {
   return null
 }
 
+/** Said when a model has nothing to say, or none could be asked: nobody is left without an answer. */
+const NO_ANSWER = 'I have no answer just now. Please ask me again.'
+
 type LLMServiceProps = {
   config?: Partial<LLMConfig>
   onStatus?: (update: LLMStatusUpdate) => void
@@ -294,11 +297,21 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
       latestInterruptRef.current = request.interrupt
 
       const activationState = config.activation_state
+      // The reply as far as it has been handed on to be spoken, and whether more of it is to come.
+      let said = ''
+      let unfinished = false
       // A cancelled turn is silent: none of its replies, statuses or errors get out.
       const responseCallback = (response: LLMResponse) => {
         if (signal.aborted) return
         said += response.breath
+        unfinished = !response.final
         onResponse?.({ ...response, activationState })
+      }
+      // Ends a reply that was left open, and says the app's own words after it, if it has any.
+      const conclude = (notice = '') => {
+        const end = { text: '', breath: '', ready: true, final: true, interrupt: request.interrupt }
+        if (unfinished) responseCallback(end)
+        if (notice) responseCallback({ ...end, breath: notice, notice: true })
       }
       const statusCallback = (update: LLMStatusUpdate) => {
         if (!signal.aborted) onStatus?.(update)
@@ -306,8 +319,6 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
       const setThinking = (thinking: boolean) => {
         if (!signal.aborted) setState((prev) => ({ ...prev, thinking }))
       }
-      // The reply as far as it has been handed on to be spoken.
-      let said = ''
       const addExchange = (userMsg: string, assistantMsg: string) => {
         turn.record = undefined
         setMessages([
@@ -323,14 +334,7 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
 
       if (activationState === 'unverified') {
         onStatus?.({ color: 'error', text: 'Connection not verified' })
-        responseCallback({
-          text: '',
-          breath: 'I am not connected yet. Open Settings and run Check connection before we talk.',
-          ready: true,
-          final: true,
-          interrupt: request.interrupt,
-          notice: true
-        })
+        conclude('I am not connected yet. Open Settings and run Check connection before we talk.')
         return
       }
 
@@ -340,14 +344,9 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
       if (state.loading || !state.ready) {
         if (!canUseDirectedFallback) {
           onStatus?.({ color: 'error', text: 'Verified connection is not ready' })
-          responseCallback({
-            text: '',
-            breath: 'Your connection is verified, but the language model is still starting. I will not use a scripted answer; please try again shortly.',
-            ready: true,
-            final: true,
-            interrupt: request.interrupt,
-            notice: true
-          })
+          conclude(
+            'Your connection is verified, but the language model is still starting. I will not use a scripted answer; please try again shortly.'
+          )
           return
         }
 
@@ -403,20 +402,14 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
           }
         }
         turn.record = undefined
+        conclude(said.trim() ? '' : NO_ANSWER)
         return
       }
 
       // Said in the chat instead of a reply when the person has not allowed the send.
       const notSent = (name: string) => {
         statusCallback({ color: 'error', text: 'Not sent' })
-        responseCallback({
-          text: '',
-          breath: `Not sent. You haven’t allowed sharing your chat with ${name}.`,
-          ready: true,
-          final: true,
-          interrupt: request.interrupt,
-          notice: true
-        })
+        conclude(`Not sent. You haven’t allowed sharing your chat with ${name}.`)
       }
 
       // In the apps, ask before the conversation goes to a server (remoteConsent.ts). Asked here, before the
@@ -455,14 +448,15 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
           color: 'error',
           text: `${backend} backend unreachable`
         })
-        responseCallback({
-          text: '',
-          breath: `I couldn't reach my ${backend} language model backend. Please check that it is running and that this app is configured to point at it.`,
-          ready: true,
-          final: true,
-          interrupt: request.interrupt,
-          notice: true
-        })
+        if (!said.trim()) {
+          conclude(
+            `I couldn't reach my ${backend} language model backend. Please check that it is running and that this app is configured to point at it.`
+          )
+          return
+        }
+        // It was reached, and half of its answer has been heard: that half belongs to the conversation.
+        turn.record?.()
+        conclude('The rest of my answer didn’t arrive. Please ask me again.')
       }
 
       // A cancelled turn is still part of the conversation, with what it had replied, if anything.
@@ -539,6 +533,7 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
       } finally {
         // A turn that ended without writing the history, such as a failed one, stays out of it.
         turn.record = undefined
+        conclude(said.trim() ? '' : NO_ANSWER)
       }
     },
     [

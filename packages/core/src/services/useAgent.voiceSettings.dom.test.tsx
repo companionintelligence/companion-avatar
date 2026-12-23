@@ -62,7 +62,7 @@ const config = ({ server = OLD_SERVER, autoSubmitEnabled = true } = {}): AgentCo
   bargeInEnabled: true
 })
 
-/** Chat requests sent, oldest first. Each is answered at once with an empty reply, so there is nothing to speak. */
+/** Chat requests sent, oldest first. Each is answered at once with an empty reply. */
 let requests: Array<{ url: string; messages: Array<{ role: string; content: string }> }>
 
 let options: VADOptions
@@ -95,9 +95,10 @@ async function mount(callbacks: AgentCallbacks = {}) {
     await act(async () => options.onSpeechEnd(new Float32Array(160)))
     await settle()
   }
+  /** The visitor's messages, as the chat shows them. */
   const chat = () => {
     const { messages, messageMap } = view.result.current.services.conversation.state
-    return messages.map((id) => messageMap[id].text)
+    return messages.map((id) => messageMap[id]).flatMap(({ isUser, text }) => (isUser ? [text] : []))
   }
   return { ...view, change, say, chat }
 }

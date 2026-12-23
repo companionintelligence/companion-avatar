@@ -16,6 +16,8 @@ export interface ConversationMessage {
 export interface ConversationState {
   messageMap: Record<ConversationId, ConversationMessage>
   messages: ConversationId[]
+  /** The reply that is still being written. The next piece of it is added there. */
+  openResponseId: ConversationId
   lastAgentResponseId: ConversationId
   lastUserMessageId: ConversationId
 }
@@ -23,6 +25,7 @@ export interface ConversationState {
 export const initialConversationState: ConversationState = {
   messageMap: {},
   messages: [],
+  openResponseId: '',
   lastAgentResponseId: '',
   lastUserMessageId: '',
 }

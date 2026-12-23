@@ -1,5 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { AvatarState } from '../../components/scene/avatar/avatarState'
+import { AvatarOptions } from '../../components/scene/avatar/AvatarOptions'
 import type { AgentService } from '../useAgent'
 import { useJuneTalk, voicePCM } from './useJuneTalk'
 
@@ -55,8 +57,12 @@ afterEach(() => vi.unstubAllGlobals())
 
 const setup = () => {
   const actions = { submitMessage: vi.fn(), stopSpeaking: vi.fn() }
-  const agent = { state: { messages: [] }, actions } as unknown as AgentService
-  const view = renderHook(({ enabled }) => useJuneTalk(enabled, agent), { initialProps: { enabled: true } })
+  const conversation = { actions: { getMessagebyId: (id: string) => ({ id, isUser: id.startsWith('visitor') }) } }
+  const view = renderHook(
+    ({ enabled, messages = [] }: { enabled: boolean; messages?: string[] }) =>
+      useJuneTalk(enabled, { state: { messages }, actions, services: { conversation } } as unknown as AgentService),
+    { initialProps: { enabled: true } }
+  )
   const tap = () => { act(() => { void view.result.current?.toggle() }) }
   const record = async () => {
     tap()
@@ -116,6 +122,39 @@ describe('tap-to-talk guide', () => {
     rerender({ enabled: false })
     finish({ ok: true, text: 'Old request' })
     await Promise.resolve()
+    expect(actions.submitMessage).not.toHaveBeenCalled()
+  })
+})
+
+describe('tap-to-talk while the avatar is about something', () => {
+  it.each([
+    [AvatarOptions['Rocketbox Female 07'], 'Talk to June'],
+    [AvatarOptions['Rocketbox Female 01'], 'Talk to Maya'],
+    ['https://example.com/somebody.glb', 'Talk']
+  ])('is offered with the name of whoever is there (%s)', (selectedModel, label) => {
+    act(() => AvatarState.set((state) => ({ ...state, selectedModel })))
+    expect(setup().result.current?.label).toBe(label)
+  })
+
+  it('goes on listening when the avatar has a line of its own, which it then only writes', async () => {
+    const { tap, record, actions, rerender, result } = setup()
+    rerender({ enabled: true, messages: ['visitor 1', 'avatar 2'] })
+    await record()
+    actions.stopSpeaking.mockClear()
+    rerender({ enabled: true, messages: ['visitor 1', 'avatar 2', 'avatar 3'] })
+    expect(result.current?.stage).toBe('recording')
+    expect(mock.stop).not.toHaveBeenCalled()
+    expect(actions.stopSpeaking).toHaveBeenCalledTimes(1)
+    tap()
+    await waitFor(() => expect(actions.submitMessage).toHaveBeenCalledWith('What is the Hub?', 'voice'))
+  })
+
+  it('gives way to what the visitor types instead', async () => {
+    const { record, actions, rerender, result } = setup()
+    await record()
+    rerender({ enabled: true, messages: ['visitor 1'] })
+    expect(result.current?.stage).toBe('idle')
+    expect(mock.stop).toHaveBeenCalledTimes(1)
     expect(actions.submitMessage).not.toHaveBeenCalled()
   })
 })

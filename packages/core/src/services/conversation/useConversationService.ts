@@ -35,13 +35,17 @@ export const useConversationService = () => {
   const streamMessage = useCallback(
     (fragment: string, finished: boolean, notice?: boolean) => {
       setState((prev) => {
-        const lastLLMStreamingMessage = prev.messageMap[prev.lastAgentResponseId]
-        if (lastLLMStreamingMessage?.text.endsWith('...')) {
-          prev.messageMap[prev.lastAgentResponseId].text = lastLLMStreamingMessage.text.slice(0, -3) + fragment + (finished ? '' : '...')
-          return { ...prev, messageMap: { ...prev.messageMap, [prev.lastAgentResponseId]: lastLLMStreamingMessage } }
+        const open = prev.messageMap[prev.openResponseId]
+        if (open) {
+          const text = open.text.slice(0, -3) + fragment + (finished ? '' : '...')
+          return {
+            ...prev,
+            messageMap: { ...prev.messageMap, [open.id]: { ...open, text } },
+            openResponseId: finished ? '' : open.id
+          }
         } else {
-          // The end of a reply with no message open, and nothing to put in one.
-          if (finished && !fragment) return prev
+          // No message is open, and there is nothing to put in one.
+          if (!fragment) return prev
           // Add new message
           const newMessage: ConversationMessage = {
             id: nextId(),
@@ -53,13 +57,14 @@ export const useConversationService = () => {
           return {  ...prev,
             messages: [...prev.messages, newMessage.id],
             messageMap: { ...prev.messageMap, [newMessage.id]: newMessage },
+            openResponseId: finished ? '' : newMessage.id,
             lastAgentResponseId: newMessage.id,
             lastUserMessageId: prev.lastUserMessageId
           }
         }
       })
     },
-    [setState, state.messageMap]
+    [setState]
   )
 
   const markReported = useCallback(

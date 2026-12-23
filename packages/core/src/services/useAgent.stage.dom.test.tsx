@@ -56,6 +56,10 @@ let spoken: string[] = []
 let looks: PerformanceData[] = []
 /** Leaves the model's reply open after its first sentence, as if more were still to come. */
 let hold = false
+/** Ends the reply that was left open. */
+let release = () => {}
+/** How a reply goes wrong: the server says so, or the connection drops. */
+let broken: 'error' | 'cut' | undefined
 /** What the model answers. */
 let reply = ['Bread wants time', '.']
 
@@ -77,9 +81,14 @@ const fakeFetch = vi.fn((input: RequestInfo | URL, init?: RequestInit): Promise<
         const send = (event: object) =>
           controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(event)}\n\n`))
         events.forEach(send)
-        if (hold) return
-        send({ type: 'done' })
-        controller.close()
+        if (broken === 'error') return send({ type: 'error', message: 'upstream went away' })
+        // Later, because an error throws away what has not been read yet.
+        if (broken === 'cut') return void setTimeout(() => controller.error(new TypeError('network error')), 10)
+        release = () => {
+          send({ type: 'done' })
+          controller.close()
+        }
+        if (!hold) release()
       }
     })
     return Promise.resolve(new Response(stream))
@@ -134,7 +143,8 @@ async function mount(place = kitchen) {
   await wait(150)
   const say = async (text: string) => {
     act(() => hook.result.current.actions.submitMessage(text))
-    await wait(30)
+    // An order is agreed to a few frames later, once the scene has begun it.
+    await wait(100)
   }
   const walk = async (seconds: number) => {
     act(() => {
@@ -158,6 +168,7 @@ beforeEach(() => {
   spoken = []
   looks = []
   hold = false
+  broken = undefined
   reply = ['Bread wants time', '.']
   vi.spyOn(console, 'log').mockImplementation(() => {})
   vi.spyOn(console, 'warn').mockImplementation(() => {})
@@ -201,7 +212,7 @@ it('leaves conversation that only sounds like an order to the model', async () =
 it('takes no order from a reply, whatever the model writes', async () => {
   reply = ['Follow me', '.', ' Light the stove', '.', ' Come here', '.']
   const { stage, say, walk } = await mount()
-  await say('What should I say to you?')
+  await say('What would you ask a cook?')
   await walk(2)
   expect(asked).toHaveLength(1)
   expect(spoken.join(' ')).toMatch(/^Follow me\. Light the stove\./)
@@ -304,4 +315,106 @@ it('takes every word as conversation while no scene is drawn', async () => {
   act(() => stage.setStageStatus({ ready: false }))
   await say('Follow me')
   expect(asked).toEqual(['Follow me'])
+})
+
+it('says what an order needs when the reply it is giving has ended', async () => {
+  hold = true
+  const { stage, say, walk, chat } = await mount()
+  await say('Tell me about bread')
+  // Twice, as an impatient visitor would. It is said once.
+  for (let i = 0; i < 2; i++) {
+    act(() => void stage.direct({ do: 'sit' }))
+    await walk(0.2)
+  }
+  expect(chat()).toHaveLength(2)
+  act(() => release())
+  await wait(30)
+  expect(chat()).toEqual([
+    'You: Tell me about bread',
+    'Avatar: Bread wants time. So does the dough.',
+    `Avatar: ${stage.REFUSALS.seat[0]}`
+  ])
+})
+
+it('says nothing about an order that was given during a reply which was then stopped', async () => {
+  hold = true
+  const { stage, say, walk, chat } = await mount()
+  await say('Tell me about bread')
+  act(() => void stage.direct({ do: 'sit' }))
+  await walk(0.2)
+  await say('Stop')
+  hold = false
+  await say('Tell me about bread')
+  expect(chat().slice(-2)).toEqual(['You: Tell me about bread', 'Avatar: Bread wants time.'])
+})
+
+it('ends what one avatar was saying when another takes its place', async () => {
+  hold = true
+  const { hook, say, chat } = await mount()
+  const { AvatarState } = await import('../components/scene/avatar/avatarState')
+  const speaking = () => hook.result.current.actions.getTTSQueueStatus().isProcessing
+  await say('Tell me about bread')
+  expect(speaking()).toBe(true)
+  act(() => AvatarState.set((state) => ({ ...state, selectedModel: '/assets/avatars/other.glb' })))
+  await wait(30)
+  expect(speaking()).toBe(false)
+  // The new one can be talked to, and answers for itself.
+  hold = false
+  await say('And cake?')
+  expect(speaking()).toBe(true)
+  expect(chat()).toEqual([
+    'You: Tell me about bread',
+    'Avatar: Bread wants time. So does the dough.',
+    'You: And cake?',
+    'Avatar: Bread wants time.'
+  ])
+})
+
+it('lets the avatar that takes the place of another answer what was just asked', async () => {
+  const { say, chat } = await mount()
+  const { AvatarState } = await import('../components/scene/avatar/avatarState')
+  reply = []
+  hold = true
+  await say('Tell me about bread')
+  act(() => AvatarState.set((state) => ({ ...state, selectedModel: '/assets/avatars/other.glb' })))
+  await wait(30)
+  act(() => release())
+  await wait(30)
+  expect(chat()).toHaveLength(2)
+})
+
+it.each(['error', 'cut'] as const)('keeps half an answer apart from the news that it broke off (%s)', async (how) => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  reply = ['Bread wants time and a warm corner', '.', ' So does the dough']
+  broken = how
+  const { say, chat } = await mount()
+  await say('Tell me about bread')
+  await wait(50)
+  expect(chat().slice(0, 2)).toEqual(['You: Tell me about bread', 'Avatar: Bread wants time and a warm corner.'])
+  expect(chat()).toHaveLength(3)
+  expect(chat()[2]).toMatch(/ask me again/)
+  expect(spoken).toEqual(['Bread wants time and a warm corner.', chat()[2].slice('Avatar: '.length)])
+})
+
+it('never leaves a question without an answer', async () => {
+  reply = []
+  const { say, chat } = await mount()
+  await say('Tell me about bread')
+  expect(chat()).toHaveLength(2)
+  expect(spoken.length).toBeGreaterThan(0)
+})
+
+it('agrees to an order once it is begun, before it says anything about it, and never to one it refuses', async () => {
+  const { hook, stage, walk } = await mount()
+  const order = async (text: string) => {
+    act(() => hook.result.current.actions.submitMessage(text))
+    await walk(0.1)
+    await wait(100)
+  }
+  await order('Have a seat')
+  expect(spoken).toEqual([stage.REFUSALS.seat[0]])
+  spoken = []
+  await order('Give me a tour')
+  expect(stage.ACKNOWLEDGEMENTS.tour).toContain(spoken[0])
+  expect(spoken).toHaveLength(2)
 })

@@ -1,0 +1,54 @@
+import { useProgress } from '@react-three/drei'
+import { act, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { AvatarState } from './avatar/avatarState'
+import { Scene3DNotice } from './Scene3DNotice'
+
+const files = (state: { active?: boolean; errors?: string[] }) => act(() => useProgress.setState(state))
+const later = () => act(() => vi.advanceTimersByTime(2000))
+const model = AvatarState.get().selectedModel
+
+beforeEach(() => vi.useFakeTimers())
+afterEach(() => {
+  files({ active: false, errors: [] })
+  act(() => AvatarState.set((state) => ({ ...state, selectedModel: model, failedModel: null })))
+  vi.useRealTimers()
+})
+
+it('says that the scene is loading only when that takes a while', () => {
+  render(<Scene3DNotice lost={false} />)
+  files({ active: true })
+  expect(screen.queryByRole('status')).toBeNull()
+  later()
+  expect(screen.getByRole('status')).toBeTruthy()
+  files({ active: false })
+  expect(screen.queryByRole('status')).toBeNull()
+})
+
+it('tells a room that did not come from an avatar that did not, and offers to try again', () => {
+  render(<Scene3DNotice lost={false} />)
+  files({ errors: ['/assets/environments/studio_small_03_1k.hdr', '/assets/animations/wave.glb'] })
+  expect(screen.queryByRole('alert')).toBeNull()
+  files({ errors: ['/assets/environments/kitchen.glb'] })
+  expect(screen.getByRole('alert').textContent).toContain('room')
+  files({ errors: [model] })
+  expect(screen.getByRole('alert').textContent).toContain('avatar')
+  expect(screen.getByRole('button', { name: 'Reload' })).toBeTruthy()
+})
+
+it('says when somebody else stands in for the avatar that was asked for', () => {
+  render(<Scene3DNotice lost={false} />)
+  files({ errors: ['/mine.glb'] })
+  expect(screen.queryByRole('alert')).toBeNull()
+  act(() => AvatarState.set((state) => ({ ...state, failedModel: '/mine.glb' })))
+  expect(screen.getByRole('alert')).toBeTruthy()
+})
+
+it('waits a moment for the graphics to come back before it calls the view stopped', () => {
+  const { rerender } = render(<Scene3DNotice lost />)
+  expect(screen.queryByRole('alert')).toBeNull()
+  later()
+  expect(screen.getByRole('alert')).toBeTruthy()
+  rerender(<Scene3DNotice lost={false} />)
+  expect(screen.queryByRole('alert')).toBeNull()
+})

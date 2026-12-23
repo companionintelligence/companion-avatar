@@ -34,4 +34,24 @@ describe('WebGLGate', () => {
     expect(container.textContent).toContain('scene')
     expect(container.textContent).not.toContain('WebGL unavailable')
   })
+
+  it('keeps what breaks in the 3D view from taking the page with it', () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({} as never)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const Broken = () => {
+      throw new Error('Could not load a model')
+    }
+
+    const { getByRole, getByText } = render(
+      <>
+        <WebGLGate>
+          <Broken />
+        </WebGLGate>
+        <p>chat</p>
+      </>
+    )
+
+    expect(getByText('chat')).toBeTruthy()
+    expect(getByRole('button', { name: 'Reload app' })).toBeTruthy()
+  })
 })

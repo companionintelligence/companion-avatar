@@ -1,7 +1,7 @@
 import { OrbitControls } from '@react-three/drei'
 import { Canvas, useThree } from '@react-three/fiber'
 import { XR, type XRStore } from '@react-three/xr'
-import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import type { JuneTalk } from '../../services/stt/useJuneTalk'
 import type { SceneConfig } from './sceneTypes'
@@ -16,8 +16,9 @@ import { resolveAvatarScale } from '../avatar/avatarSizing'
 import { direct } from '../../services/stage'
 import { sceneFor } from './environment/scenes'
 import { Room } from './environment/scenes/rooms'
-import { StudioEnvironment } from './environment/StudioEnvironment'
+import { EnvironmentBoundary, StudioEnvironment } from './environment/StudioEnvironment'
 import { GraphicsFallback } from './GraphicsFallback'
+import { Scene3DNotice } from './Scene3DNotice'
 import { WebGLGate } from './WebGLGate'
 import { Onlooker } from './stage/onlooker'
 import { Stage } from './stage/Stage'
@@ -51,6 +52,12 @@ export interface SceneActions {
   resetScale: () => void
 }
 
+/** Says that what is beside it has loaded, or has failed to. */
+const Arrived = ({ then }: { then: (arrived: true) => void }) => {
+  useEffect(() => then(true), [then])
+  return null
+}
+
 const SceneContent = ({
   sceneConfig,
   talk,
@@ -64,8 +71,9 @@ const SceneContent = ({
   capabilities,
   worldGroupRef,
   worldScale,
-  setRecenterHandler
-}: Scene3DProps & { store: XRStore; quality: RenderQuality; capabilities: DeviceCapabilities; worldGroupRef: React.RefObject<THREE.Group | null>; worldScale: number; setRecenterHandler?: (fn: () => void) => void }) => {
+  setRecenterHandler,
+  onArrived
+}: Scene3DProps & { store: XRStore; quality: RenderQuality; capabilities: DeviceCapabilities; worldGroupRef: React.RefObject<THREE.Group | null>; worldScale: number; setRecenterHandler?: (fn: () => void) => void; onArrived: (arrived: true) => void }) => {
   const controlsRef = useRef<React.ComponentRef<typeof OrbitControls> | null>(null)
   const { camera, gl, size: viewportSize } = useThree()
   const inXR = camera === gl.xr?.getCamera()
@@ -181,40 +189,49 @@ const SceneContent = ({
 
       {/* Somebody who stands in it sees the scene at life size. */}
       <group ref={worldGroupRef} scale={inXR ? 1 : worldScale}>
-        <Room id={scene.id} />
-        <Stage
-          scene={scene}
-          life={resolveAvatarScale(sceneConfig.avatarSize)}
-          inXR={inXR}
-          portrait={isPortrait}
-          world={worldGroupRef}
-          controls={controlsRef}
-          onlooker={onlooker}
-          recenter={recenter}
-          headHeight={headHeight}
-          light={lightRef}
-          shadow={shadowRef}
-        >
-          <AvatarModel
-            staged
-            visemeService={visemeService}
-            emoteService={emoteService}
-            animationService={animationService}
-            ttsService={ttsService}
-            onHeadLocated={frameHead}
-            cameraDistance={isPortrait ? look.portraitCameraDistance : look.cameraDistance}
-            cameraTargetDrop={isPortrait ? look.portraitCameraTargetDrop : look.cameraTargetDrop}
-            // NOTE: webGPUEnabled is deliberately NOT passed. It reports device
-            // capability, not what is rendering, and using it to pick a node
-            // material broke every VRM on any WebGPU-capable machine. The avatar
-            // asks the live renderer instead.
-            // Spatialise the voice only in a room, or for somebody in a headset.
-            // On the flat studio bust there is nowhere for it to come from, and
-            // HRTF just makes a centred figure sound off-axis.
-            spatialAudio={scene.room || inXR}
-            selfShadows={quality.avatarSelfShadows}
-          />
-        </Stage>
+        {/* Each waits for its own files. A file of the room that is missing takes nobody along, and while
+            another avatar is on its way the room stays, as somebody in a headset is standing in it. */}
+        <EnvironmentBoundary fallback={null}>
+          <Suspense fallback={null}>
+            <Room id={scene.id} />
+          </Suspense>
+        </EnvironmentBoundary>
+        <Suspense fallback={null}>
+          <Stage
+            scene={scene}
+            life={resolveAvatarScale(sceneConfig.avatarSize)}
+            inXR={inXR}
+            portrait={isPortrait}
+            world={worldGroupRef}
+            controls={controlsRef}
+            onlooker={onlooker}
+            recenter={recenter}
+            headHeight={headHeight}
+            light={lightRef}
+            shadow={shadowRef}
+          >
+            <AvatarModel
+              staged
+              visemeService={visemeService}
+              emoteService={emoteService}
+              animationService={animationService}
+              ttsService={ttsService}
+              onHeadLocated={frameHead}
+              cameraDistance={isPortrait ? look.portraitCameraDistance : look.cameraDistance}
+              cameraTargetDrop={isPortrait ? look.portraitCameraTargetDrop : look.cameraTargetDrop}
+              // NOTE: webGPUEnabled is deliberately NOT passed. It reports device
+              // capability, not what is rendering, and using it to pick a node
+              // material broke every VRM on any WebGPU-capable machine. The avatar
+              // asks the live renderer instead.
+              // Spatialise the voice only in a room, or for somebody in a headset.
+              // On the flat studio bust there is nowhere for it to come from, and
+              // HRTF just makes a centred figure sound off-axis.
+              spatialAudio={scene.room || inXR}
+              selfShadows={quality.avatarSelfShadows}
+            />
+          </Stage>
+          <Arrived then={onArrived} />
+        </Suspense>
       </group>
 
       {/* Post-processing effects for enhanced visuals */}
@@ -239,6 +256,8 @@ const Scene3DComponent = ({ talk, sceneConfig, visemeService, emoteService, anim
   const worldGroupRef = useRef<THREE.Group>(null)
   const recenterSceneRef = useRef<(() => void) | undefined>(undefined)
   const [worldScale, setWorldScale] = useState(1)
+  const [lost, setLost] = useState(false)
+  const [opened, setOpened] = useState(false)
 
   useEffect(() => {
     if (setXRStore) {
@@ -289,12 +308,16 @@ const Scene3DComponent = ({ talk, sceneConfig, visemeService, emoteService, anim
     <div style={{ width: '100%', height: '100%', position: 'relative' }}>
       <Canvas        
         camera={{ position: [0, 1.6, 3], fov: 50 }}
-        style={{ background: 'transparent' }}
+        // Out of sight until the first avatar is there, as only its head tells the camera where to stand, and
+        // while the graphics chip has let go of it, when a browser may paint it white.
+        style={{ background: 'transparent', opacity: opened && !lost ? 1 : 0 }}
         shadows={quality.useShadows}
         dpr={quality.pixelRatio}
         gl={desktopGPU && capabilities.isDesktop && capabilities.hasWebGPU ? desktopRenderer(glConfig) : glConfig}
         onCreated={(state) => {
           state.gl.domElement.dataset.renderer ??= 'webgl2'
+          state.gl.domElement.addEventListener('webglcontextlost', () => setLost(true))
+          state.gl.domElement.addEventListener('webglcontextrestored', () => setLost(false))
           // `firstHitOnly` is a three-mesh-bvh extension, not part of three's Raycaster type.
           ;(state.raycaster as THREE.Raycaster & { firstHitOnly?: boolean }).firstHitOnly = true
           // Additional optimizations for mobile
@@ -330,8 +353,10 @@ const Scene3DComponent = ({ talk, sceneConfig, visemeService, emoteService, anim
           setRecenterHandler={(fn) => {
             recenterSceneRef.current = fn
           }}
+          onArrived={setOpened}
         />
       </Canvas>
+      <Scene3DNotice lost={lost} />
       <PhoneBar store={store} />
     </div>
   )

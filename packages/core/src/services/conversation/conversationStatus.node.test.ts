@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { ConversationStatusState, setConversationStatus } from './conversationStatus'
+import { ConversationStatusState, expectMoreSpeech, setConversationStatus } from './conversationStatus'
 
 describe('conversation status', () => {
   it('starts idle', () => {
@@ -26,5 +26,39 @@ describe('conversation status', () => {
     setConversationStatus('idle')
     unsubscribe?.()
     expect(notifications).toBe(0)
+  })
+
+  describe('in a silence between two pieces of a reply', () => {
+    const status = () => ConversationStatusState.get().status
+    afterEach(() => {
+      expectMoreSpeech(false)
+      vi.useRealTimers()
+    })
+
+    it('is still speaking until the reply is complete', () => {
+      setConversationStatus('speaking')
+      expectMoreSpeech(true)
+      setConversationStatus('idle')
+      expect(status()).toBe('speaking')
+      expectMoreSpeech(false)
+      setConversationStatus('idle')
+      expect(status()).toBe('idle')
+    })
+
+    it('does not wait for ever for a server that says no more', () => {
+      vi.useFakeTimers()
+      setConversationStatus('speaking')
+      expectMoreSpeech(true)
+      vi.advanceTimersByTime(60_000)
+      setConversationStatus('idle')
+      expect(status()).toBe('idle')
+    })
+
+    it('does not begin to speak before there is a sound', () => {
+      setConversationStatus('thinking')
+      expectMoreSpeech(true)
+      setConversationStatus('idle')
+      expect(status()).toBe('idle')
+    })
   })
 })

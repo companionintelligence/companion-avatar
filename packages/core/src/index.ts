@@ -100,7 +100,7 @@ export type { TalkControls } from './services/talk/useTalkService'
 export { Scene3D } from './components/scene/Scene3D'
 export { inBay07 } from './services/llm/config/bay07'
 export { keepScene, openScene } from './components/scene/environment/scenes/openScene'
-export { CAST, castVoice, characterFor, characterName, type Character, type CharacterVoice } from './services/characters'
+export { CAST, castVoice, characterFor, characterName, type Character } from './services/characters'
 export { tourPlayback, type TourPlayback } from './services/tts/tourPlayback'
 export { useJuneTalk, type JuneTalk } from './services/stt/useJuneTalk'
 export { Viewport3D } from './components/scene/Viewport3D'
@@ -156,21 +156,14 @@ export { StudioEnvironment } from './components/scene/environment/StudioEnvironm
 export { DioramaProps } from './components/scene/environment/DioramaProps'
 export type { DioramaPropName } from './components/scene/environment/DioramaProps'
 export type { EnvironmentPreset } from './components/scene/environment/environmentTypes'
-export { SCENES, sceneFor, sceneInUrl, type SceneSpec } from './components/scene/environment/scenes'
+export { SCENES, sceneFor, type SceneSpec } from './components/scene/environment/scenes'
 
 // The stage: where the avatar is, and everything it can be asked to do there
 export {
-  ACKNOWLEDGEMENTS,
-  REFUSALS,
   StageState,
-  acknowledge,
   direct,
   director,
-  helpLine,
-  movementSentences,
   onStageEvent,
-  refuse,
-  setSensedFloor,
   stick,
   takeOrders,
   type StageStatus

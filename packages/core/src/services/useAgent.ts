@@ -5,6 +5,7 @@ import type { Feeling } from '@ci-avatar/engine/walk'
 
 import { useAnimationService } from './animation/useAnimationService'
 import { useConversationService } from './conversation/useConversationService'
+import { expectMoreSpeech } from './conversation/conversationStatus'
 import type { ConversationId, ConversationMessage } from './conversation/conversationType'
 import type { EmotionType, PerformanceData } from './emote/emoteTypes'
 import { useEmoteService } from './emote/useEmoteService'
@@ -230,6 +231,12 @@ const LOOKS: Record<Feeling, EmotionType> = {
 }
 const LOOK_MS = 4000
 
+/**
+ * How long an order is given to fail before the avatar agrees to it: a few frames, as the scene finds out on the
+ * next one. Without them it would say "Don’t mind if I do" and then that there is nowhere to sit.
+ */
+const FIRST_STEP_MS = 60
+
 /** An utterance that is not yet sent or dropped. */
 interface PendingTranscript {
   controller: AbortController
@@ -335,6 +342,10 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
   // reply cut off by a barge-in never carries into the next one. `streaming` is true while the
   // chat holds an unfinished message for it.
   const replyRef = useRef({ interrupt: -1, text: '', streaming: false })
+  // The last line of the avatar's own that came while a reply was being streamed. It is said after the reply.
+  const heldLineRef = useRef('')
+  // How the avatar agrees to the order just given, until that is said or the scene has refused it.
+  const assentRef = useRef('')
   // The utterances not yet sent or dropped, in the order they were spoken, one request each to the server's
   // transcription, and when the last of them has been dealt with.
   const transcribingRef = useRef(new Set<PendingTranscript>())
@@ -519,6 +530,11 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
 
       conversation.actions.streamMessage(breath, response.final, response.notice)
       reply.streaming = !response.final
+      expectMoreSpeech(reply.streaming)
+      if (response.final && heldLineRef.current) {
+        sayLine(heldLineRef.current)
+        heldLineRef.current = ''
+      }
       callbacks.onLLMResponse?.(response)
     }
   })
@@ -559,16 +575,31 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
     // The chat: end the unfinished message, or the next reply would be added to it.
     if (replyRef.current.streaming) conversation.actions.streamMessage('', true)
     replyRef.current = { interrupt: -1, text: '', streaming: false }
+    expectMoreSpeech(false)
+    heldLineRef.current = ''
+    assentRef.current = ''
   }
 
   /** Say and show a line of the avatar's own, which no model wrote. */
   const sayLine = (line: string) => {
-    // A reply being streamed owns the chat's open message, and has more to say than this.
-    if (replyRef.current.streaming) return
+    // A reply being streamed owns the chat's open message, so the line follows it.
+    if (replyRef.current.streaming) {
+      heldLineRef.current = line
+      return
+    }
     // By the sentence, as replies are spoken, so a recorded one is found by its text.
     for (const sentence of sentencesOf(line)) void tts.actions.speak(sentence)
     conversation.actions.streamMessage(line, true)
   }
+
+  /** Agree to the order just given, unless that has been done or the order has come to nothing. */
+  const assent = () => {
+    const line = assentRef.current
+    assentRef.current = ''
+    if (line) sayLine(line)
+  }
+
+  const speakingNow = () => tts.actions.getQueueStatus().isProcessing
 
   /** A face that was asked for: "smile", "look surprised". */
   const look = (emotion: EmotionType) => emotes.actions.performAction({ emotion, holdTime: LOOK_MS })
@@ -599,8 +630,8 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
     // sentence is conversation.
     const heard = takeOrders(text, characterName(avatar))
     if (heard && !heard.question) {
-      const line = acknowledge(heard.actions)
-      if (line) sayLine(line)
+      assentRef.current = acknowledge(heard.actions) ?? ''
+      setTimeout(() => turnsRef.current.assent(), FIRST_STEP_MS)
       return
     }
     llmService.actions.processUserInput({
@@ -621,8 +652,9 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
 
   // The handlers of this render. A transcript comes back after later renders, and the actions handed to
   // the app may be kept, so both reach the handlers through this ref rather than close over them.
-  const turnsRef = useRef({ startTurn, cancelTurn, discardVoiceInput, dropTranscripts, sayLine, look })
-  turnsRef.current = { startTurn, cancelTurn, discardVoiceInput, dropTranscripts, sayLine, look }
+  const turns = { startTurn, cancelTurn, discardVoiceInput, dropTranscripts, sayLine, assent, speakingNow, look }
+  const turnsRef = useRef(turns)
+  turnsRef.current = turns
 
   // What the avatar has to say about its own movements, whoever gave the order.
   useEffect(
@@ -630,16 +662,28 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
       onStageEvent((event) => {
         const turns = turnsRef.current
         if (event.type === 'hush') turns.cancelTurn()
-        else if (event.type === 'say') turns.sayLine(event.line)
-        else if (event.type === 'feel') turns.look(LOOKS[event.feeling])
+        else if (event.type === 'say') {
+          turns.assent()
+          turns.sayLine(event.line)
+        } else if (event.type === 'feel') turns.look(LOOKS[event.feeling])
         else if (event.type === 'toured') turns.sayLine(TOURED)
         else if (event.type === 'help') turns.sayLine(helpLine(director.stage))
-        else if (event.type === 'refused') turns.sayLine(refuse(event.trouble))
+        else if (event.type === 'refused') {
+          assentRef.current = ''
+          turns.sayLine(refuse(event.trouble))
+        }
       }),
     []
   )
 
-  const speakingNow = () => tts.actions.getQueueStatus().isProcessing
+  // Another avatar neither finishes what the last one was saying, nor says it in its own voice.
+  const speakerRef = useRef(avatar)
+  useEffect(() => {
+    if (speakerRef.current === avatar) return
+    speakerRef.current = avatar
+    const turns = turnsRef.current
+    if (replyRef.current.streaming || turns.speakingNow()) turns.cancelTurn()
+  }, [avatar])
 
   /** `later` has words to send: each request still out ahead of it has TRANSCRIPT_HOLD_MS left, at most. */
   const limitTheWaitFor = (later: PendingTranscript) => {

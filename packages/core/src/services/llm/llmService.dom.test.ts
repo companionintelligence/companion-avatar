@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook, waitFor } from '@testing-library/react'
 
 import { useLLMService } from './llmService'
+import type { LLMResponse } from './llmTypes'
 
 const request = {
   text: 'hello companion',
@@ -233,5 +234,65 @@ describe('useLLMService with the proxy', () => {
     expect(sessionIds[1]).toBe(sessionIds[0])
     expect(sessionIds[2]).toMatch(/^[0-9a-f]{32}$/)
     expect(sessionIds[2]).not.toBe(sessionIds[0])
+  })
+})
+
+describe('useLLMService when a reply does not come as it should', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  const chunk = (content: string) => `data: ${JSON.stringify({ type: 'chunk', content })}\n\n`
+  const proxy = { llm_provider: 'proxy', activation_state: 'chat-only', proxy_url: '/api/chat' } as const
+  const cloud = {
+    llm_provider: 'openai',
+    activation_state: 'chat-only',
+    openai_api_url: 'http://localhost:9/v1/chat/completions',
+    openai_api_key: 'test-key',
+    openai_model: 'm'
+  } as const
+
+  async function ask(config: Parameters<typeof useLLMService>[0]['config'], answer: () => Promise<Response>) {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.stubGlobal('fetch', answer)
+    const onResponse = vi.fn()
+    const { result } = renderHook(() => useLLMService({ config, onResponse }))
+    await waitFor(() => expect(result.current.state.ready).toBe(true))
+    await act(async () => void (await result.current.actions.processUserInput(request)))
+    const responses = onResponse.mock.calls.map(([response]) => response as LLMResponse)
+    return { responses, history: result.current.state.messages.slice(1) }
+  }
+
+  it('ends the half of a reply that arrived before it says that the rest did not, and remembers that half', async () => {
+    const half = 'Bread wants time and a warm corner'
+    const body = [chunk(half), chunk('.'), chunk(' So does the'), 'data: {"type":"error","message":"gone"}\n\n']
+    const { responses, history } = await ask(proxy, async () => new Response(body.join('')))
+    expect(responses.map(({ breath, final, notice }) => [breath, final, notice ?? false])).toEqual([
+      [half + '.', false, false],
+      ['', true, false],
+      [expect.stringMatching(/ask me again/), true, true]
+    ])
+    expect(history).toEqual([
+      { role: 'user', content: request.text },
+      { role: 'assistant', content: half + '.' }
+    ])
+  })
+
+  it('ends a reply whose last line is blank', async () => {
+    const reply = { choices: [{ message: { content: 'Bread wants time.\n' } }] }
+    const { responses } = await ask(cloud, async () => Response.json(reply))
+    expect(responses.map(({ breath, final }) => [breath, final])).toEqual([
+      ['Bread wants time.', false],
+      ['', true]
+    ])
+  })
+
+  it.each([
+    ['a model has nothing to say', proxy, async () => new Response('data: {"type":"done"}\n\n')],
+    ['the scripted replies cannot be loaded', { llm_provider: 'script' }, () => Promise.reject(new Error('offline'))]
+  ] as const)('gives an answer when %s', async (_, config, answer) => {
+    const { responses } = await ask(config, answer)
+    expect(responses).toEqual([expect.objectContaining({ breath: expect.stringMatching(/\w/), final: true, notice: true })])
   })
 })

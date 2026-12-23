@@ -1,0 +1,80 @@
+import { useProgress } from '@react-three/drei'
+import { useSimpleStore } from '@hexafield/simple-store/react'
+import { useEffect, useState, type CSSProperties } from 'react'
+import { sheetButtonStyle } from '../common/sheetStyles'
+import { AvatarState } from './avatar/avatarState'
+
+/** The models a room is made of. Its light is replaced when it is missing, and nobody needs to hear of it. */
+const ofRoom = /\/assets\/(environments|props)\/.*\.glb$/
+
+const box: CSSProperties = {
+  position: 'absolute',
+  // Below the scene's own card on a phone.
+  top: 'calc(env(safe-area-inset-top) + 8rem)',
+  left: 0,
+  right: 0,
+  margin: '0 auto',
+  boxSizing: 'border-box',
+  background: 'var(--card)',
+  border: '0.0625rem solid var(--xr-glass-border)',
+  color: 'var(--card-foreground)',
+  fontSize: '0.9rem',
+  lineHeight: 1.5
+}
+
+/** True once something has gone on for a moment: most waits are over before anybody would read about them. */
+function useLasting(now: boolean): boolean {
+  const [lasting, setLasting] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setLasting(now), now ? 1200 : 0)
+    return () => clearTimeout(timer)
+  }, [now])
+  return now && lasting
+}
+
+/**
+ * Says what the picture cannot: that a part of it is still on its way or did not come, or that the graphics
+ * chip has let go of all of it, as it does on a phone that is short of memory.
+ */
+export function Scene3DNotice({ lost }: { lost: boolean }) {
+  const missing = useProgress((state) => state.errors)
+  const loading = useLasting(useProgress((state) => state.active))
+  const gone = useLasting(lost)
+  const [{ selectedModel, failedModel }] = useSimpleStore(AvatarState)
+
+  let trouble
+  if (gone) trouble = 'The 3D view has stopped.'
+  else if (missing.includes(selectedModel)) trouble = 'The avatar could not be loaded.'
+  else if (missing.some((url) => ofRoom.test(url))) trouble = 'The room could not be loaded.'
+  else if (failedModel) trouble = 'That avatar could not be loaded. Here is the usual one instead.'
+
+  if (trouble)
+    return (
+      <div
+        role="alert"
+        style={{
+          ...box,
+          width: 'min(22rem, calc(100% - 2rem))',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '1rem',
+          padding: '0.75rem 1rem',
+          borderRadius: 'var(--radius-lg)'
+        }}
+      >
+        <span>{trouble}</span>
+        <button type="button" onClick={() => window.location.reload()} style={sheetButtonStyle}>
+          Reload
+        </button>
+      </div>
+    )
+  return loading ? (
+    <p
+      role="status"
+      style={{ ...box, width: 'max-content', padding: '0.25rem 0.9rem', borderRadius: '99rem' }}
+    >
+      Loading the scene…
+    </p>
+  ) : null
+}
