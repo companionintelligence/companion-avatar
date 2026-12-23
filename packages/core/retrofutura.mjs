@@ -692,4 +692,4 @@ glass.name = 'Glazing'
 room.add(glass)
 const data = await new GLTFExporter().parseAsync(room, { binary: true })
 console.log('Bay 07', data.byteLength, 'bytes')
-await writeFile(new URL('../../assets/environments/bay07.glb', import.meta.url), new Uint8Array(data))
+await writeFile(new URL('../../assets/environments/bay07-02.glb', import.meta.url), new Uint8Array(data))

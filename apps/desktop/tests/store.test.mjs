@@ -44,7 +44,7 @@ test('desktop assets include every June clip, every recorded line, legal files a
     writeFileSync(join(dir, file), data)
   }
   write('index.html')
-  write('assets/environments/bay07.glb')
+  write('assets/environments/bay07-02.glb')
   write('assets/environments/bay07.wav')
   write('credits/react-ai-voice-avatar.txt')
   write('assets/avatars/rocketbox/Female_Adult_07.mid.glb')

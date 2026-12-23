@@ -12,7 +12,7 @@ export const hostLines = readdirSync(tables).flatMap(file =>
 export function verifyAssets(dist, expected = '') {
   const required = [
     'index.html',
-    'assets/environments/bay07.glb',
+    'assets/environments/bay07-02.glb',
     'assets/environments/bay07.wav',
     'credits/react-ai-voice-avatar.txt',
     'assets/avatars/rocketbox/Female_Adult_07.mid.glb',

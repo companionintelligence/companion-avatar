@@ -55,7 +55,7 @@ test('a round table comes out with a handful of corners', () => {
 
 test('Bay 07 still has the desks its scene walks around', async () => {
   globalThis.self ??= globalThis
-  const room = await loadRoom('assets/environments/bay07.glb', -0.185)
+  const room = await loadRoom('assets/environments/bay07-02.glb', -0.185)
   const cells = await occupied(room)
   // The avatar's own place and the visitor's are open floor.
   for (const [x, z] of [

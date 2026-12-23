@@ -289,7 +289,7 @@ describe('the asset catalogue', () => {
   it('credits the rooms and the recorded voices to us, and names the model that speaks', () => {
     const credit = (file) => ASSET_GROUPS.find((g) => g.files?.includes('environments/' + file))
     const speech = [credit('bay07/june-00.mp3'), ASSET_GROUPS.find((g) => g.title === 'What the hosts say')]
-    for (const group of [...['bay07.glb', 'kitchen.glb', 'record-shop/side-two.mp3'].map(credit), ...speech]) {
+    for (const group of [...['bay07-02.glb', 'kitchen.glb', 'record-shop/side-two.mp3'].map(credit), ...speech]) {
       expect(group.author, group.title).toBe('Companion Intelligence')
       expect(group.license, group.title).toContain('PolyForm Noncommercial License 1.0.0')
     }

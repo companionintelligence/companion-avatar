@@ -5,7 +5,7 @@ import { expect, it } from 'vitest'
 
 // Decode the shipped file with the same loader as the web client. Unity also
 // looks up the spindles and the two finishes by these exact names.
-const asset = new URL('../../../../../../assets/environments/bay07.glb', import.meta.url)
+const asset = new URL('../../../../../../assets/environments/bay07-02.glb', import.meta.url)
 const bytes = Uint8Array.from(readFileSync(asset))
 const { scene } = await new GLTFLoader().parseAsync(bytes.buffer, '')
 

@@ -222,7 +222,7 @@ Intelligence's own, under the [PolyForm Noncommercial License 1.0.0](LICENSE).
 
 - **Night Shift** (Bay 07):
   [`packages/core/retrofutura.mjs`](packages/core/retrofutura.mjs) makes the
-  room, `bay07.glb`, and [`scripts/bay07-audio.py`](scripts/bay07-audio.py) the
+  room, `bay07-02.glb`, and [`scripts/bay07-audio.py`](scripts/bay07-audio.py) the
   machine-room sound, `bay07.wav`. June, its host, is the Rocketbox avatar
   `Female_Adult_07` credited above.
 - **The kitchen, the workshop, the observatory and the record shop**: each room

@@ -1,7 +1,7 @@
 /**
  * What stands on a room's floor, read from its model, as a map and as the obstacles a scene plan needs.
  *
- *   node scripts/floor-plan.mjs assets/environments/bay07.glb --turn -0.185
+ *   node scripts/floor-plan.mjs assets/environments/bay07-02.glb --turn -0.185
  *
  * Everything between ankle height and head height counts. Two shapes closer than a body can pass
  * are joined, because a gap nobody fits through is not floor.
