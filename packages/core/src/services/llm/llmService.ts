@@ -43,7 +43,8 @@ import { llmProxy } from './models/llmProxy'
 import { askToSend, ConsentDeclinedError, consentApplies, serverDestination } from '../consent/remoteConsent'
 import { RealRoomState } from '../stage/realRoom'
 import { defaultLLMConfig, type LLMConfig, AVAILABLE_LOCAL_MODELS } from './config/llmConfig'
-import { getSystemPrompt } from './config/systemPrompt'
+import { toldHere } from './config/guide'
+import { getSystemPrompt, reminder } from './config/systemPrompt'
 import type { LLMStatusUpdate, LLMResponse, LLMState, LLMPerformRequest } from './llmTypes'
 
 // Pick a conservative default model for low-memory devices
@@ -424,10 +425,13 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
 
       setState((prev) => ({ ...prev, _latest_interrupt: request.interrupt }))
 
+      const told = toldHere()
       const baseParams = {
         userMessage: text,
         interrupt: request.interrupt,
-        messages: messagesRef.current,
+        messages: messagesRef.current.map((message) =>
+          told && message.role === 'system' ? { ...message, content: message.content + reminder(told) } : message
+        ),
         latestInterrupt: getLatestInterrupt,
         signal,
         responseCallback,

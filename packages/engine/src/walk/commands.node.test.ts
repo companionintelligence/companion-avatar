@@ -698,7 +698,7 @@ describe('starting and stopping what is in the scene', () => {
         words: ['turntable', 'record player'],
         use: { on: ['play a record', 'put a record on', 'play some music'], off: ['stop the music'] }
       },
-      { id: 'lamp', words: ['lamp'], use: { on: ['light the lamp'], off: ['put the lamp out'] } },
+      { id: 'lamp', words: ['lamp', 'lantern'], use: { on: ['light the lamp'], off: ['put the lamp out'] } },
       { id: 'wheel', words: ['wheel'], use: { on: ['spin the wheel'], off: ['stop the wheel'] } },
       { id: 'bins', words: ['bins', 'records'] }
     ]
@@ -719,7 +719,11 @@ describe('starting and stopping what is in the scene', () => {
     ['Switch off the lamp', 'lamp', false],
     ['Put the lamp out', 'lamp', false],
     ['Light the lamp', 'lamp', true],
-    ['Spin the wheel', 'wheel', true]
+    ['Light the old lantern up', 'lamp', true],
+    ['Play the record player', 'turntable', true],
+    ['Spin the wheel', 'wheel', true],
+    ['Stop the wheel! Stop it!', 'wheel', false],
+    ['switch off the lamp turn it off', 'lamp', false]
   ])('%s', (text, what, on) => expect(hear(text, shop)).toEqual(use(what as string, on as boolean)))
 
   test('"it" is the last thing the avatar was sent to', () => {
@@ -734,6 +738,10 @@ describe('starting and stopping what is in the scene', () => {
       { do: 'go', to: 'bins' },
       { do: 'use', what: 'turntable', on: true }
     ])
+    expect(hear('put the lamp out go to the bins', shop).actions).toEqual([
+      { do: 'use', what: 'lamp', on: false },
+      { do: 'go', to: 'bins' }
+    ])
     expect(hear('Play a record and tell me who is singing', shop)).toEqual({
       actions: [{ do: 'use', what: 'turntable', on: true }],
       question: 'tell me who is singing'
@@ -743,6 +751,8 @@ describe('starting and stopping what is in the scene', () => {
   test.each([
     'Play a record label in the film',
     'Start the bins',
+    'Light the wheel',
+    'The lamp down there',
     'Do you play music at weddings?',
     'I like to play a record on Sundays'
   ])('conversation: %s', (text) => expect(hear(text, shop).actions).toEqual([]))
@@ -774,9 +784,12 @@ describe('what people say in a room', () => {
     ['Give me a tour', { do: 'tour' }],
     ['Could you take us on a quick tour of the kitchen, please?', { do: 'tour' }],
     ['Show me around', { do: 'tour' }],
+    ['What’s in here?', { do: 'tour' }],
+    ['is there anything to see', { do: 'tour' }],
     ['Maya, show us round the place', { do: 'tour' }],
     ['Show me everything', { do: 'tour' }],
     ['What else is there?', { do: 'tour', stops: 1 }],
+    ['What should I look at first?', { do: 'tour', stops: 1 }],
     ['Show me something else', { do: 'tour', stops: 1 }],
     ['Next', { do: 'tour', stops: 1 }],
     ['Next one, please', { do: 'tour', stops: 1 }],
@@ -785,12 +798,18 @@ describe('what people say in a room', () => {
     ['Come where I can see you', { do: 'front' }],
     ['Let me see you', { do: 'front' }],
     ["I can't see you", { do: 'front' }],
+    ['why cant i see you', { do: 'front' }],
     ['Stand next to me', { do: 'come' }],
     ['Come and stand beside me', { do: 'come' }],
     ['Move out of the way', { do: 'aside' }],
     ['Step aside, please', { do: 'aside' }],
     ['Let me through', { do: 'aside' }],
     ["You're blocking my view", { do: 'aside' }],
+    ['youre blocking the stove', { do: 'aside' }],
+    ['You are standing in front of the stove', { do: 'aside' }],
+    ['step away from the stove please', { do: 'aside' }],
+    ['Get out of the way of the window', { do: 'aside' }],
+    ['Don’t stand in front of the window', { do: 'aside' }],
     ['Go away', { do: 'back', metres: 2.5 }],
     ['You are too close to me', { do: 'back' }],
     ['Walk around the table', { do: 'round', what: 'chair' }],
@@ -934,6 +953,9 @@ describe('what people say in a room', () => {
     'Stand by me is a great song',
     'Go away for the weekend',
     'Make way for ducklings',
+    'Stay away from the stove',
+    'Are you in front of the stove?',
+    'You are in front of the window most evenings',
     'Follow me on Instagram',
     'Next question',
     'The next thing I want to know is your age',
@@ -993,6 +1015,7 @@ describe('ordinary talk in the words of an order', () => {
     'What’s your view?',
     // Sayings.
     'Look into it',
+    'Look at it this way',
     'Get it together',
     'Let’s take it slow',
     'Give it up',
@@ -1029,6 +1052,7 @@ describe('ordinary talk in the words of an order', () => {
     'Don’t look now',
     'Nice moves!',
     'Knock, knock!',
+    'um knock knock',
     'Salut!',
     'My boss is angry. What can I say?'
   ])('%s', (text) => expect(hear(text, home)).toEqual({ actions: [], question: text }))
@@ -1060,6 +1084,19 @@ describe('orders as people really give them', () => {
     ['i said sit down', { do: 'sit' }],
     ['do me a favour and sit down', { do: 'sit' }],
     ['one second maya', { do: 'stay' }],
+    ['turn turn around', { do: 'turn', side: 'around' }],
+    ['i want you to to come closer', { do: 'closer' }],
+    ['go to the uh the lamp', { do: 'go', to: 'lamp' }],
+    ['Could you, um, sit down?', { do: 'sit' }],
+    ['take to steps back', { do: 'back', metres: 1.3 }],
+    ['step for steps to the left', { do: 'side', side: 'left', metres: 2.6 }],
+    ['mind moving back a bit more', { do: 'back' }],
+    ['get behind me for a photo', { do: 'behind' }],
+    ['come out from behind the couch', { do: 'front' }],
+    ['can you look a bit more cheerful', { do: 'feel', feeling: 'happy' }],
+    ['go for a little walk around', { do: 'explore' }],
+    ['make some music', { do: 'use', what: 'radio', on: true }],
+    ['go to the lamp and look outside', { do: 'go', to: 'lamp' }, { do: 'look', at: 'window' }],
     ['follow me this way', { do: 'follow' }],
     ['Follow me. This way!', { do: 'follow' }],
     // Second thoughts.
@@ -1070,6 +1107,8 @@ describe('orders as people really give them', () => {
     ['sitdown', { do: 'sit' }],
     ['trun aruond', { do: 'turn', side: 'around' }],
     ['go too the lapm', { do: 'go', to: 'lamp' }],
+    ['look at the bycicle', { do: 'look', at: 'bicycle' }],
+    ['turn on the raidio', { do: 'use', what: 'radio', on: true }],
     ['plz sit', { do: 'sit' }],
     ['gimme a wave', { do: 'perform', move: 'wave' }],
     ['*sit down* 🙂', { do: 'sit' }],
@@ -1092,7 +1131,8 @@ describe('orders as people really give them', () => {
     ['stop where are you going', { do: 'stop' }, 'where are you going'],
     ['look at the lamp what is that', { do: 'look', at: 'lamp' }, 'what is that'],
     ['walk with me tell me about bread', { do: 'follow' }, 'tell me about bread'],
-    ['it’s dark in here can you light the lamp', { do: 'use', what: 'lamp', on: true }, 'it’s dark in here']
+    ['it’s dark in here can you light the lamp', { do: 'use', what: 'lamp', on: true }, 'it’s dark in here'],
+    ['sit down um what is your uh name', { do: 'sit' }, 'um what is your uh name']
   ])('a question after it, or before: %s', (text, action, question) =>
     expect(hear(text, home)).toEqual({ actions: [action], question })
   )
@@ -1102,9 +1142,75 @@ describe('orders as people really give them', () => {
       expect(hear(`Sit down. ${question}`, home)).toEqual({ actions: [{ do: 'sit' }], question })
   })
   test('a real word is never taken for a slip', () => {
-    for (const text of ['Tell me about the widow', 'Go to the sea', 'Sin', 'Show me her'])
+    for (const text of ['Tell me about the widow', 'Go to the sea', 'Sin', 'Show me her', 'Paint me'])
       expect(hear(text, home)).toEqual({ actions: [], question: text })
   })
+})
+
+describe('in the visitor’s own room, where nothing has a name', () => {
+  const room: Vocabulary = { name: 'June' }
+  test.each<[string, Action]>([
+    // Their way through the house, and the avatar with them.
+    ['follow me to the kitchen', { do: 'follow' }],
+    ['June, follow me upstairs please', { do: 'follow' }],
+    ['come with me into the living room', { do: 'follow' }],
+    ['come to the front door with me', { do: 'follow' }],
+    ['come to the window', { do: 'come' }],
+    ['come back inside', { do: 'come' }],
+    ['walk around my living room', { do: 'explore' }],
+    // Their furniture, which the avatar may stand in.
+    ['sit on the couch', { do: 'sit' }],
+    ['sit down next to me on the sofa', { do: 'sit' }],
+    ['get off my couch', { do: 'stand' }],
+    ['get off the table', { do: 'aside' }],
+    ['move away from the tv', { do: 'aside' }],
+    ['you’re standing in my desk', { do: 'aside' }],
+    ['you’re blocking the tv', { do: 'aside' }],
+    ['get out of the way of the door', { do: 'aside' }],
+    // Whoever else is there.
+    ['wave to grandma', { do: 'perform', move: 'wave' }],
+    ['wave to the kids', { do: 'perform', move: 'wave' }],
+    ['dance with my daughter', { do: 'perform', move: 'dance' }],
+    ['give my son a high five', { do: 'hand', way: 'five' }],
+    ['shake his hand', { do: 'hand', way: 'shake' }],
+    // A picture of the two of them.
+    ['let’s take a selfie', { do: 'perform', move: 'pose' }],
+    ['can I take a picture with you', { do: 'perform', move: 'pose' }],
+    ['stand still while I take a photo', { do: 'stay' }],
+    ['step back so I can see all of you', { do: 'back' }],
+    ['come closer so that we can talk', { do: 'closer' }],
+    // Size is easily wrong in a real room.
+    ['you’re way too big', { do: 'size', size: 'smaller' }],
+    ['make yourself a lot smaller', { do: 'size', size: 'smaller' }],
+    ['walk a lot faster', { do: 'pace', pace: 'faster' }]
+  ])('%s', (text, action) => expect(hear(text, room)).toEqual(only(action)))
+
+  test('a greeting to give to somebody is waved and said', () => {
+    for (const question of ['say hi to grandma', 'go say hello to my best friend'])
+      expect(hear(question, room)).toEqual({ actions: [{ do: 'perform', move: 'wave' }], question })
+  })
+
+  test('a seat that the headset knows of is taken by its name', () => {
+    const couch = { id: 'couch', words: ['couch', 'sofa'], seat: true }
+    for (const text of ['sit on my sofa', 'sit next to me on the couch'])
+      expect(hear(text, { things: [couch] }), text).toEqual(only({ do: 'sit', on: 'couch' }))
+  })
+
+  test.each([
+    'Go to the sofa',
+    'Stand on the table',
+    'Follow me to the letter',
+    'Come to the point',
+    'Come to the party with me on Friday',
+    'Sit on the fence',
+    'Get off the phone',
+    'You’re in the Wall Street Journal',
+    'You’re way too kind',
+    'Take a photo of my dog',
+    'Can I take a picture of the garden?',
+    'Dance with the devil',
+    'A lot closer to the truth'
+  ])('stays conversation: %s', (text) => expect(hear(text, room)).toEqual({ actions: [], question: text }))
 })
 
 test('no sentence takes long to read, however it was made', () => {

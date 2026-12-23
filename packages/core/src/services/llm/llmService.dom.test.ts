@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook, waitFor } from '@testing-library/react'
 
+import { sceneFor } from '../../components/scene/environment/scenes'
+import { director } from '../stage'
 import { useLLMService } from './llmService'
 import type { LLMResponse } from './llmTypes'
 
@@ -234,6 +236,36 @@ describe('useLLMService with the proxy', () => {
     expect(sessionIds[1]).toBe(sessionIds[0])
     expect(sessionIds[2]).toMatch(/^[0-9a-f]{32}$/)
     expect(sessionIds[2]).not.toBe(sessionIds[0])
+  })
+
+  it('tells the model what the avatar has just shown, so that it knows what "it" is', async () => {
+    const asked: string[][] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        asked.push(JSON.parse(String(init?.body)).messages.map(({ content }: { content: string }) => content))
+        return new Response('data: {"type":"chunk","content":"ok."}\n\ndata: {"type":"done"}\n\n')
+      })
+    )
+    const { result } = renderHook(() =>
+      useLLMService({ config: { llm_provider: 'proxy', activation_state: 'chat-only' } })
+    )
+    await waitFor(() => expect(result.current.state.ready).toBe(true))
+    const ask = (text: string, interrupt: number) =>
+      act(() => result.current.actions.processUserInput({ ...request, text, interrupt }))
+    const { stage } = sceneFor('kitchen')
+    const { line } = stage.things.find(({ id }) => id === 'stove')!
+
+    director.enter(stage)
+    director.order({ do: 'show', what: 'stove' })
+    director.tick(1 / 60, { viewer: { x: 0, z: 2 }, look: Math.PI })
+    await ask('How old is it?', 1)
+    expect(asked[0][0]).toContain(`“${line}”`)
+
+    // Somewhere else that was another thing.
+    director.enter(sceneFor('workshop').stage)
+    await ask('And this?', 2)
+    expect(asked[1].join()).not.toContain(line)
   })
 })
 

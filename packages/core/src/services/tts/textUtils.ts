@@ -62,5 +62,8 @@ export function fixDollars(sentence: string): string {
  * @returns Cleaned text
  */
 export function cleanText(text: string): string {
-  return fixDollars(text).replace(/[*<>#%-]/g, '')
+  return fixDollars(text)
+    .replace(/(\d)\s*%/g, '$1 percent')
+    // A hyphen inside a word stays: "CP-500", "thirty-four".
+    .replace(/[*<>#%]|\B-|-\B/g, '')
 }

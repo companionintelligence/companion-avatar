@@ -23,7 +23,7 @@ vi.mock('./visemes/useVisemeService', () => {
 vi.mock('./animation/useAnimationService', () => {
   const service = {
     state: {},
-    actions: { performAction: () => {}, clearQueue: () => {}, setPersonality: () => {} }
+    actions: { performAction: () => {}, clearQueue: () => {} }
   }
   return { useAnimationService: () => service }
 })

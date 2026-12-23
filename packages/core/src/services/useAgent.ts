@@ -1,4 +1,3 @@
-import type { VRM } from '@pixiv/three-vrm'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSimpleStore } from '@hexafield/simple-store/react'
 import type { Feeling } from '@ci-avatar/engine/walk'
@@ -7,7 +6,7 @@ import { useAnimationService } from './animation/useAnimationService'
 import { useConversationService } from './conversation/useConversationService'
 import { expectMoreSpeech } from './conversation/conversationStatus'
 import type { ConversationId, ConversationMessage } from './conversation/conversationType'
-import type { EmotionType, PerformanceData } from './emote/emoteTypes'
+import type { EmotionType } from './emote/emoteTypes'
 import { useEmoteService } from './emote/useEmoteService'
 import { useLLMService } from './llm/llmService'
 import type { LLMPerformRequest, LLMResponse, LLMStatusUpdate } from './llm/llmTypes'
@@ -32,7 +31,17 @@ import { cleanText } from './tts/textUtils'
 import { PersonalitySettingsState } from './animation/personalityState'
 import { AvatarState } from '../components/scene/avatar/avatarState'
 import { characterName } from './characters'
-import { acknowledge, director, helpLine, onStageEvent, refuse, sentencesOf, takeOrders, TOURED } from './stage'
+import {
+  acknowledge,
+  asksToStop,
+  director,
+  helpLine,
+  onStageEvent,
+  refuse,
+  sentencesOf,
+  takeOrders,
+  TOURED
+} from './stage'
 
 // STT service result interface (defined locally in sttService.ts)
 interface STTPerformResult {
@@ -46,10 +55,6 @@ interface STTPerformResult {
   bcounter: number
   final: boolean
   bargein: boolean
-}
-
-interface MorphTargetObject {
-  morphTargetInfluences: number[]
 }
 
 // Configuration interfaces
@@ -117,6 +122,8 @@ export interface AgentService {
     sttAllowed: boolean
     sttDesired: boolean
     currentTranscript: string
+    /** What was said while nothing is sent by itself. It goes into the message box; each time it is a new object. */
+    dictated?: { text: string }
 
     // LLM state
     llmReady: boolean
@@ -170,25 +177,6 @@ export interface AgentService {
     submitMessage: (message: string, source?: 'voice') => void
     toggleMicrophone: (isRecording: boolean) => void
     triggerBargein: () => void
-
-    // Viseme actions (for external avatar control)
-    setupVisemesForVRM: (vrm: VRM) => void
-    setupVisemesForMorphTargets: (morphs: MorphTargetObject[], dictionary: Record<string, number[]>) => void
-    updateVisemes: (_delta: number) => void
-    applyVisemesToRig: (_delta: number, amplify?: number) => void
-    resetVisemes: () => void
-
-    // Emote actions (for external avatar control)
-    setupEmotesForVRM: (vrm: VRM) => void
-    setupEmotesForMorphTargets: (morphs: MorphTargetObject[], dictionary: Record<string, number[]>) => void
-    setEmotion: (emotion: EmotionType) => void
-    performAction: (performanceData: PerformanceData) => void
-    triggerGaze: () => void
-    updateEmotes: (_delta: number) => void
-    applyEmotesToVRM: (vrm: VRM) => void
-    applyEmotesToMorphTargets: (morphs: MorphTargetObject[], dictionary: Record<string, number[]>) => void
-    resetEmotes: () => void
-    onEmoteBargein: () => void
   }
 
   // Service instances (for advanced usage)
@@ -335,6 +323,7 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
 
   // Internal state
   const [currentInterimTranscript, setCurrentInterimTranscript] = useState('')
+  const [dictated, setDictated] = useState<{ text: string }>()
   // An interrupt number names a turn, so each is higher than the last.
   const interruptCounterRef = useRef(0)
   // The reply being streamed. A reaction is derived once per assistant message from its whole
@@ -360,9 +349,6 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
   const visemes = useVisemeService()
   const emotes = useEmoteService()
   const animations = useAnimationService()
-  useEffect(() => {
-    animations.actions.setPersonality(personalitySettings.selected)
-  }, [animations.actions, personalitySettings.selected])
   const onLLMStatus = callbacks.onLLMStatus
   const handleLLMStatus = useCallback(
     (status: LLMStatusUpdate) => {
@@ -495,8 +481,8 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
       if (response.final) attachTrailingCues(turn)
 
       // One reaction per assistant message (M5). Breaths accumulate into the reply, and the
-      // facial emote and body gesture fire once, when the reply is final. The final chunk can
-      // carry no breath of its own, so it is handled outside the `if (breath)` above.
+      // facial emote fires once, when the reply is final. The final chunk can carry no breath
+      // of its own, so it is handled outside the `if (breath)` above.
       const reply = replyRef.current
       if (reply.interrupt !== response.interrupt) {
         reply.interrupt = response.interrupt
@@ -515,16 +501,9 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
             timestamp: Date.now()
           }
 
-          const { performance: emotePerf, animation } = createReactionFromMessage(
-            message,
-            conversation.state.messages.length,
-            response.emotion
+          emotes.actions.performAction(
+            createReactionFromMessage(message, conversation.state.messages.length, response.emotion)
           )
-
-          emotes.actions.performAction(emotePerf)
-          // Queued, not immediate: the gesture starts once the clip now playing finishes, so it
-          // never cuts a gesture short and does not depend on a wall-clock gap.
-          if (animation) animations.actions.performAction({ ...animation, immediate: false })
         }
       }
 
@@ -622,10 +601,10 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
    * Cancels the turn in progress and sends the user's words as the next one. A transcript of the app's own
    * transcription leaves the others pending: they were spoken after it.
    */
-  const startTurn = (text: string, showInChat: boolean, transcript = false) => {
+  const startTurn = (text: string, transcript = false) => {
     if (!transcript) dropTranscripts()
     cancelTurn()
-    if (showInChat) conversation.actions.addMessage(text, true)
+    conversation.actions.addMessage(text, true)
     // An order to the avatar's body is carried out here, and never waits for a model. What is left of the
     // sentence is conversation.
     const heard = takeOrders(text, characterName(avatar))
@@ -643,6 +622,13 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
     })
   }
 
+  /** What the user has said: the next turn, or with Auto-submit off, words for the message box. A stop never waits. */
+  const takeSpoken = (text: string, transcript = false) => {
+    if (!appConfig.autoSubmitEnabled && !asksToStop(text, characterName(avatar))) return setDictated({ text })
+    markLatency('stt-final')
+    startTurn(text, transcript)
+  }
+
   /** Drops what the user has said that is not a turn yet, so that Stop or mic off is not followed by its reply. */
   const discardVoiceInput = () => {
     dropTranscripts()
@@ -652,7 +638,7 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
 
   // The handlers of this render. A transcript comes back after later renders, and the actions handed to
   // the app may be kept, so both reach the handlers through this ref rather than close over them.
-  const turns = { startTurn, cancelTurn, discardVoiceInput, dropTranscripts, sayLine, assent, speakingNow, look }
+  const turns = { startTurn, takeSpoken, cancelTurn, discardVoiceInput, dropTranscripts, sayLine, assent, speakingNow, look }
   const turnsRef = useRef(turns)
   turnsRef.current = turns
 
@@ -719,13 +705,10 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
       clearTimeout(utterance.giveUp)
       if (result.ok && result.text && !signal.aborted) {
         // The user has said something new, so the reply in progress ends now, even if this has to wait.
-        turnsRef.current.cancelTurn()
+        if (appConfig.autoSubmitEnabled) turnsRef.current.cancelTurn()
         limitTheWaitFor(utterance)
         await earlier
-        if (!signal.aborted) {
-          markLatency('stt-final')
-          turnsRef.current.startTurn(result.text, true, true)
-        }
+        if (!signal.aborted) turnsRef.current.takeSpoken(result.text, true)
       }
       transcribingRef.current.delete(utterance)
     })
@@ -767,10 +750,8 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
       if (!result.final) {
         setCurrentInterimTranscript(result.text)
       } else if (result.text.trim()) {
-        // Auto-submit or set interim transcript
-        setCurrentInterimTranscript(appConfig.autoSubmitEnabled ? '' : result.text)
-        markLatency('stt-final')
-        startTurn(result.text, appConfig.autoSubmitEnabled)
+        setCurrentInterimTranscript('')
+        takeSpoken(result.text)
       }
 
       console.log('STT: result:', result)
@@ -829,7 +810,7 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
     // Tap-to-talk starts the clock when the user releases the microphone.
     if (source === 'voice') markLatency('stt-final')
     else beginTurn()
-    turnsRef.current.startTurn(message.trim(), true)
+    turnsRef.current.startTurn(message.trim())
   }, [playsBuffer])
 
   const processUserInput = useCallback(
@@ -928,26 +909,7 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
       // Convenience actions
       submitMessage,
       toggleMicrophone,
-      triggerBargein,
-
-      // Viseme actions
-      setupVisemesForVRM: visemes.actions.setupForVRM,
-      setupVisemesForMorphTargets: visemes.actions.setupForMorphTargets,
-      updateVisemes: visemes.actions.update,
-      applyVisemesToRig: visemes.actions.applyToRig,
-      resetVisemes: visemes.actions.reset,
-
-      // Emote actions
-      setupEmotesForVRM: emotes.actions.setupForVRM,
-      setupEmotesForMorphTargets: emotes.actions.setupForMorphTargets,
-      setEmotion: emotes.actions.setEmotion,
-      performAction: emotes.actions.performAction,
-      triggerGaze: emotes.actions.triggerGaze,
-      updateEmotes: emotes.actions.update,
-      applyEmotesToVRM: emotes.actions.applyToVRM,
-      applyEmotesToMorphTargets: emotes.actions.applyToMorphTargets,
-      resetEmotes: emotes.actions.reset,
-      onEmoteBargein: emotes.actions.onBargeIn
+      triggerBargein
     }),
     [
       vad.actions.startListening,
@@ -968,22 +930,7 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
       conversation.actions.clearAllMessages,
       submitMessage,
       toggleMicrophone,
-      triggerBargein,
-      visemes.actions.setupForVRM,
-      visemes.actions.setupForMorphTargets,
-      visemes.actions.update,
-      visemes.actions.applyToRig,
-      visemes.actions.reset,
-      emotes.actions.setupForVRM,
-      emotes.actions.setupForMorphTargets,
-      emotes.actions.setEmotion,
-      emotes.actions.performAction,
-      emotes.actions.triggerGaze,
-      emotes.actions.update,
-      emotes.actions.applyToVRM,
-      emotes.actions.applyToMorphTargets,
-      emotes.actions.reset,
-      emotes.actions.onBargeIn
+      triggerBargein
     ]
   )
 
@@ -995,6 +942,7 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
       sttAllowed: stt.state.allowed,
       sttDesired: stt.state.desired,
       currentTranscript: currentInterimTranscript,
+      dictated,
       llmReady: llmService.state.ready,
       llmLoading: llmService.state.loading,
       llmThinking: llmService.state.thinking,
@@ -1010,6 +958,7 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
       stt.state.allowed,
       stt.state.desired,
       currentInterimTranscript,
+      dictated,
       llmService.state.ready,
       llmService.state.loading,
       llmService.state.thinking,

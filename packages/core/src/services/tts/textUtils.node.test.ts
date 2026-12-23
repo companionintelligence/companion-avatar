@@ -24,11 +24,12 @@ describe('fixDollars', () => {
 
 describe('cleanText', () => {
   it('strips markdown/markup punctuation', () => {
-    expect(cleanText('**bold** <tag> 50%-off')).toBe('bold tag 50off')
+    expect(cleanText('- **bold** <tag> # one')).toBe(' bold tag  one')
   })
 
-  it('applies dollar conversion before stripping (hyphen removed too)', () => {
-    // fixDollars produces "thirty-four"; cleanText then strips the hyphen.
-    expect(cleanText('$34')).toBe('thirtyfour dollars')
+  it('says what a per cent sign and a hyphen inside a word stand for', () => {
+    expect(cleanText('About 40% of all, 50%-off')).toBe('About 40 percent of all, 50 percent-off')
+    expect(cleanText('A CP-500 - from 1982')).toBe('A CP-500  from 1982')
+    expect(cleanText('$34')).toBe('thirty-four dollars')
   })
 })

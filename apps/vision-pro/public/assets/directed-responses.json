@@ -125,7 +125,10 @@
         "i am stupid", "i am an idiot", "i am such an idiot", "i am dumb", "i am boring", "i am a loser",
         "i am ugly", "i am worthless", "i hate myself", "nobody likes me", "nobody loves me", "i cry",
         "i am crying", "i cried", "you made me cry", "it makes me cry", "i can not relax", "not okay",
-        "not well", "not great", "not happy", "i am not fine"
+        "not well", "not great", "not happy", "i am not fine", "… died …", "… passed away …",
+        "… is dying …", "… funeral …", "… has cancer …", "… have cancer …", "… lost my job …",
+        "… broke up with me …", "… girlfriend left me …", "… boyfriend left me …", "… wife left me …",
+        "… husband left me …"
       ],
       "responses": [
         { "id": "low-1", "emotion": "love", "response": "I’m sorry to hear that. I can keep you company, and a good friend can do even more." },
@@ -214,7 +217,7 @@
         "are you a machine", "are you a program", "are you alive", "are you conscious",
         "are you intelligent", "is this ai", "is this a real person", "is this an ai",
         "am i talking to a robot", "am i talking to a person", "is this scripted", "are you scripted",
-        "are these scripted"
+        "are these scripted", "are you really here", "are you really there"
       ],
       "responses": [
         { "id": "real-1", "emotion": "neutral", "response": "I’m a character on a screen. The answers I give here were written in advance." },
@@ -264,7 +267,8 @@
         "what should i do now", "what are your capabilities", "what are you able to do", "can you help …",
         "help", "help me …", "i need help", "please help", "give me ideas", "any ideas", "any suggestions",
         "what else", "what now", "what next", "i am bored", "entertain me", "show me something",
-        "do something", "do something else", "i need some help", "could you help …", "what are you good at"
+        "do something", "do something else", "i need some help", "could you help …", "what are you good at",
+        "what can we do", "what can we do here", "what can we do in my room"
       ],
       "responses": [
         { "id": "can-do-1", "emotion": "happy", "response": "I can walk, dance, bow, wave and look cross. Ask for any of them." },
@@ -280,7 +284,7 @@
         "remind me …", "send an email …", "send a message …", "write an email …", "order a pizza …",
         "book a table …", "search the web …", "search for …", "search the internet …", "call me a taxi",
         "call me a cab", "call me later", "call me back", "call me tomorrow", "turn on the television",
-        "play the news"
+        "play the news", "can you touch …", "can you pick up …", "can you carry …", "can you hold …"
       ],
       "responses": [
         { "id": "cannot-do-1", "emotion": "sad", "response": "That’s out of my reach. My script covers me, this app and a few good stories." },
@@ -401,8 +405,84 @@
         "does this work with a headset", "with a headset", "on my headset", "enter ar", "enter vr"
       ],
       "responses": [
-        { "id": "augmented-reality-1", "emotion": "happy", "response": "Open Controls and press Enter AR, and I’ll stand on your own floor. If the button can’t be pressed, this device can’t do it." },
+        { "id": "augmented-reality-1", "emotion": "happy", "response": "Open Controls and press Enter AR, and I’ll stand on your own floor. If the button is missing or can’t be pressed, this device can’t do it." },
         { "id": "augmented-reality-2", "emotion": "neutral", "response": "With a headset, open Controls and press Enter AR or Enter VR. Then ask me to come closer, or to stand back." }
+      ]
+    },
+    {
+      "triggers": [
+        "can you see my …", "do you see my …", "can you see this", "do you see this", "can you see that",
+        "do you see that", "can you see where i am", "is the camera on", "is my camera on",
+        "are you filming …", "are you using the camera", "are you using my camera",
+        "why do you need the camera", "why do you need my camera", "look at my …", "look at this",
+        "do you like my room", "do you like my house", "what do you think of my room"
+      ],
+      "responses": [
+        { "id": "camera-1", "emotion": "neutral", "response": "I never get your camera’s picture. In your own room your device tells me where the floor is, and what is in my way." },
+        { "id": "camera-2", "emotion": "happy", "response": "I can’t see it. The camera’s picture stays with your device, and I only learn where I can walk." }
+      ]
+    },
+    {
+      "triggers": [
+        "go to the …", "go to my …", "go over to the …", "go over to my …", "go over by the …",
+        "go into the …", "go outside", "go upstairs", "go downstairs", "go stand …", "go and stand …",
+        "walk to the …", "walk to my …", "walk over to the …", "walk over to my …", "run to the …",
+        "stand by the …", "stand next to the …", "stand in the …", "stand in front of the …",
+        "stand behind the …", "stand on the …", "put yourself …", "climb on …"
+      ],
+      "responses": [
+        { "id": "places-1", "emotion": "neutral", "response": "I don’t know that one by name. Tap the floor beside it, and I’ll walk over." },
+        { "id": "places-2", "emotion": "happy", "response": "Show me the spot. Tap the floor, or point at it and say “go over there”." }
+      ]
+    },
+    {
+      "triggers": [
+        "how do i put you somewhere else", "how do i move you somewhere else", "how do i place you",
+        "can i put you somewhere else", "why are you floating", "you are floating", "you are in the air",
+        "your feet are in the floor", "you are in the floor", "you are not on the floor",
+        "you are in the wrong place", "you are standing in the wrong place"
+      ],
+      "responses": [
+        { "id": "placing-1", "emotion": "neutral", "response": "Tap the floor to send me somewhere. In your own room, Choose a place sets me down again." }
+      ]
+    },
+    {
+      "triggers": [
+        "how do i make you bigger", "how do i make you smaller", "how do i change your size",
+        "how do i resize you", "how tall are you", "how big are you", "why are you so small",
+        "why are you so tiny", "why are you so big", "why are you so tall"
+      ],
+      "responses": [
+        { "id": "size-1", "emotion": "neutral", "response": "I’m life size until you say otherwise. Try “get smaller” or “get bigger”." },
+        { "id": "size-2", "emotion": "happy", "response": "Say “get bigger” or “get smaller”. “Life size” puts me right again." }
+      ]
+    },
+    {
+      "triggers": [
+        "how do i leave", "how do i get out", "how do i get out of here", "how do i exit", "how do i quit",
+        "how do i close this", "how do i end this", "how do i turn this off", "how do i go back"
+      ],
+      "responses": [
+        { "id": "leaving-1", "emotion": "neutral", "response": "In a headset, press Leave on the panel. On a phone, press the cross at the top. The page you can simply close." }
+      ]
+    },
+    {
+      "triggers": [
+        "how do i take a picture …", "how do i take a photo …", "how do i take a selfie …",
+        "can you take a picture …", "can you take a photo …", "take a picture …", "take a photo …",
+        "do you have a camera"
+      ],
+      "responses": [
+        { "id": "photo-1", "emotion": "happy", "response": "I have no camera, but I do pose. Say “strike a pose”, and take a screenshot." }
+      ]
+    },
+    {
+      "triggers": [
+        "can i touch you", "can i tap you", "can i poke you", "what happens when i touch you",
+        "what happens if i touch you", "what happens if i tap you"
+      ],
+      "responses": [
+        { "id": "touching-1", "emotion": "happy", "response": "Tap me, and I’ll wave. Ask for a high five, and I’ll hold up a hand." }
       ]
     },
     {
@@ -944,11 +1024,24 @@
     {
       "triggers": [
         "where are you", "where do you live", "where do you come from", "where am i", "where are we",
-        "what is here", "what is around here", "do you have a home"
+        "do you have a home"
       ],
       "responses": [
         { "id": "where-1", "emotion": "happy", "response": "I live in this app. The rent is fair." },
         { "id": "where-2", "emotion": "neutral", "response": "Right here, a few steps in front of you." }
+      ]
+    },
+    {
+      "triggers": [
+        "tour", "give me a tour", "take me on a tour", "can i have a tour", "show me around",
+        "show me the place", "show me everything", "guide me", "what is here", "what is in here",
+        "what is around here", "what is there to see", "is there anything to see", "what do you have here",
+        "what can i see", "what can i see here", "what is there to look at", "what should i see",
+        "what should i look at", "what should i look at first", "what should we look at"
+      ],
+      "responses": [
+        { "id": "tour-1", "emotion": "neutral", "response": "I have nothing to show you here but myself. Open Controls, then Settings, and pick a scene with more to see." },
+        { "id": "tour-2", "emotion": "happy", "response": "It would be a short tour, with only the floor and me. The scenes in Settings have far more to look at." }
       ]
     },
     {
@@ -1070,11 +1163,11 @@
         { "id": "default-1", "emotion": "neutral", "response": "I don’t have a line for that. Ask me to dance, to follow you or to tell you a story." },
         { "id": "default-2", "emotion": "happy", "response": "That one isn’t in my script. Jokes, riddles and short walks are." },
         { "id": "default-3", "emotion": "neutral", "response": "My answers are written in advance, and nobody thought of that question. Ask me what I can do." },
-        { "id": "default-4", "emotion": "sad", "response": "I’m sorry, I have nothing good to say about that. I do have a tongue twister." },
+        { "id": "default-4", "emotion": "neutral", "response": "I’d rather say nothing than make something up. I do know a few tongue twisters." },
         { "id": "default-5", "emotion": "neutral", "response": "That’s beyond my script. For real answers, open Controls, then Settings, and connect a server." },
         { "id": "default-6", "emotion": "alert", "response": "Now that’s a new one. Try it in a few plain words, or ask me for a fact." },
-        { "id": "default-7", "emotion": "happy", "response": "I’d only be guessing. Let me walk over there for you instead. Just tap the floor." },
-        { "id": "default-8", "emotion": "neutral", "response": "I’ll have to pass on that one. Ask me about this app, or how to see me in your own room." }
+        { "id": "default-7", "emotion": "happy", "response": "I’d only be guessing. Walking is what I do best, so tap the floor and send me somewhere." },
+        { "id": "default-8", "emotion": "neutral", "response": "I’ll have to pass on that one. Ask me about this app, or for a riddle." }
       ]
     }
   ]

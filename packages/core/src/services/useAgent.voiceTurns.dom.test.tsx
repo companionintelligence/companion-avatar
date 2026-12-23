@@ -34,7 +34,7 @@ vi.mock('./visemes/useVisemeService', () => {
 })
 
 vi.mock('./animation/useAnimationService', () => {
-  const actions = { performAction: () => {}, clearQueue: face.clearGestures, setPersonality: () => {} }
+  const actions = { performAction: () => {}, clearQueue: face.clearGestures }
   const service = { state: {}, actions }
   return { useAnimationService: () => service }
 })
@@ -896,6 +896,40 @@ describe('remote speech-to-text', () => {
 
     expect(transcriptions).toHaveLength(0)
     expect(FakeSource.started[0].stopped).toBe(false)
+  })
+})
+
+describe('with "Send when you pause" off', () => {
+  const held = { autoSubmitEnabled: false }
+
+  it('keeps what the browser recognizer heard for the message box', async () => {
+    const mounted = await mountAgent(config(held))
+    await say('water the plants')
+
+    expect(mounted.agent().state.dictated).toEqual({ text: 'water the plants' })
+    expect(mounted.agent().services.conversation.state.messages).toEqual([])
+    expect(chats).toEqual([])
+  })
+
+  it('keeps a remote transcript for it too, and the reply in progress goes on', async () => {
+    const mounted = await mountAgent(remoteConfig(held))
+    await startStory(mounted)
+    await utter()
+    await transcriptions[0].respond('water the plants')
+
+    expect(mounted.agent().state.dictated).toEqual({ text: 'water the plants' })
+    expect(chats).toHaveLength(1)
+    expect(chats[0].signal?.aborted).toBe(false)
+  })
+
+  it('does not keep a stop, which is of no use later', async () => {
+    const mounted = await mountAgent(remoteConfig(held))
+    await startStory(mounted)
+    await utter()
+    await transcriptions[0].respond('Stop!')
+
+    expect(mounted.agent().state.dictated).toBeUndefined()
+    expect(chats[0].signal?.aborted).toBe(true)
   })
 })
 

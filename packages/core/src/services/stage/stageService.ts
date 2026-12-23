@@ -3,6 +3,7 @@ import {
   Director,
   emptyStage,
   hear,
+  isStop,
   type Action,
   type Area,
   type Stage,
@@ -140,6 +141,12 @@ export function direct(actions: Action | readonly Action[]): boolean {
 export interface Heard {
   actions: Action[]
   question: string
+}
+
+/** Whether the visitor said to stop, wait or be quiet, and nothing else. That is of no use a moment later. */
+export function asksToStop(text: string, name?: string): boolean {
+  const { actions, question } = hear(text, director.vocabulary(name))
+  return !question && actions.length > 0 && actions.every(isStop)
 }
 
 /**

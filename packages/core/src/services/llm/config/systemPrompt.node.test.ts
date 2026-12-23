@@ -1,6 +1,8 @@
+import { hear } from '@ci-avatar/engine/walk'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { sceneFor } from '../../../components/scene/environment/scenes'
+import { AvatarOptions } from '../../../components/scene/avatar/AvatarOptions'
+import { SCENES, sceneFor } from '../../../components/scene/environment/scenes'
 import { getSystemPrompt } from './systemPrompt'
 
 describe('personality guidance', () => {
@@ -8,7 +10,10 @@ describe('personality guidance', () => {
     const calm = getSystemPrompt('calm')
     const playful = getSystemPrompt('playful')
 
-    expect(calm).toContain('clarify that you are an AI and may make mistakes')
+    for (const prompt of [calm, playful]) {
+      expect(prompt).toContain('You are an AI and may make mistakes')
+      expect(prompt).toContain('Avoid controversial, political, religious or inappropriate topics')
+    }
     expect(calm).toContain('calm, patient tone')
     expect(playful).toContain('light wit and a playful tone')
     expect(playful).not.toBe(calm)
@@ -19,15 +24,38 @@ describe('personality guidance', () => {
   })
 })
 
+describe('what the model is told of its body', () => {
+  it('is that the app moves it, with orders the app does take', () => {
+    const [body] = getSystemPrompt().match(/The app moves your body.*/)!
+    const [help, ...orders] = [...body.matchAll(/“(.+?)”/g)].map(([, words]) => words).reverse()
+    expect(hear(help).actions).toEqual([{ do: 'help' }])
+    expect(orders.length).toBeGreaterThan(3)
+    const pointing = { things: [{ id: 'lamp', label: 'Lamp', words: ['lamp'] }], that: 'lamp' }
+    for (const order of orders) expect(hear(order, pointing).question, order).toBe('')
+  })
+})
+
 describe('what the model is told of the place', () => {
+  const open = (id?: string) => vi.stubGlobal('window', { location: { search: id ? '?env=' + id : '' } })
   afterEach(() => vi.unstubAllGlobals())
 
   it('is the scene on the page, and nothing of it in the visitor’s own room', () => {
-    vi.stubGlobal('window', { location: { search: '?env=kitchen' } })
+    open('kitchen')
     const { host, guide } = sceneFor('kitchen')
     expect(getSystemPrompt('friendly', host)).toContain(guide!.setting)
     const own = getSystemPrompt('friendly', host, true)
-    expect(own).not.toContain(guide!.setting)
+    expect(own).not.toContain('The visitor can see')
     expect(own).toContain('You play Maya')
+    expect(own).toContain('the visitor’s own room')
+  })
+
+  it('is short enough for a small model in the browser', () => {
+    for (const { id, host } of SCENES) {
+      open(id)
+      for (const realRoom of [false, true])
+        expect(getSystemPrompt('thoughtful', host ?? AvatarOptions.Aria, realRoom).length, id).toBeLessThan(
+          1700
+        )
+    }
   })
 })

@@ -100,14 +100,14 @@ function settled(action: Action): string | undefined {
 
 /** Something to say as an order starts. Nothing for gestures and turns, which answer for themselves. */
 export function acknowledge(actions: readonly Action[]): string | undefined {
-  // A thing being shown has its own line, said on the way.
+  // A thing being shown has its own line, said as the walk to it starts.
   const speaks = (action: Action) =>
-    ['show', 'help'].includes(action.do) || (action.do === 'tour' && action.stops)
-  if (actions.some(speaks)) return undefined
-  const told = actions.filter((action): action is Action & { do: Heading } => action.do in ACKNOWLEDGEMENTS)
+    ['show', 'help'].includes(action.do) || (action.do === 'tour' && !!action.stops)
+  const told = actions.filter((action) => speaks(action) || action.do in ACKNOWLEDGEMENTS)
   // "Wait, come back" is answered by the coming, and "stand up and follow me" by the following if it stands.
   const first = told.find((action) => action.do !== 'stay' && !settled(action)) ?? told[0]
-  if (first) return settled(first) ?? next(first.do, ACKNOWLEDGEMENTS[first.do])
+  if (first && speaks(first)) return undefined
+  if (first) return settled(first) ?? next(first.do, ACKNOWLEDGEMENTS[first.do as Heading])
   return actions.some((action) => action.do === 'perform' && action.move === 'whisper')
     ? next('whisper', SECRETS)
     : undefined
@@ -115,7 +115,8 @@ export function acknowledge(actions: readonly Action[]): string | undefined {
 
 export const refuse = (trouble: Trouble) => next('no ' + trouble, REFUSALS[trouble])
 
-const list = (words: readonly string[], join: string) =>
+/** "The stove, the herbs or the jars", with `join` before the last one. */
+export const list = (words: readonly string[], join: string) =>
   words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} ${join} ${words.at(-1)}`
 
 /** What can be asked for here, in the avatar's own words. */

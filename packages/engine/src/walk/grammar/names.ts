@@ -138,9 +138,11 @@ const setGoing = new RegExp(
 )
 const starting = '(?:turn|switch|put) on|start(?: up)?|use|try(?: out)?|run'
 const stopping = `(?:turn|switch|shut|put) (?:off?|out|down)|(?:stop|pause)(?: ${moving})?|kill|cut|dim`
-const change = new RegExp(`^(?:(${starting})|(${stopping})|turn|switch|put|shut|have) (.+)$`, 'i')
+/** What starts some things and not others: a sign is lit, and a record is played. */
+const fitting = '(light|play|spin)(?: up)?'
+const change = new RegExp(`^(?:(${starting})|(${stopping})|${fitting}|turn|switch|put|shut|have) (.+)$`, 'i')
 
-const stillMoving = new RegExp(`^ (?:from )?${moving}\\b`, 'i')
+const stillMoving = /^ (?:from )?(?:spinn|turn|mov|go|play|runn)ing\b/i
 
 interface Use {
   what: string
@@ -158,9 +160,12 @@ export function findUse(text: string, scene: Vocabulary): Use | undefined {
     (best, way) => (way && way.rest.length < (best?.rest.length ?? Infinity) ? way : best),
     undefined
   )
+  if (!best) return undefined
+  // "Light it up."
+  const rest = /^(?:start|light|fire)\b/i.test(text) ? best.rest.replace(/^ up\b/i, '') : best.rest
   // "Turn it over in your mind" says nothing of where it is.
-  const named = best && !/\b(?:it|that|this|one)$/i.test(text.slice(0, text.length - best.rest.length))
-  return named ? { ...best, rest: placed(best.rest, scene) } : best
+  const named = !/\b(?:it|that|this|one)$/i.test(text.slice(0, text.length - best.rest.length))
+  return { ...best, rest: named ? placed(rest, scene) : rest }
 }
 
 function* inItsWords(text: string, things: readonly Named[], scene: Vocabulary): Generator<Use> {
@@ -194,18 +199,15 @@ function byName(text: string, things: readonly Named[], scene: Vocabulary): Use 
   const set = going && find(going[1] ?? going[2])
   if (set && !set.rest) return { what: set.id, on: true, rest: going[3] }
 
-  const verb = text.match(change)
-  // "Radio off."
-  const bare = verb ? undefined : findNamed(text, { things })
-  const said = bare?.rest.match(/^ (?:(on)|off|out)\b/i)
-  if (bare && said) return { what: bare.id, on: !!said[1], rest: bare.rest.slice(said[0].length) }
-
-  const found = verb ? find(verb[3]) : undefined
-  if (!verb || !found) return undefined
-  if (verb[1]) return { what: found.id, on: true, rest: found.rest }
+  const [, start, stop, fits, phrase] = text.match(change) ?? []
+  const found = phrase ? find(phrase) : undefined
+  const suits = (way: string) => way.toLowerCase().startsWith(`${fits.toLowerCase()} `)
+  if (found && (start || (fits && things.find(({ id }) => id === found.id)!.use!.on.some(suits))))
+    return { what: found.id, on: true, rest: found.rest }
   // "Stop the wheel spinning."
-  if (verb[2]) return { what: found.id, on: false, rest: found.rest.replace(stillMoving, '') }
-  // "Turn the lamp on."
-  const way = found.rest.match(/^ (?:(on)|off|out|down)\b/i)
-  return way ? { what: found.id, on: !!way[1], rest: found.rest.slice(way[0].length) } : undefined
+  if (found && stop) return { what: found.id, on: false, rest: found.rest.replace(stillMoving, '') }
+  // "Turn the lamp on." "Radio off."
+  const said = found ?? findNamed(text, { things })
+  const way = said?.rest.match(found ? /^ (?:(on)|off|out|down)\b/i : /^ (?:(on)|off|out)\b/i)
+  return said && way ? { what: said.id, on: !!way[1], rest: said.rest.slice(way[0].length) } : undefined
 }

@@ -85,8 +85,8 @@ For a live latency measurement, begin at **Send voice** and time through audible
 - **Lip-sync** (`services/face/speechSource.ts`) — the mouth follows the best timings there are: exact shapes from
   HeadTTS or a recording, else the words' times with shapes from the letters, else the loudness and spectrum of the
   sound. See the [lip-sync tests](../packages/core/src/services/face/lipsyncTiers.node.test.ts).
-- **Barge-in** — `bargeInEnabled` (Settings › Behavior). On, the app listens while the avatar speaks, so a
-  new utterance can cancel the reply. Off, speech heard while the avatar is speaking is ignored.
+- **Barge-in** — `bargeInEnabled` (Settings › Talking › Interrupt by speaking). On, the app listens while the avatar
+  speaks, so a new utterance can cancel the reply. Off, speech heard while the avatar is speaking is ignored.
 - **Lookahead** — `remote` and `headtts` modes ask for the next breath's audio while one plays, and the next recorded
   line is fetched the same way.
 

@@ -1,4 +1,4 @@
-/** Typing slips: "stpo", "trun aroud", "show me the tleescope". */
+/** Typing slips: "stpo", "trun aroud", "show me the telascope". */
 import type { Vocabulary } from './orders.ts'
 
 /** The words most orders are made of. "What" is first because "wat" is more often that than "wait". */
@@ -16,12 +16,12 @@ const common = (
 
 /** Real words that would pass for a slip: "let's go to the sea" is not "to the seat". */
 const real = (
-  'cap cart chat chin her muse pane pants past path plan plane plans posse quite rat salut sea self sin son ' +
-  'tale urn widow'
+  'aurora cap cart center chat chin creator her muse paint pane pants past path plan plane plans posse quite rat ' +
+  'ready salut sea self sin son stairs steal store stores tale teach theme think thinks urn widow'
 ).split(' ')
 
-/** Two letters that changed places, one typed twice, or one left out. */
-function slipped(typed: string, word: string) {
+/** Whether a word is another one with two letters that changed places, one typed twice, or one left out. */
+function slipped(typed: string, word: string): boolean {
   let i = 0
   while (i < typed.length && typed[i] === word[i]) i++
   const [here, there] = [typed.slice(i), word.slice(i)]
@@ -29,6 +29,20 @@ function slipped(typed: string, word: string) {
     return here[0] === there[1] && here[1] === there[0] && here.slice(2) === there.slice(2)
   if (typed.length > word.length) return i > 0 && here[0] === typed[i - 1] && here.slice(1) === there
   return i > 0 && (word.length > 3 || there[0] === typed[i - 1]) && there.slice(1) === here
+}
+
+const bones = (word: string) => word.replace(/[aeiouy]+/g, '-').replace(/(.)\1/g, '$1')
+
+/**
+ * Which of these words was meant, if one of them can be told. In a longer word the vowels may be wrong, because
+ * they are what people get wrong: "bycicle", "lantarn", "speekers".
+ */
+export function meant(typed: string, words: readonly string[]): string | undefined {
+  const own = bones(typed)
+  return (
+    words.find((word) => slipped(typed, word)) ??
+    (typed.length > 4 ? words.find((word) => word.length > 4 && bones(word) === own) : undefined)
+  )
 }
 
 /**
@@ -53,7 +67,7 @@ export function mend(text: string, scene: Vocabulary): string | undefined {
   const mended = text.replace(/[a-z']+/gi, (typed) => {
     const word = typed.toLowerCase()
     if (word.length < 3 || word.includes("'") || known.includes(word) || real.includes(word)) return typed
-    return known.find((right) => slipped(word, right)) ?? apart(word) ?? typed
+    return meant(word, known) ?? apart(word) ?? typed
   })
   return mended === text ? undefined : mended
 }

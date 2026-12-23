@@ -22,6 +22,8 @@ const config: DirectedConfig = {
     group('hello world', 'It works.'),
     group('help', 'I can walk.'),
     group('remind me to …', 'That’s out of my reach.'),
+    group('… died …', 'I’m sorry.'),
+    group('i feel tired', 'Then sit down.'),
     group('boring', 'Ouch.'),
     group('who are you', 'I’m {name}.', 'Somebody to talk to.'),
     group('tell me a joke', 'A joke.', 'Another joke.'),
@@ -44,8 +46,20 @@ describe('finding the answers to a message', () => {
     ['Help, please!', 'help'],
     ['Remind me to buy milk and eggs for the party', 'remind me to …'],
     ['Hello! Who are you?', 'who are you'],
-    ['Who are you? I came by train.', 'who are you']
+    ['Who are you? I came by train.', 'who are you'],
+    ['good morning who are you', 'who are you'],
+    ['Who really are you?', 'who are you'],
+    ['I’m feeling very tired', 'i feel tired'],
+    ['My uncle died and left me his boat', '… died …']
   ])('%s: %s', (message, trigger) => expect(about(message)).toBe(trigger))
+
+  it.each([
+    ['hey who r u', 'who are you'],
+    ['wat time is it', 'what time is it'],
+    ['tel me a joek', 'tell me a joke'],
+    ['hlep', 'help'],
+    ['helllo', 'hello']
+  ])('reads what somebody typed in a hurry: %s', (message, trigger) => expect(about(message)).toBe(trigger))
 
   it.each([
     'Shelloak',
@@ -63,9 +77,22 @@ describe('finding the answers to a message', () => {
     '🎉'
   ])('has none for %s', (message) => expect(about(message)).toBeUndefined())
 
+  it('can be asked for a phrase with nothing else beside it', () => {
+    expect(findGroup('Please tell me a joke', config, undefined, 0)).toBeDefined()
+    expect(findGroup('Tell me a joke about cats', config, undefined, 0)).toBeUndefined()
+  })
+
   it('does not count the avatar’s name as something said about it', () => {
     expect(about('Iris, who are you?', 'iris')).toBe('who are you')
     expect(about('Iris, who are you?')).toBeUndefined()
+  })
+
+  it('is quick about a page of text, and still hears bad news in it', () => {
+    const page = 'My colleague brought sandwiches while the printer was being repaired upstairs. '.repeat(150)
+    const { user } = process.cpuUsage()
+    expect(findGroup(page, replies)).toBeUndefined()
+    expect((process.cpuUsage().user - user) / 1000).toBeLessThan(250)
+    expect(about('My uncle died. ' + page)).toBe('… died …')
   })
 
   it('reads any spelling of a phrase the same way', () => {

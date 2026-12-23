@@ -65,6 +65,19 @@ test('of several orders the first that moves the avatar is answered', () => {
   expect(ACKNOWLEDGEMENTS.stay).toContain(spoken({ do: 'stay' }, { do: 'perform', move: 'wave' }))
 })
 
+test('a thing that is shown first speaks for itself, and one that is shown later does not', () => {
+  const light = { do: 'use', what: 'stove', on: true } as const
+  const show = { do: 'show', what: 'stove' } as const
+  expect(ACKNOWLEDGEMENTS.use).toContain(spoken(light, show))
+  expect(ACKNOWLEDGEMENTS.use).toContain(spoken(light, { do: 'sit' }))
+  for (const orders of [
+    [show, light],
+    [{ do: 'stay' } as const, show],
+    [{ do: 'tour', stops: 1 } as const, light]
+  ])
+    expect(spoken(...orders)).toBeUndefined()
+})
+
 test('a secret is told in words, unless another order has something to say', () => {
   expect(SECRETS).toContain(spoken({ do: 'perform', move: 'whisper' }))
   expect(ACKNOWLEDGEMENTS.come).toContain(spoken({ do: 'come' }, { do: 'perform', move: 'whisper' }))

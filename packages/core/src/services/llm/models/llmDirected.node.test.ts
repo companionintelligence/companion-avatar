@@ -63,7 +63,7 @@ describe('a reply without a model', () => {
     }
     try {
       expect(await introductions(AvatarOptions.Aria)).toContain('Aria')
-      expect(await introductions(AvatarOptions['Casual Person'])).not.toMatch(/Casual|\{/)
+      expect(await introductions('orb:violet')).not.toMatch(/Orb|\{/)
     } finally {
       AvatarState.set(before)
     }

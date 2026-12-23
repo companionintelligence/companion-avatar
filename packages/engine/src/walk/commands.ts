@@ -16,6 +16,7 @@ import { mend } from './grammar/spelling.ts'
 export { FEELINGS, isStop, MOVES, opposite } from './grammar/orders.ts'
 export type { Action, Feeling, Heard, Move, Named, Vocabulary } from './grammar/orders.ts'
 export { findNamed, inSentence } from './grammar/names.ts'
+export { meant } from './grammar/spelling.ts'
 
 /** Longer texts are pasted or dictated, not ordered. */
 const LIMIT = 500
@@ -198,7 +199,9 @@ function finish(
     if (/\w/.test(left) && !left.replace(say.takenBack, '')) return false
     // "Follow me. Stop!" is a stop. "Go left, no, right" is right.
     const stop = read(next.slice(from - taken[1].length), { ...reading, depth: 0 })
-    if (stop && !stop.question && stop.actions.every(isStop)) return stop
+    // "Stop the music! Stop it!" means the music both times.
+    if (stop && !stop.question && stop.actions.every(isStop))
+      return action.do === 'use' && action.on === false ? { actions, question: said } : stop
     return instead(left) ?? false
   }
   const slipped = next.match(say.slip)
@@ -362,13 +365,18 @@ export function hear(text: string, scene: Vocabulary = {}): Heard {
   return { actions: [], question }
 }
 
-/** The words as they are, without a name at the end ("one second, Maya"), and with their slips put right. */
+/**
+ * The words as they are, without a name at the end ("one second, Maya"), with nothing said twice, and with their
+ * slips put right.
+ */
 function* readings(text: string, scene: Vocabulary) {
   yield text
   const uncalled =
     scene.name && text.replace(new RegExp('[, ]+' + escape(scene.name) + '[\\s.!?]*$', 'i'), '')
   if (uncalled && uncalled !== text) yield uncalled
-  const mended = mend(text, scene)
+  const once = text.replace(say.twice, '$1')
+  if (once !== text) yield once
+  const mended = mend(once, scene)
   if (mended) yield mended
 }
 

@@ -145,6 +145,8 @@ Contains categorized test questions:
 - **interruption**: Barge-in test phrases
 - **orders**: One thing for the avatar's body to do ("Come a little closer, please.")
 - **severalOrders**: Two or three of them in one sentence ("Come here and wave")
+- **sceneOrders**: Orders about what one scene has, by its id ("Light the stove", in the kitchen)
+- **realRoomOrders**: Orders in the visitor's own room, where nothing has a name ("Follow me to the kitchen")
 - **ordersWithQuestions**: An order, and something to answer ("Follow me and tell me a joke")
 - **nearOrders**: Conversation that starts like an order ("Follow me on social media")
 - **changesOfMind**: Orders taken back before they are finished ("Walk left, never mind.")
@@ -152,11 +154,15 @@ Contains categorized test questions:
 - **unrelated**: Words the scripted replies know, in a sentence about something else ("What can you do with stale bread and two eggs?")
 - **smallTalk**: Conversation, listed by the scripted reply that should answer
 - **feelings**: The same for how the avatar feels ("Are you sad?")
+- **nothingHere**: What is an order only where there is something to see ("Give me a tour"), by the scripted reply for
+  an empty room
+- **hostQuestions**: Questions to the host of a scene, by the topic or thing that should answer ("What are you cooking?")
 
 The kinds from `orders` on need neither a browser nor a model.
 [`questionBank.node.test.ts`](../packages/core/src/services/llm/config/questionBank.node.test.ts), a part of `pnpm test`,
-checks that each order is heard as that order in every scene, that near orders, small talk and the like are not, and that
-conversation gets the right scripted reply, or none. When the avatar gets a phrase wrong, add it here first.
+checks that each order is heard as that order in every scene, or in the one it belongs to, that near orders, small talk
+and the like are not, and that conversation gets the right scripted reply, or none. When the avatar gets a phrase wrong,
+add it here first.
 
 ## Configuration
 

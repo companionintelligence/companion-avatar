@@ -57,7 +57,7 @@ export async function llmDirected(params: LLMParams): Promise<LLMResult> {
     const scene = inRealRoom() ? undefined : openScene()
     const name = characterName(AvatarState.get().selectedModel)
     let directedResponse = urgentReply(userMessage) ?? (scene && guideReply(scene, userMessage, name))
-    // Several words, such as "Casual Person", describe an avatar and are no name to give.
+    // Several words, such as "Violet Orb", describe an avatar and are no name to give.
     if (!directedResponse)
       directedResponse = scriptedReply(
         userMessage,

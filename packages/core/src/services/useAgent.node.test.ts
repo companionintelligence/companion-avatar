@@ -124,8 +124,8 @@ describe('useAgent reply reactions (M5)', () => {
     expect(spies.speak).toHaveBeenCalledTimes(2)
     expect(spies.emotePerform).toHaveBeenCalledTimes(1)
     expect(spies.emotePerform).toHaveBeenCalledWith(expect.objectContaining({ emotion: 'happy' }))
-    expect(spies.bodyPerform).toHaveBeenCalledTimes(1)
-    expect(spies.bodyPerform).toHaveBeenCalledWith(expect.objectContaining({ category: 'gesture', immediate: false }))
+    // The hands go with what is being said; a clip needs a tag of its own.
+    expect(spies.bodyPerform).not.toHaveBeenCalled()
   })
 
   it('keeps replies separate: a reply cut off by a barge-in does not leak into the next', () => {
@@ -138,18 +138,6 @@ describe('useAgent reply reactions (M5)', () => {
 
     expect(spies.emotePerform).toHaveBeenCalledTimes(1)
     expect(spies.emotePerform).toHaveBeenCalledWith(expect.objectContaining({ emotion: 'sad' }))
-  })
-
-  it('does not drop a body gesture to a wall-clock gap; the animation queue paces it', () => {
-    const onResponse = startAgent()
-
-    onResponse(chunk('That is great!', true, 1))
-    onResponse(chunk('Wonderful news.', true, 2))
-
-    expect(spies.bodyPerform).toHaveBeenCalledTimes(2)
-    for (const [data] of spies.bodyPerform.mock.calls) {
-      expect(data).toMatchObject({ immediate: false })
-    }
   })
 })
 

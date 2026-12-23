@@ -53,6 +53,64 @@ export const severalOrders: Record<string, readonly string[]> = {
   'come turn perform': ['Come here, turn around, then strike a pose.']
 }
 
+/** Orders about what a scene has, by its id, and by what should be done to which thing or seat, in that order. */
+export const sceneOrders: Record<string, Record<string, readonly string[]>> = {
+  retrofutura: {
+    'show tapes': ['Show me the tape drives', 'let me see those reels'],
+    'go screen': ['Go to the green screen', 'could you walk over to the terminal'],
+    'point panel': ['Point at the amber lights'],
+    tour: ['Show me around the machine room', 'What’s in here?']
+  },
+  kitchen: {
+    'use stove': ['Light the stove', 'Could you start cooking, please?', 'turn on the cooker'],
+    'use radio': ['Play the radio', 'Put some music on', 'can we have some music'],
+    'show herbs': ['Show me the herbs', 'I’d love to see the basil'],
+    'sit bench': ['Sit on the bench'],
+    'go stove, use stove': ['Go to the stove and light it']
+  },
+  workshop: {
+    'use bicycle': ['Turn the pedals', 'run the chain for me'],
+    'use wheel': ['Spin the wheel', 'Give the wheel a spin'],
+    'show tools': ['Show me your tools', 'what have you got on the workbench'],
+    'look window': ['Look out of the window', 'look outside'],
+    'sit stool': ['Have a seat on the stool']
+  },
+  observatory: {
+    'use telescope': ['Start the clock drive', 'follow the stars'],
+    'use orrery': ['Start the planets', 'make the planets spin'],
+    'use lantern': ['Light the star lantern', 'project the stars'],
+    'point moon': ['Point at the moon globe', 'Where’s the Moon?'],
+    'touch moon': ['Touch the globe']
+  },
+  'record-shop': {
+    'use turntable': ['Put a record on', 'play something nice', 'Let’s hear a record'],
+    'use neon': ['Light up the sign', 'turn the neon sign on'],
+    'show sleeves': ['Show me the album covers'],
+    'sit armchair': ['Sit in the armchair']
+  },
+  'datacenter-1970s': {
+    'show alto': ['Show me the Xerox Alto'],
+    'show mouse': ['let me see the wooden mouse'],
+    'go plugboard': ['Walk over to the plugboard']
+  }
+}
+
+/** Orders in the visitor's own room, where a couch is all that the headset knows by name. */
+export const realRoomOrders: Record<string, readonly string[]> = {
+  follow: ['Follow me to the kitchen', 'come with me upstairs', 'Walk with me into the living room'],
+  come: ['Come to the window', 'come back inside'],
+  there: ['Go over there', 'Stand right here', 'go where i’m pointing'],
+  front: ['Where did you go?', 'I can’t see you'],
+  aside: ['Get off the table', 'move away from the tv', 'You’re standing in the wall'],
+  back: ['Step back so I can see all of you'],
+  explore: ['Walk around my room'],
+  size: ['You’re way too big', 'make yourself a lot smaller'],
+  'sit couch': ['Sit on my couch', 'Sit next to me on the sofa'],
+  stand: ['Get off the couch'],
+  perform: ['Let’s take a selfie', 'Can I take a picture with you?', 'Dance with my daughter', 'wave to the kids'],
+  hand: ['High five!', 'Give my son a high five']
+}
+
 /** An order with something to answer: what should be done, and what is left for the reply. */
 export const orderAndQuestion: readonly (readonly [text: string, order: string, question: string])[] = [
   ['Come here. What is your name?', 'come', 'What is your name?'],
@@ -133,7 +191,56 @@ export const smallTalk: Record<string, readonly string[]> = {
   age: ['How old are you?', 'When is your birthday?'],
   singing: ['Sing me a song', 'Can you sing?'],
   'kind-words': ['Cheer me up', 'Say something nice'],
-  low: ['I’m sad', 'I feel lonely today', 'I had a bad day', 'I am so useless', 'I’m not okay']
+  low: ['I’m sad', 'I feel lonely today', 'I had a bad day', 'I am so useless', 'I’m not okay', 'My dog died'],
+  camera: ['Can you see my room?', 'Look at my dog', 'Are you filming me?', 'Is the camera on?'],
+  placing: ['How do I put you somewhere else?', 'Why are you floating?'],
+  size: ['How do I make you bigger?', 'How tall are you?'],
+  leaving: ['How do I get out of here?', 'How do I leave?'],
+  photo: ['How do I take a picture of you?', 'Take a photo of my dog'],
+  touching: ['Can I touch you?']
+}
+
+/** What is an order only where there is something to see, by the group that should answer in an empty room. */
+export const nothingHere: Record<string, readonly string[]> = {
+  tour: ['Give me a tour', 'What should I look at?', 'Is there anything to see?'],
+  places: ['Go to the sofa', 'Go and stand by the window', 'Walk over to my desk']
+}
+
+/** Questions to the host of a scene, by its id, and by the topic or the thing that should answer. */
+export const hostQuestions: Record<string, Record<string, readonly string[]>> = {
+  retrofutura: {
+    sound: ['What is that sound?'],
+    tapes: ['Is anything on those reels?']
+  },
+  kitchen: {
+    supper: ['What are you cooking?', 'That smells good', 'I’m hungry'],
+    waste: ['What do you do with leftovers?'],
+    learn: ['Can you teach me a recipe?'],
+    herbs: ['What’s that by the window?'],
+    real: ['Are you real?', 'How old are you?', 'Do you remember me?'],
+    how: ['How was your day?'],
+    thanks: ['Thanks Maya, that was lovely'],
+    bye: ['okay bye then']
+  },
+  workshop: {
+    puncture: ['How do I fix a flat tire?'],
+    brakes: ['My brakes are squeaking'],
+    buy: ['How much does it cost?'],
+    real: ['are you a robot', 'Have we met before?']
+  },
+  observatory: {
+    twinkle: ['Why do stars twinkle?'],
+    dark: ['Why is it so dark in here?'],
+    past: ['How far away is the nearest star?'],
+    orrery: ['Is there life on Mars?'],
+    bye: ['Good night, Iris']
+  },
+  'record-shop': {
+    groove: ['How does a record work?'],
+    care: ['How do I clean a scratched record?'],
+    pick: ['What should I listen to?'],
+    real: ['Is this shop real?']
+  }
 }
 
 /** How the face can be asked about when it is not an order to it, by the group that should answer. */
@@ -152,6 +259,8 @@ export const feelings: Record<string, readonly string[]> = {
 
 /** Every phrase of a table, whatever is expected of it. */
 const phrases = (table: Record<string, readonly string[]>): string[] => Object.values(table).flat()
+const everyPhrase = (tables: Record<string, Record<string, readonly string[]>>): string[] =>
+  Object.values(tables).flatMap(phrases)
 
 export const questionBank = {
   // Simple greetings
@@ -231,6 +340,8 @@ export const questionBank = {
   // What the avatar's body should do
   orders: phrases(orders),
   severalOrders: phrases(severalOrders),
+  sceneOrders: everyPhrase(sceneOrders),
+  realRoomOrders: phrases(realRoomOrders),
   ordersWithQuestions: orderAndQuestion.map(([text]) => text),
 
   // Orders by their first words, but only conversation
@@ -267,7 +378,23 @@ export const questionBank = {
     'Help yourself to a biscuit',
     'I told him to sit down and be quiet',
     'My knees hurt when I stand up',
-    'The sign said “stop”'
+    'The sign said “stop”',
+    // About what is in the scenes
+    'Play it by ear',
+    'Light a fire under him',
+    'My lamp is broken',
+    'I play the radio at work',
+    'The planets are aligned',
+    'She broke the record in the long jump',
+    'Put the brakes on that idea',
+    // In somebody's own room
+    'Follow me to the letter',
+    'Come to the party with me on Friday',
+    'Come to my place for dinner',
+    'Get off the phone',
+    'Sit on the fence',
+    'You’re way too clever for that',
+    'A lot closer to the truth'
   ],
 
   // Orders that were taken back before they were finished
@@ -342,7 +469,9 @@ export const questionBank = {
 
   // Conversation, by the group of the scripted replies that should answer
   smallTalk: phrases(smallTalk),
-  feelings: phrases(feelings)
+  feelings: phrases(feelings),
+  nothingHere: phrases(nothingHere),
+  hostQuestions: everyPhrase(hostQuestions)
 }
 
 /**

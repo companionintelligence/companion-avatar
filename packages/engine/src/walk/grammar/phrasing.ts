@@ -5,14 +5,16 @@
 import type { Action } from './orders.ts'
 
 const numbers = 'one two three four five six seven eight nine ten'.split(' ')
-export const howMany = `(half an?|an?|${numbers.join('|')}|a couple(?: of)?|a few|several|some|\\d{1,3}(?:\\.\\d+)?)`
+/** Speech is written down as "take to steps back" and "for steps", too. */
+const homophones: Record<string, number> = { to: 2, too: 2, for: 4 }
+export const howMany = `(half an?|an?|${numbers.join('|')}|(?:to|too|for)(?= )|a couple(?: of)?|a few|several|some|\\d{1,3}(?:\\.\\d+)?)`
 /** "Two", "a couple of", "half a", "3". */
 export const numberOf = (words: string) => {
   const word = words.toLowerCase()
   if (/^half/.test(word)) return 0.5
   if (/couple/.test(word)) return 2
   if (/few|several|some/.test(word)) return 3
-  return numbers.includes(word) ? numbers.indexOf(word) + 1 : Number(word) || 1
+  return homophones[word] ?? (numbers.includes(word) ? numbers.indexOf(word) + 1 : Number(word) || 1)
 }
 export const span = `${howMany} ?(seconds?|secs?|moments?|minutes?|mins?)`
 export const secondsOf = (count: string, unit: string) =>
@@ -22,6 +24,8 @@ export const secondsOf = (count: string, unit: string) =>
 /** "A bit", "just a little", "slightly". */
 export const bit =
   '(?:(?:just )?(?:a )?(?:(?:little|tiny|wee) )?bit|(?:just )?a (?:little|touch|tad)|slightly)'
+/** By how much: "a lot closer", "way too big". */
+export const much = `(?:${bit}|a lot|lots|much|even|still|way|far)`
 /** "A moment", "one second". */
 export const moment = '(?:(?:just )?(?:a|one) (?:moment|minute|min|second|sec))'
 
@@ -58,7 +62,7 @@ const opens = (words: readonly string[]) => new RegExp(`^(?:${words.join('|')})\
 
 /** Ways to ask rather than to tell. What follows is the order. */
 export const politeAsk = opens([
-  '(?:would|do) you mind',
+  '(?:would|do) you mind|mind(?= \\w+ing\\b)',
   'would you (?:like|care) to',
   '(?:(?:do )?you )?want to',
   "why (?:not|don't you)",
@@ -77,11 +81,7 @@ export const politeAsk = opens([
 
 /** What people put before an order without meaning anything by it. */
 export const opener = opens([
-  // Sounds, a yes, and a word of praise. "Great dance" is a compliment.
-  'u+[hm]+',
-  'e+r+m?',
-  'h*m+',
-  // "Yes, right" agrees.
+  // A yes, and a word of praise. "Yes, right" agrees, and "great dance" is a compliment.
   '(?:[oa]h+|ok(?:ay)?|yes|yeah|yep|yup|sure)(?![ ,]+right[\\s.!?]*$)',
   'al(?:l )?righty?',
   'right(?: then)?(?=[ ,.!]+\\w)',
@@ -124,7 +124,7 @@ export const opener = opens([
 
 /** "Go and sit", "come and dance": the walk goes without saying. */
 export const goAnd =
-  /^(?:go|come)(?: over)?(?: and)? (?=(?:sit|stand|wait|dance|turn|switch|light|play|start|put|take|get|grab|fetch|touch|stretch|jump|wave|bow|hide|join|meet|walk|point|have|find|smell|spin)\b)/i
+  /^(?:go|come)(?: over)?(?: and)? (?=(?:sit|stand|wait|dance|turn|switch|light|play|start|put|take|get|grab|fetch|touch|stretch|jump|wave|bow|hide|join|meet|walk|point|have|find|smell|spin)\b|(?<=go(?: over)?(?: and)? )say\b)/i
 
 /** Words that end an order without changing it. */
 export const tail = new RegExp(
@@ -139,7 +139,7 @@ export const tail = new RegExp(
       'at once',
       'already',
       'any ?(?:more|longer)',
-      'for (?:me|us|everyone|everybody|now|fun|the camera|(?:a|one) (?:bit|while))',
+      'for (?:me|us|everyone|everybody|now|fun|the camera|(?:a|one) (?:bit|while)|(?:a|the|this|our) (?:photo|picture|selfie|video))',
       `for ${span}`,
       moment,
       'with me',
@@ -163,6 +163,8 @@ export const tail = new RegExp(
       "when you(?:'re| are) ready",
       '(?:when|where|how)(?:ever)? you (?:can|like|want)(?=\\s*(?:[,.!?]|$))',
       'but not too (?:close|far|fast|slow(?:ly)?)',
+      // What it is for: "step back so I can see you", "smile while I take a photo".
+      '(?:so (?:that )?(?:i|we) (?:can|could)|while (?:i|we) (?:take|film|record)) [^,.;:!?]+',
       `or (?:something|whatever)${alone}`,
       `(?:will|would|can|could|won't|can't) you${alone}`,
       `(?:then|too|as well|first|actually|though|i said|(?:right |over |in )?here|(?:right )?there)${alone}`
@@ -304,10 +306,17 @@ const longhand: Record<string, string> = {
 }
 const short = new RegExp(`\\b(?:${Object.keys(longhand).join('|')})\\b(?!')`, 'gi')
 
-/** The words themselves: straight quotes, full words, and no smileys or marks around them. */
+const hesitation = /(,?)\s*\b(?:u+[hm]+|e+r+m*|h+m+|mm+)\b(,?)\s*/gi
+/** What somebody says twice while they look for the next word: "turn turn it on". "Knock knock" is a joke. */
+export const twice = /\b(?!knock\b)([\w']+(?: [\w']+){0,3})(?:,? \1)+\b/gi
+
+/** The words themselves: straight quotes, full words, and no smileys, marks or hesitation around them. */
 export const tidy = (text: string) =>
   text
     .replace(/[’‘`]/g, "'")
+    // "Can you, um, sit down" has two commas for the "um". One belongs to the sentence.
+    .replace(hesitation, (_, before, after) => (before === after ? ' ' : ', '))
+    .replace(/^[\s,]+/, '')
     .replace(/…/g, '...')
     .replace(/\p{Extended_Pictographic}|\u200d|\ufe0f|[*_~]/gu, ' ')
     .replace(/(^|\s)(?:[:;]-?[()DPp|/]|<3)(?=\s|$)/g, ' ')
