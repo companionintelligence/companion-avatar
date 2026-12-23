@@ -12,9 +12,8 @@ Tests the AI agent's conversation capabilities:
   - Technical questions
   - Conversational questions
   - Math and logic
-  - Follow-up questions
-  - Edge cases
-- **Response Quality**: Validates that responses match expected patterns
+- **Response Quality**: A maths answer has to match its pattern. A greeting, or an answer about the agent, that does not
+  match is noted on the report and passes, because the wording is the model's
 - **Context Maintenance**: Verifies the agent remembers conversation context
 - **Rapid Messages**: Tests handling of consecutive messages
 - **Avatar Animation**: Ensures avatar continues animating during conversations
@@ -64,6 +63,28 @@ Tests the 3D avatar animation system:
 - Memory leak detection
 - Window resize handling
 - Sustained animation quality
+
+### 4. A Visit (`scenarios/visit.spec.ts`)
+One visitor uses the app from opening the kitchen to changing the scene, with the scripted replies and in real time:
+- Clicks the floor, and the avatar walks there
+- Types "Show me the herbs", and the avatar goes to them and says its line about them
+- Presses Wave, Sit down and Stand up under **Move**
+- Chooses another avatar in the gallery, opens two other scenes from it, closes it and opens it again
+
+The test waits for what the page shows or for where the avatar is, and for no set time. `support/stage.ts` finds the
+avatar, its body and its hands in the scene, through what three.js tells its developer tools. The app has no test code
+for this.
+
+It runs with the three other scenarios, which are described in [TESTING-PIPELINE.md](../docs/TESTING-PIPELINE.md#verticals-l4-scenario-specs):
+
+```bash
+pnpm test:l4
+```
+
+They use `playwright.config.capture.ts`, which starts a server of its own on port 5178, or uses the one named in
+`CAPTURE_BASE_URL`. No model is needed. The visit takes about half a minute on a Mac, where the graphics processor draws
+the scene, and a few minutes with software rendering. Save no source file while it runs against a dev server: a module
+that is loaded twice can leave a choice in the gallery without effect.
 
 ## Running Tests
 
@@ -122,14 +143,28 @@ Contains categorized test questions:
 - **followUp**: Context-dependent questions
 - **edgeCases**: Empty, long, emoji, caps, etc.
 - **interruption**: Barge-in test phrases
+- **orders**: One thing for the avatar's body to do ("Come a little closer, please.")
+- **severalOrders**: Two or three of them in one sentence ("Come here and wave")
+- **ordersWithQuestions**: An order, and something to answer ("Follow me and tell me a joke")
+- **nearOrders**: Conversation that starts like an order ("Follow me on social media")
+- **changesOfMind**: Orders taken back before they are finished ("Walk left, never mind.")
+- **longInput**: More than one breath, which is never taken as an order
+- **unrelated**: Words the scripted replies know, in a sentence about something else ("What can you do with stale bread and two eggs?")
+- **smallTalk**: Conversation, listed by the scripted reply that should answer
+- **feelings**: The same for how the avatar feels ("Are you sad?")
+
+The kinds from `orders` on need neither a browser nor a model.
+[`questionBank.node.test.ts`](../packages/core/src/services/llm/config/questionBank.node.test.ts), a part of `pnpm test`,
+checks that each order is heard as that order in every scene, that near orders, small talk and the like are not, and that
+conversation gets the right scripted reply, or none. When the avatar gets a phrase wrong, add it here first.
 
 ## Configuration
 
 Test configuration is in `playwright.config.ts`:
-- **Base URL**: http://localhost:5174
+- **Base URL**: http://localhost:5173
 - **Timeout**: 60 seconds per test
 - **Retries**: 2 on CI, 0 locally
-- **Permissions**: Microphone and speaker access
+- **Permissions**: Microphone access
 - **Browser Args**: Fake media devices for testing
 - **Web Server**: Automatically starts dev server with Ollama config
 
@@ -157,13 +192,14 @@ test('should do something', async ({ page }) => {
 ```
 
 ### Helper Functions
-Common helpers are available in each test file:
+Common helpers are in the test files, and the ones they share in `support/`:
 - `waitForAgentReady(page)`: Wait for full app initialization
 - `sendMessage(page, message)`: Send a chat message
-- `waitForAgentResponse(page)`: Wait for and get response
+- `ask(page, message)`: Send a message and return the whole reply
 - `checkAvatarAnimation(page)`: Verify animation is active
 - `isAvatarAnimating(page)`: Check if avatar is animating
 - `estimateFPS(page)`: Calculate frame rate
+- `avatarAt(page)`, `handHeight(page)`: Where the avatar and its hands are (`support/stage.ts`)
 
 ## CI/CD Integration
 
@@ -188,15 +224,15 @@ Tests are configured to run in CI environments:
 1. **STT Testing**: Requires fake media stream injection
 2. **TTS Verification**: Browser policy may block audio in headless mode
 3. **Animation Comparison**: Sensitive to timing, may need adjustment
-4. **Ollama Dependency**: Tests require Ollama running locally
+4. **Ollama Dependency**: The tests that talk to a model need an Ollama server. Without one they are skipped, and say why
 
 ## Environment Variables
 
 Tests respect these environment variables:
 - `CI`: Enables CI-specific behavior
-- `VITE_LLM_PROVIDER`: Set to `ollama` for tests
-- `VITE_LLM_OLLAMA_API_URL`: Ollama API endpoint
-- `VITE_LLM_OLLAMA_MODEL`: Model to use (default: `gemma3:1b`)
+- `E2E_OLLAMA_URL`: Ollama API endpoint (default: `http://localhost:11434`)
+- `E2E_OLLAMA_MODEL`: Model to use (default: `gemma3:1b`)
+- `CAPTURE_BASE_URL`, `CAPTURE_PORT`: The server for the scenarios (default: one of their own on port 5178)
 
 ## Troubleshooting
 

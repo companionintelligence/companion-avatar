@@ -34,7 +34,7 @@ pnpm --filter @ci-avatar/web exec vite preview --host 127.0.0.1
 
 Where configured, **Settings → Share error codes** lets you opt in to sending limited diagnostics to Sentry. It starts off. See the [privacy notice](https://ci.computer/privacy/companion-avatar), [consent tests](packages/core/src/services/telemetry/xrDiagnostics.dom.test.ts) and [operator guide](docs/operations/error-reporting.md).
 
-[Rehearse June candidate](.github/workflows/june-candidate.yml) runs the browser and packaging checks without distribution credentials. [Testing](docs/TESTING-PIPELINE.md) describes the difference between simulated XR, browser viewport coverage and a physical device pass.
+[Rehearse June candidate](.github/workflows/june-candidate.yml) runs the browser and packaging checks without distribution credentials. [Testing](docs/TESTING-PIPELINE.md) describes what is checked in Node, in a browser and in an emulated headset. None of it replaces a pass on a physical device.
 
 ## Scenes and the gallery
 
@@ -117,7 +117,7 @@ stay `avatar-companion`.
 
 | Doc | What it covers |
 |---|---|
-| [ANIMATION-PIPELINE.md](docs/ANIMATION-PIPELINE.md) | The body-animation pipeline + the RPM/Mixamo clip library |
+| [ANIMATION-PIPELINE.md](docs/ANIMATION-PIPELINE.md) | The first plan for body animation and the RPM/Mixamo clip library. [animation.md](docs/animation.md) describes what the app does now |
 | [AVATAR-PIPELINE.md](docs/AVATAR-PIPELINE.md) | Avatar pipeline + the rig contract in depth |
 | [VOICE-PIPELINE.md](docs/VOICE-PIPELINE.md) | STT → LLM → TTS voice pipeline + lip-sync (VibeVoice / CosyVoice) |
 | [FACIAL-ANIMATION-PLAN.md](docs/FACIAL-ANIMATION-PLAN.md) | Tiered facial animation (VRM → ARKit → FACS → **MetaHuman** roadmap) |
@@ -128,7 +128,7 @@ stay `avatar-companion`.
 | [DEVICE-QA.md](docs/DEVICE-QA.md) | The 2026-11-24 run of web, desktop, iOS and Android against a backend, with its findings |
 | [Avatar catalog and UI/UX QA](docs/AVATAR-CATALOG-UX-QA-2026-12-01.md) | Cross-platform avatar catalog, Portal device-code login, voice/personality choices, 31 user stories, browser A* captures, and Dec 6 gap remediation; includes local TTS fix evidence and outstanding backend/account/XR gates |
 | [operations/error-reporting.md](docs/operations/error-reporting.md) | Opt-in error codes, deployment controls, privacy checks and the separate proxy SDK |
-| [ASSET-PIPELINE.md](docs/ASSET-PIPELINE.md) · [DEPLOYMENT.md](docs/DEPLOYMENT.md) · [PRODUCT-PLAN.md](docs/PRODUCT-PLAN.md) · [BUTTON-AUDIT.md](docs/BUTTON-AUDIT.md) | Asset packaging · container deployment · product/launch plan · control-bar audit |
+| [ASSET-PIPELINE.md](docs/ASSET-PIPELINE.md) · [DEPLOYMENT.md](docs/DEPLOYMENT.md) · [PRODUCT-PLAN.md](docs/PRODUCT-PLAN.md) · [BUTTON-AUDIT.md](docs/BUTTON-AUDIT.md) | How a new room, sound, recording, portrait or avatar gets into the app · container deployment · product/launch plan · control-bar audit |
 
 ## Interface
 
@@ -499,7 +499,7 @@ Precedence: `localStorage` > runtime `/config.json` > build-time `VITE_LLM_*` de
 | `APP_OLLAMA_URL`     | Empty on web                       | Set the upstream URL on the proxy for Ollama. |
 | `APP_LLM_MODEL`      | Empty for proxy, `gemma3:1b` for direct Ollama | Set the same model as the upstream. |
 | `APP_TTS_MODE`       | `browser`                            | `browser` (speechSynthesis), `pocket`, `local`, `remote` or `headtts` |
-| `APP_TTS_VOICE`      | the character's own                  | One voice for whoever is on screen. Unset, each of the 13 characters speaks as [VOICE-PIPELINE.md](docs/VOICE-PIPELINE.md#whose-voice) says for the mode. For any other avatar `local` uses the Piper voice `en_US-hfc_male-medium`, and `remote` and `headtts` send none, so the proxy's own `APP_TTS_VOICE` decides. `local` takes any id in vits-web's list; another name gets `en_US-hfc_male-medium` and a console warning. `pocket` does not read this |
+| `APP_TTS_VOICE`      | the character's own                  | One voice for whoever is on screen. Unset, each character speaks as [VOICE-PIPELINE.md](docs/VOICE-PIPELINE.md#whose-voice) says for the mode. For any other avatar `local` uses the Piper voice `en_US-hfc_male-medium`, and `remote` and `headtts` send none, so the proxy's own `APP_TTS_VOICE` decides. `local` takes any id in vits-web's list; another name gets `en_US-hfc_male-medium` and a console warning. `pocket` does not read this |
 | `APP_STT_REMOTE`     | `false`                              | `false` uses the browser's speech recognition, which is not on-device on Chromium. `true` sends speech to your proxy's Whisper server. See [Voice input and where the audio goes](#voice-input-and-where-the-audio-goes) |
 
 The default `APP_TTS_MODE` is `browser` because it is the only mode that needs
@@ -632,6 +632,6 @@ The README documents several client targets. Choose the Vision Pro dev server, v
 
 This repository is public. Companion Avatar is free for noncommercial use under the [PolyForm Noncommercial License 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0). The full text is in [`LICENSE`](LICENSE); common questions are answered in the [License FAQ](docs/License-FAQ.md), or email support@companionintelligence.com.
 
-The bundled avatars, animations and props are third-party content with their own terms; [NOTICE.md](NOTICE.md) credits each one. On 2026-11-14 the owner stated that Companion Intelligence has permission to redistribute them, and the desktop and Android apps ship them. That permission is Companion Intelligence's; it does not extend to reusing the files elsewhere.
+The Companion avatars, the rooms and the recorded voices are our own, under the same license. The other bundled avatars, the animations and the props have their own terms, most of them from third parties; [NOTICE.md](NOTICE.md) credits each one. On 2026-11-14 the owner stated that Companion Intelligence has permission to redistribute them, and the desktop and Android apps ship them. That permission is Companion Intelligence's; it does not extend to reusing the files elsewhere.
 
 > Required Notice: Copyright LifeScope INC, DBA Companion Intelligence (https://ci.computer)

@@ -140,7 +140,7 @@ flowchart TD
 | TTS | `services/tts` | Speech synthesis + word/viseme timings (`whisper` data) that drive lip-sync |
 | STT | `services/stt` | Whisper transcription of mic input |
 | VAD | `services/vad` | Voice-activity detection to gate STT |
-| Viseme | `services/visemes` | `whisper → sequence → rig`; 14 Oculus visemes (GLB) or 5 VRM mouth expressions — see [avatar.md](avatar.md#face-visemes--lip-sync) |
+| Viseme | `services/visemes` | `whisper → sequence → rig`; 14 Oculus visemes (GLB) or 5 VRM mouth expressions — see [avatar.md](avatar.md#face-system-a--visemes--lip-sync) |
 | Emote | `services/emote` | Emotion → facial morphs/expressions + blink/gaze/ticks + barge-in relax |
 | Animation | `services/animation` | The body **mixer** — the idle, the clips a reply names, crossfade and queue — see [animation.md](animation.md#the-mixer) |
 | Stage | `services/stage` | Orders to the avatar's body, what it answers to them, and the buttons for them — see [SCENES.md](SCENES.md) |

@@ -18,9 +18,9 @@
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
 
-# Hashed Vite bundles and packed media are content-addressed, so they can be cached
-# indefinitely. Pages' default TTL is short, which means re-fetching ~240 MB of avatar and
-# animation media on every visit — on a headset, on hotel wifi.
+# A Vite bundle is named by its hash, and a media file that changes gets a new name, so both can
+# be cached for a year. Pages' default TTL is short, which means fetching the avatars, rooms and
+# animations again on every visit — on a headset, on hotel wifi.
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 

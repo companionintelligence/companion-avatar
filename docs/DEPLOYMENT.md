@@ -290,7 +290,8 @@ it. It sets:
 
 - `Permissions-Policy` granting `xr-spatial-tracking` — a headset refuses `immersive-vr`
   without it, and Cloudflare's default policy does not include it.
-- immutable caching for `/assets/*`, which is content-addressed and ~240 MB of media.
+- a year of caching for `/assets/*`: the hashed bundles, and about 300 MB of media. A media file that changes needs
+  a new name, or a returning visitor keeps the old one.
 - `no-store` for `/config.json`, so a returning visitor is not pinned to an old backend URL.
 - `no-cache` for `/sw.js` (the service worker, see below), so an intermediary cannot hold a stale one.
 
@@ -408,8 +409,8 @@ serves the manifest as `application/manifest+json`, which stock nginx has no typ
 The worker is deliberately tiny. It caches three files (the offline page, its stylesheet and the mark) at
 install and never writes to a cache again. A page load goes to the network, and only a failed one gets the
 offline page. Every other request, including `/assets/*`, `/config.json`, the proxy and anything cross-origin,
-is left to the browser: first paint is ~2.2 MB of script and style, `/assets/` carries ~240 MB of avatars,
-animations and props, and the app is no use without them or the backend `config.json` names, so a cached shell
+is left to the browser: first paint is ~2.2 MB of script and style, `/assets/` carries about 300 MB of avatars,
+animations, props, rooms and voices, and the app is no use without them or the backend `config.json` names, so a cached shell
 would open to a scene with nothing in it and could strand visitors on an old build. Do not add a runtime cache
 without a size budget and an eviction policy.
 

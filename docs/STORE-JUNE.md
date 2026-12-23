@@ -42,7 +42,7 @@ A short guided visit to a 1970s data center. Meet June and discover how early co
 
 ## Reviewer notes for the bundled mobile tour
 
-1. Launch from a fresh install, read the introductory message and tap Continue. If resuming a saved studio, open Night Shift with June in Settings.
+1. Launch from a fresh install, read the introductory message and tap Continue. If the app opens in another scene, open Night shift with June in Settings.
 2. Choose Tape drives. Check the spoken explanation and caption. Open Chat, read the question and reply, then collapse the transcript.
 3. Choose Green screen. Change camera framing and toggle room sound. Use Stop during a reply, then start another.
 4. Test with the microphone denied and the network disabled. The bundled tour should remain usable. Demonstrate external chat separately if supplied in the submitted configuration. Provide an approved review account through the store’s private field only if required.

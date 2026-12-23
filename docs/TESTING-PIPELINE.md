@@ -8,7 +8,9 @@ Run the [rehearsal](RELEASE-JUNE.md) on a clean checkout. [Release tests](../scr
 
 With Night Shift in scripted mode and the default browser voice, leave the microphone off and choose **Intro** (the play icon on narrow screens). Press **Stop** to interrupt June or **Replay** to hear her latest recorded answer again. The same button accepts Enter and Space. You can also go directly to **Tape drives** or **Green screen**. Room sound has its own switch. [Browser walkthrough](../scripts/check-tour.mjs)
 
-The [playback checks](../packages/core/src/services/tts/tourPlayback.node.test.ts) cover all five scripted answers, reported replies and rapid activation. The [agent tests](../packages/core/src/services/useAgent.voiceTurns.dom.test.tsx) exercise the audio queue with simulated Web Audio and verify that stopping and replaying use the same chat history. Repeat on signed devices before changing store copy.
+The other scenes with a host have the same buttons, with two questions of their own and no room sound ([SceneConsole.tsx](../apps/web/src/SceneConsole.tsx)). The browser walkthrough covers June's scene only.
+
+The [playback checks](../packages/core/src/services/tts/tourPlayback.node.test.ts) cover scripted answers, reported replies and rapid activation. The [agent tests](../packages/core/src/services/useAgent.voiceTurns.dom.test.tsx) exercise the audio queue with simulated Web Audio and verify that stopping and replaying use the same chat history. Repeat on signed devices before changing store copy.
 
 ## Diagnostics and consent
 
@@ -55,8 +57,8 @@ We test that promise on two axes:
 | **L1 Logic** | Vitest | node/jsdom | pure state machines & mappings are correct | ms |
 | **L2 Component** | Storybook + play + axe | headless Chromium (Vitest browser mode) | UI renders, is interactive & accessible | s |
 | **L3 Visual** | Capture harness → **WebP** | headless Chromium + WebGL | the rig actually _moves_ (anim/viseme/emote/blend) | ~15 s/clip |
-| **L4 Scenario (E2E)** | Playwright | real app | a vertical works door-to-door | ~1 min |
-| **L5 Render matrix** | Playwright | real app | every avatar loads on every renderer | ~1 min |
+| **L4 Scenario (E2E)** | Playwright | real app | a vertical works door-to-door, and so does a visit to a scene | ~1 min, and for the visit ~30 s more on a Mac or a few minutes with software rendering |
+| **L5 Render matrix** | Playwright | capture harness | every avatar loads, and its head is found | one page load per avatar |
 
 ---
 
@@ -66,11 +68,20 @@ We test that promise on two axes:
 `services/animation/*` — a pure state machine over `THREE.AnimationMixer` with native
 `crossFadeTo` blending, a one-shot→idle queue, personality cycling, and a
 skeleton-aware catalog (`GLB_CLIPS` for RPM/Mixamo/HumGen, `VRMA_CLIPS` for VRM).
+On a stage, which is how the app shows every avatar, the mixer mostly plays the idle.
+Steps, gestures, the chair and the talking hands come from `packages/engine/src/motion/`
+and are laid over it ([two layers](animation.md#two-layers)).
 
 - **L1**: transition gating (`isTransitioning`), `finished`-event queue advance,
   loop/clamp config, `pickLoadedClipByCategory`, personality filtering.
+- **L1**, for the layer on top: the clips that ship, on every kind of skeleton
+  ([what holds, and its test](animation.md#what-is-tested)).
+- **L1**, for walking and orders: no renderer needed, and every scene's floor, things and
+  seats are checked ([what holds, and its test](SCENES.md#how-it-works)).
 - **L3**: `*-idle`, `*-gesture`, `*-action`, and an **idle→gesture→idle blend** clip
-  per skeleton family (GLB + VRM via VRMA).
+  per skeleton family (GLB + VRM via VRMA). The harness has no stage, so these show the
+  mixer alone.
+- **L4**: the visit walks, waves, sits and gets up in the real app.
 
 ### P2 — Face system A: visemes / lip-sync
 `services/visemes/*` — `WhisperData → visemesSequence → visemesUpdate → visemesToRig`,
@@ -90,39 +101,62 @@ blinking, facial ticks, and barge-in relax.
 - **L3**: `*-emote-{happy,sad,angry}` face clips.
 
 ### P4 — Avatars (GLB · VRM · HumGen pipeline)
-24 catalog avatars across three loaders. The rig contract: RPM/ARKit/viseme morphs
-(GLB) or humanoid + expression manager (VRM).
+Every entry of `AvatarOptions` ([the catalog](avatar.md#the-avatar-catalog)). The rig
+contract: RPM/ARKit/viseme morphs (GLB) or humanoid + expression manager (VRM). The
+[orbs](avatar.md#drawn-avatars-the-orbs) have no rig and a test of their own
+(`tests/orb-avatar.spec.ts`).
 
-- **L1**: `pack-assets` gate (every `AvatarOptions` entry resolves to a packaged file).
-- **L5**: every avatar loads without error and reports its expected morph/bone set.
+- **L1**: `pack-assets` gate (every `AvatarOptions` entry resolves to a packaged file), and
+  a head and two eyes in every file
+  ([`shippedAvatars.node.test.ts`](../packages/core/src/services/emote/modules/shippedAvatars.node.test.ts)).
+- **L5**: every avatar loads without error, moves, and has its mouth follow speech.
 
 ### P5 — Conversation (chat → response → embodiment)
-`useAgent` + `integration/*` — a chat turn drives text emotion detection →
-`reactionIntegration` gesture category + `emotionIntegration` emote + TTS lip-sync,
-skeleton-agnostically.
+`useAgent` + `integration/*` — the orders in a chat turn go to the avatar's body
+([how](SCENES.md#how-it-works)). The rest drives text emotion detection →
+`emotionIntegration` emote + TTS lip-sync, skeleton-agnostically. `reactionIntegration`
+also names a gesture category, which finds a clip only where there is no stage.
 
 - **L1**: `detectEmotionFromText`, `EMOTION_TO_CATEGORY` mapping, `shouldTriggerBargeIn`.
+  Which phrases are orders, and which scripted reply answers the others
+  ([question bank](../tests/README.md#question-bank-dataquestionbankts)).
+- **L1**: a visitor's words move the avatar and a reply never does
+  ([`useAgent.stage.dom.test.tsx`](../packages/core/src/services/useAgent.stage.dom.test.tsx)).
 - **L2**: `ChatPanel` / `ChatInput` / `ChatBubble` render + submit.
-- **L4**: chat message → visible response + lip-sync + gesture (per vertical).
+- **L4**: chat message → visible response (per vertical), and a typed order → the avatar
+  carries it out and says its line (the visit).
 
 ### P6 — Rendering & XR (WebGL / WebGPU / WebSpatial)
-- **L2**: `useHasWebGPU` capability detection, `GraphicsFallback`.
-- **L5**: render matrix runs the avatar under WebGL and (where available) WebGPU
-  (`MToonNodeMaterial` path), plus the vision-pro (WebSpatial) build smoke.
+- **L1**: the renderer and the quality a device gets
+  ([test](../packages/core/src/components/scene/rendering/RendererConfig.node.test.ts)), and the
+  message for a browser without WebGL
+  ([test](../packages/core/src/components/scene/WebGLGate.dom.test.tsx)).
+- **L5**: the render matrix loads every avatar on WebGL.
+- WebGPU draws June's scene only, on a desktop, and only when the address asks for it
+  ([test](../packages/core/src/components/scene/rendering/guideRenderer.node.test.ts)).
+  [VOICE-PIPELINE.md](VOICE-PIPELINE.md#june-on-the-web-and-visionos) has the command that
+  opens a finished build with it.
+- The [candidate workflow](../.github/workflows/june-candidate.yml) builds the Vision Pro app and
+  opens it in a browser on WebGL.
+- AR and VR: [HEADSET.md](HEADSET.md#how-it-works) names the test for each rule, and
+  [how to run a visit](HEADSET.md#try-it-on-a-computer) in an emulated Quest 3. An emulator
+  does not replace a device.
 
 ---
 
 ## Verticals (L4 scenario specs)
 
 Each is a Playwright spec driving the **real app** in offline `directed-responses`
-mode (deterministic replies), asserting: avatar loads → user turn → visible reply →
-lip-sync activity → a gesture/emote fires.
+mode (deterministic replies), asserting: avatar loads → user turn → visible reply, with no
+page error. What the face, the voice and the hands should do meanwhile is written down in
+skipped tests.
 
-| Vertical | Scenario | Key assertions |
-|---|---|---|
-| **Hospitality** | greeter/wayfinding: "Where's the conference room?" | greet gesture on load; reply bubble; pointing/gesture; lip-sync frames differ |
-| **Retail** | product assistant: "Tell me about this jacket." | idle→gesture on answer; emote (happy) on positive; response contains product text |
-| **Education** | tutor turn-taking: a short Q&A with think/nod beats | multiple turns; expression changes between turns; barge-in stops mid-utterance |
+| Scenario | What happens | Asserted | Only in a skipped test |
+|---|---|---|---|
+| **Hospitality** | greeter/wayfinding: "Where's the conference room?" | a reply to the greeting and to the question | pointing/greet gesture; lip-sync |
+| **Retail** | product assistant: "Tell me about this jacket." | a reply to the question and to a kind word | product text in the reply; a happy emote and gesture |
+| **Education** | tutor turn-taking: a short Q&A | a reply to each turn; "wait" cuts off a reply that is still streaming, and the talk goes on | the voice stops mid-utterance; the expression changes between turns |
+| **A visit** | one visitor in Maya's kitchen: a walk, an order, a gesture, the chair, the gallery and two other scenes | the avatar gets to where it is sent; its line is in the chat log; a wave raises its hand; another avatar and other scenes appear | |
 
 ---
 
@@ -186,24 +220,26 @@ not considered a passing lip-sync result.
 
 ## Status (v1 of this pipeline)
 
-- **L1** — 81 tests green; expanding viseme/emote/blend/integration coverage.
+- **L1** — runs in CI. The Vitest projects and what each covers are in
+  [TESTING.md](../TESTING.md#vitest--unit--component-tests).
 - **L2** — every story runs as a test, with axe at `error` (`pnpm test:stories`, see
   TESTING.md). CI still only builds Storybook.
 - **L3** — harness + `gen-webp.mjs` live; hero set in `docs/visual-tests/`; the
   production decoded-audio path is covered by `speechInfo`/`audioMetrics`/`faceSnapshot`.
-- **L4** — hospitality/retail/education specs live (`tests/scenarios/*.spec.ts`, run via
-  `playwright.config.capture.ts`): each boots the real app in offline `script` mode and
-  asserts avatar boot → user turn → visible reply bubble → multi-turn/barge-in. Strict
-  embodiment (specific gesture, lip-sync frames, expression delta, barge-in halt) is
-  parked in documented `test.skip`s — not observable from the real app, which keeps
-  R3F's continuous render loop but exposes no service state/debug contract on `window`.
-  The L3/L5 harness is the surface instrumented for rig motion; the next gate is to
-  expose a non-production embodiment probe for the canonical app as well.
+- **L4** — hospitality/retail/education specs and the visit live (`tests/scenarios/*.spec.ts`,
+  run with `pnpm test:l4` via `playwright.config.capture.ts`): each boots the real app in
+  offline `script` mode. The first three assert avatar boot → user turn → visible reply
+  bubble → multi-turn/barge-in. [The visit](../tests/README.md#4-a-visit-scenariosvisitspects)
+  also asserts where the avatar stands, which body it has and how high its hand is.
+  `tests/support/stage.ts` reads these from the scene, which three.js announces to its
+  developer tools. Strict embodiment in the first three (specific gesture, lip-sync frames,
+  expression delta, barge-in halt) is parked in documented `test.skip`s: the app exposes no
+  state of its voice, face or clips on `window`. The L3/L5 harness is the surface
+  instrumented for these; the next gate is a non-production probe for the canonical app.
 - **L5** — render matrix live (`tests/render-matrix.spec.ts` plus
-  `tests/avatar-visual-matrix.spec.ts`): all 25 catalog keys
-  (14 GLB incl. HumGen Aria + 10 VRM; 24 unique files) load on the WebGL renderer via the
-  harness — asserts `__avatarLoaded`, no page error, non-zero canvas. Green on headless
-  SwiftShader.
+  `tests/avatar-visual-matrix.spec.ts`): one test for every key of `AvatarOptions`, so a new
+  avatar is covered as soon as it is in the catalog. Each loads on the WebGL renderer via the
+  harness, and the test asserts `__avatarLoaded`, no page error, non-zero canvas.
 
 ## Layer L6 — curated demo evidence
 

@@ -1,5 +1,7 @@
 # Avatar Animation Pipeline
 
+> **This is the first plan, and the app has changed since.** [animation.md](animation.md) says how the avatars move now.
+
 > How avatar body animation works, the current gaps, and the plan to make animations
 > data-driven and wire the 200+ Ready Player Me library. Drafted 2026-07-04.
 
@@ -23,8 +25,8 @@ Clips are only interchangeable **within** a skeleton family without a retarget s
 | **RPM / Mixamo GLB** | all CI GLB models (`LiamCES2`, `25-1-3_CI_model_*`, `rpm-mixamo-*`, `unbranded-*`) | the 39 bundled GLB clips **+ the 240 RPM library clips** | **none** — identical bone names (`Hips`, `Spine`, `LeftArm`, `Head`, … under `Armature`) |
 | **VRM humanoid** | `Takeshi`, `Savi` (`.vrm`) | the 9 VRMA clips | per-VRM via `createVRMAnimationClip(anim, vrm)` at load |
 
-**Verified:** the CI GLB avatars, the 39 bundled GLB clips, and the RPM animation-library
-(`/Users/liam/devel/3d/animation-library-master`) all share the identical RPM/Mixamo bone set —
+**Verified:** the CI GLB avatars, the 39 bundled GLB clips, and the RPM animation library
+all share the identical RPM/Mixamo bone set —
 so the **RPM 240-clip library is drop-in for every GLB avatar with zero retargeting.** GLB
 (Mixamo-named) clips are *not* directly compatible with the VRM humanoid.
 

@@ -164,5 +164,5 @@ Low effort, high leverage — several are outright correctness bugs that strand 
   against our own MIT-compatible stack (CosyVoice2, three-vrm, MediaPipe).
 
 _Sources: multi-agent scout of the five repos' READMEs/source + a four-subsystem internal code
-audit, synthesized into this matrix. Companion to [`PERCEPTION-PLAN.md`](PERCEPTION-PLAN.md)
-(CV/AR/VLM expansion), [`animation.md`](animation.md), and [`avatar.md`](avatar.md)._
+audit, synthesized into this matrix. Companion to
+[`animation.md`](animation.md) and [`avatar.md`](avatar.md)._
