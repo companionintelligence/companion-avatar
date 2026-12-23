@@ -19,6 +19,8 @@ import {
   GalleryState,
   RealRoomState,
   type RealRoomStatus,
+  StageState,
+  direct,
   tourPlayback,
   useJuneTalk,
   AvatarCaptionOverlay,
@@ -71,13 +73,11 @@ const config = {
 
 export const App = () => {
   const { isMobile } = useResponsiveLayout()
-  // So narrow that the gallery's button stands above the Move button.
-  const { isMobile: isNarrow } = useResponsiveLayout(560)
 
   const [transcriptOpen, setTranscriptOpen] = useState(false)
-  const [portraitHeight, setPortraitHeight] = useState(() => window.innerHeight >= 640)
+  const [portrait, setPortrait] = useState(() => window.innerHeight > window.innerWidth)
   useEffect(() => {
-    const resize = () => setPortraitHeight(window.innerHeight >= 640)
+    const resize = () => setPortrait(window.innerHeight > window.innerWidth)
     window.addEventListener('resize', resize)
     return () => window.removeEventListener('resize', resize)
   }, [])
@@ -95,14 +95,14 @@ export const App = () => {
   const tour = Boolean(scene?.guide)
   const [{ selectedModel }] = useSimpleStore(AvatarState)
   const character = characterFor(selectedModel)
-  const avatarName = character?.name ?? (tour ? characterName(selectedModel) : undefined)
+  const avatarName = characterName(selectedModel)
   const [moveOpen, setMoveOpen] = useState(false)
   const [{ open: galleryOpen }] = useSimpleStore(GalleryState)
   // In augmented reality the avatar stands in the visitor's own room, and nothing of the scene is there.
   const [room] = useSimpleStore(RealRoomState) as [RealRoomStatus, unknown]
   const inRoom = room.state !== 'off'
-  // The gallery takes the transcript's place on a phone, so the caption shows what is said.
-  const dockTranscript = tour && isMobile && portraitHeight && !galleryOpen
+  // A host's console has the top of the page, so on a phone the chat stands on the message box.
+  const dockTranscript = tour && isMobile && portrait && !galleryOpen
   const xrStore = useRef<XRStore | null>(null)
   const [appState, setAppState] = useSimpleStore(AppConfigState)
   // Phones start with the controls collapsed, so the voice status pill has room beside the Controls toggle. The
@@ -110,6 +110,15 @@ export const App = () => {
   // toggles the bar, their choice wins over the default.
   const [controlsOverride, setControlsOverride] = useState<boolean | null>(null)
   const controlsOpen = controlsOverride ?? (!isMobile && !tour)
+  // The strip of moves and the control bar have the same place on the page.
+  const openControls = (open: boolean) => {
+    setControlsOverride(open)
+    if (open) setMoveOpen(false)
+  }
+  const openMoves = (open: boolean) => {
+    setMoveOpen(open)
+    if (open) setControlsOverride(false)
+  }
   // A phone's gallery takes the place of the controls. When it closes, its own button is there to go back to.
   // Over the camera there is room only for the message box and the Move strip.
   useEffect(() => {
@@ -212,15 +221,21 @@ export const App = () => {
     setAppState(newAppState)
   }, [appState.microphone, setAppState, withVoiceConsent])
 
+  /** Silences the avatar. On a tour it stops the tour too, or the next thing would bring the next words. */
+  const stopAvatar = useCallback(() => {
+    if (StageState.get().busy) direct({ do: 'stop' })
+    agent.actions.stopSpeaking()
+  }, [agent.actions])
+
   // The reply being reported. It stops being spoken while the sheet is open.
   const [reportingId, setReportingId] = useState<string | null>(null)
   const reporting = reportingId ? agent.services.conversation.actions.getMessagebyId(reportingId) : undefined
   const handleReport = useCallback(
     (message: ConversationMessage) => {
-      agent.actions.stopSpeaking()
+      stopAvatar()
       setReportingId(message.id)
     },
-    [agent.actions]
+    [stopAvatar]
   )
 
   const hasWebGPU = useHasWebGPU()
@@ -316,9 +331,9 @@ export const App = () => {
 
   return (
     <div className={galleryOpen ? 'app-container with-gallery' : 'app-container'}>
-      <div className={dockTranscript && transcriptOpen && !controlsOpen && !moveOpen
-        ? 'viewport-container bay-transcript-open'
-        : 'viewport-container'}>
+      {/* From the top left to the bottom right, which is the way the Tab key goes. Where everything stands on each page is
+          in the core's globals.css. */}
+      <div className={controlsOpen ? 'viewport-container controls-open' : 'viewport-container'}>
         <Viewport3D
           talk={talk}
           sceneConfig={activeSceneConfig}
@@ -330,54 +345,6 @@ export const App = () => {
           onSceneActionsReady={setSceneActions}
           webGPUEnabled={webGPUEnabled}
         />
-        <AvatarStatusPill
-          status={voiceStatus}
-          analyser={voiceAnalyser}
-          micError={!agent.state.sttAllowed ? 'Microphone access is unavailable' : null}
-          showWaveform={!isMobile}
-          // Between the Controls and Move buttons, or above a phone's gallery.
-          style={controlsOpen ? { display: 'none' } : {
-            left: `calc(${isMobile ? '8.25rem' : '10rem'} + env(safe-area-inset-left))`,
-            bottom: 'max(var(--gallery-sheet, 0px) + 0.75rem, 1.25rem + env(safe-area-inset-bottom))',
-            maxWidth: `calc(100% - ${isMobile ? '12.75rem' : '19rem'} - env(safe-area-inset-left) - env(safe-area-inset-right))`,
-            boxSizing: 'border-box'
-          }}
-          // The pill and its Stop turn the same setting as the Mic button, so the button never reads
-          // off while the microphone is open, or on after Stop.
-          onPillClick={() =>
-            withVoiceConsent(() => {
-              AppConfigState.set((prev) => ({ ...prev, microphone: true }))
-              agent.actions.toggleMicrophone(true)
-              agent.actions.startVADListening()
-            })
-          }
-          onStopClick={() => {
-            talk?.cancel()
-            AppConfigState.set((prev) => ({ ...prev, microphone: false }))
-            agent.actions.stopSpeaking()
-            agent.actions.stopVADListening()
-            agent.actions.toggleMicrophone(false)
-          }}
-        />
-        <AvatarCaptionOverlay
-          characterName={avatarName}
-          visible={voiceStatus === 'listening' || (!(dockTranscript && transcriptOpen) && (voiceStatus === 'speaking' || Boolean(tour && lastReply && !lastReply.isUser && !lastReply.reported && !controlsOpen)))}
-          text={voiceStatus === 'listening' || voiceStatus === 'speaking' ? voiceCaption : tour && !lastReply?.reported ? lastReply?.text ?? '' : ''}
-          speaker={voiceStatus === 'listening' ? 'user' : 'avatar'}
-          // Night Shift keeps the chat field visible even when the control bar is closed.
-          // Reserve the field's height for longer replies as well as single lines.
-          // A phone's gallery covers the field and more. The pill goes above it, and the caption above the pill.
-          style={{
-            bottom: `max(var(--gallery-sheet, 0px) + 4.25rem, var(--gallery-caption, ${
-              controlsOpen || tour ? (isMobile ? '14.25rem' : '11.25rem') : '5.5rem'
-            }) + env(safe-area-inset-bottom))`,
-            ...((controlsOpen || tour) && !isMobile ? { width: 'clamp(16rem, calc(100% - 37rem), 42rem)' } : {}),
-            // Without a tour it can be as high as the gallery's button, and keeps to the left of it.
-            ...(isNarrow && !controlsOpen && !tour && !galleryOpen
-              ? { left: 'calc(50% - 2.5rem)', width: 'calc(100% - 7rem)' }
-              : {})
-          }}
-        />
         {scene && tour ? !controlsOpen && <SceneConsole
           scene={scene}
           host={avatarName ?? 'Your guide'}
@@ -386,35 +353,12 @@ export const App = () => {
           talk={talk}
           scripted={llmSettings.llm_provider === 'script'}
           talking={voiceStatus === 'speaking'}
-          playback={tourPlayback(agent, lastReply,
+          playback={tourPlayback(
+            { state: agent.state, actions: { ...agent.actions, stopSpeaking: stopAvatar } },
+            lastReply,
             agentConfig.tts.recordings && !appState.microphone && !showOnboarding && !reportingId ? character : undefined
           )}
           ask={agent.actions.submitMessage} /> : <LogoOverlay />}
-        {!controlsOpen && (
-          <MovePanel
-            name={avatarName}
-            stage={inRoom ? room.stage : sceneFor(scene?.id).stage}
-            open={moveOpen}
-            onOpenChange={setMoveOpen}
-          />
-        )}
-        {!(isMobile && controlsOpen) && <GalleryButton />}
-        <div className="composer">
-          <ChatOverlay config={appState} agent={agent} />
-        </div>
-        <div className="controls">
-          <ControlOverlay
-            config={appState}
-            handleAppStateChange={handleAppStateChange}
-            agent={agent}
-            xrStore={xrStore.current}
-            sceneActions={sceneActions}
-            activationState={activationState}
-            controlsOpen={controlsOpen}
-            onControlsOpenChange={setControlsOverride}
-            onActivationStateChange={setActivationState}
-          />
-        </div>
         <div className="transcript">
           <ChatPanel
             // Beside a gallery the chat would cover the avatar. It starts closed there, and a press opens it.
@@ -430,6 +374,67 @@ export const App = () => {
             onReport={handleReport}
           />
         </div>
+        <div className="composer">
+          <ChatOverlay config={appState} agent={agent} />
+        </div>
+        <div className="controls">
+          <ControlOverlay
+            config={appState}
+            handleAppStateChange={handleAppStateChange}
+            agent={agent}
+            xrStore={xrStore.current}
+            sceneActions={sceneActions}
+            activationState={activationState}
+            controlsOpen={controlsOpen}
+            onControlsOpenChange={openControls}
+            onActivationStateChange={setActivationState}
+          />
+        </div>
+        <AvatarStatusPill
+          status={voiceStatus}
+          analyser={voiceAnalyser}
+          micError={!agent.state.sttAllowed ? 'Microphone access is unavailable' : null}
+          showWaveform={!isMobile}
+          style={controlsOpen ? { display: 'none' } : {
+            left: 'var(--pill-left)',
+            bottom: 'var(--pill-bottom)',
+            maxWidth: 'var(--pill-width)',
+            boxSizing: 'border-box'
+          }}
+          // The pill and its Stop turn the same setting as the Mic button, so the button never reads
+          // off while the microphone is open, or on after Stop.
+          onPillClick={() =>
+            withVoiceConsent(() => {
+              AppConfigState.set((prev) => ({ ...prev, microphone: true }))
+              agent.actions.toggleMicrophone(true)
+              agent.actions.startVADListening()
+            })
+          }
+          onStopClick={() => {
+            talk?.cancel()
+            AppConfigState.set((prev) => ({ ...prev, microphone: false }))
+            stopAvatar()
+            agent.actions.stopVADListening()
+            agent.actions.toggleMicrophone(false)
+          }}
+        />
+        <AvatarCaptionOverlay
+          characterName={avatarName}
+          // A phone has room for the chat or the caption, and both say the same.
+          visible={voiceStatus === 'listening' || (!(isMobile && transcriptOpen && !galleryOpen) && (voiceStatus === 'speaking' || Boolean(tour && lastReply && !lastReply.isUser && !lastReply.reported && !controlsOpen)))}
+          text={voiceStatus === 'listening' || voiceStatus === 'speaking' ? voiceCaption : tour && !lastReply?.reported ? lastReply?.text ?? '' : ''}
+          speaker={voiceStatus === 'listening' ? 'user' : 'avatar'}
+          style={{ bottom: 'var(--caption-bottom)', width: 'var(--caption-width)', boxSizing: 'border-box' }}
+        />
+        {!(isMobile && controlsOpen) && (
+          <MovePanel
+            name={avatarName}
+            stage={inRoom ? room.stage : sceneFor(scene?.id).stage}
+            open={moveOpen}
+            onOpenChange={openMoves}
+          />
+        )}
+        {!(isMobile && controlsOpen) && <GalleryButton />}
         <OnboardingOverlay
           isOpen={showOnboarding && !appState.microphone}
           onContinue={handleContinue}

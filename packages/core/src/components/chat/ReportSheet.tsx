@@ -12,6 +12,7 @@ import {
 import { openInAppBrowser } from '../../utils/inAppBrowser'
 import { useVisibleViewportInsets } from '../../utils/useVisibleViewportInsets'
 import { sheetButtonStyle, sheetCardStyle, sheetOverlayStyle, sheetPrimaryButtonStyle } from '../common/sheetStyles'
+import { useModal } from '../common/useModal'
 
 interface ReportSheetProps {
   /** The reply being reported, as the chat shows it. */
@@ -47,8 +48,9 @@ export const ReportSheet = ({
   // Kept from the moment of opening: the chat stops showing the reply once it is hidden.
   const [quoted] = useState(reply)
 
-  // Takes focus, which also puts away a keyboard that would cover the buttons.
-  useEffect(() => dialogRef.current?.focus(), [])
+  useModal(dialogRef, onClose)
+  // The button that was pressed goes with its step, and the focus with it.
+  useEffect(() => dialogRef.current?.focus(), [step])
 
   const deliver = async () => {
     if (!destination || !reason) return
@@ -106,9 +108,6 @@ export const ReportSheet = ({
         aria-modal="true"
         aria-labelledby="report-sheet-title"
         tabIndex={-1}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') onClose()
-        }}
         style={sheetCardStyle}
       >
         <h2 id="report-sheet-title" style={{ fontSize: '1.1rem', margin: '0 0 0.75rem' }}>
@@ -144,7 +143,7 @@ export const ReportSheet = ({
                   {REPORT_REASONS.map((option) => (
                     <label
                       key={option.id}
-                      style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', minHeight: '2.25rem', fontSize: '0.85rem' }}
+                      style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', minHeight: '2.75rem', fontSize: '0.85rem' }}
                     >
                       <input
                         type="radio"

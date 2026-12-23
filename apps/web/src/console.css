@@ -1,31 +1,28 @@
-/* The closed controls occupy one row. Give the extra space to the transcript
-   while keeping the lower half of June's face visible in the Room view. */
-.bay-transcript-open {
-  --bay-composer-bottom: 6.5rem;
-}
-
+/* The panel of a scene with a host: in the corner of a wide page, and a bar across the top of a phone. */
 .bay-console {
-  --bay-face: #ffe8b3;
-  --bay-panel: #202c2b;
-  --bay-lamp: #ffb168;
+  --bay-panel: #05141cf5;
+  --bay-face: #f0f8fa;
+  --bay-lamp: var(--aqua-light);
   position: absolute;
   top: calc(1rem + env(safe-area-inset-top));
   left: calc(1rem + env(safe-area-inset-left));
   z-index: 5;
+  box-sizing: border-box;
   width: max-content;
   max-width: calc(100% - 2rem);
-  background: var(--bay-panel);
-  color: var(--bay-face);
   padding: 0.65rem;
-  border-bottom: 4px solid #ad431f;
-  border-radius: 4px;
+  border: 1px solid #effafa29;
+  border-radius: 18px;
+  background: var(--bay-panel);
+  box-shadow: 0 6px 24px #02131b33;
+  color: var(--bay-face);
 }
 .bay-label,
 .bay-switches {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.42rem;
-  flex-wrap: wrap;
 }
 .bay-label {
   justify-content: space-between;
@@ -34,6 +31,15 @@
 .bay-label > div {
   display: grid;
   gap: 0.12rem;
+}
+.bay-label strong {
+  font-size: 1.1rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.bay-label span {
+  color: var(--bay-lamp);
+  font-size: 0.875rem;
 }
 .bay-camera {
   position: relative;
@@ -61,65 +67,60 @@
 .bay-framing {
   -webkit-appearance: none;
   appearance: none;
-  color-scheme: dark;
-  border: 1px solid var(--bay-lamp);
-  border-radius: 3px;
   min-height: 44px;
+  padding: 0 1.55rem 0 1.85rem;
+  border: 1px solid var(--bay-lamp);
+  border-radius: 11px;
   background: #111c1b;
   color: var(--bay-face);
+  color-scheme: dark;
   font: inherit;
   font-size: 1rem;
-  padding: 0 1.55rem 0 1.85rem;
   cursor: pointer;
 }
 .bay-framing:hover {
   border-color: var(--bay-face);
 }
-.bay-label strong {
-  font-size: 1.1rem;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-.bay-label span {
-  font-size: 0.875rem;
-  color: var(--bay-lamp);
-}
 .bay-switches button {
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0.4rem 0.6rem;
+  border: 0;
+  border-radius: 11px;
+  background: #1b3542;
+  color: var(--bay-face);
   font: inherit;
   font-size: 0.875rem;
   font-weight: 650;
-  border: 0;
-  min-height: 44px;
-  border-radius: 3px;
-  padding: 0.4rem 0.6rem;
-  background: var(--bay-face);
-  color: var(--bay-panel);
-  box-shadow: inset 0 -3px #ba9766;
   cursor: pointer;
-  flex: 1 1 auto;
+}
+.bay-switches button svg {
+  flex: none;
+  width: 17px;
+  height: 17px;
 }
 .bay-switches .bay-playback {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.35rem;
-  flex: 0 0 5.5rem;
+  flex: 0 0 auto;
+  min-width: 44px;
+}
+.bay-switches .bay-playback,
+.bay-switches button:is(:hover, [aria-pressed='true']) {
   background: var(--bay-lamp);
-  box-shadow: inset 0 -3px #b86121;
+  color: #05141c;
 }
 .bay-switches .bay-playback:hover {
   background: var(--bay-face);
-}
-.bay-switches button:hover,
-.bay-switches button[aria-pressed='true'] {
-  background: var(--bay-lamp);
 }
 .bay-framing:focus-visible,
 .bay-switches button:focus-visible {
   outline: 3px solid var(--bay-lamp);
   outline-offset: 2px;
 }
-@media (max-width: 800px) {
+@media (max-width: 800px), (max-height: 500px) and (orientation: landscape) {
   .bay-console {
     top: calc(0.5rem + env(safe-area-inset-top));
     left: calc(0.5rem + env(safe-area-inset-left));
@@ -141,11 +142,17 @@
     padding: 0.22rem;
   }
 }
+/* On a phone on its side the avatar stands beside it. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .bay-console {
+    max-width: calc(50% - 4rem - env(safe-area-inset-left));
+  }
+}
 
 /* A bar across the top of a phone, with the Chat button inside it at the end of the first row. */
 @media (max-width: 560px) {
   .viewport-container:has(.bay-console) {
-    --toggle-top: calc(1px + 0.86rem + 22px + env(safe-area-inset-top));
+    --toggle-top: calc(1px + 0.86rem + env(safe-area-inset-top));
     --toggle-right: calc(1px + 0.86rem + env(safe-area-inset-right));
   }
   .bay-console {
@@ -154,7 +161,7 @@
     max-width: none;
   }
   .bay-label {
-    margin-right: 6.6rem;
+    margin-right: 5.75rem;
   }
 }
 
@@ -175,40 +182,4 @@
   .bay-framing {
     padding-left: 0.4rem;
   }
-}
-
-.bay-console {
-  --bay-panel: #05141cf5;
-  --bay-face: #f0f8fa;
-  --bay-lamp: #72ddd4;
-  border: 1px solid #effafa29;
-  border-radius: 18px;
-  box-shadow: 0 6px 24px #02131b33;
-}
-.bay-framing,
-.bay-switches button {
-  border-radius: 11px;
-}
-.bay-switches button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  background: #1b3542;
-  color: var(--bay-face);
-}
-.bay-switches button svg {
-  width: 17px;
-  height: 17px;
-  flex: none;
-}
-.bay-switches .bay-playback,
-.bay-switches button:is(:hover, [aria-pressed='true']) {
-  background: var(--bay-lamp);
-  color: #05141c;
-  box-shadow: none;
-}
-.bay-switches .bay-playback {
-  flex-basis: auto;
-  min-width: 44px;
 }

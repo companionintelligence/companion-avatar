@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useSimpleStore } from '@hexafield/simple-store/react'
 import {
   AudioLines,
   ChevronRight,
+  DoorOpen,
   ExternalLink,
   Info,
   MonitorCog,
@@ -22,7 +23,6 @@ import {
   type LLMConfig,
   type LLMProvider
 } from '../../services/llm/config/llmConfig'
-import { useConnectionCheck } from '../../services/connection/useConnectionCheck'
 import {
   askedByIOS,
   consentApplies,
@@ -36,6 +36,8 @@ import { SUPPORT_URL } from '../../config/links'
 import { ConnectionStatusPanel } from '../common/ConnectionStatusPanel'
 import { LicencesSheet } from '../common/LicencesSheet'
 import { RocketboxCredits } from '../common/RocketboxCredits'
+import { sheetButtonStyle, sheetPrimaryButtonStyle } from '../common/sheetStyles'
+import { useModal, usePressBeside } from '../common/useModal'
 import { LLMSettingsState, STTSettingsState, TTSSettingsState } from '../../config/settingsStore'
 import {
   clearLocalOverrides,
@@ -47,16 +49,15 @@ import {
   writeTTSLocalOverrides
 } from '../../config/appConfigService'
 import { loadRuntimeConfig } from '../../config/runtimeConfig'
-import { AppConfigState } from '../../app/appConfig'
+import { AppConfigState, initialAppConfig } from '../../app/appConfig'
 import { useHasWebGPU } from '../../utils/useHasWebGPU'
 import { useXRLayout } from '../../utils/useXRLayout'
 import { useVisibleViewportInsets } from '../../utils/useVisibleViewportInsets'
 import { AvatarOptions } from '../scene/avatar/AvatarOptions'
 import { CC0_AVATAR_SOURCES } from '../scene/avatar/cc0Avatars'
 import { ORB_AVATAR_OPTIONS } from '../scene/avatar/orb/orbCatalog'
-import { AvatarState } from '../scene/avatar/avatarState'
-import { setSelectedAvatarModel } from '../scene/avatar/avatarState'
-import { SCENES } from '../scene/environment/scenes'
+import { AVATAR_SELECTION_STORAGE_KEY, AvatarState, setSelectedAvatarModel } from '../scene/avatar/avatarState'
+import { SCENES, sceneFor } from '../scene/environment/scenes'
 import { openScene } from '../scene/environment/scenes/openScene'
 import { GalleryRow } from '../gallery/Gallery'
 import { CAST, characterFor, characterName } from '../../services/characters'
@@ -125,7 +126,7 @@ interface SettingsPanelProps {
   onActivationStateChange?: (state: ActivationState) => void
 }
 
-/** A labeled on/off switch row, token-styled. */
+/** A switch. The whole row takes the press, and a screen reader hears the hint after the name. */
 function ToggleRow({
   label,
   hint,
@@ -134,60 +135,70 @@ function ToggleRow({
   onChange
 }: {
   label: string
-  hint?: string
+  hint: string
   checked: boolean
   disabled?: boolean
   onChange: (next: boolean) => void
 }) {
+  const id = useId()
   return (
-    <div
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: '0.75rem',
-        padding: '0.5rem 0',
-        opacity: disabled ? 0.5 : 1
-      }}
+    <button
+      type="button"
+      role="switch"
+      className="switch-row"
+      aria-checked={checked}
+      aria-labelledby={`${id}-name`}
+      aria-describedby={`${id}-hint`}
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
     >
-      <div>
-        <div style={{ fontSize: '0.9rem', color: 'var(--card-foreground)' }}>{label}</div>
-        {hint && <div style={{ fontSize: '0.75rem', color: 'var(--muted-foreground)' }}>{hint}</div>}
-      </div>
-      <button
-        role="switch"
-        aria-checked={checked}
-        aria-label={label}
-        disabled={disabled}
-        onClick={() => !disabled && onChange(!checked)}
-        style={{
-          flex: '0 0 auto',
-          width: '2.75rem',
-          height: '1.5rem',
-          borderRadius: '999px',
-          border: '0.0625rem solid var(--border)',
-          background: checked ? 'var(--primary)' : 'var(--muted)',
-          position: 'relative',
-          cursor: disabled ? 'not-allowed' : 'pointer',
-          transition: 'background 0.15s ease',
-          padding: 0
-        }}
-      >
-        <span
-          style={{
-            position: 'absolute',
-            top: '0.125rem',
-            left: checked ? '1.375rem' : '0.125rem',
-            width: '1.125rem',
-            height: '1.125rem',
-            borderRadius: '50%',
-            background: checked ? 'var(--primary-foreground)' : 'var(--card-foreground)',
-            transition: 'left 0.15s ease'
-          }}
-        />
-      </button>
-    </div>
+      <span>
+        <span id={`${id}-name`}>{label}</span>
+        <small id={`${id}-hint`}>{hint}</small>
+      </span>
+      <span className="switch" />
+    </button>
   )
+}
+
+const sectionHeaderStyle: React.CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: '0.4rem',
+  fontSize: '0.72rem',
+  fontWeight: 700,
+  letterSpacing: '0.12em',
+  textTransform: 'uppercase',
+  color: 'var(--muted-foreground)',
+  margin: '0.5rem 0 0.6rem',
+  paddingTop: '0.9rem',
+  borderTop: '0.0625rem solid var(--border)'
+}
+
+/** `plain` leaves out the line above it, where a box ends right there. */
+const SectionHeader = ({ icon, plain, children }: { icon: ReactNode; plain?: boolean; children: ReactNode }) => (
+  <h3 style={plain ? { ...sectionHeaderStyle, marginTop: 0, paddingTop: 0, borderTop: 'none' } : sectionHeaderStyle}>
+    {icon}
+    {children}
+  </h3>
+)
+
+/** The settings that show at once. Save stores them, and Cancel goes back to what they were. */
+const shownAtOnce = () => ({
+  avatar: AvatarState.get(),
+  personality: PersonalitySettingsState.get(),
+  voice: TTSSettingsState.get(),
+  switches: AppConfigState.get()
+})
+
+/** Nobody is chosen any more: the scene has its host back, and a scene without one the usual avatar. */
+function forgetChosenAvatar() {
+  AvatarState.set((now) => ({ ...now, selectedModel: openScene()?.host ?? AvatarOptions.Greg, failedModel: null }))
+  try {
+    localStorage.removeItem(AVATAR_SELECTION_STORAGE_KEY)
+  } catch {
+    // Nothing could have been stored, so there is nothing to clear.
+  }
 }
 
 const PROVIDERS: { value: LLMProvider; label: string }[] = [
@@ -232,6 +243,19 @@ const FIELD_MAP: Record<LLMProvider, { urlKey?: keyof LLMConfig; modelKey?: keyo
   script: {}
 }
 
+/**
+ * What the form changes of the connection. Only that is stored: the rest goes on following the server this page comes
+ * from. An address keeps its path, minus a trailing slash, because the proxy answers /api/chat and not /api/chat/.
+ */
+function changesTo(settings: LLMConfig, provider: LLMProvider, url: string, model: string): Partial<LLMConfig> {
+  const { urlKey, modelKey } = FIELD_MAP[provider]
+  const patch: Partial<LLMConfig> = {}
+  if (provider !== settings.llm_provider) patch.llm_provider = provider
+  if (urlKey && url !== shownUrl(settings[urlKey])) patch[urlKey] = url.trim().replace(/\/+$/, '') as never
+  if (modelKey && model !== String(settings[modelKey] ?? '')) patch[modelKey] = model.trim() as never
+  return patch
+}
+
 export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified', onActivationStateChange }: SettingsPanelProps) => {
   const { isXR } = useXRLayout()
   // The rows of the overlay that the keyboard, or an iOS visual viewport left short after it,
@@ -250,20 +274,62 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
   const [ttsSettings] = useSimpleStore(TTSSettingsState)
   const [personalitySettings] = useSimpleStore(PersonalitySettingsState)
   const [avatarUrlDraft, setAvatarUrlDraft] = useState('')
+  // Whether the address box holds something that has not been tried yet.
+  const avatarUrlTyped = useRef(false)
+  const avatarUrlBox = useRef<HTMLInputElement>(null)
   const [avatarError, setAvatarError] = useState<string | null>(null)
   const [browserVoices, setBrowserVoices] = useState<SpeechSynthesisVoice[]>([])
   const [localVoices, setLocalVoices] = useState<string[]>([])
-  const facialRig = getActiveFacialRig()
 
-  const applyAvatar = useCallback((input: string) => {
-    const resolved = resolveAvatarSource(input, AVATAR_SOURCES)
-    if (!resolved.ok || !resolved.url) {
-      setAvatarError(resolved.message ?? 'Could not load that avatar.')
-      return
-    }
+  const showAvatar = (selectedModel: string) => {
     setAvatarError(null)
-    setSelectedAvatarModel(resolved.url!)
+    avatarUrlTyped.current = false
+    AvatarState.set((now) => ({ ...now, selectedModel, failedModel: null }))
+  }
+  /** Shows the avatar whose address or name is in the box. False when there is none like that, and the box says why. */
+  const showTypedAvatar = (): boolean => {
+    const { ok, url, message } = resolveAvatarSource(avatarUrlDraft, AVATAR_SOURCES)
+    if (ok && url) showAvatar(url)
+    else setAvatarError(message ?? 'Could not load that avatar.')
+    return ok
+  }
+
+  const before = useRef<ReturnType<typeof shownAtOnce>>(undefined)
+  const voiceChanges = useRef<TTSConfigOverrides[]>([])
+  useEffect(() => {
+    if (!isOpen) return
+    before.current = shownAtOnce()
+    voiceChanges.current = []
+    avatarUrlTyped.current = false
+    setAvatarUrlDraft('')
+    setAvatarError(null)
+  }, [isOpen])
+
+  /** Stores what has been changed and shows already. */
+  const keep = useCallback(() => {
+    const { selectedModel } = AvatarState.get()
+    const { selected } = PersonalitySettingsState.get()
+    if (selectedModel !== before.current?.avatar.selectedModel) setSelectedAvatarModel(selectedModel)
+    if (selected !== before.current?.personality.selected) setPersonalityPreference(selected)
+    for (const change of voiceChanges.current) writeTTSLocalOverrides(change)
+    before.current = shownAtOnce()
+    voiceChanges.current = []
   }, [])
+
+  const cancel = useCallback(() => {
+    const was = before.current
+    if (was) {
+      const { selectedModel, failedModel } = was.avatar
+      AvatarState.set((now) => ({ ...now, selectedModel, failedModel }))
+      PersonalitySettingsState.set(was.personality)
+      TTSSettingsState.set(was.voice)
+      // The microphone is not a setting. It may have gone off meanwhile, and stays off.
+      AppConfigState.set((now) => ({ ...was.switches, microphone: now.microphone }))
+    }
+    onClose()
+  }, [onClose])
+  useModal(overlayRef, cancel, isOpen)
+  const pressBeside = usePressBeside(cancel)
 
   const updateTTSSettings = useCallback((patch: TTSConfigOverrides) => {
     if (MOBILE_STORE_BUILD && patch.mode === 'local') return
@@ -275,7 +341,7 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
         ? { ...defaultTTSConfig.pocketTts!, ...previous.pocketTts, ...patch.pocketTts }
         : previous.pocketTts
     })
-    writeTTSLocalOverrides(patch)
+    voiceChanges.current.push(patch)
   }, [])
 
   useEffect(() => {
@@ -316,11 +382,6 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
   const [provider, setProvider] = useState<LLMProvider>(settings.llm_provider ?? 'proxy')
   const [url, setUrl] = useState('')
   const [model, setModel] = useState('')
-  // Check what the form shows, saved or not, so a server can be tried before it is saved.
-  const { healthState, health, healthError, checkConnection } = useConnectionCheck(provider, onActivationStateChange, {
-    url,
-    model
-  })
 
   const fields = FIELD_MAP[provider]
 
@@ -350,20 +411,25 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
     [settings]
   )
 
-  const handleSave = useCallback(() => {
-    const patch: Partial<LLMConfig> = { llm_provider: provider }
-    // Preserve the existing model when a desktop user leaves WebLLM to try the tour.
-    if (isDesktopShell() && settings.llm_provider === 'mlc' && provider !== 'mlc' && settings.mlc_model) {
-      patch.mlc_model = settings.mlc_model
+  const changes = changesTo(settings, provider, url, model)
+  const connectionChanged = Object.keys(changes).length > 0
+
+  const handleSave = () => {
+    if (avatarUrlTyped.current && avatarUrlDraft.trim() && !showTypedAvatar()) {
+      avatarUrlBox.current?.focus()
+      return
     }
-    // A pasted address keeps its path, minus a trailing slash: chat posts to it as saved, and the proxy
-    // answers /api/chat, not /api/chat/.
-    if (fields.urlKey) patch[fields.urlKey] = url.trim().replace(/\/+$/, '') as never
-    if (fields.modelKey) patch[fields.modelKey] = model.trim() as never
-    writeLocalOverrides(patch)
-    LLMSettingsState.set((prev) => ({ ...prev, ...patch }))
+    keep()
+    if (connectionChanged) {
+      // Preserve the existing model when a desktop user leaves WebLLM to try the tour.
+      if (isDesktopShell() && settings.llm_provider === 'mlc' && provider !== 'mlc' && settings.mlc_model) {
+        changes.mlc_model = settings.mlc_model
+      }
+      writeLocalOverrides(changes)
+      LLMSettingsState.set((prev) => ({ ...prev, ...changes }))
+    }
     onClose()
-  }, [provider, fields, url, model, onClose, settings])
+  }
 
   const handleReset = useCallback(async () => {
     clearLocalOverrides()
@@ -372,8 +438,8 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
     LLMSettingsState.set(resolveLLMConfig(runtime, {}))
     TTSSettingsState.set(resolveTTSConfig(runtime, {}))
     setPersonalityPreference('friendly')
-    setSelectedAvatarModel(AvatarOptions.Greg)
-    setAvatarUrlDraft('')
+    AppConfigState.set((now) => ({ ...initialAppConfig, microphone: now.microphone }))
+    forgetChosenAvatar()
     onClose()
   }, [onClose])
 
@@ -381,6 +447,8 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
 
   if (!isOpen) return null
 
+  const facialRig = getActiveFacialRig()
+  const openId = sceneFor(openScene()?.id).id
   const localModel = isDesktopShell() ? readLocalOverrides()?.mlc_model : undefined
   const canRestoreLocal =
     isDesktopShell() &&
@@ -401,39 +469,22 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
     border: '0.0625rem solid var(--input)',
     background: 'var(--popover)',
     color: 'var(--popover-foreground)',
+    minHeight: '2.75rem',
     fontSize: isXR ? '1rem' : '0.9rem',
     fontFamily: 'inherit'
   }
-  const sectionHeaderStyle: React.CSSProperties = {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '0.4rem',
-    fontSize: '0.72rem',
-    fontWeight: 700,
-    letterSpacing: '0.12em',
-    textTransform: 'uppercase',
-    color: 'var(--muted-foreground)',
-    margin: '0.5rem 0 0.6rem',
-    paddingTop: '0.9rem',
-    borderTop: '0.0625rem solid var(--border)'
-  }
-
-  const SectionHeader = ({ icon, children }: { icon: ReactNode; children: ReactNode }) => (
-    <div style={sectionHeaderStyle}>
-      {icon}
-      <span>{children}</span>
-    </div>
-  )
-
+  const xrButtonStyle: React.CSSProperties = isXR ? { padding: '0.7rem 1.2rem', fontSize: '1rem' } : {}
   return (
     <div
       ref={overlayRef}
       role="dialog"
       aria-modal="true"
-      aria-label="Connection settings"
+      aria-labelledby="settings-title"
+      tabIndex={-1}
       style={{
         position: 'absolute',
         inset: 0,
+        outline: 'none',
         // Centre the card in the visible part only (see useVisibleViewportInsets). With
         // border-box, the card's `maxHeight: calc(100% - 2rem)` is then measured against
         // that part too, so Save and Cancel stay on screen.
@@ -447,10 +498,9 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
         background: 'rgba(4, 22, 32, 0.6)',
         backdropFilter: 'blur(6px)'
       }}
-      onClick={onClose}
+      {...pressBeside}
     >
       <div
-        onClick={(e) => e.stopPropagation()}
         style={{
           // border-box so maxWidth/maxHeight bound the RENDERED card. With the
           // default content-box the 2.8rem of padding sat outside `width`, so a
@@ -484,7 +534,8 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
           color: 'var(--card-foreground)'
         }}
       >
-        <div
+        <h2
+          id="settings-title"
           style={{
             flexShrink: 0,
             display: 'flex',
@@ -492,12 +543,12 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
             gap: '0.5rem',
             fontSize: isXR ? '1.35rem' : '1.15rem',
             fontWeight: 700,
-            marginBottom: '1rem'
+            margin: '0 0 1rem'
           }}
         >
           <SettingsIcon size={isXR ? 22 : 18} aria-hidden />
-          <span>Settings</span>
-        </div>
+          Settings
+        </h2>
 
         <div
           style={{
@@ -517,10 +568,9 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
           {/* Near the account, whose sign-in the privacy policy covers too. */}
           {isNativeShell() && (
             <section aria-label="About" style={{ marginBottom: '1rem' }}>
-              <div style={{ ...sectionHeaderStyle, paddingTop: 0, borderTop: 'none', marginTop: 0 }}>
-                <Info size={13} aria-hidden />
-                <span>About</span>
-              </div>
+              <SectionHeader plain icon={<Info size={13} aria-hidden />}>
+                About
+              </SectionHeader>
               <a href={PRIVACY_POLICY_URL} target="_blank" rel="noopener noreferrer" style={aboutRowStyle}>
                 Privacy Policy
                 <ExternalLink size={15} aria-hidden />
@@ -538,14 +588,13 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
               )}
             </section>
           )}
-        <div style={{ ...sectionHeaderStyle, paddingTop: 0, borderTop: 'none', marginTop: 0 }}>
-          <Server size={13} aria-hidden />
-          <span>Connection</span>
-        </div>
+        <SectionHeader plain icon={<Server size={13} aria-hidden />}>
+          Connection
+        </SectionHeader>
 
         <div style={{ marginBottom: '0.9rem' }}>
           <label style={labelStyle} htmlFor="settings-provider">
-            LLM provider
+            Replies come from
           </label>
           <select
             id="settings-provider"
@@ -621,58 +670,14 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
           </div>
         )}
 
-        <div
-          style={{
-            marginBottom: '1.25rem',
-            padding: '0.75rem',
-            borderRadius: 'var(--radius-md)',
-            border: '0.0625rem solid var(--border)',
-            background: 'color-mix(in srgb, var(--popover) 75%, transparent)'
-          }}
-        >
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '0.75rem',
-              marginBottom: '0.45rem'
-            }}
-          >
-            <div>
-              <div style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--card-foreground)' }}>
-                Connection truth
-              </div>
-              <div style={{ fontSize: '0.75rem', color: 'var(--muted-foreground)' }}>
-                Check chat, memory, and voice before your first answer.
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => void checkConnection()}
-              disabled={healthState === 'checking'}
-              style={{
-                flexShrink: 0,
-                border: '0.0625rem solid var(--border)',
-                borderRadius: 'var(--radius-md)',
-                background: 'transparent',
-                color: 'var(--card-foreground)',
-                padding: '0.45rem 0.6rem',
-                fontSize: '0.75rem',
-                cursor: healthState === 'checking' ? 'wait' : 'pointer',
-                opacity: healthState === 'checking' ? 0.65 : 1
-              }}
-            >
-              {healthState === 'checking' ? 'Checking…' : 'Check connection'}
-            </button>
-          </div>
-
+        <div style={{ marginBottom: '1.25rem' }}>
+          {/* Checks what the form shows, saved or not, so a server can be tried before it is saved. */}
           <ConnectionStatusPanel
+            key={`${provider} ${url} ${model}`}
             activationState={activationState}
-            healthState={healthState}
-            health={health}
-            healthError={healthError}
-            textStyle={{ fontSize: '0.78rem', color: 'var(--muted-foreground)' }}
+            provider={provider}
+            target={{ url, model }}
+            onActivationStateChange={onActivationStateChange}
           />
         </div>
 
@@ -702,17 +707,7 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
                       type="button"
                       aria-label={`Withdraw sharing with ${grant.name}`}
                       onClick={() => withdrawConsent(grant.id)}
-                      style={{
-                        flexShrink: 0,
-                        minHeight: '2.5rem',
-                        border: '0.0625rem solid color-mix(in srgb, var(--card-foreground) 35%, transparent)',
-                        borderRadius: 'var(--radius-md)',
-                        background: 'transparent',
-                        color: 'var(--card-foreground)',
-                        padding: '0.45rem 0.6rem',
-                        fontSize: '0.75rem',
-                        cursor: 'pointer'
-                      }}
+                      style={{ ...sheetButtonStyle, flexShrink: 0 }}
                     >
                       Withdraw
                     </button>
@@ -730,37 +725,50 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
           </>
         )}
 
-        <SectionHeader icon={<SlidersHorizontal size={13} aria-hidden />}>Behavior</SectionHeader>
+        <SectionHeader icon={<SlidersHorizontal size={13} aria-hidden />}>Talking</SectionHeader>
         <ToggleRow
-          label="Barge-in"
-          hint="Interrupt the avatar when you start speaking"
+          label="Interrupt by speaking"
+          hint="The avatar stops when you start to speak"
           checked={appConfig.bargeInEnabled}
           onChange={(v) => AppConfigState.set((prev) => ({ ...prev, bargeInEnabled: v }))}
         />
         <ToggleRow
-          label="Auto-submit"
-          hint="Send your speech automatically after you pause"
+          label="Send when you pause"
+          hint="What you say is sent by itself, with no button to press"
           checked={appConfig.autoSubmitEnabled}
           onChange={(v) => AppConfigState.set((prev) => ({ ...prev, autoSubmitEnabled: v }))}
         />
 
-        <SectionHeader icon={<UserRound size={13} aria-hidden />}>Avatar</SectionHeader>
-        <div style={{ display: 'grid', gap: 8, marginBottom: 12 }}>
-          <nav aria-label="Start a scene" style={{ display: 'flex', columnGap: 12, flexWrap: 'wrap' }}>
-            {SCENES.map(({ id, title, label, host }) => (
-              <a key={id} href={'?env=' + id} style={{ color: 'inherit', paddingBlock: 12 }}>
+        <SectionHeader icon={<DoorOpen size={13} aria-hidden />}>Scene</SectionHeader>
+        <ul className="settings-scenes">
+          {SCENES.map(({ id, title, label, host }) => (
+            <li key={id}>
+              <a href={'?env=' + id} aria-current={id === openId ? 'page' : undefined} onClick={keep}>
                 {host ? `${title ?? label} with ${characterName(host)}` : (title ?? label)}
               </a>
-            ))}
-          </nav>
-          <small>Opening a scene starts a new session. Save changes first.</small>
-          <GalleryRow style={aboutRowStyle} onOpen={onClose} />
+            </li>
+          ))}
+        </ul>
+        <p style={sharingNoteStyle}>
+          Opening a scene starts a new conversation.
+          {connectionChanged && ' Save the changed connection first.'}
+        </p>
+        <GalleryRow
+          style={aboutRowStyle}
+          onOpen={() => {
+            keep()
+            onClose()
+          }}
+        />
+
+        <SectionHeader icon={<UserRound size={13} aria-hidden />}>Avatar</SectionHeader>
+        <div style={{ display: 'grid', gap: 8, marginBottom: 12 }}>
           <AvatarPicker
             current={avatarState.selectedModel}
             host={characterName(openScene()?.host)}
             onChoose={(source) => {
-              setAvatarError(null)
-              setSelectedAvatarModel(source)
+              setAvatarUrlDraft('')
+              showAvatar(source)
             }}
           />
           <RocketboxCredits />
@@ -768,29 +776,40 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
           <label style={labelStyle} htmlFor="settings-avatar-url">
             Custom avatar URL
           </label>
-          <input
-            id="settings-avatar-url"
-            inputMode="url"
-            {...identifierInputProps}
-            style={inputStyle}
-            placeholder="https://example.com/avatar.vrm, or a .glb"
-            value={avatarUrlDraft}
-            onChange={(e) => setAvatarUrlDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') applyAvatar(avatarUrlDraft)
-            }}
-            onBlur={() => avatarUrlDraft.trim() && applyAvatar(avatarUrlDraft)}
-          />
+          <div style={{ display: 'flex', gap: '0.5rem' }}>
+            <input
+              ref={avatarUrlBox}
+              id="settings-avatar-url"
+              inputMode="url"
+              enterKeyHint="go"
+              {...identifierInputProps}
+              style={inputStyle}
+              placeholder="https://example.com/avatar.vrm, or a .glb"
+              value={avatarUrlDraft}
+              onChange={(e) => {
+                avatarUrlTyped.current = true
+                setAvatarUrlDraft(e.target.value)
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') showTypedAvatar()
+              }}
+            />
+            <button
+              type="button"
+              disabled={!avatarUrlDraft.trim()}
+              onClick={showTypedAvatar}
+              style={{ ...sheetButtonStyle, flexShrink: 0, opacity: avatarUrlDraft.trim() ? 1 : 0.5 }}
+            >
+              Show it
+            </button>
+          </div>
           {(avatarError || avatarState.failedModel) && (
             <div role="alert" style={{ fontSize: 11, color: 'var(--destructive, #f87171)', overflowWrap: 'anywhere' }}>
               {avatarError ?? `Could not load ${avatarState.failedModel}, so the default avatar is shown.`}
             </div>
           )}
-          {facialRig && (
-            <div style={{ fontSize: 11, opacity: 0.7 }}>
-              Facial rig: <strong>{facialRig.info.label}</strong> · {facialRig.names.length} channels
-              {facialRig.tier === 'none' && ' — body animation only'}
-            </div>
+          {facialRig?.tier === 'none' && (
+            <p style={{ ...sharingNoteStyle, margin: 0 }}>This avatar’s face cannot move, only its body.</p>
           )}
         </div>
 
@@ -801,15 +820,15 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
             id="settings-personality"
             style={inputStyle}
             value={personalitySettings.selected}
-            onChange={(event) => setPersonalityPreference(event.target.value)}
+            onChange={(event) => PersonalitySettingsState.set({ selected: event.target.value })}
           >
             {PERSONALITY_OPTIONS.map((option) => (
               <option key={option.id} value={option.id}>{option.label} — {option.description}</option>
             ))}
           </select>
-          <div style={{ fontSize: 11, opacity: 0.7 }}>
-            Applies to the avatar’s idle gesture mix and the next assistant response.
-          </div>
+          <p style={{ ...sharingNoteStyle, margin: 0 }}>
+            How the avatar holds itself and, with a model behind it, how it answers.
+          </p>
         </div>
 
         <SectionHeader icon={<AudioLines size={13} aria-hidden />}>Voice</SectionHeader>
@@ -825,8 +844,8 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
 
         <SectionHeader icon={<MonitorCog size={13} aria-hidden />}>Graphics</SectionHeader>
         <ToggleRow
-          label="WebGPU rendering"
-          hint={hasWebGPU ? 'Faster rendering where supported' : 'Not supported on this device'}
+          label="Faster graphics (WebGPU)"
+          hint={hasWebGPU ? 'Turn it off if anything looks wrong' : 'Not supported on this device'}
           checked={appConfig.webGPUEnabled}
           disabled={!hasWebGPU}
           onChange={(v) => AppConfigState.set((prev) => ({ ...prev, webGPUEnabled: v }))}
@@ -847,6 +866,8 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
           }}
         >
           <button
+            type="button"
+            aria-label="Reset to defaults"
             onClick={handleReset}
             style={{
               background: 'transparent',
@@ -855,7 +876,8 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
               fontSize: isXR ? '0.95rem' : '0.85rem',
               cursor: 'pointer',
               textDecoration: 'underline',
-              padding: '0.4rem',
+              minHeight: '2.75rem',
+              padding: '0.4rem 0',
               // "Reset to defaults" + Cancel + Save is about 5 px wider than a
               // 360 px card's footer, so it broke across two lines under the
               // buttons. Never wrap; drop to the short label on a narrow card.
@@ -867,33 +889,10 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
           </button>
 
           <div style={{ display: 'flex', gap: '0.6rem' }}>
-            <button
-              onClick={onClose}
-              style={{
-                background: 'transparent',
-                border: '0.0625rem solid var(--border)',
-                color: 'var(--card-foreground)',
-                padding: isXR ? '0.7rem 1.1rem' : '0.55rem 0.9rem',
-                borderRadius: 'var(--radius-md)',
-                fontSize: isXR ? '1rem' : '0.9rem',
-                cursor: 'pointer'
-              }}
-            >
+            <button type="button" onClick={cancel} style={{ ...sheetButtonStyle, ...xrButtonStyle }}>
               Cancel
             </button>
-            <button
-              onClick={handleSave}
-              style={{
-                background: 'var(--primary)',
-                border: '0.0625rem solid var(--primary)',
-                color: 'var(--primary-foreground)',
-                padding: isXR ? '0.7rem 1.25rem' : '0.55rem 1rem',
-                borderRadius: 'var(--radius-md)',
-                fontSize: isXR ? '1rem' : '0.9rem',
-                fontWeight: 600,
-                cursor: 'pointer'
-              }}
-            >
+            <button type="button" onClick={handleSave} style={{ ...sheetPrimaryButtonStyle, ...xrButtonStyle }}>
               Save
             </button>
           </div>

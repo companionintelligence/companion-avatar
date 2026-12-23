@@ -37,11 +37,11 @@ describe('reporting from the chat', () => {
     expect(screen.queryByRole('button', { name: 'Report this reply' })).toBeNull()
   })
 
-  // tests/scenarios/_scenario.ts reads a reply as the element right after the "Assistant" label.
+  // tests/scenarios/_scenario.ts reads a reply as the element right after the label.
   it('keeps the reply body right after its label', () => {
-    render(<ChatPanel messages={messages} onReport={vi.fn()} />)
+    render(<ChatPanel characterName="June" messages={messages} onReport={vi.fn()} />)
 
-    expect(screen.getByText('Assistant').nextElementSibling).toHaveAttribute('data-chat-text')
+    expect(screen.getByText('June').nextElementSibling).toHaveAttribute('data-chat-text')
   })
 
   it('no longer shows the words of a reported reply', () => {
@@ -65,6 +65,7 @@ describe('ReportSheet', () => {
     await userEvent.click(screen.getByRole('radio', { name: 'Hate or harassment' }))
     await userEvent.type(screen.getByLabelText('Note (optional)'), 'Please look.')
     await userEvent.click(screen.getByRole('button', { name: 'Send report' }))
+    expect(screen.getByRole('dialog')).toHaveFocus()
 
     expect(onHide).toHaveBeenCalledTimes(1)
     expect(send).toHaveBeenCalledWith(destination, { reason: 'hate', note: 'Please look.', reply: 'Something.' })

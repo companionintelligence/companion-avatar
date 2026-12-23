@@ -129,13 +129,13 @@ describe('Settings in the app', () => {
   it('offers only what works in an app, and starts a server address empty', () => {
     ;(window as Shell).Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios' }
     render(<SettingsPanel isOpen onClose={() => {}} />)
-    const providers = [...(screen.getByLabelText('LLM provider') as HTMLSelectElement).options].map((o) => o.value)
+    const providers = [...(screen.getByLabelText('Replies come from') as HTMLSelectElement).options].map((o) => o.value)
     expect(providers).toEqual(['proxy', 'ollama', 'script'])
   })
 
   it('shows no sharing list on the web', () => {
     render(<SettingsPanel isOpen onClose={() => {}} />)
     expect(screen.queryByText('Sharing')).toBeNull()
-    expect((screen.getByLabelText('LLM provider') as HTMLSelectElement).options).toHaveLength(5)
+    expect((screen.getByLabelText('Replies come from') as HTMLSelectElement).options).toHaveLength(5)
   })
 })

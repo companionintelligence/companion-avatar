@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import { type AppConfig } from '../../app/appConfig'
 import { ControlButton } from '../common/ControlButton'
+import { useResponsiveLayout } from '../../app/layoutService'
 import { useXRLayout } from '../../utils/useXRLayout'
 
 interface ControlPanelProps {
@@ -25,6 +26,7 @@ interface ControlPanelProps {
   onScaleUp?: () => void
   onScaleDown?: () => void
   onOpenSettings?: () => void
+  /** Said above the bar, when there is something to say. */
   xrStatusText?: string
   xrCanEnterAR?: boolean
   xrCanEnterVR?: boolean
@@ -46,7 +48,7 @@ function LabeledControl({
   size,
   onClick,
   tooltipContent,
-  isActive = false,
+  isActive,
   disabled = false
 }: {
   icon: ReactNode
@@ -55,18 +57,12 @@ function LabeledControl({
   size: number
   onClick: () => void
   tooltipContent?: string
+  /** For the one button that is a switch. */
   isActive?: boolean
   disabled?: boolean
 }) {
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        gap: '0.25rem'
-      }}
-    >
+    <div>
       <ControlButton
         isActive={isActive}
         size={size}
@@ -77,20 +73,8 @@ function LabeledControl({
       >
         {icon}
       </ControlButton>
-      {showLabel && (
-        <span
-          style={{
-            fontSize: '0.6875rem',
-            fontWeight: 600,
-            lineHeight: 1,
-            color: isActive ? 'var(--primary)' : 'var(--muted-foreground)',
-            opacity: disabled ? 0.5 : 1,
-            whiteSpace: 'nowrap'
-          }}
-        >
-          {label}
-        </span>
-      )}
+      {/* The button has the name already. */}
+      {showLabel && <span aria-hidden>{label}</span>}
     </div>
   )
 }
@@ -112,7 +96,7 @@ export const ControlPanel = memo(({
   vadDetecting = false,
   isVisible
 }: ControlPanelProps) => {
-  const isMobile = window.innerWidth <= 768
+  const { isMobile } = useResponsiveLayout(768)
   const { isXR } = useXRLayout()
 
   // Per-surface sizing: larger, glove-friendly hit targets in XR; compact on mobile.
@@ -129,83 +113,10 @@ export const ControlPanel = memo(({
     <Mic size={iconSize} aria-hidden />
   )
 
-  // "XR: unavailable" is a diagnostic, not product information: on any desktop
-  // browser without a headset it is permanently true, so it sat across the
-  // bottom of every frame — under the bar, half over the avatar, one line above
-  // the viewport edge — saying nothing a viewer can act on. Surface the status
-  // only when there is something to say (a headset is ready, or a session is
-  // running), and put it ABOVE the bar so it is never the thing hugging the
-  // bottom edge.
-  const showXrStatus = Boolean(xrStatusText) && xrStatusText !== 'XR: unavailable'
-
-  // The mic button, plus one for every action given.
-  const actionCount =
-    1 +
-    [onEnterVRMode, onEnterARMode, onExitXR, onRecenter, onScaleDown, onScaleUp, onOpenSettings].filter(Boolean).length
-
   return (
-    <div
-      style={{
-        position: 'absolute',
-        bottom: `calc(${isXR ? '2rem' : '1.25rem'} + env(safe-area-inset-bottom))`,
-        // Span the surface and centre the bar inside it, rather than
-        // `left: 50%` + `translateX(-50%)`.
-        //
-        // An absolutely positioned box with only `left` set is shrink-to-fit
-        // against `containing block width - left`, so at `left: 50%` the bar
-        // could never be wider than HALF the screen — 180 px on a 360 px phone.
-        // `flexWrap` then did what it was told and folded eight 44 px controls
-        // into a 2-across, 4-down block ~230 px tall, which climbed straight
-        // over the chat input sitting at `bottom: 7.5rem`. The transform reads
-        // as the cause because it is the visible half of the trick; the real
-        // cause is the width the trick leaves behind.
-        left: 0,
-        right: 0,
-        zIndex: 1000,
-        transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-        transform: isVisible ? 'translateY(0)' : 'translateY(100%)',
-        opacity: isVisible ? 1 : 0,
-        visibility: isVisible ? 'visible' : 'hidden',
-        pointerEvents: isVisible ? 'auto' : 'none'
-      }}
-    >
-      {showXrStatus && (
-        <div
-          style={{
-            marginBottom: '0.5rem',
-            textAlign: 'center',
-            fontSize: '0.75rem',
-            color: 'var(--muted-foreground)'
-          }}
-        >
-          {xrStatusText}
-        </div>
-      )}
-      <div
-        style={{
-          background: 'var(--xr-glass-bg)',
-          backdropFilter: 'blur(var(--xr-glass-blur))',
-          border: '0.0625rem solid var(--xr-glass-border)',
-          color: 'var(--card-foreground)',
-          borderRadius: 'var(--radius-xl)',
-          boxShadow: 'var(--xr-elevation)',
-          display: 'flex',
-          justifyContent: 'center',
-          padding: isXR ? '1rem 1.5rem' : '0.75rem 1.25rem',
-          gap: isXR ? '1rem' : '0.75rem',
-          flexWrap: 'wrap',
-          minHeight: isXR ? '4.5rem' : '3.5rem',
-          alignItems: 'flex-start',
-          width: 'fit-content',
-          margin: '0 auto',
-          // Mobile is capped to exactly four controls per row (4 x 44 px + 3 x
-          // 12 px gap + 2 x 20 px padding = 15.75rem), so eight actions land as
-          // a tidy 4 + 4 grid instead of a ragged 5 + 3. Two rows is 124 px
-          // tall, which is what the mobile chat input is raised to clear. Six
-          // or fewer, as in the apps without XR, go three to a row.
-          maxWidth: isXR ? '38rem' : isMobile ? (actionCount > 6 ? '15.75rem' : '12.25rem') : '32rem'
-        }}
-      >
+    <div className="control-bar" data-open={isVisible} data-xr={isXR || undefined}>
+      {xrStatusText && <p>{xrStatusText}</p>}
+      <div>
         <LabeledControl
           icon={micIcon}
           label={vadDetecting ? 'Listening' : isRecording ? 'Mic on' : 'Mic'}
@@ -214,11 +125,7 @@ export const ControlPanel = memo(({
           size={controlButtonSize}
           onClick={() => handleAppStateChange({ ...config, microphone: !config.microphone })}
           tooltipContent={
-            isRecording
-              ? vadDetecting
-                ? 'Voice Detected - STT Active'
-                : 'VAD Listening - Speak to Start STT'
-              : 'Enable Voice Detection'
+            isRecording ? (vadDetecting ? 'Hearing you' : 'Listening. Press to turn it off') : 'Talk with your voice'
           }
         />
 
@@ -230,7 +137,7 @@ export const ControlPanel = memo(({
             size={controlButtonSize}
             onClick={onEnterVRMode}
             disabled={!xrCanEnterVR}
-            tooltipContent={xrCanEnterVR ? 'Enter VR Mode' : 'VR not supported'}
+            tooltipContent={xrCanEnterVR ? 'Stand in the scene' : 'No VR on this device'}
           />
         )}
 
@@ -242,7 +149,7 @@ export const ControlPanel = memo(({
             size={controlButtonSize}
             onClick={onEnterARMode}
             disabled={!xrCanEnterAR}
-            tooltipContent={xrCanEnterAR ? 'Enter AR Mode' : 'AR not supported'}
+            tooltipContent={xrCanEnterAR ? 'See the avatar in your room' : 'No AR on this device'}
           />
         )}
 
@@ -253,7 +160,7 @@ export const ControlPanel = memo(({
             showLabel={showLabels}
             size={controlButtonSize}
             onClick={onExitXR}
-            tooltipContent="Exit XR Session"
+            tooltipContent="Leave VR or AR"
           />
         )}
 
@@ -264,7 +171,7 @@ export const ControlPanel = memo(({
             showLabel={showLabels}
             size={controlButtonSize}
             onClick={onRecenter}
-            tooltipContent="Recenter View"
+            tooltipContent="Face the avatar again"
           />
         )}
 
@@ -275,7 +182,7 @@ export const ControlPanel = memo(({
             showLabel={showLabels}
             size={controlButtonSize}
             onClick={onScaleDown}
-            tooltipContent="Scale Down"
+            tooltipContent="Make the avatar smaller"
           />
         )}
 
@@ -286,7 +193,7 @@ export const ControlPanel = memo(({
             showLabel={showLabels}
             size={controlButtonSize}
             onClick={onScaleUp}
-            tooltipContent="Scale Up"
+            tooltipContent="Make the avatar larger"
           />
         )}
 
@@ -297,7 +204,7 @@ export const ControlPanel = memo(({
             showLabel={showLabels}
             size={controlButtonSize}
             onClick={onOpenSettings}
-            tooltipContent="Settings"
+            tooltipContent="Avatar, voice and connection"
           />
         )}
       </div>

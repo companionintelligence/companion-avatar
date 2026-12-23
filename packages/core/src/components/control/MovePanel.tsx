@@ -1,7 +1,7 @@
 import { useSimpleStore } from '@hexafield/simple-store/react'
 import type { Stage } from '@ci-avatar/engine/walk'
 import { Footprints, Square, X } from 'lucide-react'
-import { useId, useRef, useState, type KeyboardEvent, type WheelEvent } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type WheelEvent } from 'react'
 
 import { StageState, commandsFor, direct, type StageStatus } from '../../services/stage'
 
@@ -27,6 +27,17 @@ export function MovePanel({ name, stage, open, onOpenChange }: MovePanelProps) {
   const [tab, setTab] = useState<Tab>('walk')
   const id = useId()
   const tabs = useRef<HTMLDivElement>(null)
+  const strip = useRef<HTMLElement>(null)
+  // The message box stands on the strip, and some moves have more rows of buttons than others.
+  useLayoutEffect(() => {
+    const page = strip.current?.parentElement
+    if (!strip.current || !page) return
+    const size = new ResizeObserver(([{ target }]) => {
+      page.style.setProperty('--strip-height', `${(target as HTMLElement).offsetHeight}px`)
+    })
+    size.observe(strip.current)
+    return () => size.disconnect()
+  }, [open, status.ready])
   if (!status.ready) return null
 
   const commands = commandsFor(stage, status)
@@ -53,7 +64,7 @@ export function MovePanel({ name, stage, open, onOpenChange }: MovePanelProps) {
     if (Math.abs(deltaY) > Math.abs(deltaX)) currentTarget.scrollLeft += deltaY
   }
   const stop = status.busy && (
-    <button type="button" className="move-stop" onClick={() => direct({ do: 'stop' })}>
+    <button type="button" className="move-stop" aria-label="Stop" onClick={() => direct({ do: 'stop' })}>
       <Square size={12} fill="currentColor" aria-hidden />
       <span>Stop</span>
     </button>
@@ -76,7 +87,7 @@ export function MovePanel({ name, stage, open, onOpenChange }: MovePanelProps) {
         </button>
       </div>
       {open && (
-        <section id={id} className="move-panel" aria-label={name ? `Move ${name}` : 'Move the avatar'}>
+        <section ref={strip} id={id} className="move-panel" aria-label={name ? `Move ${name}` : 'Move the avatar'}>
           <div role="tablist" aria-label="Kinds of move" ref={tabs} onKeyDown={arrows}>
             {shown.map((key) => (
               <button

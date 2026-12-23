@@ -52,6 +52,9 @@ export const Walking: Story = {
   }
 }
 
+/** On a phone Stop is a picture only, and still says what it is. */
+export const WalkingOnAPhone: Story = { ...Walking, globals: { viewport: { value: 'mobile1' } } }
+
 /** The way out of a state takes the place of the way in. */
 export const SeatedAndFollowing: Story = {
   beforeEach: inScene({ seated: true, following: true, away: true }),

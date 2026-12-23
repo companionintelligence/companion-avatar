@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, type FC, type KeyboardEvent, type R
 
 import { StageState } from '../../services/stage'
 import type { GalleryProps } from './Gallery'
-import { GalleryState, SECTIONS, closeGallery, type Section } from './galleryState'
+import { GalleryState, SECTIONS, closeGallery, showSection, type Section } from './galleryState'
 import { MovesSection } from './MovesSection'
 import { PeopleSection } from './PeopleSection'
 import { SaySection } from './SaySection'
@@ -71,7 +71,6 @@ export default function GalleryPanel(props: GalleryProps) {
   const panel = useRef<HTMLElement>(null)
   const tabs = useRef<HTMLDivElement>(null)
   const { Body } = sections[section]
-  const show = (next: Section) => GalleryState.set((prev) => ({ ...prev, section: next }))
 
   useEffect(() => {
     if (pressed) tabs.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus()
@@ -100,7 +99,7 @@ export default function GalleryPanel(props: GalleryProps) {
     }[event.key]
     if (to === undefined) return
     event.preventDefault()
-    show(SECTIONS[to])
+    showSection(SECTIONS[to])
     tabs.current?.querySelector<HTMLElement>(`[data-tab="${SECTIONS[to]}"]`)?.focus()
   }
 
@@ -111,6 +110,8 @@ export default function GalleryPanel(props: GalleryProps) {
       data-tall={tall}
       aria-label="Gallery"
       onKeyDown={(event) => {
+        // The arrow keys scroll here. They must not also walk the avatar.
+        if (event.key.startsWith('Arrow')) event.stopPropagation()
         if (event.key !== 'Escape') return
         event.preventDefault()
         closeGallery()
@@ -134,7 +135,7 @@ export default function GalleryPanel(props: GalleryProps) {
             aria-selected={key === section}
             aria-controls={`${id}-body`}
             tabIndex={key === section ? 0 : -1}
-            onClick={() => show(key)}
+            onClick={() => showSection(key)}
           >
             {sections[key].title}
           </button>

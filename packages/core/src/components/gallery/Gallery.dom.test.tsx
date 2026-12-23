@@ -1,7 +1,8 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { CAST } from '../../services/characters'
+import { ConversationStatusState } from '../../services/conversation/conversationStatus'
 import { director, enterStage, setStageStatus } from '../../services/stage'
 import { defaultTTSConfig } from '../../services/tts/ttsConfig'
 import { AvatarState, setSelectedAvatarModel } from '../scene/avatar/avatarState'
@@ -28,8 +29,12 @@ function show(section: Section, scene = sceneFor('none'), scripted = true) {
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }))
 const selected = () => screen.getByRole('tab', { selected: true })
 
+/** Closing takes a step back in the history, which the browser reports a moment later. */
+const settled = () => waitFor(() => expect(location.search).not.toContain('gallery'))
+
 beforeEach(() => {
   vi.clearAllMocks()
+  history.replaceState(null, '', '/?env=kitchen')
   enterStage(sceneFor('retrofutura').stage)
   setStageStatus({ ready: true })
   setSelectedAvatarModel(june.source)
@@ -55,6 +60,48 @@ describe('opening and closing', () => {
     fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
     expect(screen.queryByRole('region', { name: 'Gallery' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Open the gallery' })).toHaveFocus()
+    await settled()
+  })
+
+  it('goes with the browser’s Back and Forward buttons, and its address says where it is', async () => {
+    GalleryState.set({ here: false, open: false, pressed: false, section: 'people' })
+    render(
+      <>
+        <GalleryButton />
+        <Gallery scene={sceneFor('none')} scripted voice={defaultTTSConfig} agent={{ actions }} />
+      </>
+    )
+    press('Open the gallery')
+    fireEvent.click(await screen.findByRole('tab', { name: 'Voices' }))
+    expect(location.search).toBe('?env=kitchen&gallery=voices')
+
+    act(() => history.back())
+    await waitFor(() => expect(screen.queryByRole('tablist')).toBeNull())
+    expect(location.search).toBe('?env=kitchen')
+    act(() => history.forward())
+    expect(await screen.findByRole('tabpanel', { name: 'Voices' })).toBeInTheDocument()
+
+    // The step that opened it is taken back, and does not stay behind as a second copy of the page.
+    press('Close the gallery')
+    await settled()
+    expect(history.state).toBeNull()
+  })
+
+  it('leaves the address behind when a page that was opened with it closes it', async () => {
+    history.replaceState(null, '', '/?env=kitchen&gallery=voices')
+    show('voices')
+    await screen.findByRole('tablist')
+    press('Close the gallery')
+    expect(location.search).toBe('?env=kitchen')
+  })
+
+  it('keeps its arrow keys from the avatar', async () => {
+    const heard = vi.fn()
+    window.addEventListener('keydown', heard)
+    show('say')
+    fireEvent.keyDown(await screen.findByRole('button', { name: 'Come here' }), { key: 'ArrowDown' })
+    expect(heard).not.toHaveBeenCalled()
+    window.removeEventListener('keydown', heard)
   })
 
   it('leaves Escape to an avatar that is walking, and to a field', async () => {
@@ -82,6 +129,8 @@ describe('opening and closing', () => {
     press(/^Gallery of people/)
     expect(onOpen).toHaveBeenCalledOnce()
     expect(await screen.findByRole('tablist')).toBeInTheDocument()
+    press('Close the gallery')
+    await settled()
   })
 
   it('moves between its sections with the arrow keys', async () => {
@@ -126,7 +175,7 @@ describe('moves', () => {
     press(/^Surprised/)
     press(/^Turn around/)
     expect(order.mock.calls.map(([actions]) => actions)).toEqual([
-      [{ do: 'perform', move: 'wave' }],
+      { do: 'perform', move: 'wave' },
       [{ do: 'feel', feeling: 'surprised' }],
       [{ do: 'turn', side: 'around' }]
     ])
@@ -141,6 +190,18 @@ describe('moves', () => {
     press('Stop')
     expect(order).toHaveBeenLastCalledWith({ do: 'stop' })
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    expect(screen.getByRole('button', { name: 'Play them all' })).toBeInTheDocument()
+  })
+
+  it('can be stopped when only one plays, and show which', async () => {
+    show('moves')
+    await screen.findByRole('tablist')
+    press(/^Dance/)
+    expect(screen.getByRole('button', { name: /^Dance/ })).toHaveAttribute('aria-current', 'true')
+    press(/^Bow/)
+    expect(screen.getByRole('button', { name: /^Dance/ })).not.toHaveAttribute('aria-current')
+    press('Stop')
+    expect(screen.getByRole('button', { name: /^Bow/ })).not.toHaveAttribute('aria-current')
     expect(screen.getByRole('button', { name: 'Play them all' })).toBeInTheDocument()
   })
 
@@ -159,6 +220,32 @@ describe('voices', () => {
     await screen.findByRole('tablist')
     press('Hear June')
     expect(actions.speak.mock.calls.join(' ')).toContain('I’m June')
+  })
+
+  it('give way to the avatar when it is asked something, and leave its own voice alone', async () => {
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue()
+    const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockReturnValue()
+    const device = { getVoices: () => [], speak: vi.fn(), cancel: vi.fn() }
+    vi.stubGlobal('speechSynthesis', device)
+    vi.stubGlobal('SpeechSynthesisUtterance', class {})
+    const status = (now: 'idle' | 'thinking' | 'speaking') =>
+      act(() => ConversationStatusState.set({ status: now }))
+    show('voices')
+    await screen.findByRole('tablist')
+
+    press('Hear Maya')
+    status('thinking')
+    expect(pause).toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Hear Maya' })).toBeInTheDocument()
+
+    // Nobody has recorded Ruby, so she has a voice of the device, which the avatar may use after her.
+    status('idle')
+    press('Hear Ruby')
+    act(() => device.speak.mock.calls[0][0].onend())
+    status('speaking')
+    expect(device.cancel).not.toHaveBeenCalled()
+    status('idle')
+    vi.unstubAllGlobals()
   })
 })
 

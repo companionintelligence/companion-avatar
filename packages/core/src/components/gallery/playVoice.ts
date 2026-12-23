@@ -48,6 +48,8 @@ export function playVoice({ id, voice }: Character, line: string, onEnd: () => v
   spoken.onend = spoken.onerror = end
   speechSynthesis.speak(spoken)
   return () => {
+    // Later on, the avatar may be speaking with the same voices.
+    if (over) return
     speechSynthesis.cancel()
     end()
   }

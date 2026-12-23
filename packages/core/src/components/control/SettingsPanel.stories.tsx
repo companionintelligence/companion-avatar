@@ -35,11 +35,52 @@ const keepSettings = () => {
 
 export const Open: Story = {}
 
+const size = (width: string, height: string) => ({ name: `${width} x ${height}`, styles: { width, height } })
+
+/**
+ * The card fits the page: its title and its buttons stay in view while the middle scrolls to its last setting, and
+ * everything that can be pressed is as large as a finger.
+ */
+const Fits: Story = {
+  parameters: { viewport: { options: { small: size('320px', '568px'), side: size('667px', '375px') } } },
+  decorators: [
+    (Story) => (
+      <div style={{ position: 'fixed', inset: 0 }}>
+        <Story />
+      </div>
+    )
+  ],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const dialog = canvas.getByRole('dialog', { name: 'Settings' })
+    const last = canvas.getByRole('switch', { name: 'Faster graphics (WebGPU)' })
+    const save = canvas.getByRole('button', { name: 'Save' })
+    // The text of the page takes its final size when its font has loaded.
+    await waitFor(() => {
+      last.scrollIntoView({ block: 'end' })
+      const out = [canvas.getByRole('heading', { name: 'Settings' }), last, save].filter((part) => {
+        const { top, bottom, left, right } = part.getBoundingClientRect()
+        return top < 0 || left < 0 || bottom > window.innerHeight || right > window.innerWidth
+      })
+      expect(out.map((part) => part.textContent)).toEqual([])
+    })
+    await expect(last.getBoundingClientRect().bottom).toBeLessThanOrEqual(save.getBoundingClientRect().top)
+
+    const small = [...dialog.querySelectorAll('button, a, input, select, summary')]
+      .map((control) => control.closest('label') ?? control)
+      .filter((control) => control.checkVisibility())
+      .filter((control) => control.getBoundingClientRect().height < 44)
+    await expect(small.map((control) => control.textContent)).toEqual([])
+  }
+}
+export const OnASmallPhone: Story = { ...Fits, globals: { viewport: { value: 'small' } } }
+export const OnAPhoneOnItsSide: Story = { ...Fits, globals: { viewport: { value: 'side' } } }
+
 /** Cancel closes the dialog. A click inside the card, here on its title, does not. */
 export const CancelCloses: Story = {
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement)
-    await userEvent.click(canvas.getByText('Settings'))
+    await userEvent.click(canvas.getByRole('heading', { name: 'Settings' }))
     await expect(args.onClose).not.toHaveBeenCalled()
 
     await userEvent.click(canvas.getByRole('button', { name: 'Cancel' }))
@@ -52,7 +93,7 @@ export const SwitchesFlip: Story = {
   beforeEach: keepSettings,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    for (const name of ['Barge-in', 'Auto-submit']) {
+    for (const name of ['Interrupt by speaking', 'Send when you pause']) {
       const toggle = canvas.getByRole('switch', { name })
       const before = toggle.getAttribute('aria-checked')
       await userEvent.click(toggle)
@@ -68,7 +109,7 @@ export const SaveKeepsTheForm: Story = {
   beforeEach: keepSettings,
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement)
-    await userEvent.selectOptions(canvas.getByLabelText('LLM provider'), 'ollama')
+    await userEvent.selectOptions(canvas.getByLabelText('Replies come from'), 'ollama')
     const model = canvas.getByLabelText('Model')
     await userEvent.clear(model)
     await userEvent.type(model, 'story-model')

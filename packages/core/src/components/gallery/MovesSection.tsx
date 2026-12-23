@@ -33,15 +33,18 @@ function Choice({ label, say, playing, onPress }: ChoiceProps) {
 export function MovesSection({ name, scene }: GalleryProps) {
   const [status] = useSimpleStore(StageState) as [StageStatus, unknown]
   const [{ selectedModel }] = useSimpleStore(AvatarState)
-  const [playing, setPlaying] = useState<Move>()
+  const [playing, setPlaying] = useState<{ move: Move; all: boolean }>()
   const end = useRef<() => void>(undefined)
   useEffect(() => () => end.current?.(), [])
+  const play = (moves: readonly Move[]) => {
+    end.current?.()
+    end.current = playMoves(moves, (move) => setPlaying(move && { move, all: moves.length > 1 }))
+  }
 
   if (!status.ready) return <p>The avatar is on its way.</p>
 
   const { gestures, together, orders } = movesFor(scene.stage, status)
-  const moves = gestures.map(({ id }) => id as Move)
-  const now = gestures.find(({ id }) => id === playing)
+  const at = gestures.findIndex(({ id }) => id === playing?.move)
   return (
     <>
       <p>Press a move, or say its words to {name ?? 'the avatar'}.</p>
@@ -56,7 +59,7 @@ export function MovesSection({ name, scene }: GalleryProps) {
                 className="gallery-main"
                 onClick={() => {
                   if (playing) direct({ do: 'stop' })
-                  else end.current = playMoves(moves, setPlaying)
+                  else play(gestures.map(({ id }) => id as Move))
                 }}
               >
                 {playing ? (
@@ -67,20 +70,17 @@ export function MovesSection({ name, scene }: GalleryProps) {
                 {playing ? 'Stop' : 'Play them all'}
               </button>
               <span role="status">
-                {now && `${now.label}, ${gestures.indexOf(now) + 1} of ${gestures.length}`}
+                {playing?.all && `${gestures[at].label}, ${at + 1} of ${gestures.length}`}
               </span>
             </div>
             <ul className="gallery-moves">
-              {gestures.map(({ id, label, say, actions }) => (
+              {gestures.map(({ id, label, say }) => (
                 <Choice
                   key={id}
                   label={label}
                   say={say}
-                  playing={id === playing}
-                  onPress={() => {
-                    end.current?.()
-                    direct(actions)
-                  }}
+                  playing={id === playing?.move}
+                  onPress={() => play([id as Move])}
                 />
               ))}
             </ul>

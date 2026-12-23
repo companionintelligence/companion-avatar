@@ -139,6 +139,7 @@ export function MemoryHistorySection({
   };
   const quietButtonStyle: React.CSSProperties = {
     width: "fit-content",
+    minHeight: "2.75rem",
     padding: isXR ? "0.7rem 0.85rem" : "0.55rem 0.7rem",
     border: "0.0625rem solid var(--border)",
     borderRadius: "var(--radius-md)",
@@ -158,6 +159,7 @@ export function MemoryHistorySection({
     ...quietButtonStyle,
     width: "100%",
     display: "flex",
+    alignItems: "center",
     justifyContent: "space-between",
     gap: "0.5rem",
     textAlign: "left",
@@ -170,10 +172,10 @@ export function MemoryHistorySection({
 
   return (
     <section aria-label="History" style={{ marginBottom: "1rem" }}>
-      <div style={headerStyle}>
+      <h3 style={headerStyle}>
         <History size={13} aria-hidden />
-        <span>History</span>
-      </div>
+        History
+      </h3>
       <div
         style={{
           display: "grid",

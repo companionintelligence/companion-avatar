@@ -8,7 +8,6 @@ import type { ActivationState } from '../../services/llm/config/llmConfig'
 import { ControlPanel } from './ControlPanel'
 import { SettingsPanel } from './SettingsPanel'
 import type { SceneActions } from '../scene/Scene3D'
-import { useXRLayout } from '../../utils/useXRLayout'
 import { isNativeShell } from '../../config/nativeShell'
 import { describeTalkReason } from '../../services/talk/talkService'
 import { useTalkService } from '../../services/talk/useTalkService'
@@ -54,7 +53,6 @@ export const ControlOverlay = memo(({
   const [xrMode, setXrMode] = useState<XRSessionMode | null>(null)
   const [xrSessionActive, setXrSessionActive] = useState(false)
   const [xrSupport, setXrSupport] = useState({ ar: false, vr: false })
-  const { isXR } = useXRLayout()
   const talk = useTalkService()
   
   // Changing the display mode must never change microphone permission or voice intent.
@@ -121,20 +119,25 @@ export const ControlOverlay = memo(({
   const showXRControls = !isNativeShell() || xrSupport.ar || xrSupport.vr || xrSessionActive
 
   const xrStatusText = useMemo(() => {
-    if (xrSessionActive) return `XR: active (${xrMode || 'unknown'})`
-    if (xrSupport.ar || xrSupport.vr) return 'XR: ready'
-    return 'XR: unavailable'
+    if (xrSessionActive) return xrMode === 'immersive-vr' ? 'VR is on' : 'AR is on'
+    const ready = [xrSupport.vr && 'VR', xrSupport.ar && 'AR'].filter(Boolean)
+    return ready.length ? `${ready.join(' and ')} ready` : ''
   }, [xrSessionActive, xrMode, xrSupport])
   return (
     <>
-      {/* Control Buttons */}
+      <ToggleButton
+        isVisible={isButtonsVisible}
+        onToggle={() => setIsButtonsVisible(!isButtonsVisible)}
+        label="Controls"
+        position="bottom-left"
+      />
       <ControlPanel
         config={config} 
         isRecording={config.microphone}
         handleAppStateChange={handleAppStateChange}
         onEnterARMode={showXRControls ? handleEnterARMode : undefined}
         onEnterVRMode={showXRControls ? handleEnterVRMode : undefined}
-        onExitXR={showXRControls ? handleExitXR : undefined}
+        onExitXR={xrSessionActive ? handleExitXR : undefined}
         onRecenter={handleRecenter}
         onScaleUp={handleScaleUp}
         onScaleDown={handleScaleDown}
@@ -147,16 +150,6 @@ export const ControlOverlay = memo(({
         isVisible={isButtonsVisible}
       />
 
-      {/* Controls Toggle Button */}
-      <ToggleButton
-        isVisible={isButtonsVisible}
-        onToggle={() => setIsButtonsVisible(!isButtonsVisible)}
-        label={"Controls"}
-        position="bottom-left"
-        size={isXR ? 44 : 32}
-      />
-
-      {/* Connection settings */}
       <SettingsPanel
         isOpen={showSettings}
         onClose={() => setShowSettings(false)}

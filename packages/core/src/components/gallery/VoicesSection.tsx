@@ -28,6 +28,10 @@ export function VoicesSection({ name, voice, agent }: GalleryProps) {
   const [playing, setPlaying] = useState<string>()
   const stop = useRef<() => void>(undefined)
   useEffect(() => () => stop.current?.(), [])
+  // The avatar may be asked something meanwhile, and two voices at once are hard to follow.
+  useEffect(() => {
+    if (status === 'thinking' || status === 'speaking') stop.current?.()
+  }, [status])
 
   const shown = characterFor(selectedModel)
   const recorded = Boolean(shown && voice.recordings && recordingsOf(voice.recordings, lineOf(shown)))
@@ -72,7 +76,10 @@ export function VoicesSection({ name, voice, agent }: GalleryProps) {
             </button>
             <div>
               <strong>{character.name}</strong>
-              <small>{accents[character.voice.accent]}</small>
+              <small>
+                {accents[character.voice.accent]}
+                {!recordingsOf(character.id, lineOf(character)) && ', in a voice of this device'}
+              </small>
               <p>“{lineOf(character)}”</p>
             </div>
           </li>

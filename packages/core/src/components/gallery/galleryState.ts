@@ -22,6 +22,41 @@ export const GalleryState = createSimpleStore({
   section: asked ?? (SECTIONS[0] as Section)
 })
 
-export const openGallery = () => GalleryState.set((prev) => ({ ...prev, open: true, pressed: true }))
+/** The address of this page with the gallery at a section, or without the gallery. */
+function addressWith(section?: Section): URL {
+  const address = new URL(location.href)
+  if (section) address.searchParams.set('gallery', section)
+  else address.searchParams.delete('gallery')
+  return address
+}
 
-export const closeGallery = () => GalleryState.set((prev) => ({ ...prev, open: false }))
+/** The browser's Back button closes it again. On a phone it covers half of the page. */
+export function openGallery(): void {
+  const { open, section } = GalleryState.get()
+  if (!open) history.pushState({ gallery: true }, '', addressWith(section))
+  GalleryState.set((prev) => ({ ...prev, open: true, pressed: true }))
+}
+
+export function closeGallery(): void {
+  if (!GalleryState.get().open) return
+  GalleryState.set((prev) => ({ ...prev, open: false }))
+  if (history.state?.gallery) history.back()
+  else history.replaceState(history.state, '', addressWith())
+}
+
+/** The address goes along, so that a reload, or Back from another scene, opens the gallery where it was. */
+export function showSection(section: Section): void {
+  history.replaceState(history.state, '', addressWith(section))
+  GalleryState.set((prev) => ({ ...prev, section }))
+}
+
+if (typeof window !== 'undefined')
+  window.addEventListener('popstate', () => {
+    const section = galleryInUrl(location.search)
+    GalleryState.set((prev) => ({
+      ...prev,
+      open: section !== undefined,
+      pressed: false,
+      section: section ?? prev.section
+    }))
+  })

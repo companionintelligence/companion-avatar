@@ -34,24 +34,19 @@ export const ChatOverlay = memo(({
       e.preventDefault()
       handleSubmit(currentInputMessage)
     }
-  }, [agent.actions, currentInputMessage, handleSubmit])
-
-
+  }, [currentInputMessage, handleSubmit])
 
   return (
-    <>
-      {/* Chat Input */}
-      <ChatInput
-        message={currentInputMessage}
-        onMessageChange={setCurrentInputMessage}
-        onSubmit={handleSubmit}
-        onKeyPress={handleKeyPress}
-        isRecording={config.microphone}
-        vadListening={agent.state.vadIsListening}
-        vadDetecting={agent.state.vadIsDetecting}
-        sttTranscript={agent.state.currentTranscript}
-        sttListening={agent.state.sttIsListening}
-      />
-    </>
+    <ChatInput
+      message={currentInputMessage}
+      onMessageChange={setCurrentInputMessage}
+      onSubmit={handleSubmit}
+      onKeyPress={handleKeyPress}
+      isRecording={config.microphone}
+      vadListening={agent.state.vadIsListening}
+      vadDetecting={agent.state.vadIsDetecting}
+      sttTranscript={agent.state.currentTranscript}
+      sttListening={agent.state.sttIsListening}
+    />
   )
 })
