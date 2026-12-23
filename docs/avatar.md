@@ -36,6 +36,7 @@ What a model must carry to lip-sync + emote + animate. Two families:
 |---|---|---|
 | **Body rig** | RPM bones: `Hips, Spine, Spine1, Spine2, Neck, Head, LeftEye, RightEye`, arm/leg chains | VRM **humanoid** bones (mapped) |
 | **Animation** | shared `GLB_CLIPS` target RPM bone names directly | `VRMA_CLIPS` retargeted via the humanoid map (`@pixiv/three-vrm-animation`) |
+| **Steps and gestures** | made over for the skeleton at hand, whose joints are found by name ([`joints.ts`](../packages/engine/src/motion/joints.ts), [how](animation.md#from-a-recording-to-an-avatar)) | the same, by the humanoid map |
 | **Visemes** | 14 Oculus `viseme_*` morph targets (prefix mandatory) | 5 VRM mouth expressions `aa/ee/ih/oh/ou` |
 | **Emotes** | ARKit-52 morph targets (eye/brow/mouth/cheek/jaw/nose) | VRM expression presets + custom expressions |
 
@@ -129,7 +130,8 @@ the files come from is in [NOTICE.md](../NOTICE.md).
 ### Who they are
 
 `CAST` in `services/characters/characters.ts` gives some avatars a name to answer to, a job that goes with their clothes, a
-line for a connected model to play them by, and a voice. A scene names one of them as its `host`.
+line for a connected model to play them by, and [a voice](VOICE-PIPELINE.md#whose-voice). [A scene](SCENES.md) names one of
+them as its `host`.
 
 | | Name | Key in `AvatarOptions` | Other clothes |
 |---|---|---|---|
@@ -152,9 +154,9 @@ a name, and no other name begins with it (`characters.node.test.ts`).
 
 ### The picker
 
-`AvatarPicker` in the settings has the avatar on screen on top, with their other clothes, and everybody there is below, as
-pictures, in the sections of `ROSTER` (`services/characters/roster.ts`). Its stories show each state. The address of a
-model of your own goes in the box under it.
+`AvatarPicker` is in the settings and on the gallery's People page. It has the avatar on screen on top, with their other
+clothes, and everybody there is below, as pictures, in the sections of `ROSTER` (`services/characters/roster.ts`). Its
+stories show each state. The address of a model of your own goes in the box under it in the settings.
 
 A choice is stored as a path, so a file that is renamed or removed needs a line in `REPLACED_MODELS`
 (`avatarState.ts`), which opens what took its place.
@@ -248,15 +250,22 @@ flowchart LR
   mat --> rest["canonicalize humanoid rest pose<br/>(legs straight — VRMA clips don't fold them)"]
   rest --> exp["bind VRM expressions:<br/>5 visemes + presets + ARKit-52 custom"]
   exp --> vrm["export .vrm (io_scene_vrm)"]
+  vrm --> bind["optimize, then bring the mesh<br/>into the skeleton's pose"]
 ```
 
-Entry: `pipeline/generate_vrm.py` + `lib/vrm_export.py`. The exported `.vrm` drops into the
-catalog like any VRM and is validated visually via the capture harness before shipping.
-Known residual: a few extreme overhead-arm gesture clips shear the forearm; idle/talking/
-gentle gestures render clean.
+Entry: `pipeline/generate_vrm.py` + `lib/vrm_export.py`. The export moves the skeleton into a T-pose and
+leaves the mesh in HumGen's A-pose, so raised arms would stretch. `scripts/rebind-aria-vrm.mjs` brings the
+two together before the file ships ([commands](../pipeline/README.md#native-vrm-10-path-generate_vrmpy--the-recommended-avatar-export)).
+After that the `.vrm` drops into the catalog like any VRM and is validated visually via the capture harness.
+
+[`vrmBind.node.test.ts`](../packages/core/src/components/scene/avatar/vrmBind.node.test.ts) measures in every VRM of the
+app whether the hands of the mesh are at the hands of the skeleton.
+[`gestures.node.test.ts`](../packages/engine/src/motion/gestures.node.test.ts) plays every gesture on Aria, and fails
+when an elbow or a wrist bends further than a body can.
 
 ## Avatar switching
 
 `AvatarModel` loads `AvatarState.selectedModel` (not a hardcoded default) and is **keyed**
-by it, so switching remounts with fresh morph targets, skeleton family, and startup greet —
-every catalog avatar is exercisable (and captured in the WebP gallery / render matrix).
+by it, so switching remounts with fresh morph targets, skeleton family, and startup greet. The
+[render matrix](../tests/render-matrix.spec.ts) loads every avatar of the catalog in turn, and the
+[visual tests](visual-tests/) have films of some of them.

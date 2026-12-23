@@ -16,7 +16,7 @@ flowchart LR
   dynamics --> acts
   subgraph body["body.update()"]
     acts["gestures"] --> steps["walk, turn, chair"] --> talk["talking hands"] --> feet["weight,<br/>feet on the floor"]
-    feet --> arms["point, touch"] --> last["face to the front,<br/>hands out of the body"]
+    feet --> arms["point, touch,<br/>hands up or held out"] --> last["face to the front,<br/>hands out of the body"]
   end
   last --> chains["hair and clothes"]
 ```
@@ -38,7 +38,7 @@ The engine part is plain maths on a skeleton, without a renderer, so its tests p
 
 ## Gestures
 
-A visitor asks for a gesture in their own words or with a button under **Move**. The words are in
+A visitor asks for a gesture in their own words, or with a button under **Move** or in the gallery. The words are in
 [`commands.ts`](../packages/engine/src/walk/commands.ts), the clips in
 [`gestures.ts`](../packages/engine/src/motion/gestures.ts).
 
@@ -71,6 +71,20 @@ A visitor asks for a gesture in their own words or with a button under **Move**.
 | `nod` · `shake` · `spin` | “Nod” · “Shake your head” · “Do a spin” | none: the head and the walker do them | |
 
 A gesture with more than one clip never takes the same one twice running, so two dances in a row are different ones.
+Gestures in one sentence take turns: after “Wave, then clap” the clapping begins when the wave is over. A gesture asked for
+later takes over from the one under way.
+
+### Hands up, and hands held out
+
+These have no clip either. `body.ts` puts the hand where it has to be, measured from the avatar's own shoulder.
+
+| For example | Hand | For how long |
+| --- | --- | --- |
+| “Raise your hand”, “Put your hands up” | one or both go up | 3 seconds |
+| “High five”, “Shake my hand” | the right one is held out to the visitor | until theirs meets it, 7 seconds at most |
+
+On a flat screen no hand can meet it. There the avatar goes through with it alone after about a second and a half.
+[`HEADSET.md`](HEADSET.md#your-hand-and-its-hand) says how a visitor's hand meets it in a headset.
 
 ### From a recording to an avatar
 
@@ -99,7 +113,8 @@ whatever is playing. Mend a fault in one of these steps or in how the clip is cu
 3. Add its cut to `GESTURES`: the file, the stretch from hands coming up to hands down again, in seconds, and whether
    the clip has the legs (`legs`) and the head (`head`).
 4. Give it a button in [`stageCommands.ts`](../packages/core/src/services/stage/stageCommands.ts), and a face in
-   `avatarBody.ts` where one helps.
+   `avatarBody.ts` where one helps. The gallery finds it by itself
+   ([test](../packages/core/src/components/gallery/galleryContent.node.test.ts)).
 5. Play it on every kind of skeleton:
 
 ```sh
@@ -158,13 +173,15 @@ The personality chosen in the settings shows in how the avatar carries itself. T
 | Feet hold still while walking, stepping back and turning on the spot, and one is always on the floor | [`body.node.test.ts`](../packages/engine/src/motion/body.node.test.ts) |
 | Hands swing past the hips and come to lie on the thighs, without a jump | the same |
 | Hips on the seat, soles on the floor, and up again | the same |
-| Whoever sets off from their own idle keeps their hands by their sides | [`idlePose.node.test.ts`](../packages/core/src/components/scene/avatar/idlePose.node.test.ts) |
 | The nearer hand gets to a thing in reach, and stretches toward one that is not | the same |
+| Hands go up and come down without a jump or a knock, and a hand held out is where the visitor's can meet it | the same |
+| Whoever sets off from their own idle keeps their hands by their sides | [`idlePose.node.test.ts`](../packages/core/src/components/scene/avatar/idlePose.node.test.ts) |
+| Gestures in one sentence take turns, and a hand held out waits for the visitor's or goes through with it alone | [`director.node.test.ts`](../packages/engine/src/walk/director.node.test.ts) |
 | Somebody left alone for two minutes is never still for long, and never repeats | [`poise.node.test.ts`](../packages/engine/src/motion/poise.node.test.ts) |
 | The hands stop with the line | [`talk.node.test.ts`](../packages/engine/src/motion/talk.node.test.ts) |
 | The head goes with the words and comes to rest after them | [`poise.node.test.ts`](../packages/engine/src/motion/poise.node.test.ts) |
 | The eyes hold still while the head nods, turns and tilts | [`avatarDynamics.node.test.ts`](../packages/core/src/services/emote/avatarDynamics.node.test.ts) |
-| Each personality moves in its own way, and the last gesture asked for wins | [`avatarBody.node.test.ts`](../packages/core/src/components/scene/avatar/avatarBody.node.test.ts) |
+| Each personality moves in its own way, and a new gesture takes over from the one before | [`avatarBody.node.test.ts`](../packages/core/src/components/scene/avatar/avatarBody.node.test.ts) |
 | Nothing that travels, and no yawn, is played by chance | [`animationService.node.test.ts`](../packages/core/src/services/animation/animationService.node.test.ts) |
 
 ## The mixer

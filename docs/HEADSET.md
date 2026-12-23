@@ -1,8 +1,8 @@
 # In a headset, or through a phone's camera
 
 Open **Controls** and choose **Enter VR** to stand in the scene with the avatar, or **Enter AR** to have the avatar
-stand in your own room. The buttons are greyed out in a browser without WebXR. Most of what [SCENES.md](SCENES.md) lists
-can be said here too. Entering never turns on the microphone.
+stand in your own room. The buttons are greyed out in a browser without WebXR. [SCENES.md](SCENES.md#what-to-say) lists
+what you can say. Entering never turns on the microphone.
 
 ## The panel
 
@@ -21,7 +21,8 @@ with an index finger. It stays where it is while you look around, and comes alon
 | **Hide** | Puts the panel away. **Menu**, in the same spot, brings it back. So does A, B, X or Y on a controller |
 
 June takes one question at a time: press **Send voice** when you have asked it. There is no talk button where the browser
-cannot recognize speech and no server does it instead.
+cannot recognize speech and no server does it instead. Nor is there one before you have allowed your speech to be sent,
+which only the page can ask you.
 
 ## In a scene
 
@@ -29,11 +30,28 @@ cannot recognize speech and no server does it instead.
 | --- | --- |
 | Send the avatar somewhere | Point at the floor and select |
 | Be shown a thing | Point at it until its name appears, and select |
+| Start or stop it | Select it again when the avatar has got there. The name has changed to what that does, such as “Light the stove” |
+| Say which one you mean | Point at it and call it “that”: “What’s that?”, “Go to that”, “Turn that on” |
+| Get a wave | Select the avatar |
 | Go somewhere yourself | Push the left stick. The edge of the view darkens while you move |
 | Turn yourself | Push the right stick, 30 degrees at a time |
 
 You stay on the scene's floor, out of its furniture and out of the avatar. If your device is set to reduce motion, the
 left stick takes you half a metre at a time instead, and nothing glides or darkens.
+
+“That” is the thing nearest to where your hand points, or pointed in the last eight seconds. “Over there” is the spot on
+the floor itself. Hold your hand still for a moment: a spot that it only passes over does not count, and neither does the
+floor at your own feet.
+
+## Your hand and its hand
+
+Say “Give me a high five” or “Shake my hand”, or press **High five** or **Shake hands** under **Gestures**. The avatar
+steps up to about a metre away and holds out its right hand. Bring either of your hands to its palm, bare or with a
+controller in it. A high five claps, a handshake goes on for a moment longer, and a controller gives a tap. Without a
+hand to meet, the avatar lowers its own after seven seconds. “Stop” lowers it at once.
+
+On a phone there is no hand to follow, so the avatar goes through with it alone. On Apple Vision Pro the page does not
+ask to follow your hands, because that shows a permission sheet and a pinch works without it. Expect the same there.
 
 ## In your own room
 
@@ -44,7 +62,7 @@ left stick takes you half a metre at a time instead, and nothing glides or darke
 Then ask as you would in a scene. Point at the floor and select to send the avatar there, or point and say “go over
 there”. The left stick steers it. It walks around the furniture that your headset knows of. “Have a seat” works when the
 headset has marked a couch, a bench, a chair or a stool with clear floor in front of it. The scene's own things are not
-in your room, so they are not offered either.
+in your room, so they are not offered either, and there is nothing for “that” to mean.
 
 What a headset knows of a room can be incomplete or wrong. The ways it finds are for the avatar. Watch your own step.
 
@@ -64,6 +82,9 @@ The shape of your room is read frame by frame to place the avatar and to steer i
 no model is told of it. All it changes in what the avatar says is whether “have a seat” is among its suggestions. In a
 scene the headset is not asked about your room at all.
 
+Where your hands are is read frame by frame too, to draw them, to point with them, and to see whether one has met the
+avatar's. Nothing keeps it.
+
 The pictures of controllers and hands are fetched from `cdn.jsdelivr.net`. Without that host they are not drawn, and
 everything still works.
 
@@ -81,6 +102,9 @@ origin is moved until it is.
   [`Walker`](../packages/engine/src/walk/navigation.ts).
 - [`RealRoomState`](../packages/core/src/services/stage/realRoom.ts) tells the page what is going on in the room: looking
   for a floor, choosing a place, here, or lost.
+- [`useHands`](../packages/core/src/components/scene/xr/useHands.ts) finds the visitor's palms: the grip of a controller,
+  or a joint in the palm of a bare hand. [`Stage.tsx`](../packages/core/src/components/scene/stage/Stage.tsx) tells the
+  [`Director`](../packages/engine/src/walk/director.ts) when one is within 14 cm of the avatar's.
 - A scene that takes a picture of itself, such as a shadow from above, sets `gl.xr.enabled` to `false` for it and puts
   back the render target that it found. Otherwise three.js takes the picture from the visitor's eyes, the headset sees no
   further than that other camera from then on, and the frame is drawn on the page and not in the headset.
@@ -92,6 +116,9 @@ origin is moved until it is.
 | Every button on the panel is at least 22 mm high and wide, and the panel never hangs in front of the avatar's face | [`panel.node.test.ts`](../packages/core/src/components/scene/xr/panel.node.test.ts) |
 | The name of a thing hangs clear of the avatar's face, whatever the avatar stands in front of | [`tagPlace.node.test.ts`](../packages/core/src/components/scene/xr/tagPlace.node.test.ts) |
 | The sticks keep a visitor on the floor, out of the furniture and off the avatar | [`visitor.node.test.ts`](../packages/core/src/components/scene/xr/visitor.node.test.ts) |
+| The avatar steps up for a high five or a handshake, waits for a hand, and lowers its own when none comes | [`director.node.test.ts`](../packages/engine/src/walk/director.node.test.ts) |
+| “That” is what the visitor points at, for a moment, and only a word when they point at nothing | the same, and [`commands.node.test.ts`](../packages/engine/src/walk/commands.node.test.ts) |
+| A hand means a spot by staying on it, and not by passing over it | [`placing.node.test.ts`](../packages/core/src/components/scene/xr/placing.node.test.ts) |
 | The avatar is put on clear floor, at least a metre away, and only where the visitor means it | [`placing.node.test.ts`](../packages/core/src/components/scene/xr/placing.node.test.ts), [`placement.node.test.ts`](../packages/core/src/components/scene/xr/placement.node.test.ts) |
 | It keeps its spot in the room when the device corrects itself or is recentered | [`realFloor.node.test.ts`](../packages/core/src/components/scene/xr/realFloor.node.test.ts) |
 | A gap in tracking under 0.75 s goes unnoticed. After a longer one nothing moves until the visitor says so | [`tracking.node.test.ts`](../packages/core/src/components/scene/xr/tracking.node.test.ts) |
@@ -111,8 +138,13 @@ seconds.
 node scripts/check-june-xr.mjs http://localhost:5173 --pictures=/tmp/headset
 ```
 
+It does not try a high five, a handshake or “that”. The tests above cover the avatar's side of those. Nothing tests how
+the visitor's hands are followed.
+
 The emulator has perfect tracking, clean surfaces and no weight. Try these on a device before you rely on them:
 
+- a high five and a handshake, with bare hands, with controllers and on Vision Pro, and whether 14 cm feels right
+- “that” and “over there” with a hand that is not quite still
 - the ring, the floor and the furniture in a room that nobody has tidied, and with no room set up on the headset
 - a look and a pinch on Vision Pro, and hands that shake
 - talking in the headset's own browser, with its question about the microphone

@@ -102,7 +102,7 @@ knows, and its [tests](../packages/core/src/services/characters/castVoice.node.t
 
 | Mode | What a character speaks with |
 |---|---|
-| `browser` | Their recordings, while every word is scripted. Otherwise a voice of the device with their gender and accent ([how it is chosen](../packages/core/src/services/tts/deviceVoice.node.test.ts)). |
+| `browser` | A host in their own scene, while every word is scripted: their recordings. Anybody else, and with a model connected: a voice of the device with their gender and accent ([how it is chosen](../packages/core/src/services/tts/deviceVoice.node.test.ts)). |
 | `headtts` | Their own Kokoro voice. |
 | `local`, `pocket` | One of the engine's voices that is like theirs. |
 | `remote` | The server's own voice. It may not know Kokoro's names, so it is never sent one. |

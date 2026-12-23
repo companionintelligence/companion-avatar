@@ -1,16 +1,23 @@
 # Architecture — CI Spatial Companion (Embodied Agent)
 
 How the whole system fits together: a talking, emoting 3D avatar you converse with, in
-the browser and in XR. This doc is the map; [`animation.md`](animation.md) details the
-body-animation mixer and [`avatar.md`](avatar.md) details the avatar + facial systems.
+the browser and in XR. This doc is the map; [`animation.md`](animation.md) describes how the
+body moves (gestures, personalities and the mixer), [`avatar.md`](avatar.md) details the avatar
++ facial systems, and [`SCENES.md`](SCENES.md) lists the scenes and what can be asked for in them.
 
 ## What an "embodied agent" is here
 
 A normal chat agent returns text. An **embodied agent** turns each response into a
 performance: the avatar **speaks** (TTS), **lip-syncs** (visemes), shows a **facial
-emotion** (emote), and plays a **body gesture** (animation) — rendered as a 3D character
+emotion** (emote), and **moves its hands** with the words — rendered as a 3D character
 on desktop, mobile, or a spatial headset. Two puppetry systems run in parallel: one for
-the **face** (visemes + emotes), one for the **body** (the animation mixer).
+the **face** (visemes + emotes), one for the **body** (steps, gestures and talking hands,
+laid over the animation mixer).
+
+The avatar also does what the visitor asks: it walks, sits, shows things and makes
+gestures. Orders come from the visitor's words and buttons. A reply can give none
+([test](../packages/core/src/services/useAgent.stage.dom.test.tsx)), though it can name
+a clip to play at a word ([how](animation.md#the-mixer)).
 
 ## Monorepo
 
@@ -18,6 +25,7 @@ the **face** (visemes + emotes), one for the **body** (the animation mixer).
 flowchart TD
   subgraph packages
     core["packages/core<br/>shared library: services + scene + UI + platform"]
+    engine["packages/engine<br/>rigs · lip-sync · motion · walking · orders"]
   end
   subgraph apps
     web["apps/web<br/>WebXR SPA · marketplace container (nginx)"]
@@ -26,16 +34,18 @@ flowchart TD
   end
   web --> core
   vp --> core
+  core --> engine
   web -. "same-origin /api" .-> proxy
   proxy -. "upstream" .-> ext["Ollama / OpenAI-compat / CI-Server / CosyVoice"]
 
-  assets["assets/{avatars,animations}<br/>single source"] -->|"pack-assets.mjs (pre-build)"| web
+  assets["assets/{avatars,animations,props,environments,voices}<br/>single source"] -->|"pack-assets.mjs (pre-build)"| web
   assets -->|"pack-assets.mjs"| vp
 ```
 
 | Package / App | Stack | Role |
 |---|---|---|
 | `packages/core` | React 19 · three.js · @react-three/fiber · @pixiv/three-vrm | All services, the 3D scene, UI components, platform tiers — consumed by every app |
+| `packages/engine` | TypeScript · three.js | What needs no page: rigs, lip-sync, motion, walking and the orders to the avatar. Its tests run in Node |
 | `apps/web` | Vite 6 · nginx | The WebXR SPA; built into the marketplace container |
 | `apps/vision-pro` | Vite · `@webspatial/*` | Native spatial build (visionOS; Android XR / Pico roadmap) |
 | `apps/proxy` | Hono · Node ≥20 | Same-origin BFF that streams chat + TTS from a configurable upstream, keeping keys server-side |
@@ -47,28 +57,31 @@ flowchart LR
   mic([Mic]) --> vad[VAD] --> stt["STT / Whisper"]
   txt([Text input]) --> agent
   stt --> agent{{useAgent<br/>orchestrator}}
-  agent --> llm[LLM<br/>Ollama · OpenAI · proxy · WebLLM]
+  agent -->|"orders"| stage[Stage<br/>walks · gestures · things]
+  agent -->|"the rest"| llm[LLM<br/>Ollama · OpenAI · proxy · WebLLM]
   llm --> resp[Response text]
   resp --> tts[TTS<br/>word timings]
   resp --> emo[emotion detect]
   tts --> vis[Viseme service<br/>lip-sync]
+  tts --> hands[Talking hands]
   emo --> face[Emote service<br/>facial expression]
-  emo --> body[Animation service<br/>body gesture]
   vis --> rig
   face --> rig
-  body --> rig[Avatar rig]
+  hands --> rig
+  stage --> rig[Avatar rig]
   rig --> render[["three.js render<br/>WebGL · WebGPU · WebXR · WebSpatial"]]
 ```
 
 ## A conversation turn (sequence)
 
-The load-bearing wiring lives in `useAgent.ts`: on each response it builds a reaction and
-drives all three puppetry services.
+The load-bearing wiring lives in `useAgent.ts`: it carries out the orders in what the visitor
+said, sends the rest to the model, and has the face, the mouth and the hands go with the reply.
 
 ```mermaid
 sequenceDiagram
   participant U as User
   participant AG as useAgent
+  participant ST as Stage (orders)
   participant LLM as LLM service
   participant TTS as TTS service
   participant EM as Emote (face)
@@ -77,20 +90,27 @@ sequenceDiagram
   participant AV as AvatarModel (useFrame)
 
   U->>AG: text / speech (STT)
-  AG->>LLM: messages (stream)
+  AG->>ST: takeOrders(text), carried out at once
+  AG->>LLM: what is left of it (stream)
   LLM-->>AG: response text (chunks)
   AG->>TTS: synthesize → word timings (whisper)
   Note over AG: createReactionFromMessage(text)<br/>detectEmotionFromText → emotion + intensity
   AG->>EM: performAction({emotion})
-  AG->>AN: performAction({category, immediate})
+  AG->>AN: performAction({clip}) for a [gesture:NAME] tag
   AG->>VI: generateSequence(whisper)
   loop every frame
+    ST->>AV: where it stands, sits, looks and reaches
     AV->>AN: update(delta)
     AV->>VI: update + applyToRig(delta)
     AV->>EM: update + applyToVRM/MorphTargets
   end
-  Note over U: barge-in — a user "stop/wait" aborts the LLM stream<br/>(shouldTriggerBargeIn) and relaxes the performance
+  Note over U: a new message or utterance, or Stop, cancels the reply<br/>(cancelTurn): the LLM stream, the speech and the tags
 ```
+
+A sentence that is only an order asks no model
+([test](../packages/core/src/services/useAgent.stage.dom.test.tsx)). The avatar carries it out and, where there is
+something to say, says a few words of its own. [`SCENES.md`](SCENES.md#how-it-works) says how an order gets from
+the words to the walk.
 
 ## Service orchestration
 
@@ -107,9 +127,10 @@ flowchart TD
   useAgent --> visemes
   useAgent --> emotes
   useAgent --> animations
+  useAgent --> stage
   llm -->|response| reaction["integration/<br/>createReactionFromMessage"]
   reaction -->|"{emotion}"| emotes
-  reaction -->|"{category}"| animations
+  llm -->|"[gesture:NAME]"| animations
   tts -->|whisper| visemes
 ```
 
@@ -121,13 +142,16 @@ flowchart TD
 | VAD | `services/vad` | Voice-activity detection to gate STT |
 | Viseme | `services/visemes` | `whisper → sequence → rig`; 14 Oculus visemes (GLB) or 5 VRM mouth expressions — see [avatar.md](avatar.md#face-visemes--lip-sync) |
 | Emote | `services/emote` | Emotion → facial morphs/expressions + blink/gaze/ticks + barge-in relax |
-| Animation | `services/animation` | The body **mixer** — crossfade, queue, personality cycling — see [animation.md](animation.md) |
+| Animation | `services/animation` | The body **mixer** — the idle, the clips a reply names, crossfade and queue — see [animation.md](animation.md#the-mixer) |
+| Stage | `services/stage` | Orders to the avatar's body, what it answers to them, and the buttons for them — see [SCENES.md](SCENES.md) |
+| Characters | `services/characters` | Who the avatars are, their voices and clothes, and the shelves of the picker — see [avatar.md](avatar.md) |
 | Conversation | `services/conversation` | Message history |
 | **Agent** | `services/useAgent` | Orchestrates all of the above into one `agent` object |
 
 ## Rendering & platform
 
-`Scene3D` mounts `AvatarModel` inside an `@react-three/xr` session; `packages/core/src/platform`
+`Scene3D` mounts the room of the open scene, and a `Stage` with `AvatarModel` on it, inside an
+`@react-three/xr` session; `packages/core/src/platform`
 detects the **surface** and picks a render preset (see [WEBSPATIAL-PLAN.md](WEBSPATIAL-PLAN.md)).
 
 | Surface | Detect | Render preset (DPR · shadows · post · foveation · WebGPU · fps) |
@@ -159,7 +183,8 @@ retarget an LLM), merged as `localStorage > /config.json > build-time defaults`.
 
 ## Where to look next
 
-- **Body animation + the mixer + calling animations from the LLM** → [`animation.md`](animation.md)
+- **How the body moves: gestures, personalities and the mixer** → [`animation.md`](animation.md)
+- **The scenes, their hosts, and what to ask for** → [`SCENES.md`](SCENES.md)
 - **Avatars, the rig contract, visemes/emotes, facial tiers, the HumGen→VRM pipeline** → [`avatar.md`](avatar.md)
 - **Virtual and augmented reality: the panel, moving, the avatar in your own room** → [`HEADSET.md`](HEADSET.md)
 - **Testing (unit → visual WebP → E2E)** → [`TESTING-PIPELINE.md`](TESTING-PIPELINE.md)

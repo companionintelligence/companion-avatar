@@ -2,7 +2,7 @@
 
 Walk is a WebXR experiment for clear, level indoor spaces. The routes move the **avatar**. Keep your own path clear and observe your headset boundary. Furniture, people, stairs, drop-offs and other hazards can be absent or wrong in a room model. Stay indoors and off roads. The software never guides a person through a space.
 
-Walk is a page of its own. For a headset in the app itself, see [HEADSET.md](HEADSET.md).
+Walk is a page of its own, opened with `?walk=` and the ID of a story. The app has scenes to walk about in, many more things to ask for and its own way into a headset. Read [SCENES.md](SCENES.md) for its scenes and orders, and [HEADSET.md](HEADSET.md) for a headset or a phone's camera.
 
 ## Start in the courtyard
 
@@ -17,13 +17,13 @@ Start the built web app with the [README preview commands](../README.md#walk-wit
 
 1. Click the paving on the opposite side of the planter. Follow the dots as the character turns and walks. Select another spot to redirect.
 2. Choose **Follow** and use **More → Move me** to move your marker across the courtyard. The character aims for a point beside you and waits when close.
-3. **Stay** cancels motion. **Come** brings the character to you once. **Explore** tries nearby destinations, pausing between walks.
+3. **Stay** cancels motion. **Come** brings the character to you once. **Explore** tries nearby destinations, pausing between walks, until you choose something else.
 4. **More** has single steps: **Closer**, **Step back**, **To my left** and **To my right**.
 5. Use **More → Mark obstacle** to add a circular exclusion, then mark the same spot to remove it. **Place** repositions the character directly. **Small** switches to a smaller companion, with the same conservative route clearance.
 
 ## Talk and walk
 
-The private [Live Stories server](../scripts/live-stories/README.md#walking-and-talking) adds push-to-talk in the courtyard and on the room control strip. In AR, place the character first. Select **Talk**, say a short command, then select **Send**. In a full conversation, start with the command and add a question. Try “Follow me and tell me what the bike service includes.” Only the question continues to the conversation. Use **Move** during a reply to give a separate movement command, then **Send**. This path ignores extra questions. **Stop** cancels speech. **Stay** stops walking.
+The private [Live Stories server](../scripts/live-stories/README.md#walking-and-talking) adds push-to-talk in the courtyard and on the room control strip. In AR, place the character first. Select **Talk**, say a short command, then select **Send**. In a full conversation, start with the command and add a question. Try “Follow me and tell me what the bike service includes.” Only the question continues to the conversation. Use **Move** during a reply to give a separate movement command, then **Send**. This path ignores extra questions. **Stop** cancels speech. **Stay** stops walking. In the courtyard, **More** also has a field to type in instead.
 
 | Try saying | What the character does |
 | --- | --- |
@@ -32,10 +32,10 @@ The private [Live Stories server](../scripts/live-stories/README.md#walking-and-
 | “Stand in front of me” | Walk round into the wearer's view, about a metre and a half away. |
 | “Come closer” or “Step back” | Take a step or two toward or away from the wearer, facing them. |
 | “Walk left” or “Walk right” | Aim to the wearer's side based on the view at command time. |
-| “Walk around” | Explore a few short routes. |
+| “Walk around” | Explore: walk to a spot nearby, pause, and go on to another until the next command. |
 | “Wait here”, “Stay” or “Stop walking” | Cancel the route and stop following. |
 
-Only final visitor input can move the character. A phrase like “follow me on social media” stays in conversation. The parser accepts one command per turn. It can mishear speech. Use the on-screen **Stay** control at any time. Relative moves can shorten at the edge of a small floor and will stop if their destination is blocked.
+Only final visitor input can move the character. A phrase like “follow me on social media” stays in conversation. The page reads your words with the app's own grammar and acts on these commands alone, one per turn. Two commands in one turn stay in conversation, and so does an order that only the app's scenes can carry out, such as “sit down”. A distance or a pace is not passed on, so “take three steps back” is the same as “step back”. Speech can be misheard. Use the on-screen **Stay** control at any time. Relative moves can shorten at the edge of a small floor and will stop if their destination is blocked.
 
 ## Try a simulated Quest 3 on a computer
 
