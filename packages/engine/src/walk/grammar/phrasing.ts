@@ -1,0 +1,319 @@
+/**
+ * The words around an order: how much, how it is opened, softened and closed, how it is taken back, and where
+ * the next sentence starts.
+ */
+import type { Action } from './orders.ts'
+
+const numbers = 'one two three four five six seven eight nine ten'.split(' ')
+export const howMany = `(half an?|an?|${numbers.join('|')}|a couple(?: of)?|a few|several|some|\\d{1,3}(?:\\.\\d+)?)`
+/** "Two", "a couple of", "half a", "3". */
+export const numberOf = (words: string) => {
+  const word = words.toLowerCase()
+  if (/^half/.test(word)) return 0.5
+  if (/couple/.test(word)) return 2
+  if (/few|several|some/.test(word)) return 3
+  return numbers.includes(word) ? numbers.indexOf(word) + 1 : Number(word) || 1
+}
+export const span = `${howMany} ?(seconds?|secs?|moments?|minutes?|mins?)`
+export const secondsOf = (count: string, unit: string) =>
+  Math.round(
+    Math.max(1, Math.min(300, numberOf(count) * (/^mi/i.test(unit) ? 60 : /^mo/i.test(unit) ? 3 : 1)))
+  )
+/** "A bit", "just a little", "slightly". */
+export const bit =
+  '(?:(?:just )?(?:a )?(?:(?:little|tiny|wee) )?bit|(?:just )?a (?:little|touch|tad)|slightly)'
+/** "A moment", "one second". */
+export const moment = '(?:(?:just )?(?:a|one) (?:moment|minute|min|second|sec))'
+
+/** Nothing more is said, for words that are part of many a sentence. */
+export const alone = '(?=(?:,? (?:please|now|then|ok(?:ay)?|thanks|thank you))*[\\s.!?]*$)'
+
+/** Gestures by the word for having done one. */
+export const nouns = {
+  wave: 'wave',
+  bow: 'bow',
+  curtsy: 'bow',
+  nod: 'nod',
+  dance: 'dance',
+  jig: 'dance',
+  clap: 'clap',
+  cheer: 'cheer',
+  shrug: 'shrug',
+  salute: 'salute',
+  stretch: 'stretch',
+  spin: 'spin',
+  twirl: 'spin',
+  pirouette: 'spin',
+  pose: 'pose',
+  jump: 'jump',
+  hop: 'jump',
+  gasp: 'gasp',
+  yawn: 'yawn',
+  squat: 'squat'
+} as const
+const noun = `(?:${Object.keys(nouns).join('|')})(?:s|es)?`
+
+/** One of these at the start, and whatever separates it from the rest. */
+const opens = (words: readonly string[]) => new RegExp(`^(?:${words.join('|')})\\b[ ,.!:;-]*`, 'i')
+
+/** Ways to ask rather than to tell. What follows is the order. */
+export const politeAsk = opens([
+  '(?:would|do) you mind',
+  'would you (?:like|care) to',
+  '(?:(?:do )?you )?want to',
+  "why (?:not|don't you)",
+  '(?:do you think|i wonder if|i was wondering if|is there any (?:chance|way)|any chance) you (?:can|could|might|would)',
+  '(?:is|would) it (?:be )?(?:possible|ok(?:ay)?|all ?right) for you to',
+  'would you be (?:so kind as|(?:kind|good) enough) to',
+  'are you able to',
+  'how about (?:you(?= \\w)|(?=\\w+ing\\b))',
+  '(?:can|could|may) i (?:ask|get) you to',
+  // "Can you walk?" wants an answer.
+  "(?:can|could|will|would|won't|can't|couldn't) you(?! walk[\\s.!?]*$)",
+  'if you (?:can|could|would)(?: just| please)?(?= \\w)',
+  // "Let's dance" is a dance. "Let's go home" and "let's move on" are about the visitor's day.
+  "(?:let(?:'s| us)|(?:can|could|shall|should|will|why don't|how about) we)(?! (?:go (?:back )?home|(?:go|move) (?:forwards?|on))\\b)"
+])
+
+/** What people put before an order without meaning anything by it. */
+export const opener = opens([
+  // Sounds, a yes, and a word of praise. "Great dance" is a compliment.
+  'u+[hm]+',
+  'e+r+m?',
+  'h*m+',
+  // "Yes, right" agrees.
+  '(?:[oa]h+|ok(?:ay)?|yes|yeah|yep|yup|sure)(?![ ,]+right[\\s.!?]*$)',
+  'al(?:l )?righty?',
+  'right(?: then)?(?=[ ,.!]+\\w)',
+  `(?:good|great|perfect|cool|nice|fine|lovely|excellent|brilliant|awesome|wonderful|well done)(?: (?:job|one|work))?(?! ${noun}\\b)`,
+  // "Thanks!" by itself is answered.
+  '(?:thanks|thank you|cheers)(?![.!?])',
+  // Links. "So you can dance" is a remark.
+  'well|now|then|and|but|also|finally|first(?: of all)?|after(?: that|wards?)',
+  'so(?! you\\b)',
+  'next(?=, (?!please)| (?:the|that|this|to)\\b)',
+  // Calls.
+  '(?:hey|hi|hello|yo)(?: (?:there|you|buddy|mate|again))?|you there',
+  '(?:my )?(?:dear|darling|honey|sweetheart)',
+  'excuse me|pardon me|listen|look|you know what|by the way',
+  '(?:come|go) on(?: then| now)?',
+  // Softeners.
+  '(?:pretty )?please|just|kindly|maybe|perhaps|possibly|like|actually|sorry',
+  'i (?:mean|meant|think|guess)',
+  // "I said sit down." In "I said sit down and he sat down" somebody tells a story.
+  'i said(?= (?:(?!(?:and|but|he|she|they|we|him|her|them)\\b)\\S+ ?){1,7}$)',
+  'do me a favou?r(?: and)?',
+  'go ahead and|feel free to',
+  "(?:remember|be sure|make sure|don't forget) to",
+  '(?:start|try)(?: to\\b|(?= \\w+ing\\b))',
+  'keep(?= (?:(?:danc|wav|clapp|spinn|jump)ing\\b|(?:go|walk|mov)ing (?:to|towards?|left|right|round|around|forwards?|ahead|straight)\\b))',
+  "i(?:'d| would) (?:like|love)(?: it if you (?:could|would)| (?:for )?you to)",
+  'i (?:want|need) you to',
+  // "Let me see you dance" is a dance. "Let me see you again" is not a request for the last one.
+  "(?:let me|let's|can i|could i|i want to|i(?:'d| would) (?:like|love) to) (?:see|watch) you(?= (?!again\\b)\\w)",
+  '(?:show (?:me|us)|let me see) how (?:you|to)(?! stop\\b)',
+  'you (?:can|could|should|may|might|must|need to|have to)',
+  "(?:when|once|as soon as) you(?:'re| are|'ve| have) (?:done|finished|ready|(?:got )?there|arrived)",
+  "if you (?:(?:can|could|would)(?=,)|like|want|please|(?:do not|don't|wouldn't) mind)",
+  // What comes before a second thought.
+  "no(?:pe)?(?=[,.!]| (?:no|stop|stay|wait|don't)\\b| \\w+ \\w)",
+  'no (?:problem|worries)',
+  'not (?:there|here|that way|that one|like that|now)',
+  'never ?mind|forget (?:it|that)|scratch that|on second thoughts?'
+])
+
+/** "Go and sit", "come and dance": the walk goes without saying. */
+export const goAnd =
+  /^(?:go|come)(?: over)?(?: and)? (?=(?:sit|stand|wait|dance|turn|switch|light|play|start|put|take|get|grab|fetch|touch|stretch|jump|wave|bow|hide|join|meet|walk|point|have|find|smell|spin)\b)/i
+
+/** Words that end an order without changing it. */
+export const tail = new RegExp(
+  '^[, ]*\\b(?:' +
+    [
+      'please',
+      'now',
+      'right (?:now|away)',
+      'right this (?:second|minute|instant)',
+      'straight away',
+      'immediately',
+      'at once',
+      'already',
+      'any ?(?:more|longer)',
+      'for (?:me|us|everyone|everybody|now|fun|the camera|(?:a|one) (?:bit|while))',
+      `for ${span}`,
+      moment,
+      'with me',
+      'a (?:little )?bit',
+      'a little',
+      'thanks',
+      'thank you',
+      'ok(?:ay)?',
+      'again',
+      'instead',
+      'over there',
+      'together',
+      'everyone',
+      'everybody',
+      '(?:my )?(?:friend|dear|darling|mate|buddy|pal)',
+      '(?:my )?(?:love|honey|man|dude|you)(?=\\s*(?:[,.!?]|$))',
+      'if you (?:can|could) (?:hear|see) me',
+      'if you (?:understand|agree)',
+      "if you (?:can|could|like|want(?: to)?|please|will|would|(?:do not|don't|wouldn't) mind)",
+      "if (?:that|it)(?:'s| is) (?:ok(?:ay)?|all ?right|fine|possible)(?: with you)?",
+      "when you(?:'re| are) ready",
+      '(?:when|where|how)(?:ever)? you (?:can|like|want)(?=\\s*(?:[,.!?]|$))',
+      'but not too (?:close|far|fast|slow(?:ly)?)',
+      `or (?:something|whatever)${alone}`,
+      `(?:will|would|can|could|won't|can't) you${alone}`,
+      `(?:then|too|as well|first|actually|though|i said|(?:right |over |in )?here|(?:right )?there)${alone}`
+    ].join('|') +
+    ')\\b',
+  'i'
+)
+const swift = 'quick(?:ly|er)?|fast(?:er)?|briskly|in a hurry|hurry(?: up)?'
+const gentle = 'slow(?:ly|er)?|carefully|gently|quietly|softly'
+/** "Go to the window as fast as you can." */
+export const adverb = new RegExp(
+  `^[, ]*\\b(?:but )?(?:(?:very|really|real|super|so|nice and|as|a (?:little )?bit|a little|more) )*(?:(${swift})|(?:${gentle}))(?: as (?:you can|possible))?\\b`,
+  'i'
+)
+/** "Spin around three times." */
+export const times = new RegExp(
+  `^[, ]*\\b(?:(once|twice)|${howMany} (?:more )?times|(again and again|over and over))\\b`,
+  'i'
+)
+/** "Come here in a minute." */
+export const later = new RegExp(`^[, ]*\\b(?:in|after) ${span}\\b`, 'i')
+
+/** Where a walk can go, to tell "run to me" from "run the tap". */
+const somewhere =
+  '(?! away with)(?= (?:to|towards?|over|back|away|here|there|around|round|with|after|in (?:a )?circles?|up|down|along|forwards?|ahead|left|right|by|behind)\\b)'
+const walks = '(?:walk|go|move|come|step|head|follow)(?: (?:me|back|over))?'
+const some = '(?:(?:a (?:little )?bit|a little|very|more|really) )?'
+/** "Run to the window" is "walk to the window", quickly. */
+export const manners: readonly [RegExp, string, Action['how']][] = [
+  [new RegExp(`^(?:run|dash|rush|hurry|sprint|race|jog)${somewhere}`, 'i'), 'walk', 'quickly'],
+  [new RegExp(`^(?:tiptoe|sneak|creep|amble|saunter)${somewhere}`, 'i'), 'walk', 'slowly'],
+  [new RegExp(`^(${walks}) ${some}(?:${swift})${somewhere}`, 'i'), '$1', 'quickly'],
+  [new RegExp(`^(${walks}) ${some}(?:${gentle})${somewhere}`, 'i'), '$1', 'slowly'],
+  [/^(?:quickly|quick)[, ]+(?=\w)/i, '', 'quickly'],
+  [/^(?:slowly|carefully|gently|quietly)[, ]+(?=\w)/i, '', 'slowly']
+]
+
+/** "Sitting down", after "would you mind" and "while you're", is "sit down". */
+export const plainly = (text: string) =>
+  text.replace(/^(\w{2,})ing\b/i, (_, stem: string) =>
+    /^(?:danc|wav|com|mov|tak|mak|giv|pos|smil|circl|explor|fac|rais|us)$/i.test(stem)
+      ? stem + 'e'
+      : stem.replace(/([tpngbdm])\1$/i, '$1')
+  )
+
+/** Thanks, or a word of praise, with nothing in it to answer or obey. */
+export const pleased =
+  /^(?:(?:(?:that(?:'s| is| was)|you(?:'re| are)) )?(?:(?:so|very|really|just) )?(?:please|thanks?(?: you)?(?: (?:so|very) much)?|nice(?: one| work| moves)?|great(?: job)?|good(?: job| one| work)?|lovely|cool|awesome|wonderful|amazing|brilliant|beautiful|perfect|excellent|fantastic|bravo|wow|yay|well done|ok(?:ay)?)[\s,.!]*)+$/i
+
+/** A change of mind. It can come after the question too, in the same final transcript. */
+export const retraction = new RegExp(
+  '(?:^|[.!?;,]\\s*)(?:(?:actually|please|wait|sorry|oops|but|oh|on second thoughts?)[,\\s.!?]+){0,3}(' +
+    [
+      'no\\b(?! (?:one|body|problem|worries|matter|way|doubt|need|hurry|rush)\\b)',
+      "(?:do not|don't)(?=\\s*(?:[.!?,]|$)|\\s+(?:do|move|come|walk|go|follow|bother|sit|stand|wave|dance|stop)\\b)",
+      'never ?mind\\b',
+      'never(?=\\s*(?:[.!?,]|$))',
+      'instead(?! of\\b)\\b',
+      'cancel(?=\\s*(?:[.!?,]|$)| (?:that|it)\\b)',
+      'stop\\b',
+      'hold on\\b',
+      'forget (?:it|that)\\b',
+      'scratch that\\b',
+      "(?:i|i have|i've) changed my mind\\b"
+    ].join('|') +
+    ')',
+  'i'
+)
+/** What is left of the change of mind before its new order: "never mind, the lamp". */
+export const takenBack =
+  /^(?:[\s,.;:!?-]+|(?:never ?mind|scratch that|cancel (?:that|it)|forget (?:it|that)|(?:i|i've|i have) changed my mind)\b)+/i
+/** A slip put right: "to the window, sorry, the stove". On their own these words take nothing back. */
+export const slip =
+  /^(?:no|oh|wait|sorry|oops|actually|(?:or )?rather|i meant? to say|i meant?|make (?:that|it)|correction)\b[, .!]*/i
+/** The few things that take a stop back. "Stop! Don't move." is a stop said twice. */
+export const unstop =
+  /\b(?:never ?mind|scratch that|cancel that|forget (?:it|that)|(?:i|i've|i have) changed my mind|keep going|carry on)\b/i
+
+/** Where a clause ends: at a comma, a full stop, or a word that joins two of them. */
+export const boundary =
+  /^(?:\s*([,;:.!?]+|-+(?= ))\s*| +(?:and|then|(while)|so(?= (?:that )?(?:i|we|you|he|she|they|it)\b)) +)(?:(?:and|then|so) +)?(.+)$/i
+
+/**
+ * How a new sentence starts, for speech that is written down without commas: "sit down you look tired". "I" and
+ * "she" can only begin one. "You", "it" and "what" may still belong to what came before, so they need their verb.
+ */
+export const sentence = new RegExp(
+  '^(?:' +
+    [
+      '(?:i|we|he|she|they)\\b',
+      "(?:you|it|that|this|there|here|what|who|where|why|how|when)(?:'(?:s|re|ve|d)| (?:is|are|was|were|do|does|did|has|have|had|can|could|will|would|should|must|might|may|looks?|seem|need|know|want|always|never|really|just|(?:don|can|won|didn|isn|aren)'t))\\b",
+      '(?:is|are|am|was|were|do|does|did|can|could|will|would|should|have|has) (?:i|you|we|he|she|it|they|that|this|there)\\b',
+      "(?:tell|give|let|help) (?:me|us)\\b|let's\\b"
+    ].join('|') +
+    ')',
+  'i'
+)
+/** "Turn left and you'll see it" is how to get to the station. */
+export const consequence = /^you(?:'ll| will)\b/i
+/** "Come here, he said." In "tell me what he said" nobody is quoted. */
+export const reported =
+  /(?:^|[,.!?] *|\b(?!(?:what|that|which|who|how|where|when|why|if|something|anything|everything|nothing|things?|words?|like|as|all)\b)[\w']+ )(?:he|she|they|we|people|everyone|everybody|somebody|someone) (?:said|says?|shouted|yelled|cried|told (?:me|him|her|us|them))[\s.!?]*$/i
+
+/** Starts of a question or a request, to tell "take a walk and tell me" from "take a walk, that's my advice". */
+export const asks =
+  /^(?:what|why|how|when|where|who|whom|whose|which|is|are|am|was|were|do|does|did|can|could|will|would|should|may|might|has|have|had|tell|show|explain|describe|let|give|sing|say|read|help|teach|remind|make|find|play|talk|introduce|name|list|compare|count|i|i'm|i've|i'd|we|you)\b/i
+
+/** Something to say, which can be done along with something to do. */
+export const telling =
+  /^(?:(?:tell|read|sing|give) (?:me|us)|sing|say (?:hello|hi|hey|goodbye|bye|cheese|something)|talk|introduce yourself|explain|describe|teach (?:me|us))\b/i
+
+/** Text about words rather than an order: a quotation, a title, something somebody said. */
+export const quoting =
+  /["“”]|\b(?:say|says|said|told|tells|asked|sign|song|lyric|lyrics|title|called|word|words|phrase|spell|translate|mean|means)\b/i
+
+/** Short ways to write, and the apostrophes that people leave out. */
+const longhand: Record<string, string> = {
+  u: 'you',
+  ur: 'your',
+  pls: 'please',
+  plz: 'please',
+  thx: 'thanks',
+  gimme: 'give me',
+  lemme: 'let me',
+  wanna: 'want to',
+  cmon: 'come on',
+  "c'mon": 'come on',
+  "c'mere": 'come here',
+  dont: "don't",
+  cant: "can't",
+  wont: "won't",
+  im: "i'm",
+  ive: "i've",
+  youre: "you're",
+  thats: "that's",
+  whats: "what's",
+  wheres: "where's",
+  lets: "let's"
+}
+const short = new RegExp(`\\b(?:${Object.keys(longhand).join('|')})\\b(?!')`, 'gi')
+
+/** The words themselves: straight quotes, full words, and no smileys or marks around them. */
+export const tidy = (text: string) =>
+  text
+    .replace(/[’‘`]/g, "'")
+    .replace(/…/g, '...')
+    .replace(/\p{Extended_Pictographic}|\u200d|\ufe0f|[*_~]/gu, ' ')
+    .replace(/(^|\s)(?:[:;]-?[()DPp|/]|<3)(?=\s|$)/g, ' ')
+    .replace(/^[\s>]*(["'“(])([^"“”()]+)["'”)]\s*$/, '$2')
+    .replace(/ +[-–—/|]+ +/g, ', ')
+    .replace(/ +[&+] +/g, ' and ')
+    .replace(short, (word) => longhand[word.toLowerCase()])
+    .replace(/\s+/g, ' ')
+    .trim()

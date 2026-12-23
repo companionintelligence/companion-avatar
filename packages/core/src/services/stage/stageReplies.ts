@@ -1,4 +1,5 @@
-import type { Action, Stage, Trouble } from '@ci-avatar/engine/walk'
+import { beside, distance, inSentence, type Action, type Stage, type Trouble } from '@ci-avatar/engine/walk'
+import { director, sight, StageState } from './stageService'
 
 /**
  * What the avatar says about its own movements. The lines are fixed, so they can be recorded, and short,
@@ -19,6 +20,9 @@ type Heading =
   | 'orbit'
   | 'explore'
   | 'stroll'
+  | 'go'
+  | 'there'
+  | 'touch'
   | 'tour'
   | 'resume'
   | 'use'
@@ -26,6 +30,7 @@ type Heading =
   | 'stand'
   | 'home'
   | 'stay'
+  | 'wait'
   | 'pace'
 
 export const ACKNOWLEDGEMENTS: Record<Heading, readonly string[]> = {
@@ -42,6 +47,9 @@ export const ACKNOWLEDGEMENTS: Record<Heading, readonly string[]> = {
   orbit: ['Of course.', 'Once around, then.'],
   explore: ['I’ll have a look around.', 'Good idea. I’ll stretch my legs.'],
   stroll: ['I’ll stretch my legs.', 'Of course.'],
+  go: ['On my way.', 'Of course.'],
+  there: ['On my way.', 'Of course.'],
+  touch: ['Of course.', 'Right away.'],
   tour: ['Come along, I’ll show you around.', 'With pleasure. Follow me.'],
   resume: ['Now, where were we?', 'Of course.'],
   use: ['Right away.', 'Of course.'],
@@ -49,6 +57,7 @@ export const ACKNOWLEDGEMENTS: Record<Heading, readonly string[]> = {
   stand: ['Up I get.', 'Ready when you are.'],
   home: ['Back to where we started.', 'On my way.'],
   stay: ['I’ll wait here.', 'Staying right here.'],
+  wait: ['Of course.', 'Sure.'],
   pace: ['Sure.', 'Of course.']
 }
 
@@ -79,6 +88,16 @@ function next(key: string, lines: readonly string[]): string {
   return lines[at % lines.length]
 }
 
+/** The answer when nothing is left to do. "Coming." would be strange from somebody beside you. */
+function settled(action: Action): string | undefined {
+  const { seated, away } = StageState.get()
+  const near = !seated && distance(director.position, sight.visitor) <= beside
+  if (action.do === 'come' && near) return 'I’m right with you.'
+  if (action.do === 'sit' && seated && !action.on && !action.by) return 'That’s done already.'
+  if ((action.do === 'stand' && !seated) || (action.do === 'home' && !away)) return 'Ready when you are.'
+  return undefined
+}
+
 /** Something to say as an order starts. Nothing for gestures and turns, which answer for themselves. */
 export function acknowledge(actions: readonly Action[]): string | undefined {
   // A thing being shown or started has its own line, said on the way.
@@ -87,8 +106,10 @@ export function acknowledge(actions: readonly Action[]): string | undefined {
     (action.do === 'use' && action.on) ||
     (action.do === 'tour' && action.stops)
   if (actions.some(speaks)) return undefined
-  const first = actions.find((action): action is Action & { do: Heading } => action.do in ACKNOWLEDGEMENTS)
-  if (first) return next(first.do, ACKNOWLEDGEMENTS[first.do])
+  const told = actions.filter((action): action is Action & { do: Heading } => action.do in ACKNOWLEDGEMENTS)
+  // "Wait, come back" is answered by the coming, and "stand up and follow me" by the following if it stands.
+  const first = told.find((action) => action.do !== 'stay' && !settled(action)) ?? told[0]
+  if (first) return settled(first) ?? next(first.do, ACKNOWLEDGEMENTS[first.do])
   return actions.some((action) => action.do === 'perform' && action.move === 'whisper')
     ? next('whisper', SECRETS)
     : undefined
@@ -101,7 +122,7 @@ const list = (words: readonly string[], join: string) =>
 
 /** What can be asked for here, in the avatar's own words. */
 export function helpLine({ things, seats }: Pick<Stage, 'things' | 'seats'>): string {
-  const places = things.slice(0, 3).map((thing) => 'the ' + thing.label.toLowerCase())
+  const places = things.slice(0, 3).map(({ label }) => 'the ' + inSentence(label))
   const tasks = things.flatMap(({ use }) => (use ? [use.on[0].toLowerCase() + use.on.slice(1)] : []))
   const orders = ['come closer', 'take two steps back', 'follow you', 'wave']
   if (seats.length) orders.splice(3, 0, 'have a seat')

@@ -57,9 +57,9 @@ things that scene has. The examples are from Maya's kitchen.
 - “Stop” ends a walk, a gesture and a reply. “Keep going” takes the walk up again for the next five minutes.
 - Words that only sound like an order stay conversation: “Follow me on Instagram”, “Walk me through it”.
 
-You can also tap the floor to send the avatar there, tap a thing to be shown it, steer with the arrow keys, or drag the
-stick under **Move**. The gallery's **Things to say** page has a button for each of these and for what the host of the
-scene can be asked.
+You can also tap the floor to send the avatar there, tap a thing to be shown it, tap the avatar for a wave, steer with
+the arrow keys, or drag the stick under **Move**. The gallery's **Things to say** page has a button for each of these
+and for what the host of the scene can be asked.
 
 ## How it works
 
@@ -76,7 +76,7 @@ moves the avatar to where they say.
 | Each button does what its words do | [`stageCommands.node.test.ts`](../packages/core/src/services/stage/stageCommands.node.test.ts) |
 | A stop takes effect in the same moment, wherever the walk had got to | [`director.node.test.ts`](../packages/engine/src/walk/director.node.test.ts) |
 | On a screen the camera keeps the avatar and what it shows in one picture | [`onlooker.node.test.ts`](../packages/core/src/components/scene/stage/onlooker.node.test.ts) |
-| The avatar never walks through furniture, or closer to a person than 0.87 m | the same |
+| The avatar never walks through furniture, or closer to a person than 0.87 m | [`director.fuzz.node.test.ts`](../packages/engine/src/walk/director.fuzz.node.test.ts) |
 | Every thing and seat in every scene can be reached | [`scenes.node.test.ts`](../packages/core/src/components/scene/environment/scenes/scenes.node.test.ts) |
 
 Orders are understood in English only. The avatar can start and stop things and lay a hand on them, but it cannot pick

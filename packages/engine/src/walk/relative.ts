@@ -15,6 +15,9 @@ export type Relative = 'Come' | 'Closer' | 'Back' | 'Left' | 'Right' | 'Front'
 /** Nearest an order may bring the avatar to a person, metres. */
 export const closest = 0.98
 
+/** "Come here" is done from this near, metres. */
+export const beside = 1.26
+
 /** As far as asked, or the most of it that fits, but never so little that nothing seems to happen. */
 export const shorter = (length: number) =>
   [1, 0.85, 0.7, 0.55, 0.4].map((part) => length * part).filter((part, i) => !i || part >= 0.3)
@@ -43,7 +46,7 @@ export function walkRelative(
     else walker.command('Walk', goal, true)
     return
   }
-  if (order === 'Come' && away <= 1.26) {
+  if (order === 'Come' && away <= beside) {
     walker.stop('Beside you')
     return
   }

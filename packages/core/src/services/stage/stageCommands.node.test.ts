@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { Director, hear } from '@ci-avatar/engine/walk'
+import { Director, hear, inSentence } from '@ci-avatar/engine/walk'
 
 import { SCENES } from '../../components/scene/environment/scenes'
 import { commandsFor } from './stageCommands'
@@ -52,8 +52,19 @@ describe('the buttons', () => {
 
 describe('what the avatar says about moving', () => {
   it('says something as a walk starts, and nothing for a stop or a gesture', () => {
-    for (const order of ['Walk forward', 'Go three metres to the left', 'Come closer', 'Follow me'])
-      expect(acknowledge(hear(order, {}).actions), order).toMatch(/[.!?]$/)
+    const { stage } = SCENES[0]
+    const [{ label }] = stage.things
+    for (const order of [
+      'Walk forward',
+      'Go three metres to the left',
+      'Come closer',
+      'Follow me',
+      'Go over there',
+      `Go to the ${label}`,
+      `Touch the ${label}`,
+      'Wait five seconds, then wave'
+    ])
+      expect(acknowledge(hear(order, new Director(stage).vocabulary()).actions), order).toMatch(/[.!?]$/)
     for (const order of ['Stop', 'Give me a wave', 'Turn around', 'Dance for me', 'Smile', 'Look up'])
       expect(acknowledge(hear(order, {}).actions), order).toBeUndefined()
   })
@@ -82,7 +93,7 @@ describe('what the avatar says about moving', () => {
       const help = helpLine(stage)
       expect(help.includes('have a seat')).toBe(stage.seats.length > 0)
       expect(help.includes('give you a tour')).toBe(stage.things.length > 1)
-      for (const thing of stage.things.slice(0, 3)) expect(help).toContain(thing.label.toLowerCase())
+      for (const { label } of stage.things.slice(0, 3)) expect(help).toContain('the ' + inSentence(label))
     }
   })
 

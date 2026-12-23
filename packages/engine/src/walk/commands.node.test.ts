@@ -950,3 +950,195 @@ describe('what people say in a room', () => {
     expect(hear(text, { ...kitchen, paused: true })).toEqual({ actions: [], question: text })
   )
 })
+
+/** A room of everyday things, where a stove has just been spoken of. */
+const home: Vocabulary = {
+  name: 'Maya',
+  it: 'stove',
+  recent: { do: 'side', side: 'left' },
+  things: [
+    {
+      id: 'stove',
+      words: ['stove', 'cooker'],
+      use: { on: ['light the stove', 'start the soup'], off: ['turn the stove down'] }
+    },
+    {
+      id: 'radio',
+      words: ['radio'],
+      use: { on: ['play the radio', 'play some music'], off: ['stop the radio'] }
+    },
+    { id: 'lamp', words: ['lamp', 'light'], use: { on: ['light the lamp'], off: ['put the lamp out'] } },
+    { id: 'bicycle', words: ['bicycle', 'bike'] },
+    { id: 'window', words: ['window', 'view'] },
+    { id: 'chair', words: ['chair', 'table'], seat: true }
+  ]
+}
+
+describe('ordinary talk in the words of an order', () => {
+  test.each([
+    // What the visitor, or somebody else, does or did.
+    'So you can dance',
+    'I walked round the lake',
+    'Can you believe he sat down?',
+    'You should have seen him dance',
+    'He never sits down',
+    'Come here he said',
+    'Just sit there and look pretty he said',
+    'It’s my turn',
+    // Their own things, and things elsewhere.
+    'Look at my bike',
+    'Turn on the light in my bedroom',
+    'The lamp in my room broke',
+    'What’s behind the war in that country?',
+    'What’s your view?',
+    // Sayings.
+    'Look into it',
+    'Get it together',
+    'Let’s take it slow',
+    'Give it up',
+    'Give it back',
+    'Bring it up',
+    'Hand it over',
+    'Turn it over in your mind',
+    'Turn the tables',
+    'Come and go',
+    'Get up and go',
+    'Come together',
+    'Come first',
+    'Stand up and be counted',
+    'Make the call',
+    'Grab a coffee',
+    'Step back and look at the big picture',
+    'Get paid and smell the roses',
+    // The visitor's day, and the way to the station.
+    'Can we go home now?',
+    'Let’s go home',
+    'Let’s move forward',
+    'Turn left and you’ll see it',
+    'This way we save money',
+    'Go to the sea and sit in the sand',
+    // Questions, wishes and agreement.
+    'Follow me so far?',
+    'Can you help?',
+    'Can you walk?',
+    'I want you to be happy',
+    'Show me how to stop',
+    'Yes, right',
+    'Right, okay',
+    'That’s too far',
+    'Don’t look now',
+    'Nice moves!',
+    'Knock, knock!',
+    'Salut!',
+    'My boss is angry. What can I say?'
+  ])('%s', (text) => expect(hear(text, home)).toEqual({ actions: [], question: text }))
+
+  test.each<[string, Action]>([
+    ['Look at the bike', { do: 'look', at: 'bicycle' }],
+    ['What’s the view like? Look at the window.', { do: 'look', at: 'window' }],
+    ['Turn on the light in the corner', { do: 'use', what: 'lamp', on: true }],
+    ['Come here', { do: 'come' }],
+    ['No, right!', { do: 'side', side: 'right' }],
+    ['Stand up', { do: 'stand' }]
+  ])('and the order beside it: %s', (text, action) => expect(hear(text, home).actions).toEqual([action]))
+})
+
+describe('orders as people really give them', () => {
+  test.each<[string, ...Action[]]>([
+    // Spoken: no commas, and whatever else comes out with it.
+    ['come here sit down', { do: 'come' }, { do: 'sit' }],
+    [
+      'go to the lamp and light it then wave',
+      { do: 'go', to: 'lamp' },
+      { do: 'use', what: 'lamp', on: true },
+      { do: 'perform', move: 'wave' }
+    ],
+    ['um can you like come over here', { do: 'come' }],
+    ['okay so walk to the lamp', { do: 'go', to: 'lamp' }],
+    ['hey over here', { do: 'come' }],
+    ['please come', { do: 'come' }],
+    ['i said sit down', { do: 'sit' }],
+    ['do me a favour and sit down', { do: 'sit' }],
+    ['one second maya', { do: 'stay' }],
+    ['follow me this way', { do: 'follow' }],
+    ['Follow me. This way!', { do: 'follow' }],
+    // Second thoughts.
+    ['turn left no right', { do: 'turn', side: 'right' }],
+    ['sit down no stand up', { do: 'stand' }],
+    ['go to the lamp, never mind, the radio', { do: 'go', to: 'radio' }],
+    // Slips, and short ways to write.
+    ['sitdown', { do: 'sit' }],
+    ['trun aruond', { do: 'turn', side: 'around' }],
+    ['go too the lapm', { do: 'go', to: 'lamp' }],
+    ['plz sit', { do: 'sit' }],
+    ['gimme a wave', { do: 'perform', move: 'wave' }],
+    ['*sit down* 🙂', { do: 'sit' }],
+    // Words that were taken for something else.
+    ['Move over here', { do: 'come' }],
+    ['Go back a little', { do: 'back', metres: 0.65 }],
+    ['Move over a bit right now', { do: 'aside' }],
+    ['Stand right here', { do: 'there' }],
+    ['Stay with me', { do: 'follow' }],
+    ['Don’t look so sad', { do: 'feel', feeling: 'happy' }],
+    ['Don’t walk so fast', { do: 'pace', pace: 'slower' }],
+    ['Just a moment', { do: 'stay' }],
+    ['Put your hand down', { do: 'stop' }],
+    ['Come with me to the lamp', { do: 'go', to: 'lamp' }],
+    ['Turn on the stove', { do: 'use', what: 'stove', on: true }]
+  ])('%s', (text, ...actions) => expect(hear(text, home)).toEqual({ actions, question: '' }))
+
+  test.each<[string, Action, string]>([
+    ['sit down you look tired', { do: 'sit' }, 'you look tired'],
+    ['stop where are you going', { do: 'stop' }, 'where are you going'],
+    ['look at the lamp what is that', { do: 'look', at: 'lamp' }, 'what is that'],
+    ['walk with me tell me about bread', { do: 'follow' }, 'tell me about bread'],
+    ['it’s dark in here can you light the lamp', { do: 'use', what: 'lamp', on: true }, 'it’s dark in here']
+  ])('a question after it, or before: %s', (text, action, question) =>
+    expect(hear(text, home)).toEqual({ actions: [action], question })
+  )
+
+  test('what is left to answer stays as the visitor wrote it', () => {
+    for (const question of ['What’s 5 - 3?', 'What is 5*3?', 'What does 🙂 mean?', 'R u ok?'])
+      expect(hear(`Sit down. ${question}`, home)).toEqual({ actions: [{ do: 'sit' }], question })
+  })
+  test('a real word is never taken for a slip', () => {
+    for (const text of ['Tell me about the widow', 'Go to the sea', 'Sin', 'Show me her'])
+      expect(hear(text, home)).toEqual({ actions: [], question: text })
+  })
+})
+
+test('no sentence takes long to read, however it was made', () => {
+  const parts = [
+    ...[
+      'come here ',
+      'wait 5 seconds and then ',
+      'wait a minute ',
+      'please ',
+      'no no no ',
+      'can you ',
+      'turn ',
+      'a '
+    ],
+    ...[
+      'the lamp ',
+      'sit down, no, ',
+      'go to the lamp and ',
+      'um like okay so ',
+      '((((',
+      ' , , ,',
+      '5 - 3 🙂 '
+    ]
+  ]
+  const took = (text: string) => {
+    const from = performance.now()
+    hear(text, home)
+    return performance.now() - from
+  }
+  // The short ones first, so that time that doubles with every word is found before it never ends. The best of a
+  // few, because other work on the machine is not what is measured. A frame lasts 16 ms.
+  for (const length of [150, 499])
+    for (const part of parts) {
+      const text = part.repeat(length).slice(0, length)
+      expect(Math.min(...Array.from({ length: 6 }, () => took(text))), part).toBeLessThan(8)
+    }
+})

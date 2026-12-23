@@ -1,0 +1,211 @@
+/** The scene's own things: which one a phrase names, and what can be started and stopped. */
+import type { Action, Named, Vocabulary } from './orders.ts'
+
+export const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/** A label in the middle of a sentence: "the disk storage", but "the RAMAC 305" and "the Xerox Alto". */
+export const inSentence = (label: string) => (/[A-Z]/.test(label.slice(1)) ? label : label.toLowerCase())
+
+const made = new Map<string, RegExp>()
+/** A pattern made from a scene's own words, built once. Never one with the visitor's words in it. */
+function pattern(key: string, source: () => string) {
+  let built = made.get(key)
+  if (!built) made.set(key, (built = new RegExp(source(), 'i')))
+  return built
+}
+
+/** Never "my": "look at my bike" is about the visitor's own. */
+const articles = 'the|that|this|those|these|your|our|a|an|some|another'
+export const article = new RegExp(`^(?:${articles})\\s+`, 'i')
+/** "The big window", "the old kitchen table". */
+const looks =
+  'big|little|small|old|new|nice|lovely|beautiful|pretty|cosy|comfy|empty|other|tall|long|shiny|bright|dark|warm|wooden|brass|copper|glass|metal|red|green|blue|yellow|orange|white|black|brown|teal|golden|kitchen|workshop|work|shop|room'
+const describing = new RegExp(`^(?:(?:${looks}) ){1,3}(?=\\w)`, 'i')
+
+/** The longest name at the start of a phrase, and what follows it. */
+export function findNamed(phrase: string, scene: Vocabulary, seat?: boolean) {
+  let text = phrase.trim()
+  for (let i = 0; i < 2; i++) text = text.replace(article, '')
+  const plain = text.replace(describing, '')
+  // One of many comes last: "a jar" where there are jars.
+  return (
+    startsWith(text, scene, seat) ?? startsWith(plain, scene, seat) ?? startsWith(plain, scene, seat, true)
+  )
+}
+
+function startsWith(text: string, scene: Vocabulary, seat?: boolean, one?: boolean) {
+  let best: { id: string; rest: string; length: number } | undefined
+  for (const { id, words, seat: sits } of scene.things ?? []) {
+    if (seat && !sits) continue
+    const name = pattern(`${one ? 'one' : 'name'} ${words.join('|')}`, () => {
+      const names = one ? words.map((word) => word.replace(/([^s])s$/i, '$1')) : words
+      const longest = [...names].sort((a, b) => b.length - a.length)
+      return `^(?:${longest.map(escape).join('|')})(?:'s|s)?\\b`
+    })
+    const length = text.match(name)?.[0].length ?? 0
+    if (length > (best?.length ?? 0)) best = { id, rest: text.slice(length), length }
+  }
+  return best
+}
+
+const that =
+  /^(?:that|this|those|these)(?: (?:one|thing))?(?: (?:over )?there| (?:over )?here)?(?=\s*(?:[,.;!?]|$)|\s+(?:and|then|please|now|for|on|off|up|down|out|over|to)\b)/i
+
+const beside =
+  /^ (?:(?:right |over )?(?:here|there)(?=\s*(?:[,.;!?]|$)|\s+(?:and|then|please|now|for)\b)|(?:next to|beside|by|near) (?:me|you)\b|(?:over |right )?(?:by|near|next to|beside|on|under|behind|opposite|in front of|against|in|at|from) (?=(?:the|your|that|this) ))/i
+const spots = new RegExp(
+  `^(?:the|your|that|this) (?:(?:${looks}) )*(?:wall|door|corner|floor|room|left|right|back|front|middle|end|kitchen|workshop|shop|studio|observatory)\\b`,
+  'i'
+)
+/** "The chair by the window", "the jars on the shelf": which one is meant, and nothing more to do. */
+export function placed(rest: string, scene: Vocabulary) {
+  const near = rest.match(beside)?.[0]
+  if (!near) return rest
+  const place = rest.slice(near.length)
+  if (!near.endsWith(' ')) return place
+  const spot = place.match(spots)
+  // "The lamp in the car" is somewhere else.
+  return spot ? place.slice(spot[0].length) : (findNamed(place, scene)?.rest ?? rest)
+}
+
+/**
+ * What a phrase points to: something with a name, "that" for what the visitor points at, or "it" for the last
+ * thing that was spoken of.
+ */
+export function which(phrase: string, scene: Vocabulary, seat?: boolean, it = /^(?:it|them)\b/i) {
+  const found = findNamed(phrase, scene, seat)
+  if (found) return { id: found.id, rest: placed(found.rest, scene) }
+  for (const [words, id] of [
+    [that, scene.that],
+    [it, scene.it]
+  ] as const) {
+    const hit = id ? phrase.match(words) : null
+    const thing = hit && scene.things?.find((thing) => thing.id === id)
+    if (thing && (!seat || thing.seat)) return { id: thing.id, rest: phrase.slice(hit[0].length) }
+  }
+  return undefined
+}
+
+/** After "go to the chair", "it" is the chair. */
+export const spokenOf = (action: Action, scene: Vocabulary): Vocabulary => {
+  const it =
+    'what' in action
+      ? action.what
+      : 'to' in action
+        ? action.to
+        : 'at' in action
+          ? action.at
+          : action.do === 'sit'
+            ? (action.on ?? action.by)
+            : undefined
+  return it ? { ...scene, it, moved: false } : scene
+}
+
+/** "Play a record" also hears "play the record" and "play that old record", and "light the lamp" "light up the lamp". */
+const loosely = (phrase: string) => {
+  const [verb, ...words] = phrase.split(' ').map(escape)
+  return [`${verb}(?: up)?`, ...words]
+    .filter((word) => !new RegExp(`^(?:${articles})$`, 'i').test(word))
+    .join(` (?:(?:${articles}|${looks}) )*`)
+}
+
+/** A scene's ways to start or stop something that begin with this word, however their little words are put. */
+function waysToSay({ words, use, on }: Named, start: boolean, verb: string, it: boolean, that: boolean) {
+  // Not its first word, which is what to do: "light the light".
+  const name = new RegExp(` (?:(?:the|a|an|your) )?(?:${words.map(escape).join('|')})\\b`, 'i')
+  // What can be turned off can be turned on.
+  const other = use![start ? 'off' : 'on']
+    .filter((way) => /^(?:turn|switch) o(?:n|ff)\b/i.test(way))
+    .map((way) => way.replace(/ o(?:n|ff)\b/i, start ? ' on' : ' off'))
+  const ways = [...use![start ? 'on' : 'off'], ...other]
+    .filter((way) => way.split(' ')[0].toLowerCase() === verb)
+    // "Stop spinning" is about the wheel while it spins, and otherwise about the avatar.
+    .filter((way) => start || on || !/^stop (?:spinning|turning|playing)$/i.test(way))
+    .flatMap((way) => [way, way.replace(/^(turn|switch|put) (on|off|out) (.+)$/i, '$1 $3 $2')])
+  return [
+    ...ways.map(loosely),
+    // "Light the lamp" is also "light it", once the lamp has been spoken of.
+    ...(it ? ways.map((way) => escape(way).replace(name, ' it')) : []),
+    ...(that ? ways.map((way) => escape(way).replace(name, ' (?:that|this)(?: one)?')) : [])
+  ]
+}
+
+const moving = '(?:spin(?:ning)?|turn(?:ing)?|mov(?:e|ing)|go(?:ing)?|play(?:ing)?|run(?:ning)?)'
+/** "Make the wheel spin", "get the radio going", "give it a spin". */
+const setGoing = new RegExp(
+  `^(?:(?:make|set|get|let me see) (.+?) ${moving}(?: round| around)?|give (.+?) (?:a|another) (?:\\w+ )?(?:spin|turn|push|whirl))\\b(.*)$`,
+  'i'
+)
+const starting = '(?:turn|switch|put) on|start(?: up)?|use|try(?: out)?|run'
+const stopping = `(?:turn|switch|shut|put) (?:off?|out|down)|(?:stop|pause)(?: ${moving})?|kill|cut|dim`
+const change = new RegExp(`^(?:(${starting})|(${stopping})|turn|switch|put|shut|have) (.+)$`, 'i')
+
+const stillMoving = new RegExp(`^ (?:from )?${moving}\\b`, 'i')
+
+interface Use {
+  what: string
+  on: boolean
+  rest: string
+}
+
+/** Something to start or stop: in the scene's own words for it, or as "turn on the lamp" and "turn it off". */
+export function findUse(text: string, scene: Vocabulary): Use | undefined {
+  const things = (scene.things ?? []).filter((thing) => thing.use)
+  if (!things.length) return undefined
+  const ways = [...inItsWords(text, things, scene), byName(text, things, scene)]
+  // The one that says the most: "turn it on" is no turn of the wheel.
+  const best = ways.reduce(
+    (best, way) => (way && way.rest.length < (best?.rest.length ?? Infinity) ? way : best),
+    undefined
+  )
+  // "Turn it over in your mind" says nothing of where it is.
+  const named = best && !/\b(?:it|that|this|one)$/i.test(text.slice(0, text.length - best.rest.length))
+  return named ? { ...best, rest: placed(best.rest, scene) } : best
+}
+
+function* inItsWords(text: string, things: readonly Named[], scene: Vocabulary): Generator<Use> {
+  const verb = text.split(' ')[0].toLowerCase()
+  for (const thing of things)
+    for (const start of [true, false]) {
+      if (![...thing.use!.on, ...thing.use!.off].some((way) => way.toLowerCase().startsWith(`${verb} `)))
+        continue
+      const [it, that] = [scene.it === thing.id, scene.that === thing.id]
+      const key = [verb, start, thing.on, it, that, ...thing.words, ...thing.use!.on, ...thing.use!.off].join(
+        '|'
+      )
+      const ways = pattern(key, () => {
+        // The longest first, because the first that fits wins.
+        const longest = waysToSay(thing, start, verb, it, that).sort(
+          (a, b) => b.split(' ').length - a.split(' ').length
+        )
+        return longest.length ? `^(?:${longest.join('|')})\\b` : '(?!)'
+      })
+      const hit = text.match(ways)
+      if (hit) yield { what: thing.id, on: start, rest: text.slice(hit[0].length) }
+    }
+}
+
+function byName(text: string, things: readonly Named[], scene: Vocabulary): Use | undefined {
+  const find = (phrase: string) => {
+    const found = which(phrase, scene, false, /^(?:it|that|this|them)\b/i)
+    return found && things.find(({ id }) => id === found.id) ? found : undefined
+  }
+  const going = text.match(setGoing)
+  const set = going && find(going[1] ?? going[2])
+  if (set && !set.rest) return { what: set.id, on: true, rest: going[3] }
+
+  const verb = text.match(change)
+  // "Radio off."
+  const bare = verb ? undefined : findNamed(text, { things })
+  const said = bare?.rest.match(/^ (?:(on)|off|out)\b/i)
+  if (bare && said) return { what: bare.id, on: !!said[1], rest: bare.rest.slice(said[0].length) }
+
+  const found = verb ? find(verb[3]) : undefined
+  if (!verb || !found) return undefined
+  if (verb[1]) return { what: found.id, on: true, rest: found.rest }
+  // "Stop the wheel spinning."
+  if (verb[2]) return { what: found.id, on: false, rest: found.rest.replace(stillMoving, '') }
+  // "Turn the lamp on."
+  const way = found.rest.match(/^ (?:(on)|off|out|down)\b/i)
+  return way ? { what: found.id, on: !!way[1], rest: found.rest.slice(way[0].length) } : undefined
+}
