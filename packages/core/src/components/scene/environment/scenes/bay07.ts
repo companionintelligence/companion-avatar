@@ -22,7 +22,7 @@ export const bay07: SceneSpec = {
     topics: [
       {
         id: 'sound',
-        words: ['noise', 'sound', 'hear', 'hum', 'fan', 'fans'],
+        words: ['noise', 'noisy', 'loud', 'sound', 'hear', 'hum', 'fan', 'fans'],
         line: 'That low hum is the cooling system. Listen for the higher whir when a tape drive starts to spin.'
       }
     ],
@@ -99,7 +99,7 @@ export const bay07: SceneSpec = {
           'tape machines'
         ],
         at: [-2.23, 1.35, -2.75],
-        stand: { x: -0.95, z: -2.55 },
+        stand: { x: -0.6, z: -2.6 },
         size: [2.7, 1.9, 1.3],
         line: 'Those reels hold magnetic tape. To reach the last record, we have to wind past every record before it.'
       },
@@ -119,7 +119,7 @@ export const bay07: SceneSpec = {
           'computer'
         ],
         at: [-1.5, 1.07, -0.8],
-        stand: { x: -0.95, z: -0.2 },
+        stand: { x: -0.6, z: -0.4 },
         size: [1.2, 0.8, 0.9],
         line: 'See that green trace? An electron beam draws it on phosphor, which keeps glowing for a moment after the beam moves on.'
       },
@@ -130,6 +130,8 @@ export const bay07: SceneSpec = {
           'status panel',
           'amber panel',
           'amber lights',
+          'amber lamps',
+          'lamps',
           'panel',
           'lights',
           'status lights',
@@ -154,7 +156,7 @@ export const bay07: SceneSpec = {
           'backups'
         ],
         at: [4.45, 1.35, -4.1],
-        stand: { x: 3.55, z: -3.45 },
+        stand: { x: 2.1, z: -3.6 },
         size: [2.6, 1.9, 1.3],
         line: 'Those three keep a second copy of the night’s work. If one reel fails, nobody has to start again.'
       }

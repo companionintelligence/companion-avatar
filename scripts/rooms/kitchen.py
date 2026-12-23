@@ -55,7 +55,10 @@ def loft(room, rings, at, mat, smooth=40, **how):
 def soft_box(room, w, h, d, r, at, mat, steps=4, **how):
     """A box that is round at every edge: an old fridge, a loaf, a cushion."""
     turns = [QUARTER * k / steps for k in range(steps + 1)]
-    edge = [(r * (1 - math.sin(a)), r * (1 - math.cos(a))) for a in turns] + [(0, r + 0.004)]
+    edge = [(r * (1 - math.sin(a)), r * (1 - math.cos(a))) for a in turns]
+    # A narrow strip where a tall side begins, or the shading of the round edge would run all the way up it.
+    if h > 2 * (r + 0.004):
+        edge.append((0, r + 0.004))
     rise = edge + [(inset, h - y) for inset, y in reversed(edge)]
     rings = [
         [(x, y, z) for x, z in oblong(w - 2 * inset, d - 2 * inset, max(r - inset, r * 0.15), steps)]
@@ -832,15 +835,17 @@ def stove(room):
                 room.lathe(
                     [(0.05, 0), (0.05, 0.01), (0.036, 0.012), (0.036, 0.02), (0, 0.022)], (x, 0.894, z), cast, sides=20
                 )
-                for turn in range(4):
-                    s, c = math.sin(turn * QUARTER), math.cos(turn * QUARTER)
-                    room.box(0.075, 0.012, 0.011, (x + 0.075 * c, 0.934, z - 0.075 * s), cast, turn=90 * turn)
+                # Four fingers from the frame toward the burner, a hair lower so that no two tops share a plane.
+                for turn, end in enumerate((0.136, 0.126, 0.136, 0.126)):
+                    s, c, middle = math.sin(turn * QUARTER), math.cos(turn * QUARTER), (0.036 + end) / 2
+                    at = (x + middle * c, 0.9335, z - middle * s)
+                    room.box(end - 0.036, 0.012, 0.011, at, cast, turn=90 * turn)
             for dx in (-0.14, 0.14):
                 room.box(0.012, 0.012, 0.53, (x + dx, 0.934, 0), cast)
                 for z in (-0.259, 0.259):
-                    room.box(0.012, 0.042, 0.012, (x + dx, 0.894, z), cast)
-            for z in (-0.26, 0, 0.26):
-                room.box(0.29, 0.012, 0.012, (x, 0.934, z), cast)
+                    room.box(0.012, 0.04, 0.012, (x + dx, 0.894, z), cast)
+            for z in (-0.259, 0, 0.259):
+                room.box(0.268, 0.012, 0.012, (x, 0.934, z), cast)
         pan(room, (0.155, 0.946, 0.13))
         stockpot(room, (-0.155, 0.946, -0.13))
         cloth = linen(room, 'towel', '#efe6d0', '#c2913a', 0.052, 0.3)
@@ -1283,14 +1288,12 @@ def left_worktop(room):
         room.slab(oblong(0.36, 0.22, 0.02, 3), 0.02, (0, 0, 0), old_wood(room, 'x'), bevel=0.004)
         crust = room.mottled('#b9732f', '#d99a4d', scale=16, amount=0.8, rough=0.7)
         soft_box(room, 0.23, 0.105, 0.12, 0.05, (0.04, 0.018, 0), crust, steps=4)
-        for i in range(3):
-            room.lathe(
-                [(0.012, 0), (0.008, 0.004), (0, 0.005)],
-                (-0.055 + 0.06 * i, 0.121, 0),
-                room.paint('#efd3a0', 0.9),
-                sides=10,
-                turn=30,
-            )
+        # Three cuts where the crust has opened. Each follows the round of the loaf across its top and ends inside it.
+        top = lambda z: 0.0535 + math.sqrt(0.05**2 - max(abs(z) - 0.01, 0) ** 2)
+        cut = [(-0.046, 0.08), *((z, top(z)) for z in (0.012 * k for k in range(-3, 4))), (0.046, 0.08)]
+        for x in (-0.05, 0, 0.05):
+            line = [(x + 0.4 * z, y, z) for z, y in cut]
+            room.tube(line, 0.0065, room.paint('#efd3a0', 0.9), (0.04, 0.018, 0), sides=6)
         room.slab(
             oblong(0.1, 0.1, 0.035, 3), 0.014, (-0.125, 0.02, 0.01), room.paint('#f0dcb4', 0.9), bevel=0.003, turn=14
         )
@@ -1790,7 +1793,7 @@ def bench(room):
                 [(0.0965, 0), (0.0945, 0.026)], (0, 0.0015, 0.0125), room.paint('#54708a', 0.8), sides=28, tilt=82
             )
         cloth = linen(room, 'bag', '#d8c79f', '#54708a', 0.2, 0.08)
-        with room.at((0.22, 0, 0.045)):
+        with room.at((0.44, 0, 0.045)):
             room.tube(
                 [(-0.1, 1.28, 0), (-0.02, 1.62, 0.01), (0.02, 1.62, 0.01), (0.1, 1.28, 0)],
                 0.006,

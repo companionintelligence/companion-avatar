@@ -37,9 +37,9 @@ export interface SceneLook {
   closest?: number
   /**
    * How much of the studio's HDRI reaches the scene, as scene.environmentIntensity. It is a bright white
-   * lightbox: right for a bust on a dark page, overwhelming in a room. Measured at 1 in the research lab, the
-   * cabinets clipped to white and a #0a1418 floor rendered at (169,182,195). material.envMapIntensity does
-   * nothing here: at 0 on every material the floor did not change.
+   * lightbox: right for a bust on a dark page at less than half its strength, overwhelming in a room. Measured
+   * at 1 in the research lab, the cabinets clipped to white and a #0a1418 floor rendered at (169,182,195).
+   * material.envMapIntensity does nothing here: at 0 on every material the floor did not change.
    */
   iblIntensity: number
   /**

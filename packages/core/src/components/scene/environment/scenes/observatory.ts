@@ -121,7 +121,7 @@ export const observatory: SceneSpec = {
     ]
   },
   effects: {
-    telescope: { sound: { src: '/assets/environments/observatory/drive.mp3', loop: 19.2, volume: 0.15 } },
+    telescope: { sound: { src: '/assets/environments/observatory/drive.mp3', loop: 19.2, volume: 0.3 } },
     orrery: { sound: { src: '/assets/environments/observatory/orrery.mp3', loop: 24, volume: 0.3 } },
     lantern: {
       sound: { src: '/assets/environments/observatory/bells.mp3', loop: 40, volume: 0.2 },
@@ -234,7 +234,7 @@ export const observatory: SceneSpec = {
           'pier'
         ],
         at: [-1.45, 1.6, -1.8],
-        stand: { x: -0.94, z: -1.58 },
+        stand: { x: -0.8, z: -1.45 },
         size: [1.3, 1.9, 1.5],
         line: 'A telescope gathers light the way a bucket gathers rain. The wider it is, the more it catches.',
         use: {

@@ -254,7 +254,7 @@ export const recordShop: SceneSpec = {
       {
         id: 'bins',
         label: 'Bins',
-        words: ['bins', 'bin', 'records', 'record bins', 'crates', 'crate', 'racks', 'vinyl', 'vinyls'],
+        words: ['bins', 'bin', 'records', 'record bins', 'crates', 'crate', 'racks', 'vinyl', 'vinyls', 'window'],
         at: [-0.35, 0.85, -3],
         stand: { x: -0.35, z: -2.2 },
         size: [2.8, 0.6, 0.7],

@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { useGLTF } from '@react-three/drei'
+import { Bvh, useGLTF } from '@react-three/drei'
 import { Suspense, useMemo } from 'react'
 import { EnvironmentBoundary } from './StudioEnvironment'
 
@@ -18,7 +18,12 @@ function TapeRoom() {
       reel.rotation.z -= Math.min(dt, 0.08) * (1.7 + 0.25 * (i % 2)) * Math.max(0, Math.sin(phase))
     })
   })
-  return <primitive object={room} rotation-y={-0.185} dispose={null} />
+  // The search tree is for the camera's look behind it, as in `BakedRoom`.
+  return (
+    <Bvh firstHitOnly strategy={0} maxLeafTris={150}>
+      <primitive object={room} rotation-y={-0.185} dispose={null} />
+    </Bvh>
+  )
 }
 
 export function Bay07() {

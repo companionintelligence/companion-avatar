@@ -29,7 +29,7 @@ export const kitchen: SceneSpec = {
     topics: [
       {
         id: 'supper',
-        words: ['supper', 'dinner', 'cooking', 'eat', 'hungry', 'soup', 'menu', 'tonight', 'smell', 'smells'],
+        words: ['supper', 'dinner', 'food', 'cooking', 'eat', 'hungry', 'soup', 'menu', 'tonight', 'smell', 'smells'],
         line: 'Bean soup, warm bread, and a pear to finish. Nothing fancy, and nothing I had to go out for.'
       },
       {
@@ -319,7 +319,7 @@ export const kitchen: SceneSpec = {
         id: 'bench',
         label: 'Bench',
         words: ['bench', 'cushion', 'cushions'],
-        x: -2.85,
+        x: -2.78,
         z: 1.72,
         yaw: Math.PI / 2,
         height: 0.47

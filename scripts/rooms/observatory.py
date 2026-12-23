@@ -1206,7 +1206,8 @@ WANDERERS = (
 
 def orrery(room, m):
     sun = 1.175
-    brass = ghost(room, '#c99a45', 0.3, 1)
+    # So close to the lamp in the Sun, the shine of smoother brass is brighter than the texture holds, and turns lemon.
+    brass = ghost(room, '#c99a45', 0.55, 1)
     with room.at(ORRERY):
         for k in range(3):
             a = 120 * k + 40
@@ -1643,7 +1644,8 @@ def desk(room, m):
                 for lift in (0, h - 0.004):
                     board = room.box(w, 0.004, d, (0, y + lift, 0), room.paint(mat, 0.5))
                     cut(board, x=(0.02 - w / 2, w / 2 - 0.02), z=(0.014 - d / 2, d / 2 - 0.014))
-                room.box(0.004, h, d, (-w / 2 + 0.002, y, 0), room.paint(mat, 0.5))
+                # The spine goes round the ends of both boards, a hair proud of them.
+                room.box(0.005, h + 0.001, d + 0.001, (-w / 2 + 0.0015, y - 0.0005, 0), room.paint(mat, 0.5))
             armillary(room, m, (0, 0.096, 0), 0.075)
         # A mug, pencils, dividers, a lens and an open notebook.
         with room.at((-0.44, top + 0.002, 0.16)):

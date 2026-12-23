@@ -638,7 +638,7 @@ function bake({ g, colour, lit, solid }, spindle) {
       const bounce = 0.72 + 0.32 * min(max(y, 0), 1.59)
       l = ao * direction * (0.64 + 0.49 * pool) * bounce
       if (z < -22.96 && y < 4.25) {
-        l = (0.72 + 0.44 * (y - 3.1) + 0.11 * sin(x * 5)) * ao
+        l = max(0.08, 0.72 + 0.44 * (y - 3.1) + 0.11 * sin(x * 5)) * ao
         r = 1.97
         b = 0.44
       }

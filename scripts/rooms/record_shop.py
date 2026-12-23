@@ -837,8 +837,9 @@ def bins(room, columns, first, words=()):
     wide, deep, lip, back = columns * PITCH, 0.66, 0.675, 0.96
     wood, dark, dice = walnut(room), room.paint('#1a100b', 0.8), room.random
     room.box(wide - 0.05, 0.09, deep - 0.09, (wide / 2, 0, deep / 2 - 0.02), dark, detail=0.6)
-    for y in (0.09, 0.47):
-        room.box(wide, 0.025, deep - 0.01, (wide / 2, y, deep / 2 - 0.005), wood, detail=0.8)
+    # The ends stand on the lower shelf. The upper one goes between them, let into each by a little.
+    for y, across in ((0.09, wide), (0.47, wide - 0.036)):
+        room.box(across, 0.025, deep - 0.01, (wide / 2, y, deep / 2 - 0.005), wood, detail=0.8)
     room.box(wide, lip - 0.485, 0.02, (wide / 2, 0.485, deep - 0.01), wood)
     room.box(wide, 0.02, 0.045, (wide / 2, lip, deep - 0.0125), walnut(room, 'x', 1), bevel=0.007, detail=1.3)
     # Beside each divider, and where the sleeves next to it begin: in between, what is behind and below them shows.
@@ -1528,7 +1529,7 @@ def neon(room):
             sides=6,
         )
         with room.moving((0, 0, 0), thing='neon', when='on'):
-            tubes(r + 0.0006, room.nodes('burning', burning, color='#000000'), 8, detail=1.6)
+            tubes(r + 0.0012, room.nodes('burning', burning, color='#000000'), 8, detail=1.6)
             glow_on_wall(room, off)
 
 

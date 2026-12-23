@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkStage, Director, hear } from '@ci-avatar/engine/walk'
+import { checkStage, delta, Director, distance, heading, hear } from '@ci-avatar/engine/walk'
 
 import { SCENES, sceneFor, sceneInUrl } from '.'
 
@@ -10,6 +10,22 @@ describe('the scenes', () => {
       expect(checkStage(scene.stage)).toEqual([])
     }
   )
+
+  it.each(
+    SCENES.flatMap((scene) =>
+      scene.stage.things.map((thing) => [scene.label, thing.label, scene, thing] as const)
+    )
+  )('%s: whoever shows the %s stands to one side of it', (_, __, { look, stage }, { at, stand, size }) => {
+    const visitor = { x: stage.start.x, z: stage.start.z + look.cameraDistance }
+    const thing = { x: at[0], z: at[2] }
+    const [near, far] = [distance(visitor, stand), distance(visitor, thing)]
+    if (near > far) return
+    // How wide the thing looks at the avatar's distance, where the avatar itself covers half a metre.
+    const wide = ((size?.[0] ?? 0.2) * near) / far
+    const beside = Math.abs(delta(heading(visitor, stand), heading(visitor, thing))) * near
+    const hidden = Math.min(0.5, 0.25 + wide / 2 - beside) / wide
+    expect(hidden).toBeLessThan(0.6)
+  })
 
   it('have ids, labels and descriptions of their own', () => {
     for (const key of ['id', 'label', 'about'] as const)

@@ -1,4 +1,4 @@
-import { useGLTF } from '@react-three/drei'
+import { Bvh, useGLTF } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import { Suspense, useMemo } from 'react'
 import { ShaderChunk, type Mesh, type MeshBasicMaterial, type Object3D } from 'three'
@@ -63,7 +63,13 @@ function Walls({ model }: Pick<BakedRoomSpec, 'model'>) {
         .rotateZ(z * by)
     }
   })
-  return <primitive object={room} dispose={null} />
+  // With each order the camera looks how much room there is behind it. Without a search tree that look tries every
+  // triangle of the walls, and holds a phone up for several frames.
+  return (
+    <Bvh firstHitOnly strategy={0} maxLeafTris={150}>
+      <primitive object={room} dispose={null} />
+    </Bvh>
+  )
 }
 
 /** A room from `scripts/rooms`: one mesh with its light baked into one texture, and the pieces in it that move. */

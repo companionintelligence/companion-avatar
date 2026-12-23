@@ -15,6 +15,14 @@ const require = createRequire(new URL('../../packages/core/package.json', import
 const { Raycaster, Vector3 } = await import(pathToFileURL(require.resolve('three')).href)
 
 const dt = 1 / 60
+const still = {
+  place: { x: 0, z: 0, yaw: 0 },
+  posture: 'stand',
+  progress: 0,
+  seat: 0.48,
+  size: 1,
+  gesture: 0
+}
 const rooms = SCENES.filter(({ baked }) => baked)
 const ordersFor = ({ id, use }) => [
   [`shows the ${id}`, { do: 'show', what: id }],
@@ -23,6 +31,16 @@ const ordersFor = ({ id, use }) => [
 
 describe.each(rooms.map((scene) => [scene.label, scene]))('%s', (_, { baked, host, stage }) => {
   let model, root, rig, body
+  /** A place on the host as the room has it. The host's own model stays where it was loaded. */
+  const inRoom = ({ x, y, z }, { position, yaw }) => {
+    const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)]
+    return new Vector3(x * cos + z * sin + position.x, y, z * cos - x * sin + position.z)
+  }
+  /** What of the room there is on the way from one place to another. */
+  const between = (from, to) => {
+    const way = to.clone().sub(from)
+    return new Raycaster(from, way.clone().normalize(), 0, way.length()).intersectObject(model, true)
+  }
   beforeAll(async () => {
     const kind = host.includes('/Female') ? 'female' : 'male'
     const clips = await loadClips(`animations/rocketbox/rocketbox-anims-${kind}.glb`)
@@ -59,35 +77,61 @@ describe.each(rooms.map((scene) => [scene.label, scene]))('%s', (_, { baked, hos
       const motion = body()
       for (let i = 0; i < 1 / dt; i++) {
         motion.restore()
-        motion.update(dt, {
-          ...{
-            speed: 0,
-            travelled: 0,
-            turned: 0,
-            posture: 'stand',
-            progress: 0,
-            seat: 0.48,
-            size: 1,
-            gesture: 0
-          },
-          [director.point ? 'point' : 'touch']: own
-        })
+        motion.update(dt, { ...still, [director.point ? 'point' : 'touch']: own })
       }
       root.updateMatrixWorld(true)
       const cut = ['left', 'right'].flatMap((side) => {
-        const joints = ['Arm', 'ForeArm', 'Hand', 'Middle1'].map((joint) => {
-          const at = rig.nodes[side + joint].getWorldPosition(new Vector3())
-          return new Vector3(at.x * cos + at.z * sin + position.x, at.y, at.z * cos - at.x * sin + position.z)
-        })
-        return joints.slice(1).filter((to, i) => {
-          const way = to.clone().sub(joints[i])
-          const ray = new Raycaster(joints[i], way.clone().normalize(), 0, way.length())
-          return ray.intersectObject(model, true).length > 0
-        })
+        const joints = ['Arm', 'ForeArm', 'Hand', 'Middle1'].map((joint) =>
+          inRoom(rig.nodes[side + joint].getWorldPosition(new Vector3()), director)
+        )
+        return joints.slice(1).filter((to, i) => between(joints[i], to).length > 0)
       })
       motion.restore()
       expect(cut).toEqual([])
     },
     30_000
+  )
+
+  it.each(stage.seats)(
+    'has a host whose head and back stay out of what is behind the $id',
+    ({ id, height }) => {
+      const director = new Director(stage)
+      director.order({ do: 'sit', on: id })
+      const frame = { viewer: { x: 0, z: 2.4 }, look: Math.PI }
+      for (let i = 0; i < 30 / dt && director.posture === 'stand'; i++) director.tick(dt, frame)
+      expect(director.posture).toBe('sitting')
+
+      const skin = []
+      root.traverse((mesh) => {
+        if (!mesh.isSkinnedMesh) return
+        for (let i = 0; i < mesh.geometry.attributes.position.count; i += 5) skin.push([mesh, i])
+      })
+      const motion = body()
+      const reach = 0.3
+      const cut = []
+      for (let i = 0; i < 12 / dt; i++) {
+        director.tick(dt, frame)
+        const { posture, progress } = director
+        motion.restore()
+        motion.update(dt, { ...still, posture, progress, seat: height })
+        if (i % 15) continue
+        root.updateMatrixWorld(true)
+        const neck = rig.nodes.neck.getWorldPosition(new Vector3()).y
+        // What is farthest back of the head, and of the back from above a chair's arms.
+        const last = {}
+        for (const [mesh, vertex] of skin) {
+          const point = mesh.getVertexPosition(vertex, new Vector3()).applyMatrix4(mesh.matrixWorld)
+          const part = point.y > neck ? 'head' : 'back'
+          if (point.y > height + reach && !(last[part]?.z < point.z)) last[part] = point
+        }
+        for (const point of Object.values(last)) {
+          const front = point.clone().add(new Vector3(0, 0, reach))
+          if (between(inRoom(front, director), inRoom(point, director)).length) cut.push(`${i * dt} s`)
+        }
+      }
+      motion.restore()
+      expect(cut).toEqual([])
+    },
+    60_000
   )
 })
