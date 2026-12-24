@@ -1154,7 +1154,10 @@ describe('what people say in a room', () => {
     expect(hear('Light it', later)).toEqual(only({ do: 'use', what: 'stove', on: true }))
     // The walk that was stopped has to be named too: a bare "go on" is about the talk now.
     const cut = { ...later, paused: true }
-    for (const text of ['Keep going', 'Go on', 'Continue']) expect(hear(text, cut).actions, text).toEqual([])
+    for (const text of ['Keep going', 'Go on', 'Continue']) {
+      expect(hear(text, cut).actions, text).toEqual([])
+      expect(hear(text, { ...later, touring: true }).actions, text).toEqual([])
+    }
     for (const text of [
       'Go on with the tour',
       'Keep walking',
@@ -1178,6 +1181,7 @@ describe('what people say in a room', () => {
       'Go on, please'
     ]) {
       expect(hear(text, { ...kitchen, paused: true }), text).toEqual(only({ do: 'resume' }))
+      expect(hear(text, { ...kitchen, touring: true }), text).toEqual(only({ do: 'resume' }))
       expect(hear(text, kitchen).actions, text).toEqual([])
     }
   })

@@ -532,7 +532,8 @@ export class Director {
       recent: this.recent,
       moved: this.moved,
       repeat: !!this.last,
-      paused: !!this.paused
+      paused: !!this.paused,
+      touring: this.current?.do === 'tour'
     }
   }
 
@@ -632,6 +633,8 @@ export class Director {
   private aside(action: Action): boolean {
     if (action.do === 'again') return !this.last || !wholeBody.includes(this.last)
     if (action.do === 'perform') return !wholeBody.includes(action.move)
+    // A tour that has not stopped goes on by itself.
+    if (action.do === 'resume') return !this.paused && this.current?.do === 'tour'
     return ['quiet', 'pace', 'size', 'help', 'feel'].includes(action.do)
   }
 

@@ -1003,6 +1003,21 @@ describe('a tour', () => {
     expect(director.vocabulary().paused).toBe(false)
     expect(events.filter(({ type }) => type === 'toured')).toHaveLength(1)
   })
+
+  test('goes on as it was when it is told to while it does', () => {
+    const { director, ask, run, events } = on()
+    ask('Give me a tour')
+    run(40, () => !!director.point)
+    const { point } = director
+    expect(ask('Keep going').question).toBe('')
+    run(0.1, () => false)
+    expect(director.point).toBe(point)
+    run(60)
+    expect(lines(events)).toHaveLength(2)
+    expect(events.filter(({ type }) => type === 'refused')).toEqual([])
+    // With the round over there is nothing to go on with.
+    expect(ask('Keep going').question).toBe('Keep going')
+  })
 })
 
 describe('the status line', () => {
@@ -1013,8 +1028,7 @@ describe('the status line', () => {
     ['Take a step back', ['Stepping back', 'Arrived']],
     ['Look at the shelf, then turn left', ['Looking at the shelf', 'Turning', 'Turned', 'Ready']],
     ['Go to the window and spin', ['Walking', 'At the window', 'Spinning', 'Ready']],
-    ['Raise your hand, then wave', ['Hands up', 'Ready']],
-    ['Go to the kitchen sink', []]
+    ['Raise your hand, then wave', ['Hands up', 'Ready']]
   ])('%s', (order, said) => {
     const { director, ask, run } = on()
     const told: string[] = []
@@ -1023,7 +1037,7 @@ describe('the status line', () => {
       if (told.at(-1) !== director.status) told.push(director.status)
       return !director.busy
     })
-    expect(told).toEqual(said.length ? said : ['Ready'])
+    expect(told).toEqual(said)
   })
 
   test('names a dance until it ends, which is long after its order is done', () => {

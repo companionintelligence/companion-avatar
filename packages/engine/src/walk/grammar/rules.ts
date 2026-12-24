@@ -370,7 +370,7 @@ export const rules: readonly Rule[] = [
     ),
     // Once the talk has moved on, "go on" is about the talk. "Go on with the tour" never is.
     to: (hit, scene) =>
-      scene.paused && (!scene.moved || /tour|walk|explor|mov|^go$/i.test(hit[0]))
+      (scene.paused || scene.touring) && (!scene.moved || /tour|walk|explor|mov|^go$/i.test(hit[0]))
         ? { action: { do: 'resume' } }
         : undefined,
     strict: true
