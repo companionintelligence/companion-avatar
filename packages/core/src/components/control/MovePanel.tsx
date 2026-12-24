@@ -1,7 +1,7 @@
 import { useSimpleStore } from '@hexafield/simple-store/react'
 import type { Stage } from '@ci-avatar/engine/walk'
 import { Footprints, Square, X } from 'lucide-react'
-import { useCallback, useId, useRef, useState, type KeyboardEvent, type WheelEvent } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type WheelEvent } from 'react'
 
 import { StageState, commandsFor, direct, type StageStatus } from '../../services/stage'
 import { useHeightVariable } from '../common/useHeightVariable'
@@ -23,6 +23,9 @@ const titles: Record<Tab, string> = { walk: 'Walk', show: 'Show me', gestures: '
 /** The way out of a state takes the place of the way in, so it is the same button, and keeps the focus. */
 const wayIn: Record<string, string> = { stay: 'follow', stand: 'sit' }
 
+/** Where Escape already means something else. */
+const taken = 'input, textarea, select, [role="dialog"], .gallery'
+
 /**
  * Buttons for where the avatar goes and what its body does: a toggle in the corner of the page, and a strip under the
  * message box. Everything here can also be typed, said, or done by tapping the floor. Each row of buttons starts with
@@ -43,6 +46,20 @@ export function MovePanel({ name, stage, open, onOpenChange }: MovePanelProps) {
     },
     []
   )
+  // Escape first stops an avatar that is on its way somewhere, or in a dance, and then puts the strip away.
+  useEffect(() => {
+    if (!open) return
+    const down = (event: globalThis.KeyboardEvent) => {
+      const { busy, gesturing } = StageState.get()
+      if (event.key !== 'Escape' || event.defaultPrevented || busy || gesturing) return
+      if (event.target instanceof Element && event.target.closest(taken)) return
+      event.preventDefault()
+      if (strip.current?.contains(document.activeElement)) toggle.current?.focus()
+      onOpenChange(false)
+    }
+    window.addEventListener('keydown', down)
+    return () => window.removeEventListener('keydown', down)
+  }, [open, onOpenChange])
   // The message box stands on the strip, and some moves have more rows of buttons than others.
   useHeightVariable('--strip-height', strip, open && status.ready)
   if (!status.ready) return null

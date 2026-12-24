@@ -116,6 +116,21 @@ export const KeepsTheFocus: Story = {
   }
 }
 
+/** Escape belongs to an avatar that is on its way somewhere first, and to the strip after that. */
+export const ClosesWithEscape: Story = {
+  beforeEach: inScene({ busy: true, text: 'Walking' }),
+  play: async ({ args, canvasElement }) => {
+    const page = within(canvasElement)
+    page.getAllByRole('tab')[0].focus()
+    await userEvent.keyboard('{Escape}')
+    await expect(args.onOpenChange).not.toHaveBeenCalled()
+    inScene()()
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(page.queryByRole('tab')).toBeNull())
+    await expect(page.getByRole('button', { name: 'Show moves' })).toHaveFocus()
+  }
+}
+
 /** With nothing to see in the scene there is no tab for it, and the arrow keys move between the rest. */
 export const TabsWithTheKeyboard: Story = {
   args: { stage: { things: [], seats: [] }, name: undefined },

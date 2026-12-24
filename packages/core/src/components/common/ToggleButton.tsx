@@ -28,6 +28,7 @@ export const ToggleButton = ({ isVisible, onToggle, label, position, isMobile = 
       data-corner={position}
       onClick={onToggle}
       aria-label={`${isVisible ? 'Hide' : 'Show'} ${label}`}
+      aria-expanded={isVisible}
       style={edge ? { left: isMobile ? edge.mobile : edge.desktop } : undefined}
     >
       <Icon size={20} aria-hidden />

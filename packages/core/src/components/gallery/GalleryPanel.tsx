@@ -82,6 +82,7 @@ export default function GalleryPanel(props: GalleryProps) {
       const { busy, gesturing } = StageState.get()
       if (event.key !== 'Escape' || event.defaultPrevented || busy || gesturing) return
       if (event.target instanceof Element && event.target.closest(taken)) return
+      event.preventDefault()
       closeGallery()
     }
     window.addEventListener('keydown', down)

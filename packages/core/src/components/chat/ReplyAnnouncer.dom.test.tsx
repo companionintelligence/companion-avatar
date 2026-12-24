@@ -1,7 +1,9 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import { expect, it } from 'vitest'
 
 import type { ConversationMessage } from '../../services/conversation/conversationType'
+import { director } from '../../services/stage'
+import { AvatarState } from '../scene/avatar/avatarState'
 import { ReplyAnnouncer } from './ReplyAnnouncer'
 
 const said = (id: string, text: string, more: Partial<ConversationMessage> = {}): ConversationMessage => ({
@@ -66,6 +68,26 @@ it('reads all of them out when more than one comes at a time', () => {
   // Only what is added is read out, so what is there already has to stay as it is.
   rerender(<ReplyAnnouncer characterName="Maya" conversation={talk([...tour, said('3', 'And the sink.')])} />)
   expect([...screen.getByRole('log').children].slice(0, 2)).toEqual([first, second])
+})
+
+it('names a gesture and a look, each time, because nothing is said with them', () => {
+  const does = (event: Parameters<typeof director.onEvent>[0]) => act(() => director.onEvent(event))
+  render(<ReplyAnnouncer characterName="Maya" conversation={talk([said('1', 'Hello.')])} />)
+  const region = screen.getByRole('log')
+  const reply = region.firstChild
+  does({ type: 'perform', move: 'wave' })
+  expect(region).toHaveTextContent('Maya: Hello.Maya waves.')
+  const wave = region.lastChild
+  does({ type: 'perform', move: 'wave' })
+  expect(region.lastChild).not.toBe(wave)
+  does({ type: 'feel', feeling: 'happy' })
+  expect(region.lastChild).toHaveTextContent('Maya looks happy.')
+  expect(region.firstChild).toBe(reply)
+
+  // An orb has no arms to wave with, and says so itself.
+  act(() => AvatarState.set((prev) => ({ ...prev, selectedModel: 'orb:green' })))
+  does({ type: 'perform', move: 'wave' })
+  expect(region).toHaveTextContent(/^Maya: Hello\.$/)
 })
 
 it('does not read out what has been reported', () => {
