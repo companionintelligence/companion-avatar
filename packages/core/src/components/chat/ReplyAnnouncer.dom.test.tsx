@@ -44,6 +44,15 @@ it('reads a reply out once, when all of it is there', () => {
   expect(region).toBeEmptyDOMElement()
 })
 
+it('says nothing again when another avatar is chosen', () => {
+  const conversation = talk([said('1', 'I’m Maya.', { by: 'Maya' })])
+  const { rerender } = render(<ReplyAnnouncer characterName="Maya" conversation={conversation} />)
+  const read = screen.getByRole('log').innerHTML
+  rerender(<ReplyAnnouncer characterName="Ruby" conversation={conversation} />)
+  expect(screen.getByRole('log').innerHTML).toBe(read)
+  expect(read).toContain('Maya: I’m Maya.')
+})
+
 it('reads all of them out when more than one comes at a time', () => {
   const tour = [said('1', 'Come along.'), said('2', 'This is the stove.')]
   const { rerender } = render(<ReplyAnnouncer characterName="Maya" conversation={talk([])} />)

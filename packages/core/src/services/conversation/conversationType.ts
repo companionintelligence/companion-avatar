@@ -4,6 +4,8 @@ export interface ConversationMessage {
   id: ConversationId
   text: string
   isUser: boolean
+  /** The name of the avatar that said it. It stays theirs when another one is chosen. */
+  by?: string
   timestamp: number
   /** The person reported this reply, so the chat no longer shows its words. */
   reported?: boolean

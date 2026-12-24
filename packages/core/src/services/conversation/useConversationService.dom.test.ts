@@ -1,9 +1,15 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { AvatarState } from '../../components/scene/avatar/avatarState'
+import { CAST } from '../characters'
 import { useConversationService } from './useConversationService'
 
-afterEach(() => vi.restoreAllMocks())
+const chosen = AvatarState.get()
+afterEach(() => {
+  vi.restoreAllMocks()
+  AvatarState.set(chosen)
+})
 
 describe('useConversationService', () => {
   it('keeps messages added in the same millisecond apart', () => {
@@ -41,6 +47,23 @@ describe('useConversationService', () => {
     act(() => result.current.actions.streamMessage('', true))
 
     expect(result.current.state.messages).toEqual([])
+  })
+
+  it('leaves a reply to whoever began it, when another avatar is chosen', () => {
+    const { result } = renderHook(() => useConversationService())
+    const { streamMessage, addMessage } = result.current.actions
+    const [maya, theo] = ['Maya', 'Theo'].map((name) => CAST.find((character) => character.name === name)!)
+    const choose = (who: typeof maya) => AvatarState.set((now) => ({ ...now, selectedModel: who.source }))
+
+    choose(maya)
+    act(() => streamMessage('I’m', false))
+    choose(theo)
+    act(() => streamMessage(' Maya.', true))
+    act(() => addMessage('And you?', true))
+    act(() => streamMessage('Theo.', true))
+
+    const { messages, messageMap } = result.current.state
+    expect(messages.map((id) => messageMap[id].by)).toEqual(['Maya', undefined, 'Theo'])
   })
 
   it("marks the app's own notices, and no replies", () => {

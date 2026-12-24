@@ -251,6 +251,8 @@ export const App = () => {
     ? agent.services.conversation.actions.getMessagebyId(agent.state.messages[agent.state.messages.length - 1])
     : null
   const unanswered = Boolean(lastReply?.isUser)
+  // Its words go from the picture when another avatar takes over. The chat still has them.
+  const standing = tour && lastReply && !lastReply.isUser && !lastReply.reported && lastReply.by === avatarName ? lastReply.text : ''
 
   /**
    * The conversation's declared state machine.
@@ -414,8 +416,8 @@ export const App = () => {
           <AvatarCaptionOverlay
             characterName={avatarName}
             // A phone has room for the chat or the caption, and both say the same.
-            visible={voiceStatus === 'listening' || (!(isMobile && transcriptOpen && !galleryOpen) && (voiceStatus === 'speaking' || Boolean(tour && lastReply && !lastReply.isUser && !lastReply.reported && !controlsOpen)))}
-            text={voiceStatus === 'listening' || voiceStatus === 'speaking' ? voiceCaption : tour && !lastReply?.reported ? lastReply?.text ?? '' : ''}
+            visible={voiceStatus === 'listening' || (!(isMobile && transcriptOpen && !galleryOpen) && (voiceStatus === 'speaking' || Boolean(standing && !controlsOpen)))}
+            text={voiceStatus === 'listening' || voiceStatus === 'speaking' ? voiceCaption : standing}
             speaker={voiceStatus === 'listening' ? 'user' : 'avatar'}
             style={{ bottom: 'var(--caption-bottom)', width: 'var(--caption-width)', boxSizing: 'border-box' }}
           />

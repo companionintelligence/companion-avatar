@@ -20,7 +20,7 @@ export function ReplyAnnouncer({ characterName = 'Avatar', conversation }: Reply
         (reply) =>
           reply &&
           !reply.reported &&
-          reply.id !== openResponseId && <p key={reply.id}>{`${characterName}: ${reply.text}`}</p>
+          reply.id !== openResponseId && <p key={reply.id}>{`${reply.by ?? characterName}: ${reply.text}`}</p>
       )}
     </div>
   )

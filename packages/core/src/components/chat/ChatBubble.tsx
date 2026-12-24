@@ -1,11 +1,13 @@
 import { Flag } from 'lucide-react'
 
 interface ChatBubbleProps {
+  /** The avatar that is there now, for a reply that does not say whose it is. */
   characterName?: string
   message: {
     id: string
     text: string
     isUser: boolean
+    by?: string
     reported?: boolean
     notice?: boolean
   }
@@ -15,7 +17,7 @@ interface ChatBubbleProps {
 
 export const ChatBubble = ({ message, onReport, characterName = 'Avatar' }: ChatBubbleProps) => {
   const canReport = !message.isUser && !message.reported && !message.notice && Boolean(onReport)
-  const speaker = message.isUser ? 'You' : characterName
+  const speaker = message.isUser ? 'You' : (message.by ?? characterName)
 
   return (
     // data-chat-message and data-chat-text are what the e2e suite reads a conversation by

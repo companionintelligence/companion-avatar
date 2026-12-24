@@ -330,7 +330,7 @@ export const App = () => {
           changeView={setFraming}
           ask={agent.actions.submitMessage}
         />}
-        {guideVisible && !chatOpen && lastReply && !lastReply.isUser && !lastReply.reported && (
+        {guideVisible && !chatOpen && lastReply && !lastReply.isUser && !lastReply.reported && lastReply.by === characterName(selectedModel) && (
           <div aria-hidden>
             <AvatarCaptionOverlay characterName={avatarName} text={lastReply.text} style={{
               bottom: 'calc(14rem + env(safe-area-inset-bottom))', fontSize: '1.12rem', width: 'min(42rem, 78%)', background: '#051e26ed'

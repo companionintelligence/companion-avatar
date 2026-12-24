@@ -1,6 +1,8 @@
 import { useSimpleStore } from '@hexafield/simple-store/react'
 import { useCallback, useMemo } from 'react'
 
+import { AvatarState } from '../../components/scene/avatar/avatarState'
+import { characterName } from '../characters'
 import type { ConversationMessage, ConversationState } from './conversationType'
 import { initialConversationState } from './conversationType'
 
@@ -8,6 +10,7 @@ import { initialConversationState } from './conversationType'
 // than the last.
 let lastId = 0
 const nextId = () => String((lastId = Math.max(Date.now(), lastId + 1)))
+const speaker = () => characterName(AvatarState.get().selectedModel)
 
 export const useConversationService = () => {
   const [state, setState] = useSimpleStore<ConversationState>(() => initialConversationState)
@@ -18,6 +21,7 @@ export const useConversationService = () => {
         id: nextId(),
         text,
         isUser,
+        ...(isUser ? {} : { by: speaker() }),
         timestamp: Date.now()
       }
       
@@ -51,6 +55,7 @@ export const useConversationService = () => {
             id: nextId(),
             text: fragment + (finished ? '' : '...'),
             isUser: false,
+            by: speaker(),
             timestamp: Date.now(),
             ...(notice ? { notice } : {})
           }
