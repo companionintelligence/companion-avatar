@@ -46,6 +46,15 @@ export const handOf = (whose: string | undefined, hand: string) =>
 const ownSide = (whose: string | undefined, hand: string) =>
   /^my$/i.test(whose ?? '') ? flip[side(hand)] : side(hand)
 
+/** The same order to the side that is named after it: "turn right. No, left." */
+export function sideways(action: Action, whose: string | undefined, way: string): Action | undefined {
+  if (action.do === 'glance') return { ...action, way: way.toLowerCase() as 'up' }
+  if (!/t$/i.test(way)) return undefined
+  if (action.do === 'side') return { ...action, side: handOf(whose, way) }
+  if (action.do === 'turn') return { ...action, side: ownSide(whose, way) }
+  return action.do === 'raise' ? { ...action, hand: ownSide(whose, way) } : undefined
+}
+
 /** "Right now" and "right here" are no side. */
 const leftRight = '(left|right(?! (?:now|away|here|there)\\b))'
 
@@ -568,7 +577,8 @@ export const rules: readonly Rule[] = [
   {
     re: from(
       '(?:(?:go|walk|turn|look|move|face|step|come)(?: back)? )?(?:(?:to|on|in) )?(?:the |your )?(?:other|opposite) (?:way|side|direction|left|right)(?: (?:round|around))?',
-      "(?:that(?:'s| is) )?(?:the )?wrong (?:way|side|direction)|not that way"
+      "(?:that(?:'s| is) )?(?:the )?wrong (?:way|side|direction)|not that way",
+      `(?:(?:the|your) )?other(?: (?:one|hand|arm))?${alone}`
     ),
     to: (_, scene) => {
       const action = scene.recent && opposite(scene.recent)
@@ -720,10 +730,15 @@ export const rules: readonly Rule[] = [
   {
     re: from(`(?!right,? (?:then|ok|thank))(?:(?:to|on) )?(?:(my|the|your) )?(left|right)${alone}`),
     // "Right" is also a way to say yes. It is a direction only when the last thing said was one.
-    to: (hit, scene) =>
-      (scene.recent && opposite(scene.recent)) || !/^right$/i.test(hit[0])
-        ? { action: { do: 'side', side: handOf(hit[1], hit[2]) } }
+    to: (hit, { recent }) => {
+      const same = recent && sideways(recent, hit[1], hit[2])
+      // It has turned by now, and the other side lies behind it.
+      if (same?.do === 'turn' && recent?.do === 'turn' && same.side !== recent.side)
+        return { action: opposite(recent) ?? same }
+      return same || (recent && opposite(recent)) || !/^right$/i.test(hit[0])
+        ? { action: same ?? { do: 'side', side: handOf(hit[1], hit[2]) } }
         : undefined
+    }
   },
   {
     re: from(

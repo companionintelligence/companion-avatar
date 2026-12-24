@@ -8,9 +8,9 @@
  * `scripts/live-stories` runs this file in plain Node, which is why the grammar is imported with its `.ts`.
  */
 import { isStop, type Action, type Heard, type Vocabulary } from './grammar/orders.ts'
-import { article, escape, spokenOf, which } from './grammar/names.ts'
+import { article, escape, namedIn, speaking, spokenOf, which } from './grammar/names.ts'
 import * as say from './grammar/phrasing.ts'
-import { handOf, rules, type Found, type Kind } from './grammar/rules.ts'
+import { rules, sideways, type Found, type Kind } from './grammar/rules.ts'
 import { mend } from './grammar/spelling.ts'
 
 export { FEELINGS, isStop, MOVES, opposite } from './grammar/orders.ts'
@@ -104,7 +104,9 @@ function read(text: string, reading: Reading): Heard | undefined {
   const about = words.match(/^(?:what|how) about (.+)$/i) ?? words.match(/^(.+) instead[\s.!]*$/i)
   const lead = text.slice(0, text.length - words.length)
   return scene.recent &&
-    (about || /\b(?:and|now|no|nope|not|sorry|next|then|also|mean|meant|said)\b/i.test(lead))
+    (about ||
+      /\b(?:and|now|no|nope|not|sorry|next|then|also|mean|meant|said)\b/i.test(lead) ||
+      /^(?:the )?other\b/i.test(words))
     ? likewise(scene.recent, about ? about[1] : words, { ...reading, depth: 1 })
     : undefined
 }
@@ -323,18 +325,14 @@ function likewise(action: Action, text: string, reading: Reading): Heard | undef
 
 function another(action: Action, words: string, scene: Vocabulary): Found | undefined {
   const way = words.match(/^(?:(my|the|your) )?(left|right|up|down)\b(?!\s*\?)/i)
-  const rest = way ? words.slice(way[0].length) : ''
-  if (way && action.do === 'side' && /t$/i.test(way[2]))
-    return { action: { ...action, side: handOf(way[1], way[2]) }, rest }
-  if (way && action.do === 'turn' && /t$/i.test(way[2]))
-    return { action: { ...action, side: way[2].toLowerCase() as 'left' }, rest }
-  if (way && action.do === 'glance') return { action: { ...action, way: way[2].toLowerCase() as 'up' }, rest }
+  const same = way && sideways(action, way[1], way[2])
+  if (same) return { action: same, rest: words.slice(way[0].length) }
   // "Look at the window, then at me."
   const me = words.match(/^me\b/i)
   if (me && ['look', 'glance'].includes(action.do)) return { action: { do: 'face' }, rest: words.slice(2) }
   if (me && action.do === 'go') return { action: { do: 'come' }, rest: words.slice(2) }
 
-  const thing = which(words, scene, action.do === 'sit')
+  const thing = which(words, spokenOf(action, scene), action.do === 'sit')
   if (!thing) return undefined
   if (action.do === 'sit') return { action: { do: 'sit', on: thing.id }, rest: thing.rest }
   const usable = scene.things?.some(({ id, use }) => use && id === thing.id)
@@ -382,10 +380,14 @@ function later(text: string, reading: Reading): Heard | undefined {
     const [before, after] = [text.slice(0, at).replace(/[\s,]+$/, ''), text.slice(at)]
     // What follows "then he told me" are his words.
     if (say.quoting.test(before)) return undefined
+    // "The lamp is too bright. Turn it off."
+    const last = before.match(/[^.!?]*[.!?]*$/)![0].trim()
+    const it = /\b(?:it|them)\b/i.test(after) ? namedIn(last, reading.scene) : undefined
+    const now = { ...reading, scene: speaking(it, reading.scene) }
     // "It's always the same, sit down, stand up, sit down" is a list.
-    const alone = whole && read(whole, reading)
+    const alone = whole && read(whole, now)
     if (whole && (!alone || alone.question || alone.actions.length > 2)) continue
-    const order = readOn(after, reading)
+    const order = readOn(after, now)
     if (!order) continue
     const { actions, question } = order
     // "He never calls. What can I say?" asks for no list, and "I'm all ears. Go on, what then?" for no walk.

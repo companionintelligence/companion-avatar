@@ -68,12 +68,29 @@ export function placed(rest: string, scene: Vocabulary) {
   return spot ? place.slice(spot[0].length) : (findNamed(place, scene)?.rest ?? rest)
 }
 
+/** Whether the scene itself calls one thing the other: "tape drives" and "other tape drives". */
+const isOther = (one: Named, two: Named) => two.words.some((name) => one.words.includes(`other ${name}`))
+const alike = (one: Named, two: Named) => (one.seat ? two.seat : isOther(one, two) || isOther(two, one))
+
+/** "The other one", which is clear only where there are two of a kind and one of them was spoken of. */
+function theOther(phrase: string, scene: Vocabulary, seat?: boolean) {
+  const other = phrase.match(/^(?:(?:the|that|your) )?other\b(?: ones?\b)?/i)
+  const last = other && scene.things?.find(({ id }) => id === scene.it)
+  if (!last) return undefined
+  const rest = phrase.slice(other[0].length)
+  // "The other chair" is not the same chair, and may well be a bench.
+  const named = findNamed(rest, scene, seat)
+  if (named && named.id !== last.id) return named
+  const [one, more] = scene.things!.filter((thing) => thing !== last && alike(last, thing))
+  return one && !more && (!seat || one.seat) ? { id: one.id, rest: named?.rest ?? rest } : undefined
+}
+
 /**
  * What a phrase points to: something with a name, "that" for what the visitor points at, or "it" for the last
  * thing that was spoken of.
  */
 export function which(phrase: string, scene: Vocabulary, seat?: boolean, it = /^(?:it|them)\b/i) {
-  const found = findNamed(phrase, scene, seat)
+  const found = theOther(phrase, scene, seat) ?? findNamed(phrase, scene, seat)
   if (found) return { id: found.id, rest: placed(found.rest, scene) }
   for (const [words, id] of [
     [that, scene.that],
@@ -86,9 +103,15 @@ export function which(phrase: string, scene: Vocabulary, seat?: boolean, it = /^
   return undefined
 }
 
+/** What "it" means once a thing has been spoken of. */
+export function speaking(it: string | undefined, scene: Vocabulary): Vocabulary {
+  const thing = scene.things?.find(({ id }) => id === it)
+  return thing ? { ...scene, it, moved: false, ...(thing.use && { switched: it }) } : scene
+}
+
 /** After "go to the chair", "it" is the chair. */
-export const spokenOf = (action: Action, scene: Vocabulary): Vocabulary => {
-  const it =
+export const spokenOf = (action: Action, scene: Vocabulary): Vocabulary =>
+  speaking(
     'what' in action
       ? action.what
       : 'to' in action
@@ -97,8 +120,18 @@ export const spokenOf = (action: Action, scene: Vocabulary): Vocabulary => {
           ? action.at
           : action.do === 'sit'
             ? (action.on ?? action.by)
-            : undefined
-  return it ? { ...scene, it, moved: false } : scene
+            : undefined,
+    scene
+  )
+
+/** The thing that a sentence names last: "the lamp" in "the lamp is too bright". */
+export function namedIn(sentence: string, scene: Vocabulary): string | undefined {
+  const words = sentence.split(' ')
+  for (let from = words.length - 1; from >= 0; from--) {
+    const found = findNamed(words.slice(from).join(' '), scene)
+    if (found) return found.id
+  }
+  return undefined
 }
 
 /** "Play a record" also hears "play the record" and "play that old record", and "light the lamp" "light up the lamp". */
@@ -158,7 +191,8 @@ interface Use {
 export function findUse(text: string, scene: Vocabulary): Use | undefined {
   const things = (scene.things ?? []).filter((thing) => thing.use)
   if (!things.length) return undefined
-  const ways = [...inItsWords(text, things, scene), byName(text, things, scene)]
+  const spoken = { ...scene, it: scene.switched ?? scene.it }
+  const ways = [...inItsWords(text, things, spoken), byName(text, things, spoken)]
   // The one that says the most: "turn it on" is no turn of the wheel.
   const best = ways.reduce(
     (best, way) => (way && way.rest.length < (best?.rest.length ?? Infinity) ? way : best),

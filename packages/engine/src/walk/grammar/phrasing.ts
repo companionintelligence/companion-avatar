@@ -128,7 +128,7 @@ export const opener = opens([
   // What comes before a second thought. "No music please" is one thing, and the opposite of "music please".
   `no(?:pe)?(?=[,.!]| (?:no|stop|stay|wait|don't)\\b|${none} (?!\\w+ (?:please|thanks|thank you|today|now)\\b)\\w+ \\w)`,
   'no (?:problem|worries)',
-  'not (?:there|here|that way|that one|like that|now)',
+  'not (?:there|here|that way|that one|like that|now)|wrong one',
   `never ?mind${none}|forget (?:it|that)|scratch that|on second thoughts?`
 ])
 

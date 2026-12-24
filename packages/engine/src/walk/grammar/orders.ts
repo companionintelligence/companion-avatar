@@ -144,6 +144,8 @@ export interface Vocabulary {
   things?: readonly Named[]
   /** What "it" means in "turn it on" and "sit on it": the last thing that was spoken of. */
   it?: string
+  /** What "it" means in "turn it off": the last thing spoken of that can be, whatever it has sat down on since. */
+  switched?: string
   /** What "that" means: the thing the visitor is pointing at. */
   that?: string
   /** The last order that named a thing or a side, a moment ago: "no, the lamp", "the other way". */
@@ -174,6 +176,8 @@ export function opposite(action: Action): Action | undefined {
       return action.side === 'around' ? undefined : { do: 'turn', side: 'around' }
     case 'glance':
       return action.way in flip ? { ...action, way: flip[action.way as keyof typeof flip] } : undefined
+    case 'raise':
+      return action.hand === 'both' ? undefined : { ...action, hand: flip[action.hand] }
     case 'back':
       return { ...action, do: 'closer' }
     case 'closer':

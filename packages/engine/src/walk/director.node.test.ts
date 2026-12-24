@@ -1581,12 +1581,36 @@ describe('what was meant', () => {
     expect(ask('No, the shelf').actions).toEqual([])
   })
 
+  test('"no, the other one" is the other of two seats, whichever it took', () => {
+    const chair = { id: 'chair', label: 'Chair', words: ['chair'], x: -2.6, z: 1, yaw: 0, height: 0.46 }
+    const { director, ask, run } = on({ ...room, seats: [...room.seats, chair] })
+    ask('Sit down')
+    run()
+    const [first, other] = director.seat?.id === 'couch' ? ['couch', 'chair'] : ['chair', 'couch']
+    expect(director.seat?.id).toBe(first)
+    ask('No, the other one')
+    run()
+    expect(director.seat?.id).toBe(other)
+  })
+
+  test('"turn it off" is about what can be turned off, from any chair', () => {
+    const use = { on: 'Open the window', off: 'Close the window', line: 'Let some air in.' }
+    const { director, ask, run } = on({ ...room, things: [room.things[0], { ...room.things[1], use }] })
+    ask('Go to the window, turn it on, then sit down')
+    run()
+    expect(director.vocabulary()).toMatchObject({ it: 'couch', switched: 'window' })
+    expect(director.using).toEqual(['window'])
+    ask('Turn it off')
+    run()
+    expect(director.using).toEqual([])
+  })
+
   test('"that" is what the visitor points at, for a moment', () => {
     const { ask, run, see } = on()
     expect(ask('What is that?').actions).toEqual([])
     see({ aim: { x: -3.4, z: -0.8 } })
     run(0.1, () => false)
-    expect(ask('What is that?').actions).toEqual([{ do: 'show', what: 'window', ask: true }])
+    expect(ask('What is that?').actions).toEqual([{ do: 'show', what: 'window' }])
     run(12, () => false)
     expect(ask('Touch that').actions).toEqual([])
     // Pointing at bare floor names nothing.

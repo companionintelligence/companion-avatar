@@ -266,8 +266,8 @@ const smooth = (share: number) => {
   return t * t * (3 - 2 * t)
 }
 
-/** Whether an order is about a thing here. */
-const names = (action: Action) => 'to' in action || 'at' in action || 'what' in action
+/** Whether an order is about a thing here, or a seat. */
+const names = (action: Action) => 'to' in action || 'at' in action || 'what' in action || action.do === 'sit'
 
 /** An order being carried out. It yields once a frame, and ends with what went wrong, if anything did. */
 type Task = Generator<void, Trouble | void, void>
@@ -309,6 +309,8 @@ export class Director {
   using: readonly string[] = []
   /** The last thing that was shown or spoken of, which "it" means for a while. */
   it?: string
+  /** The last of them that can be started and stopped, for "turn it off" from the chair it has sat down on since. */
+  private switched?: string
   /** The walk that a stop or a question cut short, for "keep going". */
   paused?: Action
   /** How fast this avatar walks until the visitor asks for another pace, m/s. Its personality sets it. */
@@ -440,7 +442,7 @@ export class Director {
     this.visited = []
     this.shown = []
     this.using = []
-    this.it = undefined
+    this.it = this.switched = undefined
     this.paused = undefined
     this.recent = undefined
     this.patience = 0
@@ -515,6 +517,7 @@ export class Director {
       name,
       things,
       it: this.it,
+      switched: this.it && this.switched,
       that: this.pointedAt?.id,
       recent: this.recent,
       moved: this.moved,
@@ -1124,6 +1127,7 @@ export class Director {
   /** From here on "it" is this. */
   private mention(id: string) {
     this.it = id
+    if (this.find(id)?.use) this.switched = id
     this.forget = memory
     this.moved = false
   }

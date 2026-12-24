@@ -637,11 +637,61 @@ describe('a change of mind', () => {
     expect(after({ do: 'side', side: 'left' }, 'No, the other way.')).toEqual([{ do: 'side', side: 'right' }])
     expect(after({ do: 'side', side: 'left' }, 'Right.')).toEqual([{ do: 'side', side: 'right' }])
     expect(after({ do: 'back' }, 'Wrong way!')).toEqual([{ do: 'closer' }])
+    // Left and right of the same order, not a walk to that side. It has turned by then, so left lies behind it.
+    expect(after({ do: 'turn', side: 'right' }, 'No, left.')).toEqual([{ do: 'turn', side: 'around' }])
+    expect(after({ do: 'glance', way: 'left' }, 'No, right.')).toEqual([{ do: 'glance', way: 'right' }])
+    expect(after({ do: 'raise', hand: 'right' }, 'No, left.')).toEqual([{ do: 'raise', hand: 'left' }])
     // Nothing to put right, so these are only words.
     for (const text of ['Right.', 'No, the other way.', 'No, the terminal.'])
       expect(hear(text, bay).actions, text).toEqual([])
     expect(after({ do: 'go', to: 'door' }, 'And the weather?')).toEqual([])
   })
+
+  test('"the other one" is the other side, or the other of two', () => {
+    const seats = bay.things!.filter(({ seat }) => seat)
+    const after = (recent: Action, it: string | undefined, text: string, more: Vocabulary['things'] = []) =>
+      hear(text, { ...bay, things: [...seats, ...more], recent, it }).actions
+    for (const text of [
+      'No, the other one.',
+      'The other one, please',
+      'I meant the other one',
+      'No, the other chair'
+    ]) {
+      // Which seat it took is known, even when nobody named one.
+      expect(after({ do: 'sit' }, 'chair', text), text).toEqual([{ do: 'sit', on: 'bench' }])
+      expect(after({ do: 'go', to: 'chair' }, 'chair', text), text).toEqual([{ do: 'go', to: 'bench' }])
+    }
+    expect(after({ do: 'sit' }, 'bench', 'Sit on the other one')).toEqual([{ do: 'sit', on: 'chair' }])
+    expect(hear('Go to the bench. No, the other one.', bay)).toEqual(only({ do: 'go', to: 'chair' }))
+    expect(after({ do: 'side', side: 'left' }, undefined, 'No, the other one')).toEqual([
+      { do: 'side', side: 'right' }
+    ])
+    expect(after({ do: 'raise', hand: 'left' }, undefined, 'No, the other hand')).toEqual([
+      { do: 'raise', hand: 'right' }
+    ])
+    // One of two banks of tape drives, which the scene calls the other. A stool makes a third seat.
+    const banks = [
+      { id: 'bank', words: ['tape drives'] },
+      { id: 'spare', words: ['second bank', 'other tape drives'] }
+    ]
+    const show = (what: string): Action => ({ do: 'show', what })
+    expect(after(show('bank'), 'bank', 'No, the other one', banks)).toEqual([show('spare')])
+    expect(after(show('spare'), 'spare', 'No, the other one', banks)).toEqual([show('bank')])
+    const stool = [{ id: 'stool', words: ['stool'], seat: true }]
+    expect(after({ do: 'sit', on: 'chair' }, 'chair', 'No, the other one', stool)).toEqual([])
+  })
+
+  test.each([
+    'No, the other one',
+    'The other day I went out',
+    'One or the other',
+    'On the other hand, I like it'
+  ])('where nothing says which other, it is talk: %s', (text) =>
+    expect(hear(text, { ...bay, recent: { do: 'show', what: 'door' }, it: 'door' })).toEqual({
+      actions: [],
+      question: text
+    })
+  )
 
   test('takes back nothing when only a word like it is said', () => {
     expect(hear('Come here, no worries.', bay).actions).toEqual([{ do: 'come' }])
@@ -875,6 +925,30 @@ describe('starting and stopping what is in the scene', () => {
     expect(hear('Turn it back on', { ...shop, it: 'lamp' })).toEqual(use('lamp', true))
     expect(hear('Turn it on', shop).actions).toEqual([])
     expect(hear('Turn it on', { ...shop, it: 'bins' }).actions).toEqual([])
+  })
+
+  test('a switch is turned on what has one, wherever the avatar has been since', () => {
+    const since = { ...shop, it: 'bins', switched: 'lamp' }
+    expect(hear('Turn it off', since)).toEqual(use('lamp', false))
+    expect(hear('Go to it', since)).toEqual(only({ do: 'go', to: 'bins' }))
+    expect(hear('Light the lamp, go to the bins, then turn it off', shop).actions).toEqual([
+      { do: 'use', what: 'lamp', on: true },
+      { do: 'go', to: 'bins' },
+      { do: 'use', what: 'lamp', on: false }
+    ])
+  })
+
+  test('"it" is what the visitor has just named', () => {
+    const since = { ...shop, it: 'wheel', switched: 'wheel' }
+    for (const text of ['The lamp is too bright.', 'Is the lamp still on?', 'I hate that old lamp!'])
+      expect(hear(`${text} Turn it off.`, since), text).toEqual({
+        actions: [{ do: 'use', what: 'lamp', on: false }],
+        question: text
+      })
+    // It is dark, which is no name.
+    expect(hear('It’s dark in here. Turn it off.', since).actions).toEqual([
+      { do: 'use', what: 'wheel', on: false }
+    ])
   })
 
   test('"no lamp, please" puts out one that is lit, and lights none', () => {
