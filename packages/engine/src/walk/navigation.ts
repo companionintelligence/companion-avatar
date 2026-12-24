@@ -104,6 +104,9 @@ export function clear(a: Point, b: Point, area: Area) {
 /** Whether a wall is between two people: an edge of the floor that both of them stand on. */
 export const apart = (a: Point, b: Point, area: Area) =>
   area.bounds.some((poly) => inside(a, poly) && inside(b, poly) && crosses(a, b, poly))
+/** How far one can go on free floor in that direction, up to 4 m, or undefined when there is none. */
+const reach = (from: Point, way: number, area: Area) =>
+  [4, 3, 2.2, 1.6, 1.2, 0.9, 0.7, 0.5, 0.35, 0.2, 0.1].find((far) => clear(from, step(from, way, far), area))
 /** Cells that are quick to search, and finer ones for a narrow way that falls between those, metres. */
 const cells = [0.16, 0.08]
 /** No floor is searched any further off than this, metres. */
@@ -464,6 +467,15 @@ export class Walker {
     this.travelled += Math.cos(this.drift) < 0 ? -stride : stride
     this.speed = stride / dt || 0
   }
+  /** Nobody stops dead, or turns on their heel. What is left of the speed takes it on the way it went. */
+  private rollOut(dt: number, map: Area) {
+    this.speed = Math.max(0, this.speed - dt * 4)
+    const next = step(this.position, this.yaw + this.drift, this.speed * dt)
+    if (!clear(this.position, next, map)) this.speed = 0
+    if (!this.speed) return
+    this.position = next
+    this.travelled += this.speed * dt * (Math.cos(this.drift) < 0 ? -1 : 1)
+  }
   /** The same to make room for the visitor, who sees it set off and not leap away. */
   private leave(goal: Point, pace: number, dt: number) {
     // Where it was going until now was most likely toward them.
@@ -471,7 +483,7 @@ export class Walker {
     this.status = 'Giving you space'
     this.shuffle(goal, speed + Math.max(-dt * 4, Math.min(dt * 8, pace - speed)), dt)
   }
-  /** Before somebody who walks right at it: back as fast as they come, and off to a side of their way. */
+  /** Before somebody who walks at it: back as fast as they come and off to a side, or out of their way. */
   private makeWay(dt: number, area: Area, viewer: Point) {
     const { walking, way, speed } = this.visitor
     const { along, across } = this.from(viewer)
@@ -480,23 +492,41 @@ export class Walker {
     const near = d < personalSpace + (this.yielding ? 0.25 : 0)
     this.yielding = this.yields && walking && near && along > 0
     if (!this.yielding) return false
-    const back = (speed + 0.25) * 0.4
+    const pace = Math.min(1.5, Math.hypot(speed + 0.25, 0.75))
+    const theirs = reach(viewer, way, area) ?? 1.5
+    // How near they come to it as they walk on, if it goes there and then stands.
+    const space = (to: Point) => {
+      const gone = (speed * distance(this.position, to)) / pace
+      // As they see it, who walk on, it comes toward them.
+      const met = step(to, way, -gone)
+      const last = step(to, way, -Math.max(gone, theirs))
+      return Math.min(segmentDistance(viewer, this.position, met), segmentDistance(viewer, met, last))
+    }
     const side = Math.abs(across) > 0.05 ? Math.sign(across) : this.side
-    // With a wall behind it, only off to a side.
-    const out = [
-      [back, side * 0.3],
-      [back, -side * 0.3],
-      [back, 0],
-      [0, side * 0.5],
-      [0, -side * 0.5]
-    ]
-      .map(([on, aside]) => step(step(this.position, way, on), way + Math.PI / 2, aside))
-      .find((to) => clear(this.position, to, area) && segmentDistance(viewer, this.position, to) > d - 1e-6)
-    if (!out) return (this.yielding = false)
+    const slant = Math.atan2(0.3, (speed + 0.25) * 0.4)
+    let out = this.position
+    let most = 0
+    // Best is what keeps them as far apart as they are, and next to stand where they pass it by. Only to run on ahead
+    // of them ends in a corner, with no way out.
+    for (const turn of [slant, undefined, -slant, 0, 0.2, -0.2, 0.7, -0.7, 1.2, -1.2, 1.57, -1.57]) {
+      const on = way + (turn ?? 0) * side
+      const far = turn === undefined ? 0 : reach(this.position, on, area)
+      if (far === undefined) continue
+      const to = far ? step(this.position, on, far) : this.position
+      const left = space(to)
+      if (left > most + 0.02) {
+        most = left
+        out = to
+      }
+      if (left > 0.78) break
+    }
     this.path = []
     this.cooldown = 0
     this.crowded = 0
-    this.leave(out, Math.min(1.5, distance(this.position, out) / 0.4), dt)
+    if (out === this.position) {
+      this.status = 'Giving you space'
+      this.rollOut(dt, around(area, viewer, this.position))
+    } else this.leave(out, pace, dt)
     // One that walks along turns the same way meanwhile.
     const turn = this.mode === 'Follow' ? delta(this.yaw, way) : 0
     this.yaw += Math.sign(turn) * Math.min(Math.abs(turn), dt * 3)
@@ -507,15 +537,20 @@ export class Walker {
     const d = distance(this.position, viewer)
     // It goes on to a clear metre. One that stops as soon as it may would start again at their next centimetre.
     if (d >= personalSpace + (this.status === 'Giving you space' ? 0.1 : 0)) return false
-    const far = personalSpace + 0.13
-    // At right angles to the line between the two. Any further round would lead past them.
-    const widest = Math.acos(d / far)
-    const out =
-      this.yields && d > 0.02
-        ? [0, 0.5, -0.5, 1, -1]
-            .map((side) => step(viewer, heading(viewer, this.position) + side * widest, far))
-            .find((point) => clear(this.position, point, area))
-        : undefined
+    // Somebody who has passed it and walks on needs no more.
+    if (this.yields && this.visitor.walking && this.from(viewer).along < 0) return false
+    // The first way that leads to a clear metre: straight back, else off to a side. Any further round would lead past
+    // them. In a corner as far as there is floor.
+    const off = heading(viewer, this.position)
+    let out: Point | undefined
+    let most = d + 0.01
+    for (const turn of this.yields && d > 0.02 ? [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.57, -1.57] : []) {
+      const to = step(this.position, off + turn, reach(this.position, off + turn, area) ?? 0)
+      const left = Math.min(distance(viewer, to), personalSpace + 0.13)
+      if (left <= most) continue
+      most = left
+      out = to
+    }
     if (!out && d >= personalSpace) return false
     this.path = []
     this.cooldown = 0
@@ -620,13 +655,7 @@ export class Walker {
     this.turning = !!target || Math.abs(turn) > (this.turning ? 0.04 : this.ease)
     if (this.turning) this.yaw += Math.sign(turn) * Math.min(Math.abs(turn), dt * (target ? 3.7 : 2.15))
     if (!target || (this.mode === 'Follow' && Math.abs(turn) > 1)) {
-      // Nobody stops dead, or turns on their heel. What is left of the speed takes it on the way it went.
-      this.speed = Math.max(0, this.speed - dt * 4)
-      const next = step(this.position, this.yaw + this.drift, this.speed * dt)
-      if (!clear(this.position, next, map)) this.speed = 0
-      if (!this.speed) return
-      this.position = next
-      this.travelled += this.speed * dt * (Math.cos(this.drift) < 0 ? -1 : 1)
+      this.rollOut(dt, map)
       return
     }
     const remaining = distance(this.position, target)

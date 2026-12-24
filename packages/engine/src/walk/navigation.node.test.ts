@@ -504,6 +504,76 @@ test('steps off to a side for somebody who walks right at it when a wall is behi
   }
 })
 
+test.each([0.9, 1.1, 1.4, 1.8])('is not driven into a hall %f m wide that ends', (wide) => {
+  // The hall is two and a half metres long, behind the middle of a wall.
+  const w = wide / 2
+  const outline = [box(0, 0, 5, 4)[0], box(0, 0, 5, 4)[1], { x: 2.5, z: 2 }, { x: w, z: 2 }, { x: w, z: 4.5 }]
+  const mirrored = [
+    { x: -w, z: 4.5 },
+    { x: -w, z: 2 },
+    { x: -2.5, z: 2 }
+  ]
+  const area: Area = { bounds: [[...outline, ...mirrored]], objects: [], circles: [] }
+  for (const pace of [0.7, 1, 1.39])
+    for (const x of [0, 0.1, -0.25]) {
+      const walker = new Walker({ x, z: 0 }, Math.PI)
+      walker.yields = true
+      walker.command('Follow')
+      // Right at the avatar, and on to the end of the hall.
+      const visitor = { x: 0, z: -1.6 }
+      let nearest = Infinity
+      for (let t = -1; t < 14; t += 1 / 60) {
+        if (t > 0) visitor.z = Math.min(3.4, visitor.z + pace / 60)
+        walker.tick(1 / 60, area, visitor, 0)
+        nearest = Math.min(nearest, distance(walker.position, visitor))
+      }
+      expect(nearest, `from ${x}, ${pace} m a second`).toBeGreaterThan(0.7)
+      expect(walker.status).toBe('Beside you')
+    }
+})
+
+test('stands still for somebody who will pass it by', () => {
+  // Its back to a wall. To run along that wall would only put it in their way again.
+  const walker = new Walker({ x: 2.69, z: 0 }, -Math.PI / 2)
+  walker.yields = true
+  for (let t = 0; t < 5; t += 1 / 60) {
+    walker.tick(1 / 60, room([]), { x: 1.86, z: t - 2.6 }, 0)
+    expect(distance(walker.position, { x: 2.69, z: 0 })).toBeLessThan(0.02)
+  }
+})
+
+test('runs out of the way of somebody who walks at the wall behind it, and does not stop dead there', () => {
+  const walker = new Walker({ x: 2.69, z: -1 })
+  walker.yields = true
+  let visitor = { x: 1.6, z: -1.5 }
+  let speed = 0
+  let fastest = 0
+  for (let t = 0; t < 5; t += 1 / 60) {
+    if (t < 2) visitor = step(visitor, 0.6, 1 / 60)
+    walker.tick(1 / 60, room([]), visitor, 0.6)
+    expect(speed - walker.speed).toBeLessThan(0.08)
+    speed = walker.speed
+    fastest = Math.max(fastest, speed)
+  }
+  expect(fastest).toBeGreaterThan(1)
+  expect(speed).toBe(0)
+  expect(distance(walker.position, visitor)).toBeGreaterThan(0.86)
+})
+
+test('goes as far off as a corner allows', () => {
+  // Between two cupboards at a wall, where there are 90 cm to stand on.
+  const corner: Area = {
+    bounds: [box(0, 0, 3, 6)],
+    objects: [box(1, 2.3, 1, 1), box(1, -0.2, 1, 1)],
+    circles: []
+  }
+  const walker = new Walker({ x: 1.19, z: 1 }, -Math.PI / 2)
+  walker.yields = true
+  const visitor = { x: 0.85, z: 1 }
+  for (let t = 0; t < 6; t += 1 / 60) walker.tick(1 / 60, corner, visitor, Math.PI / 2)
+  expect(distance(walker.position, visitor)).toBeGreaterThan(0.5)
+})
+
 test('makes room once for somebody who comes a little too near, and not again at every breath', () => {
   const walker = new Walker({ x: 0, z: 0 })
   walker.yields = true
