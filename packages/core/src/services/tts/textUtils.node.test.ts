@@ -32,4 +32,9 @@ describe('cleanText', () => {
     expect(cleanText('A CP-500 - from 1982')).toBe('A CP-500  from 1982')
     expect(cleanText('$34')).toBe('thirty-four dollars')
   })
+
+  it('leaves emoji to the eye', () => {
+    expect(cleanText('Lovely.😊❤️👍🏽👩‍🍳🇬🇧✨')).toBe('Lovely.')
+    expect(cleanText('1️⃣ egg, 2 cups © 1982')).toBe('1 egg, 2 cups © 1982')
+  })
 })

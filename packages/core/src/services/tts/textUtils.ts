@@ -66,4 +66,6 @@ export function cleanText(text: string): string {
     .replace(/(\d)\s*%/g, '$1 percent')
     // A hyphen inside a word stays: "CP-500", "thirty-four".
     .replace(/[*<>#%]|\B-|-\B/g, '')
+    // The device's voice reads an emoji by its name: "smiling face with smiling eyes".
+    .replace(/(?![©®™])\p{Extended_Pictographic}|\p{Emoji_Modifier}|\p{Regional_Indicator}|\u{FE0F}|\u{200D}|\u{20E3}/gu, '')
 }
