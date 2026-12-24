@@ -4,6 +4,8 @@ import {
   StageState,
   aimAt,
   aimed,
+  awaitAvatar,
+  begin,
   direct,
   director,
   enterStage,
@@ -16,6 +18,7 @@ import {
   sight,
   takeOrders
 } from './stageService'
+import { leaveRealRoom, setRealRoom } from './realRoom'
 
 const square = (half: number) => [
   { x: -half, z: -half },
@@ -139,6 +142,58 @@ test('things are started on the way through a scene and forgotten in the next on
   expect(director.using).toEqual([])
   expect(StageState.get()).toMatchObject({ ready: true, size: 1.2, busy: false, using: [] })
   direct({ do: 'size', size: 'life' })
+})
+
+test('an order that comes before the avatar is carried out when it is there', () => {
+  setStageStatus({ ready: false })
+  expect(takeOrders('Put the kettle on')).toBeUndefined()
+  awaitAvatar(true)
+  expect(takeOrders('Come closer')?.actions).toEqual([{ do: 'closer' }])
+  // The last one counts, and what is no order changes nothing.
+  expect(takeOrders('Put the kettle on')?.actions).toEqual([{ do: 'use', what: 'kettle', on: true }])
+  expect(takeOrders('Do you like tea?')).toBeUndefined()
+  expect(begin()).toBe(false)
+  // It enters the stage when it is there.
+  enterStage(stage)
+  setStageStatus({ ready: true })
+  events = []
+  expect(begin()).toBe(true)
+  run(12)
+  expect(director.using).toEqual(['kettle'])
+  expect(events).not.toContainEqual({ type: 'perform', move: 'wave' })
+
+  // A stop takes it back, and so does leaving. Then the avatar waves, as it does to anybody.
+  for (const change of [() => takeOrders('Never mind, stop'), leaveStage]) {
+    enterStage(stage)
+    setStageStatus({ ready: false })
+    takeOrders('Follow me')
+    change()
+    setStageStatus({ ready: true })
+    events = []
+    begin()
+    expect(events[0]).toEqual({ type: 'perform', move: 'wave' })
+  }
+
+  // What was asked for in the last moment goes before both.
+  setStageStatus({ ready: false })
+  takeOrders('Follow me')
+  setStageStatus({ ready: true })
+  takeOrders('Put the kettle on')
+  begin()
+  expect(director.walker.mode).not.toBe('Follow')
+  awaitAvatar(false)
+})
+
+test('in the visitor’s own room an order waits for a place, and is forgotten with it', () => {
+  awaitAvatar(true)
+  setStageStatus({ ready: false })
+  setRealRoom({ state: 'placing' })
+  expect(takeOrders('Follow me')?.actions).toEqual([{ do: 'follow' }])
+  setStageStatus({ ready: true })
+  begin()
+  expect(director.walker.mode).not.toBe('Follow')
+  leaveRealRoom()
+  awaitAvatar(false)
 })
 
 test('leaving a scene forgets the floor a headset saw', () => {

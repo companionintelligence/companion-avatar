@@ -110,7 +110,7 @@ test('the help names what is really here', () => {
   const bare = helpLine({ things: [], seats: [] })
   expect(bare).not.toContain('seat')
   expect(bare).not.toContain('I could')
-  expect(bare).toContain('any clear spot you tap')
+  expect(bare).toContain('any clear spot you choose')
 })
 
 test('a line is cut where the voice stops, with its closing quote', () => {

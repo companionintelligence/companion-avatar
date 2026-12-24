@@ -355,6 +355,34 @@ it('takes every word as conversation while no scene is drawn', async () => {
   expect(asked).toEqual(['Follow me'])
 })
 
+it('keeps an order for an avatar that is still on its way, and says that it is coming', async () => {
+  const { stage, say, walk } = await mount()
+  act(() => {
+    stage.setStageStatus({ ready: false })
+    stage.awaitAvatar(true)
+  })
+  await say('Follow me')
+  expect(asked).toEqual([])
+  expect(spoken).toEqual(['One moment, I’m on my way.'])
+  await say('Tell me about bread')
+  expect(asked).toEqual(['Tell me about bread'])
+  act(() => {
+    stage.setStageStatus({ ready: true })
+    stage.begin()
+  })
+  await walk(0.2)
+  expect(stage.director.walker.mode).toBe('Follow')
+
+  // Nobody can come before there is a place to stand, and the visitor has to choose it.
+  const { setRealRoom } = await import('./stage/realRoom')
+  act(() => {
+    stage.setStageStatus({ ready: false })
+    setRealRoom({ state: 'looking' })
+  })
+  await say('Come here')
+  expect(spoken.at(-1)).toBe(stage.UNPLACED)
+})
+
 it('says what an order needs when the reply it is giving has ended', async () => {
   hold = true
   const { stage, say, walk, chat } = await mount()

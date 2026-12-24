@@ -38,9 +38,11 @@ import {
   director,
   helpLine,
   onStageEvent,
+  putOff,
   refuse,
   secret,
   sentencesOf,
+  StageState,
   takeOrders,
   TOURED
 } from './stage'
@@ -617,7 +619,8 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
     // sentence is conversation.
     const heard = takeOrders(text, characterName(avatar))
     if (heard && !heard.question) {
-      assentRef.current = acknowledge(heard.actions) ?? ''
+      const answer = StageState.get().ready ? acknowledge : putOff
+      assentRef.current = answer(heard.actions) ?? ''
       setTimeout(() => turnsRef.current.assent(), FIRST_STEP_MS)
       return
     }

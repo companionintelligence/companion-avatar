@@ -1,4 +1,13 @@
-import { beside, distance, inSentence, type Action, type Stage, type Trouble } from '@ci-avatar/engine/walk'
+import {
+  beside,
+  distance,
+  inSentence,
+  isStop,
+  type Action,
+  type Stage,
+  type Trouble
+} from '@ci-avatar/engine/walk'
+import { unplaced } from './realRoom'
 import { director, sight, StageState } from './stageService'
 
 /**
@@ -82,6 +91,12 @@ export const REFUSALS: Record<Trouble, readonly string[]> = {
   unknown: ['I’m not sure what you mean.']
 }
 
+/** To an order that comes before the avatar does. It is carried out then. */
+export const COMING = ['One moment, I’m on my way.', 'I’ll be right there.'] as const
+
+/** To one in the visitor's own room, where the avatar has no place yet. */
+export const UNPLACED = 'Show me where to stand first.'
+
 const turns = new Map<string, number>()
 /** One line of a set, never the same one twice running. */
 function next(key: string, lines: readonly string[]): string {
@@ -115,6 +130,10 @@ export function acknowledge(actions: readonly Action[]): string | undefined {
   return settled(first) ?? next(first.do, ACKNOWLEDGEMENTS[first.do as Heading])
 }
 
+/** To orders that have to wait until the avatar is there. A stop gets no words then either. */
+export const putOff = (actions: readonly Action[]): string | undefined =>
+  actions.every(isStop) ? undefined : unplaced() ? UNPLACED : next('coming', COMING)
+
 export const refuse = (trouble: Trouble) => next('no ' + trouble, REFUSALS[trouble])
 
 /** "The stove, the herbs or the jars", with `join` before the last one. */
@@ -130,7 +149,7 @@ export function helpLine({ things, seats }: Pick<Stage, 'things' | 'seats'>): st
   if (things.length > 1) orders.push('give you a tour')
   return [
     `Ask me to ${list(orders, 'or')}.`,
-    places.length ? `I can show you ${list(places, 'or')}.` : 'I can walk to any clear spot you tap.',
+    places.length ? `I can show you ${list(places, 'or')}.` : 'I can walk to any clear spot you choose.',
     ...(tasks.length ? [`I could ${list(tasks.slice(0, 2), 'or')}, too.`] : []),
     'Say stop at any time.'
   ].join(' ')
@@ -143,6 +162,8 @@ export const sentencesOf = (line: string): string[] =>
 /** Every sentence the avatar can say about moving, for the recordings and for a test of them. */
 export const movementSentences = (): string[] => [
   ...new Set(
-    [...Object.values(ACKNOWLEDGEMENTS), ...Object.values(REFUSALS), SECRETS, TOURED].flat().flatMap(sentencesOf)
+    [...Object.values(ACKNOWLEDGEMENTS), ...Object.values(REFUSALS), COMING, UNPLACED, SECRETS, TOURED]
+      .flat()
+      .flatMap(sentencesOf)
   )
 ]

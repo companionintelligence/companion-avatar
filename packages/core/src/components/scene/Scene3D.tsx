@@ -1,3 +1,4 @@
+import { useSimpleStore } from '@hexafield/simple-store/react'
 import { OrbitControls } from '@react-three/drei'
 import { Canvas, useThree } from '@react-three/fiber'
 import { XR, type XRStore } from '@react-three/xr'
@@ -10,10 +11,11 @@ import type { useEmoteService } from '../../services/emote/useEmoteService'
 import type { useVisemeService } from '../../services/visemes/useVisemeService'
 import type { useTTSService } from '../../services/tts/ttsService'
 import { AvatarModel } from './avatar/AvatarModel'
+import { AvatarState, nobodyHere } from './avatar/avatarState'
 import { AvatarLightingRig } from '../avatar/AvatarLightingRig'
 import { isNativeShell } from '../../config/nativeShell'
 import { resolveAvatarScale } from '../avatar/avatarSizing'
-import { direct, leaveStage } from '../../services/stage'
+import { awaitAvatar, direct, enterStage, leaveStage } from '../../services/stage'
 import { sceneFor } from './environment/scenes'
 import { Room } from './environment/scenes/rooms'
 import { EnvironmentBoundary, StudioEnvironment } from './environment/StudioEnvironment'
@@ -116,8 +118,17 @@ const SceneContent = ({
     })
   }, [recenter, setRecenterHandler, worldGroupRef])
 
-  // Here and not in the stage, which is hidden while a character loads, and that is no reason to clear it.
-  useLayoutEffect(() => leaveStage, [])
+  // Here and not in the stage, which is hidden while a character loads, and that is no reason to clear it. Nor to
+  // miss an order: what there is here to ask for is known before the character is there.
+  useLayoutEffect(() => {
+    enterStage(scene.stage)
+    return leaveStage
+  }, [scene.stage])
+  const nobody = nobodyHere(useSimpleStore(AvatarState)[0])
+  useLayoutEffect(() => {
+    awaitAvatar(!nobody)
+    return () => awaitAvatar(false)
+  }, [nobody])
 
   // Determine shadow settings based on quality
   const shadowMapSize = quality?.shadowMapSize || 1024

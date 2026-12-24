@@ -9,6 +9,7 @@ import {
   type Stage,
   type StageEvent
 } from '@ci-avatar/engine/walk'
+import { unplaced } from './realRoom'
 
 /**
  * Where the avatar is and what it has been asked to do, shared by everything that can ask: speech, the
@@ -107,6 +108,15 @@ export function setStageStatus(change: Partial<StageStatus>): void {
   StageState.set({ ...now, ...change })
 }
 
+let awaited = false
+/** What the avatar was asked for before it was there. */
+let early: readonly Action[] | undefined
+
+/** Whether an avatar is on its way. It can be asked for things already, and `begin` does them once it is there. */
+export function awaitAvatar(coming: boolean): void {
+  awaited = coming
+}
+
 /** A new scene: the avatar stands at its start. */
 export function enterStage(stage: Stage): void {
   director.enter(stage)
@@ -117,7 +127,7 @@ export function enterStage(stage: Stage): void {
 /** The scene has gone, or could not be drawn. */
 export function leaveStage(): void {
   director.enter(emptyStage)
-  sensed = undefined
+  sensed = early = undefined
   setStageStatus({ ...atRest })
 }
 
@@ -164,6 +174,16 @@ export function direct(actions: Action | readonly Action[]): boolean {
   return true
 }
 
+/**
+ * The first thing an avatar does when it can be seen: what it was asked for meanwhile, or a wave. False when no scene
+ * can carry it out.
+ */
+export function begin(): boolean {
+  if (!director.busy && !direct(early ?? { do: 'perform', move: 'wave' })) return false
+  early = undefined
+  return true
+}
+
 /** Orders a sentence held, and what is left of it for the conversation. */
 export interface Heard {
   actions: Action[]
@@ -182,10 +202,13 @@ export function asksToStop(text: string, name?: string): boolean {
  * a half-heard sentence must never move the avatar.
  */
 export function takeOrders(text: string, name?: string): Heard | undefined {
-  if (!StageState.get().ready) return undefined
+  const { ready } = StageState.get()
+  if (!ready && !awaited) return undefined
   const { actions, question } = hear(text, director.vocabulary(name))
-  director.order(actions)
-  // The reply engine answers what is left. The avatar turns to whoever is asking, and a tour waits for the answer.
-  if (question) director.listen()
+  if (ready) {
+    director.order(actions)
+    // The reply engine answers what is left. The avatar turns to whoever is asking, and a tour waits for the answer.
+    if (question) director.listen()
+  } else if (actions.length) early = unplaced() || actions.every(isStop) ? undefined : actions
   return actions.length ? { actions, question } : undefined
 }

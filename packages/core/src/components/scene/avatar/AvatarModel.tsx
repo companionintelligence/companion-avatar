@@ -76,7 +76,7 @@ import { createFaceRig, NULL_FACE_RIG } from '../../../services/face/faceRigFact
 import { ScheduledSpeechSource, selectSpeechSource } from '../../../services/face/speechSource'
 import { mark as markLatency } from '../../../services/telemetry/latency'
 import { setVoicePosition } from '../../../services/tts/audioGraph'
-import { direct } from '../../../services/stage'
+import { begin } from '../../../services/stage'
 
 // Default to a fully-rigged RPM pro model (visemes + ARKit morphs) so the default
 // companion lip-syncs and shows facial emotion. 'Liam' (LiamCES2) is a bare mesh with
@@ -633,7 +633,7 @@ const AvatarModelComponent = ({
     if (!isAvatarVisible) return
 
     const startupTimer = setTimeout(() => {
-      if (staged && direct({ do: 'perform', move: 'wave' })) {
+      if (staged && begin()) {
         startupPlayedRef.current = true
         return
       }
