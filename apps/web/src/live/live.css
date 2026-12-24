@@ -1,7 +1,7 @@
 .live-stories {
   position: relative;
   width: 100%;
-  height: 100dvh;
+  height: 100%;
   isolation: isolate;
   overflow: hidden;
   color: #fff9eb;
