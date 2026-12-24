@@ -303,8 +303,10 @@ export function AccountSettings({ isXR }: { isXR: boolean }) {
             </div>
             <button
               type="button"
-              disabled={account.status === "starting"}
+              // Off by `disabled` it would drop the focus it was pressed with.
+              aria-disabled={account.status === "starting"}
               onClick={() => {
+                if (account.status === "starting") return;
                 setOpenError(null);
                 void portalAccountSession.signIn();
               }}

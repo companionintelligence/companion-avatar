@@ -153,7 +153,8 @@ export function LiveStories() {
               value={message}
               onChange={(e) => setMessage(e.target.value)}
             />
-            <button type="submit" aria-label="Send message" disabled={!message.trim() || !ready || busy}>
+            {/* Off by `disabled` it would drop the focus it was pressed with. */}
+            <button type="submit" aria-label="Send message" aria-disabled={!message.trim() || !ready || busy}>
               <ArrowUp />
             </button>
           </div>

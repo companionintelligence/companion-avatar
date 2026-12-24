@@ -113,7 +113,8 @@
     background: #ffe7bc;
   }
 }
-.live-stories button:disabled {
+.live-stories button:disabled,
+.live-stories button[aria-disabled='true'] {
   opacity: 0.6;
   cursor: default;
 }
