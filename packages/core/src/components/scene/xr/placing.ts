@@ -52,19 +52,26 @@ function meetsWall({ from, toward }: Ray, points: Surface['points']): number {
   return hit && far > 0 ? far : Infinity
 }
 
+/** A door and the wall that it is in are this near each other along a ray, metres. */
+const wallToDoor = 0.4
+
 /**
  * The part of the floor that a pointing hand means: where its ray comes down, or the foot of whatever
- * stands in the way. A hand held out at a table does not mean the floor behind it.
+ * stands in the way. A hand held out at a table does not mean the floor behind it. One held out at a door means the
+ * next room, though a headset reports the wall right across it.
  */
 export function pointedAt(ray: Ray, surfaces: readonly Surface[]): Point | undefined {
   const { from, toward } = ray
   const floor = onFloor(ray)
   let nearest = floor ? -from.y / toward.y : Infinity
   let spot = floor
+  const doors = surfaces.filter(({ label }) => label === 'door').map(({ points }) => meetsWall(ray, points))
   for (const { upright, points } of surfaces) {
     let far = Infinity
-    if (upright) far = meetsWall(ray, points)
-    else {
+    if (upright) {
+      far = meetsWall(ray, points)
+      if (doors.some((door) => Math.abs(door - far) < wallToDoor)) continue
+    } else {
       far = (points[0].y - from.y) / toward.y
       const at = { x: from.x + toward.x * far, z: from.z + toward.z * far }
       if (!(far > 0) || !inside(at, points)) far = Infinity

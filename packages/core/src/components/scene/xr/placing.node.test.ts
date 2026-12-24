@@ -65,6 +65,25 @@ describe('pointing', () => {
   })
 })
 
+test('pointing through a marked door means the floor of the next room', () => {
+  const door: Surface = {
+    label: 'door',
+    upright: true,
+    points: [
+      { x: 0.6, y: 0, z: -3.95 },
+      { x: 1.5, y: 0, z: -3.95 },
+      { x: 1.5, y: 2.1, z: -3.95 },
+      { x: 0.6, y: 2.1, z: -3.95 }
+    ]
+  }
+  const next = toward(1.3, 0, -5)
+  expect(pointedAt(next, [wall, door])).toMatchObject({ x: expect.closeTo(1.3), z: expect.closeTo(-5) })
+  expect(pointedAt(next, [wall])).toMatchObject({ z: expect.closeTo(-4) })
+  // Beside the door, and over it, the wall is still a wall.
+  expect(pointedAt(toward(-1, 0, -5), [wall, door])).toMatchObject({ z: expect.closeTo(-4) })
+  expect(pointedAt(toward(1, 2.4, -4), [wall, door])).toMatchObject({ z: expect.closeTo(-4) })
+})
+
 test('a hand means a spot by staying on it, and not by passing over it', () => {
   const pointing = new Pointing()
   // Up from the floor by the feet to a spot, and still there, but for a tremor.
