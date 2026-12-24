@@ -331,12 +331,12 @@ const auxiliary =
   "(?:is|are|am|was|were|do|does|did|has|have|had|can|could|will|would|should|may|might)(?:n't)?"
 const verb = `(?:${auxiliary}|can't|won't|needs?|wants?|likes?|loves?|looks?|sounds?|feels?|hurts?|makes?|takes?|comes?|came|keeps?|just)`
 /**
- * A statement of its own: "dinner is ready", "my mum is watching", "that looks fun". Not "that way", and not the rest
- * of a list: "dance, music and art are my life".
+ * A statement of its own: "dinner is ready", "my mum is watching", "that looks fun", and as good as one: "don't be
+ * shy". Not "that way", and not the rest of a list: "dance, music and art are my life".
  */
 export const states = new RegExp(
   '^(?:(?:and|but|because|so|oh|well|sorry)[, ]+)*' +
-    `(?![\\w']+ (?:and|or)\\b)(?:(?:i|we|you|he|she|it|they|there)\\b|(?:(?:my|our|the) )?[\\w']+'(?:s|re)\\b|(?:[\\w']+ ){1,4}?${verb}\\b)`,
+    `(?![\\w']+ (?:and|or)\\b)(?:(?:i|we|you|he|she|it|they|there|don't be)\\b|(?:(?:my|our|the) )?[\\w']+'(?:s|re)\\b|(?:[\\w']+ ){1,4}?${verb}\\b)`,
   'i'
 )
 /** Why an order is given, whatever it is: "that's too fast", "it's for my mum", "my son wants to see it". */
@@ -378,6 +378,11 @@ export const talks = new RegExp(
     '(?:tell|show|give|help|let|teach|remind) (?:me|us)|look|listen|guess|remember|say|sing|talk|explain|describe|introduce)\\b',
   'i'
 )
+
+/** A question that wants more than a yes, at the end of what was said. */
+export const wondering = /\b(?:what|which|how|where|who|when)\b[^.!]*\?["')]*$/i
+/** Its answer, guessed by whoever asked: "what makes you happy? Music?" Not "what's that noise? Can you stop it?" */
+export const guess = /^(?![^.!?]*\b(?:(?:can|could|will|would|may|shall) (?:you|we|i)|please)\b)[^.!?]*\?/i
 
 /**
  * What leads up to somebody else's words: "then he told me", "my sister was like", "what does the sign say?", "she

@@ -35,6 +35,8 @@ const paced = (
 const repeats = 'perform round orbit turn stroll back closer ahead side'.split(' ') as Do
 /** What people say to each other about the way to the station. */
 const directions = 'side turn ahead'.split(' ') as Do
+/** Orders after which the avatar keeps its place. */
+const settled = 'sit there raise feel glance'.split(' ') as Do
 
 /** What a clause is read with. */
 interface Reading {
@@ -153,6 +155,13 @@ function following(rest: string, addressed: boolean, loose?: boolean) {
   return on ? { next: on[1].trim(), mark: '', runs: !addressed } : undefined
 }
 
+/** What only sounds like a change of mind: "strike a pose. Don't move!", "come back! Don't go!" */
+const agrees = (action: Action, next: string) =>
+  action.do === 'come'
+    ? /^(?:do not|don't) (?:go|walk)\b/i.test(next)
+    : (settled.includes(action.do) || ('move' in action && action.move === 'pose')) &&
+      /^(?:do not|don't) move\b/i.test(next)
+
 /**
  * Read what follows an order. Undefined when the words go on, so that this was not the order: "follow me on
  * social media". False when they show that there was none at all: "come here, never mind".
@@ -200,7 +209,9 @@ function finish(
   }
   const taken = next.match(say.retraction)
   // "Go to the window. Stop!" ends it now. "Go to the window and stop" says where it ends.
-  const planned = /^[\s,]*(?:(?:and|then|but) )+(?:stop(?! (?:at|by|near)\b)|do not|don't)\b/i.test(rest)
+  const planned =
+    /^[\s,]*(?:(?:and|then|but) )+(?:stop(?! (?:at|by|near)\b)|do not|don't)\b/i.test(rest) ||
+    agrees(action, next)
   if (taken && !planned && !(runs && taken.index)) {
     const from = taken.index! + taken[0].length
     const left = next.slice(from)
@@ -449,10 +460,13 @@ function later(text: string, reading: Reading): Heard | undefined {
     const stops = isStop(actions[0])
     // "Sit down... no, cancel that" is a change of mind, and "in May. No, wait, it was June" a slip put right.
     if (stops && (say.unstop.test(after) || say.pausing.test(after))) continue
+    // "What makes you happy? Music?"
+    if (!stops && say.wondering.test(before) && say.guess.test(after)) continue
     // "My recipe is simple. Fry the onions. Add the rice." Nobody says that to the avatar.
     if (!stops && question && !say.states.test(question) && !say.talks.test(question)) continue
-    // "What a lovely tune. Stop!" wants no answer. "What is that? Wait here." does.
-    const answered = !stops || (/\?/.test(before) && !say.retraction.test(after))
+    // "What a lovely tune. Stop!" wants no answer, nor does "What is that? No, stop." "What is that? Don't move." does.
+    const instead = after.match(say.retraction)?.[1]
+    const answered = !stops || (/\?/.test(before) && (!instead || /^do/i.test(instead)))
     return { actions, question: [answered && before, question].filter(Boolean).join('\n') }
   }
   return undefined

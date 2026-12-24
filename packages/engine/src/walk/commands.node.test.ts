@@ -209,6 +209,10 @@ describe('a stop is obeyed however it is worded', () => {
       actions: [{ do: 'stop' }],
       question: "you're hurting me."
     })
+    // One before it is still open, unless it is taken back.
+    for (const text of ["What time is it? Don't move.", "What time is it? Don't go away, please."])
+      expect(hear(text, bay), text).toEqual({ actions: [{ do: 'stay' }], question: 'What time is it?' })
+    expect(hear('What time is it? Never mind, stop.', bay)).toEqual(only({ do: 'stop' }))
   })
 
   test.each([
@@ -787,6 +791,8 @@ describe('how, how often and when', () => {
     // Where it ends is part of the order.
     ['Go to the door and stop.', [{ do: 'go', to: 'door' }, { do: 'stop' }]],
     ['Sit down, but don’t move.', [{ do: 'sit' }, { do: 'stay' }]],
+    ['Strike a pose. Don’t move!', [{ do: 'perform', move: 'pose' }, { do: 'stay' }]],
+    ['Come back! Don’t go!', [{ do: 'come' }, { do: 'stay' }]],
     ['Dance and don’t stop!', [{ do: 'perform', move: 'dance' }]],
     // With nothing to do afterwards it is a stop.
     ['Wait a minute.', [{ do: 'stay' }]]
@@ -1581,6 +1587,11 @@ describe('orders as people really give them', () => {
     ["Dinner's ready, come here.", { do: 'come' }, "Dinner's ready"],
     ["Don't be shy, come here.", { do: 'come' }, "Don't be shy"],
     ['Where are you going, come back!', { do: 'come' }, 'Where are you going'],
+    [
+      'What’s that noise? Can you turn off the radio?',
+      { do: 'use', what: 'radio', on: false },
+      'What’s that noise?'
+    ],
     ['It’s late, my feet hurt, sit down with me.', { do: 'sit' }, 'It’s late, my feet hurt'],
     [
       'Something is burning, turn off the stove!',
@@ -1656,7 +1667,8 @@ describe('orders as people really give them', () => {
     // Nobody says "please" to a word.
     ['Dance, please. My daughter loves it.', { do: 'perform', move: 'dance' }, 'My daughter loves it.'],
     ['A tour, please! We have ten minutes.', { do: 'tour' }, 'We have ten minutes.'],
-    ['Dance again, my wife missed it.', { do: 'perform', move: 'dance' }, 'my wife missed it.']
+    ['Dance again, my wife missed it.', { do: 'perform', move: 'dance' }, 'my wife missed it.'],
+    ["Dance with me, don't be shy!", { do: 'perform', move: 'dance' }, "don't be shy!"]
   ])('a reason after it does not make talk of it: %s', (text, action, question) =>
     expect(hear(text, home)).toEqual({ actions: [action], question })
   )
@@ -1758,6 +1770,10 @@ describe('orders as people really give them', () => {
     'My advice is, slow down.',
     'It’s a small village, nice and quiet.',
     'You’re kidding, get out of here!',
+    // A question, and what might answer it.
+    'What makes you happy? Music?',
+    'What would you say to him? Go away?',
+    'What do you like to do? Sit? Dance?',
     'Hold the line, they said, and I held it for an hour.',
     'Come to think of it, I had soup for lunch.'
   ])('and a conversation that asks for nothing: %s', (text) =>
