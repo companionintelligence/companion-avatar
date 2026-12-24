@@ -188,25 +188,36 @@ export function Panel({ voice, ground, place, stage, real, headHeight, recenter 
     const { x, y } = event.eventObject.worldToLocal(event.point.clone())
     return buttonAt(buttons, x * 1000 + size.width / 2, size.height / 2 - y * 1000)?.id
   }
+  /** A fingertip presses as it lands. */
+  const land = (event: HandEvent, id?: string) => {
+    // A hand that the panel runs into on its way has not pressed anything, nor has one that comes back through
+    // it from behind.
+    if (place.gliding) return
+    const from = event.pointerPosition?.clone()
+    if (from && event.eventObject.worldToLocal(from as Parameters<Group['worldToLocal']>[0]).z < -0.02) return
+    if (id) buzz(event, 0.7, 18)
+    const pressed = hands.tap(event.pointerId, id, performance.now())
+    if (pressed) press(pressed)
+  }
   const move = (event: HandEvent) => {
-    if (hands.move(event.pointerId, under(event))) buzz(event, 0.15, 8)
+    const id = under(event)
+    if (hands.move(event.pointerId, id)) buzz(event, 0.15, 8)
+    // A finger's own "down" does not always come: when the ray of its hand takes over on the way out, the library
+    // never learns that the finger has gone, and keeps the next touch to itself.
+    if (event.pointerType === 'touch' && hands.lands(event.pointerId, event.distance)) land(event, id)
     relight()
   }
   const down = (event: HandEvent) => {
     const id = under(event)
-    const finger = event.pointerType === 'touch'
-    // A hand that the panel runs into on its way has not pressed anything, nor has one that comes back through
-    // it from behind.
-    if (finger && place.gliding) return
-    const from = finger && event.pointerPosition?.clone()
-    if (from && event.eventObject.worldToLocal(from as Parameters<Group['worldToLocal']>[0]).z < -0.02) return
-    const pressed = hands.press(event.pointerId, id, finger, performance.now())
+    if (event.pointerType === 'touch') return
+    hands.press(event.pointerId, id)
     if (id) buzz(event, 0.7, 18)
-    if (pressed) press(pressed)
     relight()
   }
   const up = (event: HandEvent) => {
-    const pressed = hands.release(event.pointerId, under(event), event.pointerType === 'touch')
+    const id = under(event)
+    if (event.pointerType === 'touch') return
+    const pressed = hands.release(event.pointerId, id)
     if (pressed) press(pressed)
     relight()
   }

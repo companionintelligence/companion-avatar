@@ -430,6 +430,7 @@ async function inScene(page, button, picture) {
 
   await withoutPanel(page, visitor, () => {})
   check('the panel can be put away and called back', true)
+  await until(page, 'the end of the greeting', idle)
   await visitor.push('gestures', 0.1)
   await until(page, 'the gestures', () => window.visitor.has('wave'))
   await visitor.push('walk', 0.1)
