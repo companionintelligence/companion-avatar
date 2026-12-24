@@ -126,7 +126,7 @@ export function AvatarStatusPill({
         ...style
       }}
     >
-      <span aria-hidden style={{ width: 9, height: 9, borderRadius: '50%', background: dotColor, boxShadow: '0 0 12px ' + dotColor }} />
+      <span aria-hidden style={{ flex: 'none', width: 9, height: 9, borderRadius: '50%', background: dotColor, boxShadow: '0 0 12px ' + dotColor }} />
       <span style={{ display: 'grid', gap: '0.15rem' }}>
         <strong style={{ fontSize: '0.78rem', letterSpacing: '0.02em' }}>{label}</strong>
         {engineWarning && <span style={{ fontSize: '0.68rem', color: '#fde68a' }}>{engineWarning}</span>}

@@ -15,6 +15,7 @@ import { AvatarState, nobodyHere } from './avatar/avatarState'
 import { AvatarLightingRig } from '../avatar/AvatarLightingRig'
 import { isNativeShell } from '../../config/nativeShell'
 import { resolveAvatarScale } from '../avatar/avatarSizing'
+import { characterName } from '../../services/characters'
 import { awaitAvatar, direct, enterStage, leaveStage } from '../../services/stage'
 import { sceneFor } from './environment/scenes'
 import { Room } from './environment/scenes/rooms'
@@ -274,6 +275,7 @@ const Scene3DComponent = ({ talk, sceneConfig, visemeService, emoteService, anim
   const recenterSceneRef = useRef<(() => void) | undefined>(undefined)
   const [lost, setLost] = useState(false)
   const [opened, setOpened] = useState(false)
+  const [{ selectedModel }] = useSimpleStore(AvatarState)
 
   useEffect(() => {
     if (setXRStore) {
@@ -309,7 +311,10 @@ const Scene3DComponent = ({ talk, sceneConfig, visemeService, emoteService, anim
 
   return (
     <div style={{ width: '100%', height: '100%', position: 'relative' }}>
-      <Canvas        
+      <Canvas
+        // One picture to a screen reader, which can do all that a tap in it does with the strip of moves.
+        role="img"
+        aria-label={`${characterName(selectedModel) ?? 'The avatar'} in 3D: ${sceneFor(sceneConfig.environment).label}`}
         camera={{ position: [0, 1.6, 3], fov: 50 }}
         // Out of sight until the first avatar is there, as only its head tells the camera where to stand, and
         // while the graphics chip has let go of it, when a browser may paint it white.
