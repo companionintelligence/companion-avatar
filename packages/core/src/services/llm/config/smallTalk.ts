@@ -1,6 +1,7 @@
 /**
  * What people say to anybody they meet, by the kind of answer it wants. `guide.ts` gives the answers. Short forms and
  * slips need no phrase of their own. Anything may follow a phrase that ends in "…", and "… died …" may be said anywhere.
+ * "^see you" counts only where no words such as "I can" lead into it.
  */
 const phrases = {
   hello: `hi, hello, hey, hiya, good morning, morning, good afternoon, good evening, is anybody here, is anyone here,
@@ -14,7 +15,7 @@ const phrases = {
     how is it going, how is life, how have you been, how was your day, how is your day, what is up, what is new,
     are you okay, are you all right, are you well, are you happy, are you tired, are you bored, are you busy,
     are you lonely, do you get bored, do you get lonely, do you like it here, do you like your …,
-    do you like working here, do you enjoy …`,
+    do you like working here, do you enjoy …, did you have a nice …, did you have a good …`,
   real: `are you real, is this real, is any of this real, is that true, is it true, really, seriously, are you serious,
     what are you, are you human, are you alive, are you a …, are you an …, are you ai, is this ai, are you chatgpt,
     are you scripted, is this scripted, are you recorded, is this recorded, is this a recording,
@@ -26,18 +27,18 @@ const phrases = {
     do you have children, do you have kids, do you have friends, do you have feelings, do you sleep, do you dream`,
   thanks: `thanks, thank you, cheers, thanks for …, thank you for …, nice to meet you, pleased to meet you,
     i love you, i like you, i like it, i love it, i like this, i love this, i like your …, i love your …,
+    i am loving …, ^you have a nice …, ^you have a good …, ^you have a great …, ^you have a lovely …,
     you are kind, you are funny, you are nice, you are great, you are the best, you look great, well done, good job,
     nice work, nice, great, lovely, beautiful, wonderful, amazing, awesome, brilliant, excellent, perfect, fantastic,
     impressive, not bad, what a lovely …, what a nice …, what a beautiful …, what a great …, great tour, good tour,
     nice tour, lovely tour, wonderful tour, great show, great help, nice move, nice moves, great moves, nice walk,
-    great music, nice music, lovely music, nice song, nice lights, nice drink, you have a nice …, you have a lovely …,
-    you have a great …, you have a beautiful …`,
-  bye: `bye, goodbye, bye bye, good night, goodnight, see you, see you later, see you soon, see you around, take care,
-    catch you later, i have to go, i need to go, i must go, i have got to go, got to go, gotta go, i am leaving,
-    i am off, that is all, have a nice day, have a nice evening, have a nice weekend, have a nice time, have a good day,
-    have a good evening, have a good night, have a good weekend, have a good time, have a good one, have a great day,
-    have a lovely day, have a lovely evening, … phone is dying …, … phone died …, … battery is dying …,
-    … battery died …, … laptop is dying …, … laptop died …`,
+    great music, nice music, lovely music, nice song, nice lights, nice drink, ^you have a beautiful …`,
+  bye: `bye, goodbye, bye bye, ^good night …, goodnight, ^see you …, see you later, see you soon, see you around,
+    catch you later, ^take care, i have to go, i need to go, i must go, i have got to go, got to go, gotta go,
+    i am leaving, i am off, that is all, ^have a nice …, ^have a good …, ^have a great …, ^have a lovely …,
+    have a good morning, have a good afternoon, have a good evening, have a good night, have a nice day,
+    have a good day, ^you have a nice day, ^you have a good day, ^you have a good one, … phone is dying …,
+    … phone died …, … battery is dying …, … battery died …, … laptop is dying …, … laptop died …`,
   help: `help, help me, i need help, what can you do, what can i do, what can we do, what can i ask, what can i ask you,
     what can i see, what can you tell me, what should i do, what should i ask, what should i say, what do i do,
     what now, what next, what is here, what is there, what else is here, what do you have, what is this, what is that,

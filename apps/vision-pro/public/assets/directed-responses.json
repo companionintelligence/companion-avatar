@@ -56,8 +56,8 @@
     },
     {
       "triggers": [
-        "good night", "goodnight", "night night", "nighty night", "sleep well", "sweet dreams",
-        "i am going to bed", "time for bed", "sleep tight", "good night sleep tight"
+        "^good night …", "^have a good night", "goodnight", "night night", "nighty night", "sleep well",
+        "sweet dreams", "i am going to bed", "time for bed", "sleep tight", "good night sleep tight"
       ],
       "responses": [
         { "id": "night-1", "emotion": "sleep", "response": "Good night. Sleep well." },
@@ -67,8 +67,9 @@
     },
     {
       "triggers": [
-        "bye", "goodbye", "bye bye", "good bye", "see you", "see ya", "see you later", "see you soon",
-        "catch you later", "talk to you later", "farewell", "cheerio", "so long", "take care",
+        "bye", "goodbye", "bye bye", "good bye", "^see you …", "see ya", "see you later", "see you soon",
+        "catch you later", "talk to you later", "farewell", "cheerio", "so long", "^take care",
+        "^have a nice …", "^have a good day", "^have a good evening", "^have a good weekend", "^have a good one",
         "i have to go", "i need to go", "i have got to go", "gotta go", "i must go", "i am leaving",
         "i am off", "that is all", "goodbye and thank you", "thank you and goodbye", "thanks and bye",
         "thanks bye", "see you around", "until next time", "bye for now", "… phone is dying …",

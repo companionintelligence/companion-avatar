@@ -23,6 +23,7 @@ const config: DirectedConfig = {
     group('help', 'I can walk.'),
     group('remind me to …', 'That’s out of my reach.'),
     group('… died …', 'I’m sorry.'),
+    group('^see you', 'Goodbye.'),
     group('i feel tired', 'Then sit down.'),
     group('boring', 'Ouch.'),
     group('who are you', 'I’m {name}.', 'Somebody to talk to.'),
@@ -50,7 +51,9 @@ describe('finding the answers to a message', () => {
     ['good morning who are you', 'who are you'],
     ['Who really are you?', 'who are you'],
     ['I’m feeling very tired', 'i feel tired'],
-    ['My uncle died and left me his boat', '… died …']
+    ['My uncle died and left me his boat', '… died …'],
+    ['Okay, see you then', '^see you'],
+    ['I will see you tomorrow', '^see you']
   ])('%s: %s', (message, trigger) => expect(about(message)).toBe(trigger))
 
   it.each([
@@ -72,6 +75,8 @@ describe('finding the answers to a message', () => {
     'That’s not boring',
     'Say hello to my neighbour',
     'Smells remind me to cook something',
+    'I can see you!',
+    'Let me see you',
     // Words of their own, and no slips: "died", "boring", "hello".
     'Do plants die?',
     'Bring it',

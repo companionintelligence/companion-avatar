@@ -126,7 +126,7 @@ export const orderAndQuestion: readonly (readonly [text: string, order: string, 
  */
 export const smallTalk: Record<string, readonly string[]> = {
   hello: ['Hello!', 'hi', 'Hey there', 'Hello again, my friend', 'Hello, everyone', 'Welcome back'],
-  goodbye: ['Bye', 'Goodbye, and thank you', 'See you tomorrow'],
+  goodbye: ['Bye', 'Goodbye, and thank you', 'See you tomorrow', 'Have a nice day!'],
   'how-are-you': ['How are you?', 'Hello, how are you today?', 'Good morning! How are you?', 'What’s up?'],
   thanks: ['Thanks', 'Thank you so much', 'Thanks for your help!', 'Thank you for the lovely evening'],
   sorry: ['Sorry', 'Oh, I’m sorry about that', 'Sorry, I was on the phone', 'Sorry for the late reply'],

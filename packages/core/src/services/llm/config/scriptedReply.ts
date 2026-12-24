@@ -18,7 +18,10 @@ export interface DirectedResponse {
 export interface Phrases {
   // Backward compatibility: support legacy single trigger as well as new multiple triggers
   trigger?: string
-  /** Anything may follow a phrase that ends in "…", such as "remind me to …". "… died …" may be said anywhere. */
+  /**
+   * Anything may follow a phrase that ends in "…", such as "remind me to …". "… died …" may be said anywhere, and
+   * "^see you" where no words such as "I can" lead into it.
+   */
   triggers?: readonly string[]
 }
 
@@ -88,6 +91,9 @@ const greetings = 'bye cheers goodbye goodnight hello hey hi hiya howdy sorry th
 /** Words that open and close a message. They matter only in one that says nothing else. */
 const courtesies = new Set([...greetings, ...'ah er hmm no oh okay right sure uh um well yes'.split(' ')])
 
+/** Words that lead into the next one and give it another sense: "I can see you", "did you have a nice day?" */
+const leading = new Set('a can could did do i if me must should they to us we when who you'.split(' '))
+
 /** What a message says, one thing after the other. A greeting is one, even with no full stop after it. */
 export const sayings = (message: string): string[] =>
   message
@@ -103,12 +109,20 @@ interface Phrase {
   open: boolean
   /** Whether it counts wherever it is said. */
   anywhere: boolean
+  /** Whether it counts only where nothing leads into it. */
+  apart: boolean
 }
 
 /** Whether a message is about a phrase it contains, with at most `more` other words that matter. */
-function isAbout(said: string, { text, open, anywhere }: Phrase, more: number, name?: string): boolean {
+function isAbout(
+  said: string,
+  { text, open, anywhere, apart }: Phrase,
+  more: number,
+  name?: string
+): boolean {
   const at = ` ${said} `.indexOf(` ${text} `)
   if (!text || at < 0) return false
+  if (apart && leading.has(said.slice(0, at).trim().split(' ').pop()!)) return false
   if (anywhere || (open && more && at === 0)) return true
   const words = text.split(' ')
   const matter = (part: string, politely: boolean) =>
@@ -143,7 +157,8 @@ function phrasesOf(group: Phrases): Phrase[] {
   const phrases = (group.triggers ?? [group.trigger ?? '']).map((trigger) => ({
     text: plain(trigger),
     open: trigger.endsWith(' …'),
-    anywhere: trigger.startsWith('… ')
+    anywhere: trigger.startsWith('… '),
+    apart: trigger.startsWith('^')
   }))
   listening.set(group, phrases)
   return phrases

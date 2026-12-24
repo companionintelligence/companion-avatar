@@ -75,7 +75,8 @@ describe('small talk with a host', () => {
       'Good evening! How are you?',
       'good morning how are you',
       'how are u doing',
-      'How was your day?'
+      'How was your day?',
+      'Did you have a nice weekend?'
     ],
     real: [
       'Are you real?',
@@ -91,6 +92,8 @@ describe('small talk with a host', () => {
       'thnak you',
       'Nice to meet you',
       'You’re so very kind',
+      'You have a nice smile.',
+      'I’m loving it here!',
       'Thanks {name}, that was lovely.'
     ],
     bye: [
@@ -100,7 +103,11 @@ describe('small talk with a host', () => {
       'See you tomorrow',
       'I’ve got to go',
       'Have a good evening',
-      'Thanks, have a nice day!'
+      'Thanks, have a nice day!',
+      'See you next week!',
+      'I have to go, have a nice day!',
+      'Have a lovely evening, {name}',
+      'You have a good day now!'
     ]
   }
   const small = Object.entries(topics).flatMap(([id, all]) => all.map((question) => [question, id] as const))
@@ -136,6 +143,7 @@ describe('small talk with a host', () => {
     expect(ask(kitchen, 'Good morning, what’s for supper?')).toBe(lineOf(kitchen, 'supper'))
     expect(ask(workshop, 'Hello! Is that your bike?')).toBe(lineOf(workshop, 'bicycle'))
     expect(ask(observatory, 'Can you see Jupiter tonight?')).toBe(lineOf(observatory, 'orrery'))
+    expect(ask(observatory, 'Is it a good night for stars?')).toBe(lineOf(observatory, 'sky'))
     expect(ask(bay, 'Do you hear that hum?')).toBe(lineOf(bay, 'sound'))
   })
 
@@ -143,7 +151,8 @@ describe('small talk with a host', () => {
     'Who won the world cup?',
     'What’s the capital of France?',
     'You’re an idiot',
-    'Is there a bathroom?'
+    'Is there a bathroom?',
+    'I have a good feeling about this.'
   ])('leaves “%s” to the answer that says there is none', (question) => {
     for (const scene of hosted) expect(ask(scene, question)).toBe(scene.guide!.otherwise)
   })
