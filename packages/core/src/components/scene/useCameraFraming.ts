@@ -59,6 +59,8 @@ export function useCameraFraming(
   const shift = camera ? flatShiftX : 0
   const { position, target } = useMemo(() => composeView(view, shot, shift), [view, shot, shift])
   const previous = useRef<{ camera: THREE.Camera; shot: Framing; view: CameraView } | null>(null)
+  /** The page's own angle of view, degrees. */
+  const angle = useRef<number>(undefined)
   const anchors = useCallback(() => stageAnchors(worldGroupRef.current), [worldGroupRef])
 
   useLayoutEffect(() => {
@@ -66,6 +68,13 @@ export function useCameraFraming(
     const prior = previous.current
     previous.current = camera ? { camera, shot, view } : null
     if (!camera) return
+    // A session leaves the headset's in the page's camera, which is nearly twice as wide.
+    const lens = camera as THREE.PerspectiveCamera
+    angle.current ??= lens.fov
+    if (lens.fov !== angle.current) {
+      lens.fov = angle.current as number
+      lens.updateProjectionMatrix()
+    }
     const same = prior?.camera === camera
     const asked = prior?.shot !== shot || (prior.view !== view && view.glide !== undefined)
     // Turning a phone changes what the opening view is, and not what the visitor is watching.

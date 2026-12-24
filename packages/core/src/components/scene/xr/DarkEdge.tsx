@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { BackSide, Float32BufferAttribute, SphereGeometry, type MeshBasicMaterial } from 'three'
 
 /** Clear out to here from the middle of the view, and dark from there on, radians. */
@@ -25,6 +25,7 @@ function shade(): SphereGeometry {
 export function DarkEdge({ on }: { on: () => boolean }) {
   const material = useRef<MeshBasicMaterial>(null)
   const geometry = useMemo(shade, [])
+  useEffect(() => () => geometry.dispose(), [geometry])
   useFrame((_, dt) => {
     if (!material.current) return
     const { opacity } = material.current

@@ -132,6 +132,21 @@ it('drops the landscape composition offset in portrait and keeps the headset cen
   expect(result.current.target[0]).toBe(0)
 })
 
+it('gives the page its own angle of view back when a headset has left its wide one', () => {
+  const camera = new THREE.PerspectiveCamera(50)
+  const refs = [{ current: null }, { current: new THREE.Group() }] as const
+  const { rerender } = renderHook(
+    ({ view }: { view: THREE.Camera | null }) => useCameraFraming(view, ...refs, sceneConfig),
+    { initialProps: { view: camera as THREE.Camera | null } }
+  )
+  rerender({ view: null })
+  camera.fov = 90
+  camera.updateProjectionMatrix()
+  rerender({ view: camera })
+  expect(camera.fov).toBe(50)
+  expect(camera.projectionMatrix.elements[5]).toBeCloseTo(1 / Math.tan((25 * Math.PI) / 180))
+})
+
 describe('a view of an avatar that has gone somewhere', () => {
   const square = [-6, 6].flatMap((x) => (x < 0 ? [-6, 6] : [6, -6]).map((z) => ({ x, z })))
   const lens = { half: 0.466, wide: 0.75, near: 2.9, far: 4.2 }

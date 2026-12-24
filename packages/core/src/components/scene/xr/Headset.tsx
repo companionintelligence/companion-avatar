@@ -190,7 +190,9 @@ function InRoom({ origin, voice, name, headHeight }: SessionProps) {
   useRecenter(recenter)
 
   // The scene's things and seats are not in this room, and until it has a place here neither is the avatar.
+  // What it was saying ends with it.
   useLayoutEffect(() => {
+    hush()
     enterStage(emptyStage)
     setStageStatus({ ready: false })
     Object.assign(realRoom, {
