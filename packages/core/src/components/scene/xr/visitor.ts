@@ -5,6 +5,7 @@ import {
   heading,
   nearestFree,
   personalSpace,
+  segmentDistance,
   step,
   type Area,
   type Point,
@@ -86,11 +87,20 @@ export function originFor(from: Pose, to: Pose): Pose {
 export const turnAbout = (origin: Pose, head: Pose, by: number): Pose =>
   originFor(head, { ...fromOrigin(origin, head), yaw: origin.yaw + head.yaw + by })
 
-/** Where to stand to talk to the avatar: in front of it, on clear floor, looking at it. */
-export function facingAvatar(avatar: Pose, area: Area, away = talking): Pose {
-  const ideal = step(avatar, avatar.yaw, away)
-  const room = (p: Point) => distance(p, avatar) > personalSpace + 0.1
-  const spot = nearestFree(ideal, area, 1.6, room) ?? ideal
+/**
+ * Where to stand to talk to the avatar: in front of it, on clear floor, looking at it, and out of the `way` it
+ * still has to go. A walk to a seat or up to a thing needs more room where it ends.
+ */
+export function facingAvatar(avatar: Pose, area: Area, way: readonly Point[] = []): Pose {
+  const ideal = step(avatar, avatar.yaw, talking)
+  const near = personalSpace + 0.1
+  const room = (p: Point) => distance(p, avatar) > near
+  const end = way.at(-1)
+  const aside = (p: Point) =>
+    room(p) &&
+    (!end || distance(p, end) > near + 0.5) &&
+    way.every((to, i) => segmentDistance(p, way[i - 1] ?? avatar, to) > near)
+  const spot = nearestFree(ideal, area, 1.6, aside) ?? nearestFree(ideal, area, 1.6, room) ?? ideal
   return { ...spot, yaw: heading(spot, avatar) }
 }
 
@@ -175,6 +185,11 @@ export class Stepper {
   }
 }
 
+/** The avatar's place, and while it is busy with something the way it still has to go for that. */
+export interface Going extends Pose {
+  way?: readonly Point[]
+}
+
 /** The visitor's place in a scene of ours: in front of the avatar, and from there moved by two sticks. */
 export class Visit implements Ground {
   origin: Stand = { x: 0, y: 0, z: 0, yaw: 0 }
@@ -193,10 +208,15 @@ export class Visit implements Ground {
   }
 
   /** `tracked` is where the headset is, and `calm` asks for steps in place of gliding. */
-  update(tracked: Stand, sticks: Sticks, dt: number, calm: boolean, avatar: Pose, area: Area) {
+  update(tracked: Stand, sticks: Sticks, dt: number, calm: boolean, avatar: Going, area: Area) {
     this.tracked = tracked
     this.area = area
-    if (!this.there) this.origin = { ...originFor(tracked, facingAvatar(avatar, area)), y: 0 }
+    if (!this.there) {
+      const { eyes } = this
+      // In front of a busy avatar there is a stove, or its way. The visitor keeps their own side then.
+      const yaw = avatar.way && eyes ? heading(avatar, eyes) : avatar.yaw
+      this.origin = { ...originFor(tracked, facingAvatar({ ...avatar, yaw }, area, avatar.way)), y: 0 }
+    }
     this.there = true
     const { turn, length, way, gliding } = this.stepper.read(sticks, dt, calm)
     if (turn) this.origin = { ...turnAbout(this.origin, tracked, turn), y: 0 }

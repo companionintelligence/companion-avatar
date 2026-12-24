@@ -1,6 +1,15 @@
 import { Euler, Group, Quaternion, Vector3 } from 'three'
 import { describe, expect, test } from 'vitest'
-import { delta, distance, free, heading, type Area, type Point } from '@ci-avatar/engine/walk'
+import {
+  delta,
+  distance,
+  free,
+  heading,
+  personalSpace,
+  segmentDistance,
+  type Area,
+  type Point
+} from '@ci-avatar/engine/walk'
 import {
   Stepper,
   Visit,
@@ -96,6 +105,22 @@ describe('the origin a headset hangs from', () => {
     const stand = facingAvatar({ x: 1.5, z: -1.6, yaw: 0 }, area)
     expect(free(stand, area)).toBe(true)
     expect(distance(stand, { x: 1.5, z: -1.6 })).toBeGreaterThan(0.9)
+  })
+
+  test('stands a visitor beside the way that an avatar still has to go, with room where it ends', () => {
+    const way = [
+      { x: -0.4, z: -0.6 },
+      { x: -0.4, z: 0.8 }
+    ]
+    const stand = facingAvatar(avatar, area, way)
+    expect(free(stand, area)).toBe(true)
+    expect(segmentDistance(stand, avatar, way[0])).toBeGreaterThan(personalSpace)
+    expect(segmentDistance(stand, way[0], way[1])).toBeGreaterThan(personalSpace)
+    expect(distance(stand, way[1])).toBeGreaterThan(1.4)
+    expect(delta(stand.yaw, heading(stand, avatar))).toBeCloseTo(0)
+    // Where the whole room is on its way, a place in front of it is still a place.
+    const narrow: Area = { bounds: [rect(0, -0.5, 1.4, 4.4)], objects: [], circles: [] }
+    expect(free(facingAvatar(avatar, narrow, [{ x: 0, z: 1.2 }]), narrow)).toBe(true)
   })
 })
 
@@ -204,6 +229,21 @@ describe('a visit', () => {
     go(visit, 0.1)
     near(visit.eyes!, start)
     expect(delta(start.yaw, visit.eyes!.yaw)).toBeCloseTo(0)
+  })
+
+  test('comes back on the visitor’s own side of a busy avatar, wherever that is turned', () => {
+    const visit = new Visit()
+    go(visit, 0.1)
+    const at = { x: -1.5, z: -0.5, yaw: -2 }
+    const again = (way?: Point[]) => {
+      visit.recenter()
+      visit.update(head, rest, 1 / 72, false, { ...at, way }, area)
+      return heading(at, visit.eyes!)
+    }
+    const own = heading(at, visit.eyes!)
+    expect(Math.abs(delta(own, again([])))).toBeLessThan(0.1)
+    // At leisure it is met face to face.
+    expect(Math.abs(delta(at.yaw, again()))).toBeLessThan(0.3)
   })
 
   test('never glides for somebody who asks for less motion, or against a wall', () => {

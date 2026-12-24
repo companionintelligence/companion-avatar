@@ -127,8 +127,9 @@ function InScene({ origin, voice, name, stage, headHeight }: SessionProps) {
 
   const tracking = useTracking(({ pose: { transform }, dt }) => {
     const tracked = standing(transform, visit.tracked?.yaw)
-    const avatar = { ...director.position, yaw: director.yaw }
-    visit.update(tracked, sticksOf(session?.inputSources ?? []), dt, calm(), avatar, director.stage.floor)
+    const { position, yaw, walker, busy, steering, stage } = director
+    const avatar = { ...position, yaw, way: busy || steering ? walker.path : undefined }
+    visit.update(tracked, sticksOf(session?.inputSources ?? []), dt, calm(), avatar, stage.floor)
     hang(origin.current, visit.origin)
     head.current?.position.copy(transform.position)
     head.current?.quaternion.copy(transform.orientation)
