@@ -282,10 +282,11 @@ describe('things to say', () => {
   it('keep to the script of a host until a model is connected', async () => {
     const { unmount } = show('say', sceneFor('kitchen'))
     await screen.findByRole('tablist')
-    expect(screen.queryByRole('button', { name: 'Tell me a joke' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Tell me a joke' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ask me a riddle' })).toBeNull()
     expect(screen.getByRole('link', { name: 'open the studio' })).toBeInTheDocument()
     unmount()
     show('say', sceneFor('kitchen'), false)
-    expect(await screen.findByRole('button', { name: 'Tell me a joke' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Ask me a riddle' })).toBeInTheDocument()
   })
 })

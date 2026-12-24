@@ -36,9 +36,9 @@ describe.each(scenes)('the gallery in %s', (_, scene) => {
   })
 
   it('asks its host only what they can answer or do', () => {
-    const asked = questionsFor(scene).flatMap((group) => group.phrases)
-    expect(asked.length > 0).toBe(Boolean(guide))
-    for (const question of asked)
+    const questions = questionsFor(scene).flatMap((group) => group.phrases)
+    expect(questions.length > 0).toBe(Boolean(guide))
+    for (const question of guide ? [...questions, ...SMALL_TALK[0].phrases] : [])
       if (!heard(question).actions.length)
         expect(guideReply(scene, question)?.response, question).not.toBe(guide!.otherwise)
   })

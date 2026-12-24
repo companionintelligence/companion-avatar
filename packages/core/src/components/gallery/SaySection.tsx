@@ -10,7 +10,7 @@ export function SaySection(props: GalleryProps) {
   const { name, scene, agent } = props
   const free = talksFreely(props)
   const orders = nobodyHere(useSimpleStore(AvatarState)[0]) ? [] : ordersFor(scene)
-  const groups = [...questionsFor(scene), ...orders, ...(free ? SMALL_TALK : [])]
+  const groups = [...questionsFor(scene), ...orders, ...(free ? SMALL_TALK : SMALL_TALK.slice(0, 1))]
   return (
     <>
       <p>Press one to say it{name && ` to ${name}`}. All of these can be typed or spoken too.</p>
@@ -29,8 +29,8 @@ export function SaySection(props: GalleryProps) {
       ))}
       {!free && (
         <p>
-          {characterName(scene.host) ?? 'The guide'} keeps to a script here. For small talk, jokes and
-          feelings, <a href={addressOf({ id: 'none' }, 'say')}>open the studio</a>.
+          {characterName(scene.host) ?? 'The guide'} keeps to a script here. For riddles, stories and more,{' '}
+          <a href={addressOf({ id: 'none' }, 'say')}>open the studio</a>.
         </p>
       )}
     </>

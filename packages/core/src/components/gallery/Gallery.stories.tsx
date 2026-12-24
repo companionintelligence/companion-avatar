@@ -89,13 +89,13 @@ export const Scenes: Story = { beforeEach: at('scenes') }
 
 export const ThingsToSay: Story = { beforeEach: at('say') }
 
-/** The plain studio has no host, so small talk is answered there. */
+/** The plain studio has no host with a script of their own, so all small talk is answered there. */
 export const SmallTalk: Story = {
   beforeEach: at('say'),
   args: { name: undefined, scene: sceneFor('none') },
   play: async ({ canvasElement, args }) => {
-    await userEvent.click(await within(canvasElement).findByRole('button', { name: 'Tell me a joke' }))
-    await expect(args.agent.actions.submitMessage).toHaveBeenCalledWith('Tell me a joke')
+    await userEvent.click(await within(canvasElement).findByRole('button', { name: 'Ask me a riddle' }))
+    await expect(args.agent.actions.submitMessage).toHaveBeenCalledWith('Ask me a riddle')
   }
 }
 

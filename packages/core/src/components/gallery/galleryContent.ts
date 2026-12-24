@@ -80,7 +80,7 @@ const long =
 
 /**
  * Whether anything can be asked here. A scene's host keeps to the script of their scene until a model is connected,
- * and has no answer to small talk.
+ * and of the small talk has an answer only to the first group.
  */
 export const talksFreely = ({ scripted, scene }: { scripted: boolean; scene: Pick<SceneSpec, 'guide'> }) =>
   !scripted || !scene.guide
@@ -88,18 +88,16 @@ export const talksFreely = ({ scripted, scene }: { scripted: boolean; scene: Pic
 export const SMALL_TALK: readonly Phrases[] = [
   {
     title: 'Small talk',
+    phrases: ['Hello!', 'How are you today?', 'What can you do?', 'Tell me a joke', 'Thank you', 'Goodbye']
+  },
+  {
+    title: 'Riddles and questions',
     phrases: [
-      'Hello!',
       'Who are you?',
-      'What can you do?',
-      'How are you today?',
-      'Tell me a joke',
       'Ask me a riddle',
       'Say a tongue twister',
       'What is your favourite colour?',
-      'Is this private?',
-      'Thank you',
-      'Goodbye'
+      'Is this private?'
     ]
   },
   {
