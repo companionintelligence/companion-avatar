@@ -1,5 +1,5 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
-import { Bone, Euler, Object3D, Quaternion, Vector3 } from 'three'
+import { Bone, Euler, Object3D, PerspectiveCamera, Quaternion, Vector3 } from 'three'
 
 import { defaultEmoteConfig } from './configs/emoteConfig'
 import { moodConfigurations } from './configs/moodConfigurations'
@@ -306,8 +306,13 @@ describe('neck rest orientation across reset and rig changes (M26)', () => {
 
 describe('neck rest across an avatar switch', () => {
   // The player stands to the side (peripheral vision) or below the hips (hidden).
-  const SIDE = { position: new Vector3(2.5, 1.6, -1) } as never
-  const HIDDEN = { position: new Vector3(0, -1, -2) } as never
+  const at = (x: number, y: number, z: number) => {
+    const camera = new PerspectiveCamera()
+    camera.position.set(x, y, z)
+    return camera
+  }
+  const SIDE = at(2.5, 1.6, -1)
+  const HIDDEN = at(0, -1, -2)
 
   // A head and neck under one node. The neck's raw pitch is its rest orientation.
   const avatar = (neckPitch: number) => {

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AvatarDynamicsEngine } from './avatarDynamics'
 
@@ -195,5 +195,74 @@ describe('AvatarDynamicsEngine speech head motion', () => {
     const output = engine.update({ elapsedTime: 11.5, delta: 1 / 60, conversationState: 'speaking' })
 
     expect(output.boneRotations.Head.y).toBeCloseTo(swayAt(1500), 6)
+  })
+})
+
+describe('AvatarDynamicsEngine eyes and head together', () => {
+  // The eyes do not stray of themselves with these chances.
+  beforeEach(() => void vi.spyOn(Math, 'random').mockReturnValue(0.5))
+  afterEach(() => void vi.restoreAllMocks())
+
+  const FRAME = 1 / 60
+  const look = { yaw: 0.4, pitch: -0.3 }
+  /** How far the shapes of the face turn the eyes at their fullest, radians. */
+  const fullest = 0.435
+
+  const watch = (eyesAimed: boolean) => {
+    const engine = new AvatarDynamicsEngine()
+    return Array.from({ length: 240 }, (_, i) => {
+      const { blendshapes, boneRotations } = engine.update({
+        elapsedTime: i * FRAME,
+        delta: FRAME,
+        look,
+        eyesAimed
+      })
+      const { Head, Neck, Spine2 } = boneRotations
+      return {
+        head: { yaw: Head.y + Neck.y + Spine2.y, pitch: -(Head.x + Neck.x + Spine2.x) },
+        eyes: {
+          yaw: (blendshapes.eyeLookOutLeft - blendshapes.eyeLookOutRight) * fullest,
+          pitch: (blendshapes.eyeLookUpLeft - blendshapes.eyeLookDownLeft) * fullest
+        },
+        lids: blendshapes.eyeBlinkLeft
+      }
+    })
+  }
+
+  it('looks at a thing with the eyes first, and with the head until they are straight again', () => {
+    const frames = watch(false)
+    for (const { head, eyes } of frames) {
+      expect(head.yaw + eyes.yaw).toBeCloseTo(look.yaw, 1)
+      expect(head.pitch + eyes.pitch).toBeCloseTo(look.pitch, 1)
+    }
+    expect(frames[0].eyes.yaw).toBeGreaterThan(0.35)
+    expect(frames[239].eyes.yaw).toBeCloseTo(0, 2)
+    expect(frames[239].eyes.pitch).toBeCloseTo(0, 2)
+  })
+
+  it('leaves the eyes alone where they turn by themselves, and lets the lids go down with them', () => {
+    const frames = watch(true)
+    for (const { eyes } of frames) {
+      expect(eyes.yaw).toBeCloseTo(0, 6)
+      expect(eyes.pitch).toBeCloseTo(0, 6)
+    }
+    expect(frames[0].lids).toBeGreaterThan(0.2)
+    expect(frames[90].lids).toBeLessThan(0.02)
+  })
+
+  it('takes the same time at any number of frames a second', () => {
+    const after = (rate: number) => {
+      const engine = new AvatarDynamicsEngine()
+      const audioState = { energy: 0.5, lowBand: 0.4, midBand: 0.4, highBand: 0.3, isSpeaking: true }
+      let last
+      for (let i = 1; i <= rate / 5; i++) {
+        last = engine.update({ elapsedTime: i / rate, delta: 1 / rate, look, audioState })
+      }
+      return last!
+    }
+    const [slow, fast] = [after(20), after(120)]
+    expect(slow.boneRotations.Head.y).toBeCloseTo(fast.boneRotations.Head.y, 6)
+    expect(slow.boneRotations.Head.x).toBeCloseTo(fast.boneRotations.Head.x, 6)
+    expect(slow.blendshapes.browInnerUp).toBeCloseTo(fast.blendshapes.browInnerUp, 6)
   })
 })

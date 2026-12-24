@@ -76,12 +76,19 @@ export const applyEmotion = (state: EmoteState, emotion: EmotionType): EmoteResu
 }
 
 /**
- * Main update function with modular approach
+ * Main update function with modular approach. A body on a stage turns its own head to what it looks at, and has its
+ * eyes aimed after that (`aimEyes`), so there the gaze from here is left out.
  */
-export const emoteUpdate = (state: EmoteState, delta: number, config: EmoteConfig, speaking = false): void => {
+export const emoteUpdate = (
+  state: EmoteState,
+  delta: number,
+  config: EmoteConfig,
+  speaking = false,
+  gaze = true
+): void => {
   updateLook(state, delta, speaking)
   updateBlinking(state, delta , config)
-  updateGaze(state, delta ,config)
+  if (gaze) updateGaze(state, delta ,config)
 }
 
 /**

@@ -70,4 +70,22 @@ describe('phonemeTiming', () => {
     const blended = blendAudioAndText(silentState, null, prevWeights, 0.5)
     expect(blended.jawOpen).toBeLessThan(0.5)
   })
+
+  it('opens and closes the mouth in the same time at any number of frames a second', () => {
+    const after = (frames: number, isSpeaking: boolean) => {
+      const heard = { energy: 0.6, lowBand: 0.5, midBand: 0.4, highBand: 0.2, isSpeaking: true }
+      const silent = { energy: 0, lowBand: 0, midBand: 0, highBand: 0, isSpeaking: false }
+      let mouth = blendAudioAndText(heard, null, null, 0.35, 0)
+      for (let i = 0; i < frames; i++) mouth = blendAudioAndText(heard, null, mouth, 0.35, 0.1 / frames)
+      if (isSpeaking) return mouth
+      for (let i = 0; i < frames; i++) mouth = blendAudioAndText(silent, null, mouth, 0.35, 0.05 / frames)
+      return mouth
+    }
+    for (const isSpeaking of [true, false]) {
+      const [slow, fast] = [after(2, isSpeaking), after(12, isSpeaking)]
+      expect(slow.jawOpen).toBeGreaterThan(0.05)
+      expect(slow.jawOpen).toBeCloseTo(fast.jawOpen, 6)
+      expect(slow.mouthClose).toBeCloseTo(fast.mouthClose, 6)
+    }
+  })
 })

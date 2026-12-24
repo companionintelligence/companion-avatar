@@ -18,13 +18,14 @@ import {
   type Occasion,
   type Turns
 } from '@ci-avatar/engine'
-import { clipSeatHeight, type Director } from '@ci-avatar/engine/walk'
+import { clipSeatHeight, delta as turnBetween, type Director } from '@ci-avatar/engine/walk'
 import type { AnimationClip } from '../../../services/animation/animationTypes'
 import type { Manner } from '../../../services/animation/config/personalityConfig'
 import type { useAnimationService } from '../../../services/animation/useAnimationService'
 import type { EmotionType } from '../../../services/emote/emoteTypes'
 import type { useEmoteService } from '../../../services/emote/useEmoteService'
 import { director, onStageEvent, sight } from '../../../services/stage'
+import { avatarName } from '../environment/scenes/sceneSpec'
 import { lookAngles, seatDrop } from '../stage/onlooker'
 import type { BoneOffsets } from './boneOffsets'
 import { headMove, isHeadMove, type HeadMove } from './headMoves'
@@ -64,6 +65,10 @@ const usualPace = 1.05
 const typing = 2.5
 /** A gesture that takes this long to arrive is no longer an answer, milliseconds. */
 const tooLate = 5000
+/** How quickly the eyes go over to something else. They are there in a seventh of a second, long before the head. */
+const darting = 20
+/** What is nearer than this does not cross the eyes any further, metres. */
+const nearest = 0.5
 
 /**
  * What one avatar's skeleton does besides the clip that is playing: what the director asks of it, the gestures it is
@@ -81,6 +86,9 @@ export class AvatarBody {
   private glance = { yaw: 0, pitch: 0 }
   /** How the head is held apart from where the avatar looks: a nod, a tilt, the turns that go with speech. */
   head = { x: 0, y: 0, z: 0 }
+  /** Where the eyes are, and the way they look: over the ground, up, and how far along the ground, metres. */
+  private readonly eyes = { x: 0, y: 0, z: 0, heading: NaN, pitch: 0, far: 1 }
+  private readonly place = new Vector3()
   private manner?: Manner
   private nodding?: { move: HeadMove; time: number }
   private heeding = 0
@@ -242,7 +250,7 @@ export class AvatarBody {
   }
 
   /** Where to look, as turns from the way the body faces: at a thing, at the visitor, or at the way ahead. */
-  look(): { yaw: number; pitch: number } {
+  look(dt: number): { yaw: number; pitch: number } {
     const { gaze, position, yaw, seating, moving } = this.stage
     const { size, visitor } = sight
     const eye = { ...position, y: ((this.rig?.joints.head?.at.y ?? 1.5) - seatDrop * seating) * size }
@@ -254,7 +262,27 @@ export class AvatarBody {
     // A thing is worth a long look over the shoulder. The visitor gets a glance on the way.
     const share =
       near * (gaze ? fade(Math.abs(turn), 1.7, 2.7) : fade(Math.abs(turn), 1.2, 2.1) * (1 - 0.7 * walking))
-    return { yaw: turn * share + this.glance.yaw, pitch: pitch * share + this.glance.pitch }
+    const way = { yaw: turn * share + this.glance.yaw, pitch: pitch * share + this.glance.pitch }
+
+    // Kept as a heading in the scene, so the eyes stay on what they are on while the body turns under them.
+    const { eyes } = this
+    const heading = yaw + way.yaw
+    const far = Math.max(nearest, distance)
+    const step = Number.isNaN(eyes.heading) ? 1 : 1 - Math.exp(-darting * dt)
+    const off = Number.isNaN(eyes.heading) ? 0 : turnBetween(heading, eyes.heading)
+    Object.assign(eyes, eye, { heading: heading + off * (1 - step) })
+    eyes.pitch += (way.pitch - eyes.pitch) * step
+    eyes.far += (far - eyes.far) * step
+    return way
+  }
+
+  /** The place the eyes are on, in the world. */
+  seen(): Vector3 {
+    const { x, y, z, heading, pitch, far } = this.eyes
+    this.place.set(x + Math.sin(heading) * far, y + Math.tan(pitch) * far, z + Math.cos(heading) * far)
+    let avatar = this.scene
+    while (avatar && avatar.name !== avatarName) avatar = avatar.parent ?? undefined
+    return avatar?.parent?.localToWorld(this.place) ?? this.place
   }
 }
 

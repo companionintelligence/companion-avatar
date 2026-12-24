@@ -10,13 +10,14 @@ import {
   type Take
 } from '@ci-avatar/engine'
 import { Director } from '@ci-avatar/engine/walk'
-import { Vector3, type Object3D } from 'three'
+import { Group, Vector3, type Object3D } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { MANNERS, PERSONALITY_OPTIONS, mannerOf } from '../../../services/animation/config/personalityConfig'
 import { sight } from '../../../services/stage'
+import { avatarName } from '../environment/scenes'
 import { AvatarBody, type Moment } from './avatarBody'
 import { isFeminine, takeFor } from './motionLibrary'
 
@@ -213,6 +214,60 @@ describe('standing about', () => {
     live(1.6, {}, watch)
     expect(most.y).toBeGreaterThan(0.2)
     expect(sight.gesturing).toBe(false)
+  })
+})
+
+describe('looking', () => {
+  const lamp: [number, number, number] = [1.2, 0.8, 1.9]
+  let world: Group
+  beforeEach(() => {
+    // The scene, moved and turned as a whole, with the avatar in it.
+    world = new Group()
+    world.position.set(-4, 0.5, 7)
+    world.rotation.y = 1.1
+    const spot = new Group()
+    spot.name = avatarName
+    world.add(spot.add(scene))
+    Object.assign(sight.visitor, { x: -0.5, y: 1.6, z: 2 })
+  })
+  afterEach(() => {
+    scene.removeFromParent()
+    sight.size = 1
+  })
+  const inScene = () => world.worldToLocal(body.seen().clone()).toArray()
+  const close = (place: number[], to: number[], digits = 2) =>
+    place.forEach((at, i) => expect(at).toBeCloseTo(to[i], digits))
+
+  it('has its eyes on the visitor, and soon on a thing it is to look at', () => {
+    Object.assign(stage.position, { x: 0.3, z: -0.4 })
+    body.look(FRAME)
+    close(inScene(), [-0.5, 1.6, 2])
+
+    stage.gaze = lamp
+    body.look(FRAME)
+    // On their way there, and no jump.
+    expect(inScene()[0]).toBeGreaterThan(-0.4)
+    expect(inScene()[0]).toBeLessThan(1.1)
+    for (let i = 0; i < 9; i++) body.look(FRAME)
+    close(inScene(), lamp)
+  })
+
+  it('keeps them there while the body turns under them and changes size', () => {
+    stage.gaze = lamp
+    for (let i = 0; i < 20; i++) body.look(FRAME)
+    for (let i = 0; i < 10; i++) {
+      stage.walker.yaw += 0.1
+      sight.size += 0.005
+      body.look(FRAME)
+      close(inScene(), lamp, 1)
+    }
+  })
+
+  it('does not cross its eyes over what is right in front of its nose', () => {
+    stage.gaze = [stage.position.x, 1.5, stage.position.z + 0.1]
+    for (let i = 0; i < 20; i++) body.look(FRAME)
+    const [x, , z] = inScene()
+    expect(Math.hypot(x - stage.position.x, z - stage.position.z)).toBeCloseTo(0.5, 2)
   })
 })
 

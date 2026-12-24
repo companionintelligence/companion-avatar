@@ -344,13 +344,15 @@ describe('every shipped avatar told what to do', async () => {
   })
 })
 
-/** The offsets once the head has settled on the pointer in a state, with the clock held still. */
-const settled = (pointerX: number, pointerY: number, conversationState: ConversationState = 'idle') => {
-  const engine = new AvatarDynamicsEngine()
-  const update = () => engine.update({ elapsedTime: 1.7, delta: 0, pointerX, pointerY, conversationState })
-  for (let i = 0; i < 400; i++) update()
-  return update().boneRotations
-}
+/** The offsets once the head has settled on the pointer in a state: after a whole number of breaths, in any of them. */
+const settled = (pointerX: number, pointerY: number, conversationState: ConversationState = 'idle') =>
+  new AvatarDynamicsEngine().update({
+    elapsedTime: 1.7,
+    delta: 40 * Math.PI,
+    pointerX,
+    pointerY,
+    conversationState
+  }).boneRotations
 
 describe('every shipped avatar turns the same way', () => {
   const TURN = 0.2

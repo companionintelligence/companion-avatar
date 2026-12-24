@@ -21,8 +21,8 @@ export const useEmoteService = () => {
     return startPerformance(emoteStateRef.current, performanceData)
   }, [])
 
-  const update = useCallback((delta: number, speaking = false) => {
-    emoteUpdate(emoteStateRef.current, delta, defaultEmoteConfig, speaking)
+  const update = useCallback((delta: number, speaking = false, gaze = true) => {
+    emoteUpdate(emoteStateRef.current, delta, defaultEmoteConfig, speaking, gaze)
   }, [])
 
   const reset = useCallback(() => {

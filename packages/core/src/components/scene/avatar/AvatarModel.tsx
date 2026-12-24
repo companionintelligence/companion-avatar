@@ -50,6 +50,7 @@ import { AudioLipSync } from '../../../services/visemes/audioLipSync'
 import { PhonemeTimingEngine, blendAudioAndText } from '../../../services/visemes/phonemeTiming'
 import { ARKIT_LIP_SYNC_TARGETS, type VisemeWeights } from '../../../services/visemes/visemeTable'
 import { AvatarDynamicsEngine } from '../../../services/emote/avatarDynamics'
+import { aimEyes, eyesTurn } from '../../../services/emote/modules/gazeService'
 import { publishLook } from '../../../services/emote/modules/look'
 import { SpringChain, detectSpringChains, type SpringBoneLike } from '@ci-avatar/engine'
 
@@ -697,7 +698,7 @@ const AvatarModelComponent = ({
       lipSyncRef.current = null
     }
 
-    const audioState = lipSyncRef.current?.update() ?? null
+    const audioState = lipSyncRef.current?.update(delta) ?? null
 
     // 2. Phoneme / Text Viseme Schedule
     const speechInfo = liveTtsService?.actions.getCurrentSpeechInfo()
@@ -728,7 +729,8 @@ const AvatarModelComponent = ({
             audioState || { energy: 0, lowBand: 0, midBand: 0, highBand: 0, isSpeaking: false },
             timedViseme,
             prevWeightsRef.current,
-            0.35
+            0.35,
+            delta
           )
         : null
     if (acousticWeights) prevWeightsRef.current = acousticWeights
@@ -753,6 +755,9 @@ const AvatarModelComponent = ({
     const isSpeaking = Boolean(audioState?.isSpeaking) || textSpeaking
     const talking = isSpeaking || conversationStatus === 'speaking'
     const manner = mannerOf(PersonalitySettingsState.get().selected)
+    const face = emotesEnabled && emoteService ? emoteService.state.emote : undefined
+    // On a stage the body turns the head, and the eyes go on from there once it has.
+    const eyesAimed = Boolean(staged && face && eyesTurn(face))
     const dynamics = dynamicsEngineRef.current.update({
       elapsedTime: threeState.clock.getElapsedTime(),
       delta,
@@ -760,8 +765,9 @@ const AvatarModelComponent = ({
       ...(threeState.gl.xr?.isPresenting
         ? straightAhead
         : { pointerX: threeState.pointer.x, pointerY: threeState.pointer.y }),
-      look: staged ? body.look() : undefined,
+      look: staged ? body.look(delta) : undefined,
       head: staged ? body.head : undefined,
+      eyesAimed,
       audioState,
       // The real conversational state, not a two-value stand-in. This is what
       // makes the avatar lean in while listening, avert its gaze while thinking,
@@ -781,7 +787,7 @@ const AvatarModelComponent = ({
       visemeService.actions.update(delta)
     }
     if (emotesEnabled && emoteService) {
-      emoteService.actions.update(delta, talking)
+      emoteService.actions.update(delta, talking, !staged)
     }
 
     // 6. Publish contributions, lowest layer first.
@@ -867,6 +873,7 @@ const AvatarModelComponent = ({
       })
     }
     previousBoneOffsetsRef.current = addBoneOffsets(object, bonesRef.current, turns)
+    if (eyesAimed && face) aimEyes(face, body.seen())
 
     if (avatarScene && !bonesRef.current.Head && !bonesRef.current.Spine2) {
       const baseRotation = sceneBaseRotationRef.current
