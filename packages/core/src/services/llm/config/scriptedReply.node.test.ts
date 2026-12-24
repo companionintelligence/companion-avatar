@@ -161,6 +161,14 @@ describe('the replies the apps come with', () => {
     )
   )
 
+  it('tell an answer to thanks from a greeting, and a phone from a friend', () => {
+    const first = (message: string) => findGroup(message, replies)?.responses[0].id?.replace(/-\d+$/, '')
+    expect(first('You’re welcome')).toBe('yes')
+    expect(first('Welcome!')).toBe(first('Hello'))
+    expect(first('My phone is dying')).toBe('goodbye')
+    expect(first('My gran is dying')).not.toBe('goodbye')
+  })
+
   // The voice leaves these characters out, and a brace is a placeholder nobody filled in.
   it('can be spoken as they are written', () => {
     const lines = every.map(({ response }) => response.replace(/\{(?:name|time|date)\}/g, ''))

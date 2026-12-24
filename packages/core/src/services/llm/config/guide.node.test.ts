@@ -170,6 +170,21 @@ describe('small talk with a host', () => {
       'My gran died and left me her old radio'
     ])
       for (const scene of hosted) expect(guideReply(scene, question)?.emotion).toBe('sad')
+    // A phone that dies is only a visitor who may be gone in a moment.
+    for (const scene of hosted) {
+      const farewell = ask(scene, 'Goodbye')
+      settle()
+      expect(ask(scene, 'My phone is dying, hold on')).toBe(farewell)
+      settle()
+    }
+  })
+
+  it('takes thanks being answered for what it is', () => {
+    for (const scene of hosted)
+      for (const question of ['You’re welcome!', 'No problem', 'Don’t mention it']) {
+        expect(ask(scene, question), question).toBe('Ready when you are.')
+        settle()
+      }
   })
 
   it('gives a name of its own, and never what an avatar is called in a list', () => {
