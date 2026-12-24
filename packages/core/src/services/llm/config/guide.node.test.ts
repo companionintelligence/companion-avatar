@@ -226,7 +226,7 @@ describe('what a connected model is told', () => {
         director.tick(0.05, pointing)
         expect(takeOrders('What’s that?')?.question, label).toBe('')
         director.tick(0.05, pointing)
-        expect(toldHere(), label).toBe(line)
+        expect(toldHere()?.line, label).toBe(line)
       }
       leaveStage()
     }
