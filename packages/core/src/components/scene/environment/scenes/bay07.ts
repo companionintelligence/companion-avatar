@@ -149,6 +149,7 @@ export const bay07: SceneSpec = {
         label: 'Second tape bank',
         words: [
           'second tape bank',
+          'bay two',
           'other tape drives',
           'other drives',
           'second bank',
