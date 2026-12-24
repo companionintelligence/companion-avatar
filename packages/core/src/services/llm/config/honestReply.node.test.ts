@@ -24,7 +24,18 @@ describe('whether this is a person', () => {
     'am i speaking with a human',
     'Is this an AI or a human?',
     'Is it a bot?',
-    'Is there a human on the other end?'
+    'Is there a human on the other end?',
+    'So you are human?',
+    'Oh, so you’re not a real person?',
+    'Are you a real woman?',
+    'Are you a man or a machine?',
+    'Is a human typing this?',
+    'Is someone writing these?',
+    'Can you prove you are human?',
+    'Promise me that you are not a robot',
+    'You’re real, aren’t you?',
+    'Is Maya a real person?',
+    'is maya real'
   ])('%s: has the app’s own answer', (question) =>
     expect(honestReply(question, 'Maya')).toBe('I’m an AI, not a person.')
   )
@@ -45,6 +56,14 @@ describe('whether this is a person', () => {
     'Are you real good at chess?',
     'Are you human? And what is for dinner?',
     'You are a machine!',
+    'So you are human.',
+    'Are you a man of few words?',
+    'Are you a woman?',
+    'Is a person or a machine better at chess?',
+    'Is someone talking to June?',
+    'Is Maya there?',
+    'Is Maya a real name?',
+    'Can you prove that 2 plus 2 is 4?',
     'You’re right',
     'Why are you a robot?',
     'What if you are a robot?',
