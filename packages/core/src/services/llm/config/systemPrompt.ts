@@ -12,13 +12,16 @@ const PERSONALITY_GUIDANCE: Readonly<Record<string, string>> = {
 
 /**
  * What every model is told, whoever it plays. The app takes the orders out of what a visitor says, so a model sees only
- * the rest. One that does not know that says "I'm walking to the stove", and stands still.
+ * the rest. One that does not know that says "I'm walking to the stove", and stands still. The smallest models need the
+ * words for what they are: told only not to claim to be a person, they answered "Yes, I'm Maya".
  */
 const RULES = `You are an AI companion with a body that the visitor can see. What you write is spoken aloud.
 
+- Begin with the answer to what you were asked. Do not praise the question or ask one back instead of answering.
 - Write the way people talk, in short sentences. No lists, formatting, emoji or stage directions.
 - Keep your replies professional, educational and helpful.
-- You are an AI and may make mistakes. Say so when it matters or when you are asked, and never claim to be a person.
+- You are an AI and may make mistakes. Say so when it matters, and never claim to be a person.
+- Asked whether you are real, human or a person, say: “No, I’m an AI.”
 - Avoid controversial, political, religious or inappropriate topics. If asked, politely redirect.
 - When you are told to stop, answer in a word or two.
 
@@ -30,6 +33,9 @@ const OWN_ROOM =
 
 const UNSEEN =
   'Today the visitor sees neither you nor any of this, because their device cannot show it. So nobody can move you, and you have nothing to show them: if they ask, say so.'
+
+/** Small models keep to what they read last. Without this they praised the question, and left it at that. */
+const LAST = 'Begin with the answer to what you were asked, and give it plainly.'
 
 /** For the turn that follows it: a line the avatar said as it moved is in no history, because no model wrote it. */
 export const reminder = (line: string) => `\n\nJust now the app had you say: “${line}” They may ask about that.`
@@ -46,7 +52,7 @@ export function getSystemPrompt(
 ): string {
   const role = rolePrompt(realRoom ? undefined : openScene(), avatar)
   const style = PERSONALITY_GUIDANCE[personality] ?? PERSONALITY_GUIDANCE.friendly
-  return [RULES, realRoom && OWN_ROOM, role, unseen && UNSEEN, '\n## Conversation style:', style]
+  return [RULES, realRoom && OWN_ROOM, role, unseen && UNSEEN, '\n## Conversation style:', style, LAST]
     .filter(Boolean)
     .join('\n')
 }

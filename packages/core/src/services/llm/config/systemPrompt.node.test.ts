@@ -12,6 +12,8 @@ describe('personality guidance', () => {
 
     for (const prompt of [calm, playful]) {
       expect(prompt).toContain('You are an AI and may make mistakes')
+      expect(prompt).toContain('“No, I’m an AI.”')
+      expect(prompt).toMatch(/Begin with the answer [^\n]*$/)
       expect(prompt).toContain('Avoid controversial, political, religious or inappropriate topics')
     }
     expect(calm).toContain('calm, patient tone')
@@ -61,7 +63,7 @@ describe('what the model is told of the place', () => {
       open(id)
       for (const realRoom of [false, true])
         expect(getSystemPrompt('thoughtful', host ?? AvatarOptions.Aria, realRoom).length, id).toBeLessThan(
-          1700
+          1900
         )
     }
   })
