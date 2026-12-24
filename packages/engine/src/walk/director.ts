@@ -535,7 +535,8 @@ export class Director {
   /** What is going on now that could be taken up again later. */
   private get underway(): Action | undefined {
     const { current } = this
-    if (this.walker.mode === 'Follow') return { do: 'follow' }
+    // An errand on the way is a part of the walk together.
+    if (this.walker.mode === 'Follow' || this.then) return { do: 'follow' }
     if (this.walker.mode === 'Explore' || current?.do === 'explore') return { do: 'explore' }
     if (current?.do === 'tour') {
       const left = this.unseen().length
@@ -680,7 +681,8 @@ export class Director {
   /** Start the next order in the list. */
   private next(): void {
     const action = this.queue.shift() ?? this.then
-    if (action === this.then) this.then = undefined
+    // Together again, there is nothing to "keep going" with.
+    if (action && action === this.then) this.then = this.paused = undefined
     this.current = action
     this.task = undefined
     this.hurry(action?.how)
@@ -1614,6 +1616,8 @@ export class Director {
         this.task = undefined
         this.relax()
         this.hands = this.posture !== 'stand'
+        // Nothing is left of a look or a raised hand, so nothing goes on being said of it.
+        if (action && ['turn', ...errands].includes(action.do)) this.note = 'Ready'
         if (action && value) this.refuse(action, value)
         else if (action) this.onEvent({ type: 'done', action })
         if (action && !['turn', 'stay', 'look', 'glance'].includes(action.do)) this.attend()

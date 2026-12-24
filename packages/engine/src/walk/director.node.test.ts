@@ -1006,16 +1006,33 @@ describe('a tour', () => {
 })
 
 describe('carrying on', () => {
-  test('a walk together outlasts an errand', () => {
+  test('a walk together outlasts an errand, and a second one that comes before the first is done', () => {
     const { director, ask, run, see } = on(room, { solid: true })
     ask('Follow me')
     see({ viewer: { x: 0, z: 2.6 } })
     run(3, () => false)
     ask('Look at the window')
     expect(director.walker.mode).toBe('Stay')
+    run(1, () => false)
+    ask('Raise your hand')
+    expect(director.vocabulary().paused).toBe(true)
     run(8, () => director.walker.mode === 'Follow')
     expect(director.walker.mode).toBe('Follow')
+    // It has kept going already.
+    expect(director.vocabulary().paused).toBe(false)
   })
+
+  test.each(['Raise your hand', 'Look at the window', 'Turn left', 'Wait for two seconds, then wave'])(
+    'says no more of what is over: %s',
+    (order) => {
+      const { director, ask, run } = on()
+      ask(order)
+      run(1, () => false)
+      expect(director.status).not.toBe('Ready')
+      run()
+      expect(director.status).toBe('Ready')
+    }
+  )
 
   test('and a stop ends it until it is asked for again', () => {
     const { director, ask, run } = on(room, { solid: true })
