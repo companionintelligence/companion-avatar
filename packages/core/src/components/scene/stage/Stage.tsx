@@ -144,6 +144,8 @@ export function Stage({
     }
   }, [])
 
+  /** An orb hangs in the air. It has no hands, and no seat to bend for. */
+  const floats = isOrbAvatarSource(selectedModel)
   /** Whether a voice comes from somewhere. On a flat screen without a room there is nowhere for it to be. */
   const placed = scene.room || inXR
   const away = wide[portrait ? 'portrait' : 'landscape']
@@ -287,7 +289,7 @@ export function Stage({
         active:
           director.moving || director.steering || growing || posture === 'sitting' || posture === 'rising',
         busy: director.busy || sight.gesturing,
-        floats: isOrbAvatarSource(selectedModel),
+        floats,
         shows: showing && {
           ...scratch.shown.fromArray(showing).applyMatrix4(group.matrixWorld),
           size: director.stage.things.find(({ at }) => at === showing)?.size
@@ -324,7 +326,7 @@ export function Stage({
         {(scene.softShadow || real) && <FootShadow faint={real} />}
         {/* A headset's rays are cast every frame, and a skinned body is far too much to cast them at. */}
         <group pointerEvents={inXR ? 'none' : undefined}>{children}</group>
-        <AvatarTouch />
+        <AvatarTouch floats={floats} />
       </group>
     </>
   )

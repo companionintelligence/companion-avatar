@@ -27,6 +27,7 @@ import { bindTracksToRawBones, captureBoneRests } from './vrmaRetarget'
 import { bipedBodyTracks } from './animationTrackBinding'
 import { useAvatarBody } from './avatarBody'
 import { bindClip, isFeminine } from './motionLibrary'
+import { greet } from '../stage/greet'
 import { wasDrag } from '../stage/onlooker'
 import { ConversationStatusState } from '../../../services/conversation/conversationStatus'
 import {
@@ -78,7 +79,6 @@ import { ScheduledSpeechSource, selectSpeechSource } from '../../../services/fac
 import { mark as markLatency } from '../../../services/telemetry/latency'
 import { setVoicePosition } from '../../../services/tts/audioGraph'
 import { direct } from '../../../services/stage'
-import type { Move } from '@ci-avatar/engine/walk'
 
 // Default to a fully-rigged RPM pro model (visemes + ARKit morphs) so the default
 // companion lip-syncs and shows facial emotion. 'Liam' (LiamCES2) is a bare mesh with
@@ -141,8 +141,6 @@ interface AvatarModelProps {
   staged?: boolean
 }
 
-/** What a tap on the avatar gets, one after another. */
-const greetings: readonly Move[] = ['wave', 'nod', 'cheer', 'shrug']
 const straightAhead = { pointerX: 0, pointerY: 0 }
 
 /** Made once: the shared loader keeps what it is given, and a function made in the component would keep the avatar too. */
@@ -900,12 +898,11 @@ const AvatarModelComponent = ({
     }
   })
 
-  const taps = useRef(0)
   const handleAvatarClick = useCallback(
     (event: ThreeEvent<MouseEvent>) => {
       event.stopPropagation()
       if (wasDrag(event)) return
-      if (staged && direct({ do: 'perform', move: greetings[taps.current++ % greetings.length] })) return
+      if (staged && greet()) return
       if (animationService && emoteService) {
         // The Rocketbox set has no clip of this kind, and greets instead.
         const randomAction = getRandomClip('action', avatarCatalog) ?? greetClip

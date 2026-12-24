@@ -3,11 +3,12 @@ import type { ThreeEvent } from '@react-three/fiber'
 import { useSimpleStore } from '@hexafield/simple-store/react'
 import { useMemo, useRef, useState } from 'react'
 import { CylinderGeometry, ExtrudeGeometry, Shape, ShapeGeometry, type Group } from 'three'
-import { distance, inside, type Action, type Point, type Stage } from '@ci-avatar/engine/walk'
+import { distance, inside, seatDepth, type Action, type Point, type Stage } from '@ci-avatar/engine/walk'
 import { StageState, aimAt, direct, director, type StageStatus } from '../../../services/stage'
 import { RealRoomState, type RealRoomStatus } from '../../../services/stage/realRoom'
 import { NameTag } from '../xr/NameTag'
 import { pointTo } from '../xr/link'
+import { greet } from './greet'
 import { wasDrag } from './onlooker'
 
 /** High enough that a tap on a table is a tap on the table, and low enough to see over. */
@@ -144,22 +145,25 @@ export function StageTouch({ stage, inXR, headHeight }: StageTouchProps) {
   )
 }
 
-/** The avatar, for a tap or a headset's ray. It waves back, and is out of the way while it is being placed. */
-export function AvatarTouch() {
-  const [{ ready }] = useSimpleStore(StageState) as [StageStatus, unknown]
+/**
+ * The avatar, for a tap or a headset's ray. It greets the visitor, and is out of the way while it is being
+ * placed. One that `floats` does not bend for a seat.
+ */
+export function AvatarTouch({ floats }: { floats: boolean }) {
+  const [{ ready, seated }] = useSimpleStore(StageState) as [StageStatus, unknown]
   const [{ state }] = useSimpleStore(RealRoomState) as [RealRoomStatus, unknown]
   const [over, setOver] = useState(false)
   useCursor(over)
+  const bent = seated && !floats
   return (
-    <mesh
+    <group
       name="avatar-touch"
-      position-y={0.88}
       visible={false}
       pointerEvents={ready && state !== 'placing' ? 'auto' : 'none'}
       pointerEventsType={{ allow: 'ray' }}
       onClick={(event) => {
         event.stopPropagation()
-        if (!wasDrag(event)) direct({ do: 'perform', move: 'wave' })
+        if (!wasDrag(event)) greet()
       }}
       onPointerOver={(event) => {
         event.stopPropagation()
@@ -167,7 +171,20 @@ export function AvatarTouch() {
       }}
       onPointerOut={() => setOver(false)}
     >
-      <cylinderGeometry args={[0.24, 0.24, 1.7, 12]} />
-    </mesh>
+      {bent ? (
+        <>
+          <mesh position={[0, 0.88, -seatDepth]}>
+            <cylinderGeometry args={[0.24, 0.24, 0.92, 12]} />
+          </mesh>
+          <mesh position={[0, 0.28, -seatDepth / 2]}>
+            <boxGeometry args={[0.42, 0.56, seatDepth + 0.3]} />
+          </mesh>
+        </>
+      ) : (
+        <mesh position-y={0.88}>
+          <cylinderGeometry args={[0.24, 0.24, 1.7, 12]} />
+        </mesh>
+      )}
+    </group>
   )
 }
