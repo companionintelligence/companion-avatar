@@ -21,7 +21,10 @@ export interface Playing {
 
 const start = 0.1
 
-/** Play a loop from a place in the world, until it is stopped. Silent where there is no audio. */
+/**
+ * Play a loop from a place in the world, until it is stopped. Silent where there is no audio, and while the page is
+ * hidden: a stove that nobody can see, or turn off, is not to be heard behind another page.
+ */
 export function playLoop(
   { src, loop, volume = 1 }: LoopSound,
   at: { x: number; y: number; z: number }
@@ -47,8 +50,11 @@ export function playLoop(
   let stopped = false
   const level = (next: number, seconds = 0.25) => {
     share = next
-    if (source) gain.gain.setTargetAtTime(volume * share, context.currentTime, seconds)
+    const heard = document.hidden ? 0 : share
+    if (source) gain.gain.setTargetAtTime(volume * heard, context.currentTime, seconds)
   }
+  const seen = () => level(share)
+  document.addEventListener('visibilitychange', seen)
   fetch(src)
     .then((response) => {
       if (!response.ok) throw new Error(`${src} answered ${response.status}`)
@@ -72,6 +78,7 @@ export function playLoop(
     level: (next) => level(next),
     stop() {
       stopped = true
+      document.removeEventListener('visibilitychange', seen)
       level(0, 0.15)
       source?.stop(context.currentTime + 1)
       setTimeout(() => panner.disconnect(), 1200)

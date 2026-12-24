@@ -43,10 +43,13 @@ class Context {
   decodeAudioData = () => Promise.resolve({ duration: 24.62 })
 }
 
+let page: EventTarget & { hidden: boolean }
 let answer: (response: Response) => void
 beforeEach(() => {
   ;[sources, gains, panners] = [[], [], []]
   __resetAudioGraph()
+  page = Object.assign(new EventTarget(), { hidden: false })
+  vi.stubGlobal('document', page)
   vi.stubGlobal('window', globalThis)
   vi.stubGlobal('AudioContext', Context)
   vi.stubGlobal(
@@ -86,6 +89,28 @@ test('it is turned down while somebody speaks, even when that began before it ha
   expect(gains[0].gain.setTargetAtTime).toHaveBeenLastCalledWith(0.15, 3, expect.any(Number))
   hum.level(1)
   expect(gains[0].gain.setTargetAtTime).toHaveBeenLastCalledWith(0.5, 3, expect.any(Number))
+})
+
+test('it is silent while the page is hidden, and back at its own level afterwards', async () => {
+  const hum = playLoop({ src: '/hum.mp3', loop: 24, volume: 0.5 }, at)
+  answer(new Response(new ArrayBuffer(4)))
+  await settle()
+  const turn = gains[0].gain.setTargetAtTime
+  const see = (hidden: boolean) => {
+    page.hidden = hidden
+    page.dispatchEvent(new Event('visibilitychange'))
+  }
+  see(true)
+  expect(turn).toHaveBeenLastCalledWith(0, 3, expect.any(Number))
+  hum.level(0.3)
+  expect(turn).toHaveBeenLastCalledWith(0, 3, expect.any(Number))
+  see(false)
+  expect(turn).toHaveBeenLastCalledWith(0.15, 3, expect.any(Number))
+  hum.stop()
+  turn.mockClear()
+  see(true)
+  see(false)
+  expect(turn).not.toHaveBeenCalled()
 })
 
 test('something switched off before its sound had loaded stays silent', async () => {
