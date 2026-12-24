@@ -38,7 +38,8 @@ which only the page can ask you.
 | Go somewhere yourself | Push the left stick. The edge of the view darkens while you move |
 | Turn yourself | Push the right stick, 30 degrees at a time |
 
-You stay on the scene's floor, out of its furniture and out of the avatar. If your device is set to reduce motion, the
+You stay on the scene's floor, out of its furniture and out of the avatar. Go on pushing toward an avatar that stands in
+your way and it steps back. Where it cannot, you get past it all the same. If your device is set to reduce motion, the
 left stick takes you half a metre at a time instead, and nothing glides or darkens.
 
 “That” is the thing nearest to where your hand points, or pointed in the last eight seconds. “Over there” is the spot on
@@ -118,7 +119,7 @@ origin is moved until it is.
 | Only a press turns it on in a headset, and leaving turns it off again | [`useVoice.dom.test.ts`](../packages/core/src/components/scene/xr/useVoice.dom.test.ts) |
 | Every button on the panel is at least 22 mm high and wide, and the panel never hangs in front of the avatar's face | [`panel.node.test.ts`](../packages/core/src/components/scene/xr/panel.node.test.ts) |
 | The name of a thing hangs clear of the avatar's face, whatever the avatar stands in front of | [`tagPlace.node.test.ts`](../packages/core/src/components/scene/xr/tagPlace.node.test.ts) |
-| The sticks keep a visitor on the floor, out of the furniture and off the avatar | [`visitor.node.test.ts`](../packages/core/src/components/scene/xr/visitor.node.test.ts) |
+| The sticks keep a visitor on the floor, out of the furniture and off the avatar, and one that follows never shuts them in | [`visitor.node.test.ts`](../packages/core/src/components/scene/xr/visitor.node.test.ts) |
 | The avatar steps up for a high five or a handshake, waits for a hand, and lowers its own when none comes | [`director.node.test.ts`](../packages/engine/src/walk/director.node.test.ts) |
 | “That” is what the visitor points at, for a moment, and only a word when they point at nothing | the same, and [`commands.node.test.ts`](../packages/engine/src/walk/commands.node.test.ts) |
 | A hand means a spot by staying on it, and not by passing over it | [`placing.node.test.ts`](../packages/core/src/components/scene/xr/placing.node.test.ts) |

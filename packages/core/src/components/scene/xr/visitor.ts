@@ -1,5 +1,6 @@
 import {
   clear,
+  delta,
   distance,
   free,
   heading,
@@ -110,21 +111,22 @@ const slides = [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2]
 /**
  * One step across the floor, or as much of it as furniture, walls and the avatar leave. Undefined when
  * there is none. Somebody who has really walked to where there is no floor may take any step that leads
- * back to it.
+ * back to it. The avatar has `space` metres around it to itself.
  */
 export function stride(
   from: Point,
   way: number,
   length: number,
   area: Area,
-  avatar: Point
+  avatar: Point,
+  space = personalSpace
 ): Point | undefined {
   if (!area.bounds.length) return undefined
   const back = free(from, area) ? undefined : nearestFree(from, area, 3)
   for (const slide of slides) {
     const to = step(from, way + slide, length * Math.cos(slide))
     const apart = distance(to, avatar)
-    if (apart < personalSpace && apart < distance(from, avatar)) continue
+    if (apart < space && apart < distance(from, avatar)) continue
     if (back ? distance(to, back) < distance(from, back) : clear(from, to, area)) return to
   }
   return undefined
@@ -185,6 +187,9 @@ export class Stepper {
   }
 }
 
+/** How far a stick is pushed at an avatar in vain before it brings the visitor any nearer, metres. */
+const insist = 0.7
+
 /** The avatar's place, and while it is busy with something the way it still has to go for that. */
 export interface Going extends Pose {
   way?: readonly Point[]
@@ -201,6 +206,8 @@ export class Visit implements Ground {
   gliding = false
   private stepper = new Stepper()
   private there = false
+  /** How far a stick has been pushed at the avatar without getting the visitor on, metres. */
+  private pushed = 0
 
   /** Stand in front of the avatar again, from the next frame. */
   recenter() {
@@ -221,7 +228,15 @@ export class Visit implements Ground {
     const { turn, length, way, gliding } = this.stepper.read(sticks, dt, calm)
     if (turn) this.origin = { ...turnAbout(this.origin, tracked, turn), y: 0 }
     const here = inScene(this.origin, tracked)
-    const to = length ? stride(here, here.yaw + way, length, area, avatar) : undefined
+    // One that follows into a corner stands in the way out of it. It steps back from somebody who goes on
+    // pushing, and where it cannot, they get past it all the same.
+    const go = (space: number) =>
+      length ? stride(here, here.yaw + way, length, area, avatar, space) : undefined
+    const got = (to?: Point) =>
+      to ? distance(here, to) * Math.cos(delta(here.yaw + way, heading(here, to))) : 0
+    const to = go(personalSpace - Math.max(0, this.pushed - insist))
+    if (distance(here, avatar) > personalSpace + 0.1) this.pushed = 0
+    else if (got(go(0)) > got(to) + length * 0.3) this.pushed += length
     if (to)
       this.origin = { ...this.origin, x: this.origin.x + to.x - here.x, z: this.origin.z + to.z - here.z }
     this.gliding = gliding && !!to

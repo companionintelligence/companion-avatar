@@ -1,15 +1,18 @@
 import { Euler, Group, Quaternion, Vector3 } from 'three'
 import { describe, expect, test } from 'vitest'
 import {
+  Director,
   delta,
   distance,
   free,
   heading,
   personalSpace,
+  route,
   segmentDistance,
   type Area,
   type Point
 } from '@ci-avatar/engine/walk'
+import { SCENES } from '../environment/scenes'
 import {
   Stepper,
   Visit,
@@ -246,6 +249,33 @@ describe('a visit', () => {
     expect(Math.abs(delta(at.yaw, again()))).toBeLessThan(0.3)
   })
 
+  test('stops before the avatar, but gets somebody past it who goes on pushing', () => {
+    for (const calm of [false, true]) {
+      const visit = new Visit()
+      go(visit, 0.1)
+      const forward = { ...rest, forward: 1 }
+      // A hop goes by the stick being pushed over again.
+      const push = (seconds: number) => {
+        for (let i = 0; i < seconds * 2; i++) {
+          go(visit, 0.4, forward, calm)
+          go(visit, 0.1, calm ? rest : forward, calm)
+        }
+      }
+      push(1)
+      expect(distance(visit.eyes!, avatar)).toBeGreaterThan(personalSpace - 0.01)
+      const before = heading(avatar, visit.eyes!)
+      push(5)
+      // Past it, and as far as the wall behind.
+      expect(Math.abs(delta(before, heading(avatar, visit.eyes!)))).toBeGreaterThan(2)
+      expect(free(visit.eyes!, area)).toBe(true)
+      // Back in front of it they are stopped again.
+      visit.recenter()
+      go(visit, 0.1)
+      push(1)
+      expect(distance(visit.eyes!, avatar)).toBeGreaterThan(personalSpace - 0.01)
+    }
+  })
+
   test('never glides for somebody who asks for less motion, or against a wall', () => {
     const calm = new Visit()
     for (let i = 0; i < 40; i++) {
@@ -257,4 +287,43 @@ describe('a visit', () => {
     expect(free(visit.eyes!, area)).toBe(true)
     expect(visit.gliding).toBe(false)
   })
+})
+
+test.each(SCENES)('an avatar who follows never shuts its visitor in: $id', ({ stage }) => {
+  const { floor, start } = stage
+  let seed = 11
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  const [xs, zs] = [floor.bounds.flat().map((p) => p.x), floor.bounds.flat().map((p) => p.z)]
+  const among = (values: number[]) =>
+    Math.min(...values) + random() * (Math.max(...values) - Math.min(...values))
+  const director = new Director(stage, { random })
+  const visit = new Visit()
+  const dt = 1 / 30
+  const go = (toward?: Point) => {
+    const { position, yaw } = director
+    const look = toward && visit.eyes ? heading(visit.eyes, toward) - visit.origin.yaw : start.yaw
+    const sticks = { right: 0, forward: toward ? 1 : 0, turn: 0 }
+    visit.update({ x: 0, y: 1.6, z: 0, yaw: look }, sticks, dt, false, { ...position, yaw }, floor)
+    const { x, z, yaw: looking } = visit.eyes!
+    director.tick(dt, { viewer: { x, z }, look: looking, area: floor })
+  }
+  go()
+  director.order({ do: 'follow' })
+  let ways = 0
+  for (let i = 0; i < 400 && ways < 25; i++) {
+    const goal = { x: among(xs), z: among(zs) }
+    const way = free(goal, floor) ? route(visit.eyes!, goal, floor).slice(1) : []
+    if (!way.length || distance(goal, visit.eyes!) < 1.2) continue
+    ways++
+    for (const point of way) {
+      let frames = 0
+      while (distance(visit.eyes!, point) > 0.12 && frames < 600) {
+        go(point)
+        frames++
+      }
+      expect(frames).toBeLessThan(600)
+    }
+    for (let rest = 0; rest < 30; rest++) go()
+  }
+  expect(ways).toBe(25)
 })
