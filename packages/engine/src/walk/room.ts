@@ -1,6 +1,16 @@
 import { Matrix4, Vector3 } from 'three'
 import { abreast, passage, seatDepth, type Pose, type Seat } from './director'
-import { distance, free, heading, inside, segmentDistance, step, type Area, type Point } from './navigation'
+import {
+  crosses,
+  distance,
+  free,
+  heading,
+  inside,
+  segmentDistance,
+  step,
+  type Area,
+  type Point
+} from './navigation'
 
 /** A flat surface the device has found, in the session's own space, metres. */
 export interface Surface {
@@ -80,7 +90,11 @@ function sitOn(points: readonly Point[], area: Area, viewer: Point): Pose | unde
       const feet = step(hips, out, seatDepth)
       // The visitor may be sitting here.
       if (Math.min(distance(hips, viewer), distance(feet, viewer)) < abreast) continue
-      if (![0.2, 0.3, 0.42, 0.55].some((ahead) => free(step(feet, out, ahead), area))) continue
+      // Floor on the far side of a wall, or of a narrow table, is not in front of it.
+      const front = step(hips, out, inset + 0.01)
+      const open = (spot: Point) =>
+        free(spot, area) && !area.objects.some((thing) => crosses(front, spot, thing))
+      if (![0.2, 0.3, 0.42, 0.55].some((ahead) => open(step(feet, out, ahead)))) continue
       // A couch in the middle of a room is sat on from the visitor's side.
       const cost = Math.abs(off) + distance(feet, viewer) * 0.3
       if (cost >= least) continue

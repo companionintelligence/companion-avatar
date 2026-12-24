@@ -1,6 +1,7 @@
 import { Matrix4, PerspectiveCamera, Vector3 } from 'three'
 import { describe, expect, test } from 'vitest'
-import { Director, emptyStage, seatDepth } from './director'
+import type { Action } from './commands'
+import { Director, emptyStage, seatDepth, type Pose, type StageEvent } from './director'
 import { Walker, apart, distance, free, heading, route, step, type Point } from './navigation'
 import { walkRelative } from './relative'
 import { Room, floorLevel, seatAt, seatsIn, type Surface } from './room'
@@ -287,6 +288,73 @@ describe('a home of two rooms', () => {
       expect(apart(walker.position, visitor, room.area), order).toBe(false)
       expect(distance(walker.position, visitor), order).toBeLessThan(1.87)
     }
+  })
+
+  const couch = flat(0.45, rect(-1.25, -1.5, 1.4, 0.8), 'couch')
+  const armchair = flat(0.45, rect(-1.6, 0.4, 0.7, 0.7), 'chair')
+  const next = flat(0.45, rect(1.3, -3.4, 0.65, 0.65), 'chair')
+
+  test.each<[string, Action, Pose, Surface[], 'done' | 'refused']>([
+    [
+      'get behind a visitor who has it behind them',
+      { do: 'behind' },
+      { x: -1.2, z: -1.4, yaw: 0 },
+      [],
+      'refused'
+    ],
+    ['walk around a visitor who stands close to it', { do: 'orbit' }, { x: 0, z: -0.8, yaw: 0 }, [], 'done'],
+    [
+      'go behind a couch that stands against it',
+      { do: 'go', to: 'couch', behind: true },
+      { x: -1.2, z: 1.5, yaw: Math.PI },
+      [couch],
+      'refused'
+    ],
+    [
+      'walk around that couch',
+      { do: 'round', what: 'couch' },
+      { x: -1.2, z: 1.5, yaw: Math.PI },
+      [couch],
+      'refused'
+    ],
+    [
+      'sit across from the visitor',
+      { do: 'sit', across: true },
+      { x: 1.2, z: 1.5, yaw: Math.PI },
+      [next, armchair],
+      'done'
+    ],
+    ['sit down', { do: 'sit' }, { x: 1.2, z: 1.5, yaw: Math.PI }, [next, armchair], 'done']
+  ])('does not send the avatar behind the wall to %s', (_, order, viewer, things, end) => {
+    const room = new Room()
+    room.update(frameOf([...near, ...far, door, ...things]), space, poseAt(viewer.x, 1.6, viewer.z), 0)
+    const { area, surfaces } = room
+    const seats = seatsIn(surfaces, 0, area, viewer)
+    const events: StageEvent[] = []
+    const director = new Director(
+      { ...emptyStage, start: { x: 1.2, z: -1.4, yaw: 0 }, seats },
+      { solid: true, onEvent: (event) => events.push(event) }
+    )
+    const frame = { viewer, look: viewer.yaw, area }
+    director.tick(0.02, frame)
+    director.order(order)
+    for (let t = 0; t < 40 && director.busy; t += 1 / 60) {
+      director.tick(1 / 60, frame)
+      expect(apart(director.position, viewer, area)).toBe(false)
+    }
+    expect(events.map(({ type }) => type)).toEqual([end])
+  })
+
+  test.each([
+    ['joined', [door]],
+    ['apart', []]
+  ])('has nobody sit on a chair through the wall, with the rooms %s', (_, doors) => {
+    const chair = flat(0.45, rect(1.3, -2.5, 0.65, 0.65), 'chair')
+    const viewer = { x: 1.2, z: 1.5 }
+    const room = new Room()
+    room.update(frameOf([...near, ...far, ...doors, chair]), space, poseAt(viewer.x, 1.6, viewer.z), 0)
+    for (const seat of seatsIn(room.surfaces, 0, room.area, viewer))
+      expect(step(seat, seat.yaw, seatDepth).z).toBeLessThan(-2.1)
   })
 
   test.each([

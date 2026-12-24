@@ -10,6 +10,7 @@ import {
 import { inSentence } from './grammar/names'
 import {
   Walker,
+  apart,
   around,
   clear,
   lengthOf,
@@ -814,7 +815,7 @@ export class Director {
     const { viewer, look } = this.frame
     const goal = [0, 0.35, -0.35, 0.7, -0.7]
       .flatMap((off) => [1.1, 1.3, 1.6].map((far) => step(viewer, look + Math.PI + off, far)))
-      .find(this.reachable())
+      .find(this.reachable(viewer))
     return goal ? yield* this.walkTo(goal) : 'route'
   }
 
@@ -842,7 +843,7 @@ export class Director {
       ? nearestFree({ x: (one.x + two.x) / 2, z: (one.z + two.z) / 2 }, this.ground, 0.9)
       : [0, 0.35, -0.35, 0.7, -0.7, 1, -1]
           .flatMap((off) => [0.6, 0.8, 1, 1.3].map((far) => step(one, away + off, far)))
-          .find(this.reachable())
+          .find(this.reachable(one))
     const trouble = goal ? yield* this.walkTo(goal) : 'route'
     if (trouble) return trouble
     yield* this.turnTo(viewer)
@@ -928,7 +929,7 @@ export class Director {
       const angle = here + (i / count) * Math.PI * 2
       for (let far = from; far <= 2.6; far += 0.1) {
         const spot = step(centre, angle, far)
-        if (free(spot, map)) return spot
+        if (free(spot, map) && !this.walled(spot, centre)) return spot
       }
       return undefined
     })
@@ -1170,11 +1171,19 @@ export class Director {
     return this.solid ? around(area, viewer, this.position) : area
   }
 
-  /** Tells of any spot whether the body can stand on it and get there. */
-  private reachable() {
+  /** Whether a wall is between two places. What is behind one is beside nothing, and the visitor would not see it. */
+  private walled(a: Point, b: Point) {
+    return this.solid && apart(a, b, this.frame.area)
+  }
+
+  /** Tells of any spot whether the body can stand on it and get there, and be `by` something without a wall between. */
+  private reachable(by?: Point) {
     const area = this.ground
     const to = waysFrom(this.position, area)
-    return (spot: Point) => free(spot, area) && (distance(this.position, spot) < 0.06 || to(spot).length > 0)
+    return (spot: Point) =>
+      free(spot, area) &&
+      !(by && this.walled(spot, by)) &&
+      (distance(this.position, spot) < 0.06 || to(spot).length > 0)
   }
 
   /**
@@ -1497,10 +1506,12 @@ export class Director {
       const { viewer, look } = this.frame
       const off = (seat: Seat) =>
         Math.abs(delta(look, heading(viewer, seat))) + Math.abs(delta(seat.yaw, heading(seat, viewer)))
+      const seats = this.stage.seats.filter((seat) => !this.walled(seat, viewer))
       id = nearest(
-        this.stage.seats.filter((seat) => !this.taken(seat)),
+        seats.filter((seat) => !this.taken(seat)),
         off
       )?.id
+      if (!id) return seats.length ? 'blocked' : 'seat'
     }
     if ((this.posture === 'sitting' || this.posture === 'seated') && (!id || this.seat?.id === id)) return
     yield* this.rise()
@@ -1512,7 +1523,9 @@ export class Director {
       const near = this.standFor(seat)
       return near ? [{ seat, near }] : []
     })
-    const best = nearest(ways, ({ near }) => distance(this.position, near))
+    // In the next room the visitor would not see it, so a seat there is only for when there is none in this one.
+    const here = ways.filter(({ seat }) => !this.walled(seat, this.frame.viewer))
+    const best = nearest(here.length ? here : ways, ({ near }) => distance(this.position, near))
     if (!best) return 'route'
     const { seat, near } = best
     this.mention(seat.id)

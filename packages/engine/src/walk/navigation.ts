@@ -41,6 +41,9 @@ export function segmentDistance(p: Point, a: Point, b: Point) {
 const side = (a: Point, b: Point, p: Point) => (b.x - a.x) * (p.z - a.z) - (b.z - a.z) * (p.x - a.x)
 const cross = (a: Point, b: Point, c: Point, d: Point) =>
   side(a, b, c) > 0 !== side(a, b, d) > 0 && side(c, d, a) > 0 !== side(c, d, b) > 0
+/** Whether the line from a to b goes over an edge of this outline. */
+export const crosses = (a: Point, b: Point, poly: readonly Point[]) =>
+  poly.some((p, i) => cross(a, b, p, poly[(i + 1) % poly.length]))
 
 /** What has to be free round the centre. A hair under a round number, which plans are drawn in. */
 const need = radius + 0.01 - 1e-9
@@ -76,10 +79,7 @@ export function clear(a: Point, b: Point, area: Area) {
 }
 /** Whether a wall is between two people: an edge of the floor that both of them stand on. */
 export const apart = (a: Point, b: Point, area: Area) =>
-  area.bounds.some(
-    (poly) =>
-      inside(a, poly) && inside(b, poly) && poly.some((p, i) => cross(a, b, p, poly[(i + 1) % poly.length]))
-  )
+  area.bounds.some((poly) => inside(a, poly) && inside(b, poly) && crosses(a, b, poly))
 /** Cells that are quick to search, and finer ones for a narrow way that falls between those, metres. */
 const cells = [0.16, 0.08]
 /** No floor is searched any further off than this, metres. */
