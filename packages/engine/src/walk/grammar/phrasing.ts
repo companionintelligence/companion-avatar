@@ -361,15 +361,17 @@ export const talks = new RegExp(
 )
 
 /**
- * What leads up to somebody else's words: "then he told me", "what does the sign say?", "she had one rule", or a
- * quotation that is not closed yet. After "he said he likes it" it is the visitor who goes on, and "I told you" is
- * no quotation at all.
+ * What leads up to somebody else's words: "then he told me", "my sister was like", "what does the sign say?", "she
+ * had one rule", or a quotation that is not closed yet. After "he said he likes it" it is the visitor who goes on,
+ * and "I told you" is no quotation at all.
  */
 export const quoting = new RegExp(
   '^[^"]*"(?:[^"]*"[^"]*")*[^"]*$|“[^”]*$|' +
     '\\b(?:do|does|did|would) (?:(?!(?:i|you|we)\\b)(?:\\w+ ){1,4}say|(?!(?:i|you|we|it|that|this)\\b)(?:\\w+ ){1,4}mean)\\b[^.!?]*\\?$|' +
     '\\b(?:rules?|motto|saying|lyrics|title|chorus|one step forwards?|\\w+ (?:one|two|three|the|this|his|her|last|first|famous) (?:lines?|words?))[.:!?]*$|' +
     `\\b(?:told|asked|said to|(?:shouted|yelled|whispered) (?:at|to)) ${others}[.,:;!?]*$|` +
+    "(?:\\b(?:am|is|are|was|were)|'(?:m|s|re)) (?:(?:just|all|so) )?like[,:]*$|" +
+    "\\b(?:i|he|she|we|they)(?: (?:am|is|are|was|were)|'(?:m|s|re)) all[,:]*$|" +
     "(?<!\\b(?:i|you|we)(?:'\\w+)? (?:\\w+ )?)" +
     '\\b(?:sa(?:id|ys|ying)|t(?:old|ells|elling)|ask(?:ed|s)|shout(?:ed|s)|yell(?:ed|s)|whisper(?:ed|s)|repl(?:ied|ies)|' +
     "answer(?:ed|s)|warn(?:ed|s)|wr(?:ote|ites)|goes like|(?:it|is|was|are|were|'s) called|(?:they|people|always|used to) say)" +

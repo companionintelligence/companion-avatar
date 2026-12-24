@@ -1569,6 +1569,10 @@ describe('orders as people really give them', () => {
     'The policeman shouted at us. Stop right there!',
     'Come here, said the king.',
     'Wait, she said. Don’t go.',
+    'My sister was like, dance!',
+    'And he’s like, come here.',
+    'The guard was like, step back.',
+    'He was all, go away.',
     // A recipe, a list, a change of plan.
     'My recipe is simple. Turn on the stove. Fry the onions.',
     'It’s always the same, sit down, stand up, sit down',
@@ -1611,6 +1615,7 @@ describe('orders as people really give them', () => {
       "I can't hear you. That's better."
     ],
     ["You've been standing all day, sit down.", [{ do: 'sit' }], "You've been standing all day"],
+    ["That's what I like, dance with me!", [{ do: 'perform', move: 'dance' }], "That's what I like"],
     ["I'm bored. Dance for me. Please!", [{ do: 'perform', move: 'dance' }], "I'm bored."],
     ["I've never been here before, show me around.", [{ do: 'tour' }], "I've never been here before"],
     ['Raise your hand. The teacher is looking.', [{ do: 'raise', hand: 'right' }], 'The teacher is looking.'],
