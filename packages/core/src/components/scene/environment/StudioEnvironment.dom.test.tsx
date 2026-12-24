@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import ts from 'typescript'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -15,12 +15,18 @@ import { EnvironmentBoundary, STUDIO_HDRI_URL, StudioEnvironment } from './Studi
 
 // drei's <Environment> needs a canvas and a file to load. Here it is a stand-in that records its props and
 // throws when it is asked for a file and the file "fails", which is what a failed load does.
-const drei = vi.hoisted(() => ({ calls: [] as Array<Record<string, unknown>>, fileFails: false }))
+const drei = vi.hoisted(() => ({
+  calls: [] as Array<Record<string, unknown>>,
+  fileFails: false,
+  onItsWay: undefined as Promise<void> | undefined
+}))
 
 vi.mock('@react-three/drei', () => ({
   Environment: (props: Record<string, unknown>) => {
     drei.calls.push(props)
     if (props.files && drei.fileFails) throw new Error('Could not load studio_small_03_1k.hdr: Failed to fetch')
+    // This is how a loader says that a file is not there yet.
+    if (props.files && drei.onItsWay) throw drei.onItsWay
     return <i data-testid={props.files ? 'file-environment' : 'generated-environment'} />
   },
   Lightformer: () => null
@@ -41,6 +47,7 @@ let warn: ReturnType<typeof vi.spyOn>
 beforeEach(() => {
   drei.calls.length = 0
   drei.fileFails = false
+  drei.onItsWay = undefined
   warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
   // React logs every error a boundary catches
   vi.spyOn(console, 'error').mockImplementation(() => undefined)
@@ -131,6 +138,24 @@ describe('StudioEnvironment', () => {
     expect(generated).not.toHaveProperty('files')
     expect(warn).toHaveBeenCalledTimes(1)
     expect(String(warn.mock.calls[0][1])).toContain('studio_small_03_1k.hdr')
+  })
+
+  // The light is 1.7 MB. On a slow line the page took no press and no letter for as long as that file was on its way.
+  it('keeps nothing around it waiting while the file is on its way', async () => {
+    let arrives = () => {}
+    drei.onItsWay = new Promise((resolve) => (arrives = resolve))
+    const page = (typed: string) => (
+      <main>
+        <StudioEnvironment />
+        <p>{typed}</p>
+      </main>
+    )
+    const { rerender } = render(page('Hel'))
+    rerender(page('Hello'))
+    expect(screen.getByText('Hello')).toBeTruthy()
+    drei.onItsWay = undefined
+    await act(async () => arrives())
+    expect(screen.getByTestId('file-environment')).toBeTruthy()
   })
 
   it('defaults to full intensity', () => {

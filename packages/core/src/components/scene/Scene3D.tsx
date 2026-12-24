@@ -327,23 +327,27 @@ const Scene3DComponent = ({ talk, sceneConfig, visemeService, emoteService, anim
           max: 1,
         }}
       >
-        <SceneContent
-          talk={talk}
-          sceneConfig={sceneConfig}
-          visemeService={visemeService}
-          emoteService={emoteService}
-          animationService={animationService}
-          ttsService={ttsService}
-          store={store}
-          webGPUEnabled={webGPUEnabled}
-          quality={quality}
-          capabilities={capabilities}
-          worldGroupRef={worldGroupRef}
-          setRecenterHandler={(fn) => {
-            recenterSceneRef.current = fn
-          }}
-          onArrived={setOpened}
-        />
+        {/* What waits for a file in here has a Suspense of its own. This one is for whatever has not: the canvas
+            would hand its wait on to the page, which then takes no press and no letter until the file is there. */}
+        <Suspense fallback={null}>
+          <SceneContent
+            talk={talk}
+            sceneConfig={sceneConfig}
+            visemeService={visemeService}
+            emoteService={emoteService}
+            animationService={animationService}
+            ttsService={ttsService}
+            store={store}
+            webGPUEnabled={webGPUEnabled}
+            quality={quality}
+            capabilities={capabilities}
+            worldGroupRef={worldGroupRef}
+            setRecenterHandler={(fn) => {
+              recenterSceneRef.current = fn
+            }}
+            onArrived={setOpened}
+          />
+        </Suspense>
       </Canvas>
       <Scene3DNotice lost={lost} />
       <PhoneBar store={store} />
