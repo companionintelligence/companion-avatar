@@ -825,8 +825,11 @@
   color: var(--card-foreground);
   cursor: pointer;
 }
-.control-button:hover {
-  border-color: var(--primary);
+/* A finger leaves its :hover behind, and what it has just turned off would keep the edge of what is on. */
+@media (hover: hover) {
+  .control-button:hover {
+    border-color: var(--primary);
+  }
 }
 .control-button:focus-visible {
   outline: 0.125rem solid var(--ring);
@@ -1124,9 +1127,11 @@
   text-align: left;
   cursor: pointer;
 }
-.gallery button:hover,
-.gallery li > a:hover {
-  border-color: var(--primary);
+@media (hover: hover) {
+  .gallery button:hover,
+  .gallery li > a:hover {
+    border-color: var(--primary);
+  }
 }
 .gallery button:active {
   background: color-mix(in srgb, var(--primary) 26%, var(--card));

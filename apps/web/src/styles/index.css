@@ -71,8 +71,11 @@ button {
   cursor: pointer;
   transition: border-color 0.15s cubic-bezier(0.4, 0, 0.2, 1);
 }
-button:hover {
-  border-color: var(--primary);
+/* A finger leaves its :hover behind, on a button that has done its work. */
+@media (hover: hover) {
+  button:hover {
+    border-color: var(--primary);
+  }
 }
 button:focus-visible {
   outline: 2px solid var(--primary);

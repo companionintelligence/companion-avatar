@@ -102,10 +102,16 @@
   width: 19px;
   height: 19px;
 }
-.live-stories button:hover,
 .live-tools button[aria-pressed='true'] {
   color: #081e25;
   background: #ffe7bc;
+}
+/* A finger leaves its :hover behind, and what it tapped last would look as if it were on. */
+@media (hover: hover) {
+  .live-stories button:hover {
+    color: #081e25;
+    background: #ffe7bc;
+  }
 }
 .live-stories button:disabled {
   opacity: 0.6;
@@ -258,9 +264,15 @@
   color: #f2f8fa;
   min-height: 44px;
 }
-.live-tools button:is(:hover, [aria-pressed='true'], [aria-expanded='true']) {
+.live-tools button:is([aria-pressed='true'], [aria-expanded='true']) {
   background: #72ddd4;
   color: #05141c;
+}
+@media (hover: hover) {
+  .live-tools button:hover {
+    background: #72ddd4;
+    color: #05141c;
+  }
 }
 @media (max-width: 460px) {
   .live-brand {

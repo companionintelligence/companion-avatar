@@ -78,9 +78,6 @@
   font-size: 1rem;
   cursor: pointer;
 }
-.bay-framing:hover {
-  border-color: var(--bay-face);
-}
 .bay-switches button {
   display: inline-flex;
   flex: 1 1 auto;
@@ -108,12 +105,22 @@
   min-width: 44px;
 }
 .bay-switches .bay-playback,
-.bay-switches button:is(:hover, [data-on='true']) {
+.bay-switches button[data-on='true'] {
   background: var(--bay-lamp);
   color: #05141c;
 }
-.bay-switches .bay-playback:hover {
-  background: var(--bay-face);
+/* A finger leaves its :hover behind, and what it has just turned off would go on looking as if it were on. */
+@media (hover: hover) {
+  .bay-framing:hover {
+    border-color: var(--bay-face);
+  }
+  .bay-switches button:hover {
+    background: var(--bay-lamp);
+    color: #05141c;
+  }
+  .bay-switches .bay-playback:hover {
+    background: var(--bay-face);
+  }
 }
 .bay-framing:focus-visible,
 .bay-switches button:focus-visible {

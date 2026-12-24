@@ -86,10 +86,16 @@
   outline-offset: 2px;
 }
 .walking .enter:not(:disabled),
-.walking [aria-pressed='true'],
-.walking button:hover:not(:disabled) {
+.walking [aria-pressed='true'] {
   background: var(--walk-ink);
   color: #0b282e;
+}
+/* A finger leaves its :hover behind, and what it tapped last would look as if it were on. */
+@media (hover: hover) {
+  .walking button:hover:not(:disabled) {
+    background: var(--walk-ink);
+    color: #0b282e;
+  }
 }
 .walking :disabled {
   cursor: default;
@@ -398,10 +404,17 @@
 .walking .walk-actions button.walk-talk {
   background: var(--walk-ink);
 }
-.walking .walk-actions :is(button, a):is(:hover, :focus-visible):not(:disabled),
-.walking header button:is(:hover, :focus-visible):not(:disabled) {
+.walking .walk-actions :is(button, a):focus-visible:not(:disabled),
+.walking header button:focus-visible:not(:disabled) {
   color: #05141c;
   background: #f0fafb;
+}
+@media (hover: hover) {
+  .walking .walk-actions :is(button, a):hover:not(:disabled),
+  .walking header button:hover:not(:disabled) {
+    color: #05141c;
+    background: #f0fafb;
+  }
 }
 .walk-card,
 .walk-quote {
