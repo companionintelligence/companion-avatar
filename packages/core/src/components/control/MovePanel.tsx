@@ -1,7 +1,7 @@
 import { useSimpleStore } from '@hexafield/simple-store/react'
 import type { Stage } from '@ci-avatar/engine/walk'
 import { Footprints, Square, X } from 'lucide-react'
-import { useId, useRef, useState, type KeyboardEvent, type WheelEvent } from 'react'
+import { useCallback, useId, useRef, useState, type KeyboardEvent, type WheelEvent } from 'react'
 
 import { StageState, commandsFor, direct, type StageStatus } from '../../services/stage'
 import { useHeightVariable } from '../common/useHeightVariable'
@@ -18,6 +18,9 @@ interface MovePanelProps {
 type Tab = 'walk' | 'show' | 'gestures'
 const titles: Record<Tab, string> = { walk: 'Walk', show: 'Show me', gestures: 'Gestures' }
 
+/** The way out of a state takes the place of the way in, so it is the same button, and keeps the focus. */
+const wayIn: Record<string, string> = { stay: 'follow', stand: 'sit' }
+
 /**
  * Buttons for where the avatar goes and what its body does: a toggle in the corner of the page, and a strip under the
  * message box. Everything here can also be typed, said, or done by tapping the floor. Each row of buttons starts with
@@ -29,6 +32,14 @@ export function MovePanel({ name, stage, open, onOpenChange }: MovePanelProps) {
   const id = useId()
   const tabs = useRef<HTMLDivElement>(null)
   const strip = useRef<HTMLElement>(null)
+  const toggle = useRef<HTMLButtonElement>(null)
+  // Some buttons go once they have done their work. The focus would fall off the page with them.
+  const passing = useCallback(
+    (button: HTMLButtonElement | null) => () => {
+      if (button === document.activeElement) toggle.current?.focus()
+    },
+    []
+  )
   // The message box stands on the strip, and some moves have more rows of buttons than others.
   useHeightVariable('--strip-height', strip, open && status.ready)
   if (!status.ready) return null
@@ -58,7 +69,13 @@ export function MovePanel({ name, stage, open, onOpenChange }: MovePanelProps) {
   }
   // With the strip closed a wave is over before anybody has read the button.
   const stop = (status.busy || (open && status.gesturing)) && (
-    <button type="button" className="move-stop" aria-label="Stop" onClick={() => direct({ do: 'stop' })}>
+    <button
+      ref={passing}
+      type="button"
+      className="move-stop"
+      aria-label="Stop"
+      onClick={() => direct({ do: 'stop' })}
+    >
       <Square size={12} fill="currentColor" aria-hidden />
       <span>Stop</span>
     </button>
@@ -69,6 +86,7 @@ export function MovePanel({ name, stage, open, onOpenChange }: MovePanelProps) {
       <div className="move-bar">
         {!open && stop}
         <button
+          ref={toggle}
           type="button"
           className="move-toggle"
           aria-expanded={open}
@@ -109,7 +127,13 @@ export function MovePanel({ name, stage, open, onOpenChange }: MovePanelProps) {
           >
             <span>{lead}</span>
             {commands[current].map(({ id: key, label, say, actions }) => (
-              <button key={key} type="button" title={`Or say “${say}”`} onClick={() => direct(actions)}>
+              <button
+                key={wayIn[key] ?? key}
+                ref={passing}
+                type="button"
+                title={`Or say “${say}”`}
+                onClick={() => direct(actions)}
+              >
                 {label}
               </button>
             ))}

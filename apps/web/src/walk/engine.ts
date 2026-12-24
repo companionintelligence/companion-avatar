@@ -196,7 +196,7 @@ export async function createWalk(
     const source = session ? room.source : 'Practice courtyard'
     const held = walker.held && tracking.on && walker.status === 'Paused'
     let message = held ? 'Paused. Select Resume to carry on' : walker.status
-    if (tool === 'Block') message = 'Point at an obstacle to mark or remove it'
+    if (tool === 'Mark') message = 'Point at an obstacle to mark or remove it'
     if (tool === 'Move me') message = 'Select a new position for yourself'
     if (tool === 'Place' || !placed) message = 'Select clear floor to place ' + story.name
     // Why the last spot was refused, whatever it was chosen for.
@@ -214,7 +214,7 @@ export async function createWalk(
       const buttons = !area.bounds.length
         ? ['Undo', 'Reset']
         : more
-          ? ['Closer', 'Back', 'Left', 'Right', 'Block', 'Place', 'Less']
+          ? ['Closer', 'Back', 'Left', 'Right', 'Mark', 'Place', 'Less']
           : [
               held ? 'Resume' : 'Follow',
               'Stay',
@@ -235,7 +235,7 @@ export async function createWalk(
     host.motion?.supersedeMovement()
   }
   function command(name: string, fromVoice = false) {
-    const walks = ['Stay', 'Follow', 'Explore', 'Resume', 'Block', 'Place', ...relative]
+    const walks = ['Stay', 'Follow', 'Explore', 'Resume', 'Mark', 'Place', ...relative]
     if (!fromVoice && walks.includes(name)) supersedeMovement()
     note = ''
     until = 0
@@ -263,7 +263,7 @@ export async function createWalk(
       tool = tool === name ? '' : name
       return
     }
-    if (name === 'Block' || name === 'Place') {
+    if (name === 'Mark' || name === 'Place') {
       walker.stop()
       tool = tool === name ? '' : name
       return
@@ -296,7 +296,7 @@ export async function createWalk(
       say('Outside the walk area')
       return
     }
-    if (tool === 'Block') {
+    if (tool === 'Mark') {
       const list = session ? room.markers : manual
       const i = list.findIndex((c) => distance(p, c) < 0.43)
       if (i >= 0) list.splice(i, 1)
@@ -349,7 +349,7 @@ export async function createWalk(
     const valid =
       !area.bounds.length ||
       (area.bounds.every((poly) => inside(p, poly)) &&
-        (tool === 'Block' || (free(p, area) && distance(p, head) >= 0.9)))
+        (tool === 'Mark' || (free(p, area) && distance(p, head) >= 0.9)))
     focus.material.color.setHex(valid ? 0x26b498 : 0xe66543)
     showBeam(p, valid)
     if (select) at(q)

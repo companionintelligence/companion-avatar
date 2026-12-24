@@ -55,8 +55,11 @@ export const ConnectionStatusPanel = ({
         </div>
         <button
           type="button"
-          onClick={() => void checkConnection()}
-          disabled={checking}
+          onClick={() => {
+            if (!checking) void checkConnection()
+          }}
+          // Off by `disabled` it would drop the focus it was pressed with.
+          aria-disabled={checking}
           style={{ ...sheetButtonStyle, padding: '0.5rem 0.75rem', opacity: checking ? 0.65 : 1 }}
         >
           {checking ? 'Checking…' : 'Check connection'}

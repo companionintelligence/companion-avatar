@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
+import { expect, fn, spyOn, userEvent, waitFor, within } from 'storybook/test'
 
 import { AppConfigState } from '../../app/appConfig'
 import { clearLocalOverrides, readLocalOverrides, writeLocalOverrides } from '../../config/appConfigService'
@@ -101,6 +101,22 @@ export const CancelCloses: Story = {
 
     await userEvent.click(canvas.getByRole('button', { name: 'Cancel' }))
     await expect(args.onClose).toHaveBeenCalledTimes(1)
+  }
+}
+
+/** The button that checks the connection has the focus, and keeps it while it waits for an answer. */
+export const ChecksTheConnection: Story = {
+  beforeEach: () => {
+    spyOn(window, 'fetch').mockReturnValue(new Promise(() => {}))
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.selectOptions(canvas.getByLabelText('Replies come from'), 'proxy')
+    await userEvent.click(canvas.getByRole('button', { name: 'Check connection' }))
+    const checking = await canvas.findByRole('button', { name: 'Checking…' })
+    // A browser takes the focus off a button that is no use only when it draws the next picture.
+    await new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)))
+    await expect(checking).toHaveFocus()
   }
 }
 

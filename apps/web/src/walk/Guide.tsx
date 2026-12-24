@@ -50,8 +50,8 @@ export function Guide({ voice }: { voice: boolean }) {
             <Ban /> Obstacles
           </dt>
           <dd>
-            Use More → Block to mark objects the room missed. Select the mark again to clear it. Stay inside a clear,
-            level play area.
+            Use More → Mark obstacle for objects the room missed. Select the mark again to clear it. Stay inside a
+            clear, level play area.
           </dd>
         </dl>
       </dialog>

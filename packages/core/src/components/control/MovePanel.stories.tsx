@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useState, type ComponentProps } from 'react'
-import { expect, fn, userEvent, within } from 'storybook/test'
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 
 import { StageState } from '../../services/stage'
 import { sceneFor } from '../scene/environment/scenes'
@@ -82,6 +82,21 @@ export const SeatedAndFollowing: Story = {
     await expect(canvas.getByRole('button', { name: 'Stand up' })).toBeInTheDocument()
     await expect(canvas.getByRole('button', { name: 'Stay here' })).toBeInTheDocument()
     await expect(canvas.queryByRole('button', { name: 'Follow me' })).toBeNull()
+  }
+}
+
+/** A button that changes into its way out keeps the focus. One that goes hands it to the button of the panel. */
+export const KeepsTheFocus: Story = {
+  beforeEach: inScene({ busy: true }),
+  play: async ({ canvasElement }) => {
+    const button = (name: string) => within(canvasElement).getByRole('button', { name })
+    button('Follow me').focus()
+    inScene({ busy: true, following: true })()
+    await waitFor(() => expect(button('Stay here')).toHaveFocus())
+
+    button('Stop').focus()
+    inScene({ following: true })()
+    await waitFor(() => expect(button('Hide moves')).toHaveFocus())
   }
 }
 

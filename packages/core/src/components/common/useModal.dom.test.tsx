@@ -37,6 +37,24 @@ function Page() {
   )
 }
 
+/** A reply with a button that opens a card, in which the reply can be put away, button and all. */
+function Log() {
+  const [open, setOpen] = useState(false)
+  const [hidden, setHidden] = useState(false)
+  return (
+    <>
+      <div role="region" aria-label="Log" tabIndex={0}>
+        <p>{!hidden && <button onClick={() => setOpen(true)}>Report</button>}</p>
+      </div>
+      {open && (
+        <Card name="report" onClose={() => setOpen(false)}>
+          <button onClick={() => setHidden(true)}>Hide</button>
+        </Card>
+      )}
+    </>
+  )
+}
+
 const press = (name: string) => userEvent.click(screen.getByRole('button', { name }))
 const card = (name: string) => screen.queryByRole('dialog', { name })
 
@@ -63,6 +81,14 @@ describe('a card over the page', () => {
 
     await press('Close first')
     expect(screen.getByRole('button', { name: 'Open' })).toHaveFocus()
+  })
+
+  it('gives the focus to what stood around that button, once the button is gone', async () => {
+    render(<Log />)
+    await press('Report')
+    await press('Hide')
+    await press('Close report')
+    expect(screen.getByRole('region', { name: 'Log' })).toHaveFocus()
   })
 
   it('closes the one on top at Escape, and the focus goes back to the one below', async () => {

@@ -17,6 +17,8 @@ export function useModal(card: RefObject<HTMLElement | null>, onClose: () => voi
     const own = card.current
     if (!open || !own) return
     const before = document.activeElement
+    // What was pressed can be gone by then, as the Report button of a reply that was hidden is.
+    const around = before?.parentElement?.closest<HTMLElement>('[tabindex]')
     const onTop = () => cards.at(-1) === own
     const keep = ({ target }: FocusEvent) => {
       if (onTop() && !own.contains(target as Node)) own.focus()
@@ -36,7 +38,8 @@ export function useModal(card: RefObject<HTMLElement | null>, onClose: () => voi
       document.removeEventListener('focusin', keep)
       document.removeEventListener('keydown', down)
       cards.splice(cards.indexOf(own), 1)
-      if (before instanceof HTMLElement) before.focus()
+      const back = before instanceof HTMLElement && before.isConnected ? before : around
+      back?.focus()
     }
   }, [card, open])
 }
