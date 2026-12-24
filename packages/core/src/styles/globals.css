@@ -1375,6 +1375,9 @@
     right: calc(4.5rem + env(safe-area-inset-right));
     left: calc(1rem + env(safe-area-inset-left));
   }
+  .viewport-container:has(.chat-panel[data-open='true']) > .logo-overlay {
+    visibility: hidden;
+  }
   /* The strip of moves takes its place. */
   .viewport-container:has(> .move-panel) > .composer {
     display: none;

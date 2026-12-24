@@ -67,6 +67,12 @@ import {
 
 import { rememberOnboarded, wasOnboarded } from './lib/onboardingFlag'
 
+/**
+ * As low as a phone's page is beside its keyboard, with room for the avatar and a caption, or for the chat. A page lower
+ * still leaves the caption out, and the chat has the words.
+ */
+const isLow = () => window.innerWidth <= 560 && window.innerHeight <= 540 && window.innerHeight > 300
+
 // Module-local: only `App` is imported from this file (see main.tsx).
 const config = {
   vad: defaultVadConfig,
@@ -79,8 +85,12 @@ export const App = () => {
 
   const [transcriptOpen, setTranscriptOpen] = useState(false)
   const [portrait, setPortrait] = useState(() => window.innerHeight > window.innerWidth)
+  const [low, setLow] = useState(isLow)
   useEffect(() => {
-    const resize = () => setPortrait(window.innerHeight > window.innerWidth)
+    const resize = () => {
+      setPortrait(window.innerHeight > window.innerWidth)
+      setLow(isLow())
+    }
     window.addEventListener('resize', resize)
     return () => window.removeEventListener('resize', resize)
   }, [])
@@ -362,8 +372,8 @@ export const App = () => {
           <ChatPanel
             characterName={avatarName}
             startCollapsed={tour}
-            // Beside a gallery the chat would cover the avatar.
-            makeRoom={galleryOpen}
+            // Beside a gallery or a keyboard the chat would cover the avatar.
+            makeRoom={galleryOpen || low}
             dockAboveInput={dockTranscript}
             onVisibilityChange={setTranscriptOpen}
             messages={agent.state.messages.map((id) => 
