@@ -510,6 +510,7 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
       {...pressBeside}
     >
       <div
+        className="sheet"
         style={{
           // border-box so maxWidth/maxHeight bound the RENDERED card. With the
           // default content-box the 2.8rem of padding sat outside `width`, so a

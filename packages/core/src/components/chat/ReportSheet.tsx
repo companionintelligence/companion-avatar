@@ -108,6 +108,7 @@ export const ReportSheet = ({
         aria-modal="true"
         aria-labelledby="report-sheet-title"
         tabIndex={-1}
+        className="sheet"
         style={sheetCardStyle}
       >
         <h2 id="report-sheet-title" style={{ fontSize: '1.1rem', margin: '0 0 0.75rem' }}>

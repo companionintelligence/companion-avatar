@@ -62,6 +62,7 @@ export function LicencesSheet({ onClose, documents = licenceDocuments() }: { onC
         aria-modal="true"
         aria-labelledby="licences-sheet-title"
         tabIndex={-1}
+        className="sheet"
         style={{ ...sheetCardStyle, width: '42rem', height: open ? '100%' : undefined }}
       >
         <h2 id="licences-sheet-title" style={{ fontSize: '1.05rem', fontWeight: 700, margin: '0 0 0.75rem' }}>

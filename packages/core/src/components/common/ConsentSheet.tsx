@@ -83,6 +83,7 @@ function ConsentCard({ question, generatedNotice }: { question: ConsentQuestion;
         aria-labelledby="consent-sheet-title"
         aria-describedby="consent-sheet-body"
         tabIndex={-1}
+        className="sheet"
         style={sheetCardStyle}
       >
         <h2 id="consent-sheet-title" style={{ fontSize: '1.1rem', margin: '0 0 0.75rem', overflowWrap: 'anywhere' }}>

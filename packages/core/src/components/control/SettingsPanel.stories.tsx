@@ -67,7 +67,8 @@ const Fits: Story = {
     const small = controls().filter((control) => control.getBoundingClientRect().height < 44)
     await expect(small.map((control) => control.textContent)).toEqual([])
 
-    // An iPhone zooms in on a field with smaller letters, and stays there.
+    // An iPhone zooms in on a field with smaller letters, and stays there. A speech server's voice is a name to type.
+    await userEvent.selectOptions(canvas.getByLabelText('Kind of voice'), 'A speech server')
     const fields = [...dialog.querySelectorAll('input:not([type="radio"], [type="range"]), select, textarea')]
     const fine = fields.filter((field) => parseFloat(getComputedStyle(field).fontSize) < 16)
     await expect(fields.length).toBeGreaterThan(4)
@@ -105,6 +106,20 @@ export const BesideAKeyboard: Story = {
       expect(save.top).toBeGreaterThan(typed.bottom)
       expect(save.bottom).toBeLessThan(seen.top + seen.height)
     })
+  }
+}
+
+/** An Android phone on its side leaves these rows. All of the card scrolls, so that nothing lies over a field. */
+export const BesideAKeyboardOnItsSide: Story = {
+  parameters: { viewport: { options: { low: size('839px', '122px') } } },
+  globals: { viewport: { value: 'low' } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    for (const part of [canvas.getByLabelText('Custom avatar URL'), canvas.getByRole('button', { name: 'Save' })]) {
+      part.scrollIntoView({ block: 'center' })
+      const { left, top, width, height } = part.getBoundingClientRect()
+      await expect(document.elementFromPoint(left + width / 2, top + height / 2)).toBe(part)
+    }
   }
 }
 

@@ -21,8 +21,8 @@ export const ChatOverlay = memo(({
   }, [dictated])
   const handleSubmit = useCallback((message: string) => {
     if (!message.trim()) return
-    // On phones WebKit pans the entire scene to reveal the field. Dismiss the
-    // soft keyboard on send so the reply and the speaker are visible together.
+    // A phone's keyboard takes half of the page. It closes on send, so that the
+    // reply and the speaker have all of it.
     const active = document.activeElement
     if (active instanceof HTMLTextAreaElement && active.classList.contains('chat-input')
       && window.matchMedia?.('(pointer: coarse)')?.matches) {

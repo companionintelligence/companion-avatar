@@ -1533,6 +1533,20 @@
   outline-offset: -0.125rem;
 }
 
+/*
+ * The card of the settings and of the other sheets. Beside its keyboard, a phone on its side can have fewer rows than
+ * the title and the buttons take. All of the card scrolls there, and not what stands between them.
+ */
+@media (max-height: 220px) {
+  .sheet {
+    overflow-y: auto !important;
+  }
+  .sheet > * {
+    flex: none !important;
+    overflow: visible !important;
+  }
+}
+
 /* The voice section of the settings. The panel sets the size of the text, which is larger in a headset. */
 .voice-picker {
   display: grid;
@@ -1564,7 +1578,7 @@
   font: inherit;
 }
 .voice-picker select,
-.voice-picker input {
+.voice-picker input:is([type='text'], [type='range']) {
   width: 100%;
   min-width: 0;
   /* An iPhone zooms in on a field with smaller letters when it is tapped, and the whole app stays like that. */
