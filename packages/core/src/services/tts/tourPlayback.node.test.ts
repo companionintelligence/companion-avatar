@@ -46,7 +46,8 @@ describe('Bay 07 recorded tour transport', () => {
 
   it.each(SCENES.filter(({ guide }) => guide))('replays every answer that the host of $label gives', (scene) => {
     const host = characterFor(scene.host)!
-    const asked = [...scene.stage.things, ...scene.guide!.topics].map(({ words }) => words[0])
+    // A farewell has no words of its own to be found by: small talk knows it.
+    const asked = [...scene.stage.things, ...scene.guide!.topics].map(({ words }) => words[0] ?? 'goodbye')
     const replies = ['hello', 'something else', ...asked].map((words) => guideReply(scene, words)!.response)
     const uses = scene.stage.things.flatMap(({ use }) => use?.line ?? [])
     for (const text of [...replies, ...uses, helpLine(scene.stage)]) {

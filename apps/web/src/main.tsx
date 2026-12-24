@@ -1,4 +1,4 @@
-import { StrictMode, type ReactNode } from 'react'
+import { StrictMode, type ReactElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   LLMSettingsState,
@@ -47,7 +47,7 @@ registerServiceWorker()
  * first render so the agent sees the correct LLM URL/model immediately. The
  * loader never rejects, so a missing config.json just falls back to defaults.
  */
-async function page(): Promise<ReactNode> {
+async function page(): Promise<ReactElement> {
   if (new URLSearchParams(location.search).has('walk')) {
     const { Walk } = await import('./walk/Walk')
     return <Walk />
