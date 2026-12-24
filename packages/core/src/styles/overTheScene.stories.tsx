@@ -77,7 +77,7 @@ function Scene({ narrow, docked, warned }: PageProps) {
           characterName="June"
           messages={messages}
           startCollapsed
-          makeRoom={gallery && !narrow}
+          makeRoom={gallery}
           dockAboveInput={docked}
           onVisibilityChange={setChatOpen}
           activationState="demo-only"
@@ -213,6 +213,7 @@ const meta = {
         phoneOnItsSide: size(844, 390),
         smallPhoneOnItsSide: size(667, 375),
         tablet: size(768, 1024),
+        smallWindow: size(900, 700),
         smallLaptop: size(1024, 768),
         laptop: size(1280, 800),
         zoomedLaptop: size(427, 267)
@@ -324,6 +325,28 @@ const besideTheGallery: Pick<Story, 'play'> = {
 export const SmallLaptopWithTheGallery: Story = { ...SmallLaptop, ...besideTheGallery }
 
 export const LaptopWithTheGallery: Story = { ...Laptop, ...besideTheGallery }
+
+export const SmallWindow: Story = {
+  args: { narrow: true, docked: false },
+  globals: { viewport: { value: 'smallWindow' } }
+}
+
+/** Here too the gallery is at the side and not a sheet. A chat that was open is put away for it. */
+export const SmallWindowWithTheGallery: Story = {
+  ...SmallWindow,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement)
+    await userEvent.click(page.getByRole('button', { name: 'Show Chat' }))
+    await userEvent.click(page.getByRole('button', { name: 'Open the gallery' }))
+    await page.findByRole('tab', { name: 'Moves' })
+    await walkingOrNot(canvasElement)
+    for (const name of ['Show moves', 'Show Controls', 'Hide Controls']) {
+      await userEvent.click(page.getByRole('button', { name }))
+      await walkingOrNot(canvasElement)
+    }
+    await userEvent.click(page.getByRole('button', { name: 'Close the gallery' }))
+  }
+}
 
 /** In a browser that can show the avatar in a headset or in the room, the control bar has a line about that. */
 const withXR: Pick<Story, 'beforeEach' | 'play'> = {

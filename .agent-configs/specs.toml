@@ -69,7 +69,7 @@ The check, scripts/check-stories.mjs, passes only when the stories typecheck, th
 
 axe runs its default rules (WCAG 2.0 and 2.1 A and AA, and best practices). Storybook turns off region, and axe leaves the WCAG 2.2 target-size rule off.
 
-overTheScene.stories.tsx puts the parts of the page together as the web app does, at eight sizes from a small phone to a laptop, and checks that they keep clear of each other, of the page's edges and of the avatar's face. What may still overlap, such as a warning and the caption, is named in the story.
+overTheScene.stories.tsx puts the parts of the page together as the web app does, at nine sizes from a small phone to a laptop, and checks that they keep clear of each other, of the page's edges and of the avatar's face. What may still overlap, such as a warning and the caption, is named in the story.
 
 Gaps against AV-4. ChatOverlay and ControlOverlay, and AvatarStatusPill and AvatarCaptionOverlay in components/avatar, outside covers, render only inside the overTheScene stories. ConnectionStatusPanel renders only inside the SettingsPanel stories. ReplyAnnouncer, which is for screen readers and never seen, has a DOM test and no story. AvatarControls, not exported and outside covers, has none, and neither has the console of a scene, apps/web/src/SceneConsole.tsx, outside covers. The WebGL and React Three Fiber components (components/scene, AvatarLightingRig) have no stories, and axe cannot see into a canvas. A story runs at the addon's 1200 by 900 viewport unless it names another. ChatPanel, ControlPanel, MovePanel, SettingsPanel, Gallery and overTheScene have stories at a phone's size; the rest have none.
 

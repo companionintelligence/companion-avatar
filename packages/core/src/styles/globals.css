@@ -781,6 +781,26 @@
     right: 7rem;
   }
 }
+/* On a narrow one Move is put away while the bar is open. */
+@media (max-width: 1000px) {
+  .with-gallery .control-bar {
+    right: 1rem;
+    left: 4.5rem;
+  }
+}
+@media (max-width: 920px) {
+  /* As on a phone. */
+  .with-gallery .control-bar > div {
+    max-width: 16.5rem;
+    padding: 0.75rem 1rem;
+  }
+  .with-gallery .control-bar > div:not(:has(> div:nth-child(7))) {
+    max-width: 13rem;
+  }
+  .with-gallery .control-bar > div > div > span {
+    display: none;
+  }
+}
 .control-bar[data-xr] {
   bottom: calc(2rem + env(safe-area-inset-bottom));
 }

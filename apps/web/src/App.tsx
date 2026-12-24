@@ -354,8 +354,8 @@ export const App = () => {
           <ChatPanel
             characterName={avatarName}
             startCollapsed={tour}
-            // Beside a gallery the chat would cover the avatar. A phone's gallery hides it.
-            makeRoom={galleryOpen && !isMobile}
+            // Beside a gallery the chat would cover the avatar.
+            makeRoom={galleryOpen}
             dockAboveInput={dockTranscript}
             onVisibilityChange={setTranscriptOpen}
             messages={agent.state.messages.map((id) => 

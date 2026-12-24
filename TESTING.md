@@ -74,7 +74,7 @@ one of the projects above, so `pnpm test` still needs no browser.
   from `beforeEach` (see `SettingsPanel.stories.tsx`).
 - axe sees the DOM only. The WebGL scene has no stories. A story renders at the addon's 1200 by
   900 viewport unless it names another; `overTheScene.stories.tsx` puts the parts of the page
-  together at eight sizes from a small phone to a laptop.
+  together at nine sizes from a small phone to a laptop.
 - Run the stories of one file by name: `pnpm test:stories ChatPanel`.
 - `pnpm check:stories` is the registry check (`scripts/check-stories.mjs`). It typechecks the
   stories and the Storybook config (`apps/web/tsconfig.stories.json`), then runs the
