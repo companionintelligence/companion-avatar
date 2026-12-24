@@ -43,13 +43,6 @@ const size = (width: string, height: string) => ({ name: `${width} x ${height}`,
  */
 const Fits: Story = {
   parameters: { viewport: { options: { small: size('320px', '568px'), side: size('667px', '375px') } } },
-  decorators: [
-    (Story) => (
-      <div style={{ position: 'fixed', inset: 0 }}>
-        <Story />
-      </div>
-    )
-  ],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const dialog = canvas.getByRole('dialog', { name: 'Settings' })
@@ -77,6 +70,27 @@ const Fits: Story = {
 }
 export const OnASmallPhone: Story = { ...Fits, globals: { viewport: { value: 'small' } } }
 export const OnAPhoneOnItsSide: Story = { ...Fits, globals: { viewport: { value: 'side' } } }
+
+/** The gallery stands beside the element that holds the avatar and its settings. While they are open it takes no press. */
+export const CoversTheWholePage: Story = {
+  decorators: [
+    (Story) => (
+      <div style={{ position: 'fixed', inset: 0, display: 'flex' }}>
+        <div style={{ position: 'relative', flex: 1 }}>
+          <Story />
+        </div>
+        <section aria-label="Gallery" style={{ width: '20%' }} />
+      </div>
+    )
+  ],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const { left, top } = canvas.getByRole('region', { name: 'Gallery' }).getBoundingClientRect()
+    await expect(document.elementFromPoint(left + 5, top + 5)).toBe(
+      canvas.getByRole('dialog', { name: 'Settings' })
+    )
+  }
+}
 
 /** Cancel closes the dialog. A click inside the card, here on its title, does not. */
 export const CancelCloses: Story = {

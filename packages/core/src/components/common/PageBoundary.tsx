@@ -4,7 +4,7 @@ import { sheetCardStyle, sheetOverlayStyle, sheetPrimaryButtonStyle } from './sh
 
 /** All that is left when a page cannot go on. */
 export const PageStopped = () => (
-  <main style={{ ...sheetOverlayStyle(0), position: 'fixed' }}>
+  <main style={sheetOverlayStyle(0)}>
     <div role="alert" style={{ ...sheetCardStyle, alignItems: 'flex-start', gap: '1rem' }}>
       <p style={{ margin: 0, lineHeight: 1.5 }}>Something went wrong, and the page has stopped.</p>
       <button type="button" style={sheetPrimaryButtonStyle} onClick={() => window.location.reload()}>

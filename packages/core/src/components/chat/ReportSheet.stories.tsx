@@ -39,13 +39,10 @@ export const WithoutServer: Story = {
  * report stay on the card, which cuts off whatever does not fit.
  */
 export const KeyboardUpLandscape: Story = {
-  decorators: [
-    (Story) => (
-      <div style={{ position: 'relative', width: '100%', height: 166 }}>
-        <Story />
-      </div>
-    )
-  ],
+  parameters: {
+    viewport: { options: { low: { name: '667px x 166px', styles: { width: '667px', height: '166px' } } } }
+  },
+  globals: { viewport: { value: 'low' } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const card = canvas.getByRole('dialog').getBoundingClientRect()

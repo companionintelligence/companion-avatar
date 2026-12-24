@@ -489,7 +489,8 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
       aria-labelledby="settings-title"
       tabIndex={-1}
       style={{
-        position: 'absolute',
+        // The whole window, with the gallery that stands beside the avatar.
+        position: 'fixed',
         inset: 0,
         outline: 'none',
         // Centre the card in the visible part only (see useVisibleViewportInsets). With
