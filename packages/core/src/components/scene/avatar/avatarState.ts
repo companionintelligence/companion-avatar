@@ -52,6 +52,17 @@ export const AvatarState = createSimpleStore({
 export const nobodyHere = ({ selectedModel, failedModel } = AvatarState.get()): boolean =>
   failedModel === selectedModel
 
+/** Settles for whoever stands in. A stored choice that cannot be shown is forgotten, or every visit would tell of it. */
+export function keepStandIn(): void {
+  const { failedModel } = AvatarState.get()
+  AvatarState.set((now) => ({ ...now, failedModel: null }))
+  try {
+    if (readSelectedModel() === failedModel) localStorage.removeItem(AVATAR_SELECTION_STORAGE_KEY)
+  } catch {
+    // Nothing could have been stored.
+  }
+}
+
 /** Applies and remembers a catalog selection or a validated custom avatar source. Choosing one clears a failure. */
 export function setSelectedAvatarModel(selectedModel: string): void {
   AvatarState.set((previous) => ({ ...previous, selectedModel, failedModel: null }))

@@ -2,10 +2,12 @@ import { useProgress } from '@react-three/drei'
 import { useSimpleStore } from '@hexafield/simple-store/react'
 import { useEffect, useState, type CSSProperties } from 'react'
 import { sheetButtonStyle } from '../common/sheetStyles'
-import { AvatarState, nobodyHere } from './avatar/avatarState'
+import { AvatarState, keepStandIn, nobodyHere } from './avatar/avatarState'
 
 /** The models a room is made of. Its light is replaced when it is missing, and nobody needs to hear of it. */
 const ofRoom = /\/assets\/(environments|props)\/.*\.glb$/
+
+const standIn = 'That avatar could not be loaded. Here is the usual one instead.'
 
 const box: CSSProperties = {
   position: 'absolute',
@@ -46,7 +48,7 @@ export function Scene3DNotice({ lost }: { lost: boolean }) {
   if (gone) trouble = 'The 3D view has stopped.'
   else if (nobodyHere(avatar)) trouble = 'The avatar could not be loaded.'
   else if (missing.some((url) => ofRoom.test(url))) trouble = 'The room could not be loaded.'
-  else if (avatar.failedModel) trouble = 'That avatar could not be loaded. Here is the usual one instead.'
+  else if (avatar.failedModel) trouble = standIn
 
   if (trouble)
     return (
@@ -54,19 +56,28 @@ export function Scene3DNotice({ lost }: { lost: boolean }) {
         role="alert"
         style={{
           ...box,
+          // Over the chat, which a phone has at the top of the page.
+          zIndex: 1100,
           width: 'min(22rem, calc(100% - 2rem))',
           display: 'flex',
+          flexWrap: 'wrap',
           alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '1rem',
+          gap: '0.5rem 1rem',
           padding: '0.75rem 1rem',
           borderRadius: 'var(--radius-lg)'
         }}
       >
-        <span>{trouble}</span>
-        <button type="button" onClick={() => window.location.reload()} style={sheetButtonStyle}>
-          Reload
-        </button>
+        <span style={{ flex: '1 1 12rem' }}>{trouble}</span>
+        <span style={{ display: 'flex', gap: '0.5rem', marginLeft: 'auto' }}>
+          <button type="button" onClick={() => window.location.reload()} style={sheetButtonStyle}>
+            Reload
+          </button>
+          {trouble === standIn && (
+            <button type="button" onClick={keepStandIn} style={sheetButtonStyle}>
+              OK
+            </button>
+          )}
+        </span>
       </div>
     )
   return loading ? (

@@ -1,7 +1,7 @@
 import { useProgress } from '@react-three/drei'
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { AvatarState } from './avatar/avatarState'
+import { AVATAR_SELECTION_STORAGE_KEY, AvatarState } from './avatar/avatarState'
 import { Scene3DNotice } from './Scene3DNotice'
 
 const files = (state: { active?: boolean; errors?: string[] }) => act(() => useProgress.setState(state))
@@ -42,6 +42,20 @@ it('says when somebody else stands in for the avatar that was asked for', () => 
   expect(screen.queryByRole('alert')).toBeNull()
   act(() => AvatarState.set((state) => ({ ...state, failedModel: '/mine.glb' })))
   expect(screen.getByRole('alert')).toBeTruthy()
+})
+
+it.each([
+  ['the one that failed', '/mine.glb', null],
+  ['somebody else, whose place the host of a scene had', '/other.glb', '/other.glb']
+])('settles for the stand-in at OK, with %s stored', (_, stored, left) => {
+  localStorage.setItem(AVATAR_SELECTION_STORAGE_KEY, stored)
+  render(<Scene3DNotice lost={false} />)
+  act(() => AvatarState.set((state) => ({ ...state, failedModel: '/mine.glb' })))
+  fireEvent.click(screen.getByRole('button', { name: 'OK' }))
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(AvatarState.get().selectedModel).toBe(model)
+  expect(localStorage.getItem(AVATAR_SELECTION_STORAGE_KEY)).toBe(left)
+  localStorage.clear()
 })
 
 it('has nothing to say about an avatar that came at the second try', () => {
