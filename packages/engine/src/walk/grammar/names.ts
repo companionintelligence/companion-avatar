@@ -138,9 +138,9 @@ export const spokenOf = (action: Action, scene: Vocabulary): Vocabulary => ({
   following: action.do === 'follow'
 })
 
-/** The thing that a sentence names last: "the lamp" in "the lamp is too bright". */
-export function namedIn(sentence: string, scene: Vocabulary): string | undefined {
-  const words = sentence.split(' ')
+/** The thing that a remark names last: "the lamp" in "the lamp is too bright". Nobody means one from long before. */
+export function namedIn(remark: string, scene: Vocabulary): string | undefined {
+  const words = remark.trim().split(' ').slice(-30)
   for (let from = words.length - 1; from >= 0; from--) {
     const found = findNamed(words.slice(from).join(' '), scene)
     if (found) return found.id

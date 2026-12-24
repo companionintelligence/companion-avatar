@@ -1527,6 +1527,12 @@ describe('orders as people really give them', () => {
     ["I'll be right back. Don't move.", { do: 'stay' }],
     ["I'll be right back, wait here.", { do: 'stay' }],
     ['Someone is at the door. Stop talking.', { do: 'quiet' }],
+    ["I dropped my glasses, don't move.", { do: 'stay' }],
+    ['I need to tie my shoe, wait.', { do: 'stay' }],
+    ['You talk too much, be quiet.', { do: 'quiet' }],
+    ['One more step and you fall, stop!', { do: 'stop' }],
+    ['Why are you walking away from me, stop!', { do: 'stop' }],
+    ["Maya, you're making me dizzy, stop.", { do: 'stop' }],
     ['Come here. I want to show you something. Oh, stop!', { do: 'stop' }],
     // Following has no end, so nothing of it is left.
     ['Follow me. Oh, wait here.', { do: 'stay' }],
@@ -1548,6 +1554,21 @@ describe('orders as people really give them', () => {
       'This is nice. I want to show you something.'
     ],
     ["I can't hear you, come closer", { do: 'closer' }, "I can't hear you"],
+    ["Maya, I can't hear you, come closer.", { do: 'closer' }, "Maya, I can't hear you"],
+    ["Dinner's ready, come here.", { do: 'come' }, "Dinner's ready"],
+    ["Don't be shy, come here.", { do: 'come' }, "Don't be shy"],
+    ['Where are you going, come back!', { do: 'come' }, 'Where are you going'],
+    ['It’s late, my feet hurt, sit down with me.', { do: 'sit' }, 'It’s late, my feet hurt'],
+    [
+      'Something is burning, turn off the stove!',
+      { do: 'use', what: 'stove', on: false },
+      'Something is burning'
+    ],
+    [
+      "The lamp is new. I can't see a thing. Turn it off.",
+      { do: 'use', what: 'lamp', on: false },
+      "The lamp is new. I can't see a thing."
+    ],
     ['He said he likes it. Come here.', { do: 'come' }, 'He said he likes it.'],
     ['Thanks for that. Now sit down.', { do: 'sit' }, 'Thanks for that.']
   ])('an order is heard wherever it stands: %s', (text, action, question) =>
@@ -1680,6 +1701,16 @@ describe('orders as people really give them', () => {
     'The chorus is just one line. Turn around, bright eyes.',
     'What’s that song that goes don’t stop believing?',
     'My dog is clever, sit, stay, roll over, he knows it all.',
+    'I have two hobbies, music and dance.',
+    'That’s what we came for, the tour.',
+    'That’s all we did, sit and wait.',
+    'I get up, stretch and look outside.',
+    'It’s near the church, turn left, then right.',
+    'The toilet is upstairs, turn left.',
+    'The teacher said it again, sit down.',
+    'My advice is, slow down.',
+    'It’s a small village, nice and quiet.',
+    'You’re kidding, get out of here!',
     'Hold the line, they said, and I held it for an hour.',
     'Come to think of it, I had soup for lunch.'
   ])('and a conversation that asks for nothing: %s', (text) =>
@@ -1791,6 +1822,7 @@ test('no sentence takes long to read, however it was made', () => {
       'um like okay so ',
       '((((',
       ' , , ,',
+      'it is, ',
       '5 - 3 🙂 '
     ]
   ]

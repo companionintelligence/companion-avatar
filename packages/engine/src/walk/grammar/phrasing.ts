@@ -61,7 +61,7 @@ export const nouns = {
 const noun = `(?:${Object.keys(nouns).join('|')})(?:s|es)?`
 /** What people ask for by its name alone, and refuse with a "no" or a "stop" before it: "no dance for me". */
 const unwanted = (more: string) =>
-  `(?:(?:an?|the|any|more|your|that|this) )*(?:${noun}|(?:\\w+ )?tours?|walks?|high[- ]?fives?|handshakes?${more})` +
+  `(?:(?:an?|the|any|some|more|your|that|this|little|bit of) )*(?:${noun}|(?:\\w+ )?tours?|walks?|high[- ]?fives?|handshakes?${more})` +
   '(?:,? (?:please|thanks?(?: you)?|today|now|yet|again|(?:in )?here|for (?:me|us|today|now)))*(?=[\\s,.;!?]*$|[,.;!?]| (?:and|but|just)\\b)'
 export const refused = new RegExp(`^${unwanted('')}`, 'i')
 /** The same with what is not of its own doing: a stop does not end that, and "enough music" may be a remark. */
@@ -138,7 +138,7 @@ export const opener = opens([
   "(?:when|once|as soon as) you(?:'re| are|'ve| have) (?:done|finished|ready|(?:got )?there|arrived)",
   "if you (?:(?:can|could|would)(?=,)|like|want|please|(?:do not|don't|wouldn't) mind)",
   // "No tour, just follow me." "Never mind the lamp, go to the window."
-  `(?:no|not|never ?mind|forget) (?:(?:an?|the|any|more|your|that|this) |(?!no\\b|${halts}))\\w+(?=, \\w)`,
+  `(?:no|not|never ?mind|forget) (?:(?:an?|the|any|more|your|that|this) |(?!(?:no|way)\\b|${halts}))\\w+(?=, \\w)`,
   // What comes before a second thought. "No music please" is one thing, and the opposite of "music please".
   `no(?:pe)?(?=[,.!]| (?:(?:no|don't)\\b|${halts})|${none} (?!\\w+ (?:please|thanks|thank you|today|now)\\b)\\w+ \\w)`,
   'no (?:problem|worries)',
@@ -362,14 +362,16 @@ export const talks = new RegExp(
 
 /**
  * What leads up to somebody else's words: "then he told me", "my sister was like", "what does the sign say?", "she
- * had one rule", or a quotation that is not closed yet. After "he said he likes it" it is the visitor who goes on,
- * and "I told you" is no quotation at all.
+ * had one rule", "my advice is", or a quotation that is not closed yet. After "he said he likes it" it is the visitor
+ * who goes on, and "I told you" is no quotation at all.
  */
 export const quoting = new RegExp(
   '^[^"]*"(?:[^"]*"[^"]*")*[^"]*$|“[^”]*$|' +
     '\\b(?:do|does|did|would) (?:(?!(?:i|you|we)\\b)(?:\\w+ ){1,4}say|(?!(?:i|you|we|it|that|this)\\b)(?:\\w+ ){1,4}mean)\\b[^.!?]*\\?$|' +
     '\\b(?:rules?|motto|saying|lyrics|title|chorus|one step forwards?|\\w+ (?:one|two|three|the|this|his|her|last|first|famous) (?:lines?|words?))[.:!?]*$|' +
-    `\\b(?:told|asked|said to|(?:shouted|yelled|whispered) (?:at|to)) ${others}[.,:;!?]*$|` +
+    `\\b(?:told|tell(?:ing)?|asked|said to|(?:shouted|yelled|whispered) (?:at|to)) ${others}[.,:;!?]*$|` +
+    "\\b(?:there|it|that)(?:'s| is| was) an? (?:\\w+ )?(?:sign|button|notice|label)[.,:;!?]*$|" +
+    '(?<!\\b(?:i|you|we|they|he|she|it|that|this|there) )\\b(?:is|are|was|were)[,:]*$|' +
     "(?:\\b(?:am|is|are|was|were)|'(?:m|s|re)) (?:(?:just|all|so) )?like[,:]*$|" +
     "\\b(?:i|he|she|we|they)(?: (?:am|is|are|was|were)|'(?:m|s|re)) all[,:]*$|" +
     "(?<!\\b(?:i|you|we)(?:'\\w+)? (?:\\w+ )?)" +
@@ -381,19 +383,54 @@ export const quoting = new RegExp(
   'i'
 )
 
-/**
- * A remark before an order, up to its comma: "I can't hear you, come closer". It says how something is. In "I get
- * up, stretch and look outside" and "I like to sit, stand and walk" the verbs belong together.
- */
+const openly = '^(?:(?:oh|ah|well|ok(?:ay)?|hey|hi|hello|sorry|but|and|so|now|wow|yes|no)[, ]+)*'
+const thing = '(?:some|every|any|no)(?:one|body|thing)'
+/** A remark before an order, up to its comma: "I can't hear you, come closer". It says how something is. */
 export const remark = new RegExp(
-  '^(?:(?:oh|ah|well|ok(?:ay)?|hey|hi|hello|sorry|but|and|so|wow|yes|no)[, ]+)*' +
-    '(?:i|you|we|they|he|she|it|that|this|there|here|(?:some|every|any|no)(?:one|body)|' +
+  `${openly}(?:i|you|we|they|he|she|it|that|this|there|here|${thing}|` +
     '(?:my|your|our|the|that|this) (?:\\w+ ){0,2}?\\w+)' +
     "(?:'(?:m|re|s|ve)|'ll be| (?:am|are|is|was|were|will be|(?:ca|do|did|does|have|has|is|are|was|were|could|wo)n't|cannot|" +
     'have|has|need|want|love|like|hate|feel|think|know|looks?|sounds?|seems?|smells?|hurts?))\\b' +
-    '(?![^,.;:!?]*\\b(?:(?:if|when(?:ever)?|until|unless|before|after|while|once|than) |' +
-    'to (?!(?:show|tell|ask|see|hear|talk|be|know|me|you|us|the|my|your|this|that|a)\\b)\\w))' +
-    '[^,.;:!?]{0,80}, (?!\\w+\\.?$)(?=\\S)',
+    '(?!.*\\bto (?!(?:show|tell|ask|see|hear|talk|be|know|me|you|us|the|my|your|this|that|a)\\b)\\w)',
+  'i'
+)
+/**
+ * Any other statement: "dinner's ready, come here", "I dropped my glasses, don't move". Its verb may belong together
+ * with those after the comma: "I get up, stretch and look outside", "I like to sit, stand and walk".
+ */
+export const statement = new RegExp(
+  `${openly}(?:(?:i|you|we|they|he|she|it|that|this|there|here|${thing}|let me)\\b|` +
+    "(?:my|your|our|his|her|their|the|that|this|an?) (?:[\\w']+ )+[\\w']+|" +
+    "(?!(?:what|who|where|when|why|how|which)\\b)(?:[\\w']+ ){0,2}[\\w']+(?:'s| (?:is|are|was|were|has|have|will))\\b|" +
+    "don't (?:be|worry|cry)\\b|what an? |(?:what|where|why|how) .*\\byou\\b)",
+  'i'
+)
+/** An order that is only for some other time: "when it gets dark, turn on the lamp". */
+export const unfinished = /\b(?:if|when(?:ever)?|until|unless|before|after|while|once|than|as soon as) /i
+/** What somebody else does or says, which may be a story: "she looked at me, come here". */
+export const theirs = new RegExp(
+  `${openly}(?:they|he|she)\\b|\\b(?<!\\b(?:i|you|we) )(?:sa(?:id|ys|ying)|t(?:old|ells|elling)|ask(?:ed|s)|remind(?:ed|s))\\b`,
+  'i'
+)
+/**
+ * A remark that what follows belongs to, because it says what that is: "that's all we did, sit and wait", "the idea
+ * is simple, stand up and walk away", "I hate that phrase, calm down", "my dog knows two tricks, sit and stay".
+ */
+export const explained = new RegExp(
+  "\\b(?:that|this|it)(?:'s| is| was) (?:all|what|how|why|the \\w+ (?:thing|way|part|trick)) (?=\\w)|" +
+    '\\bcalled (?:the|an?)\\b|\\bhow it (?:is|was|goes|works)$|\\b(?:simple|easy|clear|like (?:this|that)|say|kidding|joking)$|' +
+    '\\b(?:that|this|the|my|his|her) (?:\\w+ )?(?:word|phrase|expression|line|saying|trick|joke|answer|advice)s?\\b|' +
+    "\\b(?:there|it)(?:'s| is| was) an? (?:\\w+ )?(?:song|dance|game|move|trick|joke)\\b|" +
+    '\\b(?:one|two|three|four|five|same) (?!(?:minute|second|hour|day|week|month|year)s?\\b)\\w+(?: (?:i|you|we) \\w+)?$',
+  'i'
+)
+/**
+ * A stop at the very end, and all that was said before it. "Quiet" may belong to that and counts only after a few
+ * words: "we live in a small street, green, quiet".
+ */
+export const atLast = new RegExp(
+  '^(.+?)[,;:!]+ ((?:(?:please|just|now) )*(?:stop|freeze|halt|shut up|(?:be|keep) quiet|(?:hold|hang) on|hold (?:it|still)|' +
+    "wait(?= \\w)|stay (?:t?here|put|where you are)|(?:don't|do not) move|(?<=^(?:[\\w']+ ){0,4}[\\w']+[,;:!]+ (?:please |now )?)quiet)\\b.*)$",
   'i'
 )
 /** "It's dark in here can you light the lamp", up to its request. In "how fast can you run" there is none. */

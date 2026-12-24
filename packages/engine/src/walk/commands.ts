@@ -366,16 +366,50 @@ function strongest(first: Action, others: Action[]): Action[] {
  * Where an order may begin after something else: at the next sentence, after a remark and its comma, and, in speech
  * that is written down without either, at "can you" and "please". After a remark it must be `whole`.
  */
-function* starts(text: string, loose?: boolean): Generator<{ at: number; whole?: string }> {
+function* starts(
+  text: string,
+  { vocative, loose }: Reading
+): Generator<{ at: number; remark?: string; whole?: string }> {
   let from = 0
   for (const [sentence] of text.matchAll(/.+?(?:[.!?]["')]* +|$)/g)) {
     if (from) yield { at: from }
-    const remark = sentence.match(say.remark)?.[0].length
-    if (remark) yield { at: from + remark, whole: sentence.slice(remark) }
+    let clause = 0
+    for (const { index } of sentence.matchAll(/, (?=\S)/g)) {
+      const said = sentence.slice(clause, index)
+      const remark = vocative ? said.replace(vocative, '') : said
+      clause = index + 2
+      if (say.unfinished.test(sentence.slice(0, index))) break
+      // One or two orders are short, and a long text has many commas to try.
+      const whole = sentence.slice(clause).trim()
+      if (whole.length < 100 && say.statement.test(remark)) yield { at: from + clause, remark, whole }
+    }
     const lead = loose ? sentence.match(say.lead)?.[0].length : undefined
     if (lead) yield { at: from + lead }
     from += sentence.length
   }
+}
+
+/** Whether orders after a remark and its comma are for the avatar, or only a part of what the remark says. */
+function wanted(actions: Action[], words: string, remark: string): boolean {
+  // "He is tall, dark." "It's a small village, nice and quiet."
+  if (/^(?:\w+|(?!.*\b(?:be|keep|please) quiet).+ quiet)\.?$/i.test(words))
+    return /^(?:stop|freeze|halt|wait)\b/i.test(words)
+  if (actions.every(isStop)) return true
+  const parts = words
+    .replace(/[\s.!?]+$/, '')
+    .split(/,? and (?:then )?|, (?:then )?/i)
+    .filter((part) => !say.pleased.test(part))
+  // "That's all we did, sit and wait." "I have two hobbies, music and dance." "That's what we came for, the tour."
+  const topics = parts.every((part) => say.topic.test(part)) && (parts.length > 1 || article.test(words))
+  if ((topics || say.explained.test(remark)) && !/\b(?:please|me|us|my)\b/i.test(words)) return false
+  const ways = actions.some(
+    (action) => directions.includes(action.do) && !('side' in action && action.side === 'around')
+  )
+  if (!say.remark.test(remark)) return parts.length === 1 && !ways && !say.theirs.test(remark)
+  // "The toilet is upstairs, turn left." "My dad is strict, sit down, stand up."
+  return actions.length === 1
+    ? !ways || /\b(?:i|you|we|my)\b/i.test(remark)
+    : actions.length === 2 && !ways && / and /i.test(words)
 }
 
 /** Read an order, and any that comes after a remark: "come over here. I want to show you something. Sit down." */
@@ -389,17 +423,18 @@ function readOn(text: string, reading: Reading): Heard | undefined {
 
 /** "It's dark in here. Turn on the lamp. Thank you." The order is not where the text begins. The rest is answered. */
 function later(text: string, reading: Reading): Heard | undefined {
-  for (const { at, whole } of starts(text, reading.loose)) {
+  let { scene } = reading
+  let from = 0
+  for (const { at, remark, whole } of starts(text, reading)) {
     const [before, after] = [text.slice(0, at).replace(/[\s,]+$/, ''), text.slice(at)]
     // What follows "then he told me" are his words.
     if (say.quoting.test(before)) return undefined
     // "The lamp is too bright. Turn it off."
-    const last = before.match(/[^.!?]*[.!?]*$/)![0].trim()
-    const it = /\b(?:it|them)\b/i.test(after) ? namedIn(last, reading.scene) : undefined
-    const now = { ...reading, scene: speaking(it, reading.scene) }
-    // "It's always the same, sit down, stand up, sit down" is a list.
+    if (/\b(?:it|them)\b/i.test(after)) scene = speaking(namedIn(text.slice(from, at), scene), scene)
+    from = at
+    const now = { ...reading, scene }
     const alone = whole && read(whole, now)
-    if (whole && (!alone || alone.question || alone.actions.length > 2)) continue
+    if (remark && whole && (!alone || alone.question || !wanted(alone.actions, whole, remark))) continue
     const order = readOn(after, now)
     if (!order) continue
     const { actions, question } = order
@@ -417,11 +452,9 @@ function later(text: string, reading: Reading): Heard | undefined {
   return undefined
 }
 
-/** "Theo my friend, stop!" Whatever a few words before it say, a stop at the very end is a stop. */
+/** "Why are you walking away from me, stop!" Whatever is said before it, a stop at the very end is a stop. */
 function stopAtLast(text: string, reading: Reading): Heard | undefined {
-  const last = text.match(
-    /^((?:[\w']+ ){0,4}[\w']+)[,;:!]+ ((?:(?:please|just|now) )*(?:stop|freeze|halt|quiet|shut up)\b.*)$/i
-  )
+  const last = text.match(say.atLast)
   if (!last || say.quoting.test(last[1]) || say.reported.test(last[1])) return undefined
   const order = read(last[2], { ...reading, depth: 0 })
   return order && !order.question && order.actions.every(isStop) ? order : undefined
@@ -479,7 +512,7 @@ function inOwnWords(question: string, text: string) {
   if (!question || say.tidy(text) === text) return question
   for (const gap of text.matchAll(/\s+/g)) {
     const [before, after] = [text.slice(0, gap.index), text.slice(gap.index + gap[0].length)]
-    const own = [after, before].find((words) => say.tidy(words) === question)
+    const own = [after, before.replace(/,+$/, '')].find((words) => say.tidy(words) === question)
     if (own) return own
   }
   return question
