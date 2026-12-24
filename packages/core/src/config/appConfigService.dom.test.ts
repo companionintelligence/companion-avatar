@@ -40,6 +40,21 @@ describe('resolveLLMConfig precedence', () => {
     const resolved = resolveLLMConfig({ llm: { ollama_model: '' } })
     expect(resolved.ollama_model).toBe(defaultLLMConfig.ollama_model)
   })
+
+  // A provider nobody knows left the page blank for every visitor.
+  it('reads a choice as it was meant, and passes over one that does not exist', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const server = { llm: { llm_provider: ' Ollama' as never }, tts: { mode: 'HeadTTS' as never } }
+    expect(resolveLLMConfig(server).llm_provider).toBe('ollama')
+    expect(resolveTTSConfig(server).mode).toBe('headtts')
+    expect(warn).not.toHaveBeenCalled()
+
+    expect(resolveLLMConfig(server, { llm_provider: 'anthropic' as never }).llm_provider).toBe('ollama')
+    expect(resolveLLMConfig({ llm: { llm_provider: 'olama' as never } }).llm_provider).toBe('script')
+    expect(resolveTTSConfig({ tts: { mode: 'elevenlabs' as never } }).mode).toBe('browser')
+    expect(warn).toHaveBeenCalledTimes(3)
+    warn.mockRestore()
+  })
 })
 
 describe('local overrides storage', () => {
@@ -55,9 +70,11 @@ describe('local overrides storage', () => {
     expect(readLocalOverrides()).toEqual({})
   })
 
-  it('falls back to {} on corrupt storage without throwing', () => {
-    localStorage.setItem(LLM_OVERRIDES_KEY, '{not json')
+  it.each(['{not json', 'null', '[1]', '"ollama"'])('falls back to {} on %s without throwing', (stored) => {
+    localStorage.setItem(LLM_OVERRIDES_KEY, stored)
+    localStorage.setItem(TTS_OVERRIDES_KEY, stored)
     expect(readLocalOverrides()).toEqual({})
+    expect(readTTSLocalOverrides()).toEqual({})
   })
 })
 
@@ -79,11 +96,6 @@ describe('speech engine preferences', () => {
     clearTTSLocalOverrides()
     expect(resolveTTSConfig({ tts: { mode: 'remote', voice: 'server-choice' } }).voice).toBe('server-choice')
     expect(localStorage.getItem(TTS_OVERRIDES_KEY)).toBeNull()
-  })
-
-  it('ignores corrupt local speech settings', () => {
-    localStorage.setItem(TTS_OVERRIDES_KEY, '{not json')
-    expect(readTTSLocalOverrides()).toEqual({})
   })
 })
 

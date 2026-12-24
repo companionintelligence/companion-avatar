@@ -33,7 +33,8 @@ export const AVAILABLE_LOCAL_MODELS = [
   ]
   
 
-export type LLMProvider = 'script' | 'mlc' | 'ollama' | 'openai' | 'proxy' // | 'flowise' | 'anthropic'
+export const LLM_PROVIDERS = ['script', 'mlc', 'ollama', 'openai', 'proxy'] as const
+export type LLMProvider = (typeof LLM_PROVIDERS)[number]
 export type ActivationState = 'unverified' | 'demo-only' | 'chat-only' | 'memory-ready'
 
 export interface LLMConfig {

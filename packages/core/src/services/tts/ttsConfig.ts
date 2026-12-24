@@ -23,7 +23,8 @@ multilingual: false
 
 
 // synthetic = deterministic render-probe PCM through the real analyser path
-export type TTSMode = 'browser' | 'local' | 'remote' | 'pocket' | 'synthetic' | 'headtts'
+export const TTS_MODES = ['browser', 'local', 'remote', 'pocket', 'synthetic', 'headtts'] as const
+export type TTSMode = (typeof TTS_MODES)[number]
 
 /** Mobile store builds omit local neural voice because its worker downloads executable WASM at run time. */
 export const MOBILE_STORE_BUILD = import.meta.env.VITE_MOBILE_STORE_BUILD === 'true'

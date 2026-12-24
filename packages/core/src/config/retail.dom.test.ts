@@ -53,6 +53,11 @@ describe('Store startup', () => {
     vi.stubGlobal('fetch', vi.fn(async () => Response.json(config)))
     expect(await loadRuntimeConfig()).toEqual(config)
   })
+
+  it('takes a server that answers null for one that has nothing to say', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json(null)))
+    expect(await loadRuntimeConfig()).toEqual({})
+  })
 })
 
 describe('Developer report delivery', () => {

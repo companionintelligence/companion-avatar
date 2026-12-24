@@ -1,6 +1,12 @@
-import { defaultLLMConfig, type LLMConfig } from '../services/llm/config/llmConfig'
+import { defaultLLMConfig, LLM_PROVIDERS, type LLMConfig } from '../services/llm/config/llmConfig'
 import type { RuntimeAppConfig } from './runtimeConfig'
-import { defaultTTSConfig, MOBILE_STORE_BUILD, type TTSConfig, type TTSConfigOverrides } from '../services/tts/ttsConfig'
+import {
+  defaultTTSConfig,
+  MOBILE_STORE_BUILD,
+  TTS_MODES,
+  type TTSConfig,
+  type TTSConfigOverrides
+} from '../services/tts/ttsConfig'
 import { defaultSTTConfig, type STTConfig } from '../services/stt/sttConfig'
 
 /**
@@ -38,13 +44,17 @@ function storage(): Storage | undefined {
   }
 }
 
-export function readLocalOverrides(): Partial<LLMConfig> {
+/** The settings stored under a key. Whatever is no set of settings, such as the word null, counts as none. */
+function readStored<T extends object>(key: string): Partial<T> {
   try {
-    return JSON.parse(storage()?.getItem(LLM_OVERRIDES_KEY) ?? '{}') as Partial<LLMConfig>
+    const stored: unknown = JSON.parse(storage()?.getItem(key) ?? '{}')
+    return stored && typeof stored === 'object' && !Array.isArray(stored) ? (stored as Partial<T>) : {}
   } catch {
     return {}
   }
 }
+
+export const readLocalOverrides = () => readStored<LLMConfig>(LLM_OVERRIDES_KEY)
 
 export function writeLocalOverrides(patch: Partial<LLMConfig>): Partial<LLMConfig> {
   const next = { ...readLocalOverrides(), ...stripEmpty(patch) }
@@ -65,13 +75,7 @@ export function clearLocalOverrides(): void {
 }
 
 /** Local speech-engine choices; these stay on this device and override runtime defaults. */
-export function readTTSLocalOverrides(): TTSConfigOverrides {
-  try {
-    return JSON.parse(storage()?.getItem(TTS_OVERRIDES_KEY) ?? '{}') as TTSConfigOverrides
-  } catch {
-    return {}
-  }
-}
+export const readTTSLocalOverrides = (): TTSConfigOverrides => readStored<TTSConfigOverrides>(TTS_OVERRIDES_KEY)
 
 export function writeTTSLocalOverrides(patch: TTSConfigOverrides): TTSConfigOverrides {
   const current = readTTSLocalOverrides()
@@ -99,6 +103,21 @@ export function clearTTSLocalOverrides(): void {
 }
 
 /**
+ * What the uppermost layer chooses, read as it was meant: these are typed by hand into the settings of a server, and
+ * "Ollama" is ollama. A choice that does not exist counts as not made, and the console says so. The first one there
+ * is stands in when no layer makes any.
+ */
+function firstKnown<T extends string>(setting: string, choices: readonly T[], layers: unknown[]): T {
+  for (const typed of layers) {
+    const name = String(typed ?? '').trim().toLowerCase()
+    const known = choices.find((choice) => choice === name)
+    if (known) return known
+    if (name) console.warn(`[config] ${setting} "${typed}" is none of ${choices.join(', ')}`)
+  }
+  return choices[0]
+}
+
+/**
  * Voice config, resolved with the same precedence as the LLM config:
  * build-time defaults < container runtime config < local user overrides.
  */
@@ -114,6 +133,7 @@ export function resolveTTSConfig(
     ...defaultTTSConfig,
     ...runtimeTts,
     ...overrides,
+    mode: firstKnown('tts.mode', TTS_MODES, [overrides.mode, runtimeTts.mode, defaultTTSConfig.mode]),
     pocketTts: {
       serverUrl:
         overrides.pocketTts?.serverUrl ??
@@ -142,9 +162,12 @@ export function resolveLLMConfig(
   runtime: RuntimeAppConfig = {},
   overrides: Partial<LLMConfig> = readLocalOverrides()
 ): LLMConfig {
+  const runtimeLlm = stripEmpty(runtime.llm ?? {})
+  const providers = [overrides.llm_provider, runtimeLlm.llm_provider, defaultLLMConfig.llm_provider]
   return {
     ...defaultLLMConfig,
-    ...stripEmpty(runtime.llm ?? {}),
-    ...stripEmpty(overrides)
+    ...runtimeLlm,
+    ...stripEmpty(overrides),
+    llm_provider: firstKnown('llm.llm_provider', LLM_PROVIDERS, providers)
   }
 }
