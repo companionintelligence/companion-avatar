@@ -149,6 +149,14 @@ test('all of a sheet scrolls beside the keyboard of an Android phone on its side
   await page.setViewportSize({ width: 839, height: 122 })
   // Each of them can be tapped, which means that nothing lies over it.
   await settings.getByLabel('Custom avatar URL').tap({ timeout: 10_000 })
-  await settings.getByRole('button', { name: 'Cancel' }).tap({ timeout: 10_000 })
+  // A tap here also brings into view what nobody could scroll to, so a wheel goes there first.
+  const cancel = settings.getByRole('button', { name: 'Cancel' })
+  await expect(cancel).not.toBeInViewport()
+  await page.mouse.move(420, 60)
+  await expect(async () => {
+    await page.mouse.wheel(0, 400)
+    await expect(cancel).toBeInViewport({ ratio: 1, timeout: 200 })
+  }).toPass({ timeout: 20_000 })
+  await cancel.tap({ timeout: 10_000 })
   await expect(settings).toBeHidden()
 })

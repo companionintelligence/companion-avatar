@@ -3,7 +3,7 @@ import { expect, fn, spyOn, userEvent, waitFor, within } from 'storybook/test'
 
 import { AppConfigState } from '../../app/appConfig'
 import { clearLocalOverrides, readLocalOverrides, writeLocalOverrides } from '../../config/appConfigService'
-import { LLMSettingsState } from '../../config/settingsStore'
+import { LLMSettingsState, TTSSettingsState } from '../../config/settingsStore'
 import type { LLMConfig } from '../../services/llm/config/llmConfig'
 import { SettingsPanel } from './SettingsPanel'
 
@@ -23,12 +23,14 @@ type Story = StoryObj<typeof meta>
  */
 const keepSettings = () => {
   const settings = LLMSettingsState.get()
+  const voice = TTSSettingsState.get()
   const appConfig = AppConfigState.get()
   const overrides = readLocalOverrides()
   return () => {
     clearLocalOverrides()
     if (Object.keys(overrides).length > 0) writeLocalOverrides(overrides)
     LLMSettingsState.set(settings)
+    TTSSettingsState.set(voice)
     AppConfigState.set(appConfig)
   }
 }
@@ -42,6 +44,7 @@ const size = (width: string, height: string) => ({ name: `${width} x ${height}`,
  * everything that can be pressed is as large as a finger, and a phone has no reason to zoom in.
  */
 const Fits: Story = {
+  beforeEach: keepSettings,
   parameters: { viewport: { options: { small: size('320px', '568px'), side: size('667px', '375px') } } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
@@ -115,6 +118,8 @@ export const BesideAKeyboardOnItsSide: Story = {
   globals: { viewport: { value: 'low' } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
+    // `scrollIntoView` would also move a card that no finger can.
+    await expect(getComputedStyle(canvasElement.querySelector('.sheet')!).overflowY).toBe('auto')
     for (const part of [canvas.getByLabelText('Custom avatar URL'), canvas.getByRole('button', { name: 'Save' })]) {
       part.scrollIntoView({ block: 'center' })
       const { left, top, width, height } = part.getBoundingClientRect()

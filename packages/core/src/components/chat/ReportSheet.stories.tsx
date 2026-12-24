@@ -45,6 +45,8 @@ export const KeyboardUpLandscape: Story = {
   globals: { viewport: { value: 'low' } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
+    // `scrollIntoView` would also move a card that no finger can.
+    await expect(getComputedStyle(canvasElement.querySelector('.sheet')!).overflowY).toBe('auto')
     const buttons = ['Cancel', 'Send report'].map((name) => canvas.getByRole('button', { name }))
     for (const part of [canvas.getByRole('textbox'), ...buttons]) {
       part.scrollIntoView({ block: 'center' })
