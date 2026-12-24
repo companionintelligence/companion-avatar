@@ -329,7 +329,7 @@ export const asks =
 
 const auxiliary =
   "(?:is|are|am|was|were|do|does|did|has|have|had|can|could|will|would|should|may|might)(?:n't)?"
-const verb = `(?:${auxiliary}|can't|won't|needs?|wants?|likes?|loves?|looks?|sounds?|feels?|hurts?|makes?|comes?|came|keeps?|just)`
+const verb = `(?:${auxiliary}|can't|won't|needs?|wants?|likes?|loves?|looks?|sounds?|feels?|hurts?|makes?|takes?|comes?|came|keeps?|just)`
 /**
  * A statement of its own: "dinner is ready", "my mum is watching", "that looks fun". Not "that way", and not the rest
  * of a list: "dance, music and art are my life".
@@ -339,18 +339,33 @@ export const states = new RegExp(
     `(?![\\w']+ (?:and|or)\\b)(?:(?:i|we|you|he|she|it|they|there)\\b|(?:(?:my|our|the) )?[\\w']+'(?:s|re)\\b|(?:[\\w']+ ){1,4}?${verb}\\b)`,
   'i'
 )
+/** Why an order is given, whatever it is: "that's too fast", "it's for my mum", "my son wants to see it". */
+export const reason = /\btoo \w|\bfor my\b|\bwants? to (?:see|watch|film)\b/i
+/** No mere word: "dance, please", "wave once more". "Again" by itself may be one. */
+export const wished = /\bplease\b|\w,? (?:again|(?:one|once) more)\b/i
+const itIs = (tense: string) => `^(?:that|it|this)(?:${tense})(?: (?:just|only|also|really|still))? `
+/** What a moment is, and not a word: "it's my birthday", "this is a photo", "that's an order". */
+const occasion =
+  '(?!.*\\b(?:\\w*day|first|last|favou?rite|party|wedding|pity|photo|picture|video|selfie|order)\\b)'
 /**
  * What is said about the words rather than about the order: "dance. It's my life", "relax. It was only a joke".
- * Never why it was given: "dance! It's my birthday".
+ * "Relax, it's only a mouse" says why.
  */
-export const comment =
-  /^(?:that|it|this)(?:'s| is| was)(?: (?:just|only|also|really|still))? (?:(?:my|your|his|her|their|our|the|an?)\b(?!.*\b(?:birthday|first|last|favou?rite|party|pity)\b)|what|how|why|all\b)/i
+export const comment = new RegExp(
+  `${itIs("'s| is| was")}(?:(?:my|your|his|her|their|our|the)\\b${occasion}|what|how|why|all\\b)|` +
+    `${itIs(' was')}an?\\b${occasion}`,
+  'i'
+)
 /**
  * What people ask for by its name alone they also talk about: "music. It keeps me young", "dance, everybody needs
- * it". Only how things are now is a reason there: "light. It's dark in here".
+ * it", "a tour. It's a French word". Only how things are now is a reason there: "light. It's dark in here".
  */
 export const topic = new RegExp(`^${unwanted('|music|lights?|laughs?|smiles?')}$`, 'i')
-export const ofTopic = /^it (?!(?:is|looks?|sounds?|feels?|gets?|hurts?|needs?|has|will)\b)\w|\bit[\s.!]*$/i
+export const ofTopic = new RegExp(
+  '^it (?!(?:is|looks?|sounds?|feels?|gets?|hurts?|needs?|has|will)\\b)\\w|\\bit[\\s.!]*$|' +
+    `${itIs("'s| is")}an?\\b${occasion}`,
+  'i'
+)
 
 /** Something to say, which can be done along with something to do. */
 export const telling =

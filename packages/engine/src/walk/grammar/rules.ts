@@ -358,7 +358,7 @@ export const rules: readonly Rule[] = [
       `(?:(?:(?:give|show|take) (?:me|us)(?: on)?|have|do|start|begin|i(?:'d| would) like|i want|(?:can|could|may) i (?:have|get)|how about) )?(?:a|the|your) ${tour}(?: (?:of|around|round) ${aRoom}|(?: over| again)? from the (?:beginning|start|top)| over)?`,
       `(?:(?:let's|(?:i(?:'d| would) like|i want) to|(?:can|could|may|shall) (?:i|we)) )?(?:take|go on|see|join|get|restart) (?:a|the|your|another) ${tour}(?: (?:of|around|round) ${aRoom})?(?! of\\b)`,
       `(?:do you (?:do|give|have|offer)|is there|are there) (?:a |any )?${tour}s?${alone}`,
-      `another ${tour}${alone}|(?:quick )?tour(?: (?:of )?${aRoom})?${alone}`,
+      `another ${tour}${alone}|(?:quick )?tour(?: (?:of )?${aRoom})?(?:${alone}|(?=,? please\\b))`,
       `(?:show|take|walk) (?:me|us) (?:around|round)(?: ${aRoom})?${here}`,
       `show (?:me|us) (?:everything|what you(?:'ve got| have)|${place})${here}`,
       `(?:what(?:'s| is) (?:t?here)|is there anything) to (?:see|look at)${here}`,
@@ -674,7 +674,7 @@ export const rules: readonly Rule[] = [
   },
   { re: new RegExp(`^${inTheWay} (.+)$`, 'i'), to: named(() => ({ do: 'aside' })), strict: true },
   // "Move, I can't see."
-  { re: from('move(?=[,.!])'), to: say({ do: 'aside' }), strict: true },
+  { re: from('move(?: it)?(?=[,.!])'), to: say({ do: 'aside' }), strict: true },
   {
     re: from(
       '(?:walk|move|step)(?: straight)? (?:forwards?|ahead)|(?:go|keep going|come) forwards?|(?:go|walk|keep going) straight (?:ahead|on)|straight ahead',

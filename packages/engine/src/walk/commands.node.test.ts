@@ -1648,7 +1648,15 @@ describe('orders as people really give them', () => {
     ["Cheer up. It's Christmas.", { do: 'feel', feeling: 'happy' }, "It's Christmas."],
     ['Hurry up, the bus is coming!', { do: 'pace', pace: 'faster' }, 'the bus is coming!'],
     ['Dance! It makes my daughter laugh.', { do: 'perform', move: 'dance' }, 'It makes my daughter laugh.'],
-    ["Move, I can't see.", { do: 'aside' }, "I can't see."]
+    ["Move, I can't see.", { do: 'aside' }, "I can't see."],
+    ["Relax, it's only a mouse.", { do: 'feel', feeling: 'calm' }, "it's only a mouse."],
+    ['Smile, this is a photo!', { do: 'feel', feeling: 'happy' }, 'this is a photo!'],
+    ["Hands up! It's a robbery.", { do: 'raise', hand: 'both' }, "It's a robbery."],
+    ['Walk faster, this takes forever.', { do: 'pace', pace: 'faster' }, 'this takes forever.'],
+    // Nobody says "please" to a word.
+    ['Dance, please. My daughter loves it.', { do: 'perform', move: 'dance' }, 'My daughter loves it.'],
+    ['A tour, please! We have ten minutes.', { do: 'tour' }, 'We have ten minutes.'],
+    ['Dance again, my wife missed it.', { do: 'perform', move: 'dance' }, 'my wife missed it.']
   ])('a reason after it does not make talk of it: %s', (text, action, question) =>
     expect(hear(text, home)).toEqual({ actions: [action], question })
   )
@@ -1656,6 +1664,9 @@ describe('orders as people really give them', () => {
   test.each([
     'Dance. It’s my life.',
     'Dance. It keeps me young.',
+    'Dance. My daughter loves it.',
+    'Dance. It’s an art.',
+    'Smile. It’s a song by Nat King Cole.',
     'Music, everybody needs it.',
     'Relax. It was only a joke.',
     'Yawn. This is boring.',

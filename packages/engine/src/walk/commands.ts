@@ -241,7 +241,7 @@ function finish(
       }
   }
   const joined = /^ +and\b/i.test(rest)
-  const why = !joined && isWhy(next, text.slice(0, -after.length).trim(), mark)
+  const why = !joined && isWhy(next, text.slice(0, -rest.length).trim(), mark)
   if (runs && (!say.sentence.test(next) || (kind.strict && !why))) return undefined
   const saying = kind.strict || (kind.saying && joined)
   if (saying && !why && !say.asks.test(heart(next, vocative))) return false
@@ -253,12 +253,9 @@ function finish(
  * reason. "Yawn, this is boring" is a sigh.
  */
 function isWhy(next: string, order: string, mark: string) {
+  if (mark && say.wished.test(order)) return true
   if (!say.states.test(next)) return false
-  if (
-    /\b(?:me|us|my|our)\b/i.test(order) ||
-    /\btoo \w|\bfor (?:(?:a|the) (?:photo|picture|camera)|my)\b/i.test(next)
-  )
-    return true
+  if (/\b(?:me|us|my|our)\b/i.test(order) || say.reason.test(next)) return true
   if (!mark || say.comment.test(next) || /^(?:yawn|gasp|shrug|cry)$/i.test(order)) return false
   return mark.includes('!') || !say.topic.test(order) || !say.ofTopic.test(next)
 }
