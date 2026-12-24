@@ -146,11 +146,11 @@ export function OrbAvatar({
   const reducedMotion = useReducedMotion()
 
   const motion = useMemo(() => new OrbMotion(), [])
-  // A light has nothing to wave with, and flares up instead. On a stage that is what a tap on it asks for, too.
+  // A light has nothing to wave or smile with, and flares up instead. On a stage a tap on it asks for that, too.
   useEffect(
     () =>
       onStageEvent((event) => {
-        if (event.type === 'perform' || event.type === 'met') motion.poke()
+        if (['perform', 'feel', 'met'].includes(event.type)) motion.poke()
       }),
     [motion]
   )
