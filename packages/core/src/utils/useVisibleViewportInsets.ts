@@ -6,6 +6,9 @@ export interface VisibleViewportInsets {
   bottom: number
 }
 
+/** What a dialog's title, one field and its buttons take, in CSS px. */
+const LOWEST_DIALOG = 220
+
 /**
  * The rows of `ref`'s element that the visual viewport hides, or null when the element is fully
  * in view (or the browser has no `visualViewport`).
@@ -18,7 +21,8 @@ export interface VisibleViewportInsets {
  * insets centres the dialog in what is visible instead, above the keyboard while it is open.
  *
  * Pinch-zoom also shrinks the visual viewport, but that is the user looking closer, so a zoomed
- * page (scale other than 1) reports null and keeps its layout.
+ * page (scale other than 1) reports null and keeps its layout. So does a phone on its side while its
+ * keyboard is open: no dialog fits in what is left there, and iOS moves the page to the field by itself.
  */
 export function useVisibleViewportInsets(
   ref: RefObject<HTMLElement | null>,
@@ -33,14 +37,16 @@ export function useVisibleViewportInsets(
 
     const update = () => {
       const element = ref.current
-      if (!element || Math.abs(viewport.scale - 1) > 0.01) {
+      if (!element || Math.abs(viewport.scale - 1) > 0.01 || viewport.height < LOWEST_DIALOG) {
         setInsets(null)
         return
       }
-      // Both in layout-viewport coordinates: the visual viewport's offset, and the element's rect.
       const rect = element.getBoundingClientRect()
-      const top = Math.max(0, Math.round(viewport.offsetTop - rect.top))
-      const bottom = Math.max(0, Math.round(rect.bottom - (viewport.offsetTop + viewport.height)))
+      // Where the visible part begins, counted as the rect is. That is not always `offsetTop`: beside the
+      // keyboard, Safari counts rects from the top of what can be seen, and `offsetTop` comes on top of that.
+      const start = viewport.pageTop - window.scrollY
+      const top = Math.max(0, Math.round(start - rect.top))
+      const bottom = Math.max(0, Math.round(rect.bottom - (start + viewport.height)))
       // A pixel of rounding is not a keyboard.
       const next = top <= 1 && bottom <= 1 ? null : { top, bottom }
       setInsets((previous) =>
@@ -49,15 +55,35 @@ export function useVisibleViewportInsets(
     }
 
     update()
+    // Turning a phone tells the window first and gives the element its new size after that.
+    const sizes = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(update)
+    if (ref.current) sizes?.observe(ref.current)
     viewport.addEventListener('resize', update)
     viewport.addEventListener('scroll', update)
     window.addEventListener('resize', update)
     return () => {
+      sizes?.disconnect()
       viewport.removeEventListener('resize', update)
       viewport.removeEventListener('scroll', update)
       window.removeEventListener('resize', update)
     }
   }, [enabled, ref])
 
+  // The dialog is lower now, and what somebody is typing in may have gone below its edge.
+  useLayoutEffect(() => {
+    const field = document.activeElement
+    if (insets && field?.matches('input, textarea') && ref.current?.contains(field)) scrollToMiddle(field)
+  }, [insets, ref])
+
   return enabled ? insets : null
+}
+
+/** Scrolls the part of the dialog that `field` is in, and not the page, as `scrollIntoView` would. */
+function scrollToMiddle(field: Element) {
+  let part = field.parentElement
+  while (part && !/auto|scroll/.test(getComputedStyle(part).overflowY)) part = part.parentElement
+  if (!part) return
+  const box = part.getBoundingClientRect()
+  const { top, bottom } = field.getBoundingClientRect()
+  part.scrollTop += (top + bottom - box.top - box.bottom) / 2
 }

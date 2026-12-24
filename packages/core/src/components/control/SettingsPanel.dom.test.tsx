@@ -447,11 +447,12 @@ describe('SettingsPanel and a visual viewport shorter than the layout', () => {
     width = 402
     offsetTop = 0
     offsetLeft = 0
+    pageTop = 0
     scale = 1
   }
 
-  function layoutRect(height: number): DOMRect {
-    return { top: 0, bottom: height, left: 0, right: 402, height, width: 402, x: 0, y: 0, toJSON: () => ({}) } as DOMRect
+  function layoutRect(height: number, top = 0): DOMRect {
+    return { top, bottom: top + height, left: 0, right: 402, height, width: 402, x: 0, y: top, toJSON: () => ({}) } as DOMRect
   }
 
   afterEach(() => {
@@ -491,6 +492,7 @@ describe('SettingsPanel and a visual viewport shorter than the layout', () => {
   it('accounts for a visual viewport scrolled down the page', () => {
     const viewport = new FakeVisualViewport()
     viewport.offsetTop = 40
+    viewport.pageTop = 40
     viewport.height = 600
     vi.stubGlobal('visualViewport', viewport)
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(layoutRect(874))
@@ -499,6 +501,60 @@ describe('SettingsPanel and a visual viewport shorter than the layout', () => {
     const overlay = screen.getByRole('dialog')
     expect(overlay.style.paddingTop).toBe('40px')
     expect(overlay.style.paddingBottom).toBe('234px')
+  })
+
+  // Read off an iPhone's Safari, which had moved the page up by 272 px and counted the overlay from there.
+  it('takes each hidden row off once beside the keyboard of an iPhone', () => {
+    const viewport = new FakeVisualViewport()
+    viewport.offsetTop = 272
+    viewport.pageTop = 272
+    viewport.height = 411
+    vi.stubGlobal('visualViewport', viewport)
+    vi.stubGlobal('scrollY', 272)
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(layoutRect(714, -272))
+
+    render(<SettingsPanel isOpen onClose={vi.fn()} />)
+    const overlay = screen.getByRole('dialog')
+    expect(overlay.style.paddingTop).toBe('272px')
+    expect(overlay.style.paddingBottom).toBe('31px')
+  })
+
+  // An iPhone tells the window that it was turned while the overlay still has its old height.
+  it('has the whole card in view after the phone was turned', () => {
+    const sized: (() => void)[] = []
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(told: () => void) {
+          sized.push(told)
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      }
+    )
+    const viewport = new FakeVisualViewport()
+    viewport.height = 874
+    vi.stubGlobal('visualViewport', viewport)
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(layoutRect(874))
+    render(<SettingsPanel isOpen onClose={vi.fn()} />)
+    const overlay = screen.getByRole('dialog')
+
+    viewport.height = 402
+    act(() => void window.dispatchEvent(new Event('resize')))
+    rect.mockReturnValue(layoutRect(402))
+    act(() => sized.forEach((tell) => tell()))
+    expect(overlay.style.paddingBottom).toBe('0px')
+  })
+
+  it('stays as it is beside the keyboard of a phone on its side, which leaves no room for a card', () => {
+    const viewport = new FakeVisualViewport()
+    viewport.height = 154
+    vi.stubGlobal('visualViewport', viewport)
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(layoutRect(402))
+
+    render(<SettingsPanel isOpen onClose={vi.fn()} />)
+    expect(screen.getByRole('dialog').style.paddingBottom).toBe('0px')
   })
 
   it('leaves a pinch-zoomed page alone', () => {

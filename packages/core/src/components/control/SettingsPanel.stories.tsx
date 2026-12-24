@@ -77,6 +77,37 @@ const Fits: Story = {
 export const OnASmallPhone: Story = { ...Fits, globals: { viewport: { value: 'small' } } }
 export const OnAPhoneOnItsSide: Story = { ...Fits, globals: { viewport: { value: 'side' } } }
 
+/** The keyboard of a phone leaves about half of the page. The whole card fits there, with the field somebody types in. */
+export const BesideAKeyboard: Story = {
+  parameters: { viewport: { options: { phone: size('402px', '714px') } } },
+  globals: { viewport: { value: 'phone' } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const field = canvas.getByLabelText('Custom avatar URL')
+    // The lowest place in the card where it can be tapped.
+    field.scrollIntoView({ block: 'end' })
+    field.focus()
+
+    const seen = { top: 164, height: 411 }
+    spyOn(window.visualViewport!, 'height', 'get').mockReturnValue(seen.height)
+    spyOn(window.visualViewport!, 'offsetTop', 'get').mockReturnValue(seen.top)
+    spyOn(window.visualViewport!, 'pageTop', 'get').mockReturnValue(seen.top)
+    window.visualViewport!.dispatchEvent(new Event('resize'))
+
+    await waitFor(() => {
+      const [title, typed, save] = [
+        canvas.getByRole('heading', { name: 'Settings' }),
+        field,
+        canvas.getByRole('button', { name: 'Save' })
+      ].map((part) => part.getBoundingClientRect())
+      expect(title.top).toBeGreaterThan(seen.top)
+      expect(typed.top).toBeGreaterThan(title.bottom)
+      expect(save.top).toBeGreaterThan(typed.bottom)
+      expect(save.bottom).toBeLessThan(seen.top + seen.height)
+    })
+  }
+}
+
 /** The gallery stands beside the element that holds the avatar and its settings. While they are open it takes no press. */
 export const CoversTheWholePage: Story = {
   decorators: [
