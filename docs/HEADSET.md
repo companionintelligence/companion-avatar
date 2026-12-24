@@ -71,6 +71,7 @@ the avatar sits down there. Where a coffee table stands before a couch, it walks
 scene's own things are not in your room, so they are not offered either, and there is nothing for “that” to mean.
 
 What a headset knows of a room can be incomplete or wrong. The ways it finds are for the avatar. Watch your own step.
+Your own things do not hide the avatar yet: seen from across a table, its legs are drawn over the table.
 
 If the headset loses its place, the avatar stops and stays where it is. The panel asks before it goes on.
 
