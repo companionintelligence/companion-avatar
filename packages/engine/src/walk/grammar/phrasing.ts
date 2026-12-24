@@ -281,6 +281,25 @@ export const slip =
 export const unstop =
   /\b(?:never ?mind|scratch that|cancel that|forget (?:it|that)|(?:i|i've|i have) changed my mind|keep going|carry on)\b/i
 
+/** What was not meant, next to what was: "go to the window, not the stove", "go left, not right". */
+const notIt =
+  '(?:(?:and|but) )?(?:not|instead of|rather than) (?:(?:to|at|on|in|by|near|beside|behind|next to) )?' +
+  "(?:(?:the|that|this|my|your) (?!only\\b)[\\w'-]+(?: (?!(?:and|then|but)\\b)[\\w'-]+){0,2}|left|right|there|here|me)" +
+  '(?=\\s*(?:[.!?,;]|$)| (?:and|then|but)\\b)'
+export const notThat = new RegExp(`^[, ]*${notIt}`, 'i')
+/** "The chair, not the bench!", to somebody on the way to the bench. */
+export const thisNotThat = new RegExp(
+  `^((?:(?:to|at|on|by) )?(?:the|that|this|my|your) [\\w' -]+?),? ${notIt}[\\s.!]*$`,
+  'i'
+)
+/** Before an order that is refused: "don't go to the stove". "Don't stop the music" wants more of it. */
+export const never = /^(?:do not|don't)(?: you)?(?: (?:dare|ever))? (?!stop\b)/i
+/** For how long it is refused: "don't light the stove yet". */
+export const notYet =
+  /,? (?:yet|again|any ?more|for now|right now|just now|please)(?=\s*(?:[.!?,;]|$)| (?:but|just)\b)/i
+/** Where what is wanted instead begins: "don't sit down, come here". "Don't sit down and wait" refuses both. */
+export const rather = /(?:[,.;:!?-]|\b(?:but|just))\s*$/i
+
 /** "Stop talking and listen to me" is all one wish. */
 export const listening =
   /^(?:just |please )*listen(?: (?:up|to me|for (?:once|a (?:bit|while|(?:moment|minute|second|sec)))|please|now|instead))*[\s.!]*$/i

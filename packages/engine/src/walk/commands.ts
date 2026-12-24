@@ -37,6 +37,8 @@ const repeats = 'perform round orbit turn stroll back closer ahead side'.split('
 const directions = 'side turn ahead'.split(' ') as Do
 /** Orders after which the avatar keeps its place. */
 const settled = 'sit there raise feel glance'.split(' ') as Do
+/** Orders that people also refuse: "don't sit on the bench". Those they often do have words of their own. */
+const refusable = [...paced, ...directions, 'sit', 'stand', 'look', 'point'] as Do
 
 /** What a clause is read with. */
 interface Reading {
@@ -81,7 +83,7 @@ const heart = (text: string, vocative?: RegExp) => [...layers(text, vocative)].a
 /** Read one clause and whatever follows it. Undefined when it is not an order. */
 function read(text: string, reading: Reading): Heard | undefined {
   if (reading.depth < 0 || reading.tries.left-- <= 0) return undefined
-  const { scene, vocative } = reading
+  const { scene, vocative, depth } = reading
   let words = text
   for (const layer of layers(text, vocative)) {
     words = layer.words
@@ -102,8 +104,14 @@ function read(text: string, reading: Reading): Heard | undefined {
         if (heard === false) return undefined
       }
   }
-  // "No, the lamp." "And now the radio." "What about the window?" "The radio instead."
-  const about = words.match(/^(?:what|how) about (.+)$/i) ?? words.match(/^(.+) instead[\s.!]*$/i)
+  // "Go to the door. Don't come back!" is about later, and so is any refusal that follows an order.
+  const no = depth === DEPTH && words.match(say.never)
+  if (no) return refusal(words.slice(no[0].length), reading)
+  // "No, the lamp." "And now the radio." "What about the window?" "The radio instead." "The chair, not the bench."
+  const about =
+    words.match(/^(?:what|how) about (.+)$/i) ??
+    words.match(/^(.+) instead[\s.!]*$/i) ??
+    words.match(say.thisNotThat)
   const lead = text.slice(0, text.length - words.length)
   const again =
     about ||
@@ -120,11 +128,22 @@ function read(text: string, reading: Reading): Heard | undefined {
   return undefined
 }
 
+/** "Don't go to the stove, go to the window." The first of them must be an order too, and is not carried out. */
+function refusal(text: string, reading: Reading): Heard | undefined {
+  const words = text.replace(say.notYet, '')
+  const refused = read(words, { ...reading, depth: 0 })
+  if (!refused?.actions.every((action) => refusable.includes(action.do))) return undefined
+  const { question } = refused
+  const instead = question && say.rather.test(words.slice(0, -question.length)) ? `, ${question}` : ''
+  return halt({ do: reading.scene.following ? 'follow' : 'stay' }, instead, false, reading) || undefined
+}
+
 /** The small words after an order, and what they change about it. */
 function trimmed(rest: string, scene: Vocabulary, how: Action['how']) {
   let [addressed, copies, delay] = [false, 1, 0]
   for (let i = 0; i < 8; i++) {
     const before = rest
+    rest = rest.replace(say.notThat, '')
     const cut = rest.match(say.tail)
     if (cut) {
       const left = rest.slice(cut[0].length)

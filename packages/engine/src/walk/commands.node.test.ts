@@ -763,6 +763,70 @@ describe('a change of mind', () => {
     })
   )
 
+  test('what is refused is not done, and what is wanted instead is', () => {
+    const stay: Action = { do: 'stay' }
+    for (const text of [
+      'Don’t go to the door',
+      'June, please don’t go to the door!',
+      'Don’t sit on the bench, please.',
+      'Don’t sit across from me',
+      'Don’t walk in front of me.',
+      'Do not touch the terminal yet',
+      'Don’t turn left',
+      // Both of them are refused.
+      'Don’t go to the door and sit on the bench'
+    ])
+      expect(hear(text, bay), text).toEqual(only(stay))
+    for (const [text, action] of [
+      ['Don’t go to the door, go to the terminal', { do: 'go', to: 'screen' }],
+      ['Don’t go to the door. Go to the terminal.', { do: 'go', to: 'screen' }],
+      ['No, don’t sit on the bench, sit on the chair instead', { do: 'sit', on: 'chair' }],
+      ['Don’t go left, go right', { do: 'side', side: 'right' }],
+      ['Don’t stand by the door, come here!', { do: 'come' }]
+    ] as const)
+      expect(hear(text, bay), text).toEqual({ actions: [stay, action], question: '' })
+    expect(hear('Don’t touch the terminal, it’s hot', bay)).toEqual({ actions: [stay], question: 'it’s hot' })
+    // On a walk together that goes on.
+    expect(hear('Don’t go to the door', { ...bay, following: true })).toEqual(only({ do: 'follow' }))
+    for (const text of ['Don’t run!', 'Don’t run, walk.'])
+      expect(hear(text, bay), text).toEqual(only({ do: 'pace', pace: 'slower' }))
+  })
+
+  test('what was not meant is not talked about', () => {
+    for (const [text, action] of [
+      ['Go to the door, not the terminal', { do: 'go', to: 'door' }],
+      ['Go to the door instead of the terminal.', { do: 'go', to: 'door' }],
+      ['Sit on the chair and not on the bench', { do: 'sit', on: 'chair' }],
+      ['Go left, not right!', { do: 'side', side: 'left' }],
+      ['Come here, not there', { do: 'come' }]
+    ] as const)
+      expect(hear(text, bay), text).toEqual(only(action))
+    expect(hear('Go to the door, not the terminal, and wave', bay).actions).toEqual([
+      { do: 'go', to: 'door' },
+      { do: 'perform', move: 'wave' }
+    ])
+    for (const text of ['The chair, not the bench!', 'Not the bench, the chair!'])
+      expect(hear(text, { ...bay, recent: { do: 'sit', on: 'bench' } }), text).toEqual(
+        only({ do: 'sit', on: 'chair' })
+      )
+  })
+
+  test.each([
+    'Don’t stop the music',
+    'Don’t stop dancing!',
+    'Don’t forget your keys',
+    'Don’t worry about it',
+    'Don’t get me wrong, dance is great',
+    'Don’t cry over spilt milk',
+    'Don’t go to the door without me',
+    'Don’t drink and drive, sit in the back',
+    'I told her, don’t go to the door',
+    'The chair, not the bench',
+    'It’s the journey, not the destination'
+  ])('and nothing is refused in: %s', (text) =>
+    expect(hear(text, bay)).toEqual({ actions: [], question: text })
+  )
+
   test('takes back nothing when only a word like it is said', () => {
     expect(hear('Come here, no worries.', bay).actions).toEqual([{ do: 'come' }])
     expect(hear('Sit down. No problem if not.', bay).actions).toEqual([{ do: 'sit' }])

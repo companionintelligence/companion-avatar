@@ -57,6 +57,8 @@ things that scene has. The examples are from Maya's kitchen.
 - “It” is the last thing you or the avatar spoke of, and for “turn it off” the last one that can be switched. “No, the
   window” and “No, the other way” put the last order right. So does “No, the other one” where there are two of a kind,
   such as two seats or two hands.
+- “Don’t” refuses an order: the avatar stays where it is, or does what you want instead. “Don’t sit on the bench, sit on
+  the chair.” “Go to the window, not the stove.”
 - “Walk around” goes on until you say stop, or for three places when another order follows it.
 - “Walk around the table” goes all the way round where there is floor. Otherwise it goes as far as it can to either side
   and comes back. Where there is too little for that, and for a walk around you, it says so.

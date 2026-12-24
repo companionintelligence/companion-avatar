@@ -205,10 +205,11 @@ const ending = '(?: (?:right )?here| at once)?(?! (?:of|through|to|in|on|with|fo
 
 // The first match wins, so stops come first and longer phrases come before the shorter ones they contain.
 export const rules: readonly Rule[] = [
-  // "Don't walk so fast" is no stop.
+  // "Don't walk so fast" is no stop, and neither is "don't run".
   {
     re: from(
-      "(?:not|(?:do not|don't) (?:walk|go|move|run)) (?:so|too) (?:(slow(?:ly)?)|(?:fast|quick(?:ly)?))"
+      "(?:not|(?:do not|don't) (?:walk|go|move|run)) (?:so|too) (?:(slow(?:ly)?)|(?:fast|quick(?:ly)?))",
+      `(?:do not|don't) run(?:[,.!]* (?:just )?walk)?${alone}`
     ),
     to: (hit) => ({ action: { do: 'pace', pace: hit[1] ? 'faster' : 'slower' } }),
     strict: true
