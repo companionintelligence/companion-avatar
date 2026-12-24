@@ -16,6 +16,7 @@ import {
   ORB_RINGS_FRAGMENT
 } from './orbShaders'
 import { ConversationStatusState } from '../../../../services/conversation/conversationStatus'
+import { onStageEvent } from '../../../../services/stage'
 import { talkAnalyser } from '../../../../services/talk/talkService'
 import { setVoicePosition } from '../../../../services/tts/audioGraph'
 import type { useTTSService } from '../../../../services/tts/ttsService'
@@ -144,6 +145,14 @@ export function OrbAvatar({
   const reducedMotion = useReducedMotion()
 
   const motion = useMemo(() => new OrbMotion(), [])
+  // A light has nothing to wave with, and flares up instead. On a stage that is what a tap on it asks for, too.
+  useEffect(
+    () =>
+      onStageEvent((event) => {
+        if (event.type === 'perform') motion.poke()
+      }),
+    [motion]
+  )
   const listener = useRef<{ analyser: AnalyserNode; lipSync: AudioLipSync } | null>(null)
   const age = useRef(0)
   const snapshot = useRef<OrbSnapshot>({
