@@ -887,16 +887,20 @@ export class Director {
     return goal ? yield* this.walkTo(goal) : 'space'
   }
 
-  /** A step across the visitor's view, to the side it is on already, or else to the other. */
+  /**
+   * Out of the visitor's way ahead: straight across it, to the side the avatar is on already or else to the other.
+   * Where both are shut it goes aslant, rather away from the visitor than toward them.
+   */
   private *makeWay(): Task {
     yield* this.rise()
     const { viewer, look } = this.frame
-    const off = delta(look, heading(viewer, this.position))
-    for (const side of off < 0 ? [-1, 1] : [1, -1]) {
-      const goal = this.sideways(side, [1.3, 1, 0.75])
-      if (goal) return yield* this.walkTo(goal)
-    }
-    return 'space'
+    const off = (spot: Point) => distance(viewer, spot) * Math.sin(delta(look, heading(viewer, spot)))
+    const sides = off(this.position) < 0 ? [-1, 1] : [1, -1]
+    const goal = [0, -0.35, -0.7, -1.05, 0.35, 0.7]
+      .flatMap((turn) => sides.map((side) => look + side * (Math.PI / 2 + turn)))
+      .flatMap((way) => this.longest(way, [1.3, 1, 0.75]) ?? [])
+      .find((spot) => Math.abs(off(spot)) >= abreast)
+    return goal ? yield* this.walkTo(goal) : 'space'
   }
 
   /** Once round a thing or a seat, or in a small circle of its own. */

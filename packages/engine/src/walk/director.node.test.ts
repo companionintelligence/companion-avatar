@@ -1262,6 +1262,25 @@ describe('around the visitor and around the furniture', () => {
     }
   })
 
+  test.each<[string, Point[][], Point | undefined]>([
+    ['on the other side, when a shelf stands close by on this one', [rect(1.5, 0, 1, 6)], { x: -1.25, z: 0 }],
+    [
+      'further off, when there is something on either side',
+      [rect(1.1, 0, 1, 0.6), rect(-1.1, 0, 1, 0.6)],
+      { x: 0.7, z: -1.13 }
+    ],
+    ['nowhere in a passage too narrow for two', [rect(1.3, 0, 1, 6), rect(-1.3, 0, 1, 6)], undefined]
+  ])('makes way for the visitor %s', (_, objects, spot) => {
+    const scene = on({ ...hall, floor: { ...hall.floor, objects } }, { solid: true })
+    const from = { x: 0.05, z: 0, yaw: 0 }
+    scene.director.place(from)
+    scene.see({ viewer: { x: 0, z: 2.6 } })
+    scene.ask('Get out of my way')
+    scene.run()
+    expect(scene.names()).toEqual(spot ? [] : ['refused'])
+    expect(distance(scene.director.position, spot ?? from)).toBeLessThan(0.02)
+  })
+
   test('walks all the way round a table and ends where it began', () => {
     const scene = on(hall)
     scene.ask('Walk around the table')
