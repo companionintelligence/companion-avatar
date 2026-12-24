@@ -50,6 +50,20 @@ const HARNESS_BROWSER_ARGS = [
 ]
 
 /**
+ * The specs that belong to another config:
+ *
+ *   scenarios/ (L4), render-matrix (L5)  need the offline `script` provider and a Chromium with WebGL, both
+ *                                        from playwright.config.capture.ts. This config serves the agent,
+ *                                        audio and animation suites, with Ollama.
+ *   harness-states                       needs the production build of playwright.config.harness.ts
+ *   container/                           needs the published container on :8080, and has its own config
+ *
+ * A project that leaves out files of its own has to leave these out as well, because its list takes the
+ * place of the shared one.
+ */
+const ELSEWHERE = ['**/render-matrix.spec.ts', '**/scenarios/**', '**/harness-states.spec.ts', '**/container/**']
+
+/**
  * Playwright Configuration for companion-avatar testing
  * 
  * This configuration sets up end-to-end testing for the web avatar application,
@@ -58,14 +72,7 @@ const HARNESS_BROWSER_ARGS = [
 export default defineConfig({
   testDir: './tests',
 
-  // The L4 (scenarios/) + L5 (render-matrix) suites need a WebGL-capable Chromium
-  // (SwiftShader flags) and the offline `script` provider, both provided by
-  // playwright.config.capture.ts. Keep them out of this legacy config, which targets
-  // 5173 + Ollama for the agent/audio/animation suites.
-  // The harness state captures need the production harness build, which
-  // playwright.config.harness.ts serves, so they stay out of this config too.
-  // tests/container/ has its own config: it needs the published container on :8080.
-  testIgnore: ['**/render-matrix.spec.ts', '**/scenarios/**', '**/harness-states.spec.ts', '**/container/**'],
+  testIgnore: ELSEWHERE,
 
   // Maximum time one test can run for
   timeout: 60 * 1000,
@@ -123,7 +130,7 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      testIgnore: HARNESS_SPECS,
+      testIgnore: [...ELSEWHERE, ...HARNESS_SPECS],
       use: { ...devices['Desktop Chrome'] },
     },
     {

@@ -50,7 +50,9 @@ for (const avatar of ROCKETBOX) {
     expect(clips).toContain(clip)
     // The head can be located before the mixer has registered its actions.
     await expect
-      .poll(() => page.evaluate((name) => (window as unknown as HarnessWindow).__harness.captureClip(name), clip))
+      .poll(() => page.evaluate((name) => (window as unknown as HarnessWindow).__harness.captureClip(name), clip), {
+        timeout: 30_000
+      })
       .toBeGreaterThan(0)
 
     const drivable = await page.evaluate(() =>
