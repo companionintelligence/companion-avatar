@@ -355,10 +355,7 @@ describe('useLLMService when a reply does not come as it should', () => {
   it('ends a reply whose last line is blank', async () => {
     const reply = { choices: [{ message: { content: 'Bread wants time.\n' } }] }
     const { responses } = await ask(cloud, async () => Response.json(reply))
-    expect(responses.map(({ breath, final }) => [breath, final])).toEqual([
-      ['Bread wants time.', false],
-      ['', true]
-    ])
+    expect(responses.map(({ breath, final }) => [breath, final])).toEqual([['Bread wants time.', true]])
   })
 
   it.each([
