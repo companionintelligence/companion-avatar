@@ -206,7 +206,7 @@ function finish(
     if (/\w/.test(left) && !left.replace(say.takenBack, '')) return false
     // "Follow me. Stop!" is a stop. "Go left, no, right" is right.
     const words = next.slice(from - taken[1].length)
-    const stop = read(words, { ...reading, depth: 0 })
+    const stop = read(words, { ...then, depth: 0 })
     // "Stop the music! Stop it!" means the music both times.
     if (stop && !stop.question && stop.actions.every(isStop))
       return action.do === 'use' && action.on === false ? { actions, question: said } : stop

@@ -156,6 +156,8 @@ export interface Vocabulary {
   paused?: boolean
   /** Whether a tour is under way, which "go on" is about as well. */
   touring?: boolean
+  /** Whether the avatar comes along with the visitor, who may say how: "don't touch anything". */
+  following?: boolean
   /** Whether there is a last gesture for "do that again" to repeat. */
   repeat?: boolean
 }

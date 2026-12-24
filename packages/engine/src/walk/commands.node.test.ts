@@ -163,6 +163,21 @@ describe('a stop is obeyed however it is worded', () => {
     expect(hear('No stop, sit down', home).actions).toEqual([{ do: 'stop' }, { do: 'sit' }])
   })
 
+  test('what is forbidden on the way does not end a walk together', () => {
+    for (const text of [
+      "Follow me, but don't touch anything",
+      "Follow me, please, and don't leave me.",
+      "Come with me. Don't go away.",
+      "Follow me. I want to show you something. Don't sit down."
+    ])
+      expect(hear(text, bay).actions, text).toEqual([{ do: 'follow' }])
+    for (const text of ['Follow me. No, wait here.', "Follow me, but don't move."])
+      expect(hear(text, bay), text).toEqual(only({ do: 'stay' }))
+    // By itself it halts an avatar that goes its own way, and not one that comes along.
+    expect(hear("Don't touch anything!", bay)).toEqual(only({ do: 'stay' }))
+    expect(hear("Don't touch anything!", { ...bay, following: true })).toEqual(only({ do: 'follow' }))
+  })
+
   test('a stop with another order keeps the order', () => {
     expect(hear('Stop the tour and sit on the bench', bay).actions).toEqual([
       { do: 'stop' },

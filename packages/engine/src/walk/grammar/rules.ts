@@ -194,6 +194,7 @@ const perform = (move: Move, ...ways: string[]): Rule => ({
 /** Doing a gesture, for "stop waving". */
 const doing =
   '(?:danc|wav|clapp|jump|hopp|bow|nodd|shak|cheer|point|laugh|smil|cry|yawn|stretch|salut|pos|read|think|whisper|squatt|shrugg|gasp)ing'
+const never = "(?:do not|don't)(?: you)?(?: (?:dare|ever))?"
 /** "Stop talking so much." */
 const tooMuch = '(?: (?:so (?:much|loud(?:ly)?)|all the time|like that))?'
 /** What the avatar is in the middle of, by its name. */
@@ -239,6 +240,14 @@ export const rules: readonly Rule[] = [
     to: say({ do: 'quiet' }),
     stop: true
   },
+  // "Don't touch anything" halts an avatar on its way. One that comes along is only told how, and follows on.
+  {
+    re: from(
+      `${never} (?:walk (?:away|off|around)|go(?: (?:anywhere|away|there))?|leave(?: me)?|sit(?: down| there)?|(?:stand|get) up|dance|jump|spin|bow|clap|wave(?: at me)?|turn (?:around|round)|touch (?:it|that|this|anything|them)|look away)`
+    ),
+    to: (_, { following }) => ({ action: { do: following ? 'follow' : 'stay' } }),
+    stop: true
+  },
   {
     re: from(
       `(?:stop|quit) (?:walking|moving|running|exploring|wandering)(?: (?:around|about|off|away))?${tooMuch}`,
@@ -249,7 +258,7 @@ export const rules: readonly Rule[] = [
       'stay(?! with me\\b)',
       'wait (?:up|for me)',
       '(?:stand|hold|keep|sit|be) still',
-      "(?:do not|don't)(?: you)?(?: (?:dare|ever))? (?:follow(?: me)?(?: around)?|move(?: (?:an inch|a muscle|at all))?|walk(?: (?:away|off|around))?|come (?:any )?(?:closer|nearer|here)|go(?: (?:anywhere|away|there))?|leave(?: me)?|sit(?: down| there)?|(?:stand|get) up|dance|jump|spin|bow|clap|wave(?: at me)?|turn (?:around|round)|do (?:that|it|this)|touch (?:it|that|this|anything|them)|look away)",
+      `${never} (?:follow(?: me)?(?: around)?|move(?: (?:an inch|a muscle|at all))?|walk|come (?:any )?(?:closer|nearer|here)|do (?:that|it|this))`,
       "that(?:'s| is) (?:close|near|far) enough",
       `(?:close enough|far enough|right there)${alone}`
     ),

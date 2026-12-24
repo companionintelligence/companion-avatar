@@ -121,9 +121,9 @@ export function speaking(it: string | undefined, scene: Vocabulary): Vocabulary 
   return thing ? { ...scene, it, moved: false, ...(thing.use && { switched: it }) } : scene
 }
 
-/** After "go to the chair", "it" is the chair. */
-export const spokenOf = (action: Action, scene: Vocabulary): Vocabulary =>
-  speaking(
+/** After "go to the chair", "it" is the chair. After "follow me" the avatar comes along. */
+export const spokenOf = (action: Action, scene: Vocabulary): Vocabulary => ({
+  ...speaking(
     'what' in action
       ? action.what
       : 'to' in action
@@ -134,7 +134,9 @@ export const spokenOf = (action: Action, scene: Vocabulary): Vocabulary =>
             ? (action.on ?? action.by)
             : undefined,
     scene
-  )
+  ),
+  following: action.do === 'follow'
+})
 
 /** The thing that a sentence names last: "the lamp" in "the lamp is too bright". */
 export function namedIn(sentence: string, scene: Vocabulary): string | undefined {

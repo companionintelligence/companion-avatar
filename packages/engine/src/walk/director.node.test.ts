@@ -512,6 +512,24 @@ describe('around the visitor', () => {
     expect(director.walker.mode).toBe('Follow')
   })
 
+  test('comes along when told how, and stays behind when told to stay', () => {
+    const walks = (...said: string[]) => {
+      const { director, ask, run, see } = on(room, { solid: true })
+      for (const text of said) {
+        ask(text)
+        run(0.5, () => false)
+      }
+      const from = { ...director.position }
+      see({ viewer: { x: -3, z: 2 } })
+      run(8, () => false)
+      return distance(director.position, from)
+    }
+    expect(walks("Follow me, but don't touch anything.")).toBeGreaterThan(1.5)
+    expect(walks('Follow me.', "And don't leave me!")).toBeGreaterThan(1.5)
+    expect(walks('Follow me. No, wait here.')).toBeLessThan(0.1)
+    expect(walks('Follow me.', "Don't move!")).toBeLessThan(0.1)
+  })
+
   test('turns its back when asked and returns when spoken to', () => {
     const { director, ask, run, see } = on()
     ask('Turn around')

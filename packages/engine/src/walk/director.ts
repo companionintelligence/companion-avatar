@@ -537,7 +537,8 @@ export class Director {
       moved: this.moved,
       repeat: !!this.last,
       paused: !!this.paused,
-      touring: this.current?.do === 'tour'
+      touring: this.current?.do === 'tour',
+      following: this.walker.mode === 'Follow'
     }
   }
 
