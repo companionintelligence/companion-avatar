@@ -125,6 +125,7 @@ function sitOn(
       const side = along + Math.PI / 2
       const out = distance(step(half, side, 0.1), centre) > distance(half, centre) ? side : side + Math.PI
       const spare = Math.max(0, length / 2 - elbow)
+      // Counted out. A spare that is only a rounding error would never add up to anything.
       return Array.from({ length: 17 }, (_, i) => {
         const off = ((i - 8) / 8) * spare
         const hips = step(step(half, along, off), out, -inset)

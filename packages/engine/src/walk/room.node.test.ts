@@ -145,6 +145,13 @@ describe('somewhere to sit in a real room', () => {
     expect(seatsIn([short], 0, area(short), { x: 2.05, z: 0 })).toEqual([])
   })
 
+  test('is found at once on a chair exactly as wide as a body', () => {
+    // With these corners the sides come out a rounding error longer than 0.6 m.
+    const chair = flat(0.45, rect(1.1, -0.4, 0.6, 0.6), 'chair')
+    const [seat] = seatsIn([chair], 0, area(chair), visitor)
+    expect(distance(seat, { x: 1.1, z: -0.4 })).toBeCloseTo(0.1)
+  })
+
   test('is the one a visitor taps, anywhere on the couch', () => {
     const surfaces = [flat(0, floor, 'floor'), couch, low]
     const seats = seatsIn(surfaces, 0, area(couch, low), visitor)
@@ -211,11 +218,6 @@ describe('somewhere to sit in a real room', () => {
       const tall = flat(1.1, rect(1.1, 0, 0.6, 1.8), 'shelf')
       expect(seatsIn([couch, tall], 0, area(couch, tall), visitor)).toEqual([])
     })
-  })
-
-  test('is found on a chair just as wide as somebody who sits', () => {
-    const chair = flat(0.45, rect(0, -1, 0.6, 0.6), 'chair')
-    expect(seatsIn([chair], 0, area(chair), visitor)).toHaveLength(1)
   })
 
   test('is nowhere with no clear floor in front, or at the wrong height', () => {
