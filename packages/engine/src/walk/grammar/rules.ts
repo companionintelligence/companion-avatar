@@ -48,8 +48,10 @@ const ownSide = (whose: string | undefined, hand: string) =>
 
 /** The same order to the side that is named after it: "turn right. No, left." */
 export function sideways(action: Action, whose: string | undefined, way: string): Action | undefined {
-  if (action.do === 'glance') return { ...action, way: way.toLowerCase() as 'up' }
-  if (!/t$/i.test(way)) return undefined
+  const upright = !/t$/i.test(way)
+  if (action.do === 'glance')
+    return { ...action, way: upright ? (way.toLowerCase() as 'up') : ownSide(whose, way) }
+  if (upright) return undefined
   if (action.do === 'side') return { ...action, side: handOf(whose, way) }
   if (action.do === 'turn') return { ...action, side: ownSide(whose, way) }
   return action.do === 'raise' ? { ...action, hand: ownSide(whose, way) } : undefined

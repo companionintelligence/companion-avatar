@@ -702,6 +702,9 @@ describe('a change of mind', () => {
       ])
     expect(after({ do: 'glance', way: 'left' }, 'No, right.')).toEqual([{ do: 'glance', way: 'right' }])
     expect(after({ do: 'raise', hand: 'right' }, 'No, left.')).toEqual([{ do: 'raise', hand: 'left' }])
+    // It faces the visitor, whose left is its right.
+    for (const text of ['No, my left.', 'My left!'])
+      expect(after({ do: 'glance', way: 'left' }, text), text).toEqual([{ do: 'glance', way: 'right' }])
     // Nothing to put right, so these are only words.
     for (const text of ['Right.', 'No, the other way.', 'No, the terminal.'])
       expect(hear(text, bay).actions, text).toEqual([])
