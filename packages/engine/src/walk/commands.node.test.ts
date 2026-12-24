@@ -1357,6 +1357,16 @@ describe('ordinary talk in the words of an order', () => {
     'That’s too far',
     'Don’t look now',
     'Nice moves!',
+    // Praise for what somebody has just done or put on.
+    'Great tour!',
+    'Lovely tour, thank you.',
+    'Great guided tour',
+    'Nice move!',
+    'Good walk',
+    'Great music!',
+    'Nice lights',
+    'Nice drink, though',
+    'Great help, thanks!',
     'Knock, knock!',
     'um knock knock',
     'Salut!',
@@ -1369,6 +1379,9 @@ describe('ordinary talk in the words of an order', () => {
     ['Turn on the light in the corner', { do: 'use', what: 'lamp', on: true }],
     ['Come here', { do: 'come' }],
     ['No, right!', { do: 'side', side: 'right' }],
+    ['Great, a tour!', { do: 'tour' }],
+    ['Good, walk to the window', { do: 'go', to: 'window' }],
+    ['Nice. Lights on!', { do: 'use', what: 'lamp', on: true }],
     ['Stand up', { do: 'stand' }]
   ])('and the order beside it: %s', (text, action) => expect(hear(text, home).actions).toEqual([action]))
 })

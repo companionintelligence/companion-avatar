@@ -108,7 +108,7 @@ export const observatory: SceneSpec = {
       },
       {
         id: 'bye',
-        words: ['bye', 'goodbye', 'good night', 'see you', 'have to go', 'got to go'],
+        words: [],
         line: 'Good night, then. Before you go to bed, stop and look up once.',
         emotion: 'happy'
       }

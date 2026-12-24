@@ -98,7 +98,7 @@ export const kitchen: SceneSpec = {
       },
       {
         id: 'bye',
-        words: ['bye', 'goodbye', 'good night', 'see you', 'have to go', 'got to go'],
+        words: [],
         line: 'Goodbye, then. Take a pear for the road.',
         emotion: 'happy'
       }

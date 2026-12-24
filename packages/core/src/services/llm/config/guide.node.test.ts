@@ -93,7 +93,15 @@ describe('small talk with a host', () => {
       'You’re so very kind',
       'Thanks {name}, that was lovely.'
     ],
-    bye: ['Goodbye', 'okay bye then', 'Thanks, bye!', 'See you tomorrow']
+    bye: [
+      'Goodbye',
+      'okay bye then',
+      'Thanks, bye!',
+      'See you tomorrow',
+      'I’ve got to go',
+      'Have a good evening',
+      'Thanks, have a nice day!'
+    ]
   }
   const small = Object.entries(topics).flatMap(([id, all]) => all.map((question) => [question, id] as const))
 
@@ -107,6 +115,22 @@ describe('small talk with a host', () => {
     if (id === 'real') expect(reply).toBe(bay.guide!.otherwise)
     else expect([undefined, bay.guide!.otherwise, bay.guide!.hello]).not.toContain(reply)
   })
+
+  it.each(hosted.map((scene) => [scene.label, scene] as const))(
+    '%s: a friendly word is taken for one, and not for a goodbye',
+    (_, scene) => {
+      const fresh = (text: string) => {
+        settle()
+        return ask(scene, text)
+      }
+      for (const text of ['I can see you!', 'Happy to see you', 'There you are'])
+        expect(fresh(text), text).toBe(fresh('Hello'))
+      for (const text of ['You have a nice smile', 'Great tour!', 'That was a lovely tour, thank you'])
+        expect(fresh(text), text).toBe(fresh('Thanks'))
+      for (const text of ['My daughter wants to see you dance', 'Do I have to go to the shop?'])
+        expect(fresh(text), text).toBe(scene.guide!.otherwise)
+    }
+  )
 
   it('does not take the place of what is asked about the scene', () => {
     expect(ask(kitchen, 'Good morning, what’s for supper?')).toBe(lineOf(kitchen, 'supper'))

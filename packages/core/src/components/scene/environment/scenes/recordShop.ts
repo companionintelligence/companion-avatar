@@ -170,7 +170,7 @@ export const recordShop: SceneSpec = {
       },
       {
         id: 'bye',
-        words: ['bye', 'goodbye', 'good night', 'goodnight', 'see you', 'have to go', 'got to go'],
+        words: [],
         line: 'Good night, then. Give the door a good push. It sticks when it rains.',
         emotion: 'happy'
       }

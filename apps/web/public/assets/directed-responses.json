@@ -5,7 +5,8 @@
         "hello", "hi", "hey", "yo", "hiya", "heya", "howdy", "greetings", "welcome", "sup", "hi there",
         "hello there", "hey there", "hello again", "hi again", "good to see you", "good day",
         "welcome back", "nice to see you", "long time no see", "good to have you back", "hello my friend",
-        "hello world"
+        "hello world", "i can see you", "i see you", "there you are", "happy to see you", "glad to see you",
+        "great to see you", "lovely to see you"
       ],
       "responses": [
         { "id": "hello-1", "emotion": "happy", "response": "Hello. It’s good to see you." },
@@ -835,7 +836,8 @@
         "i like it", "i love it", "nice jacket", "nice shoes", "nice voice", "you make me smile",
         "you made me smile", "you make me laugh", "you made me laugh", "nice moves", "good moves",
         "great moves", "amazing work", "great work", "great answer", "nice answer", "perfect answer",
-        "nice dance", "good dancing", "great dancing", "nice dancing", "you are doing great",
+        "nice move", "nice walk", "nice smile", "lovely smile", "you have a nice …", "you have a lovely …",
+        "you have a beautiful …", "you have a great …", "nice dance", "good dancing", "great dancing", "nice dancing", "you are doing great",
         "you are doing well", "you are good at this"
       ],
       "responses": [

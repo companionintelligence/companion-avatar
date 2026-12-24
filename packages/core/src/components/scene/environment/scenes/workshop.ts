@@ -111,7 +111,7 @@ export const workshop: SceneSpec = {
       },
       {
         id: 'bye',
-        words: ['bye', 'goodbye', 'good night', 'see you', 'have to go', 'got to go'],
+        words: [],
         line: 'Goodbye, then. Ride gently, and listen to your chain.',
         emotion: 'happy'
       }

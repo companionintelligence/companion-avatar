@@ -81,7 +81,10 @@ export interface BakedRoomSpec {
 /** Something a host can be asked about that is not a thing to walk to. */
 export interface GuideTopic {
   id: string
-  /** Whole words or phrases that raise it, in lower case. */
+  /**
+   * Whole words or phrases that raise it wherever they are said, in lower case. None for a farewell: `smallTalk.ts`
+   * knows one from "You have a nice smile" by the whole message, and finds the topic by its id.
+   */
   words: readonly string[]
   line: string
   emotion?: EmotionType

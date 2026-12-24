@@ -67,6 +67,11 @@ export const refused = new RegExp(`^${unwanted('')}`, 'i')
 /** The same with what is not of its own doing: a stop does not end that, and "enough music" may be a remark. */
 const none = `(?! ${unwanted('|music|lights?|help')})`
 
+/** What a visitor praises rather than asks for, with nothing after it but thanks: "great tour, thank you". */
+const praised =
+  `(?:${noun}\\b|(?:(?:\\w+ )?tours?|moves?|walks?|runs?|music|songs?|lights?|smiles?|drinks?|help)` +
+  '(?:,? (?:though|there|so far|thanks|thank you))*[\\s.!?]*$)'
+
 /** One of these at the start, and whatever separates it from the rest. */
 const opens = (words: readonly string[]) => new RegExp(`^(?:${words.join('|')})\\b[ ,.!:;-]*`, 'i')
 
@@ -93,11 +98,11 @@ export const politeAsk = opens([
 export const opener = opens([
   // "Good" by itself is praise.
   'good (?:morning|afternoon|evening)|nice to (?:meet|see) you(?: too| again)?',
-  // A yes, and a word of praise. "Yes, right" agrees, and "great dance" is a compliment.
+  // A yes, and a word of praise. "Yes, right" agrees, and "great dance" and "great tour!" are compliments.
   '(?:[oa]h+|ok(?:ay)?|yes|yeah|yep|yup|sure)(?![ ,]+right[\\s.!?]*$)',
   'al(?:l )?righty?',
   'right(?: then)?(?=[ ,.!]+\\w)',
-  `(?:good|great|perfect|cool|nice|fine|lovely|excellent|brilliant|awesome|wonderful|well done)(?: (?:job|one|work))?(?! ${noun}\\b)`,
+  `(?:good|great|perfect|cool|nice|fine|lovely|excellent|brilliant|awesome|wonderful|well done)(?: (?:job|one|work))?(?! ${praised})`,
   // "Thanks!" by itself is answered.
   '(?:thanks|thank you|cheers)(?: (?:so|very) much)?(?: for (?:that|this|everything|(?:the|your) \\w+))?(?![.!?])',
   // Links. "So you can dance" is a remark.
