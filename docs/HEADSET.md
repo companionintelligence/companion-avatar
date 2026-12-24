@@ -21,9 +21,9 @@ with an index finger. It stays where it is while you look around, and comes alon
 | **Leave** | Takes you back to the page |
 | **Hide** | Puts the panel away. **Menu**, in the same spot, brings it back. So does A, B, X or Y on a controller |
 
-June takes one question at a time: press **Send voice** when you have asked it. There is no talk button where the browser
-cannot recognize speech and no server does it instead. Nor is there one before you have allowed your speech to be sent,
-which only the page can ask you.
+A companion in its own scene that answers from your server takes one question at a time: press **Send voice** when you
+have asked it. There is no talk button where the browser cannot recognize speech and no server does it instead. Nor is
+there one before you have allowed your speech to be sent, which only the page can ask you.
 
 ## In a scene
 

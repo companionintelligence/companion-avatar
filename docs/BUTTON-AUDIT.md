@@ -66,14 +66,14 @@ panel (renamed from "Connection settings"), organized into sections.
 
 - **Emoji → lucide-react** across the control bar, the collapse chevrons
   (`ToggleButton`), and the Settings panel headers. Mapping:
-  Mic `Mic` / Listening `AudioLines` · Enter VR `Headset` · Enter AR `Smartphone` ·
+  Mic `Mic` / Listening `AudioLines` · Enter VR `RectangleGoggles` · Enter AR `Cuboid` ·
   Exit XR `X` · Recenter `Crosshair` · Scale − `Minus` / + `Plus` · Settings `Settings`.
   `lucide-react` is the only sanctioned icon set (canon).
-- **Short text labels** under each icon on the desktop bar (hidden on the compact
-  mobile bar and in XR, where the glyph plus a larger hit target carries it).
+- **Short text labels** under each icon, in a headset's browser too (hidden on the
+  compact mobile bar, where the glyph has to carry it).
   Every icon button also gets an `aria-label` so screen readers announce it.
 - **Per-surface layout** driven by `useXRLayout` (`isXR`) + the mobile check:
-  compact 44px targets on mobile, labeled 48px targets on desktop, roomy 56px
+  compact 44px targets on mobile, labeled 48px targets on desktop, labeled 56px
   targets in XR — all token-driven (`var(--xr-*)`, `var(--primary)`, radius scale).
 - **In a headset** the page and its bar are out of sight. What stands in for them is the panel
   described in [HEADSET.md](HEADSET.md).

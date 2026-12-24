@@ -2,12 +2,12 @@ import { memo, useRef, type ReactNode } from 'react'
 import {
   AudioLines,
   Crosshair,
-  Headset,
+  Cuboid,
   Mic,
   Minus,
   Plus,
+  RectangleGoggles,
   Settings,
-  Smartphone,
   X
 } from 'lucide-react'
 import { type AppConfig } from '../../app/appConfig'
@@ -38,9 +38,9 @@ interface ControlPanelProps {
 
 /**
  * A control action rendered as a lucide icon plus an optional short text label.
- * Labels are the canon's answer to "emoji-only is cryptic": they show on the
- * flat desktop bar and hide in XR (where hit targets grow and text is noisy) and
- * on the compact mobile bar (where horizontal space is tight).
+ * Labels are the canon's answer to "emoji-only is cryptic": they show wherever
+ * there is room for them, a headset's browser included, and hide on the compact
+ * mobile bar (where horizontal space is tight).
  */
 function LabeledControl({
   icon,
@@ -104,9 +104,8 @@ export const ControlPanel = memo(({
 
   // Per-surface sizing: larger, glove-friendly hit targets in XR; compact on mobile.
   const controlButtonSize = isXR ? 56 : isMobile ? 44 : 48
-  // Under-icon labels help on the roomy desktop bar; hidden where space or context
-  // makes them noise (compact mobile bar, immersive XR).
-  const showLabels = !isXR && !isMobile
+  // A headset's browser has as much room as a computer's, and "Enter VR" is what people look for there.
+  const showLabels = !isMobile
   // Size the glyph to the button; lucide strokes read well around ~45% of the box.
   const iconSize = Math.round(controlButtonSize * 0.45)
 
@@ -133,7 +132,7 @@ export const ControlPanel = memo(({
 
         {onEnterVRMode && (
           <LabeledControl
-            icon={<Headset size={iconSize} aria-hidden />}
+            icon={<RectangleGoggles size={iconSize} aria-hidden />}
             label="Enter VR"
             showLabel={showLabels}
             size={controlButtonSize}
@@ -145,7 +144,7 @@ export const ControlPanel = memo(({
 
         {onEnterARMode && (
           <LabeledControl
-            icon={<Smartphone size={iconSize} aria-hidden />}
+            icon={<Cuboid size={iconSize} aria-hidden />}
             label="Enter AR"
             showLabel={showLabels}
             size={controlButtonSize}

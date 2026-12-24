@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { ControlPanel } from './ControlPanel'
@@ -39,6 +39,16 @@ describe('ControlPanel', () => {
     expect(screen.getByRole('button', { name: 'Mic' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Enter VR' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Settings' })).toBeInTheDocument()
+  })
+
+  it('shows the names in a headset’s browser too', async () => {
+    const userAgent = 'Mozilla/5.0 (X11; Linux x86_64; Quest 3) AppleWebKit/537.36 OculusBrowser/41.0'
+    vi.stubGlobal('navigator', { userAgent, xr: { isSessionSupported: () => Promise.resolve(true) } })
+    const enter = { onEnterVRMode: () => {}, onEnterARMode: () => {}, xrCanEnterVR: true, xrCanEnterAR: true }
+    const { container } = render(<ControlPanel {...baseProps} {...enter} />)
+    await waitFor(() => expect(container.querySelector('[data-xr]')).not.toBeNull())
+    for (const name of ['Mic', 'Enter VR', 'Enter AR']) expect(screen.getByText(name)).toBeVisible()
+    vi.unstubAllGlobals()
   })
 
   it('toggles the microphone when the mic button is clicked', async () => {
