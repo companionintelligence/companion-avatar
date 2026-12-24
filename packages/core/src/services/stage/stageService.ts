@@ -22,8 +22,10 @@ export interface StageStatus {
   ready: boolean
   /** In a few words, what the avatar is doing. */
   text: string
-  /** Whether there is anything to stop. */
+  /** Whether it is on its way somewhere or busy with something. */
   busy: boolean
+  /** Whether it is in the middle of a gesture it was asked for. A stop ends that, too. */
+  gesturing: boolean
   seated: boolean
   following: boolean
   /** The avatar's size against life. */
@@ -40,6 +42,7 @@ const atRest: StageStatus = {
   ready: false,
   text: 'Ready',
   busy: false,
+  gesturing: false,
   seated: false,
   following: false,
   size: 1,

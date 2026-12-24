@@ -21,7 +21,15 @@ function Page(args: ComponentProps<typeof MovePanel>) {
   )
 }
 
-const still = { ready: true, text: '', busy: false, seated: false, following: false, away: false }
+const still = {
+  ready: true,
+  text: '',
+  busy: false,
+  gesturing: false,
+  seated: false,
+  following: false,
+  away: false
+}
 const inScene =
   (change: Partial<typeof still> = {}) =>
   () => {
@@ -54,6 +62,17 @@ export const Walking: Story = {
 
 /** On a phone Stop is a picture only, and still says what it is. */
 export const WalkingOnAPhone: Story = { ...Walking, globals: { viewport: { value: 'mobile1' } } }
+
+/** A long dance can be stopped from the strip that it was asked for in. */
+export const Dancing: Story = {
+  beforeEach: inScene({ gesturing: true }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(canvas.getByRole('button', { name: 'Stop' })).toBeVisible()
+    await userEvent.click(canvas.getByRole('button', { name: 'Hide moves' }))
+    await expect(canvas.queryByRole('button', { name: 'Stop' })).toBeNull()
+  }
+}
 
 /** The way out of a state takes the place of the way in. */
 export const SeatedAndFollowing: Story = {

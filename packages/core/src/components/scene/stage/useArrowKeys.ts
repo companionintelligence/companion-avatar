@@ -31,7 +31,8 @@ export function useArrowKeys() {
     const down = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
       if (event.target instanceof Element && event.target.closest(taken)) return
-      if (event.key === 'Escape' && StageState.get().busy) direct({ do: 'stop' })
+      const { busy, gesturing } = StageState.get()
+      if (event.key === 'Escape' && (busy || gesturing)) direct({ do: 'stop' })
       if (!(event.key in keys)) return
       event.preventDefault()
       held.add(event.key as Key)

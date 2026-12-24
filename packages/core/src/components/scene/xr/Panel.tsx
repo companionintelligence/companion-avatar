@@ -96,7 +96,7 @@ export function Panel({ voice, ground, place, stage, real, headHeight, recenter 
   const buttons = shown
     ? layoutPanel({
         talk: voice,
-        busy: status.busy || conversation === 'speaking',
+        busy: status.busy || status.gesturing || conversation === 'speaking',
         waiting: room.waiting,
         tabs: tabs.map((id) => ({ id, label: titles[id] })),
         tab,
@@ -105,7 +105,8 @@ export function Panel({ voice, ground, place, stage, real, headHeight, recenter 
         choosing
       })
     : closedPanel
-  const still = !status.busy && (voice?.error || attending[conversation])
+  const gesture = status.gesturing && commands.gestures.find(({ id }) => id === director.last)?.label
+  const still = !status.busy && (voice?.error || attending[conversation] || gesture)
   const words: Words[] = !shown
     ? []
     : choosing

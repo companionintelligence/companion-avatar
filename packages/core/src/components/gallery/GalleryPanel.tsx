@@ -76,10 +76,11 @@ export default function GalleryPanel(props: GalleryProps) {
     if (pressed) tabs.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus()
   }, [pressed])
 
-  // Away from the gallery, Escape first stops an avatar that is on its way somewhere.
+  // Away from the gallery, Escape first stops an avatar that is on its way somewhere, or in a dance.
   useEffect(() => {
     const down = (event: globalThis.KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented || StageState.get().busy) return
+      const { busy, gesturing } = StageState.get()
+      if (event.key !== 'Escape' || event.defaultPrevented || busy || gesturing) return
       if (event.target instanceof Element && event.target.closest(taken)) return
       closeGallery()
     }

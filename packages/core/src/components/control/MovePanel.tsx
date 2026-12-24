@@ -56,7 +56,8 @@ export function MovePanel({ name, stage, open, onOpenChange }: MovePanelProps) {
   const sideways = ({ currentTarget, deltaX, deltaY }: WheelEvent) => {
     if (Math.abs(deltaY) > Math.abs(deltaX)) currentTarget.scrollLeft += deltaY
   }
-  const stop = status.busy && (
+  // With the strip closed a wave is over before anybody has read the button.
+  const stop = (status.busy || (open && status.gesturing)) && (
     <button type="button" className="move-stop" aria-label="Stop" onClick={() => direct({ do: 'stop' })}>
       <Square size={12} fill="currentColor" aria-hidden />
       <span>Stop</span>

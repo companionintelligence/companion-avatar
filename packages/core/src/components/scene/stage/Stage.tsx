@@ -246,6 +246,7 @@ export function Stage({
       ready: here,
       text: director.status,
       busy: director.busy || director.steering,
+      gesturing: sight.gesturing,
       seated: director.posture !== 'stand',
       following: walker.mode === 'Follow',
       paused: !!director.paused,
