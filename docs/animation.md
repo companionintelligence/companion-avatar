@@ -74,6 +74,11 @@ A gesture with more than one clip never takes the same one twice running, so two
 Gestures in one sentence take turns: after “Wave, then clap” the clapping begins when the wave is over. A gesture asked for
 later takes over from the one under way.
 
+`dance`, `bow`, `spin`, `pose`, `stretch`, `squat`, `jump` and `loosen` need the whole body. A walk ends and a seat is
+left first, and the avatar steps back from a visitor who is close and off from furniture that its arms would go through,
+where there is floor for it. How much each needs is in `whole` in
+[`director.ts`](../packages/engine/src/walk/director.ts).
+
 ### Hands up, and hands held out
 
 These have no clip either. `body.ts` puts the hand where it has to be, measured from the avatar's own shoulder.

@@ -770,6 +770,48 @@ describe('so far and no further', () => {
   })
 })
 
+describe('a gesture beside furniture', () => {
+  /** Where it stands when the gesture begins, after something in the room has been asked for. */
+  const place = (move: string, stage = room) => {
+    const { director, ask, run, events } = on(stage)
+    ask('Go to the shelf')
+    run()
+    const before = { ...director.position }
+    ask(move)
+    run(10, () => events.some((event) => event.type === 'perform'))
+    return { director, before, after: { ...director.position } }
+  }
+
+  test('steps off from it first, so that the arms do not go through it, and faces the visitor again', () => {
+    const { director, before, after } = place('Dance')
+    expect(free(before, room.floor, 0.5)).toBe(false)
+    expect(free(after, room.floor, 0.5)).toBe(true)
+    expect(distance(before, after)).toBeLessThan(1.2)
+    expect(Math.abs(delta(director.yaw, heading(after, visitor.viewer)))).toBeLessThan(0.5)
+  })
+
+  test('stays where it is for a bow, which needs no more than a walk does, and for a wave', () => {
+    for (const move of ['Take a bow', 'Wave']) {
+      const { before, after } = place(move)
+      expect(distance(before, after), move).toBeLessThan(0.01)
+    }
+  })
+
+  test('dances all the same where there is no more room', () => {
+    // A passage: the shelf at its end, and 0.8 m from side to side.
+    const passage: Stage = {
+      ...room,
+      floor: { bounds: [rect(0, -1, 0.8, 8)], objects: [], circles: [] },
+      seats: []
+    }
+    const { before, after } = place('Dance', {
+      ...passage,
+      things: [{ ...room.things[0], at: [0, 1.4, -4.8] }]
+    })
+    expect(distance(before, after)).toBeLessThan(0.01)
+  })
+})
+
 describe('steering by hand', () => {
   test('walks away from the visitor on up, to their right on right, and takes over from an order', () => {
     const { director, ask, run } = on()

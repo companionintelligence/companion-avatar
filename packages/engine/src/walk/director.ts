@@ -162,16 +162,19 @@ export type StageEvent =
   | { type: 'refused'; action: Action; trouble: Trouble }
   | { type: 'done'; action: Action }
 
-/** Gestures that need the whole body, so a walk ends and a seat is left first: the room for each, and what to call it. */
-const whole: Partial<Record<Move, { room: number; doing: string }>> = {
-  dance: { room: 2.1, doing: 'Dancing' },
-  bow: { room: 1.5, doing: 'Taking a bow' },
-  spin: { room: 1.3, doing: 'Spinning' },
-  pose: { room: 1.5, doing: 'Posing' },
-  stretch: { room: 1.5, doing: 'Stretching' },
-  squat: { room: 1.3, doing: 'Squatting' },
-  jump: { room: 1.3, doing: 'Jumping' },
-  loosen: { room: 1.3, doing: 'Loosening up' }
+/**
+ * Gestures that need the whole body, so a walk ends and a seat is left first: how far off the visitor should be, how far
+ * the hands go out, and what to call each.
+ */
+const whole: Partial<Record<Move, { room: number; reach: number; doing: string }>> = {
+  dance: { room: 2.1, reach: 0.85, doing: 'Dancing' },
+  bow: { room: 1.5, reach: 0.3, doing: 'Taking a bow' },
+  spin: { room: 1.3, reach: 0.45, doing: 'Spinning' },
+  pose: { room: 1.5, reach: 0.65, doing: 'Posing' },
+  stretch: { room: 1.5, reach: 0.55, doing: 'Stretching' },
+  squat: { room: 1.3, reach: 0.85, doing: 'Squatting' },
+  jump: { room: 1.3, reach: 0.85, doing: 'Jumping' },
+  loosen: { room: 1.3, reach: 0.65, doing: 'Loosening up' }
 }
 export const wholeBody = Object.keys(whole) as readonly Move[]
 
@@ -1439,16 +1442,32 @@ export class Director {
     yield* this.turnTo(this.stage.start.yaw, 0.12)
   }
 
-  /** Step back first when a dance would be in the visitor's face. */
-  private *makeRoom(metres: number): Task {
+  /** Step back first when a dance would be in the visitor's face, and off from a counter its arms would go through. */
+  private *makeRoom(metres: number, reach: number): Task {
     const { area, viewer } = this.frame
     const short = metres - distance(viewer, this.position)
-    if (short < 0.15) return
-    const out = heading(viewer, this.position)
-    const goal = shorter(short)
-      .map((length) => step(this.position, out, length))
-      .find((point) => clear(this.position, point, area))
-    if (goal) yield* this.walkTo(goal, true)
+    if (short >= 0.15) {
+      const out = heading(viewer, this.position)
+      const goal = shorter(short)
+        .map((length) => step(this.position, out, length))
+        .find((point) => clear(this.position, point, area))
+      if (goal) yield* this.walkTo(goal, true)
+    }
+    const here = this.position
+    const near = Math.min(metres, distance(viewer, here))
+    // All the room its arms need, or half of that where the floor has no more. A few centimetres are not worth a step.
+    for (const spare of [reach - radius, (reach - radius) / 2]) {
+      if (free(here, area, spare - 0.1)) return
+      const open = (spot: Point) =>
+        free(spot, area, spare) && distance(viewer, spot) >= near && clear(here, spot, area)
+      const goal = nearestFree(here, area, 1.2, open)
+      if (!goal) continue
+      yield* this.walkTo(goal)
+      return yield* this.wait(
+        2,
+        () => Math.abs(delta(this.yaw, heading(this.position, this.frame.viewer))) < 0.4
+      )
+    }
   }
 
   private *act(move?: Move): Task {
@@ -1457,7 +1476,7 @@ export class Director {
     if (act) {
       this.walker.stop('Staying here')
       yield* this.rise()
-      yield* this.makeRoom(act.room)
+      yield* this.makeRoom(act.room, act.reach)
       this.note = act.doing
     }
     this.last = move
