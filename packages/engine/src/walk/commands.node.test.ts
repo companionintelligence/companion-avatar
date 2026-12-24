@@ -1523,7 +1523,17 @@ describe('orders as people really give them', () => {
       expect(hear(`Sit down. ${question}`, home)).toEqual({ actions: [{ do: 'sit' }], question })
   })
   test('a real word is never taken for a slip', () => {
-    for (const text of ['Tell me about the widow', 'Go to the sea', 'Sin', 'Show me her', 'Paint me'])
+    for (const text of [
+      'Tell me about the widow',
+      'Go to the sea',
+      'Sin',
+      'Show me her',
+      'Paint me',
+      'Show me the chai',
+      'Tell me about the choir',
+      'Go to Steve',
+      'Go to the lap'
+    ])
       expect(hear(text, home)).toEqual({ actions: [], question: text })
   })
 })

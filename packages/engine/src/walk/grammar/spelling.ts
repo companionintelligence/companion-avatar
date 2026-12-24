@@ -14,11 +14,24 @@ const common = (
   'two up wait walk walking wave waving where whisper window with yawn you your'
 ).split(' ')
 
-/** Real words that would pass for a slip: "let's go to the sea" is not "to the seat". */
-const real = (
-  'aurora cap cart center chat chin creator her muse paint pane pants past path plan plane plans posse quite rat ' +
-  'ready salut sea self sin son stairs steal store stores tale teach theme think thinks urn widow'
-).split(' ')
+/** Real words that would pass for a slip: "let's go to the sea" is not "to the seat", nor a sign somebody to sing. */
+const real = new Set(
+  (
+    'act add alter aurora bail ban bars beard bearing bee begun ben bet bets boom boot both bother brian ' +
+    'bring bunch bus buy buys cap car cart center chai chase chat cheese chin choir clause click coarse cold ' +
+    'compute create creates creator cue cut decade decode die dive drove drums drunk exits failing falling ' +
+    'fat fee filing filling fin finer fist flour font forgot freeing fur god grain grass greet had hall hat ' +
+    'hell her homer joe kid ladder lap late latter leader leaking leaks leaves lesser letter lie lies liking ' +
+    'lively lives living log loo lose lot lots mad man may meat men mercy met meter mid milk min mode moose ' +
+    'mount mum muse naughty net pace paint pane pants past paste path paused pay per pie piece pin pint ' +
+    'pitch plan plane plans players posse quiet quit quite quote rails ram ran rat read ready red rocks rod ' +
+    'roots rot running sake salt salut sat sea seen self series serve set shell shield shirt shore shot sign ' +
+    'sin sing slave sloppy smell socks sole son sore sort spaces spies spinner spinners stairs star staring ' +
+    'starry state states steal steel steve stool stoop stops store stores taking tale tan tap taught tax ' +
+    'teach tech tells theme thin think thinks thirty tie tied ties tight tim tree tried tries trying types ' +
+    'urn vice wet whole widow wiring write years'
+  ).split(' ')
+)
 
 /** Whether a word is another one with two letters that changed places, one typed twice, or one left out. */
 function slipped(typed: string, word: string): boolean {
@@ -32,18 +45,24 @@ function slipped(typed: string, word: string): boolean {
 }
 
 const bones = (word: string) => word.replace(/[aeiouy]+/g, '-').replace(/(.)\1/g, '$1')
+const vowels = (word: string): string[] => word.match(/[aeiouy]+/g) ?? []
 
 /**
- * Which of these words was meant, if one of them can be told. In a longer word the vowels may be wrong, because
- * they are what people get wrong: "bycicle", "lantarn", "speekers".
+ * Whether a longer word is another one with a wrong vowel, or with two of them in each other's place, because those
+ * are what people get wrong: "lantarn", "speekers", "bycicle".
  */
-export function meant(typed: string, words: readonly string[]): string | undefined {
-  const own = bones(typed)
-  return (
-    words.find((word) => slipped(typed, word)) ??
-    (typed.length > 4 ? words.find((word) => word.length > 4 && bones(word) === own) : undefined)
-  )
+function misspelt(typed: string, word: string): boolean {
+  if (typed.length < 5 || word.length < 5 || typed[0] !== word[0] || bones(typed) !== bones(word))
+    return false
+  const [own, right] = [vowels(typed), vowels(word)]
+  return own.filter((one, i) => one !== right[i]).length < 2 || `${own.sort()}` === `${right.sort()}`
 }
+
+/** Which of these words was meant, if one of them can be told. A real word is never a slip. */
+export const meant = (typed: string, words: readonly string[]): string | undefined =>
+  real.has(typed)
+    ? undefined
+    : (words.find((word) => slipped(typed, word)) ?? words.find((word) => misspelt(typed, word)))
 
 /**
  * The text with its slips put right, or undefined when there are none to see. For a short text in which nothing
@@ -66,7 +85,7 @@ export function mend(text: string, scene: Vocabulary): string | undefined {
   }
   const mended = text.replace(/[a-z']+/gi, (typed) => {
     const word = typed.toLowerCase()
-    if (word.length < 3 || word.includes("'") || known.includes(word) || real.includes(word)) return typed
+    if (word.length < 3 || word.includes("'") || known.includes(word) || real.has(word)) return typed
     return meant(word, known) ?? apart(word) ?? typed
   })
   return mended === text ? undefined : mended

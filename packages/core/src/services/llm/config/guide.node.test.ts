@@ -124,6 +124,21 @@ describe('small talk with a host', () => {
     for (const scene of hosted) expect(ask(scene, question)).toBe(scene.guide!.otherwise)
   })
 
+  // "Sign" was read as "sing", "letter" as "later", "die" as "died" and "god" as "good".
+  it('takes no real word for a slip of another', () => {
+    for (const question of [
+      'What does the sign say?',
+      'I got a letter',
+      'It’s late',
+      'Do plants die?',
+      'Oh god'
+    ])
+      for (const scene of [bay, workshop, observatory])
+        expect(ask(scene, question)).toBe(scene.guide!.otherwise)
+    expect(ask(shop, 'What does the sign say?')).toBe(lineOf(shop, 'neon'))
+    expect(ask(kitchen, 'Do plants die?')).toBe(lineOf(kitchen, 'herbs'))
+  })
+
   it('is kind about bad news, whatever else is in it', () => {
     for (const question of [
       'I’m feeling so sad',

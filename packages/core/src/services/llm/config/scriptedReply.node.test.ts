@@ -72,6 +72,10 @@ describe('finding the answers to a message', () => {
     'That’s not boring',
     'Say hello to my neighbour',
     'Smells remind me to cook something',
+    // Words of their own, and no slips: "died", "boring", "hello".
+    'Do plants die?',
+    'Bring it',
+    'Hell no',
     '',
     '…',
     '🎉'
