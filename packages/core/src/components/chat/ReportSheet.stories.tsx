@@ -35,8 +35,8 @@ export const WithoutServer: Story = {
 }
 
 /**
- * An iPhone held sideways with the keyboard up for the note shows 166 of its 375 px. Cancel and Send
- * report stay on the card, which cuts off whatever does not fit.
+ * An Android phone held sideways leaves 166 rows beside the keyboard for the note. The title and the buttons alone take
+ * those, so all of the card scrolls: the note can be read as it is written, and the buttons can be pressed.
  */
 export const KeyboardUpLandscape: Story = {
   parameters: {
@@ -45,10 +45,11 @@ export const KeyboardUpLandscape: Story = {
   globals: { viewport: { value: 'low' } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    const card = canvas.getByRole('dialog').getBoundingClientRect()
-    for (const name of ['Cancel', 'Send report']) {
-      const button = canvas.getByRole('button', { name }).getBoundingClientRect()
-      await expect(button.bottom).toBeLessThanOrEqual(card.bottom)
+    const buttons = ['Cancel', 'Send report'].map((name) => canvas.getByRole('button', { name }))
+    for (const part of [canvas.getByRole('textbox'), ...buttons]) {
+      part.scrollIntoView({ block: 'center' })
+      const { left, top, width, height } = part.getBoundingClientRect()
+      await expect(document.elementFromPoint(left + width / 2, top + height / 2)).toBe(part)
     }
   }
 }
