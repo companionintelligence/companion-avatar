@@ -3,33 +3,34 @@ import type { Vocabulary } from './orders.ts'
 
 /** The words most orders are made of. "What" is first because "wat" is more often that than "wait". */
 const common = (
-  'what again ahead and angry around aside at away back backwards bench bigger bow bring can chair check cheer ' +
-  'circle clap close closer come could cry dance dancing do down eight explore face faster five follow for ' +
-  'forward forwards four from get give go guide hand hands happy have head hello help here high home how in ' +
-  'into it jump just laugh laughing left let light little look louder make me middle move music my next ' +
-  'nine nod now off on one or out over pause peace play please point pose quickly quiet raise read right ' +
-  'rotate round run sad salute say scared seat seven shake show shrug sideways sit six slow slower slowly ' +
-  'smaller smile some speed spin squat stand start stay step steps still stop straight stretch surprise ' +
-  'surprised switch take talking tell ten thank thanks that the then there this three to touch tour turn ' +
-  'two up wait walk walking wave waving where whisper window with yawn you your'
+  'what again ahead and angry around aside at away back backwards bench bigger bow bring can cancel chair ' +
+  'check cheer circle clap close closer come could cry dance dancing do down eight enough explore face ' +
+  'faster five follow for forward forwards four freeze from get give go guide halt hand hands happy have ' +
+  'head hello help here high hold home how in into it jump just laugh laughing left let light little look ' +
+  'louder make me middle move music my next nine nod now off on one or out over pause peace play please ' +
+  'point pose quickly quiet raise read right rotate round run sad salute say scared seat seven shake show ' +
+  'shrug shut sideways silence sit six slow slower slowly smaller smile some speed spin squat stand start ' +
+  'stay step steps still stop straight stretch surprise surprised switch take talking tell ten thank ' +
+  'thanks that the then there this three to touch tour turn two up wait walk walking wave waving where ' +
+  'whisper window with yawn you your'
 ).split(' ')
 
 /** Real words that would pass for a slip: "let's go to the sea" is not "to the seat", nor a sign somebody to sing. */
 const real = new Set(
   (
     'act add alter aurora bail ban bars beard bearing bee begun ben bet bets boom boot both bother brian ' +
-    'bring bunch bus buy buys cap car cart center chai chase chat cheese chin choir clause click coarse cold ' +
-    'compute create creates creator cue cut decade decode die dive drove drums drunk exits failing falling ' +
-    'fat fee filing filling fin finer fist flour font forgot freeing fur god grain grass greet had hall hat ' +
-    'hell her homer joe kid ladder lap late latter leader leaking leaks leaves lesser letter lie lies liking ' +
-    'lively lives living log loo lose lot lots mad man may meat men mercy met meter mid milk min mode moose ' +
-    'mount mum muse naughty net pace paint pane pants past paste path paused pay per pie piece pin pint ' +
-    'pitch plan plane plans players posse quiet quit quite quote rails ram ran rat read ready red rocks rod ' +
-    'roots rot running sake salt salut sat sea seen self series serve set shell shield shirt shore shot sign ' +
-    'sin sing slave sloppy smell socks sole son sore sort spaces spies spinner spinners stairs star staring ' +
-    'starry state states steal steel steve stool stoop stops store stores taking tale tan tap taught tax ' +
-    'teach tech tells theme thin think thinks thirty tie tied ties tight tim tree tried tries trying types ' +
-    'urn vice wet whole widow wiring write years'
+    'bring bunch bus buy buys cap car cart center chai chase chat cheese chin choir clause click coarse ' +
+    'cold compute create creates creator cue cut decade decode die dive drove drums drunk exits failing ' +
+    'falling fat fee filing filling fin finer fist flour font forgot freeing fur god grain grass greet had ' +
+    'hall hat hell her homer joe kid ladder lap late latter leader leaking leaks leaves lesser letter lie ' +
+    'lies liking lively lives living log loo lose lot lots mad man may meat men mercy met meter mid milk ' +
+    'min mode moose mount mum muse naughty net pace paint pane pants past paste path paused pay per pie ' +
+    'piece pin pint pitch plan plane plans player players posse quiet quit quite quote rails ram ran rat read ' +
+    'ready red rocks rod roots rot running sake salt salut sat sea seen self series serve shell shield ' +
+    'shirt shore shot sign sin sing slave sloppy smell socks sole son sore sort spaces spies spinner ' +
+    'spinners stairs star staring starry state states steal steel steve stool stops store stores taking ' +
+    'tale tan tap taught tax teach tech tells theme thin think thinks thirty tie tied ties tight tim tree ' +
+    'tried tries trying types urn vice wet whole widow wiring write years'
   ).split(' ')
 )
 
@@ -83,7 +84,8 @@ export function mend(text: string, scene: Vocabulary): string | undefined {
     )
     return first && `${first} ${word.slice(first.length)}`
   }
-  const mended = text.replace(/[a-z']+/gi, (typed) => {
+  // "Stoooop!" No word has one letter three times running.
+  const mended = text.replace(/([a-z])\1{2,}/gi, '$1').replace(/[a-z']+/gi, (typed) => {
     const word = typed.toLowerCase()
     if (word.length < 3 || word.includes("'") || known.includes(word) || real.has(word)) return typed
     return meant(word, known) ?? apart(word) ?? typed
