@@ -227,6 +227,9 @@ const LOOK_MS = 4000
  */
 const FIRST_STEP_MS = 60
 
+/** How soon after "This is as big as I get." another press of the same button needs no answer. */
+const SAME_REFUSAL_MS = 3000
+
 /** An utterance that is not yet sent or dropped. */
 interface PendingTranscript {
   controller: AbortController
@@ -337,6 +340,8 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
   const heldLineRef = useRef('')
   // How the avatar agrees to the order just given, until that is said or the scene has refused it.
   const assentRef = useRef('')
+  // What the avatar could not do a moment ago, so a button pressed again and again gets one answer.
+  const refusalRef = useRef({ trouble: '', at: 0 })
   // The utterances not yet sent or dropped, in the order they were spoken, one request each to the server's
   // transcription, and when the last of them has been dealt with.
   const transcribingRef = useRef(new Set<PendingTranscript>())
@@ -559,6 +564,7 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
     expectMoreSpeech(false)
     heldLineRef.current = ''
     assentRef.current = ''
+    refusalRef.current.at = 0
   }
 
   /** Say and show a line of the avatar's own, which no model wrote. */
@@ -661,7 +667,10 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
         else if (event.type === 'help') turns.sayLine(helpLine(director.stage))
         else if (event.type === 'refused') {
           assentRef.current = ''
-          turns.sayLine(refuse(event.trouble))
+          const { trouble, at } = refusalRef.current
+          const now = Date.now()
+          refusalRef.current = { trouble: event.trouble, at: now }
+          if (trouble !== event.trouble || now - at > SAME_REFUSAL_MS) turns.sayLine(refuse(event.trouble))
         }
       }),
     []

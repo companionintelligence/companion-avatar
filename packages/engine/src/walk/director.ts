@@ -132,6 +132,9 @@ export type Trouble =
   | 'space'
   | 'near'
   | 'already'
+  /** As big, or as small, as it can be. */
+  | 'largest'
+  | 'smallest'
   /** Nothing here can be picked up. */
   | 'carry'
   | 'unknown'

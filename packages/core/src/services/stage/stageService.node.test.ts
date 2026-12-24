@@ -7,11 +7,13 @@ import {
   direct,
   director,
   enterStage,
+  fitUnder,
   leaveStage,
   onStageEvent,
   sensedFloor,
   setSensedFloor,
   setStageStatus,
+  sight,
   takeOrders
 } from './stageService'
 
@@ -87,6 +89,36 @@ test('the avatar grows and shrinks in steps, within limits, and can go back to l
   expect(sizes('bigger', 9)).toBe(1.6)
   expect(sizes('smaller', 20)).toBe(0.5)
   expect(sizes('life')).toBe(1)
+})
+
+test('says so when it can grow or shrink no further', () => {
+  const refusals = () =>
+    events.splice(0).flatMap((event) => (event.type === 'refused' ? [event.trouble] : []))
+  const ask = (size: 'bigger' | 'smaller' | 'life') => {
+    direct({ do: 'size', size })
+    return refusals()
+  }
+  expect(ask('life')).toEqual(['already'])
+  expect([ask('bigger'), ask('bigger'), ask('bigger')]).toEqual([[], [], []])
+  expect(ask('bigger')).toEqual(['largest'])
+  while (StageState.get().size > 0.5) expect(ask('smaller')).toEqual([])
+  expect(ask('smaller')).toEqual(['smallest'])
+
+  // Under a low ceiling: the scene measures it once a size has been asked for.
+  ask('life')
+  Object.assign(sight, { life: 0.98, size: 0.98 })
+  ask('bigger')
+  expect(fitUnder(1.139)).toBe(1.13)
+  expect(refusals()).toEqual([])
+  sight.size = 0.98 * 1.13
+  ask('bigger')
+  expect([fitUnder(1.139), StageState.get().size]).toEqual([1.13, 1.13])
+  expect(refusals()).toEqual(['largest'])
+  // Another avatar that does not fit has asked for nothing.
+  expect(fitUnder(1.05)).toBe(1.05)
+  expect(refusals()).toEqual([])
+  Object.assign(sight, { life: 1, size: 1 })
+  ask('life')
 })
 
 test('an unchanged status is not published, because it is offered every frame', () => {

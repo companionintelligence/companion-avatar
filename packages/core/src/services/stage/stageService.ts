@@ -62,17 +62,40 @@ export function onStageEvent(listener: Listener): () => void {
   return () => listeners.delete(listener)
 }
 
+const tell = (event: StageEvent) => {
+  for (const listener of [...listeners]) listener(event)
+}
+
 const smallest = 0.5
 const largest = 1.6
+const atLimit = { bigger: 'largest', smaller: 'smallest', life: 'already' } as const
+/** Whether the visitor has just asked for more, and the room may be too low for it. */
+let growing = false
+
+/** Say so when a change of size that was asked for changes nothing. */
+function resize(asked: keyof typeof atLimit) {
+  const { size } = StageState.get()
+  const next = asked === 'life' ? 1 : size + (asked === 'bigger' ? 0.2 : -0.2)
+  const fit = Math.round(Math.min(largest, Math.max(smallest, next)) * 100) / 100
+  growing = asked === 'bigger'
+  if (fit === size) tell({ type: 'refused', action: { do: 'size', size: asked }, trouble: atLimit[asked] })
+  else setStageStatus({ size: fit })
+}
+
+/** Keep to a size that the room is high enough for, and give back what has come of it. */
+export function fitUnder(most: number): number {
+  const size = Math.min(StageState.get().size, Math.floor(most * 100) / 100)
+  setStageStatus({ size })
+  if (growing && size * sight.life < sight.size + 1e-3)
+    tell({ type: 'refused', action: { do: 'size', size: 'bigger' }, trouble: 'largest' })
+  growing = false
+  return size
+}
 
 export const director = new Director(emptyStage, {
   onEvent(event) {
-    if (event.type === 'size') {
-      const { size } = StageState.get()
-      const next = event.size === 'life' ? 1 : size + (event.size === 'bigger' ? 0.2 : -0.2)
-      setStageStatus({ size: Math.round(Math.min(largest, Math.max(smallest, next)) * 100) / 100 })
-    }
-    for (const listener of [...listeners]) listener(event)
+    if (event.type === 'size') resize(event.size)
+    tell(event)
   }
 })
 
@@ -87,6 +110,7 @@ export function setStageStatus(change: Partial<StageStatus>): void {
 /** A new scene: the avatar stands at its start. */
 export function enterStage(stage: Stage): void {
   director.enter(stage)
+  growing = false
   setStageStatus({ ...atRest, ready: StageState.get().ready, size: StageState.get().size })
 }
 

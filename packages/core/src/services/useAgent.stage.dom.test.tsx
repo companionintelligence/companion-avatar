@@ -245,6 +245,20 @@ it('says why when an order cannot be carried out', async () => {
   expect(stage.REFUSALS.seat).toContain(spoken.at(-1))
 })
 
+it('answers a button that is pressed again and again once, and words every time', async () => {
+  const { stage, say, walk } = await mount()
+  const press = async () => {
+    act(() => void stage.direct({ do: 'size', size: 'life' }))
+    await walk(0.1)
+  }
+  await press()
+  await press()
+  await press()
+  expect(spoken).toEqual(stage.REFUSALS.already)
+  await say('Go back to your normal size')
+  expect(spoken).toEqual([...stage.REFUSALS.already, ...stage.REFUSALS.already])
+})
+
 it('lists what can be asked for, sentence by sentence', async () => {
   const { say } = await mount()
   await say('What can I say?')

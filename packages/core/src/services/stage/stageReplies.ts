@@ -76,6 +76,8 @@ export const REFUSALS: Record<Trouble, readonly string[]> = {
   space: ['I’m out of room this way.', 'There’s no more room that way.'],
   near: ['This is as close as I can get.'],
   already: ['That’s done already.'],
+  largest: ['This is as big as I get.'],
+  smallest: ['This is as small as I get.'],
   carry: ['I can’t pick things up, but I can show you.'],
   unknown: ['I’m not sure what you mean.']
 }

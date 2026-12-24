@@ -18,6 +18,7 @@ import {
   aimed,
   director,
   enterStage,
+  fitUnder,
   onStageEvent,
   sensedFloor,
   setStageStatus,
@@ -232,9 +233,7 @@ export function Stage({
     const asked = StageState.get().size
     if (asked > 1 && asked !== fitted.current && !real) {
       const { feet, now } = stageAnchors(group)
-      const most = headroom(group, feet, (headHeight() - now.y) / now.size)
-      fitted.current = Math.min(asked, Math.floor(most * 100) / 100)
-      setStageStatus({ size: fitted.current })
+      fitted.current = fitUnder(headroom(group, feet, (headHeight() - now.y) / now.size))
     }
     const size = life * StageState.get().size
     const growing = Math.abs(size - sight.size) > 1e-3
