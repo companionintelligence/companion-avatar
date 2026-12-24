@@ -34,7 +34,7 @@ try {
   await page.screenshot({ path: join(outputDir, 'web-chat-reply.png') })
 
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
-  const dialog = page.getByRole('dialog', { name: 'Connection settings' })
+  const dialog = page.getByRole('dialog', { name: 'Settings', exact: true })
   await dialog.waitFor({ timeout: 10_000 })
   await page.screenshot({ path: join(outputDir, 'web-settings-overview.png') })
 

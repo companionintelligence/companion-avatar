@@ -3,7 +3,7 @@
  * Capture a short, truthful demo of the canonical web companion.
  *
  * The demo runs the real app in deterministic script mode, keeps the activation
- * gate visible, sends two real UI turns, opens Connection truth in Settings, and
+ * gate visible, sends two real UI turns, opens the Connection check in Settings, and
  * records both the browser viewport and key stills. It is intentionally silent:
  * the script provider and avatar embodiment are the subject, not a claim that a
  * live CI-Server memory or TTS backend is connected.
@@ -32,7 +32,7 @@ const stills = [
   ['01-onboarding-unverified', 'Fresh onboarding with an unverified session'],
   ['02-demo-ready', 'Explicit deterministic demo mode after closing onboarding'],
   ['03-first-answer', 'First scripted companion response in the Chat Log'],
-  ['04-connection-truth', 'Connection truth surface in Settings'],
+  ['04-connection-truth', 'Connection check in Settings'],
   ['05-second-answer', 'Second turn after returning to the companion surface']
 ]
 
@@ -113,7 +113,7 @@ async function main() {
     await captureStill(page, '03-first-answer')
 
     await page.getByRole('button', { name: 'Settings', exact: true }).click()
-    await page.getByText('Connection truth', { exact: true }).waitFor({ state: 'visible', timeout: 10000 })
+    await page.getByText('Connection check', { exact: true }).waitFor({ state: 'visible', timeout: 10000 })
     await page.waitForTimeout(1200)
     await captureStill(page, '04-connection-truth')
 
