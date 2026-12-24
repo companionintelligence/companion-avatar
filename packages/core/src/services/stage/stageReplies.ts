@@ -64,7 +64,7 @@ export const ACKNOWLEDGEMENTS: Record<Heading, readonly string[]> = {
 /** At the end of a tour, so the visitor knows that was all of it. */
 export const TOURED = 'That’s everything here. Ask me about anything you’d like to see again.'
 
-/** A gesture that needs words: leaning over with a hand by the mouth and saying nothing is a strange secret. */
+/** For the one gesture that needs words: leaning over with a hand by the mouth. */
 export const SECRETS = ['I rehearse my wave when you’re not looking.', 'I still can’t whistle.'] as const
 
 export const REFUSALS: Record<Trouble, readonly string[]> = {
@@ -98,6 +98,9 @@ function settled(action: Action): string | undefined {
   return undefined
 }
 
+/** What is whispered while the avatar leans over. */
+export const secret = () => next('whisper', SECRETS)
+
 /** Something to say as an order starts. Nothing for gestures and turns, which answer for themselves. */
 export function acknowledge(actions: readonly Action[]): string | undefined {
   // A thing being shown has its own line, said as the walk to it starts.
@@ -106,11 +109,8 @@ export function acknowledge(actions: readonly Action[]): string | undefined {
   const told = actions.filter((action) => speaks(action) || action.do in ACKNOWLEDGEMENTS)
   // "Wait, come back" is answered by the coming, and "stand up and follow me" by the following if it stands.
   const first = told.find((action) => action.do !== 'stay' && !settled(action)) ?? told[0]
-  if (first && speaks(first)) return undefined
-  if (first) return settled(first) ?? next(first.do, ACKNOWLEDGEMENTS[first.do as Heading])
-  return actions.some((action) => action.do === 'perform' && action.move === 'whisper')
-    ? next('whisper', SECRETS)
-    : undefined
+  if (!first || speaks(first)) return undefined
+  return settled(first) ?? next(first.do, ACKNOWLEDGEMENTS[first.do as Heading])
 }
 
 export const refuse = (trouble: Trouble) => next('no ' + trouble, REFUSALS[trouble])

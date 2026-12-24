@@ -271,6 +271,23 @@ it('smiles when asked to, without a word', async () => {
   expect([asked, spoken]).toEqual([[], []])
 })
 
+it('has words for a secret when it leans over to tell it, and not before', async () => {
+  const { stage, say, walk, chat } = await mount()
+  await say('Come here and tell me a secret')
+  expect(stage.ACKNOWLEDGEMENTS.come).toContain(spoken.join())
+  await walk(6)
+  expect(spoken).toHaveLength(2)
+  expect(stage.SECRETS).toContain(spoken[1])
+  // A button gets words too, and other ones.
+  act(() => void stage.direct({ do: 'perform', move: 'whisper' }))
+  const [first, second] = chat()
+    .slice(-2)
+    .map((line) => line.slice('Avatar: '.length))
+  expect(first).toBe(spoken[1])
+  expect(stage.SECRETS.filter((line) => line !== first)).toEqual([second])
+  expect(asked).toEqual([])
+})
+
 it('gives a tour, answers a question on the way, and says when that was all', async () => {
   const { stage, say, walk, chat } = await mount(pantry)
   await say('Give me a tour')

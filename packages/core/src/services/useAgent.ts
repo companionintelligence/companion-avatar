@@ -39,6 +39,7 @@ import {
   helpLine,
   onStageEvent,
   refuse,
+  secret,
   sentencesOf,
   takeOrders,
   TOURED
@@ -652,6 +653,9 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
         else if (event.type === 'say') {
           turns.assent()
           turns.sayLine(event.line)
+        } else if (event.type === 'perform' && event.move === 'whisper') {
+          turns.assent()
+          turns.sayLine(secret())
         } else if (event.type === 'feel') turns.look(LOOKS[event.feeling])
         else if (event.type === 'toured') turns.sayLine(TOURED)
         else if (event.type === 'help') turns.sayLine(helpLine(director.stage))

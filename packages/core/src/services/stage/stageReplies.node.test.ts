@@ -8,6 +8,7 @@ import {
   helpLine,
   movementSentences,
   refuse,
+  secret,
   sentencesOf
 } from './stageReplies'
 import { setStageStatus, sight } from './stageService'
@@ -78,8 +79,8 @@ test('a thing that is shown first speaks for itself, and one that is shown later
     expect(spoken(...orders)).toBeUndefined()
 })
 
-test('a secret is told in words, unless another order has something to say', () => {
-  expect(SECRETS).toContain(spoken({ do: 'perform', move: 'whisper' }))
+test('a secret is another one each time, and leaves the order before it its own answer', () => {
+  expect(new Set([secret(), secret()])).toEqual(new Set(SECRETS))
   expect(ACKNOWLEDGEMENTS.come).toContain(spoken({ do: 'come' }, { do: 'perform', move: 'whisper' }))
   expect(movementSentences()).toEqual(expect.arrayContaining([...SECRETS]))
 })
