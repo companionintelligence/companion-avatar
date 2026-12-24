@@ -44,6 +44,13 @@ it('says when somebody else stands in for the avatar that was asked for', () => 
   expect(screen.getByRole('alert')).toBeTruthy()
 })
 
+it('has nothing to say about an avatar that came at the second try', () => {
+  render(<Scene3DNotice lost={false} />)
+  files({ errors: ['/mine.glb'] })
+  act(() => AvatarState.set((state) => ({ ...state, selectedModel: '/mine.glb', failedModel: null })))
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
 it('waits a moment for the graphics to come back before it calls the view stopped', () => {
   const { rerender } = render(<Scene3DNotice lost />)
   expect(screen.queryByRole('alert')).toBeNull()
