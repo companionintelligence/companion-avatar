@@ -734,11 +734,17 @@ describe('a change of mind', () => {
     expect(after(show('bank'), 'bank', 'No, the other one', banks)).toEqual([show('spare')])
     expect(after(show('spare'), 'spare', 'No, the other one', banks)).toEqual([show('bank')])
     const stool = [{ id: 'stool', words: ['stool'], seat: true }]
-    expect(after({ do: 'sit', on: 'chair' }, 'chair', 'No, the other one', stool)).toEqual([])
+    for (const text of ['No, the other one', 'No, the other chair', 'The other chair, please'])
+      expect(after({ do: 'sit', on: 'chair' }, 'chair', text, stool), text).toEqual([])
   })
 
   test.each([
     'No, the other one',
+    // There is only this one.
+    'The other door',
+    'No, the other door, please',
+    'Go to the other door',
+    'The other terminal we had was louder.',
     'The other day I went out',
     'One or the other',
     'On the other hand, I like it'

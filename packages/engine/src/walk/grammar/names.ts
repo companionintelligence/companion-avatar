@@ -72,9 +72,10 @@ export function placed(rest: string, scene: Vocabulary) {
 const isOther = (one: Named, two: Named) => two.words.some((name) => one.words.includes(`other ${name}`))
 const alike = (one: Named, two: Named) => (one.seat ? two.seat : isOther(one, two) || isOther(two, one))
 
+const others = /^(?:(?:the|that|your) )?other\b(?: ones?\b)?/i
 /** "The other one", which is clear only where there are two of a kind and one of them was spoken of. */
 function theOther(phrase: string, scene: Vocabulary, seat?: boolean) {
-  const other = phrase.match(/^(?:(?:the|that|your) )?other\b(?: ones?\b)?/i)
+  const other = phrase.match(others)
   const last = other && scene.things?.find(({ id }) => id === scene.it)
   if (!last) return undefined
   const rest = phrase.slice(other[0].length)
@@ -91,6 +92,8 @@ function theOther(phrase: string, scene: Vocabulary, seat?: boolean) {
  */
 export function which(phrase: string, scene: Vocabulary, seat?: boolean, it = /^(?:it|them)\b/i) {
   const found = theOther(phrase, scene, seat) ?? findNamed(phrase, scene, seat)
+  // "The other window", where there is only the one that was spoken of.
+  if (found && found.id === scene.it && others.test(phrase)) return undefined
   if (found) return { id: found.id, rest: placed(found.rest, scene) }
   for (const [words, id] of [
     [that, scene.that],

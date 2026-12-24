@@ -105,8 +105,10 @@ function read(text: string, reading: Reading): Heard | undefined {
   const lead = text.slice(0, text.length - words.length)
   return scene.recent &&
     (about ||
-      /\b(?:and|now|no|nope|not|sorry|next|then|also|mean|meant|said)\b/i.test(lead) ||
-      /^(?:the )?other\b/i.test(words))
+      // "The other radio we had was louder" goes on, and asks for nothing.
+      (/^(?:the )?other\b/i.test(words)
+        ? !reading.loose
+        : /\b(?:and|now|no|nope|not|sorry|next|then|also|mean|meant|said)\b/i.test(lead)))
     ? likewise(scene.recent, about ? about[1] : words, { ...reading, depth: 1 })
     : undefined
 }
