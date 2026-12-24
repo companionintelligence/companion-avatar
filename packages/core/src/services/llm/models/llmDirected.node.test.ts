@@ -7,6 +7,8 @@ import { AvatarOptions } from '../../../components/scene/avatar/AvatarOptions'
 import { SCENES } from '../../../components/scene/environment/scenes'
 import { characterName } from '../../characters'
 import { leaveRealRoom, setRealRoom } from '../../stage/realRoom'
+import { sentencesOf } from '../../stage/stageReplies'
+import { recordingOf } from '../../tts/recordings'
 import type { DirectedConfig } from '../config/scriptedReply'
 import { llmDirected } from './llmDirected'
 
@@ -90,6 +92,38 @@ describe('a reply without a model', () => {
       expect(repliesOf('can-do')).toContain(await ask('What can you do?'))
     } finally {
       leaveRealRoom()
+    }
+  })
+
+  // A host is recorded, and the shared answers are not. "Coming." is always said in their recorded voice.
+  it.each([
+    ['june', 'retrofutura', 'I’m June, your guide on the night shift.'],
+    ['maya', 'kitchen', 'I’m Maya.'],
+    ['theo', 'workshop', 'I’m Theo, and I mend bicycles.'],
+    ['iris', 'observatory', 'I’m a character in this app, and my lines here were written in advance.'],
+    ['felix', 'record-shop', 'I’m a character in this app, and my lines here were written in advance.']
+  ])('leaves %s one voice in the visitor’s own room', async (character, id, introduction) => {
+    const before = AvatarState.get()
+    openScene(id)
+    AvatarState.set({ ...before, selectedModel: SCENES.find((scene) => scene.id === id)!.host! })
+    setRealRoom({ state: 'here' })
+    try {
+      const said = [await ask('Who are you?')]
+      expect(sentencesOf(said[0])).toEqual([
+        introduction,
+        'Ask me to come closer, take two steps back, follow you or wave.'
+      ])
+      for (const { responses, triggers } of catalogue.triggers)
+        if (responses.length) said.push(await ask(triggers[0]?.replace('…', 'this') ?? 'Who won the match?'))
+      const unspoken = said.flatMap(sentencesOf).filter((sentence) => !recordingOf(character, sentence))
+      expect(unspoken).toEqual([])
+      // Nothing of theirs is there to be offered or explained.
+      const { stage, guide } = SCENES.find((scene) => scene.id === id)!
+      const theirs = [...stage.things.map(({ line }) => line), ...guide!.topics.map(({ line }) => line)]
+      expect(said.filter((line) => theirs.includes(line))).toEqual([])
+    } finally {
+      leaveRealRoom()
+      AvatarState.set(before)
     }
   })
 

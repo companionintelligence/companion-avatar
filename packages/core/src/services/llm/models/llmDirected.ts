@@ -1,12 +1,15 @@
+import { emptyStage } from '@ci-avatar/engine/walk'
 import { AvatarState } from '../../../components/scene/avatar/avatarState'
+import type { SceneSpec } from '../../../components/scene/environment/scenes'
 import { openScene } from '../../../components/scene/environment/scenes/openScene'
-import { characterName } from '../../characters'
+import { characterFor, characterName } from '../../characters'
 import { EMOTIONS } from '../../emote/emoteTypes'
-import { inRealRoom } from '../../stage/realRoom'
-import { sentencesOf } from '../../stage/stageReplies'
+import { inRealRoom, RealRoomState } from '../../stage/realRoom'
+import { helpLine, sentencesOf } from '../../stage/stageReplies'
 import { guideReply } from '../config/guide'
 import { DIRECTED_RESPONSES_URL } from '../config/llmConfig'
 import { scriptedReply, type DirectedConfig } from '../config/scriptedReply'
+import { smallTalk } from '../config/smallTalk'
 import { urgentReply } from '../config/urgentReply'
 import { readLatestInterrupt } from '../llmInterrupt'
 import type { LLMParams, LLMResult } from '../llmTypes'
@@ -38,6 +41,42 @@ async function loadDirectedResponses(): Promise<DirectedConfig> {
   }
 }
 
+const first = (line: string) => sentencesOf(line)[0]
+
+/**
+ * The script the avatar answers from: the one of the open scene. In the visitor's own room only the host keeps to it,
+ * and only to what holds anywhere, such as the first sentence of their small talk. The next one is about their place.
+ * The answers that everybody shares are not recorded: with those a host would say "Hello" in the device's voice, and
+ * "Coming." in their own.
+ */
+function openScript(): Pick<SceneSpec, 'stage' | 'guide' | 'host'> | undefined {
+  const scene = openScene()
+  if (!inRealRoom()) return scene
+  if (!scene?.guide || characterFor(AvatarState.get().selectedModel) !== characterFor(scene.host))
+    return undefined
+
+  const { guide, host } = scene
+  const stage = { ...emptyStage, ...RealRoomState.get().stage }
+  const ask = first(helpLine(stage))
+  const topics = guide.topics
+    .filter(({ id }) => smallTalk.triggers.some(({ kind }) => kind === id))
+    .map((topic) => ({ ...topic, line: first(topic.line) }))
+  const honest = topics.find(({ id }) => id === 'real')?.line ?? first(guide.otherwise)
+  // Theo says no more than who he is: "I’m Theo, and I mend bicycles." Felix goes on "and this is my shop".
+  const name = guide.hello.match(/I’m \{name\}(, (your|and I) [^.]+)?\./)?.[0]
+  return {
+    stage,
+    host,
+    guide: {
+      ...guide,
+      hello: `${name ?? honest} ${ask}`,
+      topics,
+      otherwise: `${first(guide.otherwise)} ${ask}`,
+      asks: []
+    }
+  }
+}
+
 export async function llmDirected(params: LLMParams): Promise<LLMResult> {
   const { userMessage, interrupt, latestInterrupt, responseCallback, updateMessages, setThinking } = params
 
@@ -52,11 +91,10 @@ export async function llmDirected(params: LLMParams): Promise<LLMResult> {
   setThinking?.(true)
 
   try {
-    // A scene with a host has a script of its own. The rest share one file, and so does the visitor's own room:
-    // none of the scene's things are there.
-    const scene = inRealRoom() ? undefined : openScene()
+    // A scene with a host has a script of its own. The rest share one file.
+    const script = openScript()
     const name = characterName(AvatarState.get().selectedModel)
-    let directedResponse = urgentReply(userMessage) ?? (scene && guideReply(scene, userMessage, name))
+    let directedResponse = urgentReply(userMessage) ?? (script && guideReply(script, userMessage, name))
     // Several words, such as "Violet Orb", describe an avatar and are no name to give.
     if (!directedResponse)
       directedResponse = scriptedReply(
