@@ -69,7 +69,7 @@ if (detectSurfaceSync() === 'vision-pro') {
  * The loader never rejects: a missing config.json falls back to build-time
  * defaults, which is the normal case for the App Store build.
  */
-async function page(): Promise<React.ReactNode> {
+async function page(): Promise<React.ReactElement> {
   const runtime = await loadRuntimeConfig()
   LLMSettingsState.set(resolveLLMConfig(runtime))
   TTSSettingsState.set(resolveTTSConfig(runtime))
