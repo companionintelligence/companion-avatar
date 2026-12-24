@@ -68,10 +68,11 @@ Tests the 3D avatar animation system:
 
 ### 4. A Phone's Keyboard (`phone-keyboard.spec.ts`)
 The page in what a phone's keyboard leaves of it. No desktop browser has such a keyboard, so the page gets the numbers
-that an iPhone reported, or a window as low as an Android phone makes it:
+that an iPhone reported in the simulator, an estimate for a larger one, or a window as low as an Android phone makes it:
 - The avatar and the message box stay in view, the open chat makes room, and Send works although it takes the focus
+- A chat that is opened there stays open when the keyboard goes
 - The settings fit beside the keyboard, and stay where somebody scrolled to
-- On a phone on its side, a whole sheet scrolls
+- On a phone on its side, somebody can scroll a whole sheet
 
 ### 5. A Visit (`scenarios/visit.spec.ts`)
 One visitor uses the app from opening the kitchen to changing the scene, with the scripted replies and in real time:

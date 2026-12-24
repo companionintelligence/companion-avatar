@@ -16,6 +16,7 @@ interface Phone {
   beside: { height: number; top: number }
 }
 const IN_SAFARI: Phone = { width: 402, height: 714, clock: 0, beside: { height: 411, top: 272 } }
+// An estimate. Those above were read off an iPhone in the simulator.
 const LARGE_IN_THE_APP: Phone = { width: 440, height: 956, clock: 62, beside: { height: 577, top: 379 } }
 
 test.use({ hasTouch: true, isMobile: true })
