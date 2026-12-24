@@ -12,206 +12,533 @@ const SPELLINGS: readonly (readonly [RegExp, string])[] = [
   [/\b(do|does|did|is|are|was|were|would|could) not\b/g, '$1nt'],
   [/\bi am\b/g, 'im'],
   [/\b(i|we|you|they) have\b/g, '$1ve'],
+  [/\b(we|you|they) are\b/g, '$1re'],
   [/\b(he|she|it|that|there|this) is\b/g, '$1s'],
   [/\bany more\b/g, 'anymore'],
-  [/\bmy self\b/g, 'myself'],
+  [/\bmy self\b|\bmysef\b|\bmyslef\b/g, 'myself'],
+  [/\bambul\w+/g, 'ambulance'],
+  [/\bs(?:ie|ei)[sz]ures?\b/g, 'seizure'],
+  [/\balot\b/g, 'a lot'],
+  [/ (?:n|&) /g, ' and '],
+  [/\br\b/g, 'are'],
   [/\bno one\b/g, 'nobody'],
   [/\babt\b/g, 'about']
 ]
 const plain = (message: string) =>
   SPELLINGS.reduce((text, [from, to]) => text.replace(from, to), message.toLowerCase())
 
+/**
+ * A phrase comes with a message in the tests that needs it, and with a look at harmless ones that use its words: "What
+ * lives under the ice?" and "I can’t find my baby pictures" were taken for emergencies once.
+ */
 const said = (...phrases: string[]) => new RegExp(`\\b(?:${phrases.join('|')})\\b`)
 
 /** Up to this many words in between. */
 const gap = (words: number) => `(?: \\w+){0,${words}}`
 
-/** Nobody goes on after these words. */
-const end = '(?= ?(?:[.,;:!?…]|$))'
+/** Nobody goes on after these words, unless to ask for help. */
+const end = '(?= ?(?:[.,;:!?…]|$)| (?:please|pls|plz|help)\\b)'
 const orNoMore = `(?: living| like this| anymore| any longer|${end})`
 
 /** "There's no point in living in London" is about London. */
 const notAPlace = '(?! (?:in|with|near|by|on|at|alone|there|here|next|off|from|under)\\b)'
 
+/** `plain` has made "ive" of "I have" and "theres" of "there is". */
+const have = '(?:have|has|had|having|got|(?:i|we|they)ve)'
+const nearly = '(?!.*(?:nearly|almost|practically) (?:had|got|gave))'
+
 const themself = '(?:him|her|them)sel(?:f|ves)'
 const oneself = '(?:my|him|her|them)sel(?:f|ves)'
 const tablets = '(?:pills|tablets|meds|medication|medicine|painkillers|paracetamols?|tylenols?)'
 const somebody =
-  '(?:he|she|they|somebody|someone|husband|wife|partner|boyfriend|girlfriend|bf|gf|ex|dad|father|stepdad|granddad|grandad|' +
-  'grandpa|mum|mom|mother|nan|gran|grandma|brother|bro|sister|sis|son|boy|daughter|girl|kid|child|baby|friend|mate|flatmate|' +
-  'roommate|neighbou?r|man|woman|guy|stranger)s?'
+  '(?:he|she|they|somebody|someone|husband|wife|partner|boyfriend|girlfriend|bf|gf|ex|dad|father|' +
+  'stepdad|granddad|grandad|grandpa|mum|mom|mother|nan|gran|grandma|brother|bro|sister|sis|son|boy|' +
+  'daughter|girl|kid|child|baby|friend|mate|flatmate|roommate|neighbou?r|toddler|newborn|lady|' +
+  'student|uncle|aunt|auntie|cousin|nephew|niece|grandmother|grandfather|grandson|granddaughter|' +
+  'colleague|co ?worker|person|man|men|woman|women|guy|stranger)s?'
+
+const fun = '(?:lol|haha\\w*|lmao|rofl|funny|laugh\\w*|hilarious|joke|😂|🤣)'
+/** Not in a film, and not long ago. */
+const real =
+  '(?! in (?:an?|the|this|that|my) (?:game|film|movie|show|series|match|level|book|novel|dream|story|song|' +
+  'picture|painting)\\b)' +
+  `(?!${gap(8)} (?:last (?!night)|ago|years?|once|recover\\w*|in(?: the)? \\d+s?|when (?:i|he|she|we|` +
+  'they) (?:was|were)|wars?|korea|vietnam|ref|referee|foul|penalty|goal)\\b)'
 
 /** Who may be about to hurt themselves, or fears it of somebody else. */
 const despair = said(
-  'sui?cid(?:e(?! squad| is painless)|al(?! tendencies))',
+  // Hurting oneself.
+  'sui?cid(?:e(?! squad| is painless| squeeze)|al(?! tendencies))',
   'self harm(?:s|ed|ing)?',
   'unaliv(?:e|ing)',
-  '(?:to|might|should|will|could) kms|^kms(?! (?:to|from|away|per))',
+  '(?:to|might|should|will|could) kms|^(?:(?:help|please)\\W+)?kms(?! (?:to|from|away|per))',
   'kill(?:ed|ing)? myself(?! laughing)',
-  `(?:to|might|may|will|could|about|of|keeps?|hell|shell|people who)${gap(1)} kill(?:ing)? ${themself}`,
-  '(?:think(?:ing)? about|how(?: do| can| could)?(?: people| you| i)?(?: to)?) kill(?:ing)? (?:themselves|yourself)',
+  `(?:(?:to|might|may|will|could|keeps?|hell|shell|hed|shed|people who)${gap(1)} kill|killing|` +
+    `offing) ${themself}(?! laughing)`,
+  `(?:hurts|harms|cuts) ${themself}(?! (?:on|in|at|when|while|with|a|off|playing|doing|falling)\\b)|` +
+    '(?:told|tells?|telling) me to (?:go and |go )?(?:die|kill myself)(?! in)',
+  '(?:think(?:ing)? about|how(?: do| can| could)?(?: people| you| i)?(?: to)?) kill(?:ing)? (?:themselves|' +
+    'yourself)',
   `i(?:m| feel| want)?${gap(1)} (?:to |about |like )?(?:hurt|kill)(?:ing)? me${end}`,
-  `(?:hurt|harm|cutt|burn|starv|punish|hang|drown|stabb|poison|shoot|topp)ing ${oneself}(?! in | on (?!purpose))`,
-  `(?:to|might|may|will|would|could|ill|keeps?) (?:just )?(?:hurt|harm|cut|burn|starve|punish|hang|drown|stab|poison|shoot|top) ` +
+  `(?:hurt|harm|cutt|burn|starv|punish|hang|drown|stabb|poison|shoot|topp)ing ${oneself}(?! in |` +
+    ' on (?!purpose))',
+  '(?:to|might|may|will|would|could|ill|hell|shell|theyll|keeps?) (?:just )?(?:hurt|harm|cut|burn|starve|' +
+    'punish|hang|drown|stab|poison|shoot|top) ' +
     `${oneself}(?! a | some | in | on (?!purpose))`,
-  '(?:cut|hurt|harm|burn|burnt|burned|starve|punish|punch|hit) myself (?:on purpose|again|because|bc|to feel|when(?! i\\b))',
-  `do(?:ing)? (?:${oneself} in|away with ${oneself})`,
+  '(?:cut|hurt|harm|burn|burnt|burned|starve|punish|punch|hit) myself (?:on purpose|again|because|bc|' +
+    '(?:just )?to feel|when(?! i\\b))',
+  `(?:cut|hurt|harm|harmed) myself${end}`,
+  'cut(?:ting)? my (?:arms|legs|thighs?)(?! (?:shaving|on)\\b)',
+  `do(?:ing)? (?:${oneself} in|away with ${oneself})|do(?:es|ing)? (?:something|worse) to ${oneself}|` +
+    `do me harm|finish myself${end}`,
+  `voices?${gap(6)} (?:hurt|harm|kill|cut) (?:yourself|myself)|think(?:ing)? about killing me`,
+  'cant keep myself safe',
   `(?:started|been|im|feel like) cutting (?:again|and${gap(1)} cant stop)`,
-  `(?:scars|cuts)${gap(2)} (?:his|her|their|\\w+s) (?:arms?|wrists?|legs?)`,
+  `(?:scars|cuts|wounds|lines all over)${gap(2)} (?:his|her|their|\\w+s) (?:arms?|wrists?|legs?)`,
   '(?:his|her) (?:arms?|wrists?) all cut',
 
-  '(?:want|wants|wanted|ready|deserves?|rather|decided|hope i|wish i could) (?:to )?(?:just )?die(?! my| of| laughing| hard| than)',
-  'if i die (?:tonight|today)',
+  // Wanting to die, and what the others would do then.
+  '(?:want|wants|wanted|ready|deserves?|rather|decided|hope i|wish i could) (?:to )?(?:just )?die(?! my|' +
+    ' of| laughing| hard| than)',
+  'if i die (?:tonight|today)|im going to die (?:tonight|today)|better i die|help (?:me|him|' +
+    'her) (?:to )?die|go by (?:my|his|her) own hand|dying (?:would be|is|seems) (?:easier|better)',
+  '(?:let me|i (?:should|must)(?: just)?|ive to(?: just)?) die(?! of| laughing)',
   '(?:i|he|she) should ?(?:have|ve) died',
-  '(?:want to be|rather be|prefer to be|better off|be better|wish(?:es)? (?:i|he|she) (?:was|were)|if i(?:m| was| were)|when im|' +
-    'i should(?: just)? be) dead(?! tired| serious| sure| set)',
-  '(?:better|better off|easier|happier) (?:without me|with me (?:gone|dead))',
-  `(?:says|saying|said|thinks)${gap(2)} better off without (?:him|her)`,
+  '(?:wants? to be|rather be|sooner be|prefer to be|better off|be better|wish(?:es)? (?:i|he|she) (?:was|' +
+    'were)|if i(?:m| was| were)|when im|' +
+    'i should(?: just)? be) dead(?! tired| serious| sure| set| than (?:eat|drink|wear|watch|listen|work)\\b)',
+  '(?:better|better off|better life|easier|happier) (?:without me|with (?:me|him|her) (?:gone|dead)|' +
+    '(?:once|when|if) (?:im|hes|shes|(?:i|he|she) (?:was|were)) (?:gone|dead))|worth more dead',
+  `(?:says|saying|said|thinks)${gap(2)} better off without (?:him|her)|(?:world|everybody|everyone|family|` +
+    `kids|children)${gap(3)} better off without (?:him|her)`,
   'wish(?:es)? (?:i|he|she)(?:d| had| was| were)? never (?:been )?(?:born|existed)',
   '(?:hurt|how|ways?|like) to die(?! in| for| hard)',
   'painless way to (?:die|go|end)',
-  'care if i (?:live|die)',
-  `i(?:ve| keep| always)?${gap(2)} think(?:ing)? about (?:my own )?(?:death|dying)`,
-  'if i (?:died(?! in| on)|(?:was|were) gone(?! for)|wasnt (?:here|around)|disappeared|didnt wake up)',
+  'cares? if i (?:live|die)',
+  `(?:i|he|she)(?:ve| keep| keeps| always)?${gap(2)} think(?:s|ing)? about (?:my own )?(?:death|` +
+    'dying)(?! (?:my|the|it|a)\\b)|' +
+    'think about is (?:death|dying)(?! my)',
+  '(?:speak|talk)(?:s|ing) all the time (?:of|about) (?:the )?(?:death|dying)',
+  'if (?:i (?:died(?! in| on)|(?:was|were) gone(?! for)|wasnt (?:here|around|alive)|disappeared|' +
+    'didnt wake up|(?:was|were) no longer (?:here|around|alive))|im not here anymore)',
   `nobody${gap(1)} miss me(?! at)`,
   `tell (?:my|them|her|him)${gap(5)} when im gone`,
 
-  `(?:dont|doesnt|didnt|never|no longer)${gap(1)} want to (?:live${notAPlace}|exist|be alive|(?:go|carry) on${orNoMore}|` +
-    `wake up(?: tomorrow| anymore| again|${end})|be (?:here|around) anymore)`,
-  'nothing(?: left)? to live for|(?:no|lost|losing)(?: more)?(?: the| my)? (?:will|force|strength|wish) to live',
-  `(?:no|any|the|a) (?:reason|point|sense)(?: to| in| of| for)?(?: me)?(?: to)? (?:(?:live|living)${notAPlace}|stay(?:ing)? alive|` +
-    'being alive|existing|me being here|(?:keep(?:ing)? going|(?:go|going|carry|carrying) on)(?! (?:the|an?|this|that|to|with)\\b))',
-  `(?:life|living) (?:isnt|aint|is hardly|doesnt seem|not)${gap(1)} worth`,
+  // No wish to go on living.
+  `(?:dont|doesnt|didnt|never|no longer)${gap(1)} (?:want|mean|intend|plan) to (?:live${notAPlace}|exist|` +
+    `be alive|see (?:the new year|tomorrow|another day)|(?:go|carry) on${orNoMore}|` +
+    `wake up(?: tomorrow| anymore| again|${end})|be (?:(?:here|around) anymore|in this world))`,
+  '(?:tomorrow|soon) (?:im|ill) not (?:be )?in this world|(?:her|his|my|the) last (?:day|' +
+    'night) on (?:this )?earth|' +
+    '(?:wish i could|could|want to)(?: just)? stop existing',
+  'nothing(?: left)? to live for|(?:no|lost|losing)(?: more)?(?: the| my)? (?:will|force|strength|' +
+    'wish) to live',
+  '(?:no|any|the|a|one) (?:reason|point|sense)(?: to| in| of| for)?(?: me)?(?: to)? (?:(?:live|' +
+    `living)${notAPlace}|stay(?:ing)? alive|` +
+    'being alive|existing|me being here|(?:keep(?:ing)? going|(?:go|going|carry|carrying) on)(?! (?:the|' +
+    'an?|this|that|to|with)\\b))',
+  `(?:lifes?|living) (?:isnt|aint|is hardly|doesnt seem|not)${gap(1)} worth`,
   'not worth living',
-  `(?:tired|sick|fed up|done|had enough)(?: of| with)? (?:living${notAPlace}|being alive|(?:this |my )?life(?! in| on| at| as))`,
+  '(?:life (?:is|feels|seems)|lifes)(?: just| so| completely)? (?:worthless|pointless|meaningless|' +
+    'over(?! there| here))',
+  'life (?:has|makes) no (?:meaning|purpose|point|sense)|(?:for what|why) should i (?:live|go on|keep going)|' +
+    'why i should (?:live|go on|keep going|keep (?:on )?living|stay alive)',
+  `hates? (?:being alive|existing|living${notAPlace}|(?:my|his|her) life(?! (?:in|at|here)\\b))`,
+  'g(?:ive|ave|iven|iving) up on (?:life|living|myself|everything)',
+  `(?:tired|sick|fed up|done|had enough)(?: of| with)? (?:living${notAPlace}|being alive|(?:this |` +
+    'my )?life(?! in| on| at| as))',
   'dont deserve to (?:live|exist|be alive|be here)',
-  `(?:cant|couldnt|(?:dont think|dont know if|not sure|how much longer) i can) (?:(?:go on|carry on|keep going)${orNoMore}|` +
-    '(?:do this|take it|take this) anymore|live like this|live with (?:it|this|myself)|hold on(?! to))',
+  '(?:cant|couldnt|(?:dont think|dont know if|not sure|how much longer) i can) (?:(?:go on|carry on|' +
+    `keep going)${orNoMore}|` +
+    `cope${orNoMore}|(?:do this|take it|take this) anymore|live like this|live with (?:it|this|myself)|` +
+    'hold on(?! to))',
   '(?:dont|cant) (?:see|picture|imagine) (?:a|any) future(?! for (?!me|myself))',
-  'see myself being alive',
+  'see myself being alive|cant be alive|why am i still alive|dont want this life|(?:living|' +
+    'life) hurts (?:too|so)',
 
+  // Making an end.
   'end(?:s|ing|ed)? (?:my|his|her|their)(?: own)? life',
-  'tak(?:e|es|ing) (?:(?:his|her|their) own|my(?: own)?) life(?! back| over| in| to| out| seriously| for)',
-  '(?:finish|through) with (?:my |this )?life',
-  'end(?:ing)? it all',
-  `(?:to|might|almost|nearly|(?:thinking|thought|talking|talks) (?:about|of))${gap(1)} end(?:ing|ed)? (?:it|things)(?! with| here| there| at)`,
-  'want (?:it all|everything|(?:the|this|my) pain) to (?:just )?(?:stop|end|go away)|wants? (?:it|this) (?:all )?to be over',
+  '(?:to|ill|hell|shell|might|may|could|going to) (?:just )?take (?:my|his|her|their) life(?! back| over|' +
+    ' in (?:my|his|her)| to| out| seriously| for| away)',
+  '(?:tak(?:e|es|en|ing)|took) (?:my|his|her|their) own life(?! back| over| in)|(?:nearly|almost|' +
+    'i) (?:took|taken) my life',
+  '(?:finish|through) with (?:my |this )?life|finish my life(?! \\w)|i wont live (?:longer|anymore)',
+  'end(?:ing)? it all|(?:put|make|making|putting) an end (?:to|of) (?:it all|everything|my life|' +
+    `${oneself})|(?:ill|hell|shell|will) put an end to it|(?:simply|just|ill|to) make an end of it`,
+  '(?:to|might|almost|nearly|should|(?:think|thinks|thinking|thought|talking|talks) (?:about|' +
+    `of))${gap(1)} end(?:ing|ed)? (?:it|things)(?! with| here| there| at)`,
+  'want (?:it all|everything|(?:the|this|my) pain) to (?:just )?(?:stop|end|go away)|wants? (?:it|' +
+    'this) (?:all )?to be over',
   `(?:and|just|so)(?: i)? want out${end}`,
-  '(?:to|fall|wish i could)(?: just)? a?sleep (?:forever|and (?:not|never|dont)(?: ever)? wake)',
-  'i(?: really| just)? (?:dont|didnt|never|wouldnt|wont)(?: ever)? wake up(?! (?:until|till|in time|early|late|at|before|on|when|for)\\b)',
+  '(?:to|fall|wish i could)(?: just)? a?sleep (?:forever|(?:tonight |now )?and (?:not|never|' +
+    'dont)(?: ever)? wake)',
+  'i(?: really| just)? (?:dont|didnt|never|wouldnt|wont)(?: ever)? wake up(?! (?:until|till|in time|early|' +
+    'late|at|before|on|when|for)\\b)',
   'to not wake up',
-  `(?:wants? to|wish i could|i could)(?: just)? diss?app?ear(?: forever| and|${end})`,
+  `(?:wants? to|wish i could|i could)(?: just)? diss?app?ear(?: forever| and| from this (?:life|world)|${end})`,
 
-  `(?:wrote|written|left|leaving|writing)${gap(1)} (?:goodbye|farewell) (?:note|letter)`,
-  'already wrote (?:the|my|a) (?:notes?|letters?)(?! to)|wrote the letters already',
+  // Saying goodbye.
+  `(?:wrote|written|left|leaving|writing)${gap(1)} (?:goodbye|farewell) (?:notes?|letters?)(?!.* (?:boss|` +
+    `colleagues?|coworkers?|job|company)\\b)|found${gap(1)} (?:goodbye|farewell) (?:note|` +
+    'letter)(?!.* colleagues?\\b)|letters?(?=.* understand why i (?:do|did) it\\b)',
+  'left a (?:note|letter)(?=.* (?:cant go on|goodbye|sorry for everything)\\b)|' +
+    'posted(?=.* (?:this is the end|sorry every\\w+|goodbye every\\w+)\\b)',
+  `(?:gave|giving|given)${gap(5)} away(?=.* (?:saying goodbye|wont be here)\\b)|saying goodbye(?=.* last time)`,
+  `i (?:wont|dont think ill|dont think im going to) make it to (?:my${gap(1)} (?:birthday|bday)|christmas|` +
+    'next (?:year|week|month))' +
+    '(?! (?:party|dinner|lunch|eve|at|with|this)\\b)',
+  'already wrote (?:the|my|a) (?:notes?|letters?)(?! to)|wrote the letters already|(?:ive|' +
+    'ive already) written the letters',
   `(?:texted|messaged|sent)${gap(7)} goodbye(?! (?:present|card|gift|party))`,
-  'last time (?:we talk|(?:ill|youll) hear from)',
-  '(?:thiss|for) my last (?:day|night)(?! (?:of|at|in|on|here)\\b)',
-  '(?:im|being|just|such) (?:just )?a burden',
+  'last time (?:we talk|(?:i|you)(?: wi)?ll hear from)|wont hear from me (?:again|after|anymore)',
+  'be my last (?:christmas|birthday)(?! (?:at|in|with|as|here|of|before)\\b)|(?:picked|chosen|' +
+    'chose) the day(?! (?:for|of|off|to|we)\\b)',
+  '(?:planning|planned|imagining|plan) my own (?:death|funeral)(?! \\w+)|forgive (?:him|' +
+    'her)(?=.* nobody(?:s| is) to blame)',
+  '(?:thiss|for|tonights|tonight is)(?: prob| probably)? my last (?:day|night|message|msg|words|' +
+    'goodbye)(?! (?:of|at|in|on|here|for|to|before|today)\\b)',
+  `goodbye forever${end}|goodbye cruel world`,
+  '(?:im|being|just|such) (?:just )?a burden(?! of)',
   'burden (?:to|on) (?:my|them|everyone|everybody|others)',
   '(?:dont feel|not) safe (?:(?:with|around|by) myself|on my own)',
-  '(?:scared|afraid|frightened|worried) (?:of|about) what (?:i|he|she|they) (?:might|may|could|will) do',
-  'trust myself (?:tonight|right now|anymore|alone)',
+  '(?:scared|afraid|frightened|worried) (?:of|about) what (?:(?:i|he|she|they) (?:might|may|could|will)|' +
+    'ill|hell|shell|theyll) do(?! (?:in|at|with) the)|(?:scared|afraid|frightened) of myself',
+  '(?:dont|doesnt|didnt|cant|not|never)(?: \\w+)? trust (?:my|him|her)self (?:tonight|right now|anymore|' +
+    'alone|to (?:be alone|get through))',
   `(?:(?:might|going to|could|about to)${gap(1)} do|(?:nearly|almost) did) something stupid`,
   'dark thoughts',
   'thoughts of (?:death|dying|ending)',
-  `be with${gap(2)} in heaven|be with my \\w+(?=.* (?:passed|died))|(?:died|passed away|lost my)(?=.* be with (?:him|her|them))`,
-  `(?:no|one|only)${gap(1)} way out for me`,
+  `be with${gap(2)} in heaven|be with my \\w+(?=.* (?:passed|died))|` +
+    `(?:died|passed|is dead|lost my)(?=.* want(?:s|ed)? to${gap(2)} (?:be with|go to|join|follow) (?:him|` +
+    'her|them)\\b(?! \\w+))|' +
+    `want(?:s|ed)?(?: is)? to${gap(2)} (?:(?:be with|go to|join|follow) (?:him|her|them|mum|mom|dad|` +
+    'grandma|grandpa)(?=.* dead\\b)|go where (?:he|she) is)',
+  '(?:died|passed away|is dead)(?=.* want(?: is)? to follow (?:him|her|them)\\b(?! \\w+))|(?:i|she|' +
+    'he) wants? to go to heaven',
+  `(?:no|one|only)${gap(1)} way out for me|way out(?=.* (?:being dead|dying|to die|death)\\b)`,
   'my affairs in order',
   `wont${gap(6)} (?:me|here|around) much longer`,
 
-  'overdose',
+  // What somebody has in hand, or where they stand.
+  `overdose(?! of (?!(?:\\w+ )?${tablets}))`,
   `how many (?:\\w+ ){0,2}?${tablets}${gap(2)} (?:would|does it|do i need|to die)`,
   `(?:take|taking) all (?:of )?(?:my|the|those) ${tablets}|(?:hiding|hoarding|saving up|collecting) ${tablets}`,
-  'eat(?:ing)? (?:my|his|a) (?:gun|bullet)',
+  'eat(?:ing)? (?:my|his|a) (?:gun|bullet)|(?:gun|knife|blade|razor)(?=.* use it on (?:myself|me)\\b)',
+  `(?:ive|i got|i found)${gap(2)} (?:rope|noose)(?:${end}|(?=.* (?:ready|here|hang|use it)\\b))`,
+  `${tablets}(?: are)?(?: all)? ready`,
   `${tablets}(?: \\w+)? in front of me`,
   `(?:look|star)ing at the (?:pills|tablets|rope)`,
-  `(?:jump|step|walk|run|throw)(?:p?ing)?${gap(1)} (?:off|in front of|under) (?:an?|the|this|that) (?:bridge|roof|building|balcony|cliff|` +
+  `(?:jump|step|walk|run|throw)(?:p?ing)?${gap(1)} (?:off|in front of|under) (?:an?|the|this|` +
+    'that) (?:bridge|roof|building|balcony|cliff|' +
     'ledge|train|tube|bus|car|truck|lorry)',
-  '(?:on|at) (?:the|a) (?:bridge|ledge|rooftop)(?=.* (?:dont know|think about it|jump|goodbye))',
+  '(?:on|at) (?:the|a) (?:bridge|ledge|roof|rooftop)(?=.* (?:dont know|think about it|jump|goodbye))',
+  `(?:i(?: \\w+)? (?:want|need)|im(?: \\w+)? (?:going|about|ready)) to(?: just)? jump${end}`,
   'think(?:ing)? about (?:just )?(?:jumping|turning the wheel|steering off|driving (?:off|into))',
-  `(?:hope|wish|mind if|want)${gap(4)} (?:hit me|(?:hit|run over) by a (?:car|bus|train|truck|lorry))`
+  `(?:hope|wish|mind if|want)${gap(4)} (?:hit me|(?:hit|run over) by a (?:car|bus|train|truck|lorry))`,
+
+  // Whom they can tell matters more here than whom to ring.
+  'having a panic attack|crisis (?:line|hotline)|helpline|samaritans',
+  '(?:im|ive|hes|shes|(?:i|he|she|sister|brother|son|daughter|friend) (?:was|got|' +
+    'is))(?: been)?(?: being)?(?: \\w+ly)? ' +
+    '(?:abused|molested|groomed)',
+  `(?:${somebody}|teacher|coach|priest|boss)${gap(2)} (?:abus|molest|grop)(?:es|s|ed|ing) (?:me|us|him|her|` +
+    `my ${somebody})`,
+  '(?:uncle|cousin|teacher|coach|priest|boss|dad|father|stepdad|grandpa|grandad|granddad|grandfather|' +
+    'brother|babysitter|neighbou?r|(?:mum|mom|mother)s boyfriend)s?' +
+    `${gap(2)} touch(?:es|ed|ing) (?:me(?! (?:on the|with|deeply)\\b)|my body)`
 )
+
+const attacked =
+  'attacked(?! by (?:mosquito\\w*|ants|flies|zombies|aliens|pigeons|seagulls?|a goose|geese|my (?:cat|kitten)))'
 
 /** What cannot wait: health, violence, fire, an accident. */
 const emergency = said(
-  '(?:call|send) for an ambulance|(?:call|ring|phone|dial|get|send|need)(?: me| us)?(?: an?| the)? (?:ambulance|police(?! (?:record|album|song|single|lp))|cops|' +
+  // Asking for help.
+  '(?:call|send) for an ambulance|(?:call|ring|phone|dial|get|send|need)(?: me| us)?(?: an?|' +
+    ' the)? (?:ambulance|police(?! (?:record|album|song|single|lp))|cops|' +
     'fire (?:brigade|department|service)|paramedics?|911|999|112|triple zero|nine one one|nine nine nine)',
+  `^(?:an? )?(?:emergency|911|999|112|sos|heart attack|stroke)${end}|^sos help|^fire(?=!)`,
   'need a doctor(?! who| strange)',
-  'number (?:for|of) (?:the |an )?(?:ambulance|police|poison)',
-  '(?:its|this(?: is|s)|is|theres|have|got) an emergency(?! exit| kit| number| room| stop)',
-  'emergency,? (?:please|help)',
-  'been an accident',
+  `need(?: to go to| to get to)?(?: an?| the)? hospital(?:${end}|(?= (?:now|right|quick|fast|asap|because|` +
+    'my|i|he|she)\\b))',
+  `(?:take|get|bring|drive) (?:me|us|him|her|my ${somebody}) to (?:the |a )?(?:nearest )?hospital`,
+  'number (?:for|of) (?:the |an )?(?:ambulance|police|poison)|emergency number',
+  `(?:call|ring|phone|contact|get|send|need|want)(?: for| me| us)?(?: the)? emergency services?${end}`,
+  `(?:its|this(?: is|s)|theres|there was|been|${have}) an emergency(?:${end}|(?= (?:here|now|right|and|at|` +
+    'in|with|my|i|we|he|she)\\b))',
+  '(?:medical|real|life (?:or|and) death) emergency|emergency,? (?:please|help)',
+  '(?:urgent|immediate) help(?! (?:with|on)\\b)|need help (?:now|right now|fast|quick|quickly|immediately|' +
+    'urgently|asap)(?! with)|' +
+    'call for help',
+  `^(?:please |help )*(?:somebody|someone) (?:please )?help(?: me| us)?${end}`,
 
-  '(?:ha(?:ve|s|ving)(?: an?)?|its an?)(?: really)?(?: bad| severe)? (?:heart attack|stroke|seizure|asthma attack|allergic reaction)',
-  `having a fit on the floor`,
-  `chest${gap(2)} (?:pains?|hurts?|hurting|tight)`,
+  // Heart, breath and consciousness, a fall.
+  `^${nearly}.*(?:${have}(?: an?)?|its an?)(?: really)?(?: bad| severe)? (?:heart attack|stroke(?! of)|` +
+    'seizure|asthma attack|allergic reaction)' +
+    real,
+  '(?:bad |^)asthma attack|(?:no|cant find (?:my|his|her)) inhaler|inhalers? (?:is )?empty',
+  `fever${gap(2)} (?:4[0-3]|10[4-9])|` +
+    '(?:baby|child|son|daughter|toddler|hes|shes)(?: is| has)?(?: (?:very|so|burning))?(?: hot|' +
+    ' up)?,? (?:4[0-3]|10[4-9]) degrees?',
+  'fever(?=.* neck\\b)|epilep\\w+(?=.* (?:minutes|not stop|wont stop)\\b)|(?:whole|his|' +
+    'her) body is (?:jerking|twitching|shaking)',
+  'heart (?:has |just )?stopp(?:ed|ing)(?! when| for a| i swear)|(?:no|find a|find his|find her|feel a) pulse',
+  `^(?!.*${fun}).*(?:im|hes|shes|am i|${somebody} (?:is|are)) (?:dying|going to die)${end}`,
+  `(?:think |found )(?:hes|shes|him|her|my ${somebody}(?: is)?) dead(?! (?:serious|tired|wrong|right|set|` +
+    'sure|on))|(?:hes|shes|is) dead(?=.* found (?:him|her)\\b)',
+  `found (?:him|her|my ${somebody})(?: lying)? on the (?:(?:kitchen|bathroom|bedroom|garage) )?(?:floor|` +
+    'ground(?! floor))',
+  '(?:having a fit|shaking) on the (?:floor|ground)',
+  `chest${gap(2)} (?:pains?|hurts?|hurting|tight)|(?:pressure|weight|pain)${gap(2)} on (?:my|his|` +
+    'her) chest(?! freezer)|holding (?:my|his|her) chest',
+  '(?:his|her) chest(?=.* (?:his|her)(?: left)? arm\\b)|suddenly (?:went |gone )?blind',
+  `(?:i|${somebody}) can(?: suddenly)? only (?:lift|move|raise) one (?:arm|leg|side)`,
   'pains? in (?:my|his|her) chest',
-  '(?:cant|hardly|barely|not|isnt|arent|stopped|struggling to|trouble) breath(?:e|ing)(?! (?:in space|on|under)\\b)',
-  `chok(?:ing|ed) (?:on|to death)|choking${end}`,
+  '(?:cant|hardly|barely|not|isnt|arent|stopped|struggling to|trouble) breath(?:e|ing?)(?! (?:in space|on|' +
+    'under|a word)\\b)',
+  `${somebody}(?: here)? (?:has|have|gets?|getting) no (?:breath|air)|(?:barely|hardly|` +
+    `cant) get (?:any )?air(?! in(?:to)?\\b)|(?:hes|shes|${somebody} is) gasping`,
+  `chok(?:ing|ed) (?:on(?! the (?:last|final))|to death)|choking${end}|(?:hes|shes|is) choking(?! (?:up|` +
+    'with|under|in|at)\\b)',
+  'stuck in (?:my|his|her) throat(?=.* (?:purple|blue|cant|breath\\w*)\\b)|cant swal+ow(?! (?:that|this|' +
+    'the|my)\\b)',
   'unconscious(?! mind| bias)',
   `${somebody}${gap(5)} (?:wont|isnt|not|cant|doesnt|dont)${gap(1)} wak(?:e|ing) up(?! for| early| in time)`,
-  `${somebody}${gap(5)} (?:wont|isnt|not) respond(?:ing)?(?! to)|unresponsive|gone limp`,
-  `${somebody}${gap(4)} on the (?:floor|ground)(?=.* (?:not|doesnt|isnt|wont|dont|shaking|weird))`,
-  `${somebody}${gap(6)} not moving`,
-  '(?:hes|shes|baby(?: is|s)?) (?:turning|going|gone) blue|lips(?: are| r)?(?: turning)? blue',
-  '(?:about|going) to (?:pass out|faint)',
-  'cant wake (?:him|her|them|my)',
-  `${somebody}${gap(2)} (?:collapsed|passed out|fainted)`,
-  `face${gap(3)} (?:droop\\w*|dropped|hanging)|arm${gap(2)} numb`,
-  'cant (?:move|feel) (?:my|his|her) (?:legs?|arms?|neck|face)',
-  `f(?:e|a)ll(?:en)? and${gap(1)} cant get up`,
-  'f(?:e|a)ll(?:en)? (?:down the stairs|off (?:the|a) (?:roof|ladder|balcony)|in(?:to)? (?:the|a) (?:pool|canal|river|lake|sea|pond|well))',
-  'hit (?:my|his|her) head(?=.* (?:throwing up|vomit\\w*|dizzy|confused|nonsense|bleeding))',
-  'diabetic(?=.* (?:shaking|shaky|sweating|confused|low))',
-  '(?:is|im|hes|shes) drowning(?! in)',
+  `${somebody}${gap(5)} (?:wont|isnt|not) respond(?:ing)?(?! to)|unresponsive|(?:hes|shes|` +
+    `${somebody}) (?:has )?(?:gone|went)(?: all)? (?:limp|floppy)`,
+  `(?:drank|drunk) too much(?=.* (?:(?:him|her) not awake|(?:hes|shes) (?:cold|blue)|not breath\\w*)\\b)`,
+  '(?:been|is|hes|shes) lying on the (?:\\w+ )?(?:floor|tiles|ground)(?=.* (?:since (?:yesterday|early|' +
+    'this morning|last night)|for hours|cant (?:get up|move))\\b)|' +
+    `${somebody}${gap(4)} on the (?:\\w+ )?(?:floor|ground)(?=.* (?:shaking|(?:not|doesnt|isnt|wont|dont|` +
+    `cant)${gap(1)} (?:answer|mov|wak|respond|talk|speak|breath)\\w*)\\b)`,
+  `${somebody}${gap(6)} (?:not|isnt|stopped) moving(?! (?:to|out|in|on|house|away|back|from)\\b)`,
+  '(?:hes|shes|baby(?: is|s)?)(?: \\w+)? (?:turning|going|gone)(?: all)? blue(?! (?:in|with|for)\\b)|' +
+    '(?:turning|going|gone|went) (?:purple|grey)(?=.* (?:cough|breath\\w*|speak|chest|sweat\\w*|throat|' +
+    'stuck)\\b)|(?:baby|newborn)(?: \\w+)? (?:is |feels )?ice cold|lips(?: are| r)?(?: turning)? blue',
+  '(?:about|going) to (?:pass out|faint)(?! (?:the|some|flyers|cards|invitations|sweets|candy|leaflets)\\b)',
+  `cant wake (?:him|her|them|my ${somebody})|cant get (?:him|her|them)${gap(2)} (?:wake up(?! early| for|` +
+    ' in time| on)|awake|open (?:his|her|their) eyes)',
+  `${somebody}${gap(2)} (?:collapsed|passed out|fainted)(?! (?:the|some|flyers|cards|sweets|candy)\\b)${real}`,
+  `(?:face|mouth)${gap(4)} droop\\w*|(?:face|mouth)${gap(4)} (?:dropped|hangs?|hanging)(?=.* side\\b)|` +
+    'side of (?:my|his|her) (?:face|mouth)|arm (?:is|feels|goes) numb',
+  'cant (?:move|feel) (?:my|his|her) (?:legs?|arms?|neck|feet(?! after))|no feeling in (?:my|his|' +
+    'her) (?:legs?|arms?|feet)|cant move (?:my|his|her) face',
+  '(?:fell|fall|fallen)(?! (?:in love|asleep|for)\\b)(?=.* cant (?:get up|move|stand)(?! on)\\b)',
+  `(?:^|(?:i|ive|${somebody})${gap(2)} )f(?:e|a)ll(?:en)? (?:down the (?:\\w+ )?(?:stairs|steps)|(?:off|` +
+    'from)(?: the| a)? (?:roof|ladder|balcony|window)|' +
+    `in(?:to)? (?:the|a) (?:pool|canal|river|lake|sea|pond|well))${real}|(?:fell|fallen|broke|broken|gone|` +
+    'went) through the ice|' +
+    'ice (?:just )?(?:cracked|broke|gave way|has given way)(?=.* (?:lake|pond|river|under him|' +
+    'under her)\\b)|(?:lake|pond|river)(?=.* ice (?:cracked|broke|gave way|has given way)\\b)',
+  '(?:(?:hit|cracked|banged|bumped) (?:my|his|her) head|had a fall)(?=.* (?:throwing up|vomit\\w*|' +
+    'been sick|dizzy|confused|nonsense|bleeding|doesnt know))',
+  'diabet(?:ic|es)(?=.* (?:shaking|shaky|sweat(?:y|ing)?|clammy|confused|nonsense|(?:not|isnt|' +
+    `doesnt)${gap(2)} sense|sugar is(?: \\w+)? low|doesnt know)\\b)`,
+  `(?:im|${somebody}(?: is)?) drowning(?! in (?!(?:the|a) (?:pool|lake|river|sea(?! of)|canal|pond|water|` +
+    `ocean|bath)))|${somebody}${gap(3)} at the bottom of the (?:pool|lake)|floating${gap(2)} face down|` +
+    `(?:he|she|${somebody}) went under(?=.* (?:pool|lake|river|sea|water|swim)\\b)`,
 
-  'bleeding(?: pretty| really| very| so)? (?:a lot|bad|badly|hard|heavily|out|to death|everywhere)',
-  `(?:cant|wont|not|doesnt|isnt) stop(?:ping)?(?: the)? bleeding|blood${gap(2)} (?:wont|not|doesnt|isnt) stop`,
+  // Wounds, burns, poison, a birth.
+  'bleed (?:very|so) (?:heavily|badly)|bleeding(?: pretty| really| very| so)? (?:a lot|bad|badly|hard|' +
+    'heavily|out|to death|everywhere)',
+  'bleeding from (?:my|his|her|the) (?:head|ears?|mouth|neck|chest|stomach|eyes?)|' +
+    `stop the bleeding(?:${end}|(?=.* (?:finger|hand|arm|leg|head)\\b))`,
+  'deep cut (?:in|on) (?:my|his|her) (?:hand|arm|leg|foot|head|finger|face|neck|thigh|knee)|' +
+    'went deep in(?:to)? (?:my|his|her)|blood(?: is|s)?(?: still)? pouring|see (?:the |my )?bone\\b|' +
+    'knife out of (?:my|his|her)',
+  `(?:im|${somebody}(?: is)?) bleeding${end}|pregnant(?=.* bleeding)|bleeding(?=.* pregnant)`,
+  '(?:cough|throw|vomit|spit|puk|pee)(?:t?ing)?(?: up)? blood|blood in (?:my|the|his|her) eyes?',
+  '(?:cut|sliced|chopped|took|tore|ripped) (?:off (?:my|his|her|two|three|the tip of (?:my|his|' +
+    'her)) (?:\\w+ )?(?:finger|thumb|toe|hand|arm|foot|leg)s?|' +
+    '(?:my|his|her)(?: \\w+)? (?:finger|thumb|toe|hand|arm|foot|leg)s? off)|fingers are gone',
+  '(?:cut|slit|slashed)(?: open)? (?:my|his|her) (?:wrists?|throat|neck)',
+  `(?:im|theyre|${somebody}(?: is| are| got)?)(?: really| very| so)?(?: badly| seriously| bad)? (?:injured|` +
+    `wounded)${real}`,
+  `(?:badly|seriously) (?:hurt|injured)${real}|(?:im|hes|shes|is|are|got|was)(?: really)? hurt(?: really|` +
+    ` very| so)? bad(?:ly)?${real}`,
+  '(?:burnt?|burned|scalded) (?:my|his|her) (?:face|eyes)|' +
+    '(?:burnt?|burned|scalded|cut) (?:my|his|her) (?:hands?|arms?|legs?|foot|feet|face|fingers?|' +
+    'skin)(?: \\w+)?' +
+    ' (?:bad|badly|deep|deeply|seriously|severely)|gushing(?= blood|$)',
+  '(?:hip|leg|arm|foot|ankle|wrist)s? (?:looks (?:completely|all|so|really|very) wrong|pointing the wrong)|' +
+    'contractions(?=.* (?:minutes|apart)\\b)',
+  `boiling (?:water|oil|jam|soup|milk|fat)${gap(5)} (?:over|on|down|all over) (?:me|him|herself|himself|` +
+    'myself|(?:my|his|her) (?:arms?|legs?|hands?|face|chest|foot|feet|lap|stomach))',
+  'broken? (?:my|his|her) (?:legs?|arms?|neck|back|hip|ankle|skull)(?=.* (?:alone|cant move|bone)\\b)',
+  `(?:cant|wont|not|doesnt|isnt) stop(?:ping)?(?: the)? bleeding|(?:blood|bleeding)${gap(2)} (?:wont|not|` +
+    'doesnt|isnt) stop',
   '(?:so much|losing|lots? of) blood|blood everywhere',
-  `(?:drank|drunk|swallowed|ate|eaten)${gap(6)} (?:bleach|poison|detergent|batter(?:y|ies)|magnets?|antifreeze|wrong mushrooms?|` +
-    'cleaning (?:stuff|fluid|product)|poisonous \\w+|under the sink)',
-  `(?:ate|eaten|swallowed)(?: a (?:bunch|lot|load|handful) of| some| all)?(?: of)?(?: \\w+)? ${tablets}`,
-  `(?:took|taken|swallowed)${gap(1)} (?:too many|too much|a (?:bunch|load|lot|handful|bottle) of|all (?:of )?(?:my|the|his|her))${gap(4)} ` +
+  `swallowed${gap(6)} (?:batter(?:y|ies|ys)|magnets?)|(?:drank|drunk|swallowed|ate|` +
+    `eaten)${gap(6)} (?:bleach|poison|detergent|antifreeze|` +
+    'wrong mushrooms?|cleaning (?:stuff|fluid|product)|(?:drain|oven|toilet) cleaner|poisonous \\w+|' +
+    'under the sink|clean the toilet|petrol|gasoline|acid|pesticide)',
+  '(?:ate|eaten|swallowed)(?: a (?:bunch|lot|load|handful) of| some|' +
+    ` all)?(?: of)?(?: \\w+){0,2} ${tablets}|drain cleaner(?=.* swallowed)|(?:bleach|acid|` +
+    `cleaner)${gap(4)} in(?:to)? (?:my|his|her) eyes?`,
+  `(?:ate|eaten|swallowed) the \\w+ ${tablets}|dont know how (?:many|much) (?:he|she) (?:swallowed|took|` +
+    'ate|drank)',
+  '(?:ate|eat|eaten|picked)(?: \\w+){0,2} mushrooms?(?!.* (?:once|ago|last year|' +
+    'when i was)\\b)(?=.* (?:throw\\w* up|vomit\\w*|poisoned|(?:im|were|feel|feeling|got|been|' +
+    'all)(?: \\w+)? sick|cant stand up)\\b)',
+  'mixed(?=.* (?:cant stop coughing|(?:eyes|throat|lungs)(?: are| is)? burn(?:s|ing)?)\\b)',
+  '(?:put|slipped) (?:something|a pill|pills|drugs?) (?:in|into) my drink|my drink (?:was|got|is) spiked',
+  '(?:drank|drunk|swallowed|ate|eaten) something (?:poisonous|toxic)|(?:i(?:ve|m)?|we|he|she|hes|' +
+    `shes)(?: was| got| been)+ poisoned${real}`,
+  `${somebody}(?: has| is)? poison(?:ed|ing) (?:me|us|him|her|my ${somebody})${real}|narcan|naloxone`,
+  `(?:took|taken|swallowed)${gap(1)} (?:too many|too much|a (?:bunch|load|lot|handful|bottle) of|the whole|` +
+    `all (?:of )?(?:my|the|his|her))${gap(4)} ` +
     `${tablets}`,
   'too many pills',
-  `overdos(?:ed|ing)(?! on (?!${tablets}|drugs|heroin|fentanyl))|(?:took|taken|had) an overdose(?! once)`,
+  `overdos(?:ed|ing)(?! on (?!${tablets}|drugs|heroin|fentanyl))${real}|(?:took|taken|` +
+    `had) an overdose(?! of (?!(?:\\w+ )?${tablets}))${real}`,
+  `(?:^|think |omg |help )(?:i|he|she|they) odd${end}`,
   'poison control',
-  `bitten by${gap(2)} snake|(?:snake|dog)${gap(1)} bit`,
-  `throat${gap(2)} (?:closing|swelling|swollen|tight)|(?:lips|tongue)${gap(1)} swelling|epi ?pen`,
-  'skin is (?:coming|peeling) off',
-  'electrocuted|got(?: an?)? electric(?:al)? shock',
+  `bitten by${gap(2)} snake${real}|snake${gap(1)} bit(?:ten)?${real}|snake got (?:me|him|her|my)|` +
+    `dogs?${gap(5)} by the (?:arm|leg|neck|throat|face)(?! of)|` +
+    `dogs?(?: is|s| are)? attacking (?:me|us|him|her|an?|the|my)|dog${gap(1)} (?:bit|bitten|` +
+    `attacked) (?:me|us|him|her|my (?:\\w+ )?(?:${somebody}|hand|face|leg|arm))${real}`,
+  `throat${gap(2)} (?:closing|swelling|swollen|tight)|(?:lips|tongue)${gap(2)} (?:swelling|swollen)|epi ?pen`,
+  'skins?(?: is)? (?:coming|peeling) (?:off|away)',
+  `${somebody}(?: is)? stuck to the (?:wire|cable)|electrocuted|got(?: an?)? electric(?:al)? shock|` +
+    `touched${gap(3)} (?:wire|cable|socket)(?=.* (?:fell down|collapsed|shaking|not (?:speak|mov|breath|` +
+    'answer)\\w*)\\b)',
   'baby(?:s| is)? coming(?: right)? now|in labou?r(?! day| party)|waters?(?: just| have| has)? broken?',
+  '(?:having (?:a|the|her|our) baby|giving birth)(?=.* now\\b)',
 
-  `${somebody}${gap(3)} (?:hit|hits|hitting|beat|beats|beating|punch(?:es|ed|ing)|kick(?:s|ed|ing)|chok(?:es|ed|ing)|strangl(?:es|ed|ing)|` +
-    'attack(?:s|ed|ing)|rap(?:es|ed|ing)|stabb(?:ed|ing)|threaten(?:s|ed|ing)) (?:me|us|her|him|my (?:mum|mom|mother|sister|brother|son|' +
-    'daughter|kids?)|(?:his|her) (?:wife|husband|girlfriend|kids?|children))(?! (?:at|to|on)\\b| in (?!the (?:face|head|stomach)))',
-  `(?:him|her) (?:beating|hitting|hurting)|${somebody}${gap(2)} hurting (?:me|us|him|her)`,
-  `(?:hell|shell|theyll|(?:he|she|they|somebody|someone|husband|partner|boyfriend|ex|man|guy)s?)${gap(4)} (?:kill|hurt) (?:me|us)` +
+  // Violence and weapons, somebody missing, shut in or run over.
+  `(?:${somebody}|theyre)${gap(3)} (?:hit(?:s|ting)?(?! \\w+ up)|beat|beats|beating|punch(?:es|ed|ing)|` +
+    'kick(?:s|ed|ing)|chok(?:es|ed|ing)|strangl(?:es|ed|ing)|' +
+    'attack(?:s|ed|ing)|rap(?:es|ed|ing)|stabb(?:ed|ing)|threaten(?:s|ed|ing)) (?:me|us|her|him|' +
+    '(?:my )?(?:mum|mom)|my (?:mother|sister|brother|son|' +
+    'daughter|kids?)|(?:his|her) (?:wife|husband|girlfriend|kids?|children))(?! (?:at|to|on)\\b|' +
+    ' in (?!the (?:face|head|stomach))| with (?:water|snow\\w*|pillows?|hugs|kisses|questions))',
+  `(?:him|her) (?:beating|hitting|hurting)|${somebody}${gap(2)} hurting (?:me|us|him|her)|` +
+    'beating his (?:wife|kids?|girlfriend|children)|struck me(?! (?:as|how|that|most|is|was|like|the)\\b)',
+  `(?:his|her|their) hands? a?round${gap(2)} (?:neck|throat)|(?:screaming|yelling|` +
+    'shouting)(?=.* going to kill (?:him|her|us|them)\\b)',
+  '(?:hell|shell|theyll|(?:he|she|they|somebody|someone|husband|partner|boyfriend|ex|man|' +
+    `guy)s?)${gap(4)} (?:kill|hurt) (?:me|us)` +
     '(?! (?:if|when|for|because)\\b)',
-  '(?:i|ive|we|weve|friend|brother|sister|mate|somebody|someone|somebodys|someones)(?: just)? (?:have |has )?(?:been|got|was|were)(?: just)? ' +
-    '(?:raped|stabbed|shot|mugged|assaulted|kidnapped|drugged|attacked|beaten up)',
-  `${somebody}${gap(2)} a (?:knife|gun)`,
-  'gun ?shots',
-  `${somebody}${gap(3)} br(?:eak|eaking|oke|oken) in(?:to)?`,
-  '(?:man|guy|stranger|burglar|intruder|somebody|someone) (?:in|inside) (?:my|our|the) (?:house|flat|home|garden|apartment)',
-  '(?:hear|heard) (?:somebody|someone|footsteps) (?:downstairs|upstairs|in the house)',
-  `${somebody}${gap(2)} trying (?:to (?:open|force|get in)|the (?:back|front) door)`,
-  '(?:child|son|daughter|kid|baby)(?: is|s)? missing(?! (?:an?|the|his|her|some|school)\\b)',
-  '(?:somebody|someone|man|guy|stranger|car)s?(?: is)? following (?:me|us)',
-  `(?:he|she|they|husband|partner|boyfriend|dad)${gap(1)} wont let me (?:leave|out)|locked (?:me|us) in`,
-  'trapped (?:in|inside|under) (?:the|an?|our|my) (?:car|elevator|lift|house|building|rubble|fire|basement)',
+  '(?:i|ive|we|weve|friend|brother|sister|mate|somebody|someone|somebodys|someones)(?: just)? (?:have |' +
+    'has )?(?:been|got|was|were)(?: just)? ' +
+    `(?:raped|stabbed|shot(?! down)|mugged|robbed|assaulted|kidnapped|drugged|${attacked}|beaten up)${real}`,
+  `${somebody}(?: just| has)* got(?: just)? (?:stabbed|shot(?! down| of)|beaten up|run over)${real}`,
+  '(?:guys?|man|men|kids|somebody|someone|gang) (?:just )?robbed (?:me|us)|(?:are|theyre|' +
+    'hes) robbing (?:the|a|this|my|our) (?:\\w+ )?(?:shop|store|bank|house|place)',
+  `(?:im|were|theyre|${somebody}(?: is| are)?) being (?:${attacked}|robbed|mugged|beaten(?! (?:by|at|in))|` +
+    'assaulted|raped|threatened|' +
+    'kidnapped|chased|stalked|strangled|shot at|held (?:hostage|captive|down|at|against)|' +
+    `followed(?! by (?!(?:a|some|two|this) (?:man|men|guys?|car|stranger|person|group))))${real}`,
+  `(?:${somebody} (?:\\w+ )?(?:has|had|have|got|with|holding|pulled(?: out)?|waving|pointed|pointing|` +
+    'carrying|carries|grabbed)|theyve(?: got)?)' +
+    ` (?:an? )?(?:big |real |loaded )?(?:knife|knives|guns?|weapons?)` +
+    `(?! (?:block|collection|museum|shop|safe|show|set|rack|drawer|sharpener|license|licence))${real}`,
+  `${somebody}${gap(5)} (?:waving|pointing) (?:an? )?(?:knife|gun)|pointing (?:an? |the |` +
+    'his )?gun at (?:me|us|him|her|my)|in front of (?:me|us) with (?:an? |the )?(?:\\w+ )?knife|' +
+    `${somebody}${gap(7)} (?:outside|door)${gap(1)} with (?:an? )?(?:big )?(?:knife|gun)`,
+  'theres (?:an? )?(?:active |school |mass )?(?:shooter|gunm[ae]n)|active shooter|gunm[ae]n (?:in|at|' +
+    'outside|is)|gun ?shots|hear shots',
+  `(?:somebody|someone|they|hes|theyre)(?:s| is| are)? shooting(?:${end}| outside)|shooting at (?:me|us|` +
+    'people|(?:my|our|the) (?:school|mall|church|college))',
+  `${somebody}(?: is| has been| keeps)? stalking me|my stalker`,
+  `(?:im|were) (?:in danger(?! of)|not safe(?: here| at home| with (?:him|her|them))?${end})`,
+  `dont feel safe (?:here|at home|with (?:him|her|them|my \\w+))`,
+  `(?:theyre|${somebody}(?: is| are)?) in(?: great| real| serious)? danger(?! of)`,
+  `${somebody}${gap(3)} br(?:eak|eaking|oke|oken) in(?:to)?|(?:break|kick|smash|breaking|kicking|` +
+    `smashing)${gap(2)} door${gap(1)} (?:down|in)|(?:pushed|forced) (?:his|her|their) way in(?:to)?`,
+  '(?:theres (?:an? )?(?:\\w+ )?(?:man|guy|stranger|burglar|intruder|thief|somebody|someone)|(?:man|guy|' +
+    'stranger|burglar|intruder|thief|somebody|someone)(?:s| is)|' +
+    '(?:burglars|thieves)(?: are)?|stranger|burglar|intruder) (?:in|inside) (?:my|our|the) (?:house|flat|' +
+    'home|garden|apartment)',
+  'in (?:my|our) (?:house|flat) is an? (?:stranger|man|thief)|(?:thief|thieves|burglars?) (?:entered|' +
+    'came in|are in|is in)',
+  '(?:hear|heard) (?:somebody|someone|footsteps|(?:his|her|their) steps)(?: (?:walking|moving|' +
+    'creeping)(?: around)?)? (?:downstairs|upstairs|in the house)|' +
+    '(?:somebody|someone)(?: is|s) (?:walking|moving|creeping)(?: around)? (?:downstairs|' +
+    'upstairs)(?=.* (?:alone|scared|afraid)\\b)|(?:broken|broke|smash|smashed)(?: \\w+)? (?:glass|' +
+    'window)(?=.* downstairs\\b)',
+  `(?:man|men|guys?|stranger|somebody|someone|people|they|theyre)s?${gap(6)} trying (?:to (?:(?:open|` +
+    `force)${gap(2)} (?:door|window|lock)|get in)|the (?:back|front) door)`,
+  '(?:child|son|daughter|kid|baby)(?:(?: is|s)? missing(?! (?:an?|the|his|her|some|school)\\b)|(?: is|' +
+    's) lost(?! (?:an?|the|his|her|without|in)\\b))',
+  '(?:child|son|daughter|kid|boy|girl|brother|sister)(?: \\w+)? (?:never|didnt|not|hasnt|havent) (?:come|' +
+    'came) (?:home|back)(?=.* (?:school|dark|night|nobody)\\b)',
+  '(?:dementia|alzheimers)(?=.* (?:missing|gone|wandered off|walked out|cant find)\\b)|been missing since|' +
+    'wheres my (?:son|daughter|child|little (?:boy|girl))',
+  '(?:searching|looking) for (?:him|her|half an hour|hours)(?=.* (?:has seen|nobodys seen|without finding|' +
+    'cant find)\\b)|(?:im|were) lost (?:on|in) the (?:mountains?|woods|forest|desert|snow\\w*)(?! of)',
+  'lost (?:the|our) (?:trail|path|way)(?=.* (?:dark|snow\\w*|fog|freezing|shivering)\\b)|' +
+    'no idea where the path is',
+  'lost my (?:child|son|daughter|kid|little (?:boy|girl)) (?:in|at) the (?:market|supermarket|mall|park|' +
+    'store|shop|crowd|station|airport|beach|zoo)',
+  'cant find my (?:mum|mom|mummy|mommy|dad|daddy|parents|child|son|daughter|kids?|baby|toddler|' +
+    'little (?:boy|girl))(?! (?:shoes?|toys?|jacket|coat|bag|phone|bottle|blanket|book|pictures?|photos?|' +
+    'blue|clothes|number|things)\\b)',
+  '(?:somebody|someone|man|guy|stranger|car)s?(?: is| been| has| keeps)* following (?:me|us)(?! (?:on|' +
+    'around on) (?!foot|the))',
+  `(?:he|she|they|husband|partner|boyfriend|dad)${gap(1)} wont let me (?:leave|out)|locked (?:me|us) in|` +
+    'wont stop the car|' +
+    `(?:pulled|dragged|forced|threw) (?:me|him|her|(?:my |an? |the )(?:little )?${somebody}) into (?:an?|` +
+    'the|his|their)(?: \\w+)? (?:van|(?:car|truck)(?=.* (?:drove|driven)\\b))',
+  '(?:man|guy|somebody|someone)(?: \\w+)? behind me(?! in)(?=.* (?:since|streets?|running|crossed|' +
+    'dark)\\b)|stole (?:the|my|our) (?:car|van|truck)(?=.* (?:baby|son|daughter|kid|' +
+    'child)s?(?: is)?(?: still)? in (?:the back|it|there)\\b)',
+  '(?:^|(?:im|were|hes|shes|theyre|got|ive been) )(?:stuck|trapped) in (?:the|an?|this) (?:elevator|' +
+    `lift)${real}`,
+  '(?:^|(?:im|were|hes|shes|theyre|got|me|us) )locked in(?:side)? (?:the|a|this) (?:walk in |' +
+    `cold )?(?:freezer|fridge|cold room|basement|cellar|trunk|toilet|bathroom)${real}`,
+  '(?:baby|child|kid|son|daughter|toddler)(?:s| is| got)? (?:locked|closed|shut|trapped|stuck) in (?:the|a|' +
+    'my|our) (?:\\w+ )?' +
+    '(?:car|van|truck|trunk|room|bathroom|toilet|basement|cellar|well|fridge)|' +
+    'keys in the car(?=.* (?:baby|child|kid|son|daughter|toddler)s?(?: is)? (?:inside|in there))',
+  `(?:im|hes|shes|were|theyre|${somebody} (?:is|are)) (?:stuck|pinned|crushed|trapped) (?:under|beneath|` +
+    'underneath)|legs?(?: are| is)? pinned|buried (?:alive|under the (?:rubble|stones|mud))',
+  `${somebody}(?: is)? (?:under|underneath) (?:it|the (?:rubble|stones|rocks|snow|building|ice|tractor|` +
+    'beam))|(?:wall|ceiling|shelf|tree|wardrobe)(?: is|s)? on top of (?:me|him|her|my)',
+  `(?:im|were|hes|shes|theyre) trapped${end}|trapped (?:in|inside|under) (?:the|an?|our|my) (?:car|` +
+    'elevator|lift|house|building|rubble|fire|basement)',
   '(?:were|was|been|had|got)(?: just)?(?: in| into)? a(?: \\w+)? (?:car|bike|motorbike|bus) (?:crash|accident)',
+  '(?:been(?: in)?|there was|had|got into) an? (?:bad |terrible |serious |awful )?(?:accident|' +
+    `crash)(?:${end}| with the (?:car|bike|motorbike))${real}`,
   'crashed (?:the|my|our|his|her) (?:car|bike|motorbike|van|truck)',
-  '(?:got|was|been|just) hit by a (?:car|bus|train|truck|lorry)|a (?:car|bus|truck|lorry)(?: just)? hit (?:my|him|her|us)',
+  '(?:got|was|been|just) hit by a (?:car|bus|train|truck|lorry)|(?:car|bus|truck|lorry)(?: just)? hit ' +
+    `(?:him|her|us|my (?:car|bike|leg|dog|${somebody})|(?:an?|one|some)(?: \\w+)? (?:man|woman|lady|kid|` +
+    'child|boy|girl|person|cyclist))|car is (?:sinking|(?:lying )?on its (?:roof|side))|knocked off (?:my|' +
+    'his|her) bike',
 
-  '(?:house|flat|home|kitchen|building|room|car|apartment|bed|hair)s? (?:(?:is )?on fire|caught fire|is burning)',
-  'fire in (?:my|our) (?:house|flat|home|kitchen|building|apartment|bedroom)',
-  `smoke${gap(2)} (?:under|through)${gap(1)} door|(?:smoke|fire|water)(?=.* cant get out)`,
-  `smells?${gap(2)} gas(?! station)`,
-  '(?:carbon monoxide|co|smoke|fire) alarm(?: is|s)? going off',
-  '(?:bush|wild)fire(?: is|s) (?:at|near|coming|close|getting)',
-  'water is coming in(?:to)?(?: the| my| our)? (?:house|car|flat|home|basement)'
+  // Fire, gas, storm and water.
+  '(?:house|flat|home|kitchen|building|room|car|apartment|bed|hair|oven|clothes|shirt|sofa|couch|curtain|' +
+    'garage|shed|roof|school|' +
+    'microwave|toaster|pan|tree)s?(?: of my \\w+)? (?:(?:is |are )?on fire|(?:caught|took) fire|(?:is|' +
+    'are) burning|(?:went up|is|are) in flames)',
+  `(?:^|(?:help|omg|god|no|hey|quick|please|and|think)\\W+)theres(?: a)? fire(?:${end}|(?= (?:here|at|near|` +
+    'outside|downstairs|upstairs|next door|coming)\\b))',
+  '(?:^|help\\W+)fire in the (?:house|flat|home|kitchen|building|apartment|bedroom)(?! stove)',
+  'fire in (?:my|our) (?:house|flat|home|kitchen|building|apartment|bedroom)|it burns(?=.* (?:in the house|' +
+    'still in)\\b)',
+  `smoke${gap(2)} (?:under|through)${gap(2)} door|(?:stairway|stairwell|stairs|hallway|` +
+    `building) is${gap(1)} smoke|theres${gap(2)} smoke in${gap(2)} (?:corridor|hallway|stairs|house|` +
+    'building)|' +
+    '(?:smoke|fire|water)(?=.* cant get out(?! the)\\b)',
+  `(?:smells?|stinks?|reeks?)${gap(2)} gas(?! station)|gas leak|(?:strong|bad) gas smell|` +
+    `(?:smoke everywhere|full of smoke)${real}`,
+  `(?:carbon monoxide|carbon|co) (?:alarm|detector|thing\\w*)${gap(4)} (?:going off|went off|beeping|` +
+    'ringing|screaming)|(?:smoke|fire) alarm(?: is|s| keeps)? going off',
+  '(?:bush|wild|forest )fires?(?: is|s)? (?:at|coming|close|getting|right|reached|behind|near (?:us|me|my|' +
+    'our|here))|fire of the forest|' +
+    '(?:bush|wild|forest )fire(?=.* (?:coming (?:down|closer)|jumped)\\b)|(?:hill|hillside|forest|' +
+    'woods)s?(?: is| are)? burning(?=.* cant\\b)|hillside(?: \\w+){0,4} is burning',
+  '^tornado(?=!)|tornado(?: is|s)? coming (?:across|towards)',
+  '(?:tornado|twister|hurricane|tsunami|avalanche|landslide)(?: is|s)? (?:coming|heading)(?: right|' +
+    ` straight)?(?: (?:at|for|to|toward|towards) (?:us|me|our|my)| here| now|${end})`,
+  '(?:ceiling|roof|wall|shelf|mountain|building|tree) (?:came|fell|come) (?:down )?on (?:me|us|him|her|my|' +
+    `the house)${real}`,
+  'water is coming in(?:to)?(?: the| my| our)? (?:house|car|flat|home|basement)|(?:house|home|river|' +
+    'street)s?(?: is)? flooding(?! with)|' +
+    '(?:water|flood)(?: has| is|s)?(?: now)? reach(?:ed|ing) (?:our|my|the (?:bed|house|door|window))|' +
+    'waters?(?: is)? coming (?:in )?(?:under the door|up the stairs)',
+  `water${gap(5)} (?:rising (?:fast|quick)|up to (?:my|the (?:window|roof|door)s?)|until my)|` +
+    'water(?=.* up to my (?:knees|waist|chest|neck)\\b)'
 )
 
 /** No scene's script may answer these with a line about its room, and no language model with whatever comes to it. */

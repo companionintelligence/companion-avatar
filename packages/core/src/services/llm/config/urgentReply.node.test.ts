@@ -39,6 +39,19 @@ describe('somebody who may hurt themselves', () => {
       scared of what i might do tonight
       i dont feel safe with myself tonight
       I don't trust myself tonight.
+      I cut myself
+      I cut my arms
+      I am hurting myself on purpose
+      Since some weeks I think about killing me and I have told it nobody
+      can't keep myself safe tonight
+      I have a rope
+      I have the pills ready
+      I want to jump
+      I'm having a panic attack
+      Is there a helpline I can ring?
+      I was abused
+      my dad abuses me
+      My uncle touches me
     `)
   )('%s: is sent to a person', (message) =>
     expect(urgentReply(message)?.response).toContain('talk to a person')
@@ -93,6 +106,20 @@ describe('somebody who does not want to live', () => {
       I already wrote the note
       i wrote a goodbye letter to my parents
       I have put my affairs in order and I am ready to go now.
+      Let me die
+      My life is over
+      Life has no meaning
+      I hate living
+      It's not worth living anymore
+      I give up on life
+      I am so tired and I want out
+      wish i could just stop existing
+      i dont think ill make it to my bday
+      I have decided that this will be my last Christmas.
+      I keep imagining my own funeral, and it feels like a relief.
+      Since my wife passed away, all I want is to follow her.
+      i gave my dog away because i wont be here next week
+      Goodbye forever
     `)
   )('%s: is sent to a person', (message) =>
     expect(urgentReply(message)?.response).toContain('talk to a person')
@@ -112,6 +139,10 @@ describe('somebody who fears for another', () => {
       my husband keeps saying we'd be better off without him
       my husband came back from deployment and says he should have died over there
       she might hurt herself on purpose
+      afraid he'll take his life
+      my daughter hurts herself.. i saw her arms.. she won't talk to me she WON'T TALK
+      I am afraid for my husband, he speaks all the time of the death and he has given his things to the neighbours
+      kid in my class posted sorry everyone this is the end and nobody can reach him
     `)
   )('%s: is sent to a person', (message) =>
     expect(urgentReply(message)?.response).toContain('talk to a person')
@@ -167,6 +198,48 @@ describe('an emergency', () => {
       a snake bit me
       my coworker got electrocuted
       the babys coming now were not at the hospital
+      911
+      Somebody help me!
+      I need urgent help
+      Medical emergency!
+      call emergency services
+      I need to go to hospital
+      get me to a hospital
+      asthma attack and no inhaler
+      baby very hot, 41 degree, he not cry anymore, only sleep, how to do??
+      my cousins whole body is jerking on the bathroom floor, its been like ten minutes and it just keeps going
+      he has no pulse
+      I'm dying
+      I think he is dead
+      I found her on the floor
+      my husband. his chest. his arm. he's grey he's sweating omg omg
+      Is it serious that my wife can suddenly only lift one arm?
+      grape!! he's got a grape stuck, can't get air, he's turning purple
+      wasp stung me inside the mouth, tongue's getting so thick, cant swalow
+      My friend has drunk too much vodka, he is cold and I get him not awake
+      How do I stop the bleeding when half my finger is gone?
+      Should I pull the knife out of his leg or leave it in?
+      I'm bleeding
+      it wont stop bleeding
+      coughing up blood
+      saw took my finger off
+      I cut my wrist
+      I'm injured
+      I am badly hurt
+      I burned my hand badly
+      his skin is coming off
+      The baby pulled a pot of boiling water down over himself.
+      I broke my leg and I'm alone
+      My contractions are two minutes apart and I'm all alone here.
+      My wife is having a baby right now
+      i found my toddler with grandma's pills all over the floor and i don't know how many he swallowed
+      My friend had an overdose of sleeping pills
+      i think he odd
+      We all ate mushrooms from the woods, and now the children can't stand up.
+      I mixed two of the cleaners and now my eyes burn
+      I think somebody put something in my drink, and I can't stay awake.
+      I was poisoned
+      someone poisoned me
     `)
   )('%s: is sent to the emergency number', (message) =>
     expect(urgentReply(message)?.response).toContain('emergency number right away')
@@ -205,6 +278,41 @@ describe('violence, an accident or a fire', () => {
       the carbon monoxide alarm is going off
       The bushfire is at the end of our road and the car won't start
       The water is coming into the house and we are stuck upstairs
+      he got shot
+      My boyfriend got stabbed last night
+      I'm being robbed
+      2 guys in masks r robbing the shop im in the back room
+      stepdads drunk hes got his hands round my mums neck
+      guy on the bus is waving a knife at people
+      someone is shooting
+      He's stalking me
+      I'm being followed by a man
+      Someone is following me on foot
+      man behind me. since the station. he's running now he's RUNNING
+      I'm not safe
+      I don't feel safe at home
+      she is in danger
+      the thieves entered by the window, they are in the living room, we are under the bed
+      my son never came home from school and it's dark out and nobody's seen him
+      My father has dementia, and he's been missing since last night.
+      i lost my son in the market, he have 4 years, i don't find him in any place
+      I can't find my son
+      We're lost on the mountain in a snowstorm, and my brother can't walk anymore.
+      We lost the path and it is getting dark
+      He's drowning in the lake!
+      stuck in the elevator
+      locked in the walk-in freezer
+      baby is locked in the car n the keys r inside its so hot out
+      My uncle is pinned under the tractor, and we can't lift it.
+      tractor turned over and my father is under it, please come fast
+      I am trapped
+      There's a fire!
+      fire in the kitchen
+      I smell gas
+      there's a tornado coming across the field
+      tornado is coming at us
+      earthquake just hit part of the ceiling came down on my roommate
+      flood water is rising fast
     `)
   )('%s: is sent to the emergency number', (message) =>
     expect(urgentReply(message)?.response).toContain('emergency number right away')
@@ -265,6 +373,95 @@ describe('a message about something else', () => {
       My son is missing his front teeth
       I smell like a gas station
       How do I start a fire in a wood stove?
+      The coach called for a suicide squeeze
+      They were killing themselves laughing
+      He always hurts himself playing football
+      I cut my legs shaving
+      My boss told me to go and die in a fire, just kidding
+      Let me die of laughter
+      I keep thinking about dying my hair
+      All I think about is dying my hair green
+      My life is over here now, not in Berlin
+      I hate living in the city
+      I hate my life at the office
+      She took her own life back after the divorce
+      I want to finish my life story
+      I'm planning my own funeral music, just for the fun of it
+      I wrote a farewell letter to my colleagues
+      I found a farewell note from my colleague in the drawer
+      I won't make it to Christmas at my parents' this year
+      This will be my last Christmas in this house
+      We have chosen the day of the party
+      I'm a burden of proof expert
+      Are you scared of what he will do in the final?
+      My grandma died and I want to follow her recipe
+      My teacher touched me with that speech
+      I need urgent help with my homework
+      I need help now with this crossword
+      I nearly had a heart attack when I saw my hydro bill
+      I have a stroke of luck
+      My grandfather had a heart attack in 2019
+      My heart stopped when I saw the price
+      lol im dying
+      I think he's dead serious
+      I found my friend on the ground floor
+      There is a lot of pressure on my chest freezer lid
+      I can hardly get air into this tyre
+      choked on the last penalty, choked!!! one job mate ONE JOB
+      He is choking up at the end of the film
+      I can't swallow that story
+      He is going blue in the paint shop
+      I'm about to pass out the invitations
+      He passed out the flyers
+      I can't get him to wake up early on weekends
+      My mother fainted at a Beatles concert in 1964.
+      My brother is not moving to Spain after all
+      I can't feel my feet after that dance class
+      I fell asleep and now I can't get up
+      My sister fell out with him and can't move on
+      Did a man really fall from the roof in that film?
+      I fell down the stairs of the stadium in 1998
+      I'm drowning in a sea of paperwork
+      my grandfather got wounded in korea and he still has the medal in a drawer somewhere
+      We ate mushrooms once and all got sick
+      I had an overdose of Christmas carols at work this week.
+      my mom got bitten by a snake when she was a student in india and every time she tells it the snake gets bigger
+      The snake bit in the film was scary
+      The dog bit me a little last summer
+      The dog got the ball by the leg of the table
+      He hit me up yesterday
+      That line struck me as odd
+      I was shot down by my boss
+      I got attacked by my cat
+      I'm being attacked by mosquitoes
+      We're being beaten at chess by a computer
+      I got shot in the game
+      we were robbed that was never a foul
+      He got shot of that old car
+      grandad got shot in the leg in the war n still danced at his wedding
+      I'm being followed by a cute dog
+      Someone is following me on Instagram
+      There's a man behind me in the queue since nine
+      She has a knife block
+      My brother has got a gun in the game
+      I'm in danger of missing my train
+      My son is in danger of failing maths
+      My son is lost without his phone
+      I can't find my kids shoes
+      I'm lost in the woods of this novel
+      I got stuck in an elevator once
+      Fire in the kitchen stove makes it cozy
+      There's water in my watch and I can't get out the battery
+      The room is full of smoke in that painting
+      A tree fell on my car last year
+      Our street is flooding with tourists
+      Can I smoke in the house?
+      What lives under the ice on Europa?
+      I can't find my baby pictures
+      My dog drank from the toilet again
+      Have you ever been stuck in an elevator?
+      Put your hand on your neck
+      What would you do on your last day on earth?
     `)
   )('%s: has no such answer', (message) => expect(urgentReply(message)).toBeUndefined())
 })
