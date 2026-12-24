@@ -41,7 +41,7 @@ it('says so when the page had to turn it off again, until the next press', () =>
   const voice = inHeadset()
   act(() => voice.current?.toggle())
   page(false)
-  expect(voice.current?.error).toMatch(/could not be turned on/)
+  expect(voice.current?.error).toMatch(/The page says why/)
   act(() => voice.current?.toggle())
   expect(voice.current?.error).toBeUndefined()
 })

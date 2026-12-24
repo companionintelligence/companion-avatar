@@ -179,7 +179,7 @@ export const App = () => {
   }
   const agent = useAgent(agentConfig, {
     onMicUnavailable: (error) => stopListeningBecause(microphoneProblem(error)),
-    onSpeechRecognitionDenied: () => stopListeningBecause('speech-denied')
+    onSpeechRecognitionDenied: stopListeningBecause
   })
   useEffect(() => {
     if (appState.microphone) setMicProblem(null)
@@ -384,7 +384,8 @@ export const App = () => {
         <AvatarStatusPill
           status={voiceStatus}
           analyser={voiceAnalyser}
-          micError={!agent.state.sttAllowed ? 'Microphone access is unavailable' : null}
+          // The notice says why. The recognizer also rests while the avatar speaks and may not be interrupted.
+          micError={micProblem && 'Voice input is off'}
           showWaveform={!isMobile}
           style={controlsOpen ? { display: 'none' } : {
             left: 'var(--pill-left)',

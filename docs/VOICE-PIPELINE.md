@@ -59,7 +59,10 @@ For a live latency measurement, begin at **Send voice** and time through audible
   on, the recognizer is never started; each utterance goes to the proxy's `/api/stt` (`remoteStt.ts`), which
   calls the Whisper server at `APP_STT_URL`. Utterances are sent in the order they were spoken: one that is
   transcribed first waits for those before it, and a request still unanswered 15 s after a later one answered
-  is aborted. A typed message, Stop or turning the mic off drops the ones still pending.
+  is aborted. A typed message, Stop or turning the mic off drops the ones still pending. When the recognizer
+  is refused, finds no microphone, or fails to reach its service three times in a row (once, without a
+  connection), `useAgent` calls `onSpeechRecognitionDenied` and both apps turn the mic setting off; the web app
+  also says why ([tests](../packages/core/src/services/useAgent.voiceTurns.dom.test.tsx)).
 - **VAD** (`services/vad/`) — `@ricky0123/vad-web`, runs in the browser. It gates the recognizer so it only
   listens when you're speaking, and in remote mode it captures the audio that is transcribed. Speech too
   short to be an utterance ends detection without one. Its worklet, model and onnxruntime files ship with

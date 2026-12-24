@@ -14,6 +14,11 @@ function wording(problem: MicrophoneProblem, native: boolean): string {
         'Speech recognition isn’t allowed or is turned off, so your voice can’t be turned into text. ' +
         `Check your ${native ? 'device’s' : 'browser’s'} settings, or type instead.`
       )
+    case 'speech-down':
+      return (
+        `This ${native ? 'device' : 'browser'} can’t reach its speech recognition service, so your voice ` +
+        `can’t be turned into text. Try again later${native ? '' : ' or in another browser'}, or type instead.`
+      )
     case 'missing':
       return 'No usable microphone was found. You can type instead.'
     case 'failed':

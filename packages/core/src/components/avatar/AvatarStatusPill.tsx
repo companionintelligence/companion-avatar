@@ -8,6 +8,7 @@ export interface AvatarStatusPillProps {
   analyser?: AnalyserNode
   onPillClick?: () => void
   onStopClick?: () => void
+  /** Said instead of the status while voice input does not work. */
   micError?: string | null
   engineWarning?: string | null
   loadingLabel?: string
@@ -88,7 +89,7 @@ export function AvatarStatusPill({
   }, [accentColor, analyser, reducedMotion, status])
 
   const label =
-    micError ? 'Microphone permission needed' :
+    micError ? micError :
     status === 'loading' && loadingLabel && loadingPct !== undefined && loadingPct > 0
       ? 'Loading ' + loadingLabel + ' (' + Math.round(loadingPct) + '%)'
       : status === 'loading' && loadingLabel

@@ -16,6 +16,7 @@ import { useVADService } from './vad/vadService'
 import { resumeAudioGraph } from './tts/audioGraph'
 import { useTTSService } from './tts/ttsService'
 import { useVisemeService } from './visemes/useVisemeService'
+import type { MicrophoneProblem } from './vad/microphoneProblem'
 import { defaultVadConfig, type VADConfig, type VADResult } from './vad/vadConfig'
 import { defaultTTSConfig, type TTSConfig, type WhisperData } from './tts/ttsConfig'
 import { defaultSTTConfig, type STTConfig } from './stt/sttConfig'
@@ -103,10 +104,10 @@ export interface AgentCallbacks {
    */
   onMicUnavailable?: (error: unknown) => void
   /**
-   * The browser's speech recognizer was refused, so the microphone is open but nothing will be transcribed.
-   * An app turns its mic setting off here and says why.
+   * The browser's speech recognizer was refused or cannot work, so the microphone is open but nothing will be
+   * transcribed. An app turns its mic setting off here and says why.
    */
-  onSpeechRecognitionDenied?: () => void
+  onSpeechRecognitionDenied?: (problem: MicrophoneProblem) => void
 }
 
 // Return type for the hook
@@ -761,7 +762,7 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
       setCurrentInterimTranscript(text)
       callbacks.onInterimTranscript?.(text)
     },
-    onDenied: () => callbacks.onSpeechRecognitionDenied?.()
+    onDenied: (problem) => callbacks.onSpeechRecognitionDenied?.(problem)
   })
 
   // Transcriptions still pending when the app goes away are not turns.

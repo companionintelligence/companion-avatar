@@ -37,7 +37,7 @@ export function useVoice(name?: string, talk?: JuneTalk): Voice | undefined {
     if (microphone || !ours.current) return
     // The page has turned it off again. What it has to ask or to explain cannot be read in a headset.
     ours.current = false
-    setError('The microphone could not be turned on. Try it on the page.')
+    setError('Voice input is off. The page says why.')
   }, [microphone])
 
   const cancel = useCallback(() => {

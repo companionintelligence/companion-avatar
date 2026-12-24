@@ -29,6 +29,16 @@ export const SpeechRecognitionDenied: Story = {
   }
 }
 
+/** The browser has a recognizer, and the service behind it does not answer. */
+export const SpeechRecognitionDown: Story = {
+  args: { problem: 'speech-down' },
+  play: async ({ canvasElement }) => {
+    const notice = within(canvasElement).getByRole('alert')
+    await expect(notice).toHaveTextContent('can’t reach its speech recognition service')
+    await expect(notice).toHaveTextContent('type instead')
+  }
+}
+
 export const DismissFires: Story = {
   args: { problem: 'failed' },
   play: async ({ args, canvasElement }) => {

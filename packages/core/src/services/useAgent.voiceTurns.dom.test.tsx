@@ -1233,11 +1233,12 @@ describe('a microphone that cannot be opened', () => {
 
 describe('speech recognition that is refused', () => {
   it.each([
-    ['not-allowed', 1],
-    ['service-not-allowed', 1],
-    ['audio-capture', 0],
-    ['no-speech', 0]
-  ])('%s is reported to the app %i time(s)', async (error, reports) => {
+    ['not-allowed', [['speech-denied']]],
+    ['service-not-allowed', [['speech-denied']]],
+    ['audio-capture', [['missing']]],
+    ['no-speech', []],
+    ['network', []]
+  ])('%s is reported to the app as %j', async (error, reports) => {
     const onSpeechRecognitionDenied = vi.fn()
     await mountAgent(config(), { onSpeechRecognitionDenied })
     await act(async () => {
@@ -1250,7 +1251,54 @@ describe('speech recognition that is refused', () => {
     })
     await flush()
 
-    expect(onSpeechRecognitionDenied).toHaveBeenCalledTimes(reports)
+    expect(onSpeechRecognitionDenied.mock.calls).toEqual(reports)
+  })
+
+  describe('because its service cannot be reached', () => {
+    const fail = () =>
+      act(async () => {
+        FakeRecognition.instances[0].onerror?.({ error: 'network' })
+        FakeRecognition.instances[0].stop()
+      })
+    /** The recognizer starts, as it does without a service, once it has waited long enough. */
+    const again = async () => {
+      const { starts } = FakeRecognition
+      await vi.waitFor(() => expect(FakeRecognition.starts).toBe(starts + 1), 4000)
+    }
+
+    it('is reported after the third failure in a row, and not tried again', async () => {
+      const onSpeechRecognitionDenied = vi.fn()
+      const { agent } = await mountAgent(config(), { onSpeechRecognitionDenied })
+      await act(async () => {
+        mic().options.onSpeechStart()
+      })
+      await flush()
+      await fail()
+      await again()
+      await act(async () => FakeRecognition.instances[0].final('hello'))
+      await again()
+      // It worked in between, so the count begins again.
+      await fail()
+      await again()
+      await fail()
+      await again()
+      expect(onSpeechRecognitionDenied).not.toHaveBeenCalled()
+      await fail()
+      expect(onSpeechRecognitionDenied.mock.calls).toEqual([['speech-down']])
+      expect(agent().state.sttAllowed).toBe(false)
+    }, 20_000)
+
+    it('is reported at once without a connection', async () => {
+      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+      const onSpeechRecognitionDenied = vi.fn()
+      await mountAgent(config(), { onSpeechRecognitionDenied })
+      await act(async () => {
+        mic().options.onSpeechStart()
+      })
+      await flush()
+      await fail()
+      expect(onSpeechRecognitionDenied.mock.calls).toEqual([['speech-down']])
+    })
   })
 })
 
