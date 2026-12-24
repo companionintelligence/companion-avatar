@@ -14,6 +14,8 @@
  * copy of canon.
  */
 :root {
+  /* What an iPhone's clock and camera take of the top. App.tsx reads it, because a script has no other way to know. */
+  --clock: env(safe-area-inset-top, 0px);
   line-height: 1.5;
   font-weight: 400;
 

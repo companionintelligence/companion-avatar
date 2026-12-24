@@ -60,22 +60,25 @@ import {
   ConsentSheet,
   useVoiceBlocked,
   voiceDestination,
+  pinched,
   reportDestination,
   ReportSheet,
   type ConversationMessage
 } from '@ci-avatar/core'
 
+import { chatHidesFace } from './lib/chatHidesFace'
 import { rememberOnboarded, wasOnboarded } from './lib/onboardingFlag'
 
-/**
- * As low as a phone's page is beside its keyboard, with room for the avatar and a caption, or for the chat. A page lower
- * still leaves the caption out, and the chat has the words.
- */
+/** Whether an open chat would lie across the avatar's face, as it does beside a phone's keyboard. */
 const isLow = () => {
-  // An iPhone's keyboard lies over the window, and what can be seen gets lower. So it does while somebody zooms in.
+  const root = document.documentElement
   const view = window.visualViewport
-  const height = view ? view.height * view.scale : window.innerHeight
-  return window.innerWidth <= 560 && height <= 540 && height > 300
+  return chatHidesFace({
+    width: root.clientWidth,
+    // An iPhone's keyboard lies over the window, and what can be seen gets lower. So it does while somebody zooms in.
+    height: view ? view.height * pinched(view) : root.clientHeight,
+    clock: parseFloat(getComputedStyle(root).getPropertyValue('--clock')) || 0
+  })
 }
 /** As the style sheets see it. */
 const isUpright = () => window.matchMedia('(orientation: portrait)').matches
