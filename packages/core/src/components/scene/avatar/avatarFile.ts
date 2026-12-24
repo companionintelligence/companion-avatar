@@ -7,6 +7,7 @@ import { GLTFLoader, type GLTFParser } from 'three/addons/loaders/GLTFLoader.js'
 
 import { requestsWebGPU } from '../../../utils/useHasWebGPU'
 import { AvatarState } from './avatarState'
+import { turnToFront } from './headLocate'
 import { isOrbAvatarSource } from './orb/orbCatalog'
 
 /** The avatar whose file was asked for last, until it is on screen. */
@@ -38,6 +39,8 @@ const reading = (path: string, nodeBased: boolean) => (loader: GLTFLoader) => {
  */
 export function useAvatarFile(path: string, nodeBased: boolean) {
   const gltf = useLoader(GLTFLoader, path, reading(path, nodeBased))
+  // A VRM says itself which way it was made, and AvatarModel goes by that.
+  if (!path.toLowerCase().endsWith('.vrm')) turnToFront(gltf.scene)
 
   // Also when somebody returns to this avatar while the next one is still on its way.
   useLayoutEffect(() => passOver(path), [path])

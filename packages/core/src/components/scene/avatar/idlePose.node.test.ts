@@ -19,6 +19,7 @@ import { describe, expect, it } from 'vitest'
 import { AvatarOptions, isRocketboxAvatar } from './AvatarOptions'
 import { bipedBodyTracks } from './animationTrackBinding'
 import { addBoneOffsets, removeBoneOffsets, type AddedOffsets, type BoneOffsets } from './boneOffsets'
+import { turnToFront } from './headLocate'
 import { bindClip, isFeminine, rigOf } from './motionLibrary'
 import { bindTracksToRawBones, captureBoneRests } from './vrmaRetarget'
 import { getAvatarCatalog, getIdleClip } from '../../../services/animation/config/animationClips'
@@ -124,6 +125,7 @@ const loadAtIdle = async (url: string) => {
       ? source.animations.find((candidate) => candidate.name === idle.fileAnimation)
       : source.animations[0]
     if (!animation) throw new Error(`${idle.path} has no ${idle.fileAnimation}`)
+    turnToFront(scene)
     clip = bindClip(animation, source.scene, scene, idle.name)
     if (idle.fileAnimation) clip.tracks = bipedBodyTracks(clip.tracks)
   }

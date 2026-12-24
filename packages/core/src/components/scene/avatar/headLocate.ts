@@ -1,6 +1,24 @@
+import { readRig } from '@ci-avatar/engine'
 import * as THREE from 'three'
 
 import { namedEyeNodes } from '../../../services/emote/modules/faceFrame'
+
+const seen = new WeakSet<THREE.Object3D>()
+
+/**
+ * Turn a model round that was made with its back to us, which its skeleton shows: the left arm is then on our left.
+ * Its motions, its gaze and the camera all take a model to face +z. Looked at once, before anything has moved it.
+ */
+export function turnToFront(scene: THREE.Object3D) {
+  if (seen.has(scene)) return
+  seen.add(scene)
+  const { leftArm, rightArm } = readRig(scene)?.nodes ?? {}
+  if (!leftArm || !rightArm) return
+  const across = (arm: THREE.Object3D) => arm.getWorldPosition(new THREE.Vector3()).x
+  if (across(leftArm) > across(rightArm)) return
+  const round = new THREE.Matrix4().makeRotationY(Math.PI)
+  for (const part of scene.children) part.applyMatrix4(round)
+}
 
 /** Metres a VRM 0.x avatar is pushed along +x after its head is located. */
 export const VRM0_HEAD_OFFSET_X = 0.2

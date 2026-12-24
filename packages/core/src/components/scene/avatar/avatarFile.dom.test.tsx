@@ -1,6 +1,6 @@
 import { act, render } from '@testing-library/react'
 import { Suspense } from 'react'
-import { BoxGeometry, Group, Mesh } from 'three'
+import { BoxGeometry, Group, Mesh, Vector3, type Object3D } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -28,11 +28,11 @@ const visit = () => {
         </Suspense>
       )
     },
-    arrives: async (path: string) => {
+    arrives: async (path: string, ...skeleton: Object3D[]) => {
       const scene = new Group()
       scene.name = path
       const shape = new BoxGeometry()
-      scene.add(new Mesh(shape))
+      scene.add(new Mesh(shape), ...skeleton)
       const [, onLoad] = load.mock.calls.findLast(([url]) => url === path)!
       await act(async () => onLoad({ scene } as never))
       return shape
@@ -40,6 +40,15 @@ const visit = () => {
   }
 }
 const timesAsked = (path: string) => load.mock.calls.filter(([url]) => url === path).length
+
+/** The bare joints of a body, with its left at `left` metres. */
+const skeletonOf = (left: number) => {
+  const joint = (name: string, x = 0) => Object.assign(new Group(), { name }).translateX(x)
+  const hips = joint('Hips')
+  for (const part of ['Arm', 'ForeArm', 'Hand', 'UpLeg', 'Leg', 'Foot'])
+    hips.add(joint(`Left${part}`, left), joint(`Right${part}`, -left))
+  return hips
+}
 
 describe('the file of an avatar', () => {
   beforeEach(() => load.mockClear())
@@ -59,6 +68,19 @@ describe('the file of an avatar', () => {
     await arrives('/b.glb')
     expect(page.getByText('/b.glb')).toBeInTheDocument()
     expect(gone).toHaveBeenCalledOnce()
+  })
+
+  // One from elsewhere can be made the other way round. One that says it is a VRM is turned by AvatarModel.
+  it.each([
+    ['/facing-us.glb', 0.2, 0.2],
+    ['/with-its-back-to-us', -0.2, 0.2],
+    ['/drawn.vrm', -0.2, -0.2]
+  ])('%s: its left was made at %f and is at %f', async (path, made, left) => {
+    const { choose, arrives } = visit()
+    const skeleton = skeletonOf(made)
+    choose(path)
+    await arrives(path, skeleton)
+    expect(skeleton.getObjectByName('LeftArm')!.getWorldPosition(new Vector3()).x).toBeCloseTo(left)
   })
 
   // Somebody who skims through the picker passes many avatars over before they are there.
