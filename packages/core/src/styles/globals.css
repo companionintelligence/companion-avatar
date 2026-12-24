@@ -188,7 +188,7 @@
   :root {
     --xr-glass-bg: Canvas;
   }
-  :is([aria-selected='true'], [aria-pressed='true']):not(:focus-visible) {
+  :is([aria-selected='true'], [aria-pressed='true'], [aria-current]):not(:focus-visible) {
     outline: 0.125rem solid Highlight;
     outline-offset: -0.25rem;
   }
