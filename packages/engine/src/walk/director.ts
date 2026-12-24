@@ -1056,9 +1056,15 @@ export class Director {
 
   private *face(): Task {
     this.gaze = undefined
+    if (this.outOfSight(this.frame.viewer)) yield* this.rise()
     if (this.posture !== 'stand') return
     this.note = 'Facing you'
     yield* this.turnTo(this.frame.viewer)
+  }
+
+  /** Whether something is behind its back, or its seat. Neither a hand nor the eyes get round to that. */
+  private outOfSight(at: Point) {
+    return Math.abs(delta(this.yaw, heading(this.position, at))) > 2
   }
 
   /** Half turned from a thing to the visitor, as a guide stands: an arm for one and the face for the other. */
@@ -1074,20 +1080,28 @@ export class Director {
     return [x, height, z]
   }
 
-  /** Look some way for a moment, with the head and eyes only, or point there as well. */
+  /** Look some way for a moment, with the head and eyes alone unless it is behind, or point there as well. */
   private *glance(way: 'up' | 'down' | 'left' | 'right' | 'there' | 'me', arm = false): Task {
-    const { aim, viewer } = this.frame
-    if (way === 'there' && !aim) return 'aim'
+    const spot = way === 'me' ? this.frame.viewer : way === 'there' ? this.frame.aim : undefined
+    if (way === 'there' && !spot) return 'aim'
+    const behind = spot && this.outOfSight(spot)
+    if (behind) yield* this.rise()
     if (way === 'me') {
       this.note = 'Pointing at you'
+      const { viewer } = this.frame
       if (this.posture === 'stand') yield* this.turnTo(viewer, 0.3)
       this.point = [viewer.x, 1.35, viewer.z]
       return yield* this.wait(2.2)
     }
-    if (way === 'there') this.gaze = [aim!.x, 0, aim!.z]
+    if (spot) this.gaze = [spot.x, 0, spot.z]
     else if (way === 'up') this.gaze = this.ahead(this.yaw, 3, 4.6)
     else if (way === 'down') this.gaze = this.ahead(this.yaw, 1, 0)
     else this.gaze = this.ahead(this.yaw + (way === 'left' ? 1.1 : -1.1))
+    if (spot && (arm || behind) && this.posture === 'stand') {
+      yield* this.turnTo(this.open(this.gaze), 0.15)
+      // Back to the visitor when that is over, as from pointing at a thing.
+      if (arm) this.attend()
+    }
     this.note = (arm ? 'Pointing ' : 'Looking ') + way
     if (arm) this.point = this.gaze
     yield* this.wait(2.8)
@@ -1242,8 +1256,7 @@ export class Director {
     if (!thing) return 'unknown'
     this.mention(id)
     const at: Vec3 = 'at' in thing ? thing.at : [thing.x, thing.height, thing.z]
-    // Neither a hand nor the eyes get round to what is behind a chair.
-    if (Math.abs(delta(this.yaw, heading(this.position, flat(at)))) > 2) yield* this.rise()
+    if (this.outOfSight(flat(at))) yield* this.rise()
     this.gaze = this.showing = at
     this.note = about(pointing ? 'Pointing at' : 'Looking at', thing)
     if (this.posture === 'stand')

@@ -420,6 +420,40 @@ describe('sitting', () => {
       expect(director.posture, thing).toBe(posture)
     }
   })
+
+  test.each([
+    ['Point at me', true],
+    ['Look at me', true],
+    ['Point over there', true],
+    ['Look over there', true],
+    ['Point over there', false],
+    ['Look over there', false]
+  ])('turns round for what is behind it: "%s", and from a seat: %s', (words, seated) => {
+    const behind = { x: 3.9, z: -1 }
+    const { director, ask, run, see } = on()
+    ask('Sit down')
+    run()
+    if (!seated) ask('Stand up')
+    run()
+    see(/me$/.test(words) ? { viewer: behind } : { aim: behind })
+    ask(words)
+    run()
+    expect(director.posture).toBe('stand')
+    expect(Math.abs(delta(director.yaw, heading(director.position, behind)))).toBeLessThan(1)
+  })
+
+  test.each([
+    ['behind it', { x: 0.4, z: -3 }, 2],
+    ['at its side', { x: -3, z: 0 }, 0.6]
+  ])('turns to point at a spot %s, and back to the visitor', (_, aim, least) => {
+    const { director, ask, run, see } = on()
+    see({ aim })
+    ask('Point over there')
+    run()
+    expect(Math.abs(director.yaw)).toBeGreaterThan(least)
+    run(3, () => false)
+    expect(Math.abs(director.yaw)).toBeLessThan(0.4)
+  })
 })
 
 describe('around the visitor', () => {
@@ -1367,6 +1401,7 @@ describe('small things to ask for', () => {
     ask('Look over there')
     run(1, () => false)
     expect(director.gaze).toEqual([-2, 0, 1])
+    expect(director.yaw).toBe(0)
   })
 
   test('lays a hand on a thing without starting it', () => {
