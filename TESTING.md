@@ -49,10 +49,10 @@ Scope a run to one project with Vitest's own `--project` flag, e.g.
 
 ### CI gating
 
-`.github/workflows/test.yml` runs on every push/PR to `main` and its `Unit + component
-tests` step is just `pnpm test`. That step (alongside lint, the web typecheck/build, and
-a Storybook build smoke test) is what gates merges — the Playwright suite below has no
-job in that workflow and does not block a PR.
+`.github/workflows/test.yml` runs when somebody starts it ([docs/CI.md](docs/CI.md)), and its
+`Unit + component tests` step is just `pnpm test`. Beside it are lint, the web
+typecheck/build, and a Storybook build smoke test. The Playwright suite below has no job in
+that workflow, so run it on your own machine.
 
 ### Storybook stories (browser mode)
 
