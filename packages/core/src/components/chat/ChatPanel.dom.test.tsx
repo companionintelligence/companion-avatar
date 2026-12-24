@@ -28,6 +28,17 @@ describe('ChatPanel', () => {
     expect(screen.getByRole('button', { name: 'Hide Chat' })).toBeInTheDocument()
   })
 
+  // The press takes the focus from the message box, and the keyboard goes.
+  it('stays open after the keyboard it was opened beside, and makes room for the next one', async () => {
+    const { rerender } = render(<ChatPanel messages={[]} startCollapsed low />)
+    await userEvent.click(screen.getByRole('button', { name: 'Show Chat' }))
+    expect(screen.getByRole('button', { name: 'Hide Chat' })).toBeInTheDocument()
+    rerender(<ChatPanel messages={[]} startCollapsed />)
+    expect(screen.getByRole('button', { name: 'Hide Chat' })).toBeInTheDocument()
+    rerender(<ChatPanel messages={[]} startCollapsed low />)
+    expect(screen.getByRole('button', { name: 'Show Chat' })).toBeInTheDocument()
+  })
+
   it('has its history right after the button that shows it, for the Tab key', async () => {
     render(<ChatPanel messages={[]} startCollapsed />)
     await userEvent.click(screen.getByRole('button', { name: 'Show Chat' }))

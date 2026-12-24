@@ -99,6 +99,20 @@ for (const [name, phone] of Object.entries({
   })
 }
 
+test('a chat opened beside the keyboard is still open without it', async ({ page }) => {
+  await likeAnIPhone(page, IN_SAFARI)
+  await open(page)
+  const log = page.getByRole('region', { name: 'Chat log' })
+  await page.getByRole('button', { name: 'Hide Chat' }).tap()
+  await page.getByRole('textbox', { name: 'Message' }).tap()
+  await see(page, IN_SAFARI.beside)
+  await page.getByRole('button', { name: 'Show Chat' }).tap()
+  await expect(log).toBeVisible()
+  await see(page, { height: IN_SAFARI.height, top: 0 })
+  await page.waitForTimeout(500)
+  await expect(log).toBeVisible()
+})
+
 test('the settings fit beside an iPhone’s keyboard, and stay where somebody scrolled to', async ({
   page
 }) => {

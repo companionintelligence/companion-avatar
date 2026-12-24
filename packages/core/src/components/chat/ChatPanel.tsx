@@ -11,6 +11,8 @@ interface ChatPanelProps {
   startCollapsed?: boolean
   /** Something else stands beside the avatar. The panel is closed until a press opens it, and afterwards as it was. */
   makeRoom?: boolean
+  /** The page is low, as beside a phone's keyboard. The same, but the press takes the keyboard away: the panel stays open. */
+  low?: boolean
   /** On a phone, stand on the message box and not under the logo. For a scene whose console is up there. */
   dockAboveInput?: boolean
   onVisibilityChange?: (open: boolean) => void
@@ -21,14 +23,23 @@ interface ChatPanelProps {
 }
 
 /** What has been said, and the button that shows and hides it. Its place on each page is in globals.css. */
-export const ChatPanel = ({ messages, characterName, startCollapsed = false, makeRoom = false, dockAboveInput = false, onVisibilityChange, activationState = 'unverified', onReport }: ChatPanelProps) => {
+export const ChatPanel = ({ messages, characterName, startCollapsed = false, makeRoom = false, low = false, dockAboveInput = false, onVisibilityChange, activationState = 'unverified', onReport }: ChatPanelProps) => {
   const { isXR } = useXRLayout()
   const log = useRef<HTMLDivElement>(null)
   const atEnd = useRef(true)
 
   const [usual, setUsual] = useState(!startCollapsed)
   const [inLessRoom, setInLessRoom] = useState(false)
-  const [open, setOpen] = makeRoom ? [inLessRoom, setInLessRoom] : [usual, setUsual]
+  const lessRoom = makeRoom || low
+  const open = lessRoom ? inLessRoom : usual
+  const toggle = () => {
+    if (lessRoom) setInLessRoom(!open)
+    if (low || !makeRoom) setUsual(!open)
+  }
+  // The next keyboard finds the panel out of its way.
+  useEffect(() => {
+    if (!low) setInLessRoom(false)
+  }, [low])
   useEffect(() => onVisibilityChange?.(open), [open, onVisibilityChange])
 
   // The end stays in view until the reader scrolls back. Opening the log and speaking go to the end again.
@@ -51,7 +62,7 @@ export const ChatPanel = ({ messages, characterName, startCollapsed = false, mak
 
   return (
     <>
-      <ToggleButton isVisible={open} onToggle={() => setOpen(!open)} label="Chat" position="right" />
+      <ToggleButton isVisible={open} onToggle={toggle} label="Chat" position="right" />
       <div
         className="chat-panel"
         data-open={open}

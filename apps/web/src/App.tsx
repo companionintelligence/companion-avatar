@@ -388,7 +388,8 @@ export const App = () => {
             characterName={avatarName}
             startCollapsed={tour}
             // Beside a gallery or a keyboard the chat would cover the avatar.
-            makeRoom={galleryOpen || low}
+            makeRoom={galleryOpen}
+            low={low}
             dockAboveInput={dockTranscript}
             onVisibilityChange={setTranscriptOpen}
             messages={agent.state.messages.map((id) => 
