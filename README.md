@@ -42,7 +42,7 @@ June's computer room is one of seven scenes. Maya has a kitchen, Theo a bicycle 
 
 **Gallery**, in the corner of the page and in Settings, has a page each for the people, their moves, their voices, the scenes and things to say ([tests](packages/core/src/components/gallery/Gallery.dom.test.tsx)). An address opens it too: `?gallery`, or `?gallery=people`, `moves`, `voices`, `scenes` or `say`.
 
-The phone and desktop apps open in the scene they were left in. A web page opens the scene that its address names, or else the studio ([tests](packages/core/src/components/scene/environment/scenes/openScene.dom.test.ts)).
+The phone and desktop apps open in June's room the first time, and later in the scene they were left in, unless you have chosen another character since. A web page opens the scene that its address names, or else the studio ([tests](packages/core/src/components/scene/environment/scenes/openScene.dom.test.ts)).
 
 ## Walk with a companion
 
@@ -176,7 +176,7 @@ and an `XR:` status line, which the app now shows only where AR or VR is availab
 ### Chat conversation
 
 The **Chat Log** populated by a real exchange with the offline scripted provider —
-`You` / `Assistant` bubbles rendered with the canon teal gradient. No LLM backend
+bubbles for you and for the avatar, which now carry its name, with the canon teal gradient. No LLM backend
 is running; the responses come from the bundled directed-response set.
 
 ![Chat conversation — dark](docs/media/webxr-chat-dark.png)

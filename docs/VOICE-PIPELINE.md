@@ -30,9 +30,12 @@ Return this public runtime configuration from `GET /config.json`. Keep credentia
 {
   "llm": { "llm_provider": "proxy", "proxy_url": "/api/chat", "proxy_model": "qwen4:35b-a3b" },
   "stt": { "remote": true },
-  "tts": { "mode": "headtts", "voice": "bf_emma" }
+  "tts": { "mode": "headtts" }
 }
 ```
+
+Leave the voice out, and everybody speaks with their own. A voice named here is the voice of them all
+([test](../packages/core/src/services/characters/castVoice.node.test.ts)).
 
 The [connection test](../packages/core/src/services/connection/useRememberedConnection.dom.test.tsx) covers the first-visit health check. Return JSON with `reachable: true` from `GET /api/health` only when chat is ready. A user-saved proxy at another address still needs a manual check.
 

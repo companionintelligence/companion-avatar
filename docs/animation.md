@@ -39,7 +39,7 @@ The engine part is plain maths on a skeleton, without a renderer, so its tests p
 ## Gestures
 
 A visitor asks for a gesture in their own words, or with a button under **Move** or in the gallery. The words are in
-[`commands.ts`](../packages/engine/src/walk/commands.ts), the clips in
+[`rules.ts`](../packages/engine/src/walk/grammar/rules.ts), the clips in
 [`gestures.ts`](../packages/engine/src/motion/gestures.ts).
 
 | Move | For example | Clip | Seconds |
@@ -108,8 +108,8 @@ whatever is playing. Mend a fault in one of these steps or in how the clip is cu
 
 1. Pick a clip in `assets/animations`. A new file needs its credit in
    [`assets.mjs`](../scripts/third-party/assets.mjs) and [`NOTICE.md`](../NOTICE.md).
-2. Add the move to `MOVES` and its words to the rules in `commands.ts`. Test the words that ask for it, and
-   conversation that only sounds like it.
+2. Add the move to `MOVES` in [`orders.ts`](../packages/engine/src/walk/grammar/orders.ts) and its words to `rules.ts`
+   beside it. Test the words that ask for it, and conversation that only sounds like it.
 3. Add its cut to `GESTURES`: the file, the stretch from hands coming up to hands down again, in seconds, and whether
    the clip has the legs (`legs`) and the head (`head`).
 4. Give it a button in [`stageCommands.ts`](../packages/core/src/services/stage/stageCommands.ts), and a face in
@@ -161,9 +161,11 @@ with one. [`look.ts`](../packages/core/src/services/emote/modules/look.ts) bring
 ## Personalities
 
 The personality chosen in the settings shows in how the avatar carries itself. The numbers are `MANNERS` in
-[`personalityConfig.ts`](../packages/core/src/services/animation/config/personalityConfig.ts).
+[`personalityConfig.ts`](../packages/core/src/services/animation/config/personalityConfig.ts). Apart from the pace they
+are shares, and 1 is a lively person: how wide the hands go while it talks, how much of that time they are at it, how
+soon it fidgets, and how much the head joins in.
 
-| | Walks at | Hands go | Hands join in | Restless | Head moves |
+| | Walks at | Width of hands | Time of hands | Restless | Head |
 | --- | --- | --- | --- | --- | --- |
 | Friendly | 1.05 m/s | 0.9 | 0.7 | 0.5 | 1 |
 | Energetic | 1.26 m/s | 1 | 1 | 1 | 1.3 |

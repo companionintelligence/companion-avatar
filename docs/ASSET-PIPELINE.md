@@ -67,8 +67,8 @@ Browsers keep everything under `/assets/` for a year ([`_headers`](../apps/web/p
 6. With `pnpm dev:web` running, take its card:
    `node scripts/rooms/cards.mjs http://127.0.0.1:5173 <scene>`.
 7. Credit the room, its sounds and its card, and add the scene to the table in [SCENES.md](SCENES.md).
-8. Run the tests. They say what is missing:
-   `pnpm exec vitest run scenes scenesDoc galleryContent recordings third-party-notices release-candidate`.
+8. Run the tests. They say what is missing, and whether the floor plan in the scene is that of the room:
+   `pnpm exec vitest run rooms scenes scenesDoc galleryContent recordings third-party-notices release-candidate`.
 
 ## Avatars made in Blender
 
