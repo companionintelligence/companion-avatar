@@ -1757,6 +1757,11 @@ describe('orders as people really give them', () => {
       'Go to the lap'
     ])
       expect(hear(text, home)).toEqual({ actions: [], question: text })
+    // "Plants" are no "planets".
+    const sky: Vocabulary = { things: [{ id: 'orrery', words: ['orrery', 'planets'] }] }
+    for (const text of ['Show me the plants', 'What is a plant?', 'Can I see the planes?'])
+      expect(hear(text, sky)).toEqual({ actions: [], question: text })
+    expect(hear('Show me the plantes', sky)).toEqual(only({ do: 'show', what: 'orrery' }))
   })
 })
 

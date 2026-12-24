@@ -464,7 +464,11 @@ export const questionBank = {
     'I have a date tonight',
     'The puzzle is finished',
     'In fact she left',
-    'We watched a story'
+    'We watched a story',
+    // Each has a word that is one letter away from such a word
+    'Do you sweat?',
+    'Do you have menus?',
+    'Are the chairs yours?'
   ],
 
   // Conversation, by the group of the scripted replies that should answer

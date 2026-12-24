@@ -18,19 +18,20 @@ const common = (
 /** Real words that would pass for a slip: "let's go to the sea" is not "to the seat", nor a sign somebody to sing. */
 const real = new Set(
   (
-    'act add alter aurora bail ban bars beard bearing bee begun ben bet bets boom boot both bother brian ' +
-    'bring bunch bus buy buys cap car cart center chai chase chat cheese chin choir clause click coarse ' +
-    'cold compute create creates creator cue cut decade decode die dive drove drums drunk exits failing ' +
-    'falling fat fee filing filling fin finer fist flour font forgot freeing fur god grain grass greet had ' +
-    'hall hat hell her homer joe kid ladder lap late latter leader leaking leaks leaves lesser letter lie ' +
-    'lies liking lively lives living log loo lose lot lots mad man may meat men mercy met meter mid milk ' +
-    'min mode moose mount mum muse naughty net pace paint pane pants past paste path paused pay per pie ' +
-    'piece pin pint pitch plan plane plans player players posse quiet quit quite quote rails ram ran rat read ' +
-    'ready red rocks rod roots rot running sake salt salut sat sea seen self series serve shell shield ' +
-    'shirt shore shot sign sin sing slave sloppy smell socks sole son sore sort spaces spies spinner ' +
-    'spinners stairs star staring starry state states steal steel steve stool stops store stores taking ' +
-    'tale tan tap taught tax teach tech tells theme thin think thinks thirty tie tied ties tight tim tree ' +
-    'tried tries trying types urn vice wet whole widow wiring write years'
+    'act add alter aurora bail ban bars beard bearing bee begun ben bet bets boom boot bot both bother ' +
+    'brian bring bunch bus buy buys cap car cart center chai chairs chase chat cheese chin choir clause ' +
+    'click coarse cold compute create creates creator cue cut decade decode desks die dive drove drums ' +
+    'drunk exits failing falling fat fee filing filling fin finer fist flour font forgot freeing fur god ' +
+    'grain grass greet had hall hat hell her hers homer joe kid ladder lap late latter leader leaking ' +
+    'leaks leaves lesser letter lie lies liking lively lives living log loo lose lot lots mad man may meat ' +
+    'men menus mercy met meter mid milk min mode moose mount mum muse naughty net pace paint pane pants ' +
+    'past paste path paused pay per pie piece pin pint pitch plan plane planes plans plant plants player ' +
+    'players posse quiet quit quite quote rails ram ran rat read ready red rocks rod roots rot running ' +
+    'sake salt salut sat sea seen self series serve shell shield shirt shore shot sign sin sing slave ' +
+    'sloppy smell socks sole son sore sort spaces spies spinner spinners stairs star staring starry state ' +
+    'states steal steel steve stool stops store stores sweat taking tale tan tap taught tax teach tech ' +
+    'tells theme thin think thinks thirty tie tied ties tight tim tree tried tries trying types urn vice ' +
+    'wet whole widow wiring write years'
   ).split(' ')
 )
 
