@@ -48,8 +48,11 @@ export interface BodyStep {
   point?: Vector3
   /** What a hand goes to and rests on, in the same frame. */
   touch?: Vector3
-  /** Hands held up, or held out to somebody. `beat` counts seconds since theirs met it. */
-  palm?: { way: keyof typeof HELD; hand: Side | 'both'; beat?: number }
+  /**
+   * Hands held up, or held out to somebody. `beat` counts seconds since theirs met it, and `eyes` is how high their
+   * eyes are in the same frame.
+   */
+  palm?: { way: keyof typeof HELD; hand: Side | 'both'; beat?: number; eyes?: number }
   /** Which foot has the weight, from -1 the right to 1 the left, and how far the body leans in, radians. */
   weight?: number
   lean?: number
@@ -264,6 +267,8 @@ const HELD = {
   shake: { to: [-0.14, -0.5, 0.85], span: 0.88, fingers: [-0.05, 0, 1], palm: [-1, 0, 0], shrug: 0 },
   up: { to: [0.2, 1, 0.06], span: 0.97, fingers: [0.05, 1, 0], palm: [0, 0, 1], shrug: 0.32 }
 } as const
+/** The wrist of a high five is no higher than this over the other's eyes, metres, or they cannot reach the palm. */
+const overEyes = 0.02
 /** How the arm hangs, and the way it swings up from there: round the front, and a little out. */
 const HANGING = [0.14, -1, 0.08] as const
 const SWUNG = [0.45, 0, 1] as const
@@ -344,7 +349,10 @@ export class BodyMotion {
   private pace = 1
   private readonly pointing: Arm = { goal: new Vector3(), side: 'right', share: 0 }
   private readonly touching: Arm = { goal: new Vector3(), side: 'right', share: 0 }
-  private readonly raised: Record<Side, { way: keyof typeof HELD; beat?: number; share: number }> = {
+  private readonly raised: Record<
+    Side,
+    { way: keyof typeof HELD; beat?: number; eyes?: number; share: number }
+  > = {
     left: { way: 'up', share: 0 },
     right: { way: 'up', share: 0 }
   }
@@ -519,6 +527,8 @@ export class BodyMotion {
       const up = palm?.hand === side || palm?.hand === 'both'
       const arm = this.raised[side]
       if (up) Object.assign(arm, { way: palm.way, beat: palm.beat })
+      // A palm that is up stays where it is while the other leans toward it.
+      if (up && arm.share === 0) arm.eyes = palm.eyes
       arm.share = clamp(arm.share + dt * (up ? 2 : -1.7), 0, 1)
     }
   }
@@ -902,7 +912,7 @@ export class BodyMotion {
   /** Hold a hand up, or out to somebody. When theirs has met it, clap it or shake it. */
   private raise(side: Side) {
     const { figure, rig } = this
-    const { way, beat = -1, share } = this.raised[side]
+    const { way, beat = -1, eyes = Infinity, share } = this.raised[side]
     const { to, span, fingers, palm, shrug } = HELD[way]
     const own = ([x, y, z]: readonly number[]) => new Vector3(side === 'left' ? x : -x, y, z)
     const t = smooth(share)
@@ -911,13 +921,21 @@ export class BodyMotion {
       figure.set(shoulder, outward(side, shrug * t).multiply(figure.world[shoulder]!))
       figure.trace()
     }
+    const length = lengthOf(rig, armOf(side))
+    const end = own(to).normalize()
+    if (way === 'five') {
+      const high = Math.max(-0.7, (eyes + overEyes - figure.at(`${side}Arm`).y) / (length * span))
+      if (high < end.y) {
+        end.setY(0).setLength(Math.sqrt(1 - high * high))
+        end.y = high
+      }
+    }
     // Straight up is as far from hanging as an arm can turn, so it has to be told which way round to go.
     const along = own(HANGING)
       .multiplyScalar((1 - t) ** 2)
       .addScaledVector(own(SWUNG), 2 * t * (1 - t))
-      .addScaledVector(own(to).normalize(), t * t)
+      .addScaledVector(end, t * t)
       .normalize()
-    const length = lengthOf(rig, armOf(side))
     const wrist = figure.at(`${side}Arm`).addScaledVector(along, length * (0.97 + (span - 0.97) * t))
     if (beat >= 0 && way === 'five') wrist.z += 0.14 * length * Math.sin(Math.PI * smooth(beat, 0, 0.4))
     if (beat >= 0 && way === 'shake')

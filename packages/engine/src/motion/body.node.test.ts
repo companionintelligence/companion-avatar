@@ -464,6 +464,17 @@ describe.each(AVATARS)('%s', { timeout: 30_000 }, (file) => {
     play(12, (i) => ({ ...still, palm: { way: 'five', hand: 'right', beat: i * FRAME } }))
     expect(body.palm('right').z).toBeGreaterThan(five.z + 0.03)
 
+    // It is lower for somebody who sits, and as far out. Once up, it does not sink with them as they lean over.
+    play(60, () => still)
+    const eyes = shoulder().y - arm * 0.4
+    play(60, () => ({ ...still, palm: { way: 'five', hand: 'right', eyes } }))
+    const seated = body.palm('right')
+    expect(seated.y).toBeGreaterThan(eyes)
+    expect(seated.y).toBeLessThan(eyes + 0.16)
+    expect(seated.z - shoulder().z).toBeGreaterThan(arm * 0.4)
+    play(20, () => ({ ...still, palm: { way: 'five', hand: 'right', eyes: eyes - 0.3 } }))
+    expect(body.palm('right').distanceTo(seated)).toBeLessThan(0.02)
+
     play(90, () => ({ ...still, palm: { way: 'shake', hand: 'right' } }))
     const shake = body.palm('right')
     expect(shake.z - shoulder().z).toBeGreaterThan(arm * 0.5)

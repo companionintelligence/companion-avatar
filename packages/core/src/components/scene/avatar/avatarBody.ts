@@ -212,7 +212,7 @@ export class AvatarBody {
       acts: this.gestures.update(dt),
       point: point && this.own(point),
       touch: touch && this.own(touch),
-      palm,
+      palm: palm && { ...palm, eyes: sight.visitor.y / sight.size },
       weight: poised.weight,
       lean: poised.lean,
       talk: this.talk.update(dt, {
