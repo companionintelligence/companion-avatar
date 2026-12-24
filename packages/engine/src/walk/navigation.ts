@@ -203,7 +203,8 @@ export class Walker {
   private pause = 0
   private anchor?: Point
   private side = 1
-  private reverse = false
+  /** Whether it walks backwards. */
+  reverse = false
   private crowded = 0
   private turning = false
   /** How often it has looked for a way to the visitor since it last found one. */

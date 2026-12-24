@@ -1005,6 +1005,52 @@ describe('a tour', () => {
   })
 })
 
+describe('the status line', () => {
+  // A screen reader reads each of them out, so it says what is being done, and nothing on the way there.
+  test.each([
+    ['Go to the window, then sit down', ['Walking', 'At the window', 'Walking', 'Sitting down', 'Seated']],
+    ['Show me the window', ['Walking', 'Showing the window', 'Ready']],
+    ['Take a step back', ['Stepping back', 'Arrived']],
+    ['Look at the shelf, then turn left', ['Looking at the shelf', 'Turning', 'Turned', 'Ready']],
+    ['Go to the window and spin', ['Walking', 'At the window', 'Spinning', 'Ready']],
+    ['Raise your hand, then wave', ['Hands up', 'Ready']],
+    ['Go to the kitchen sink', []]
+  ])('%s', (order, said) => {
+    const { director, ask, run } = on()
+    const told: string[] = []
+    ask(order)
+    run(40, () => {
+      if (told.at(-1) !== director.status) told.push(director.status)
+      return !director.busy
+    })
+    expect(told).toEqual(said.length ? said : ['Ready'])
+  })
+
+  test('names a dance until it ends, which is long after its order is done', () => {
+    const { director, ask, run, see } = on()
+    ask('Point at the window. Dance!')
+    run(20, () => director.status === 'Dancing')
+    see({ gesturing: true })
+    run(6, () => false)
+    expect([director.busy, director.status]).toEqual([false, 'Dancing'])
+    see({ gesturing: false })
+    run(0.1, () => false)
+    expect(director.status).toBe('Ready')
+  })
+
+  test('writes a name as it is written', () => {
+    const [shelf, ...others] = room.things
+    const { director, ask, run, events } = on({
+      ...room,
+      things: [{ ...shelf, label: 'IBM 1401', line: undefined }, ...others]
+    })
+    ask('Show me the shelf')
+    run(20, () => !!director.point)
+    expect(director.status).toBe('Showing the IBM 1401')
+    expect(events).toContainEqual({ type: 'say', line: 'This is the IBM 1401.' })
+  })
+})
+
 describe('carrying on', () => {
   test('a walk together outlasts an errand, and a second one that comes before the first is done', () => {
     const { director, ask, run, see } = on(room, { solid: true })
