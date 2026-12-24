@@ -49,13 +49,13 @@ const kinds: Record<Kind, { label: string; needs: string; usual: string; silent:
   remote: {
     label: 'A speech server',
     needs: 'Needs a proxy with a speech server behind it.',
-    usual: 'the server’s own voice',
+    usual: 'its own voice',
     silent: 'The speech server did not answer, or it does not know this voice.'
   },
   headtts: {
     label: 'HeadTTS, with Kokoro’s voices',
     needs: 'Needs a proxy with a HeadTTS server behind it. The lips follow every sound it makes.',
-    usual: 'the server’s own voice',
+    usual: 'its own voice',
     silent: 'The HeadTTS server did not answer.'
   },
   pocket: {

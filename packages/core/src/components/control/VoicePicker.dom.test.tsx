@@ -131,7 +131,7 @@ describe('the list of voices', () => {
   it('takes any name for a speech server, and suggests the usual ones', async () => {
     const onChange = open({ mode: 'remote' })
     const name = screen.getByRole<HTMLInputElement>('combobox', { name: 'Voice' })
-    expect(name.placeholder).toBe('Automatic: the server’s own voice')
+    expect(name.placeholder).toBe('Automatic: its own voice')
     expect([...name.list!.options].map(({ value }) => value)).toContain('coral')
     await userEvent.type(name, 'my-voice')
     expect(onChange).toHaveBeenLastCalledWith({ mode: 'remote', voice: 'my-voice' })
