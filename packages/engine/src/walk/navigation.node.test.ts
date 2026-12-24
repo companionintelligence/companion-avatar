@@ -91,6 +91,17 @@ describe('walking together', () => {
     expect(distance(walker.position, visitor)).toBeLessThan(1.87)
   })
 
+  test('stays slow when that was asked for, and hurries only a little', () => {
+    const walker = follower()
+    walker.pace = 0.72
+    const visitor = { x: 0, z: 2 }
+    const fastest = run(walker, 8, corridor(), () => ({ x: 0, z: (visitor.z += 1.25 / 60) }))
+    expect(fastest).toBeGreaterThan(0.9)
+    expect(fastest).toBeLessThan(1.1)
+    run(walker, 12, corridor(), () => visitor)
+    expect(walker.status).toBe('Beside you')
+  })
+
   test('goes as far as there is a way, waits there, and goes on when there is one again', () => {
     const walker = follower()
     const visitor = { x: 0, z: 2 }

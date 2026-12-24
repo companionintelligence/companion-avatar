@@ -11,7 +11,7 @@ export type Motion = 'Stay' | 'Walk' | 'Follow' | 'Explore'
 export const radius = 0.29
 /** Closer to a person than this and the avatar stands still, or steps back when it yields. */
 export const personalSpace = 0.87
-/** How fast somebody hurries who follows and has fallen behind, metres a second. Legs still do that at a walk. */
+/** The most that somebody hurries who follows and has fallen behind, metres a second. Legs still do that at a walk. */
 const brisk = 1.6
 export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z)
 export const delta = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a))
@@ -427,13 +427,13 @@ export class Walker {
       return
     }
     const remaining = distance(this.position, target)
-    // Somebody who follows and has fallen behind goes faster, the more so the further they still have to go.
+    // Somebody who follows and has fallen behind goes faster, the more so the further they still have to go. One who
+    // was asked to walk slowly does not make up for it with a run.
     const late = this.mode === 'Follow' ? lengthOf([this.position, ...this.path]) - 0.6 : 0
+    const hurry = Math.min(brisk, this.pace * 1.5, this.pace + late * 0.4)
     const desired =
       Math.min(
-        this.reverse
-          ? Math.min(this.pace, 0.55)
-          : Math.max(this.pace, Math.min(brisk, this.pace + late * 0.4)),
+        this.reverse ? Math.min(this.pace, 0.55) : Math.max(this.pace, hurry),
         Math.sqrt(3 * (this.path.length > 1 ? remaining + 0.14 : remaining))
       ) * Math.max(0, Math.cos(turn))
     this.speed += Math.max(-dt * 4, Math.min(dt * 2.6, desired - this.speed))
