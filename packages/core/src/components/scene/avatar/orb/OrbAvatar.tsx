@@ -1,3 +1,4 @@
+import { distance } from '@ci-avatar/engine/walk'
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
@@ -16,7 +17,7 @@ import {
   ORB_RINGS_FRAGMENT
 } from './orbShaders'
 import { ConversationStatusState } from '../../../../services/conversation/conversationStatus'
-import { onStageEvent } from '../../../../services/stage'
+import { director, onStageEvent, sight } from '../../../../services/stage'
 import { talkAnalyser } from '../../../../services/talk/talkService'
 import { setVoicePosition } from '../../../../services/tts/audioGraph'
 import type { useTTSService } from '../../../../services/tts/ttsService'
@@ -149,7 +150,7 @@ export function OrbAvatar({
   useEffect(
     () =>
       onStageEvent((event) => {
-        if (event.type === 'perform') motion.poke()
+        if (event.type === 'perform' || event.type === 'met') motion.poke()
       }),
     [motion]
   )
@@ -276,6 +277,19 @@ export function OrbAvatar({
     const textSpeaking = !analyser && Boolean(info?.text) && elapsed < (info?.duration ?? 0) + SPEECH_TAIL_SECONDS
     const speaking = Boolean(audio?.isSpeaking) || textSpeaking
     const energy = audio?.isSpeaking ? audio.energy : textSpeaking ? syllablePulse(elapsed) : 0
+
+    // Where somebody else would hold a palm out, a hand meets the light itself, on the visitor's side of it.
+    const { palm, position } = director
+    const { size, visitor } = sight
+    const near = (CORE_RADIUS * size) / Math.max(CORE_RADIUS, distance(position, visitor))
+    sight.palm =
+      palm && palm.way !== 'up'
+        ? {
+            x: position.x + (visitor.x - position.x) * near,
+            y: ORB_CENTRE_HEIGHT * size,
+            z: position.z + (visitor.z - position.z) * near
+          }
+        : undefined
 
     const status = ConversationStatusState.get().status
     const frame = motion.step(

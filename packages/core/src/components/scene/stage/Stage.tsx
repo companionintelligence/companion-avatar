@@ -162,9 +162,9 @@ export function Stage({
     () =>
       onStageEvent((event) => {
         if (event.type === 'done' && event.action.do === 'home' && !inXR) recenter(true)
-        if (event.type === 'met' && event.way === 'five') playClap(placed ? sight.palm : undefined)
+        if (event.type === 'met' && event.way === 'five' && !floats) playClap(placed ? sight.palm : undefined)
       }),
-    [inXR, placed, recenter]
+    [floats, inXR, placed, recenter]
   )
   useEffect(() => {
     const surface = controls.current?.domElement
