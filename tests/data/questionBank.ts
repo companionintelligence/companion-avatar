@@ -143,7 +143,9 @@ export const smallTalk: Record<string, readonly string[]> = {
     'What’s the latest news?',
     'Remind me to buy milk and eggs tomorrow'
   ],
-  privacy: ['Is this private?', 'Are you recording me?', 'What happens to my data?', 'Do you save what I say?'],
+  privacy: ['Is this private?', 'What happens to my data?'],
+  'privacy-heard': ['Are you recording me?', 'What happens to my voice?'],
+  'privacy-kept': ['Do you save what I say?', 'What does this app save?'],
   microphone: ['Can you hear me?', 'How do I turn on the microphone?'],
   sound: ['I can’t hear you', 'Speak louder, please'],
   voice: ['Can you change your voice?', 'Speak more slowly, please'],

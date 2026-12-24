@@ -188,7 +188,8 @@ describe('the replies the apps come with', () => {
   // A page can send speech to its own server, whoever answers the chat.
   it('say both places a voice may go to', () => {
     const lines = every.map(({ response }) => response).filter((line) => line.includes('voice into words'))
-    expect(lines).toEqual([expect.stringMatching(/browser or phone.*speech server/)])
+    expect(lines.length).toBeGreaterThan(0)
+    for (const line of lines) expect(line).toMatch(/browser or phone.*speech server/)
   })
 
   it('answer who somebody is without a name, too', () => {

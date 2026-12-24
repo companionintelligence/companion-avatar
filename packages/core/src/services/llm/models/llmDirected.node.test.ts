@@ -112,7 +112,10 @@ describe('a reply without a model', () => {
       try {
         for (const [question, group] of [
           ['Is this private?', 'privacy'],
-          ['Are you recording me?', 'privacy'],
+          ['Are you recording me?', 'privacy-heard'],
+          ['Do you save this chat?', 'privacy-kept'],
+          ['What does the app see?', 'camera'],
+          ['Do you see my hands?', 'camera'],
           ['Is the camera on?', 'camera'],
           ['Can you see my room?', 'camera'],
           ['Can you see me?', 'seeing'],
@@ -135,7 +138,9 @@ describe('a reply without a model', () => {
     openScene(id)
     AvatarState.set({ ...before, selectedModel: host })
     try {
-      const all = ['privacy', 'camera', 'seeing', 'microphone', 'sound', 'leaving'].flatMap(repliesOf)
+      const all = catalogue.triggers
+        .filter(saidByEveryHost)
+        .flatMap(({ responses }) => responses.map(({ response }) => response))
       const phrases = catalogue.triggers.filter(saidByEveryHost).flatMap(({ triggers }) => triggers)
       const elsewhere: string[] = []
       for (const phrase of phrases) {

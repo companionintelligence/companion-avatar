@@ -297,11 +297,9 @@
     {
       "triggers": [
         "privacy", "is this private", "is it private", "is this secure", "is it safe", "is this safe",
-        "is it safe to talk to you", "can i trust you", "are you recording", "do you record",
-        "is this recorded", "is this being recorded", "are you listening to me", "are you spying on me",
-        "are you watching me", "do you store", "do you save", "do you keep", "do you share", "who can see",
-        "who can read", "who can hear", "do you send", "private", "who is listening", "who else can hear",
-        "where does it go", "what happens to my data", "what happens to what i say",
+        "is it safe to talk to you", "can i trust you", "are you spying on me", "do you share", "who can see",
+        "who can read", "do you send", "private", "where does it go", "what happens to my data",
+        "what happens to what i say", "what does the app know about me", "what does this app know about me",
         "what do you do with my data", "do you sell my data", "do you collect data",
         "what do you know about me", "privacy policy", "is this conversation private",
         "is this chat private", "is my data private", "is my data safe", "is my data secure",
@@ -316,8 +314,35 @@
     },
     {
       "triggers": [
+        "are you recording", "do you record", "do you record me", "do you record my voice", "is this recorded",
+        "is this being recorded", "is this chat recorded", "is this conversation recorded", "are you listening to me",
+        "who is listening", "who can hear", "who else can hear", "what does the app hear", "what does this app hear",
+        "what can the app hear", "is the app listening", "is this app listening", "does the app listen",
+        "does this app listen", "what happens to my voice", "where does my voice go"
+      ],
+      "responses": [
+        { "id": "privacy-heard-1", "emotion": "neutral", "response": "The microphone is off until you turn it on. Then your browser or phone turns your voice into words, and it may use its maker’s own service for that. If this app was set up with a speech server, your voice goes there instead." }
+      ]
+    },
+    {
+      "triggers": [
+        "do you store", "do you save", "do you keep", "do you save this", "do you save this chat", "do you save our chat",
+        "do you save the chat", "do you save my data", "do you save what i say", "do you save what i type",
+        "do you store this chat", "do you store my data", "do you store what i say", "do you keep this chat",
+        "do you keep our chat", "do you keep my data", "do you keep what i say", "is this saved", "is this chat saved",
+        "is our chat saved", "is this conversation saved", "is anything saved", "what do you keep", "what do you save",
+        "what do you store", "what does the app keep", "what does the app save", "what does the app store",
+        "what does this app keep", "what does this app save", "what does this app store", "what happens to this chat",
+        "what happens to our chat"
+      ],
+      "responses": [
+        { "id": "privacy-kept-1", "emotion": "neutral", "response": "Our chat is not saved. When the app starts again, it’s gone. Your settings stay on this device." }
+      ]
+    },
+    {
+      "triggers": [
         "can i talk to you", "can i speak to you", "can i use my voice", "can you hear me",
-        "do you hear me", "how do i talk", "how do i speak to you", "how do i use my voice",
+        "do you hear me", "are you listening", "how do i talk", "how do i speak to you", "how do i use my voice",
         "how do i turn the microphone on", "turn on the microphone", "turn on the mic",
         "turn off the microphone", "why can not you hear me", "voice input", "is the microphone on",
         "is the mic on", "microphone", "mic"
@@ -416,7 +441,10 @@
       "triggers": [
         "can you see my …", "do you see my …", "can you see this", "do you see this", "can you see that",
         "do you see that", "can you see where i am", "is the camera on", "is my camera on",
-        "are you filming …", "are you using the camera", "are you using my camera",
+        "are you filming …", "are you using the camera", "are you using my camera", "do you use my camera",
+        "do you use the camera", "does the app use my camera", "does the app use the camera",
+        "does this app use my camera", "does this app use the camera", "what does the app see",
+        "what does this app see", "what can the app see", "what do you see of me", "are you watching me",
         "why do you need the camera", "why do you need my camera", "look at my …", "look at this",
         "do you like my room", "do you like my house", "what do you think of my room",
         "is my camera being recorded", "is my camera recording", "is the camera recording", "who can see me",
@@ -428,8 +456,8 @@
         "is somebody watching me", "is someone watching me", "is anybody watching us", "is anyone watching us"
       ],
       "responses": [
-        { "id": "camera-1", "emotion": "neutral", "response": "I never get your camera’s picture. In your own room your device tells me where the floor is, and what is in my way." },
-        { "id": "camera-2", "emotion": "happy", "response": "I can’t see it. The camera’s picture stays with your device, and I only learn where I can walk." }
+        { "id": "camera-1", "emotion": "neutral", "response": "I never get your camera’s picture. In your own room your device tells me where the floor and the furniture are, and where you and your hands are." },
+        { "id": "camera-2", "emotion": "happy", "response": "I can’t see it. The camera’s picture stays with your device. I only learn where things are, and where you and your hands are." }
       ]
     },
     {
@@ -1093,7 +1121,7 @@
         "do i look okay", "what am i wearing", "am i pretty", "am i beautiful"
       ],
       "responses": [
-        { "id": "seeing-1", "emotion": "neutral", "response": "I can’t see you. I only know what you type or say to me." },
+        { "id": "seeing-1", "emotion": "neutral", "response": "I can’t see you. I know what you type or say, and in a headset or in your own room, where you and your hands are." },
         { "id": "seeing-2", "emotion": "happy", "response": "I can’t see you from here, so I’ll guess. You look well." }
       ]
     },

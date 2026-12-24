@@ -97,8 +97,8 @@ function openScript(): Pick<SceneSpec, 'stage' | 'guide' | 'host'> | undefined {
  * answers. In a scene "Is it safe?" is about the bicycle's brakes.
  */
 const alike = new RegExp(
-  '\\b(?:privacy|private|data|record(?:ed|ing)?|listening|spying|watching|filming|camera|pictures|secure|trust|' +
-    'app|store|save|keep|share|send|who|see|look|wearing|pretty|beautiful|room|house|know|say|how do i|' +
+  '\\b(?:privacy|private|data|record(?:ed|ing)?|listen(?:ing)?|spying|watching|filming|camera|pictures|secure|trust|' +
+    'app|stored?|saved?|keep|share|send|chat|who|see|look|wearing|pretty|beautiful|room|house|know|say|how do i|' +
     'talk|speak|hear|mic|microphone|voice|sound|silent|louder|quiet|volume)\\b',
   'i'
 )
