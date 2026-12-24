@@ -7,15 +7,16 @@ you can say. Entering never turns on the microphone.
 
 ## The panel
 
-In a headset a small panel hangs low and to one side, an arm's length away. Point at it and select, pinch, or touch it
-with an index finger. It stays where it is while you look around, and comes along when you turn or walk away.
+In a headset a small panel hangs low, an arm's length away: at your left, or at your right when the avatar stands on the
+left. Point at it and select, pinch, or touch it with an index finger. It stays where it is while you look around, and
+comes along when you turn or walk away.
 
 | On the panel | What it does |
 | --- | --- |
 | The line at the top | Says what the avatar is doing, or what there is for you to do |
 | **Talk to …** | Turns the microphone on, until you press again, leave, or take the headset off |
 | **Stop** | Ends a walk, a gesture and a reply |
-| **Walk**, **Show me**, **Gestures** | What the avatar can be asked for, as under **Move** on the page |
+| **Walk**, **Show me**, **Gestures** | What the avatar can be asked for, as under **Move** on the page. An orb has no body, so it has no **Gestures** |
 | **Adjust** | The avatar's size and the way it faces. In your own room also **Choose a place** |
 | **Recenter** | Brings you and the avatar face to face |
 | **Leave** | Takes you back to the page |
@@ -31,10 +32,10 @@ there one before you have allowed your speech to be sent, which only the page ca
 | --- | --- |
 | Send the avatar somewhere | Point at the floor and select |
 | Have it sit down | Point at a seat and select |
-| Be shown a thing | Point at it until its name appears, and select |
+| Be shown a thing | Point at it until its name appears, and select. A machine behind a desk counts as soon as you see it over the desk |
 | Start or stop it | Select it again when the avatar has got there. The name has changed to what that does, such as “Light the stove” |
 | Say which one you mean | Point at it and call it “that”: “What’s that?”, “Go to that”, “Turn that on” |
-| Get a wave | Select the avatar |
+| Get a wave, and the next time a nod, a cheer or a shrug | Select the avatar, standing or sitting |
 | Go somewhere yourself | Push the left stick. The edge of the view darkens while you move |
 | Turn yourself | Push the right stick, 30 degrees at a time |
 
@@ -49,9 +50,10 @@ floor at your own feet.
 ## Your hand and its hand
 
 Say “Give me a high five” or “Shake my hand”, or press **High five** or **Shake hands** under **Gestures**. The avatar
-steps up to about a metre away and holds out its right hand. Bring either of your hands to its palm, bare or with a
-controller in it. A high five claps, a handshake goes on for a moment longer, and a controller gives a tap. Without a
-hand to meet, the avatar lowers its own after seven seconds. “Stop” lowers it at once.
+steps up to about a metre away and holds out its right hand, for a high five about as high as your eyes at most, so you
+can reach it from a chair. Bring either of your hands to its palm, bare or with a controller in it. A high five claps, a
+handshake goes on for a moment longer, and a controller gives a tap. Without a hand to meet, the avatar lowers its own
+after seven seconds. “Stop” lowers it at once. An orb has no hand to hold out: touch its light, and it flares up.
 
 On a phone there is no hand to follow, so the avatar goes through with it alone. On Apple Vision Pro the page does not
 ask to follow your hands, because that shows a permission sheet and a pinch works without it. Expect the same there.
@@ -119,10 +121,13 @@ origin is moved until it is.
 | --- | --- |
 | Entering never turns on the microphone | [`ControlOverlay.dom.test.tsx`](../packages/core/src/components/control/ControlOverlay.dom.test.tsx) |
 | Only a press turns it on in a headset, and leaving turns it off again | [`useVoice.dom.test.ts`](../packages/core/src/components/scene/xr/useVoice.dom.test.ts) |
-| Every button on the panel is at least 22 mm high and wide, and the panel never hangs in front of the avatar's face | [`panel.node.test.ts`](../packages/core/src/components/scene/xr/panel.node.test.ts) |
+| Every button on the panel is at least 22 mm high and wide, and the panel never hangs in front of the avatar's face or in a wall | [`panel.node.test.ts`](../packages/core/src/components/scene/xr/panel.node.test.ts) |
+| A finger presses a button each time it lands on it, and only once | [`panelHands.node.test.ts`](../packages/core/src/components/scene/xr/panelHands.node.test.ts) |
+| What is seen over a desk can be pointed at, and the desk itself below its top | [`touchable.node.test.ts`](../packages/core/src/components/scene/stage/touchable.node.test.ts) |
 | The name of a thing hangs clear of the avatar's face, whatever the avatar stands in front of | [`tagPlace.node.test.ts`](../packages/core/src/components/scene/xr/tagPlace.node.test.ts) |
 | The sticks keep a visitor on the floor, out of the furniture and off the avatar, and one that follows never shuts them in | [`visitor.node.test.ts`](../packages/core/src/components/scene/xr/visitor.node.test.ts) |
 | The avatar steps up for a high five or a handshake, waits for a hand, and lowers its own when none comes | [`director.node.test.ts`](../packages/engine/src/walk/director.node.test.ts) |
+| Its palm is within reach of somebody who sits | [`body.node.test.ts`](../packages/engine/src/motion/body.node.test.ts) |
 | “That” is what the visitor points at, for a moment, and only a word when they point at nothing | the same, and [`commands.node.test.ts`](../packages/engine/src/walk/commands.node.test.ts) |
 | A hand means a spot by staying on it, and not by passing over it | [`placing.node.test.ts`](../packages/core/src/components/scene/xr/placing.node.test.ts) |
 | The avatar is put on clear floor, at least a metre away, and only where the visitor means it | [`placing.node.test.ts`](../packages/core/src/components/scene/xr/placing.node.test.ts), [`placement.node.test.ts`](../packages/core/src/components/scene/xr/placement.node.test.ts) |
