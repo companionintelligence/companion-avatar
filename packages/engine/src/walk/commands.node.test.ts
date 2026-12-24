@@ -1580,7 +1580,11 @@ describe('orders as people really give them', () => {
       "The lamp is new. I can't see a thing."
     ],
     ['He said he likes it. Come here.', { do: 'come' }, 'He said he likes it.'],
-    ['Thanks for that. Now sit down.', { do: 'sit' }, 'Thanks for that.']
+    ['Thanks for that. Now sit down.', { do: 'sit' }, 'Thanks for that.'],
+    ['I want to tell a story. Sit down.', { do: 'sit' }, 'I want to tell a story.'],
+    ["Don't tell my wife. Come here.", { do: 'come' }, "Don't tell my wife."],
+    // Said again, because nothing happened.
+    ["I'm waiting. Come here, I said!", { do: 'come' }, "I'm waiting."]
   ])('an order is heard wherever it stands: %s', (text, action, question) =>
     expect(hear(text, home)).toEqual({ actions: [action], question })
   )
@@ -1604,6 +1608,15 @@ describe('orders as people really give them', () => {
     'And he’s like, come here.',
     'The guard was like, step back.',
     'He was all, go away.',
+    'And then she goes, stop it.',
+    'I keep telling my son, sit still.',
+    'I only have one thing to say to him. Go away.',
+    'A man was shouting. Stop, thief!',
+    // The visitor's own words, in a story.
+    'My cat ignores me. Come here, I say. Nothing.',
+    'I took a taxi. Stop here, I said, and he drove on.',
+    'The alarm went off. Stop it, I thought, and slept on.',
+    'The bus was full. Move along, please, he kept saying.',
     // A recipe, a list, a change of plan.
     'My recipe is simple. Turn on the stove. Fry the onions.',
     'It’s always the same, sit down, stand up, sit down',

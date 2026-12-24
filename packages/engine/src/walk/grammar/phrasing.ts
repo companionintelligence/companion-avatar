@@ -308,7 +308,8 @@ export const sentence = new RegExp(
 export const consequence = /^you(?:'ll| will| can't miss| cannot miss)\b/i
 const others = '(?:him|her|them|everyone|everybody|(?:the|my|his|her|our|their) \\w+)'
 const speaker = `(?:he|she|they|we|people|somebody|someone|(?:the|my|his|her|our|their) \\w+ \\w+|${others})`
-const saidSo = '(?:said|says?|shouted|yelled|cried|whispered|told (?:me|him|her|us|them))'
+const saidSo =
+  '(?:said|says?|shouted|yelled|cried|whispered|told (?:me|him|her|us|them)|ke(?:eps|pt) (?:saying|shouting|yelling|repeating))'
 /** Nothing more to it: "he said", and not "he said it was late". */
 const said = `${saidSo}(?=[\\s.!?]*$|[.!?,] | (?:(?:to|at) (?:me|us|${others})|up|down|from|with|again|loudly|softly)\\b)`
 /** "Come here, he said." "Sit, said the king." In "tell me what he said" nobody is quoted. */
@@ -318,6 +319,9 @@ export const reported = new RegExp(
     `^i (?:suppose|told ${others})[\\s.!?]*$`,
   'i'
 )
+
+/** "Sit, I say, and he sits", in the middle of a story. "Come here, I said!" insists. */
+export const retold = /^i (?:say[,.]|(?:said|thought|shouted|yelled|cried|whispered),) \w/i
 
 /** Starts of a question or a request, to tell "take a walk and tell me" from "take a walk, that's my advice". */
 export const asks =
@@ -369,7 +373,9 @@ export const quoting = new RegExp(
   '^[^"]*"(?:[^"]*"[^"]*")*[^"]*$|“[^”]*$|' +
     '\\b(?:do|does|did|would) (?:(?!(?:i|you|we)\\b)(?:\\w+ ){1,4}say|(?!(?:i|you|we|it|that|this)\\b)(?:\\w+ ){1,4}mean)\\b[^.!?]*\\?$|' +
     '\\b(?:rules?|motto|saying|lyrics|title|chorus|one step forwards?|\\w+ (?:one|two|three|the|this|his|her|last|first|famous) (?:lines?|words?))[.:!?]*$|' +
-    `\\b(?:told|tell(?:ing)?|asked|said to|(?:shouted|yelled|whispered) (?:at|to)) ${others}[.,:;!?]*$|` +
+    `\\b(?:told|(?:keep|kept|always) tell(?:ing)?|asked|said to|(?:shouted|yelled|whispered) (?:at|to)|(?:one thing|words?)(?: to say)? (?:to|for)) (?:myself|${others})[.,:;!?]*$|` +
+    '\\b(?:was|were) (?:shouting|yelling)[.,:;!?]*$|' +
+    '(?:^|[,.!?] |\\b(?:and|then|so) )(?:i (?:thought|shouted|yelled|cried|whispered)|(?:he|she)(?: just)? goes)[,:]*$|' +
     "\\b(?:there|it|that)(?:'s| is| was) an? (?:\\w+ )?(?:sign|button|notice|label)[.,:;!?]*$|" +
     '(?<!\\b(?:i|you|we|they|he|she|it|that|this|there) )\\b(?:is|are|was|were)[,:]*$|' +
     "(?:\\b(?:am|is|are|was|were)|'(?:m|s|re)) (?:(?:just|all|so) )?like[,:]*$|" +

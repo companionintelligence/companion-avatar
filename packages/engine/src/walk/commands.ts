@@ -440,6 +440,7 @@ function later(text: string, reading: Reading): Heard | undefined {
     const order = readOn(after, now)
     if (!order) continue
     const { actions, question } = order
+    if (say.retold.test(question)) return undefined
     // "He never calls. What can I say?" asks for no list, and "I'm all ears. Go on, what then?" for no walk.
     if (actions.some((action) => action.do === 'help' || (action.do === 'resume' && question))) continue
     const stops = isStop(actions[0])
