@@ -1,6 +1,6 @@
 import { useProgress } from '@react-three/drei'
 import { useSimpleStore } from '@hexafield/simple-store/react'
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { sheetButtonStyle } from '../common/sheetStyles'
 import { AvatarState, keepStandIn, nobodyHere } from './avatar/avatarState'
 
@@ -43,6 +43,8 @@ export function Scene3DNotice({ lost }: { lost: boolean }) {
   const loading = useLasting(useProgress((state) => state.active))
   const gone = useLasting(lost)
   const [avatar] = useSimpleStore(AvatarState)
+  /** What had the focus before the notice. OK goes with the notice, and hands it back. */
+  const before = useRef<HTMLElement>(null)
 
   let trouble
   if (gone) trouble = 'The 3D view has stopped.'
@@ -54,6 +56,10 @@ export function Scene3DNotice({ lost }: { lost: boolean }) {
     return (
       <div
         role="alert"
+        onFocus={({ currentTarget, relatedTarget }) => {
+          if (relatedTarget instanceof HTMLElement && !currentTarget.contains(relatedTarget))
+            before.current = relatedTarget
+        }}
         style={{
           ...box,
           // Over the chat, which a phone has at the top of the page.
@@ -73,7 +79,14 @@ export function Scene3DNotice({ lost }: { lost: boolean }) {
             Reload
           </button>
           {trouble === standIn && (
-            <button type="button" onClick={keepStandIn} style={sheetButtonStyle}>
+            <button
+              type="button"
+              onClick={() => {
+                keepStandIn()
+                before.current?.focus()
+              }}
+              style={sheetButtonStyle}
+            >
               OK
             </button>
           )}

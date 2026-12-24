@@ -58,6 +58,22 @@ it.each([
   localStorage.clear()
 })
 
+it('gives the focus back to what had it, when OK takes the notice away', () => {
+  render(
+    <>
+      <button>Choose another</button>
+      <Scene3DNotice lost={false} />
+    </>
+  )
+  const button = (name: string) => screen.getByRole('button', { name })
+  act(() => AvatarState.set((state) => ({ ...state, failedModel: '/mine.glb' })))
+  // The Tab key comes to OK by way of Reload, which goes too.
+  for (const name of ['Choose another', 'Reload', 'OK']) button(name).focus()
+  fireEvent.click(button('OK'))
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(button('Choose another')).toHaveFocus()
+})
+
 it('has nothing to say about an avatar that came at the second try', () => {
   render(<Scene3DNotice lost={false} />)
   files({ errors: ['/mine.glb'] })
