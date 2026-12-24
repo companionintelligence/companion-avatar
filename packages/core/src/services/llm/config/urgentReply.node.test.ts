@@ -111,6 +111,7 @@ describe('somebody who fears for another', () => {
       she sent me a pic of her arms all cut up
       my husband keeps saying we'd be better off without him
       my husband came back from deployment and says he should have died over there
+      she might hurt herself on purpose
     `)
   )('%s: is sent to a person', (message) =>
     expect(urgentReply(message)?.response).toContain('talk to a person')
