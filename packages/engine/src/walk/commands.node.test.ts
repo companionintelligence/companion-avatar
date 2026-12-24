@@ -137,6 +137,7 @@ describe('a stop is obeyed however it is worded', () => {
 
   test.each([
     'No music please',
+    'No music in here, please',
     'No tour, please',
     'No the tour',
     'Never mind the tour',
@@ -1386,17 +1387,22 @@ describe('ordinary talk in the words of an order', () => {
     'Right, okay',
     'That’s too far',
     'Don’t look now',
+    // Praise and thanks for what they have just had.
     'Nice moves!',
-    // Praise for what somebody has just done or put on.
+    'Nice move!',
     'Great tour!',
     'Lovely tour, thank you.',
     'Great guided tour',
-    'Nice move!',
     'Good walk',
     'Great music!',
+    'Great music in here!',
     'Nice lights',
     'Nice drink, though',
+    'Nice smile',
     'Great help, thanks!',
+    'Thanks for that dance.',
+    'Thank you so much for this lovely tour!',
+    'Nice to see you dance',
     'Knock, knock!',
     'um knock knock',
     'Salut!',
@@ -1412,7 +1418,11 @@ describe('ordinary talk in the words of an order', () => {
     ['Great, a tour!', { do: 'tour' }],
     ['Good, walk to the window', { do: 'go', to: 'window' }],
     ['Nice. Lights on!', { do: 'use', what: 'lamp', on: true }],
-    ['Stand up', { do: 'stand' }]
+    ['Stand up', { do: 'stand' }],
+    ['Nice music, please', { do: 'use', what: 'radio', on: true }],
+    ['Great tour, now sit down', { do: 'sit' }],
+    ['Thanks for the lovely tour, now sit down', { do: 'sit' }],
+    ['Nice to see you again. Come here.', { do: 'come' }]
   ])('and the order beside it: %s', (text, action) => expect(hear(text, home).actions).toEqual([action]))
 })
 

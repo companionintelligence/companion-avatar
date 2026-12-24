@@ -62,17 +62,19 @@ const noun = `(?:${Object.keys(nouns).join('|')})(?:s|es)?`
 /** What people ask for by its name alone, and refuse with a "no" or a "stop" before it: "no dance for me". */
 const unwanted = (more: string) =>
   `(?:(?:an?|the|any|more|your|that|this) )*(?:${noun}|(?:\\w+ )?tours?|walks?|high[- ]?fives?|handshakes?${more})` +
-  '(?:,? (?:please|thanks?(?: you)?|today|now|yet|again|for (?:me|us|today|now)))*(?=[\\s,.;!?]*$|[,.;!?]| (?:and|but|just)\\b)'
+  '(?:,? (?:please|thanks?(?: you)?|today|now|yet|again|(?:in )?here|for (?:me|us|today|now)))*(?=[\\s,.;!?]*$|[,.;!?]| (?:and|but|just)\\b)'
 export const refused = new RegExp(`^${unwanted('')}`, 'i')
 /** The same with what is not of its own doing: a stop does not end that, and "enough music" may be a remark. */
 const none = `(?! ${unwanted('|music|lights?|help')})`
+/** Praise for what people also ask for by its name: "great tour!", "nice moves". "Nice music, please" does ask. */
+const praised =
+  '(?!(?:\\w+ )*\\w+,? please[\\s.!]*$)' +
+  unwanted('|music|songs?|tunes?|lights?|moves?|runs?|smiles?|drinks?|help')
 /** Words that stop it by themselves. "No stop, please!" refuses nothing called a stop. */
 const halts = '(?:stop|stay|wait|enough|freeze|halt|quiet|shush|hush)\\b'
 
-/** What a visitor praises rather than asks for, with nothing after it but thanks: "great tour, thank you". */
-const praised =
-  `(?:${noun}\\b|(?:(?:\\w+ )?tours?|moves?|walks?|runs?|music|songs?|lights?|smiles?|drinks?|help)` +
-  '(?:,? (?:though|there|so far|thanks|thank you))*[\\s.!?]*$)'
+/** Where a courtesy ends. "Thanks for that dance" and "nice to see you dance" go on, and ask for no dance. */
+const over = '(?=[,;]| (?:now|and|but|please|can|could|would|will)\\b)'
 
 /** One of these at the start, and whatever separates it from the rest. */
 const opens = (words: readonly string[]) => new RegExp(`^(?:${words.join('|')})\\b[ ,.!:;-]*`, 'i')
@@ -99,14 +101,14 @@ export const politeAsk = opens([
 /** What people put before an order without meaning anything by it. */
 export const opener = opens([
   // "Good" by itself is praise.
-  'good (?:morning|afternoon|evening)|nice to (?:meet|see) you(?: too| again)?',
-  // A yes, and a word of praise. "Yes, right" agrees, and "great dance" and "great tour!" are compliments.
+  `good (?:morning|afternoon|evening)|nice to (?:meet you|see you(?=(?: too| again)?(?:[.!]|${over})))(?: too| again)?`,
+  // A yes, and a word of praise. "Yes, right" agrees, and "great dance" is a compliment.
   '(?:[oa]h+|ok(?:ay)?|yes|yeah|yep|yup|sure)(?![ ,]+right[\\s.!?]*$)',
   'al(?:l )?righty?',
   'right(?: then)?(?=[ ,.!]+\\w)',
-  `(?:good|great|perfect|cool|nice|fine|lovely|excellent|brilliant|awesome|wonderful|well done)(?: (?:job|one|work))?(?! ${praised})`,
+  `(?:good|great|perfect|cool|nice|fine|lovely|excellent|brilliant|awesome|wonderful|well done)(?: (?:job|one|work|${praised}))?(?! ${noun}\\b)`,
   // "Thanks!" by itself is answered.
-  '(?:thanks|thank you|cheers)(?: (?:so|very) much)?(?: for (?:that|this|everything|(?:the|your) \\w+))?(?![.!?])',
+  `(?:thanks|thank you|cheers)(?: (?:so|very) much)?(?: for(?: [\\w']+){1,5}?${over})?(?![.!?])`,
   // Links. "So you can dance" is a remark.
   'well|now|then|and|but|also|finally|first(?: of all)?|after(?: that|wards?)',
   'so(?! you\\b)',
