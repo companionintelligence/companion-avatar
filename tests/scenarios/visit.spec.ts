@@ -114,6 +114,8 @@ test('a visitor walks, asks, sits, looks through the gallery, and changes avatar
     for (const title of [/^Workshop/, /^Studio/]) {
       const card = page.getByRole('link', { name: title })
       await card.click()
+      // The set-up makes every page start with its card, which covers the gallery too.
+      await button(page, 'Continue').click()
       await soon(card).toHaveAttribute('aria-current', 'page')
       await soon.poll(() => bodyOnScreen(page)).toBeDefined()
     }
@@ -122,8 +124,6 @@ test('a visitor walks, asks, sits, looks through the gallery, and changes avatar
   await test.step('closes the gallery, and opens it again beside the control bar', async () => {
     await button(page, 'Close the gallery').click()
     await expect(page.getByRole('region', { name: 'Gallery' })).toBeHidden()
-    // The set-up makes every page start with its card.
-    await button(page, 'Continue').click()
     // The studio starts with the bar open, and the ends of the bar reach into the button's corner.
     await expect(button(page, 'Hide Controls')).toBeVisible()
     await button(page, 'Open the gallery').click()
