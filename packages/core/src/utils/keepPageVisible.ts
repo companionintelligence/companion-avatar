@@ -32,9 +32,10 @@ export function keepPageVisible(page: HTMLElement): () => void {
     const { clientWidth, clientHeight } = root
     // A phone that has been turned has another window. When the keyboard is still open and makes that one lower too, it
     // would be about as high without as the old one was wide.
-    if (clientWidth !== before.width) {
-      const turned = page.dataset.keyboard && lowered
-      before = { width: clientWidth, height: turned ? before.width - BARS : clientHeight }
+    const turned = clientWidth !== before.width
+    if (turned) {
+      const low = page.dataset.keyboard && lowered
+      before = { width: clientWidth, height: low ? before.width - BARS : clientHeight }
     }
     const height = Math.max(before.height, clientHeight)
     lowered = height - clientHeight > KEYBOARD
@@ -43,8 +44,8 @@ export function keepPageVisible(page: HTMLElement): () => void {
       // On a computer any window can be made lower.
       window.matchMedia('(pointer: coarse)').matches
     if (!covered) return tell()
-    // Whoever looks closer wants the page to stay where it is.
-    if (isPinched(view)) return
+    // Whoever looks closer wants the page to stay where it is. After a turn, that place is on no screen.
+    if (isPinched(view)) return turned ? tell() : undefined
     const typing = field()
     // A tap on Send takes the focus out of the box before the click comes. A page that moved with the focus would not
     // have the button under the finger any more, so it waits for the keyboard to go.

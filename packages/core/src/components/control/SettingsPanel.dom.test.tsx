@@ -560,6 +560,13 @@ describe('SettingsPanel and a visual viewport shorter than the layout', () => {
     viewport.offsetTop = viewport.pageTop = 20.5
     act(() => void viewport.dispatchEvent(new Event('scroll')))
     expect(list.scrollTop).toBe(0)
+
+    // The keyboard goes, and comes again.
+    for (const height of [874, 505]) {
+      Object.assign(viewport, { height, offsetTop: 0, pageTop: 0 })
+      act(() => void viewport.dispatchEvent(new Event('resize')))
+    }
+    expect(list.scrollTop).toBe(285)
   })
 
   // An iPhone tells the window that it was turned while the overlay still has its old height.
@@ -598,6 +605,31 @@ describe('SettingsPanel and a visual viewport shorter than the layout', () => {
 
     render(<SettingsPanel isOpen onClose={vi.fn()} />)
     expect(screen.getByRole('dialog').style.paddingBottom).toBe('0px')
+  })
+
+  it.each([
+    ['the keyboard goes', 402, 874, 437],
+    ['the phone is turned', 874, 402, 77]
+  ])('keeps its place under somebody who looks closer, until %s', (_, width, height, seen) => {
+    const viewport = new FakeVisualViewport()
+    const page = { width: 402, height: 874 }
+    vi.spyOn(document.documentElement, 'clientWidth', 'get').mockImplementation(() => page.width)
+    vi.spyOn(document.documentElement, 'clientHeight', 'get').mockImplementation(() => page.height)
+    viewport.height = 505
+    vi.stubGlobal('visualViewport', viewport)
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => layoutRect(page.height))
+    const pinch = (rows: number) => {
+      Object.assign(viewport, { width: page.width / 2, height: rows, scale: 2 })
+      act(() => void viewport.dispatchEvent(new Event('resize')))
+    }
+
+    render(<SettingsPanel isOpen onClose={vi.fn()} />)
+    const overlay = screen.getByRole('dialog')
+    pinch(252.5)
+    expect(overlay.style.paddingBottom).toBe('369px')
+    Object.assign(page, { width, height })
+    pinch(seen)
+    expect(overlay.style.paddingBottom).toBe('0px')
   })
 
   it('leaves a pinch-zoomed page alone', () => {

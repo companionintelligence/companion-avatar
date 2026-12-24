@@ -181,6 +181,18 @@ it('leaves the page where it is while somebody looks closer at what they write',
   expect(laid()).toEqual(whole)
 })
 
+it('lets go of the page when the phone is turned while somebody looks closer', () => {
+  field('<textarea class="chat-input"></textarea>').focus()
+  see({ height: 505, offsetTop: 369 })
+  see({ width: 201, height: 252.5, scale: 2 })
+  lay(874, 402)
+  see({ width: 437, height: 77, offsetTop: 248 })
+  see({ offsetTop: 260 }, 'scroll')
+  expect(laid()).toEqual(whole)
+  see({ width: 874, height: 154, scale: 1, offsetTop: 248 })
+  expect(laid()).toEqual(['message', '248px', '154px'])
+})
+
 // Read off Safari at 115 %. The scale is that of the page zoom, and nobody has pinched the page.
 it('fits a page that Safari shows larger', () => {
   lay(350, 622)

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
 
-import { isPinched } from './pinched'
+import { isPinched, pinched } from './pinched'
 
 /** How much of an element lies above and below the part of the page the user can see, in CSS px. */
 export interface VisibleViewportInsets {
@@ -23,7 +23,7 @@ const LOWEST_DIALOG = 220
  * insets centres the dialog in what is visible instead, above the keyboard while it is open.
  *
  * Pinch-zoom also shrinks the visual viewport, but that is the user looking closer, so a pinched page
- * keeps the layout it has. A phone on its side reports null while its keyboard is open: no dialog fits in
+ * keeps the layout it has, until the keyboard goes or the phone is turned. A phone on its side reports null while its keyboard is open: no dialog fits in
  * what is left there, and iOS moves the page to the field by itself.
  */
 export function useVisibleViewportInsets(
@@ -37,8 +37,16 @@ export function useVisibleViewportInsets(
     const viewport = window.visualViewport
     if (!viewport) return
 
+    /** The page's width when the rows were counted. */
+    let width = 0
     const update = () => {
-      if (isPinched(viewport)) return
+      const { clientWidth, clientHeight } = document.documentElement
+      if (isPinched(viewport)) {
+        const keyboard = clientHeight / pinched(viewport) - viewport.height > 1
+        if (!keyboard || clientWidth !== width) setInsets(null)
+        return
+      }
+      width = clientWidth
       const element = ref.current
       if (!element || viewport.height < LOWEST_DIALOG) {
         setInsets(null)
