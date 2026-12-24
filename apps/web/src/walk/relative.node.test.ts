@@ -80,11 +80,35 @@ test('no starting place leaves the avatar stuck beside the wearer on the way rou
         expect({ order, far, i, status, near: nearest < 0.87 }).toMatchObject({ status: 'Arrived', near: false })
       }
 })
+test('a place that is taken means the free floor beside it, on the side that was asked for', () => {
+  const head = { x: 0, z: 0 }
+  // A desk right in front of the wearer, which leaves only the floor to its right.
+  for (const order of ['Come', 'Closer', 'Front'] as const) {
+    const w = new Walker({ x: 0.3, z: -3.2 }),
+      area = room()
+    area.objects.push(box(-1.4, -1.3, 1.6, 0.3))
+    walkRelative(order, w, area, head, Math.PI)
+    move(w, area, head)
+    expect({ order, status: w.status }).toEqual({ order, status: 'Arrived' })
+    expect(w.position.x).toBeGreaterThan(0.4)
+    expect(distance(w.position, head)).toBeLessThan(1.75)
+  }
+  for (const order of ['Left', 'Right'] as const) {
+    const side = order === 'Left' ? -1 : 1
+    const w = new Walker({ x: 0, z: -3 }),
+      area = room()
+    area.circles.push({ x: 1.43 * side, z: -1.74, radius: 0.25 })
+    walkRelative(order, w, area, head, Math.PI)
+    move(w, area, head)
+    expect({ order, status: w.status }).toEqual({ order, status: 'Arrived' })
+    expect(w.position.x * side).toBeGreaterThan(0.6)
+  }
+})
 test('blocked goals and unknown boundaries stop previous motion', () => {
   const w = new Walker({ x: 0, z: -3 }),
     head = { x: 0, z: 0 },
     area = room()
-  area.circles.push({ x: -1.43, z: -1.74, radius: 0.25 })
+  area.objects.push(box(-2.2, -1.2, 2, 1.7))
   w.command('Follow')
   walkRelative('Left', w, area, head, Math.PI)
   expect(w.mode).toBe('Stay')

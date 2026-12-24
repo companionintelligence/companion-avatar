@@ -1,9 +1,11 @@
 import {
+  around,
   clear,
   distance,
   free,
   heading,
   inside,
+  route,
   step,
   type Area,
   type Point,
@@ -17,6 +19,11 @@ export const closest = 0.98
 
 /** "Come here" is done from this near, metres. */
 export const beside = 1.26
+
+/** Where to look when something stands on the best place: a little to one side of it, or to the other, radians. */
+const fan = [0, 0.3, -0.3, 0.6, -0.6]
+/** Somebody who is asked over comes to whichever side of the visitor there is floor on. */
+const anySide = [...fan, 1, -1, 1.4, -1.4]
 
 /** As far as asked, or the most of it that fits, but never so little that nothing seems to happen. */
 export const shorter = (length: number) =>
@@ -50,44 +57,40 @@ export function walkRelative(
     walker.stop('Beside you')
     return
   }
+  // The places that would do, the best first: so far from the visitor, one way or some way off it.
+  const places = (way: number, lengths: readonly number[], offs: readonly number[]) =>
+    offs.flatMap((off) => lengths.map((length) => step(viewer, way + off, length)))
+  const mine = heading(viewer, walker.position)
+  let spots: Point[]
   if (order === 'Closer') {
     const next = Math.max(closest, metres ? away - metres : Math.min(1.25, away - 0.6))
     if (away - next < 0.12) {
       walker.stop('As close as I can')
       return
     }
-    const goal = step(viewer, heading(viewer, walker.position), next)
-    if (!free(goal, area)) walker.stop('That spot is blocked')
-    else walker.command('Walk', goal)
-    return
-  }
-  if (order === 'Front') {
-    // Talking distance along the line of sight, or as near to it as the furniture allows.
-    const goal = [0, 0.3, -0.3, 0.6, -0.6]
-      .flatMap((off) => [1.45, 1.2, 1.7].map((far) => step(viewer, look + off, far)))
-      .find((point) => free(point, area))
-    if (!goal) walker.stop('That spot is blocked')
-    else if (distance(goal, walker.position) < 0.15) walker.stop('Arrived')
-    else walker.command('Walk', goal)
-    return
-  }
-  // Yaw π looks down -Z. A wearer's left is -X in that orientation.
-  const ideal =
-    order === 'Come'
-      ? step(viewer, heading(viewer, walker.position), 1.25)
-      : step(step(viewer, look, 1.74), look + ((order === 'Left' ? 1 : -1) * Math.PI) / 2, 1.43)
-  // Compact Android XR bounded floors can be just three metres across.
-  // Shorten only when clipped by a boundary. Never sidestep a blocked goal.
-  const floor = { bounds: area.bounds, objects: [], circles: [] }
-  const goal = [1, 0.85, 0.7, 0.6, 0.5]
-    .map((scale) =>
-      scale === 1 ? ideal : step(viewer, heading(viewer, ideal), distance(viewer, ideal) * scale)
+    spots = places(mine, [next], anySide)
+  } else if (order === 'Come') spots = places(mine, [1.25, 1.45, 1.06], anySide)
+  // Talking distance along the line of sight.
+  else if (order === 'Front') spots = places(look, [1.45, 1.2, 1.7], fan)
+  else {
+    // In view, but well to one side. Yaw π looks down -Z, and a wearer's left is -X in that orientation.
+    const side = order === 'Left' ? 1 : -1
+    const best = step(step(viewer, look, 1.74), look + (side * Math.PI) / 2, 1.43)
+    const far = distance(viewer, best)
+    // A floor marked for Android XR can be just three metres across, so nearer places count as well.
+    spots = places(
+      heading(viewer, best),
+      [1, 0.85, 0.7, 0.6, 0.5].map((part) => far * part),
+      // Any further round to the front would not be to one side any more.
+      [0, 0.3, -0.3, 0.6].map((off) => off * side)
     )
-    .find((candidate) => distance(viewer, candidate) >= 1.05 && free(candidate, floor))
-  if (!goal || !free(goal, area)) {
-    walker.stop('That spot is blocked')
-    return
   }
-  // Use the usual router so new obstacles and wearer movements still interrupt.
-  walker.command('Walk', goal)
+  const open = spots.filter((spot) => free(spot, area))
+  const map = walker.solid ? around(area, viewer, walker.position) : area
+  // With no way to any of them the walk says so itself, once it has stepped off a spot that is not free just now.
+  const goal = open.find((spot) => route(walker.position, spot, map).length) ?? open[0]
+  if (!goal) walker.stop('That spot is blocked')
+  else if (distance(goal, walker.position) < 0.12) walker.stop('Arrived')
+  // The usual router takes it from here, so new obstacles and the visitor's own steps still count.
+  else walker.command('Walk', goal)
 }
