@@ -6,15 +6,15 @@ phone and desktop apps open in the scene they were left in, unless you have chos
 
 <!-- scenes: checked by packages/core/src/services/stage/scenesDoc.node.test.ts -->
 
-| Scene | Id | Host | To see | To start and stop |
-| --- | --- | --- | --- | --- |
-| Bay 07 · Night shift | `retrofutura` | June | Tape drives, Green screen, Status panel, Second tape bank | |
-| Maya’s kitchen | `kitchen` | Maya | Stove, Herbs, Jars, Radio, Lamp | Light the stove, Play the radio, Light the lamp |
-| Theo’s workshop | `workshop` | Theo | Bicycle, Wheel, Work lamp, Tool wall, Window | Turn the pedals, Spin the wheel, Light the lamp |
-| Iris’s observatory | `observatory` | Iris | Telescope, Orrery, Moon globe, Night sky, Star lantern | Start the drive, Start the planets, Light the lantern |
-| Felix’s record shop | `record-shop` | Felix | Bins, Turntable, Neon sign, Sleeves, Loudspeakers | Play a record, Light the sign |
-| Studio | `none` | | | |
-| Research lab | `datacenter-1970s` | | RAMAC 305, Disk storage, Tape unit, Xerox Alto, CP-500, Wooden mouse, Plugboard, IBM 1401, Commodore PET boxes | |
+| Scene | Id | Host | To see | To start and stop | To sit on |
+| --- | --- | --- | --- | --- | --- |
+| Bay 07 · Night shift | `retrofutura` | June | Tape drives, Green screen, Status panel, Second tape bank | | |
+| Maya’s kitchen | `kitchen` | Maya | Stove, Herbs, Jars, Radio, Lamp | Light the stove, Play the radio, Light the lamp | Chair, Bench |
+| Theo’s workshop | `workshop` | Theo | Bicycle, Wheel, Work lamp, Tool wall, Window | Turn the pedals, Spin the wheel, Light the lamp | Stool, Bench |
+| Iris’s observatory | `observatory` | Iris | Telescope, Orrery, Moon globe, Night sky, Star lantern | Start the drive, Start the planets, Light the lantern | Desk chair, Bench |
+| Felix’s record shop | `record-shop` | Felix | Bins, Turntable, Neon sign, Sleeves, Loudspeakers | Play a record, Light the sign | Armchair |
+| Studio | `none` | | | | |
+| Research lab | `datacenter-1970s` | | RAMAC 305, Disk storage, Tape unit, Xerox Alto, CP-500, Wooden mouse, Plugboard, IBM 1401, Commodore PET boxes | | |
 
 <!-- /scenes -->
 
@@ -34,7 +34,7 @@ things that scene has. The examples are from Maya's kitchen.
 | --- | --- |
 | Walk together, or wait | “Follow me” · “Walk with me” · “Wait here” · “Stop” |
 | Come near, or give you room | “Come here” · “Come closer” · “Come here in a minute” · “Take two steps back” · “Get out of the way” |
-| Stand somewhere | “Stand in front of me” · “Go to my left” · “Go over there” · “Take three steps toward the radio” · “Go behind the lamp” · “Stand between the stove and the radio” · “Go back to your place” |
+| Stand somewhere | “Stand in front of me” · “Go to my left” · “Go over there” · “Take three steps toward the radio” · “Go behind the chair” · “Stand between the stove and the radio” · “Go to the window and back” · “Go back to your place” |
 | Walk round something | “Walk around the table” · “Walk around me” · “Walk in a circle” · “Walk up and down” |
 | See what is here | “Give me a tour” · “Next” · “What should I look at first?” · “What else is there?” · “Show me the herbs” · “Point at the radio” · “Bring me the jars” |
 | Start and stop things | “Light the stove” · “Play the radio” · “Turn it off” |
@@ -53,7 +53,10 @@ things that scene has. The examples are from Maya's kitchen.
   point at: “What’s that?”, “Turn that off”.
 - Orders can follow one another: “Go to the stove, light it, then sit down.” The rest of a sentence is answered as
   usual: “Follow me and tell me what’s for supper.”
-- “It” is the last thing you or the avatar spoke of. “No, the other one” and “No, left” put the last order right.
+- “It” is the last thing you or the avatar spoke of. “No, the window”, “No, the other one” and “No, the other way” put
+  the last order right.
+- Walking around you, or around a thing, takes floor on every side. Where there is too little it says so.
+- What you ask for while the avatar is still loading, it does as soon as it is there.
 - It has no way to carry things. Asked to bring something, it says so and points at it.
 - For a high five or a handshake it steps up and holds a hand out. In a headset it waits for yours. On a screen it goes
   through with it alone.
@@ -62,9 +65,13 @@ things that scene has. The examples are from Maya's kitchen.
   to you there. To send it somewhere you are not, tap or point at the floor.
 - Words that only sound like an order stay conversation: “Follow me on social media”, “Walk me through it”.
 
-You can also tap the floor to send the avatar there, tap a seat to have it sit down, tap a thing to be shown it, tap the
-avatar for a wave, or steer with the arrow keys. The gallery's **Things to say** page has buttons to try: orders for the
-scene you are in, and questions for its host.
+You can also tap the floor to send the avatar there, tap a seat to have it sit down, tap a thing to be shown it and once
+more to start or stop it, or steer with the arrow keys. A tap on the avatar gets a wave, and the next ones a nod, a cheer
+and a shrug. Drag to look around the room, and scroll or pinch to go nearer or back, as far as its walls. The gallery's
+**Things to say** page has buttons to try: orders for the scene you are in, and questions for its host.
+
+An orb has no arms and no face. It walks with you, shows you round and talks like the others, and asked for a gesture it
+glows.
 
 ## How it works
 
@@ -78,9 +85,12 @@ three needs a renderer: they work from words, times and places alone.
 | --- | --- |
 | Only the visitor's words and buttons move the avatar. A reply never does | [`useAgent.stage.dom.test.tsx`](../packages/core/src/services/useAgent.stage.dom.test.tsx) |
 | An order is carried out at once, with no model | the same |
+| One given while the avatar is still loading is carried out once it is there | [`stageService.node.test.ts`](../packages/core/src/services/stage/stageService.node.test.ts) |
 | Each button does what its words do | [`stageCommands.node.test.ts`](../packages/core/src/services/stage/stageCommands.node.test.ts) |
 | A stop takes effect in the same moment, wherever the walk had got to | [`director.node.test.ts`](../packages/engine/src/walk/director.node.test.ts) |
 | On a screen the camera keeps the avatar and what it shows in one picture | [`onlooker.node.test.ts`](../packages/core/src/components/scene/stage/onlooker.node.test.ts) |
+| It backs away only until there is a wall behind it | [`clearance.node.test.ts`](../packages/core/src/components/scene/stage/clearance.node.test.ts) |
+| An orb says that it has no arms and no face | [`stageReplies.node.test.ts`](../packages/core/src/services/stage/stageReplies.node.test.ts) |
 | The avatar never walks through furniture, or up to a person in a headset or behind a phone nearer than 0.84 m (0.55 m while it is steered by hand or sits down) | [`director.fuzz.node.test.ts`](../packages/engine/src/walk/director.fuzz.node.test.ts) |
 | Every thing and seat in every scene can be reached | [`scenes.node.test.ts`](../packages/core/src/components/scene/environment/scenes/scenes.node.test.ts) |
 | Whoever shows a thing stands beside it, not in front of it | the same |

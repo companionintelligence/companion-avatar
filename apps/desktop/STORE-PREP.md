@@ -82,11 +82,11 @@ Measured 2026-11-02 from `apps/web/dist` (read-only):
   figure. In decimal units it is about 270 MB.
 - 82 model files (`.glb`, `.vrm`, `.gltf`, `.bin`) total 244.9 MB (233.5 MiB).
 
-Measured 2026-12-22 in `assets/`, which every web build packs, in decimal units. The build itself
+Measured 2026-12-23 in `assets/`, which every web build packs, in decimal units. The build itself
 was not measured again:
 
-- All of it is 301.9 MB: avatars 204.3, props 34.3, animations 30.3, rooms and their sounds 25.7,
-  recorded voices 7.3.
+- All of it is 301.3 MB: avatars 203.5, props 34.3, animations 30.3, rooms and their sounds 25.5,
+  recorded voices 7.6.
 - The 10 VRM files under `assets/avatars/vrm/` total 119.0 MB. `NOTICE.md` records their embedded
   terms: redistribution prohibited, author only, or no commercial use. Two are VRoid Hub terms.
 - `assets/avatars/humgen-aria-03.vrm` (21.8 MB) is Companion Intelligence's own avatar, made with

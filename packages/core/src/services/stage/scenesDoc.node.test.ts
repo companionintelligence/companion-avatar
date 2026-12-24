@@ -38,7 +38,8 @@ describe('docs/SCENES.md', () => {
           '`' + id + '`',
           host ? characterName(host) : '',
           list(stage.things.map((thing) => thing.label)),
-          list(stage.things.flatMap(({ use }) => (use ? [use.on] : []))) + ' |'
+          list(stage.things.flatMap(({ use }) => (use ? [use.on] : []))),
+          list(stage.seats.map((seat) => seat.label)) + ' |'
         ]
           .map((cell) => cell || ' ')
           .join(' | ')

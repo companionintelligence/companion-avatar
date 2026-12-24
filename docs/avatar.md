@@ -13,8 +13,8 @@ Code: `packages/core/src/components/scene/avatar/` (`AvatarModel.tsx`, `AvatarOp
 whatever the rig exposes, and loads the animation catalog for that skeleton. Selecting a
 new model remounts cleanly (fresh refs/effects).
 
-[`avatarFile.ts`](../packages/core/src/components/scene/avatar/avatarFile.ts) reads the file. The first
-avatar's sets out before the 3D view is ready to ask for it. An avatar that was replaced, or passed over on
+[`avatarFile.ts`](../packages/core/src/components/scene/avatar/avatarFile.ts) reads the file. For the first
+avatar it starts to fetch before the 3D view is ready to ask. An avatar that was replaced, or passed over on
 its way, is let go of ([test](../packages/core/src/components/scene/avatar/avatarFile.dom.test.tsx)).
 
 ```mermaid
@@ -205,7 +205,8 @@ The **one-morph** heads (Brit, Liam, Liam in silver) carry only `mouthOpen` and 
 their GLB files. Speech can open the mouth and nothing else: the acoustic tier writes `jawOpen`,
 which reaches `mouthOpen` through the rig's legacy alias, and the timed tiers' `viseme:` keys are
 folded onto the same jaw (`packages/engine/src/face/rigs/visemeFold.ts`), so the jaw follows the
-words rather than the loudness. No path writes `mouthSmile`, so emotes do not smile on these heads.
+words rather than the loudness. A feeling with a smile in it reaches `mouthSmile` the same way. It is
+the only feeling that these heads can show.
 
 ## Drawn avatars: the orbs
 

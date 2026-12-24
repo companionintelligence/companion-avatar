@@ -30,7 +30,8 @@ The private [Live Stories server](../scripts/live-stories/README.md#walking-and-
 | “Walk with me” or “Follow me” | Replan toward a point beside the wearer. |
 | “Come here” | Approach once, leaving space. |
 | “Stand in front of me” | Walk round into the wearer's view, about a metre and a half away. |
-| “Come closer” or “Step back” | Take a step or two toward or away from the wearer, facing them. |
+| “Come closer” | Come up to a little over a metre from the wearer, and nearer still when asked again. |
+| “Step back” | Take a step or two away from the wearer, facing them. |
 | “Walk left” or “Walk right” | Aim to the wearer's side based on the view at command time. |
 | “Walk around” | Explore: walk to a spot nearby, pause, and go on to another until the next command. |
 | “Wait here”, “Stay” or “Stop walking” | Cancel the route and stop following. |
