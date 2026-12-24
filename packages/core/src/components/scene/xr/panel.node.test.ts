@@ -19,7 +19,7 @@ import {
   type PanelView
 } from './panelLayout'
 import { PanelPlace, covers, hangPanel, type Hanging, type Hung } from './panelPlace'
-import type { Stand } from './visitor'
+import { facingAvatar, type Stand } from './visitor'
 
 const choices = (count: number) =>
   Array.from({ length: count }, (_, i) => ({ id: 'c' + i, label: 'Command ' + i }))
@@ -159,8 +159,20 @@ describe('where the panel hangs', () => {
     const normal = new Vector3(0, 0, 1).applyEuler(new Euler(-hung.tilt, hung.yaw, 0, 'YXZ'))
     const back = new Vector3(eyes.x - hung.x, eyes.y - hung.y, eyes.z - hung.z).normalize()
     expect(normal.angleTo(back)).toBeLessThan(0.01)
-    // Looking down -Z, the right hand is toward +X.
-    expect(hung.x).toBeGreaterThan(eyes.x + 0.2)
+    // Looking down -Z, the left hand is toward -X.
+    expect(hung.x).toBeLessThan(eyes.x - 0.2)
+  })
+
+  test('leaves the right hand free to point at the things in a scene, where a visit to it begins', () => {
+    const things = SCENES.flatMap(({ stage }) => stage.things.map((thing) => ({ stage, thing })))
+    const hidden = things.filter(({ stage, thing }) => {
+      const eyes = { ...facingAvatar(stage.start, stage.floor), y: 1.6 }
+      const hand = { ...step(step(eyes, eyes.yaw, 0.25), eyes.yaw - Math.PI / 2, 0.2), y: 1.2, yaw: eyes.yaw }
+      const [x, y, z] = thing.at
+      return covers(hangPanel(eyes, stage.start), hand, { x, y, z })
+    })
+    expect(things.length).toBeGreaterThan(30)
+    expect(hidden.length).toBeLessThan(3)
   })
 
   test('never covers the avatar’s face, wherever that is in view and however tall', () => {
@@ -179,7 +191,7 @@ describe('where the panel hangs', () => {
   test('knows when an avatar who has walked round is behind it', () => {
     const hung = hangPanel(eyes)
     let [hidden, seen] = [0, 0]
-    for (let angle = -1.4; angle <= 1; angle += 0.05)
+    for (let angle = -1; angle <= 1.4; angle += 0.05)
       for (const away of [0.6, 1.2, 2.5])
         for (const height of [0.4, 0.8, 1.1, 1.6]) {
           const spot = step(eyes, eyes.yaw + angle, away)
@@ -245,20 +257,40 @@ describe('where the panel hangs', () => {
     expect(settle(place, { ...eyes, x: eyes.x + 3 }, 3, { used: true })).not.toEqual(first)
   })
 
-  test('holds still under a hand that reaches it on its way, and goes on when the hand has left', () => {
-    const place = new PanelPlace()
-    settle(place, eyes, 1)
+  test('goes on its way across a hand, but waits for one that holds a button down', () => {
     const there = { ...eyes, yaw: eyes.yaw + 1.6 }
-    const halfway = settle(place, there, 0.45)
-    expect(distance(halfway, hangPanel(there))).toBeGreaterThan(0.1)
-    expect(settle(place, there, 1, { used: true })).toEqual(halfway)
-    expect(settle(place, there, 2).x).toBeCloseTo(hangPanel(there).x, 1)
+    const setOut = () => {
+      const place = new PanelPlace()
+      settle(place, eyes, 1)
+      const halfway = settle(place, there, 0.45)
+      expect(distance(halfway, hangPanel(there))).toBeGreaterThan(0.1)
+      return { place, halfway }
+    }
+    const crossed = setOut()
+    expect(distance(settle(crossed.place, there, 2, { used: true }), hangPanel(there))).toBeLessThan(0.02)
+    const { place, halfway } = setOut()
+    expect(settle(place, there, 1, { used: true, held: true })).toEqual(halfway)
+    expect(distance(settle(place, there, 2), hangPanel(there))).toBeLessThan(0.02)
+  })
+
+  test('comes out of a wall that a stick has brought the visitor up to', () => {
+    // The visitor is as they were, and the wall is where the panel hangs.
+    const place = new PanelPlace()
+    const first = settle(place, eyes, 1)
+    const open = ({ z }: { z: number }) => z > eyes.z - 0.42
+    expect(open(first)).toBe(false)
+    const nearer = hangPanel(eyes, undefined, open)
+    expect(distance(settle(place, eyes, 2, { open }, nearer), nearer)).toBeLessThan(0.02)
+    // With no better place to go to it stays.
+    const cornered = new PanelPlace()
+    settle(cornered, eyes, 1)
+    expect(settle(cornered, eyes, 2, { open: () => false }, nearer)).toEqual(first)
   })
 
   test('gets out of the way of the avatar’s face, though the visitor has not stirred', () => {
     const place = new PanelPlace()
     const first = settle(place, eyes, 1)
-    const beside = { ...step(eyes, eyes.yaw - 0.55, 1.2), y: 0.8 }
+    const beside = { ...step(eyes, eyes.yaw + 0.55, 1.2), y: 0.8 }
     const other = hangPanel(eyes, beside)
     expect(settle(place, eyes, 1, { face: { ...beside, y: 1.6 } }, other)).toEqual(first)
     expect(settle(place, eyes, 2, { face: beside }, other).x).toBeCloseTo(other.x, 1)

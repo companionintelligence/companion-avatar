@@ -190,7 +190,9 @@ export function Panel({ voice, ground, place, stage, real, headHeight, recenter 
   const down = (event: HandEvent) => {
     const id = under(event)
     const finger = event.pointerType === 'touch'
-    // A hand that comes back through the panel from behind has not pressed anything.
+    // A hand that the panel runs into on its way has not pressed anything, nor has one that comes back through
+    // it from behind.
+    if (finger && place.gliding) return
     const from = finger && event.pointerPosition?.clone()
     if (from && event.eventObject.worldToLocal(from as Parameters<Group['worldToLocal']>[0]).z < -0.02) return
     const pressed = hands.press(event.pointerId, id, finger, performance.now())
@@ -228,8 +230,10 @@ export function Panel({ voice, ground, place, stage, real, headHeight, recenter 
       !area.bounds.length || area.bounds.some((floor) => inside(fromOrigin(origin, spot), floor))
     const { x, y, z, yaw, tilt } = place.update(dt, tracked, hangPanel(tracked, face, open), {
       used: hands.busy,
+      held: hands.holding,
       calm: calm(),
-      face
+      face,
+      open
     })
     hanger.current.position.set(x, y, z)
     hanger.current.rotation.set(-tilt, yaw, 0, 'YXZ')

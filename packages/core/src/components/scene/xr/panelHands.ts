@@ -21,6 +21,10 @@ export class PanelHands {
   }
   /** Whether there is a hand on the panel at all. */
   busy = false
+  /** Whether any button is held down. */
+  get holding(): boolean {
+    return this.held.size > 0
+  }
 
   /** A pointer is on this button, or between two. Says whether it has just come to it. */
   move(pointer: number, button: string | undefined): boolean {

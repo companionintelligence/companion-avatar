@@ -9,7 +9,7 @@ export interface Hung extends Stand {
 
 /** Down from the eyes, aside and out: a hand's reach away, clear of whoever is being talked to. */
 const [low, aside] = [0.4, 0.56]
-const reaches = [0.58, 0.48, 0.4]
+const reaches = [0.58, 0.48, 0.4, 0.33]
 /** How far the visitor may turn, walk or crouch before the panel comes along. A look must not move it. */
 const slack = { yaw: 0.9, metres: 0.35, height: 0.25 }
 /** Seconds they have to have settled into it. */
@@ -28,8 +28,9 @@ const at = (eyes: Stand, side: number, out: number): Hung => {
  * clear of the walls.
  */
 export function hangPanel(eyes: Stand, avatar?: Point, open: (spot: Point) => boolean = () => true): Hung {
-  // Yaw grows to the left. Dead ahead, the panel goes to the right.
-  const side = avatar && delta(eyes.yaw, heading(eyes, avatar)) < -0.05 ? 1 : -1
+  // Yaw grows to the left. With the avatar dead ahead the panel goes there, out of the way of a right hand
+  // that points at things in the scene.
+  const side = avatar && delta(eyes.yaw, heading(eyes, avatar)) > 0.05 ? -1 : 1
   const places = reaches.map((out) => at(eyes, side, out))
   return places.find(open) ?? places[places.length - 1]
 }
@@ -57,10 +58,14 @@ export function covers({ x, y, z, yaw, tilt }: Hung, eyes: Stand, face: Point & 
 export interface Hanging {
   /** A ray or a finger is on it, so it must not slip away. */
   used: boolean
+  /** A hand is holding one of its buttons down. */
+  held?: boolean
   /** Jump where it would glide. */
   calm: boolean
   /** The avatar's face, when it is in view. The panel gets out of its way. */
   face?: Point & { y: number }
+  /** Whether a spot is clear of the walls. */
+  open?: (spot: Point) => boolean
 }
 
 /** Keeps the panel at hand. It stays where it hangs until the visitor has turned or walked away from it. */
@@ -69,27 +74,31 @@ export class PanelPlace {
   /** The eyes as they were when it was last hung. */
   private from?: Stand
   private away = 0
-  private gliding = false
+  /** Whether it is on its way to somewhere else. */
+  gliding = false
 
   /** Hang it afresh at once, in front of wherever the visitor is by then. */
   reset() {
     this.now = undefined
   }
 
-  update(dt: number, eyes: Stand, wanted: Hung, { used, calm, face }: Hanging): Hung {
+  update(dt: number, eyes: Stand, wanted: Hung, { used, held, calm, face, open }: Hanging): Hung {
     if (!this.now || !this.from) {
       this.from = eyes
       this.gliding = false
       return (this.now = wanted)
     }
-    // It holds still under a hand, even half way to somewhere else.
-    if (used && distance(this.now, eyes) < lost) {
+    // It holds still under a hand. Once it is on its way only a button held down stops it, because that way
+    // leads across the visitor's own hands.
+    if ((this.gliding ? held : used) && distance(this.now, eyes) < lost) {
       this.away = 0
       return this.now
     }
     const { from } = this
     const left =
       (face && covers(this.now, eyes, face)) ||
+      // A stick moves the visitor without a step of theirs, and can bring it into a wall.
+      (open && !open(this.now) && open(wanted)) ||
       Math.abs(delta(from.yaw, eyes.yaw)) > slack.yaw ||
       distance(from, eyes) > slack.metres ||
       Math.abs(from.y - eyes.y) > slack.height
