@@ -1754,6 +1754,17 @@ describe('what was meant', () => {
     expect(ask('No, the shelf').actions).toEqual([])
   })
 
+  test('the other side of a small turn is as far from the visitor, and not its back', () => {
+    const { director, ask, run } = on()
+    const from = director.yaw
+    ask('Turn a bit to the right')
+    run(3, () => false)
+    expect(delta(from, director.yaw)).toBeCloseTo(-Math.PI / 4, 0)
+    ask('No, left')
+    run(3, () => false)
+    expect(delta(from, director.yaw)).toBeCloseTo(Math.PI / 4, 0)
+  })
+
   test('"no, the other one" is the other of two seats, whichever it took', () => {
     const chair = { id: 'chair', label: 'Chair', words: ['chair'], x: -2.6, z: 1, yaw: 0, height: 0.46 }
     const { director, ask, run } = on({ ...room, seats: [...room.seats, chair] })

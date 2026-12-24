@@ -176,8 +176,14 @@ export function opposite(action: Action): Action | undefined {
   switch (action.do) {
     case 'side':
       return { ...action, side: flip[action.side] }
-    case 'turn':
-      return action.side === 'around' ? undefined : { do: 'turn', side: 'around' }
+    case 'turn': {
+      if (action.side === 'around') return undefined
+      // It has turned by now, so the other side is twice as far: right behind it after a quarter turn.
+      const degrees = (2 * (action.degrees ?? 90)) % 360
+      return degrees === 180
+        ? { do: 'turn', side: 'around' }
+        : { do: 'turn', side: flip[action.side], degrees }
+    }
     case 'glance':
       return action.way in flip ? { ...action, way: flip[action.way as keyof typeof flip] } : undefined
     case 'raise':

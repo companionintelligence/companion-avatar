@@ -765,7 +765,7 @@ export const rules: readonly Rule[] = [
     // "Right" is also a way to say yes. It is a direction only when the last thing said was one.
     to: (hit, { recent }) => {
       const same = recent && sideways(recent, hit[1], hit[2])
-      // It has turned by now, and the other side lies behind it.
+      // It has turned by now, and the other side is further away than that.
       if (same?.do === 'turn' && recent?.do === 'turn' && same.side !== recent.side)
         return { action: opposite(recent) ?? same }
       return same || (recent && opposite(recent)) || !/^right$/i.test(hit[0])

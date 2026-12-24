@@ -689,8 +689,12 @@ describe('a change of mind', () => {
     expect(after({ do: 'side', side: 'left' }, 'No, the other way.')).toEqual([{ do: 'side', side: 'right' }])
     expect(after({ do: 'side', side: 'left' }, 'Right.')).toEqual([{ do: 'side', side: 'right' }])
     expect(after({ do: 'back' }, 'Wrong way!')).toEqual([{ do: 'closer' }])
-    // Left and right of the same order, not a walk to that side. It has turned by then, so left lies behind it.
+    // Left and right of the same order, not a walk to that side. It has turned by then, so left is twice as far.
     expect(after({ do: 'turn', side: 'right' }, 'No, left.')).toEqual([{ do: 'turn', side: 'around' }])
+    for (const text of ['No, left.', 'The other way!'])
+      expect(after({ do: 'turn', side: 'right', degrees: 45 }, text), text).toEqual([
+        { do: 'turn', side: 'left', degrees: 90 }
+      ])
     expect(after({ do: 'glance', way: 'left' }, 'No, right.')).toEqual([{ do: 'glance', way: 'right' }])
     expect(after({ do: 'raise', hand: 'right' }, 'No, left.')).toEqual([{ do: 'raise', hand: 'left' }])
     // Nothing to put right, so these are only words.
