@@ -1544,6 +1544,8 @@
 .voice-picker input {
   width: 100%;
   min-width: 0;
+  /* An iPhone zooms in on a field with smaller letters when it is tapped, and the whole app stays like that. */
+  font-size: 1rem;
 }
 .voice-picker button {
   display: inline-flex;

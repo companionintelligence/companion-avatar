@@ -38,8 +38,8 @@ export const Open: Story = {}
 const size = (width: string, height: string) => ({ name: `${width} x ${height}`, styles: { width, height } })
 
 /**
- * The card fits the page: its title and its buttons stay in view while the middle scrolls to its last setting, and
- * everything that can be pressed is as large as a finger.
+ * The card fits the page: its title and its buttons stay in view while the middle scrolls to its last setting,
+ * everything that can be pressed is as large as a finger, and a phone has no reason to zoom in.
  */
 const Fits: Story = {
   parameters: { viewport: { options: { small: size('320px', '568px'), side: size('667px', '375px') } } },
@@ -66,6 +66,12 @@ const Fits: Story = {
 
     const small = controls().filter((control) => control.getBoundingClientRect().height < 44)
     await expect(small.map((control) => control.textContent)).toEqual([])
+
+    // An iPhone zooms in on a field with smaller letters, and stays there.
+    const fields = [...dialog.querySelectorAll('input:not([type="radio"], [type="range"]), select, textarea')]
+    const fine = fields.filter((field) => parseFloat(getComputedStyle(field).fontSize) < 16)
+    await expect(fields.length).toBeGreaterThan(4)
+    await expect(fine.map((field) => field.id)).toEqual([])
   }
 }
 export const OnASmallPhone: Story = { ...Fits, globals: { viewport: { value: 'small' } } }

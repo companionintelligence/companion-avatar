@@ -477,7 +477,8 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
     background: 'var(--popover)',
     color: 'var(--popover-foreground)',
     minHeight: '2.75rem',
-    fontSize: isXR ? '1rem' : '0.9rem',
+    // An iPhone zooms in on a field with smaller letters when it is tapped, and the whole app stays like that.
+    fontSize: '1rem',
     fontFamily: 'inherit'
   }
   const xrButtonStyle: React.CSSProperties = isXR ? { padding: '0.7rem 1.2rem', fontSize: '1rem' } : {}
