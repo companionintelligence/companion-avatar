@@ -20,12 +20,11 @@ export const ChatBubble = ({ message, onReport, characterName = 'Avatar' }: Chat
   const speaker = message.isUser ? 'You' : (message.by ?? characterName)
 
   return (
-    // data-chat-message and data-chat-text are what the e2e suite reads a conversation by
-    // (tests/agent.spec.ts); the bubbles have no other stable hook.
+    // data-chat-message and data-chat-text are what the e2e suites read a conversation by
+    // (tests/agent.spec.ts, tests/scenarios); the bubbles have no other stable hook.
     <div className="chat-bubble" data-chat-message={message.isUser ? 'user' : 'assistant'}>
       <span aria-hidden>{speaker.charAt(0)}</span>
       <div>
-        {/* The e2e scenarios read a reply as the element right after this label, so the body stays there. */}
         <strong>{speaker}</strong>
         {message.reported ? (
           <div data-chat-hidden>You reported this reply, so it is hidden.</div>

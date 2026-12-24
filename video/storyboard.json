@@ -247,7 +247,7 @@
                 ]
               },
               {
-                "waitFor": "text=Assistant"
+                "waitFor": "[data-chat-message=assistant]"
               },
               {
                 "wait": 1500
