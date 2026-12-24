@@ -31,8 +31,8 @@ it('tells a room that did not come from an avatar that did not, and offers to tr
   expect(screen.queryByRole('alert')).toBeNull()
   files({ errors: ['/assets/environments/kitchen.glb'] })
   expect(screen.getByRole('alert').textContent).toContain('room')
-  files({ errors: [model] })
-  expect(screen.getByRole('alert').textContent).toContain('avatar')
+  act(() => AvatarState.set((state) => ({ ...state, failedModel: model })))
+  expect(screen.getByRole('alert').textContent).toContain('The avatar')
   expect(screen.getByRole('button', { name: 'Reload' })).toBeTruthy()
 })
 

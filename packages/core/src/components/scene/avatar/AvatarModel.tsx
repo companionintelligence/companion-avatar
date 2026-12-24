@@ -7,7 +7,7 @@ import type { ThreeEvent } from '@react-three/fiber'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/Addons.js'
-import type { GLTFParser } from 'three/examples/jsm/Addons.js'
+import type { GLTF, GLTFParser } from 'three/examples/jsm/Addons.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 
 
@@ -31,8 +31,6 @@ import { greet } from '../stage/greet'
 import { wasDrag } from '../stage/onlooker'
 import { ConversationStatusState } from '../../../services/conversation/conversationStatus'
 import {
-  VRMA_CLIPS,
-  GLB_CLIPS,
   getAvatarCatalog,
   getIdleClip,
   getGreetClip,
@@ -146,21 +144,36 @@ const straightAhead = { pointerX: 0, pointerY: 0 }
 /** Made once: the shared loader keeps what it is given, and a function made in the component would keep the avatar too. */
 const readMotion = (parser: GLTFParser) => new VRMAnimationLoaderPlugin(parser)
 
-// Custom hook to load external animation files, including VRMA animations.
-// Exported alongside AvatarModel because it is the loader for exactly that component;
-// the app harness also imports it directly.
+/** Reads motion files. One that does not come is left out: it costs the avatar that motion and nothing else. */
+class MotionLoader extends GLTFLoader {
+  load(...[path, onLoad, onProgress]: Parameters<GLTFLoader['load']>) {
+    super.load(path, onLoad, onProgress, (error) => {
+      console.warn(`[avatar] ${path} did not load, and the avatar does without:`, error)
+      onLoad({ animations: [] as THREE.AnimationClip[] } as GLTF)
+    })
+  }
+}
+
+/** The motions there are for an avatar. */
+const catalogOf = (source: string) =>
+  getAvatarCatalog(source.toLowerCase().endsWith('.vrm'), isFeminine(source), isRocketboxAvatar(source))
+
+/** The files a catalogue is in. The Rocketbox entries of a set share theirs, which is asked for once. */
+const pathsOf = (catalog: Record<string, AnimationClip>) => [
+  ...new Set(Object.values(catalog).map((clip) => clip.path))
+]
+
+/** The motions of an avatar, as far as they came, on its own skeleton and by their names in the catalogue. */
 // eslint-disable-next-line react-refresh/only-export-components
 export const useExternalAnimations = (
-  avatarRef: React.RefObject<THREE.Object3D | null>,
+  catalog: Record<string, AnimationClip>,
   vrm?: VRMCore,
-  catalog: Record<string, AnimationClip> = vrm ? VRMA_CLIPS : GLB_CLIPS,
   avatarRoot?: THREE.Object3D | null
 ) => {
   // A single loader hook accepts a changing URL list without changing hook order.
   // Request only the active rig's catalog; the other rig's clips cannot bind here.
   const catalogClips = useMemo(() => Object.values(catalog), [catalog])
-  // One request per file: the Rocketbox entries of a set share their file.
-  const clipPaths = useMemo(() => [...new Set(catalogClips.map((clip) => clip.path))], [catalogClips])
+  const clipPaths = useMemo(() => pathsOf(catalog), [catalog])
   const isVrmCatalog = Boolean(vrm)
   const extendLoader = useCallback(
     (loader: GLTFLoader) => {
@@ -169,12 +182,10 @@ export const useExternalAnimations = (
     },
     [isVrmCatalog]
   )
-  const loadedGLTFs = useLoader(GLTFLoader, clipPaths, extendLoader)
+  const loadedGLTFs = useLoader(MotionLoader, clipPaths, extendLoader)
   const stableGLTFs = useStableArray(loadedGLTFs)
-  const animationRoot = avatarRoot ?? avatarRef.current
 
-  // Collect all animations
-  const allAnimations = useMemo(() => {
+  return useMemo(() => {
     const animations: THREE.AnimationClip[] = []
     const gltfFor = (entry: AnimationClip) => stableGLTFs[clipPaths.indexOf(entry.path)]
 
@@ -185,7 +196,6 @@ export const useExternalAnimations = (
       // Process VRMA
       catalogClips.forEach((entry) => {
         const gltf = gltfFor(entry)
-        if (!gltf) return
         const vrmAnimation: VRMAnimation | undefined = (gltf as { userData?: { vrmAnimations?: VRMAnimation[] } })
           .userData?.vrmAnimations?.[0]
 
@@ -207,15 +217,12 @@ export const useExternalAnimations = (
       // Process GLTF/GLB
       catalogClips.forEach((entry) => {
         const gltf = gltfFor(entry)
-        if (!gltf) return
         const sources = entry.fileAnimation
           ? gltf.animations.filter((animation) => animation.name === entry.fileAnimation)
           : gltf.animations
         sources.forEach((animation) => {
           const name = entry.name
-          const clip = animationRoot
-            ? bindClip(animation, gltf.scene, animationRoot, name)
-            : animation.clone()
+          const clip = avatarRoot ? bindClip(animation, gltf.scene, avatarRoot, name) : animation.clone()
           clip.name = name
           if (entry.fileAnimation) clip.tracks = bipedBodyTracks(clip.tracks)
           animations.push(clip)
@@ -227,12 +234,7 @@ export const useExternalAnimations = (
     updateAnimationDurations(animations)
 
     return animations
-  }, [stableGLTFs, vrm, catalogClips, clipPaths, animationRoot])
-
-  // Hook into R3F's animation system
-
-  const { actions, mixer } = useAnimations(allAnimations, avatarRef)
-  return { actions, mixer, animations: allAnimations }
+  }, [stableGLTFs, vrm, catalogClips, clipPaths, avatarRoot])
 }
 
 const AvatarModelComponent = ({
@@ -309,10 +311,13 @@ const AvatarModelComponent = ({
   const vrm = isVRM ? (gltf.userData.vrm as VRM) : undefined
 
   const feminine = isFeminine(selectedModel)
-  const avatarCatalog = getAvatarCatalog(isVRM, feminine, isRocketboxAvatar(selectedModel))
-  const idleClip = getIdleClip(avatarCatalog)
-  const greetClip = getGreetClip(avatarCatalog)
+  const avatarCatalog = catalogOf(selectedModel)
   const avatarScene = isVRM ? vrm?.scene : gltf.scene
+  const animations = useExternalAnimations(avatarCatalog, vrm, avatarScene)
+  const idleClip = getIdleClip(avatarCatalog, animations)
+  // With nothing to stand in it would hold its arms out to both sides, as it was made.
+  if (!idleClip) throw new Error(`None of the motions that ${selectedModel} stands in has come`)
+  const greetClip = getGreetClip(avatarCatalog)
   const avatarRef = useRef<THREE.Object3D>(null)
   const body = useAvatarBody({
     scene: avatarScene,
@@ -384,8 +389,7 @@ const AvatarModelComponent = ({
     }
   }, [avatarScene, body, cameraDistance, cameraTargetDrop, isVRM, onHeadLocated, spatialAudio, staged, viewerCamera, vrm])
 
-  // Load external animations from animationClips.ts
-  const { actions, mixer } = useExternalAnimations(avatarRef, vrm, avatarCatalog, avatarScene)
+  const { actions, mixer } = useAnimations(animations, avatarRef)
 
   // Setup animation service with R3F
   useEffect(() => {
@@ -952,6 +956,8 @@ const AvatarModelMemo = memo(AvatarModelComponent)
 // reads the same voice and conversation status and frames itself the same way.
 export const AvatarModel = (props: AvatarModelProps) => {
   const [state] = useSimpleStore(AvatarState)
+  // The usual one has failed, and nobody stands in for it. Choosing it again tries again.
+  if (state.failedModel === state.selectedModel) return null
   if (isOrbAvatarSource(state.selectedModel)) {
     return (
       <OrbAvatar
@@ -974,8 +980,8 @@ export const AvatarModel = (props: AvatarModelProps) => {
 
 /** Goes back to the default model after one failed, and forgets the failure so it can be tried again. */
 function showDefaultAvatar(source: string) {
-  if (source === AVATAR_MODEL) return
   forgetAvatarFile(source)
+  useLoader.clear(MotionLoader, pathsOf(catalogOf(source)))
   AvatarState.set((prev) => ({ ...prev, selectedModel: AVATAR_MODEL, failedModel: source }))
 }
 

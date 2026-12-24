@@ -223,9 +223,12 @@ export function getAvatarCatalog(isVRM: boolean, feminine = false, rocketbox = f
   return feminine ? FEMININE_GLB_CLIPS : GLB_CLIPS
 }
 
-/** The looping idle clip for a catalog (the base state): the first one it lists. */
-export const getIdleClip = (catalog: Record<string, AnimationClip>): AnimationClip =>
-  Object.values(catalog).find(({ category }) => category === 'idle')!
+/** The looping idle clip for a catalog (the base state): the first one it lists, of those that have come. */
+export const getIdleClip = (
+  catalog: Record<string, AnimationClip>,
+  come: readonly { name: string }[] = Object.values(catalog)
+): AnimationClip | undefined =>
+  Object.values(catalog).find((clip) => clip.category === 'idle' && come.some(({ name }) => name === clip.name))
 
 /** The startup greeting clip for a catalog. */
 export function getGreetClip(catalog: Record<string, AnimationClip>): AnimationClip {

@@ -31,8 +31,10 @@ describe('useAnimationService runs no module-scope preload (T6)', () => {
     expect(source).toMatch(/import \{[^}]*\bGLTFLoader\b[^}]*\} from 'three\/examples\/jsm\/Addons\.js'/)
     // One useLoader call loads every clip path in the catalog, and the loader extension it is
     // given registers the VRMA plugin for a VRM catalog.
-    expect(source).toMatch(/const clipPaths = [^\n]*\.map\(\(clip\) => clip\.path\)/)
-    expect(source).toMatch(/useLoader\(\s*GLTFLoader\s*,\s*clipPaths\s*,\s*extendLoader\s*\)/)
+    expect(source).toMatch(/const pathsOf = [^\n]*\n[^\n]*Object\.values\(catalog\)\.map\(\(clip\) => clip\.path\)/)
+    expect(source).toMatch(/const clipPaths = [^\n]*pathsOf\(catalog\)/)
+    expect(source).toMatch(/class MotionLoader extends GLTFLoader/)
+    expect(source).toMatch(/useLoader\(\s*MotionLoader\s*,\s*clipPaths\s*,\s*extendLoader\s*\)/)
     expect(source).toMatch(/const isVrmCatalog = Boolean\(vrm\)/)
     expect(source).toMatch(/const readMotion = \(parser[^)]*\) => new VRMAnimationLoaderPlugin\(parser\)/)
     expect(source).toMatch(/const extendLoader = useCallback\([^{}]*\{\s*if \(isVrmCatalog\) loader\.register\(readMotion\)/)
