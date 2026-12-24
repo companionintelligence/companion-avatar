@@ -252,6 +252,7 @@ describe('voices', () => {
     // Nobody has recorded Ruby, so she has a voice of the device, which the avatar may use after her.
     status('idle')
     press('Hear Ruby')
+    await waitFor(() => expect(device.speak).toHaveBeenCalled())
     act(() => device.speak.mock.calls[0][0].onend())
     status('speaking')
     expect(device.cancel).not.toHaveBeenCalled()

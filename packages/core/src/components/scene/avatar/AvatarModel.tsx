@@ -596,7 +596,7 @@ const AvatarModelComponent = ({
           visemeDict
         )
       }
-      if (emotesEnabled && emoteService && morphTargets.length > 0) {
+      if (emotesEnabled && emoteService) {
         emoteService.actions.setupForMorphTargets(
           morphTargets as unknown as { morphTargetInfluences: number[] }[],
           emoteDict

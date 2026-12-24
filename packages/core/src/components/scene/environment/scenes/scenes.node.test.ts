@@ -56,6 +56,7 @@ describe('the scenes', () => {
   it('open from an address, by any spelling in use', () => {
     expect(sceneInUrl('?env=retrofutura')).toBe('retrofutura')
     expect(sceneInUrl('?env=datacenter1970s')).toBe('datacenter-1970s')
+    expect(sceneInUrl('?env=Kitchen')).toBe('kitchen')
     expect(sceneInUrl('?env=none')).toBe('none')
     expect(sceneInUrl('?env=nowhere')).toBeUndefined()
     expect(sceneInUrl('')).toBeUndefined()

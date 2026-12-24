@@ -170,7 +170,8 @@ export const setupEmoteStateForVRM = (state: EmoteState, vrm: VRM): EmoteResult 
   }, 'VRM setup failed')
 }
 /**
- * Setup emote state for morph target integration
+ * Setup emote state for morph target integration. An avatar whose face cannot move, or moves by names that nobody
+ * knows, has nothing in either: it takes the place of the last one all the same.
  */
 export const setupEmoteStateForMorphTargets = (
   state: EmoteState,
@@ -178,11 +179,6 @@ export const setupEmoteStateForMorphTargets = (
   dictionary: Record<string, number[]>
 ): EmoteResult => {
   return safeExecute(() => {
-    if (!morphs?.length) throw new Error('Morphs array is required')
-    if (!dictionary || !Object.keys(dictionary).length) {
-      throw new Error('Dictionary is required')
-    }
-
     // Clear any VRM binding from a previously-selected VRM avatar, or the gaze would go on
     // driving the disposed VRM and the look would go by the names of its faces.
     if (state.vrm || !bindsSameMeshes(state.morphs, morphs)) clearPreviousRigState(state)

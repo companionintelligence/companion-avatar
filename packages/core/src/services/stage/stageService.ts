@@ -119,6 +119,8 @@ export function awaitAvatar(coming: boolean): void {
 
 /** A new scene: the avatar stands at its start. */
 export function enterStage(stage: Stage): void {
+  // A spot that was pointed at in another place means nothing here.
+  if (stage !== director.stage) aim = undefined
   director.enter(stage)
   growing = false
   setStageStatus({ ...atRest, ready: StageState.get().ready, size: StageState.get().size })

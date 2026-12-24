@@ -1,4 +1,10 @@
 /**
+ * How long the device is left alone after its voice was cut off, ms. Safari reports the end of that sentence a moment
+ * late, and takes it for the end of the one that is being said by then.
+ */
+export const CUT_OFF = 150
+
+/**
  * Whose voice a device's own voice is. A device lists voices by name and says nothing of who is speaking, so the
  * English voices Apple and Microsoft ship are known by theirs. Google's say it in the name.
  */

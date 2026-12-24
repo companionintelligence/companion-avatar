@@ -29,8 +29,8 @@ const aliases: Record<string, EnvironmentPreset> = { datacenter1970s: 'datacente
 
 /** The scene an address asks for with `?env=`, if it names one. */
 export function sceneInUrl(search: string): EnvironmentPreset | undefined {
-  const raw = new URLSearchParams(search).get('env')
-  if (raw === null) return undefined
+  const raw = new URLSearchParams(search).get('env')?.toLowerCase()
+  if (raw === undefined) return undefined
   const id = aliases[raw] ?? raw
   return byId.get(id as EnvironmentPreset)?.id
 }

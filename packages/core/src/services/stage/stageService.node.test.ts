@@ -216,3 +216,11 @@ test('the last floor point pointed at is kept until it is taken back', () => {
   aimAt(undefined)
   expect(aimed()).toBeUndefined()
 })
+
+test('a point in the visitor’s own room means nothing in the next scene', () => {
+  aimAt({ x: 1, z: -1 })
+  enterStage(director.stage)
+  expect(aimed()).toEqual({ x: 1, z: -1 })
+  enterStage({ ...director.stage })
+  expect(aimed()).toBeUndefined()
+})

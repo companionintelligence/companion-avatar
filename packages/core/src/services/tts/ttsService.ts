@@ -11,7 +11,7 @@ import { mark as markLatency } from '../telemetry/latency'
 import { isIOSShell } from '../../config/nativeShell'
 import { inBay07 } from '../llm/config/bay07'
 import { cleanText } from './textUtils'
-import { deviceVoice } from './deviceVoice'
+import { CUT_OFF, deviceVoice } from './deviceVoice'
 import { offerVoice, type SayNow } from './hearVoice'
 import { recordingOf, type LineTimings } from './recordings'
 import { atSpeed, timingsAt } from './tempo'
@@ -113,12 +113,6 @@ const RECORDED = 1.4
  * voices come over the network.
  */
 const DEVICE_SILENCE = 8000
-
-/**
- * How long the device is left alone after its voice was cut off, ms. Safari reports the end of that sentence a moment
- * late, and takes it for the end of the one that is being said by then.
- */
-const CUT_OFF = 150
 
 export const useTTSService = (options: TTSServiceOptions = {}) => {
   const { config: configPartial = {}, onSpeechStart, onSpeechEnd } = options

@@ -245,6 +245,15 @@ describe('avatar switch VRM → GLB (regression: emote state leak)', () => {
     expect(s.morphs).toBe(morphs)
   })
 
+  it('lets go of the last avatar for one whose face cannot move, too', () => {
+    const s = initializeEmoteState()
+    for (const morphs of [[], [{ morphTargetInfluences: [0] }]]) {
+      setupEmoteStateForVRM(s, makeVrm())
+      expect(setupEmoteStateForMorphTargets(s, morphs, {}).success).toBe(true)
+      expect(s.vrm).toBeUndefined()
+    }
+  })
+
   it('setupEmoteStateForVRM clears stale GLB morph bindings', () => {
     const s = initializeEmoteState()
     setupEmoteStateForMorphTargets(s, [{ morphTargetInfluences: [0] }], { mouthSmile: [0] })

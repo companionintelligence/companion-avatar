@@ -1,6 +1,6 @@
 import type { Character } from '../../services/characters'
 import { sentencesOf } from '../../services/stage'
-import { deviceVoice } from '../../services/tts/deviceVoice'
+import { CUT_OFF, deviceVoice } from '../../services/tts/deviceVoice'
 import { recordingOf } from '../../services/tts/recordings'
 
 /** The recordings of a line in a character's own voice, or nothing unless every sentence of it has one. */
@@ -46,10 +46,12 @@ export function playVoice({ id, voice }: Character, line: string, onEnd: () => v
   spoken.lang = voice.accent
   spoken.voice = deviceVoice(speechSynthesis.getVoices(), voice.gender, voice.accent) ?? null
   spoken.onend = spoken.onerror = end
-  speechSynthesis.speak(spoken)
+  // The voice before this one may have been cut off just now.
+  const start = setTimeout(() => speechSynthesis.speak(spoken), CUT_OFF)
   return () => {
     // Later on, the avatar may be speaking with the same voices.
     if (over) return
+    clearTimeout(start)
     speechSynthesis.cancel()
     end()
   }
