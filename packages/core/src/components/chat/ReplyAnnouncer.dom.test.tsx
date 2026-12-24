@@ -82,6 +82,10 @@ it('names a gesture and a look, each time, because nothing is said with them', (
   expect(region.lastChild).not.toBe(wave)
   does({ type: 'feel', feeling: 'happy' })
   expect(region.lastChild).toHaveTextContent('Maya looks happy.')
+  does({ type: 'met', way: 'five' })
+  expect(region.lastChild).toHaveTextContent('Maya gives you a high five.')
+  does({ type: 'met', way: 'shake' })
+  expect(region.lastChild).toHaveTextContent('Maya shakes your hand.')
   expect(region.firstChild).toBe(reply)
 
   // An orb has no arms to wave with, and says so itself.

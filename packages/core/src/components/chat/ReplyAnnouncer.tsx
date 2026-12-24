@@ -57,6 +57,7 @@ function useDeed() {
     return onStageEvent((event) => {
       if (event.type === 'perform') tell(deeds[event.move])
       if (event.type === 'feel') tell('looks ' + event.feeling)
+      if (event.type === 'met') tell(event.way === 'five' ? 'gives you a high five' : 'shakes your hand')
     })
   }, [orb, selectedModel])
   return deed
