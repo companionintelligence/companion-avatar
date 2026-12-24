@@ -25,9 +25,9 @@ const fan = [0, 0.3, -0.3, 0.6, -0.6]
 /** Somebody who is asked over comes to whichever side of the visitor there is floor on. */
 const anySide = [...fan, 1, -1, 1.4, -1.4]
 
-/** As far as asked, or the most of it that fits, but never so little that nothing seems to happen. */
+/** As far as asked, or as much of it as there is room for, but never so little that nothing seems to happen. */
 export const shorter = (length: number) =>
-  [1, 0.85, 0.7, 0.55, 0.4].map((part) => length * part).filter((part, i) => !i || part >= 0.3)
+  Array.from({ length: Math.max(1, Math.floor((length - 0.3) / 0.15 + 1.001)) }, (_, i) => length - i * 0.15)
 
 /** A one-shot walk to a fixed point in the wearer's frame at command time. `metres` when they said how far. */
 export function walkRelative(

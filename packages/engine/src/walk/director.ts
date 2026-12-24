@@ -775,8 +775,10 @@ export class Director {
     yield* this.rise()
     const { area, viewer, look } = this.frame
     // Beside a camera is out of the picture, so there a side is a step across it. So is "two steps left".
-    if ((metres || !this.solid) && (order === 'Left' || order === 'Right'))
-      return yield* this.stride(look + ((order === 'Left' ? 1 : -1) * Math.PI) / 2, metres ?? 1)
+    if ((metres || !this.solid) && (order === 'Left' || order === 'Right')) {
+      const goal = this.sideways(order === 'Left' ? 1 : -1, shorter(metres ?? 1))
+      return goal ? yield* this.walkTo(goal) : 'space'
+    }
     walkRelative(order, this.walker, area, viewer, look, metres)
     return yield* this.arrive()
   }
@@ -795,11 +797,8 @@ export class Director {
   /** To and fro across the visitor's view, ending where it began. */
   private *stroll(): Task {
     yield* this.rise()
-    const { look } = this.frame
     const from = this.position
-    const ends = [1, -1].flatMap(
-      (side) => this.longest(look + (side * Math.PI) / 2, [1.8, 1.5, 1.2, 0.9, 0.6]) ?? []
-    )
+    const ends = [1, -1].flatMap((side) => this.sideways(side, [1.8, 1.5, 1.2, 0.9, 0.6]) ?? [])
     if (!ends.length) return 'space'
     for (const end of [...ends, from]) {
       const trouble = yield* this.walkTo(end)
@@ -834,9 +833,27 @@ export class Director {
   /** Where the longest of these strides ends that there is floor for, and that keeps clear of the visitor. */
   private longest(way: number, lengths: readonly number[]): Point | undefined {
     const { area, viewer } = this.frame
+    // The whole stride does. It must not end behind a visitor it would have to walk through.
+    const least = Math.min(closest, distance(this.position, viewer) - 1e-6)
     return lengths
       .map((length) => step(this.position, way, length))
-      .find((point) => clear(this.position, point, area) && distance(point, viewer) >= closest)
+      .find(
+        (point) => clear(this.position, point, area) && segmentDistance(viewer, this.position, point) >= least
+      )
+  }
+
+  /**
+   * Where a stride to one side of the visitor's view ends, 1 for their left and -1 for their right: straight across,
+   * or aslant where something stands there. The more it turns to them or away, the less a stride counts.
+   */
+  private sideways(side: number, lengths: readonly number[]): Point | undefined {
+    const way = this.frame.look + (side * Math.PI) / 2
+    const across = (spot: Point) =>
+      distance(this.position, spot) * Math.cos(delta(way, heading(this.position, spot)))
+    const spots = [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05]
+      .flatMap((turn) => this.longest(way + side * turn, lengths) ?? [])
+      .filter((spot) => across(spot) >= 0.3)
+    return nearest(spots, (spot) => -(across(spot) ** 2) / distance(this.position, spot))
   }
 
   /** So far in one direction, or the most of it there is floor for. */
@@ -851,7 +868,7 @@ export class Director {
     const { viewer, look } = this.frame
     const off = delta(look, heading(viewer, this.position))
     for (const side of off < 0 ? [-1, 1] : [1, -1]) {
-      const goal = this.longest(look + (side * Math.PI) / 2, [1.3, 1, 0.75])
+      const goal = this.sideways(side, [1.3, 1, 0.75])
       if (goal) return yield* this.walkTo(goal)
     }
     return 'space'

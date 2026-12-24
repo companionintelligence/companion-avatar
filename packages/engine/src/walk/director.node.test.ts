@@ -554,11 +554,16 @@ describe('so far and no further', () => {
 
   test('goes as far as there is floor when that is less than was asked', () => {
     const { director, ask, run, names } = on()
+    // The table is a metre and a bit behind.
     ask('Take ten steps back')
     run()
-    // The table is a metre and a bit behind.
+    expect(names()).toEqual([])
+    expect(director.position.z).toBeLessThan(-0.7)
+    expect(free(director.position, room.floor)).toBe(true)
+    // With the table right behind there is no step left to take.
+    ask('Take ten steps back')
+    run()
     expect(names()).toEqual(['refused'])
-    expect(distance(director.position, room.start)).toBeLessThan(0.02)
     const wide = on(field)
     wide.ask('Take eight steps back')
     wide.run()
@@ -566,12 +571,40 @@ describe('so far and no further', () => {
     expect(free(wide.director.position, field.floor)).toBe(true)
   })
 
-  test('never walks into the visitor', () => {
+  test('goes aslant to one side when a counter leaves no floor straight across', () => {
+    // Beside a counter that does not run quite square to the visitor's view.
+    const counter: Stage = {
+      ...field,
+      floor: {
+        ...field.floor,
+        objects: [
+          [
+            { x: -3, z: -0.94 },
+            { x: 3, z: 0.26 },
+            { x: 3, z: -2 },
+            { x: -3, z: -2 }
+          ]
+        ]
+      }
+    }
+    for (const order of ['Go to my right', 'Take three steps to the right']) {
+      const { director, ask, run, names } = on(counter)
+      ask(order)
+      run()
+      expect({ order, names: names() }).toEqual({ order, names: [] })
+      expect(director.position.x).toBeGreaterThan(0.7)
+      expect(free(director.position, counter.floor)).toBe(true)
+    }
+  })
+
+  test('never walks into the visitor, or through them to the floor behind', () => {
     for (const solid of [false, true]) {
       const { director, ask, run } = on(field, { solid })
       ask('Walk forward five metres')
       run()
       expect(distance(director.position, visitor.viewer)).toBeGreaterThan(0.86)
+      expect(director.position.z).toBeGreaterThan(0.5)
+      expect(director.position.z).toBeLessThan(visitor.viewer.z)
     }
   })
 
