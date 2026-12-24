@@ -12,7 +12,7 @@ interface ReplyAnnouncerProps {
  */
 export function ReplyAnnouncer({ characterName = 'Avatar', conversation }: ReplyAnnouncerProps) {
   const { messages, messageMap, openResponseId } = conversation
-  const asked = messages.findLastIndex((id) => messageMap[id]?.isUser)
+  const asked = messages.map((id) => messageMap[id]?.isUser).lastIndexOf(true)
   const replies = messages.slice(asked + 1).map((id) => messageMap[id])
   return (
     <div role="log" className="visually-hidden">

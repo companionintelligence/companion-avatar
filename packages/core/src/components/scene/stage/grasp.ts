@@ -18,16 +18,12 @@ export function onGrasp(surface: HTMLElement, grasped: () => void): () => void {
   const lift = () => {
     from = undefined
   }
-  const listeners = {
-    pointerdown: press,
-    pointermove: drag,
-    pointerup: lift,
-    pointercancel: lift,
-    wheel: grasped
-  } as Record<string, EventListener>
-  for (const [type, listener] of Object.entries(listeners))
-    surface.addEventListener(type, listener, { passive: true })
-  return () => {
-    for (const [type, listener] of Object.entries(listeners)) surface.removeEventListener(type, listener)
-  }
+  const listening = new AbortController()
+  const options = { passive: true, signal: listening.signal }
+  surface.addEventListener('pointerdown', press, options)
+  surface.addEventListener('pointermove', drag, options)
+  surface.addEventListener('pointerup', lift, options)
+  surface.addEventListener('pointercancel', lift, options)
+  surface.addEventListener('wheel', grasped, options)
+  return () => listening.abort()
 }
