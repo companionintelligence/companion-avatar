@@ -403,6 +403,23 @@ describe('sitting', () => {
     run()
     expect(events).toContainEqual({ type: 'refused', action: { do: 'sit' }, trouble: 'seat' })
   })
+
+  test('gets up to point at what is behind the seat, where no arm goes', () => {
+    const picture = { id: 'picture', label: 'Picture', words: ['picture'], at: [3.9, 1.4, -1] as const }
+    const { director, ask, run } = on({ ...room, things: [...room.things, picture] })
+    for (const [thing, posture] of [
+      ['shelf', 'seated'],
+      ['picture', 'stand']
+    ]) {
+      ask('Sit down')
+      run()
+      ask('Point at the ' + thing)
+      run(30, () => !!director.point)
+      const [x, , z] = director.point!
+      expect(Math.abs(delta(director.yaw, heading(director.position, { x, z }))), thing).toBeLessThan(1.6)
+      expect(director.posture, thing).toBe(posture)
+    }
+  })
 })
 
 describe('around the visitor', () => {

@@ -1179,6 +1179,8 @@ export class Director {
     if (!thing) return 'unknown'
     this.mention(id)
     const at: Vec3 = 'at' in thing ? thing.at : [thing.x, thing.height, thing.z]
+    // Neither a hand nor the eyes get round to what is behind a chair.
+    if (Math.abs(delta(this.yaw, heading(this.position, flat(at)))) > 2) yield* this.rise()
     this.gaze = this.showing = at
     if (this.posture === 'stand')
       yield* pointing ? this.turnTo(this.open(at), 0.15) : this.turnTo(flat(at), 0.25)
