@@ -109,6 +109,9 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
   // The conversation the history in `state.messages` belongs to. Made at its first turn and dropped with the history.
   const conversationIdRef = useRef('')
 
+  // What the avatar told as it moved, once a question after it was answered. From then on it is no news to the model.
+  const remindedOfRef = useRef<ReturnType<typeof toldHere>>(undefined)
+
   const serverUrl = chatServerUrl(config)
 
   // Live "newest turn" marker. Adapters receive a getter over this ref (not a copy),
@@ -331,9 +334,12 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
           ...(assistantMsg ? [{ role: 'assistant' as const, content: assistantMsg }] : [])
         ])
       }
+      const told = toldHere()
       // What an adapter writes when it is done. cancel() has already recorded a cancelled turn.
       const updateMessages = (userMsg: string, assistantMsg: string) => {
-        if (!signal.aborted) addExchange(userMsg, assistantMsg)
+        if (signal.aborted) return
+        remindedOfRef.current = told
+        addExchange(userMsg, assistantMsg)
       }
 
       if (activationState === 'unverified') {
@@ -425,12 +431,12 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
 
       setState((prev) => ({ ...prev, _latest_interrupt: request.interrupt }))
 
-      const told = toldHere()
+      const news = told && told !== remindedOfRef.current ? reminder(told.line) : ''
       const baseParams = {
         userMessage: text,
         interrupt: request.interrupt,
         messages: messagesRef.current.map((message) =>
-          told && message.role === 'system' ? { ...message, content: message.content + reminder(told) } : message
+          message.role === 'system' ? { ...message, content: message.content + news } : message
         ),
         latestInterrupt: getLatestInterrupt,
         signal,

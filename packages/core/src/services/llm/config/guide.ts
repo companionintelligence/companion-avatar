@@ -82,8 +82,11 @@ onStageEvent((event) => {
   else if (event.type === 'help') last = helpLine(director.stage)
 })
 
-/** What the avatar told the visitor last as it showed or started something here. "How old is it?" asks about that. */
-export const toldHere = () => (told?.on === director.stage ? told.line : undefined)
+/**
+ * What the avatar told the visitor last as it showed or started something here. "How old is it?" asks about that. Each
+ * telling is an object of its own, also when it is the same line again.
+ */
+export const toldHere = () => (told?.on === director.stage ? told : undefined)
 
 /** A host's answer, about the scene or about themselves. */
 function hostReply(stage: Stage, guide: SceneGuide, question: string, name?: string): Reply {

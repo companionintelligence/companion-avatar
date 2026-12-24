@@ -238,7 +238,7 @@ describe('useLLMService with the proxy', () => {
     expect(sessionIds[2]).not.toBe(sessionIds[0])
   })
 
-  it('tells the model what the avatar has just shown, so that it knows what "it" is', async () => {
+  it('tells the model once what the avatar has just shown, so that it knows what "it" is', async () => {
     const asked: string[][] = []
     vi.stubGlobal(
       'fetch',
@@ -256,16 +256,57 @@ describe('useLLMService with the proxy', () => {
     const { stage } = sceneFor('kitchen')
     const { line } = stage.things.find(({ id }) => id === 'stove')!
 
+    const show = () => {
+      director.order({ do: 'show', what: 'stove' })
+      director.tick(1 / 60, { viewer: { x: 0, z: 2 }, look: Math.PI })
+    }
+
+    director.enter(stage)
+    show()
+    await ask('How old is it?', 1)
+    expect(asked[0][0]).toContain(`“${line}”`)
+    // By now the answer says what they talked about, and "just now" is no longer true.
+    await ask('Do you like music?', 2)
+    expect(asked[1].join()).not.toContain(line)
+    show()
+    await ask('And how hot does it get?', 3)
+    expect(asked[2][0]).toContain(`“${line}”`)
+
+    // Somewhere else that was another thing.
+    show()
+    director.enter(sceneFor('workshop').stage)
+    await ask('And this?', 4)
+    expect(asked[3].join()).not.toContain(line)
+  })
+
+  it('tells it again when the question after it was cut short by the next', async () => {
+    const systems: string[] = []
+    vi.stubGlobal('fetch', (_url: string, init?: RequestInit) => {
+      systems.push(JSON.parse(String(init?.body)).messages[0].content)
+      if (systems.length > 1)
+        return Promise.resolve(new Response('data: {"type":"chunk","content":"ok."}\n\ndata: {"type":"done"}\n\n'))
+      return new Promise((_resolve, reject) =>
+        init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+      )
+    })
+    const { result } = renderHook(() =>
+      useLLMService({ config: { llm_provider: 'proxy', activation_state: 'chat-only' } })
+    )
+    await waitFor(() => expect(result.current.state.ready).toBe(true))
+    const { stage } = sceneFor('kitchen')
     director.enter(stage)
     director.order({ do: 'show', what: 'stove' })
     director.tick(1 / 60, { viewer: { x: 0, z: 2 }, look: Math.PI })
-    await ask('How old is it?', 1)
-    expect(asked[0][0]).toContain(`“${line}”`)
 
-    // Somewhere else that was another thing.
-    director.enter(sceneFor('workshop').stage)
-    await ask('And this?', 2)
-    expect(asked[1].join()).not.toContain(line)
+    const ask = (text: string, interrupt: number) =>
+      result.current.actions.processUserInput({ ...request, text, interrupt })
+    await act(async () => {
+      const first = ask('How old', 1)
+      await ask('is it?', 2)
+      await first
+    })
+    expect(systems).toHaveLength(2)
+    for (const system of systems) expect(system).toContain('Just now')
   })
 })
 
