@@ -49,10 +49,16 @@ export interface HeadLocation {
   cameraPosition: [number, number, number]
 }
 
+/** The front of each avatar by its head, as `facingFromEyes` found it. */
+const fronts = new WeakMap<THREE.Object3D, THREE.Vector3>()
+
 /**
  * Which way the face looks: from the head toward the midpoint of its eye bones, flattened onto
  * the avatar's own XZ plane, which is level for the avatar. Undefined when the head has no eye
  * bones, or they sit level with the head so there is no horizontal direction to read.
+ *
+ * Read once, when the avatar is new. Later its head may be turned to a visitor at its side, and the
+ * page would keep looking at it from there after a session, or after a phone was turned.
  *
  * The plane must be the avatar's, not the head's parent's. The Ready Player Me and Mixamo rigs rest
  * with the neck leaning forward about 23 degrees, so the neck's XZ plane slopes down toward the
@@ -63,6 +69,10 @@ const facingFromEyes = (
   head: THREE.Object3D,
   headWorldPosition: THREE.Vector3
 ): THREE.Vector3 | undefined => {
+  const avatarWorldQuat = avatar.getWorldQuaternion(new THREE.Quaternion())
+  const known = fronts.get(head)
+  if (known) return known.clone().applyQuaternion(avatarWorldQuat)
+
   const eyes = namedEyeNodes(head)
   if (eyes.length === 0) return undefined
 
@@ -70,11 +80,11 @@ const facingFromEyes = (
   for (const eye of eyes) eyeMidpoint.add(eye.getWorldPosition(new THREE.Vector3()))
   eyeMidpoint.divideScalar(eyes.length)
 
-  const avatarWorldQuat = avatar.getWorldQuaternion(new THREE.Quaternion())
   const horizontal = eyeMidpoint.sub(headWorldPosition).applyQuaternion(avatarWorldQuat.clone().invert())
   horizontal.y = 0
   if (horizontal.lengthSq() < 1e-10) return undefined
-  return horizontal.normalize().applyQuaternion(avatarWorldQuat)
+  fronts.set(head, horizontal.normalize().clone())
+  return horizontal.applyQuaternion(avatarWorldQuat)
 }
 
 /**
