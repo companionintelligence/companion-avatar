@@ -48,8 +48,12 @@ interface ViewControls {
   domElement?: HTMLElement | null
 }
 
-/** The visitor's view stays this far above the floor, metres. */
+/**
+ * The visitor's view stays this far above the floor, metres, and looks up at the avatar by no more than twenty degrees.
+ * From close by it would else end between their feet, under a skirt as well. The camera's own looks stay below twelve.
+ */
 const knee = 0.12
+const steepest = -Math.sin(Math.PI / 9)
 
 interface StageProps {
   scene: SceneSpec
@@ -306,8 +310,10 @@ export function Stage({
         jump: less
       }
     )
+    // Two fingers push the whole view down, and with it what it looks at.
+    view.target.y = Math.max(knee, view.target.y)
     view.maxPolarAngle = Math.acos(
-      Math.min(0, Math.max(-1, (knee - view.target.y) / camera.position.distanceTo(view.target)))
+      Math.min(0, Math.max(steepest, (knee - view.target.y) / camera.position.distanceTo(view.target)))
     )
     const doing = director.steering ? 'steer' : current
     if (order.current !== doing) {
