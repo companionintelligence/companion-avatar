@@ -1,4 +1,5 @@
 import {
+  apart,
   around,
   clear,
   distance,
@@ -43,6 +44,8 @@ export function walkRelative(
     return
   }
   const away = distance(viewer, walker.position)
+  // The other side of a wall is not beside anybody.
+  const walled = (spot: Point) => walker.solid && apart(spot, viewer, area)
   if (order === 'Back') {
     // Straight back from the visitor, as far as there is floor.
     const out = heading(viewer, walker.position)
@@ -53,7 +56,7 @@ export function walkRelative(
     else walker.command('Walk', goal, true)
     return
   }
-  if (order === 'Come' && away <= beside) {
+  if (order === 'Come' && away <= beside && !walled(walker.position)) {
     walker.stop('Beside you')
     return
   }
@@ -85,7 +88,7 @@ export function walkRelative(
       [0, 0.3, -0.3, 0.6].map((off) => off * side)
     )
   }
-  const open = spots.filter((spot) => free(spot, area))
+  const open = spots.filter((spot) => free(spot, area) && !walled(spot))
   const to = waysFrom(walker.position, walker.solid ? around(area, viewer, walker.position) : area)
   // With no way to any of them the walk says so itself, once it has stepped off a spot that is not free just now.
   const goal = open.find((spot) => to(spot).length) ?? open[0]

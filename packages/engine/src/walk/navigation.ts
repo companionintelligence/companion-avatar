@@ -74,6 +74,12 @@ export function clear(a: Point, b: Point, area: Area) {
     !area.circles.some((c) => segmentDistance(c, a, b) < need + c.radius)
   )
 }
+/** Whether a wall is between two people: an edge of the floor that both of them stand on. */
+export const apart = (a: Point, b: Point, area: Area) =>
+  area.bounds.some(
+    (poly) =>
+      inside(a, poly) && inside(b, poly) && poly.some((p, i) => cross(a, b, p, poly[(i + 1) % poly.length]))
+  )
 /** Cells that are quick to search, and finer ones for a narrow way that falls between those, metres. */
 const cells = [0.16, 0.08]
 /** No floor is searched any further off than this, metres. */
@@ -243,7 +249,8 @@ export class Walker {
   private plan(area: Area, viewer: Point, look: number) {
     if (this.mode === 'Follow') {
       const d = distance(viewer, this.position)
-      if (d <= 1.26 || (d < 1.86 && !this.path.length)) {
+      const walled = (spot: Point) => this.solid && apart(spot, viewer, area)
+      if ((d <= 1.26 || (d < 1.86 && !this.path.length)) && !walled(this.position)) {
         this.path = []
         this.status = 'Beside you'
         this.anchor = { ...viewer }
@@ -271,7 +278,8 @@ export class Walker {
       // place there was a way to, and wait there for the next.
       let best = Infinity
       for (const angle of choices) {
-        const trial = to(step(viewer, angle, 1.42))
+        const spot = step(viewer, angle, 1.42)
+        const trial = walled(spot) ? [] : to(spot)
         if (!trial.length) continue
         const length = lengthOf(trial)
         if (length < best) {
@@ -386,7 +394,7 @@ export class Walker {
     }
     this.crowded = 0
     if (this.mode === 'Stay' && this.status === 'Giving you space') this.status = 'Staying here'
-    if (this.mode === 'Follow' && d <= 1.26) {
+    if (this.mode === 'Follow' && d <= 1.26 && !(this.solid && apart(this.position, viewer, area))) {
       this.path = []
       this.speed = 0
       this.status = 'Beside you'

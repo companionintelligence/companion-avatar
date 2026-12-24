@@ -1,6 +1,6 @@
 import { Matrix4, Vector3 } from 'three'
-import { abreast, seatDepth, type Pose, type Seat } from './director'
-import { distance, free, heading, inside, step, type Area, type Point } from './navigation'
+import { abreast, passage, seatDepth, type Pose, type Seat } from './director'
+import { distance, free, heading, inside, segmentDistance, step, type Area, type Point } from './navigation'
 
 /** A flat surface the device has found, in the session's own space, metres. */
 export interface Surface {
@@ -111,6 +111,80 @@ export function seatAt(spot: Point | undefined, surfaces: readonly Surface[], se
   return seats.find((seat) => here.some(({ points }) => inside(seat, points)))
 }
 
+/** Something upright from above: the line that it stands on, from one end to the other. */
+type Line = readonly [Point, Point]
+const footOf = (points: readonly Point[]): Line => {
+  const farFrom = (a: Point) => points.reduce((b, p) => (distance(a, p) > distance(a, b) ? p : b), a)
+  const end = farFrom(points[0])
+  return [end, farFrom(end)]
+}
+
+/** The thickest wall that a door is taken to lead through, metres. */
+const thickest = 0.4
+
+/** From where to where along a wall, or the edge of a floor, a door is in it. Undefined when it is in another one. */
+function gapIn([from, to]: Line, [one, two]: Line): [number, number] | undefined {
+  const way = heading(from, to)
+  const middle = { x: (one.x + two.x) / 2, z: (one.z + two.z) / 2 }
+  if (segmentDistance(middle, from, to) > thickest) return undefined
+  if (Math.abs(Math.sin(way - heading(one, two))) > 0.3) return undefined
+  const along = (p: Point) => distance(from, p) * Math.cos(way - heading(from, p))
+  const ends = [one, two].map((p) => Math.max(0, Math.min(distance(from, to), along(p))))
+  return [Math.min(...ends), Math.max(...ends)]
+}
+
+/** What stands of a wall when the doors in it are open. A headset reports the wall right across them. */
+function cutOut(wall: Point[], doors: readonly Line[]): Point[][] {
+  let parts = [wall]
+  for (const door of doors)
+    parts = parts.flatMap((part) => {
+      const line = footOf(part)
+      const gap = gapIn(line, door)
+      if (!gap) return [part]
+      const at = (far: number) => step(line[0], heading(...line), far)
+      return [
+        [line[0], at(gap[0])],
+        [at(gap[1]), line[1]]
+      ].filter(([a, b]) => distance(a, b) > 0.01)
+    })
+  return parts
+}
+
+const edgesOf = (outline: Point[]) => outline.map((p, i): Line => [p, outline[(i + 1) % outline.length]])
+
+/** The outline of a floor from the far side of a door in its edge all the way round to the near side. */
+function openAt(floor: Point[], door: Line): Point[] | undefined {
+  // Two outlines make one only when both go round the same way, so the area each sweeps has to be above 0.
+  const area = edgesOf(floor).reduce((sum, [a, b]) => sum + a.x * b.z - b.x * a.z, 0)
+  const outline = area < 0 ? [...floor].reverse() : floor
+  for (const [i, edge] of edgesOf(outline).entries()) {
+    const gap = gapIn(edge, door)
+    if (!gap || gap[1] - gap[0] < passage) continue
+    const [near, far] = gap.map((along) => step(edge[0], heading(...edge), along))
+    return [far, ...outline.slice(i + 1), ...outline.slice(0, i + 1), near]
+  }
+  return undefined
+}
+
+/**
+ * A floor and all that can be walked to from it, as one outline with a passage through each door. A second door between
+ * the same two rooms stays shut: an outline cannot go round a wall that stands free.
+ */
+function joined(floor: Point[], floors: readonly Point[][], doors: readonly Line[]): Point[] {
+  let outline = floor
+  let left = floors.filter((other) => other !== floor)
+  for (let before = Infinity; left.length < before; ) {
+    before = left.length
+    for (const door of doors)
+      left = left.filter((next) => {
+        const [here, there] = [openAt(outline, door), openAt(next, door)]
+        if (here && there) outline = [...here, ...there]
+        return !(here && there)
+      })
+  }
+  return outline
+}
+
 export function corners(points: Point[]) {
   if (points.length !== 4) return false
   const signs = points.map((p, i) => {
@@ -167,6 +241,7 @@ export class Room {
   private last = -Infinity
   private floor?: Point[]
   private walls: Point[][] = []
+  private doors: Line[] = []
   private guardian?: Point[]
   private bounded?: XRBoundedReferenceSpace
   constructor(bounded?: XRBoundedReferenceSpace) {
@@ -189,7 +264,8 @@ export class Room {
     // Keep the last known room if a scan temporarily stops reporting planes.
     if (surfaces.length) {
       this.surfaces = surfaces
-      for (const { upright, points } of surfaces) {
+      this.doors = surfaces.flatMap(({ label, points }) => (label === 'door' ? [footOf(points)] : []))
+      for (const { label, upright, points } of surfaces) {
         const low = Math.min(...points.map((p) => p.y)),
           high = Math.max(...points.map((p) => p.y))
         if (
@@ -197,11 +273,13 @@ export class Room {
           high - low < 0.08 &&
           Math.abs(high - this.level) < 0.12 &&
           Math.abs(low - this.level) < 0.12
-        ) {
-          if (inside(viewer, points)) floors.push(points)
-        } else if (low < this.level + 1.9 && high > this.level + 0.13) walls.push(points)
+        )
+          floors.push(points)
+        else if (label !== 'door' && low < this.level + 1.9 && high > this.level + 0.13)
+          walls.push(...(upright ? cutOut(points, this.doors) : [points]))
       }
-      if (floors.length) this.floor = floors[0]
+      const here = floors.find((floor) => inside(viewer, floor))
+      if (here) this.floor = joined(here, floors, this.doors)
       if (walls.length) this.walls = walls
     }
     this.depth = false
@@ -210,7 +288,9 @@ export class Room {
         const depth = frame.getDepthInformation(pose.views[0])
         if (depth) {
           for (const p of projectDepth(pose.views[0], depth, this.level)) {
-            if (distance(viewer, p) > 0.68)
+            // A reading is wide enough to shut a doorway, and the frame of the door is known already.
+            const framed = this.doors.some((door) => door.some((side) => distance(side, p) < 0.35))
+            if (distance(viewer, p) > 0.68 && !framed)
               this.samples.set(p.x + ',' + p.z, { x: p.x, z: p.z, until: now + 3500 })
           }
           this.depth = true

@@ -1,7 +1,8 @@
 import { Matrix4, PerspectiveCamera, Vector3 } from 'three'
 import { describe, expect, test } from 'vitest'
 import { Director, emptyStage, seatDepth } from './director'
-import { Walker, distance, free, heading, step, type Point } from './navigation'
+import { Walker, apart, distance, free, heading, route, step, type Point } from './navigation'
+import { walkRelative } from './relative'
 import { Room, floorLevel, seatAt, seatsIn, type Surface } from './room'
 
 const rect = (x: number, z: number, w: number, d: number): Point[] => [
@@ -34,6 +35,24 @@ const frameOf = (surfaces: Surface[], depth?: (u: number, v: number) => number) 
 const space = {} as XRReferenceSpace
 const poseAt = (x: number, y: number, z: number, views: unknown[] = []) =>
   ({ views, transform: { position: { x, y, z } } }) as unknown as XRViewerPose
+
+const lens = new PerspectiveCamera(90, 1.3)
+/** Level eyes there, looking down the room. */
+const viewFrom = ({ x, z }: Point) => ({
+  projectionMatrix: lens.projectionMatrix.elements,
+  transform: { matrix: new Matrix4().makeTranslation(x, 1.6, z).elements }
+})
+/** How far off posts so wide are along the optical axis of those eyes, for a point of the picture. */
+const depthOf = (eye: Point, posts: readonly Point[], wide: number) => (u: number, v: number) => {
+  const ray = new Vector3(2 * u - 1, 1 - 2 * v, 0.5).applyMatrix4(lens.projectionMatrixInverse)
+  ray.multiplyScalar(-1 / ray.z)
+  const hits = posts.flatMap((post) => {
+    const away = eye.z - post.z
+    const [x, y] = [eye.x + ray.x * away, 1.6 + ray.y * away]
+    return away > 0.5 && Math.abs(x - post.x) < wide / 2 && y > 0 && y < 1.8 ? [away] : []
+  })
+  return Math.min(8, ...hits)
+}
 
 describe('the height of the floor', () => {
   const eye = { x: 0, y: 1.6, z: 0 }
@@ -156,22 +175,7 @@ describe('somewhere to sit in a real room', () => {
 
 test('following survives somebody walking past between the two', () => {
   const visitor = { x: 0, z: 2 }
-  const lens = new PerspectiveCamera(90, 1.3)
-  const view = {
-    projectionMatrix: lens.projectionMatrix.elements,
-    // Level eyes at the visitor, looking down the room.
-    transform: { matrix: new Matrix4().makeTranslation(visitor.x, 1.6, visitor.z).elements }
-  }
   let passer: Point | undefined
-  /** How far off the passer-by is along the optical axis for a point of the picture: a post 40 cm across. */
-  const depth = (u: number, v: number) => {
-    const ray = new Vector3(2 * u - 1, 1 - 2 * v, 0.5).applyMatrix4(lens.projectionMatrixInverse)
-    ray.multiplyScalar(-1 / ray.z)
-    if (!passer) return 8
-    const away = visitor.z - passer.z
-    const [x, y] = [visitor.x + ray.x * away, 1.6 + ray.y * away]
-    return away > 0.5 && Math.abs(x - passer.x) < 0.2 && y > 0 && y < 1.8 ? away : 8
-  }
   const room = new Room()
   const walker = new Walker({ x: 0, z: -3 })
   walker.yields = true
@@ -182,9 +186,9 @@ test('following survives somebody walking past between the two', () => {
     // Across the avatar's way at walking pace, soon after it sets off.
     passer = t > 0.4 && t < 3.9 ? { x: -2.1 + (t - 0.4) * 1.2, z: -0.4 } : undefined
     room.update(
-      frameOf([flat(0, rect(0, 0, 8, 9), 'floor')], depth),
+      frameOf([flat(0, rect(0, 0, 8, 9), 'floor')], depthOf(visitor, passer ? [passer] : [], 0.4)),
       space,
-      poseAt(visitor.x, 1.6, visitor.z, [view]),
+      poseAt(visitor.x, 1.6, visitor.z, [viewFrom(visitor)]),
       t * 1000
     )
     walker.tick(1 / 60, room.area, visitor, heading(visitor, walker.position))
@@ -196,4 +200,107 @@ test('following survives somebody walking past between the two', () => {
   expect(saw).toBeGreaterThan(60)
   expect(waited).toBeGreaterThan(20)
   expect(distance(walker.position, visitor)).toBeLessThan(1.9)
+})
+
+describe('a home of two rooms', () => {
+  /** Something upright between two places on the floor. */
+  const upright = (label: string, a: Point, b: Point, top = 2.5): Surface => ({
+    label,
+    upright: true,
+    points: [
+      { ...a, y: 0 },
+      { ...b, y: 0 },
+      { ...b, y: top },
+      { ...a, y: top }
+    ]
+  })
+  // Four metres square each, with ten centimetres of wall between them. As a headset has it, each room has walls of its
+  // own, and they run right across the doorway.
+  const near = [flat(0, rect(0, 0, 4, 4), 'floor'), upright('wall', { x: -2, z: -2 }, { x: 2, z: -2 })]
+  const far = [
+    flat(0, rect(0, -4.1, 4, 4).reverse(), 'floor'),
+    upright('wall', { x: 2, z: -2.1 }, { x: -2, z: -2.1 }),
+    flat(0.7, rect(1.4, -5.4, 1, 1), 'table')
+  ]
+  const door = upright('door', { x: 0.57, z: -2 }, { x: -0.33, z: -2 }, 2.1)
+
+  /** Follows a visitor who walks there at an easy pace, while the headset sees this. */
+  const together = (posts?: Point[]) => {
+    const room = new Room()
+    const walker = new Walker({ x: 0.3, z: -0.2 })
+    walker.yields = true
+    walker.command('Follow')
+    const visitor = { x: 0, z: 1.4 }
+    let now = 0
+    const go = (to: Point, seconds: number, seen: (at: Point) => Surface[]) => {
+      for (let t = 0; t < seconds; t += 1 / 60) {
+        const left = distance(visitor, to)
+        Object.assign(visitor, step(visitor, heading(visitor, to), Math.min(left, 0.9 / 60)))
+        const depth = posts && depthOf(visitor, posts, 0.1)
+        const pose = poseAt(visitor.x, 1.6, visitor.z, [viewFrom(visitor)])
+        room.update(frameOf(seen(visitor), depth), space, pose, (now += 1000 / 60))
+        walker.tick(1 / 60, room.area, visitor, heading(visitor, to))
+        expect(walker.mode).toBe('Follow')
+      }
+      return distance(walker.position, visitor)
+    }
+    return { room, walker, go }
+  }
+
+  test.each([
+    ['', undefined],
+    [
+      ', whose frame the headset also sees',
+      [
+        { x: -0.33, z: -2.05 },
+        { x: 0.57, z: -2.05 }
+      ]
+    ]
+  ])('is one floor where a door joins them%s', (_, posts) => {
+    const { room, walker, go } = together(posts)
+    const seen = () => [...near, ...far, door]
+    go({ x: 0, z: 1.4 }, 1, seen)
+    // The doorway is as wide as the door, and beside it the wall stands as before.
+    expect(free({ x: 0.12, z: -2.05 }, room.area)).toBe(true)
+    expect(free({ x: 0.3, z: -2.05 }, room.area)).toBe(false)
+    expect(route({ x: 1, z: -1 }, { x: 1, z: -3 }, room.area).length).toBeGreaterThan(2)
+    expect(free({ x: 1.4, z: -5.4 }, room.area)).toBe(false)
+    expect(go({ x: 0, z: -4.5 }, 12, seen)).toBeLessThan(1.9)
+    expect(walker.position.z).toBeLessThan(-2.4)
+    // And back again, though the outline now starts from the other floor.
+    expect(go({ x: 0, z: 1 }, 12, seen)).toBeLessThan(1.9)
+    expect(walker.position.z).toBeGreaterThan(-1.7)
+  })
+
+  test('has the avatar come to where it sees the visitor, and not to the other side of the wall', () => {
+    const { room, walker, go } = together()
+    const seen = () => [...near, ...far, door]
+    go({ x: -1.4, z: 0.6 }, 3, seen)
+    // Close to the wall between the rooms, and the avatar just behind it.
+    const visitor = { x: -1.3, z: -2.7 }
+    for (const order of ['Come', 'Follow'] as const) {
+      walker.position = { x: -1.3, z: -1.6 }
+      expect(apart(walker.position, visitor, room.area)).toBe(true)
+      if (order === 'Come') walkRelative('Come', walker, room.area, visitor, 0)
+      else walker.command('Follow')
+      for (let t = 0; t < 14; t += 1 / 60) walker.tick(1 / 60, room.area, visitor, 0)
+      expect(apart(walker.position, visitor, room.area), order).toBe(false)
+      expect(distance(walker.position, visitor), order).toBeLessThan(1.87)
+    }
+  })
+
+  test.each([
+    ['nothing says how they are joined', () => [...near, ...far]],
+    ['the headset knows only the one the visitor is in', (at: Point) => (at.z > -2.05 ? near : far)]
+  ])('has the avatar wait for the visitor to come back when %s', (_, seen) => {
+    const { walker, go } = together()
+    go({ x: 0, z: 0.8 }, 2, seen)
+    const before = walker.position
+    go({ x: 0, z: -4.5 }, 30, seen)
+    expect(walker.position.z).toBeGreaterThan(-1.7)
+    expect(distance(walker.position, before)).toBeLessThan(2.5)
+    expect(walker.speed).toBe(0)
+    expect(go({ x: 1.5, z: 1.4 }, 14, seen)).toBeLessThan(1.9)
+    expect(walker.status).toBe('Beside you')
+  })
 })
