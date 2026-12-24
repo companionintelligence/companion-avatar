@@ -1212,6 +1212,21 @@ describe('around the visitor and around the furniture', () => {
     expect(scene.events.at(-1)).toMatchObject({ type: 'done' })
   })
 
+  test('goes as far round as there is floor, to both sides, and comes back', () => {
+    // A wall from the back of the table to the back of the room.
+    const objects = [...hall.floor.objects, rect(0, -4, 0.2, 2.8)]
+    const scene = on({ ...hall, floor: { ...hall.floor, objects } })
+    scene.ask('Walk around the table')
+    const points = trail(scene)
+    const table = { x: 0, z: -2.2 }
+    const round = points.map((point) => delta(heading(table, points[0]), heading(table, point)))
+    expect(Math.min(...round)).toBeLessThan(-2)
+    expect(Math.max(...round)).toBeGreaterThan(2)
+    expect(Math.abs(round.at(-1)!)).toBeLessThan(0.1)
+    expect(points.every((point) => free(point, { ...hall.floor, objects }))).toBe(true)
+    expect(scene.events.at(-1)).toMatchObject({ type: 'done' })
+  })
+
   test('says so when there is no way round', () => {
     const scene = on(hall)
     scene.ask('Walk around the window')
@@ -1219,8 +1234,14 @@ describe('around the visitor and around the furniture', () => {
     expect(scene.events).toContainEqual(expect.objectContaining({ type: 'refused', trouble: 'route' }))
   })
 
-  test('walks in a circle beside itself', () => {
-    const scene = on(hall)
+  test.each([
+    ['beside itself', hall],
+    [
+      'ahead, where there is no room for one to the side',
+      { ...hall, floor: { ...room.floor, bounds: [rect(0, 0, 2.4, 9)], objects: [] } }
+    ]
+  ])('walks in a circle %s', (_, stage) => {
+    const scene = on(stage)
     scene.ask('Walk in a circle')
     const points = trail(scene)
     const length = points.reduce((sum, point, i) => sum + (i ? distance(points[i - 1], point) : 0), 0)

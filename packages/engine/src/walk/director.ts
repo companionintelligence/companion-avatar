@@ -879,13 +879,16 @@ export class Director {
     return 'space'
   }
 
-  /** Once round a thing or a seat, or in a small circle beside itself. */
+  /** Once round a thing or a seat, or in a small circle of its own. */
   private *round(id?: string): Task {
     if (!id) {
       yield* this.rise()
-      // Start along the way it faces, so the circle begins without a turn.
-      const beside = (side: number) => step(this.position, this.yaw + (side * Math.PI) / 2, 0.75)
-      return (yield* this.circle(beside(1), 0.75)) && (yield* this.circle(beside(-1), 0.75))
+      // With the middle to one side, along the way it faces, the circle begins without a turn.
+      for (const side of [0.5, -0.5, 0, 1]) {
+        const middle = step(this.position, this.yaw + side * Math.PI, 0.75)
+        if (!(yield* this.circle(middle, 0.75, true))) return
+      }
+      return 'route'
     }
     const spot = this.whereIs(id)
     if (!spot) return 'unknown'
@@ -893,41 +896,65 @@ export class Director {
     return yield* this.circle(spot, 0.45)
   }
 
-  /** All the way round a point, as near to it as there is floor but no nearer than `from`. */
-  private *circle(centre: Point, from: number): Task {
+  /**
+   * All the way round a point, as near to it as there is floor but no nearer than `from`. Where something else stands in
+   * the way it goes as far as it can to either side and comes back, unless only a `whole` round will do.
+   */
+  private *circle(centre: Point, from: number, whole = false): Task {
     yield* this.rise()
     const map = this.ground
     const here = heading(centre, this.position)
     const count = 14
-    const ring: Point[] = []
-    for (let i = 0; i < count; i++) {
+    const ring = Array.from({ length: count }, (_, i) => {
       const angle = here + (i / count) * Math.PI * 2
-      let spot: Point | undefined
-      for (let far = from; far <= 2.6 && !spot; far += 0.1) {
-        const point = step(centre, angle, far)
-        if (free(point, map)) spot = point
+      for (let far = from; far <= 2.6; far += 0.1) {
+        const spot = step(centre, angle, far)
+        if (free(spot, map)) return spot
       }
-      // Something stands against a wall. There is no way round it.
-      if (!spot) return 'route'
-      ring.push(spot)
+      return undefined
+    })
+    const [first] = ring
+    const between = (a: Point, b: Point) => (clear(a, b, map) ? [a, b] : route(a, b, map))
+    const start = first ? between(this.position, first).slice(1) : []
+    if (!first || !start.length) return 'route'
+    /** From spot to spot, up to one that there is no short way to: a long one goes round something else. */
+    const through = (spots: readonly (Point | undefined)[]) => {
+      const way = [first]
+      let reached = 0
+      for (const spot of spots) {
+        const leg = spot ? between(way.at(-1)!, spot) : []
+        if (!leg.length || lengthOf(leg) > 2.5) break
+        way.push(...leg.slice(1))
+        reached++
+      }
+      return { way, reached }
     }
     // Set off to whichever side is nearer the way it faces.
-    const [first, ...round] = ring
-    const turn = (point: Point) => Math.abs(delta(this.yaw, heading(this.position, point)))
-    if (turn(round.at(-1)!) < turn(round[0])) round.reverse()
-    const path: Point[] = []
-    let at = this.position
-    for (const point of [first, ...round, first]) {
-      if (distance(at, point) < 0.06) continue
-      const leg = clear(at, point, map) ? [at, point] : route(at, point, map)
-      // The next spot round is just beside this one. A long way to it is a way round something else.
-      if (!leg.length || (path.length && lengthOf(leg) > 2.5)) return 'route'
-      path.push(...leg.slice(1))
-      at = point
+    const sides = [[...ring.slice(1), first], [...ring].reverse()]
+    const turn = ([spot]: (typeof sides)[number]) =>
+      spot ? Math.abs(delta(this.yaw, heading(this.position, spot))) : Infinity
+    if (turn(sides[1]) < turn(sides[0])) sides.reverse()
+    const one = through(sides[0])
+    if (one.reached === count) return yield* this.along([...start, ...one.way.slice(1)])
+    const other = through(sides[1])
+    // Something stands against a wall. There is no way round it.
+    if (whole || one.reached + other.reached < count / 2) return 'route'
+    let way = start
+    for (const { way: there, reached } of [one, other]) {
+      if (!reached) continue
+      const trouble = yield* this.along([...way, ...there.slice(1)])
+      if (trouble) return trouble
+      way = [...there].reverse().slice(1)
     }
-    this.goal = at
-    this.walker.command('Walk', at)
-    this.walker.path = path
+    return yield* this.along(way)
+  }
+
+  /** Walk a way that has been worked out already. */
+  private *along(way: Point[]): Task {
+    const goal = way.at(-1)!
+    this.goal = goal
+    this.walker.command('Walk', goal)
+    this.walker.path = way
     this.walker.status = 'Walking'
     return yield* this.arrive()
   }
