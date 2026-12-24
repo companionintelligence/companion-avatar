@@ -307,7 +307,7 @@
       ],
       "responses": [
         { "id": "privacy-1", "emotion": "neutral", "response": "These answers come with the app, so what you type is not sent anywhere. If you connect a server in Settings, it receives what you say." },
-        { "id": "privacy-2", "emotion": "neutral", "response": "The microphone is off until you turn it on. Then your browser or phone turns your voice into words, and it may use its maker’s own service for that." },
+        { "id": "privacy-2", "emotion": "neutral", "response": "The microphone is off until you turn it on. Then your browser or phone turns your voice into words, and it may use its maker’s own service for that. If this app was set up with a speech server, your voice goes there instead." },
         { "id": "privacy-3", "emotion": "neutral", "response": "Our chat is not saved. When the app starts again, it’s gone. Your settings stay on this device." }
       ]
     },
