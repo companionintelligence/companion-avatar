@@ -423,7 +423,9 @@
         "who can see my …", "can anybody see me", "can anybody see my …", "can anyone see me", "can anyone see my …",
         "can anybody else see me", "can anybody else see my …", "can anyone else see me", "can anyone else see my …",
         "can other people see me", "can other people see my …", "do you take pictures …", "do you save pictures …",
-        "what do you do with my camera", "what happens to the camera’s picture"
+        "what do you do with my camera", "what happens to the camera’s picture",
+        "where do the pictures go", "where do my pictures go", "is anybody watching me", "is anyone watching me",
+        "is somebody watching me", "is someone watching me", "is anybody watching us", "is anyone watching us"
       ],
       "responses": [
         { "id": "camera-1", "emotion": "neutral", "response": "I never get your camera’s picture. In your own room your device tells me where the floor is, and what is in my way." },
@@ -468,7 +470,9 @@
     {
       "triggers": [
         "how do i leave", "how do i get out", "how do i get out of here", "how do i exit", "how do i quit",
-        "how do i close this", "how do i end this", "how do i turn this off", "how do i go back"
+        "how do i close this", "how do i end this", "how do i turn this off", "how do i go back",
+        "how do i turn off the camera", "how do i turn the camera off", "turn off the camera", "turn the camera off",
+        "switch off the camera", "switch the camera off", "stop the camera"
       ],
       "responses": [
         { "id": "leaving-1", "emotion": "neutral", "response": "In a headset, press Leave on the panel. On a phone, press the cross at the top. The page you can simply close." }

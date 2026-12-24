@@ -34,11 +34,19 @@ export interface DirectedConfig {
 }
 
 /**
- * Whether a group answers what the app sees, hears and keeps of a visitor. No host has an answer of their own to that,
- * and the shared one is true everywhere. So every host says it, and is recorded with it.
+ * Whether a group answers what every visitor may need to know: what the app sees, hears and keeps of them, how the two
+ * hear each other, and the way out. No host has an answer of their own to that. So every host gives the shared one, and
+ * is recorded with it.
  */
-export const aboutVisitor = (group?: TriggerGroup): boolean =>
-  /^(privacy|camera|seeing)-/.test(group?.responses[0]?.id ?? '')
+export const saidByEveryHost = (group?: TriggerGroup): boolean =>
+  /^(privacy|camera|seeing|microphone|sound|leaving)-/.test(group?.responses[0]?.id ?? '')
+
+/** Whether a group tells how to be heard. */
+export const tellsOfMicrophone = (group?: TriggerGroup): boolean =>
+  Boolean(group?.responses[0]?.id?.startsWith('microphone'))
+
+/** What somebody hears who asks for the microphone with it on. */
+export const HEARD = 'I hear you. The button that turned the microphone on turns it off again.'
 
 /** Short forms and other spellings, so that a phrase is written only once. */
 const spelled: Record<string, string> = {

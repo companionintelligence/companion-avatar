@@ -21,9 +21,10 @@ phone and desktop apps open in the scene they were left in, unless you have chos
 With no model connected, a host answers from the script of the scene, and says so when asked something it does not
 cover. In a scene without a host the avatar knows what each thing is, and answers the rest from
 [one shared script](../apps/web/public/assets/directed-responses.json). In your own room a host keeps to what holds
-anywhere in their own script, in their own voice, and anybody else has the shared script alone. What the app sees, hears
-and keeps of you is answered from the shared script everywhere: ask “Is this private?” or “Can you see me?”. A
-connected model is told who it plays, what is in the room, and that the app moves its body.
+anywhere in their own script, in their own voice, and anybody else has the shared script alone. What every visitor may
+need to know is answered from the shared script everywhere: ask “Is this private?”, “Can you see me?”, “How do I talk to
+you?” or “How do I get out of here?”. A connected model is told who it plays, what is in the room, and that the app moves
+its body.
 
 ## What to say
 
@@ -53,11 +54,11 @@ things that scene has. The examples are from Maya's kitchen.
 
 - For “go over there”, tap or click the floor first. In a [headset](HEADSET.md), point at it. “That” is the thing you
   point at: “What’s that?”, “Turn that off”.
-- Orders can follow one another: “Go to the stove, light it, then sit down.” The rest of a sentence is answered as
-  usual: “Follow me and tell me what’s for supper.”
+- Orders can follow one another: “Go to the stove, light it, then sit down.” One may also come after a remark: “I can’t
+  hear you, come closer.” The rest of a sentence is answered as usual: “Follow me and tell me what’s for supper.”
 - “It” is the last thing you or the avatar spoke of, and for “turn it off” the last one that can be switched. “No, the
   window” and “No, the other way” put the last order right. So does “No, the other one” where there are two of a kind,
-  such as two seats or two hands.
+  such as two seats or two hands. “And the lamp?” asks the same of another thing.
 - “Don’t” refuses an order: the avatar stays where it is, or does what you want instead. “Don’t sit on the bench, sit on
   the chair.” “Go to the window, not the stove.”
 - “Walk around” goes on until you say stop, or for three places when another order follows it.

@@ -113,7 +113,8 @@ The boolean `APP_STT_REMOTE` accepts `1`, `true`, `yes` or `on` (any case, surro
 ignored); every other value — including empty and unset — is `false`. Both generators
 (`nginx/40-render-config.sh` and `scripts/pages-config.mjs`) normalise it rather than passing it
 through, because the SPA's loader treats an unparseable `/config.json` as "no config at all": one
-malformed value would silently drop the LLM and TTS settings too, with nothing in the logs.
+malformed value would silently drop the LLM and TTS settings too, with nothing in the logs. A value that can be read but
+is of the wrong kind, such as a number for an address, is passed over alone, and the browser's console names it.
 
 ## Cloudflare Pages — `https://avatar.ci.computer`
 

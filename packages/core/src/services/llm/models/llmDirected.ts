@@ -11,7 +11,14 @@ import { helpLine, sentencesOf } from '../../stage/stageReplies'
 import { director } from '../../stage/stageService'
 import { guideReply, rememberLine } from '../config/guide'
 import { DIRECTED_RESPONSES_URL } from '../config/llmConfig'
-import { aboutVisitor, findGroup, scriptedReply, type DirectedConfig } from '../config/scriptedReply'
+import {
+  findGroup,
+  HEARD,
+  saidByEveryHost,
+  scriptedReply,
+  tellsOfMicrophone,
+  type DirectedConfig
+} from '../config/scriptedReply'
 import { smallTalk } from '../config/smallTalk'
 import { urgentReply } from '../config/urgentReply'
 import { readLatestInterrupt } from '../llmInterrupt'
@@ -86,25 +93,30 @@ function openScript(): Pick<SceneSpec, 'stage' | 'guide' | 'host'> | undefined {
 }
 
 /**
- * What a question about the visitor has in it. Only such a question makes a host wait for the shared answers. In a scene
- * "Is it safe?" is about the bicycle's brakes.
+ * What a question that every host answers alike has in it. Only such a question makes a host wait for the shared
+ * answers. In a scene "Is it safe?" is about the bicycle's brakes.
  */
-const ofTheVisitor = new RegExp(
-  '\\b(?:privacy|private|data|record(?:ed|ing)?|listening|spying|watching|filming|camera|pictures|secure|trust|app|store|' +
-    'save|keep|share|send|who|see|look|wearing|pretty|beautiful|room|house|know|say|talk)\\b',
+const alike = new RegExp(
+  '\\b(?:privacy|private|data|record(?:ed|ing)?|listening|spying|watching|filming|camera|pictures|secure|trust|' +
+    'app|store|save|keep|share|send|who|see|look|wearing|pretty|beautiful|room|house|know|say|how do i|' +
+    'talk|speak|hear|mic|microphone|voice|sound|silent|louder|quiet|volume)\\b',
   'i'
 )
 
 /**
- * Whether somebody asks what is seen, heard or kept of them. In a scene the question must be nothing else, or "Who can
- * see Jupiter?" would be one. In the visitor's own room the camera is on, and more may follow.
+ * Whether somebody asks what is seen, heard or kept of them, how to be heard, or how to leave. In a scene the question
+ * must be nothing else, or "Who can see Jupiter?" would be one. In the visitor's own room the camera is on, and more may
+ * follow.
  */
-async function asksWhatIsSeen(message: string, name?: string): Promise<boolean> {
+async function isForAnyHost(message: string, name?: string): Promise<boolean> {
   const here = inRealRoom()
-  if (!here && !ofTheVisitor.test(message)) return false
+  if (!here && !alike.test(message)) return false
   // Without the shared answers a host still has a script.
   const shared = await loadDirectedResponses().catch(() => undefined)
-  return aboutVisitor(shared && findGroup(message, shared, name?.toLowerCase(), here ? 1 : 0))
+  const group = shared && findGroup(message, shared, name?.toLowerCase(), here ? 1 : 0)
+  // The switch for the microphone is in Controls, and they are not there in the visitor's own room.
+  if (here && tellsOfMicrophone(group) && !AppConfigState.get().microphone) return false
+  return saidByEveryHost(group)
 }
 
 /** Whether somebody asks for a movement. It comes here as a question only where nobody can make one. */
@@ -128,7 +140,7 @@ export async function llmDirected(params: LLMParams): Promise<LLMResult> {
     const name = characterName(AvatarState.get().selectedModel)
     const urgent = urgentReply(userMessage)
     // A scene with a host has a script of its own. The rest share one file.
-    const script = urgent || (await asksWhatIsSeen(userMessage, name)) ? undefined : openScript()
+    const script = urgent || (await isForAnyHost(userMessage, name)) ? undefined : openScript()
     let directedResponse = urgent ?? (script && guideReply(script, userMessage, name))
     // Several words, such as "Violet Orb", describe an avatar and are no name to give.
     if (!directedResponse) {
@@ -148,9 +160,7 @@ export async function llmDirected(params: LLMParams): Promise<LLMResult> {
         }
       // In a headset nobody can ask how to be heard before they are, and there are no Controls.
       else if (AppConfigState.get().microphone && shared?.id?.startsWith('microphone'))
-        directedResponse = {
-          response: 'I hear you. The button that turned the microphone on turns it off again.'
-        }
+        directedResponse = { response: HEARD }
       else directedResponse = shared
     }
 

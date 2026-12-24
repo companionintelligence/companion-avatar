@@ -10,7 +10,7 @@ import { characterName } from '../../characters'
 import { leaveRealRoom, setRealRoom } from '../../stage/realRoom'
 import { sentencesOf } from '../../stage/stageReplies'
 import { recordingOf } from '../../tts/recordings'
-import { aboutVisitor, type DirectedConfig } from '../config/scriptedReply'
+import { HEARD, saidByEveryHost, type DirectedConfig } from '../config/scriptedReply'
 import { llmDirected } from './llmDirected'
 
 /** The replies the apps and the website come with. */
@@ -103,7 +103,7 @@ describe('a reply without a model', () => {
 
   // The camera is on there, and no host has an answer of their own to these.
   it.each(hosts)(
-    'has %s tell what the app sees and keeps of a visitor in their own room',
+    'has %s tell a visitor in their own room what is seen and kept of them, and how to leave',
     async (_, id, host) => {
       const before = AvatarState.get()
       openScene(id)
@@ -115,7 +115,9 @@ describe('a reply without a model', () => {
           ['Are you recording me?', 'privacy'],
           ['Is the camera on?', 'camera'],
           ['Can you see my room?', 'camera'],
-          ['Can you see me?', 'seeing']
+          ['Can you see me?', 'seeing'],
+          ['How do I get out of here?', 'leaving'],
+          ['Turn off the camera', 'leaving']
         ]) {
           const answer = await ask(question)
           expect(repliesOf(group), question).toContain(answer)
@@ -133,8 +135,8 @@ describe('a reply without a model', () => {
     openScene(id)
     AvatarState.set({ ...before, selectedModel: host })
     try {
-      const all = ['privacy', 'camera', 'seeing'].flatMap(repliesOf)
-      const phrases = catalogue.triggers.filter(aboutVisitor).flatMap(({ triggers }) => triggers)
+      const all = ['privacy', 'camera', 'seeing', 'microphone', 'sound', 'leaving'].flatMap(repliesOf)
+      const phrases = catalogue.triggers.filter(saidByEveryHost).flatMap(({ triggers }) => triggers)
       const elsewhere: string[] = []
       for (const phrase of phrases) {
         const question = phrase.replace(/^… | …$/g, '')
@@ -142,7 +144,12 @@ describe('a reply without a model', () => {
       }
       // These ask about a thing of the scene.
       expect(elsewhere).toEqual(['is it safe', 'is this safe', 'where does it go'])
-      for (const question of ['Who can see Jupiter tonight?', 'Do you keep bees?', 'What do you know about steel?'])
+      for (const question of [
+        'Who can see Jupiter tonight?',
+        'Do you keep bees?',
+        'What do you know about steel?',
+        'How do I get out of a bad mood?'
+      ])
         expect(all, question).not.toContain(await ask(question))
     } finally {
       AvatarState.set(before)
@@ -203,13 +210,32 @@ describe('a reply without a model', () => {
     }
   })
 
-  it('tells nobody how to be heard who is heard', async () => {
-    const heard = 'I hear you. The button that turned the microphone on turns it off again.'
-    for (const question of ['Can you hear me?', 'Is the microphone on?', 'How do I use my voice?']) {
-      expect(repliesOf('microphone')).toContain(await ask(question))
-      AppConfigState.set((now) => ({ ...now, microphone: true }))
-      expect(await ask(question)).toBe(heard)
-      AppConfigState.set((now) => ({ ...now, microphone: false }))
+  it.each([undefined, 'kitchen'])('tells nobody how to be heard who is heard, in %s', async (scene) => {
+    const before = AvatarState.get()
+    if (scene) {
+      openScene(scene)
+      AvatarState.set({ ...before, selectedModel: SCENES.find(({ id }) => id === scene)!.host! })
+    }
+    const ofMicrophone = (on: boolean) => AppConfigState.set((now) => ({ ...now, microphone: on }))
+    try {
+      for (const question of ['Can you hear me?', 'Is the microphone on?', 'How do I use my voice?']) {
+        expect(repliesOf('microphone')).toContain(await ask(question))
+        ofMicrophone(true)
+        expect(await ask(question)).toBe(HEARD)
+        if (scene) {
+          // Controls, where the switch is, are not there in the visitor's own room.
+          setRealRoom({ state: 'here' })
+          expect(await ask(question)).toBe(HEARD)
+          ofMicrophone(false)
+          expect(repliesOf('microphone')).not.toContain(await ask(question))
+          leaveRealRoom()
+        }
+        ofMicrophone(false)
+      }
+    } finally {
+      leaveRealRoom()
+      ofMicrophone(false)
+      AvatarState.set(before)
     }
   })
 

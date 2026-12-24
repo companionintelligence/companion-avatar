@@ -36,7 +36,7 @@ The private [Live Stories server](../scripts/live-stories/README.md#walking-and-
 | “Walk around” | Explore: walk to a spot nearby, pause, and go on to another until the next command. |
 | “Wait here”, “Stay” or “Stop walking” | Cancel the route and stop following. |
 
-Only final visitor input can move the character. A phrase like “follow me on social media” stays in conversation. The page reads your words with the app's own grammar and acts on these commands alone, one per turn. Two commands in one turn stay in conversation, and so does an order that only the app's scenes can carry out, such as “sit down”. A distance or a pace is not passed on, so “take three steps back” is the same as “step back”. Speech can be misheard. Use the on-screen **Stay** control at any time. Relative moves can shorten at the edge of a small floor and will stop if their destination is blocked.
+Only final visitor input can move the character. A phrase like “follow me on social media” stays in conversation. The page reads your words with the app's own grammar and acts on these commands alone, one per turn. Of two commands in one turn it obeys only a stop. Without one, both stay in conversation, and so does an order that only the app's scenes can carry out, such as “sit down”. A distance or a pace is not passed on, so “take three steps back” is the same as “step back”. Speech can be misheard. Use the on-screen **Stay** control at any time. Relative moves can shorten at the edge of a small floor and will stop if their destination is blocked.
 
 ## Try a simulated Quest 3 on a computer
 
