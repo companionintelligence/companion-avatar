@@ -1056,6 +1056,20 @@ describe('a tour', () => {
     expect(events.filter(({ type }) => type === 'toured')).toHaveLength(1)
   })
 
+  test('waits with the rest of the round when it is told to be quiet', () => {
+    const { director, ask, run, events } = on()
+    ask('Give me a tour')
+    run(40, () => lines(events).length > 0)
+    ask('Be quiet')
+    run(30, () => false)
+    expect(lines(events)).toHaveLength(1)
+    expect(director.busy).toBe(false)
+    ask('Go on with the tour')
+    run(60)
+    expect(new Set(lines(events)).size).toBe(2)
+    expect(events.filter(({ type }) => type === 'toured')).toHaveLength(1)
+  })
+
   test('goes on as it was when it is told to while it does', () => {
     const { director, ask, run, events } = on()
     ask('Give me a tour')

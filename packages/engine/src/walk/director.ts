@@ -574,6 +574,8 @@ export class Director {
       (action): Action => (action.do === 'surprise' ? { do: 'perform', move: this.trick() } : action)
     )
     if (!list.length) return
+    // On a tour it would speak again at the next thing, so there it waits with the rest of the round.
+    if (list[0].do === 'quiet' && this.current?.do === 'tour') list[0] = { do: 'stop' }
     const last = [...list].reverse().find((action) => opposite(action) || names(action))
     if (last) [this.recent, this.correct] = [last, correction]
     // A wave does not end a walk, and neither does a change of pace. Two gestures take turns.
