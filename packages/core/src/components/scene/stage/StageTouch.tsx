@@ -2,27 +2,18 @@ import { useCursor } from '@react-three/drei'
 import type { ThreeEvent } from '@react-three/fiber'
 import { useSimpleStore } from '@hexafield/simple-store/react'
 import { useMemo, useRef, useState } from 'react'
-import { CylinderGeometry, ExtrudeGeometry, Shape, ShapeGeometry, type Group } from 'three'
-import { distance, inside, seatDepth, type Action, type Point, type Stage } from '@ci-avatar/engine/walk'
+import { Box3, DoubleSide, MeshBasicMaterial, ShapeGeometry, Vector3, type Group } from 'three'
+import { seatDepth, type Action, type Point, type Stage } from '@ci-avatar/engine/walk'
 import { StageState, aimAt, direct, director, type StageStatus } from '../../../services/stage'
 import { RealRoomState, type RealRoomStatus } from '../../../services/stage/realRoom'
 import { NameTag } from '../xr/NameTag'
 import { pointTo } from '../xr/link'
 import { greet } from './greet'
 import { wasDrag } from './onlooker'
+import { chair, outline, seenOver, standing } from './touchable'
 
-/** High enough that a tap on a table is a tap on the table, and low enough to see over. */
-const furniture = 1.3
-/** What a tap takes a seat for: a box from the floor to the top of a chair's back. */
-const chair = [0.7, 1, 0.7] as const
-
-/** A floor outline, drawn on its back so that it lies flat once turned over. */
-const outline = (points: readonly Point[]) => {
-  const shape = new Shape()
-  points.forEach(({ x, z }, i) => (i ? shape.lineTo(x, -z) : shape.moveTo(x, -z)))
-  shape.closePath()
-  return shape
-}
+/** Never drawn. A ray meets both of its sides, so that it is known where it leaves. */
+const unseen = new MeshBasicMaterial({ side: DoubleSide })
 
 const sitOn = (id: string): Action => ({ do: 'sit', on: id })
 
@@ -41,20 +32,6 @@ const named = ({ things, seats }: Stage) => [
   })
 ]
 
-/** What stands on a scene's floor, and the seat it is, if it is one. */
-const standing = ({ floor, seats }: Stage) => [
-  ...floor.objects.map((object) => ({
-    block: new ExtrudeGeometry(outline(object), { depth: furniture, bevelEnabled: false }).rotateX(
-      -Math.PI / 2
-    ),
-    seat: seats.find((seat) => inside(seat, object))?.id
-  })),
-  ...floor.circles.map(({ radius, ...middle }) => ({
-    block: new CylinderGeometry(radius, radius, furniture, 16).translate(middle.x, furniture / 2, middle.z),
-    seat: seats.find((seat) => distance(seat, middle) < radius)?.id
-  }))
-]
-
 interface StageTouchProps {
   stage: Stage
   inXR: boolean
@@ -66,7 +43,8 @@ interface StageTouchProps {
  * What can be tapped, clicked or pointed a headset's ray at: the floor to walk there, a seat to sit on, and each
  * thing to be shown it. A second tap on a thing the avatar is at starts it, or stops it. None of it is drawn.
  * Furniture takes its own taps, so a tap on a desk is not one on the floor behind it, and the avatar walks up to
- * the desk. The seat the avatar is on takes none. They are for the avatar.
+ * the desk. One on a thing that is seen over the desk is for the thing. The seat the avatar is on takes none. They
+ * are for the avatar.
  *
  * A headset has no cursor that changes over a thing, so there the thing's name appears.
  */
@@ -82,6 +60,11 @@ export function StageTouch({ stage, inXR, headHeight }: StageTouchProps) {
   )
   const blocks = useMemo(() => standing(stage), [stage])
   const targets = useMemo(() => named(stage), [stage])
+  const raycast = useMemo(() => {
+    const box = ({ at, size }: (typeof targets)[number]) =>
+      new Box3().setFromCenterAndSize(new Vector3(...at), new Vector3(...size))
+    return seenOver(targets.map(box))
+  }, [targets])
   const taken = seated ? director.seat?.id : undefined
 
   const spot = ({ point }: ThreeEvent<MouseEvent>): Point => {
@@ -116,13 +99,15 @@ export function StageTouch({ stage, inXR, headHeight }: StageTouchProps) {
             <mesh
               key={i}
               geometry={block}
+              material={unseen}
+              raycast={raycast}
               visible={false}
               onClick={press(() => sitOn(seat))}
               {...under(seat)}
             />
           )
         ) : (
-          <mesh key={i} geometry={block} visible={false} onClick={walk} />
+          <mesh key={i} geometry={block} material={unseen} raycast={raycast} visible={false} onClick={walk} />
         )
       )}
       {targets.map(

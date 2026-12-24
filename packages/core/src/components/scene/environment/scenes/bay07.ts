@@ -120,7 +120,8 @@ export const bay07: SceneSpec = {
         ],
         at: [-1.5, 1.07, -0.8],
         stand: { x: -0.6, z: -0.4 },
-        size: [1.2, 0.8, 0.9],
+        // No higher than the console is, or its box takes the taps on the reels behind it.
+        size: [1.2, 0.54, 0.9],
         line: 'See that green trace? An electron beam draws it on phosphor, which keeps glowing for a moment after the beam moves on.'
       },
       {
