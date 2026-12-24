@@ -108,6 +108,8 @@
  *    editable and the chat beat can be filled.
  *
  * 6. XR status text is environment-derived, AND IT IS AN OPEN POLICY QUESTION.
+ *    (The words quoted here are older than the app. The line is empty now without
+ *    AR or VR, and says "VR and AR ready" with them. The rest holds.)
  *    ControlOverlay derives xrStatusText from navigator.xr.isSessionSupported()
  *    for 'immersive-ar'/'immersive-vr'. Headless Chromium exposes no navigator.xr,
  *    so xrSupport stays {ar:false, vr:false}: the status line films as

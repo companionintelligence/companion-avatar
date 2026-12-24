@@ -80,7 +80,8 @@ For a live latency measurement, begin at **Send voice** and time through audible
   off.
 - **TTS** (`services/tts/`) — five kinds of voice (`TTSConfig.mode`), picked in Settings › Voice:
   - `browser` (the default) — the device's own voices, through `speechSynthesis`. Nothing to install. The hosts'
-    [recorded lines](#recorded-lines) play in this mode too.
+    [recorded lines](#recorded-lines) play in this mode too. A device that has not begun a sentence after 8 seconds is
+    left alone until the next tap or key, and the reply can still be read.
   - `local` — Piper voices through **vits-web**, in a Web Worker (`vits.worker.ts`). A voice is about 60 MB and is
     downloaded the first time it speaks. The phone stores' builds leave this out.
   - `remote` — `POST /api/tts` on the proxy, which asks the speech server at `APP_TTS_URL`.
