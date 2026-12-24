@@ -1358,6 +1358,17 @@ describe('around the visitor and around the furniture', () => {
     expect(scene.events.at(-1)).toMatchObject({ type: 'done' })
   })
 
+  test('goes round from beside what stands between it and the table', () => {
+    const objects = [...hall.floor.objects, rect(0, -0.6, 0.2, 2.4)]
+    const scene = on({ ...hall, floor: { ...hall.floor, objects } })
+    scene.director.place({ x: 0, z: 1.4, yaw: 0 })
+    scene.ask('Walk around the table')
+    const points = trail(scene)
+    expect(scene.events.at(-1)).toMatchObject({ type: 'done' })
+    expect(Math.min(...points.map(({ z }) => z))).toBeLessThan(-2.8)
+    for (const side of [1, -1]) expect(Math.max(...points.map(({ x }) => x * side))).toBeGreaterThan(1)
+  })
+
   test('says so when there is no way round', () => {
     const scene = on(hall)
     scene.ask('Walk around the window')

@@ -940,16 +940,22 @@ export class Director {
       }
       return undefined
     })
-    const [first] = ring
-    const between = (a: Point, b: Point) => (clear(a, b, map) ? [a, b] : route(a, b, map))
-    const start = first ? between(this.position, first).slice(1) : []
-    if (!first || !start.length) return 'route'
+    // On its own side something else may stand, so it begins at the first spot to either hand that it can get to.
+    const to = waysFrom(this.position, map)
+    let start: Point[] = []
+    const begin = ring
+      .map((_, i) => i)
+      .sort((a, b) => Math.min(a, count - a) - Math.min(b, count - b))
+      .find((i) => (start = ring[i] ? to(ring[i]).slice(1) : []).length)
+    if (begin === undefined) return 'route'
+    ring.push(...ring.splice(0, begin))
+    const first = ring[0]!
     /** From spot to spot, up to one that there is no short way to: a long one goes round something else. */
     const through = (spots: readonly (Point | undefined)[]) => {
       const way = [first]
       let reached = 0
       for (const spot of spots) {
-        const leg = spot ? between(way.at(-1)!, spot) : []
+        const leg = spot ? route(way.at(-1)!, spot, map) : []
         if (!leg.length || lengthOf(leg) > 2.5) break
         way.push(...leg.slice(1))
         reached++
