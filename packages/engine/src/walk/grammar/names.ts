@@ -15,7 +15,7 @@ function pattern(key: string, source: () => string) {
 }
 
 /** Never "my": "look at my bike" is about the visitor's own. */
-const articles = 'the|that|this|those|these|your|our|a|an|some|another'
+const articles = 'the|that|this|those|these|your|our|a|an|some|another|all'
 export const article = new RegExp(`^(?:${articles})\\s+`, 'i')
 /** "The big window", "the old kitchen table". */
 const looks =
@@ -103,6 +103,18 @@ export function which(phrase: string, scene: Vocabulary, seat?: boolean, it = /^
   return undefined
 }
 
+/** What plays music here, or gives light. */
+export const source = (kind: string, scene: Vocabulary) => {
+  const things = scene.things?.filter(({ use }) => use)
+  return /^light/i.test(kind)
+    ? findNamed('light', { things })?.id
+    : things?.find(({ use }) => use!.on.some((way) => /\bmusic\b/i.test(way)))?.id
+}
+
+/** Where something goes, after "on": "put it on the table" switches nothing. */
+export const isPlace = (rest: string, scene: Vocabulary) =>
+  article.test(rest.trim()) && !!findNamed(rest, scene)
+
 /** What "it" means once a thing has been spoken of. */
 export function speaking(it: string | undefined, scene: Vocabulary): Vocabulary {
   const thing = scene.things?.find(({ id }) => id === it)
@@ -171,7 +183,10 @@ const setGoing = new RegExp(
 )
 const starting = '(?:turn|switch|put) (?:back )?on|start(?: up)?|use|try(?: out)?|run'
 /** "Turn down the radio" is about how loud it plays, and it plays on. */
-const stopping = `(?:turn|switch|shut|put) (?:back )?(?:off?|out)|shut down|(?:stop|pause)(?: ${moving})?|kill|cut|dim|mute|silence`
+const stopping =
+  `(?:turn|switch|shut|put) (?:back )?(?:off?|out)|shut down|(?:stop|pause)(?: ${moving})?|kill|dim|mute|silence|` +
+  // "Cut the onions" is work for a knife.
+  'cut(?= (?:it|(?:the|that) (?:music|radio|tune|song|sound|lights?|lamp|lantern|drive))\\b)'
 /** "Make the music stop", and "no more music" while there is some. */
 const setStill =
   /^(?:make (.+?) stop|(?:no more|no|enough(?: of)?) (.+?))(?= (?:please|now|thanks|thank you)\b|[\s.!]*$)(.*)$/i
@@ -230,6 +245,9 @@ function* inItsWords(text: string, things: readonly Named[], scene: Vocabulary):
 
 function byName(text: string, things: readonly Named[], scene: Vocabulary): Use | undefined {
   const find = (phrase: string) => {
+    const music = phrase.match(/^(?:(?:the|that|this|your) )?(?:music|song|tune)\b/i)
+    const player = music && source('music', scene)
+    if (player) return { id: player, rest: phrase.slice(music[0].length) }
     const found = which(phrase, scene, false, /^(?:it|that|this|them)\b/i)
     return found && things.find(({ id }) => id === found.id) ? found : undefined
   }
@@ -251,5 +269,6 @@ function byName(text: string, things: readonly Named[], scene: Vocabulary): Use 
   // "Turn the lamp on." "Radio off."
   const said = found ?? findNamed(text, { things })
   const way = said?.rest.match(/^shut/i.test(text) ? /^ (?:off|down)\b/i : /^ (?:back )?(?:(on)|off|out)\b/i)
-  return said && way ? { what: said.id, on: !!way[1], rest: said.rest.slice(way[0].length) } : undefined
+  const rest = way ? said!.rest.slice(way[0].length) : ''
+  return said && way && !(way[1] && isPlace(rest, scene)) ? { what: said.id, on: !!way[1], rest } : undefined
 }

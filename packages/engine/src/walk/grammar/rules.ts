@@ -1,6 +1,6 @@
 /** Every order, by the words it is given in. */
 import { FEELINGS, flip, opposite, type Action, type Feeling, type Move, type Vocabulary } from './orders.ts'
-import { findNamed, findUse, placed, which } from './names.ts'
+import { findNamed, findUse, isPlace, placed, source, which } from './names.ts'
 import { alone, bit, howMany, moment, much, nouns, numberOf, secondsOf, span } from './phrasing.ts'
 
 /** An order, any that come with it, and the words that are left when that is not simply what follows. */
@@ -142,13 +142,6 @@ const those = '(?:that|this|those|these)(?: (?:one|thing)s?)?(?: (?:over )?(?:th
 /** Where a question ends. "What's that noise?" and "what's that supposed to mean?" are others. */
 const ended = '(?=\\s*(?:[,.;!?]|$)| (?:and|then|please|now)\\b)'
 
-/** What plays music here, or gives light. */
-const source = (kind: string, scene: Vocabulary) => {
-  const things = scene.things?.filter(({ use }) => use)
-  return /^light/i.test(kind)
-    ? findNamed('light', { things })?.id
-    : things?.find(({ use }) => use!.on.some((way) => /\bmusic\b/i.test(way)))?.id
-}
 const sounds: Rule['to'] = (hit, scene) => {
   const what = source(hit[1], scene)
   return what ? { action: { do: 'use', what, on: true } } : undefined
@@ -279,6 +272,7 @@ export const rules: readonly Rule[] = [
       // "Turn everything down" is about how loud it is.
       if (!way || (/^down$/i.test(way) && !/^shut/i.test(hit[0]))) return undefined
       const on = /^on$/i.test(way)
+      if (on && isPlace(hit.input!.slice(hit[0].length), scene)) return undefined
       const usable = (scene.things ?? []).filter((thing) => thing.use)
       const left = usable.filter((thing) => !!thing.on !== on)
       const [action, ...others] = (left.length ? left : usable.slice(0, 1)).map(
@@ -318,7 +312,15 @@ export const rules: readonly Rule[] = [
     re: /^(.+)$/,
     to: (hit, scene) => {
       const found = findUse(hit[1], scene)
-      return found && { action: { do: 'use', what: found.what, on: found.on }, rest: found.rest }
+      if (!found) return undefined
+      const use = (on: boolean): Action => ({ do: 'use', what: found.what, on })
+      // "Turn it off and on again."
+      const back = found.rest.match(/^,? (?:(?:and|then) )+(?:back )?(on|off)\b/i)
+      return {
+        action: use(found.on),
+        others: back ? [use(/^on$/i.test(back[1]))] : [],
+        rest: found.rest.slice(back?.[0].length)
+      }
     }
   },
   { re: from('(?:stop|quit) (?:spinning|turning|playing|singing)'), to: say({ do: 'stop' }), stop: true },
@@ -536,7 +538,10 @@ export const rules: readonly Rule[] = [
     to: (hit) => ({ action: { do: 'ahead', metres: metres(hit[1], hit[2], hit[3]) } })
   },
   {
-    re: from(`(?:(?:take|walk|go|move|step|come|make) )?${amount} ${directions}`),
+    // "One step forward, two steps back" is how things go.
+    re: from(
+      `(?!one step forwards?,? (?:and |but )?two )(?:(?:take|walk|go|move|step|come|make) )?${amount} ${directions}`
+    ),
     to: (hit) => ({ action: toward(hit[4], metres(hit[1], hit[2], hit[3])) }),
     strict: true
   },
@@ -669,7 +674,7 @@ export const rules: readonly Rule[] = [
     re: from(
       `(?:step|move|stand|walk|scoot|get)(?: ${bit}| a step| one step)? (?:back(?! (?:over )?here\\b)|backwards?|further away|away(?: from me)?)(?: ${bit}(?: more)?| a step)?`,
       '(?:stay|keep) (?:back|away(?: from me)?)|keep (?:your|a|some) distance',
-      `back (?:up|off|away)(?: ${bit}(?: more)?| a step)?`,
+      `back (?:up|off|away)(?: ${bit}(?: more)?| a step)?|go backwards?`,
       `(?:give me|i need) (?:some|a (?:little|bit of|little bit of)|(?:a (?:little|bit) )?more) (?:space|room)`,
       `(?:(?:you(?:'re| are)(?: standing)?|that(?:'s| is)) )?(?:${much} )?too close(?: to me)?`,
       "you(?:'re| are) (?:a (?:bit|little)|rather|quite) close(?: to me)?",
@@ -689,7 +694,7 @@ export const rules: readonly Rule[] = [
   },
   {
     re: from(
-      'go (?:back )?home|(?:go|get) back to your (?:place|spot|mark|(?:start(?:ing)?|original) (?:point|place|position|spot))',
+      'go (?:back )?home|(?:go|get) (?:back to your place|(?:back )?to your (?:spot|mark|(?:start(?:ing)?|original) (?:point|place|position|spot)))',
       'go back(?: to (?:where you (?:were|started|began)|the (?:start|beginning|middle)))?',
       '(?:(?:go|come|walk|move) (?:back )?(?:in)?to|(?:go and )?stand in) the (?:middle|cent(?:re|er))(?: of the room)?',
       'return(?: to (?:your (?:place|spot)|where you (?:were|started|began)|the start))?|back to your (?:place|spot|mark)|reset your position',
@@ -838,7 +843,7 @@ export const rules: readonly Rule[] = [
       `(?:sit(?: down)?|have a seat|take a seat)(?: (?:next to|beside|by|with) me)? (?:on|in) ${determiner} (?:\\w+ )?${seats}(?: (?:next to|beside|by|with) me)?`,
       'sit (?:back )?down(?: (?:here|there|with me|next to me|beside me))?|sit (?:here|there|back|with me|(?:next to|beside|by|near) me)|sit yourself down',
       '(?:have|take|grab|find|pull up) a (?:seat|chair)|have a (?:little )?sit(?: down)?|find (?:somewhere|a place) to sit(?: down)?|(?:would you like|do you want) a seat',
-      `(?:have|take) a (?:(?:little|short|quick) )?(?:rest|break|breather)|rest(?: (?:a (?:bit|while|moment)|for (?:a (?:bit|while)|${moment})|your (?:legs|feet)))|be seated|(?:make yourself|get) comfortable|sit`
+      `(?:have|take) a (?:(?:little|short|quick) )?(?:rest|break|breather)|rest(?: (?:a (?:bit|while|moment)|for (?:a (?:bit|while)|${moment})|your (?:legs|feet)))|be seated|(?:make yourself|get) comfortable|sit|rest${alone}`
     ),
     to: say({ do: 'sit' })
   },

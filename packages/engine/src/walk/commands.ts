@@ -21,7 +21,7 @@ export { meant } from './grammar/spelling.ts'
 /** Longer texts are pasted or dictated, not ordered. */
 const LIMIT = 500
 /** Orders in one breath, after the first. */
-const DEPTH = 4
+const DEPTH = 7
 /** Few texts take ten tries to read. "Sit down, no, sit down, no" and so on would take them without end. */
 const TRIES = 40
 
@@ -255,9 +255,13 @@ function isWhy(next: string, order: string, joined: boolean) {
   return !joined && !say.comment.test(next) && !/^(?:yawn|gasp|shrug|cry)$/i.test(order.trim())
 }
 
-/** "Say hello and wave" is one wave, and "follow me, this way" only says how. */
+/**
+ * "Say hello and wave" is one wave, "take a step back, that's too close" one step, and "follow me, this way" only
+ * says how.
+ */
 const covers = (action: Action, next: Action) =>
-  JSON.stringify(action) === JSON.stringify(next) || (action.do === 'follow' && next.do === 'come')
+  Object.entries(next).every(([key, value]) => action[key as keyof Action] === value) ||
+  (action.do === 'follow' && next.do === 'come')
 
 /** One order after another. Following has no end of its own, so a stop after it leaves nothing of it. */
 function together(first: Action[], then: Action[]): Action[] {
@@ -331,6 +335,9 @@ function another(action: Action, words: string, scene: Vocabulary): Found | unde
   const me = words.match(/^me\b/i)
   if (me && ['look', 'glance'].includes(action.do)) return { action: { do: 'face' }, rest: words.slice(2) }
   if (me && action.do === 'go') return { action: { do: 'come' }, rest: words.slice(2) }
+  // "To the window and back."
+  const back = action.do === 'go' && words.match(/^back(?: (?:here|to me))?\b/i)
+  if (back) return { action: { do: 'come' }, rest: words.slice(back[0].length) }
 
   const thing = which(words, spokenOf(action, scene), action.do === 'sit')
   if (!thing) return undefined

@@ -4,10 +4,13 @@
  */
 import type { Action } from './orders.ts'
 
-const numbers = 'one two three four five six seven eight nine ten'.split(' ')
+const numbers = (
+  'one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen ' +
+  'eighteen nineteen twenty'
+).split(' ')
 /** Speech is written down as "take to steps back" and "for steps", too. */
 const homophones: Record<string, number> = { to: 2, too: 2, for: 4 }
-export const howMany = `(half an?|an?|${numbers.join('|')}|(?:to|too|for)(?= )|a couple(?: of)?|a few|several|some|\\d{1,3}(?:\\.\\d+)?)`
+export const howMany = `(half an?|another|an?|${numbers.join('|')}|(?:to|too|for)(?= )|a couple(?: of)?|a few|several|some|\\d{1,3}(?:\\.\\d+)?)`
 /** "Two", "a couple of", "half a", "3". */
 export const numberOf = (words: string) => {
   const word = words.toLowerCase()
@@ -232,9 +235,9 @@ export const plainly = (text: string) =>
       : stem.replace(/([tpngbdm])\1$/i, '$1')
   )
 
-/** Thanks, or a word of praise, with nothing in it to answer or obey. */
+/** Thanks, a word of praise, or "now!", with nothing in it to answer or obey. */
 export const pleased =
-  /^(?:(?:(?:that(?:'s| is| was)|you(?:'re| are)) )?(?:(?:so|very|really|just) )?(?:please|thanks?(?: you)?(?: (?:so|very) much)?|nice(?: one| work| moves)?|great(?: job)?|good(?: job| one| work)?|lovely|cool|awesome|wonderful|amazing|brilliant|beautiful|perfect|excellent|fantastic|bravo|wow|yay|well done|ok(?:ay)?)[\s,.!]*)+$/i
+  /^(?:(?:(?:that(?:'s| is| was)|you(?:'re| are)) )?(?:(?:so|very|really|just) )?(?:please|thanks?(?: you)?(?: (?:so|very) much)?|nice(?: one| work| moves)?|great(?: job)?|good(?: job| one| work)?|lovely|cool|awesome|wonderful|amazing|brilliant|beautiful|perfect|excellent|fantastic|bravo|wow|yay|well done|ok(?:ay)?|(?:right )?now|at once)[\s,.!]*)+$/i
 
 /** A change of mind. It can come after the question too, in the same final transcript. */
 export const retraction = new RegExp(
@@ -343,7 +346,7 @@ export const talks = new RegExp(
 export const quoting = new RegExp(
   '^[^"]*"(?:[^"]*"[^"]*")*[^"]*$|“[^”]*$|' +
     '\\b(?:do|does|did|would) (?:(?!(?:i|you|we)\\b)(?:\\w+ ){1,4}say|(?!(?:i|you|we|it|that|this)\\b)(?:\\w+ ){1,4}mean)\\b[^.!?]*\\?$|' +
-    '\\b(?:rules?|motto|saying|lyrics|title|chorus|\\w+ (?:one|two|three|the|this|his|her|last|first|famous) (?:lines?|words?))[.:!?]*$|' +
+    '\\b(?:rules?|motto|saying|lyrics|title|chorus|one step forwards?|\\w+ (?:one|two|three|the|this|his|her|last|first|famous) (?:lines?|words?))[.:!?]*$|' +
     `\\b(?:told|asked|said to|(?:shouted|yelled|whispered) (?:at|to)) ${others}[.,:;!?]*$|` +
     "(?<!\\b(?:i|you|we)(?:'\\w+)? (?:\\w+ )?)" +
     '\\b(?:sa(?:id|ys|ying)|t(?:old|ells|elling)|ask(?:ed|s)|shout(?:ed|s)|yell(?:ed|s)|whisper(?:ed|s)|repl(?:ied|ies)|' +

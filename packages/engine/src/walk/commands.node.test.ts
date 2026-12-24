@@ -298,6 +298,11 @@ describe('how far', () => {
     ['Take a couple of steps towards me', { do: 'closer', metres: 1.3 }],
     ['half a metre closer', { do: 'closer', metres: 0.5 }],
     ['Take 20 steps back', { do: 'back', metres: 8 }],
+    ['Take twelve steps back', { do: 'back', metres: 7.8 }],
+    ['Take another step back', { do: 'back', metres: 0.65 }],
+    // The complaint asks for the same step.
+    ['Take a step back. That’s too close.', { do: 'back', metres: 0.65 }],
+    ['Go backwards', { do: 'back' }],
     ['Walk forward', { do: 'ahead' }],
     ['go straight ahead', { do: 'ahead' }],
     ['step forward, please', { do: 'ahead' }]
@@ -308,6 +313,8 @@ describe('how far', () => {
     'Go ahead, I am listening',
     'Take a step back and think about the problem',
     'Two steps forward, one step back, as they say',
+    'With this job it is one step forward, two steps back',
+    'I feel stuck. One step forward, two steps back.',
     'I walk two miles to work',
     'It is ten feet tall',
     'What is one giant leap?'
@@ -487,6 +494,13 @@ describe('orders and questions together', () => {
       actions: [{ do: 'come' }, { do: 'perform', move: 'wave' }],
       question: ''
     })
+    expect(hear('Walk to the door and back.', bay).actions).toEqual([
+      { do: 'go', to: 'door' },
+      { do: 'come' }
+    ])
+    const six = hear('Sit down, stand up, turn around, wave, nod and jump', bay)
+    expect(six.actions).toHaveLength(6)
+    expect(six.question).toBe('')
     expect(hear('Go to the door, turn around, then take a bow.', bay)).toEqual({
       actions: [
         { do: 'go', to: 'door' },
@@ -916,7 +930,11 @@ describe('starting and stopping what is in the scene', () => {
     ['Shut down the record player', 'turntable', false],
     ['Shut the record player down', 'turntable', false],
     ['Mute the record player', 'turntable', false],
-    ['Make the wheel stop', 'wheel', false]
+    ['Make the wheel stop', 'wheel', false],
+    // "The music" is whatever plays some here.
+    ['Pause the music', 'turntable', false],
+    ['Switch off the music, please', 'turntable', false],
+    ['Put out all the lamps', 'lamp', false]
   ])('%s', (text, what, on) => expect(hear(text, shop)).toEqual(use(what as string, on as boolean)))
 
   test('"it" is the last thing the avatar was sent to', () => {
@@ -964,6 +982,10 @@ describe('starting and stopping what is in the scene', () => {
       { do: 'go', to: 'bins' },
       { do: 'use', what: 'turntable', on: true }
     ])
+    expect(hear('Turn the lamp off and on again', shop).actions).toEqual([
+      { do: 'use', what: 'lamp', on: false },
+      { do: 'use', what: 'lamp', on: true }
+    ])
     expect(hear('put the lamp out go to the bins', shop).actions).toEqual([
       { do: 'use', what: 'lamp', on: false },
       { do: 'go', to: 'bins' }
@@ -984,7 +1006,10 @@ describe('starting and stopping what is in the scene', () => {
     // How loud something plays is not whether it plays.
     'Turn the record player down',
     'Turn down the record player a bit',
-    'Turn everything down'
+    'Turn everything down',
+    // Where something goes, and what a driver does.
+    'Put everything on the wheel',
+    'Cut the wheel'
   ])('conversation: %s', (text) => expect(hear(text, shop).actions).toEqual([]))
 
   test('a stop is still a stop', () => {
@@ -1276,6 +1301,8 @@ describe('ordinary talk in the words of an order', () => {
     'Hand it over',
     'Turn it over in your mind',
     'Turn the tables',
+    'Put it on the radio',
+    'Turn it off and on again is all they ever say',
     'Come and go',
     'Get up and go',
     'Come together',
@@ -1400,7 +1427,10 @@ describe('orders as people really give them', () => {
     ['Be half your size', { do: 'size', size: 'smaller' }],
     ['Be a giant!', { do: 'size', size: 'bigger' }],
     ['Stay back!', { do: 'back' }],
-    ['Slow dance with me', { do: 'perform', move: 'dance' }]
+    ['Slow dance with me', { do: 'perform', move: 'dance' }],
+    ['Come here. Now!', { do: 'come' }],
+    ['Now sit down and rest', { do: 'sit' }],
+    ['Go to your spot', { do: 'home' }]
   ])('%s', (text, ...actions) => expect(hear(text, home)).toEqual({ actions, question: '' }))
 
   test.each<[string, Action, string]>([
