@@ -88,7 +88,7 @@ const nudge = (whose: string | undefined, hand: string): Action => ({
 })
 
 /** Where a seat is: "sit across from me", "sit on the chair opposite me". */
-const facingMe = '(?:opposite|across from|in front of|facing) me'
+const facingMe = '(?:opposite|across from|in front of|facing|face to face with) me'
 
 const named =
   (action: (id: string) => Action, seat?: boolean): Rule['to'] =>
@@ -840,7 +840,10 @@ export const rules: readonly Rule[] = [
     to: named((by) => ({ do: 'sit', by }))
   },
   {
-    re: from(`(?:sit(?: down)?|have a seat|take a seat) ${facingMe}`),
+    re: from(
+      `sit(?: down)?(?: (?:over )?(?:here|there)| (?:on|in) ${determiner} (?:\\w+ )?${seats})? ${facingMe}`,
+      `(?:have|take) (?:a|the) (?:seat|chair) ${facingMe}`
+    ),
     to: say({ do: 'sit', across: true })
   },
   {
