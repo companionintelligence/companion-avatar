@@ -22,7 +22,7 @@ export const observatory: SceneSpec = {
   host: AvatarOptions['Rocketbox Female 02'],
   guide: {
     hello:
-      'Come in, and let your eyes settle. I’m {name}, and it’s a lovely clear night. Shall we start with the telescope or the Moon?',
+      'Come in, and let your eyes settle. I’m {name}. It’s a lovely clear night. Shall we start with the telescope or the Moon?',
     setting:
       'The visitor can see a round observatory at night under an open dome, with a green and brass telescope, a clockwork model of the planets, a globe of the Moon, a pierced brass lantern, bookshelves, a desk with a star chart, and a cat on the sill looking out at the Milky Way.',
     topics: [

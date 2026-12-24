@@ -70,7 +70,7 @@ function openScript(): Pick<SceneSpec, 'stage' | 'guide' | 'host'> | undefined {
     .filter(({ id }) => smallTalk.triggers.some(({ kind }) => kind === id))
     .map((topic) => ({ ...topic, line: first(topic.line) }))
   const honest = topics.find(({ id }) => id === 'real')?.line ?? first(guide.otherwise)
-  // Theo says no more than who he is: "I’m Theo, and I mend bicycles." Felix goes on "and this is my shop".
+  // The sentence with the name, where it says no more than who they are: "I’m Theo, and I mend bicycles."
   const name = guide.hello.match(/I’m \{name\}(, (your|and I) [^.]+)?\./)?.[0]
   return {
     stage,

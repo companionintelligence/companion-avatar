@@ -25,8 +25,7 @@ export const recordShop: SceneSpec = {
   },
   host: AvatarOptions['Rocketbox Male 04'],
   guide: {
-    hello:
-      'Evening. I’m {name}, and this is my shop. Shall I put a record on, or tell you how a groove makes a sound?',
+    hello: 'Evening. I’m {name}. This is my shop. Shall I put a record on, or tell you how a groove makes a sound?',
     setting:
       'The visitor can see a small second-hand record shop on a wet evening, with bins of records under the window, a wall of sleeves, two big loudspeakers, a neon sign that says “listen”, a mustard armchair, and a counter with a turntable.',
     topics: [
