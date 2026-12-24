@@ -23,8 +23,8 @@ export const beside = 1.26
 
 /** Where to look when something stands on the best place: a little to one side of it, or to the other, radians. */
 const fan = [0, 0.3, -0.3, 0.6, -0.6]
-/** Somebody who is asked over comes to whichever side of the visitor there is floor on. */
-const anySide = [...fan, 1, -1, 1.4, -1.4]
+/** Beside the visitor, for somebody who comes round a desk. */
+const sides = [1, -1, 1.4, -1.4]
 
 /** As far as asked, or as much of it as there is room for, but never so little that nothing seems to happen. */
 export const shorter = (length: number) =>
@@ -64,6 +64,15 @@ export function walkRelative(
   const places = (way: number, lengths: readonly number[], offs: readonly number[]) =>
     offs.flatMap((off) => lengths.map((length) => step(viewer, way + off, length)))
   const mine = heading(viewer, walker.position)
+  /**
+   * So near to the visitor, on the avatar's own side of them. With a desk between the two it comes round it, or up to
+   * it when there is no way round. In front of a camera it is the other way about: beside one is out of the picture.
+   */
+  const near = (lengths: readonly number[]) => {
+    const short = [1.45, 1.7, 2, 2.3, 2.6].filter((far) => far > lengths[0] && far < away - 0.3)
+    const [round, upTo] = [places(mine, lengths, sides), places(mine, short, fan)]
+    return [...places(mine, lengths, fan), ...(walker.solid ? [...round, ...upTo] : [...upTo, ...round])]
+  }
   let spots: Point[]
   if (order === 'Closer') {
     const next = Math.max(closest, metres ? away - metres : Math.min(1.25, away - 0.6))
@@ -71,8 +80,8 @@ export function walkRelative(
       walker.stop('As close as I can')
       return
     }
-    spots = places(mine, [next], anySide)
-  } else if (order === 'Come') spots = places(mine, [1.25, 1.45, 1.06], anySide)
+    spots = near([next])
+  } else if (order === 'Come') spots = near([1.25, 1.45, 1.06])
   // Talking distance along the line of sight.
   else if (order === 'Front') spots = places(look, [1.45, 1.2, 1.7], fan)
   else {

@@ -104,6 +104,25 @@ test('a place that is taken means the free floor beside it, on the side that was
     expect(w.position.x * side).toBeGreaterThan(0.6)
   }
 })
+test('with a counter all along the way it comes up to that, and a camera is not walked round', () => {
+  const head = { x: 0, z: 0 }
+  for (const order of ['Come', 'Closer'] as const)
+    for (const [solid, wide] of [
+      [true, 4],
+      [false, 4],
+      [false, 1]
+    ] as const) {
+      const w = new Walker({ x: 0, z: -3.4 }),
+        area = room()
+      w.solid = solid
+      area.objects.push(box(0, -1.2, wide, 0.5))
+      walkRelative(order, w, area, head, Math.PI)
+      move(w, area, head)
+      expect({ order, solid, wide, status: w.status }).toMatchObject({ status: 'Arrived' })
+      expect(w.position.z).toBeCloseTo(-2.15, 0)
+      expect(w.position.x).toBeCloseTo(0, 1)
+    }
+})
 test('blocked goals and unknown boundaries stop previous motion', () => {
   const w = new Walker({ x: 0, z: -3 }),
     head = { x: 0, z: 0 },
