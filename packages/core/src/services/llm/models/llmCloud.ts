@@ -123,7 +123,8 @@ export async function llmCloud(params: LLMParams): Promise<LLMResult> {
 
       updateMessages?.(userMessage, cleanedResponse)
 
-      const fragments = cleanedResponse.split(/(?<=[.!?])|(?<=,)/)
+      // A breath goes up to the next mark. The last one is final, so there must be words in it.
+      const fragments = cleanedResponse.trimEnd().match(/[^.,!?]*[.,!?]|[^.,!?]+$/g) ?? []
       fragments.forEach((breath, index) => {
         if (responseCallback && breath.trim()) {
           responseCallback({

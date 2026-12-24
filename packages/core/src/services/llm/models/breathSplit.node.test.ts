@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { LLMResponse } from '../llmTypes'
 import { createBreathSplitter } from './breathSplit'
+import { llmCloud } from './llmCloud'
 import { llmOllama } from './llmOllama'
 import { llmProxy } from './llmProxy'
 
@@ -126,6 +127,34 @@ describe('llmOllama breath output', () => {
     expect(responses[responses.length - 1].text).toBe(
       'Sure thing, I can help with that. Let me know what you need, and I will look into it.'
     )
+  })
+})
+
+describe('llmCloud breath output', () => {
+  it.each([
+    ['Well, hello. Are you there?!', ['Well,', ' hello.', ' Are you there?', '!']],
+    ['no mark at all', ['no mark at all']],
+    ['Yes. No.\n', ['Yes.', ' No.']],
+    ['  \n', []]
+  ])('speaks a reply mark by mark, and its last words are the final ones: %j', async (content, breaths) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({ choices: [{ message: { content } }] })))
+    )
+    const responseCallback = vi.fn()
+
+    await llmCloud({
+      userMessage: 'hi',
+      interrupt: 100,
+      messages: [],
+      latestInterrupt: () => 100,
+      llmUrl: 'http://localhost:1234',
+      responseCallback
+    })
+
+    const responses = responseCallback.mock.calls.map(([response]) => response as LLMResponse)
+    expect(responses.map((r) => r.breath)).toEqual(breaths)
+    expect(responses.map((r) => r.final)).toEqual(breaths.map((_, i) => i === breaths.length - 1))
   })
 })
 
