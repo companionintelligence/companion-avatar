@@ -891,10 +891,16 @@ describe('what the visitor points at', () => {
     ['What is that?', { do: 'show', what: 'screen' }],
     ['what’s this', { do: 'show', what: 'screen' }],
     ['Wow, what is that thing?', { do: 'show', what: 'screen' }],
+    ['Ooh, what’s that?', { do: 'show', what: 'screen' }],
+    ['What’s that big green thing?', { do: 'show', what: 'screen' }],
+    ['What do you call that?', { do: 'show', what: 'screen' }],
+    ['What am I looking at?', { do: 'show', what: 'screen' }],
+    ['What is it?', { do: 'show', what: 'screen' }],
     ['What does that do?', { do: 'show', what: 'screen' }],
     ['Tell me about that.', { do: 'show', what: 'screen' }],
     ['And that one?', { do: 'show', what: 'screen' }],
     ['Go to that.', { do: 'go', to: 'screen' }],
+    ['Go to that shiny thing over there.', { do: 'go', to: 'screen' }],
     ['Show me that one.', { do: 'show', what: 'screen' }],
     ['Touch that.', { do: 'touch', what: 'screen' }]
   ])('%s', (text, action) => expect(hear(text, pointing)).toEqual(only(action)))
@@ -905,12 +911,28 @@ describe('what the visitor points at', () => {
       { do: 'show', what: 'radio' },
       { do: 'use', what: 'radio', on: true }
     ])
+    expect(hear('Look at that! What is it?', pointing)).toEqual({
+      actions: [
+        { do: 'look', at: 'screen' },
+        { do: 'show', what: 'screen' }
+      ],
+      question: ''
+    })
+  })
+
+  test('is not "it" when something else was spoken of', () => {
+    const after = (it: string) => hear('What is it?', { ...pointing, it }).actions
+    expect(after('door')).toEqual([])
+    expect(after('screen')).toEqual([{ do: 'show', what: 'screen' }])
   })
 
   test.each([
     'What’s that noise?',
     'What’s that supposed to mean?',
     'And that is why I left.',
+    'And that is one thing.',
+    'What do you call that dance?',
+    'What am I looking for?',
     'What does that mean?'
   ])('is another question: %s', (text) =>
     expect(hear(text, pointing)).toEqual({ actions: [], question: text })

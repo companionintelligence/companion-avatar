@@ -103,7 +103,7 @@ export const opener = opens([
   // "Good" by itself is praise.
   `good (?:morning|afternoon|evening)|nice to (?:meet you|see you(?=(?: too| again)?(?:[.!]|${over})))(?: too| again)?`,
   // A yes, and a word of praise. "Yes, right" agrees, and "great dance" is a compliment.
-  '(?:[oa]h+|ok(?:ay)?|yes|yeah|yep|yup|sure)(?![ ,]+right[\\s.!?]*$)',
+  '(?:(?:o+|a)h+|ok(?:ay)?|yes|yeah|yep|yup|sure)(?![ ,]+right[\\s.!?]*$)',
   'al(?:l )?righty?',
   'right(?: then)?(?=[ ,.!]+\\w)',
   `(?:good|great|perfect|cool|nice|fine|lovely|excellent|brilliant|awesome|wonderful|well done)(?: (?:job|one|work|${praised}))?(?! ${noun}\\b)`,

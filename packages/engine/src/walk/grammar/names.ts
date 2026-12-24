@@ -19,7 +19,7 @@ const articles = 'the|that|this|those|these|your|our|a|an|some|another|all'
 export const article = new RegExp(`^(?:${articles})\\s+`, 'i')
 /** "The big window", "the old kitchen table". */
 const looks =
-  'big|little|small|old|new|nice|lovely|beautiful|pretty|cosy|comfy|empty|other|tall|long|shiny|bright|dark|warm|wooden|brass|copper|glass|metal|red|green|blue|yellow|orange|white|black|brown|teal|golden|kitchen|workshop|work|shop|room'
+  'big|huge|giant|little|small|tiny|old|new|nice|lovely|beautiful|pretty|cute|cool|funny|strange|weird|odd|cosy|comfy|empty|other|tall|long|round|square|shiny|bright|dark|warm|wooden|brass|copper|glass|metal|red|green|blue|yellow|orange|white|black|brown|grey|gray|pink|purple|teal|golden|silver|kitchen|workshop|work|shop|room'
 const describing = new RegExp(`^(?:(?:${looks}) ){1,3}(?=\\w)`, 'i')
 
 /** The longest name at the start of a phrase, and what follows it. */
@@ -48,8 +48,12 @@ function startsWith(text: string, scene: Vocabulary, seat?: boolean, one?: boole
   return best
 }
 
-const that =
-  /^(?:that|this|those|these)(?: (?:one|thing))?(?: (?:over )?there| (?:over )?here)?(?=\s*(?:[,.;!?]|$)|\s+(?:and|then|please|now|for|on|off|up|down|out|over|to)\b)/i
+/** What a hand points at: "that", "this one here", "that big red thing over there". */
+export const those = `(?:that|this|those|these)(?: (?:(?:${looks}) ){0,3}(?:one|thing)s?)?(?: (?:over )?(?:there|here))?`
+const that = new RegExp(
+  `^${those}(?=\\s*(?:[,.;!?]|$)|\\s+(?:and|then|please|now|for|on|off|up|down|out|over|to)\\b)`,
+  'i'
+)
 
 const beside =
   /^ (?:(?:right |over )?(?:here|there)(?=\s*(?:[,.;!?]|$)|\s+(?:and|then|please|now|for)\b)|(?:next to|beside|by|near) (?:me|you)\b|(?:over |right )?(?:by|near|next to|beside|on|under|behind|opposite|in front of|against|in|at|from) (?=(?:the|your|that|this) ))/i

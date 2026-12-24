@@ -1,6 +1,6 @@
 /** Every order, by the words it is given in. */
 import { FEELINGS, flip, opposite, type Action, type Feeling, type Move, type Vocabulary } from './orders.ts'
-import { findNamed, findUse, isPlace, placed, source, which } from './names.ts'
+import { findNamed, findUse, isPlace, placed, source, those, which } from './names.ts'
 import { alone, bit, howMany, moment, much, nouns, numberOf, secondsOf, span } from './phrasing.ts'
 
 /** An order, any that come with it, and the words that are left when that is not simply what follows. */
@@ -155,7 +155,6 @@ const aboutIt: Rule['to'] = (hit, scene) => {
   return found && { action: { do: 'show', what: found.id }, rest: hit[2] }
 }
 
-const those = '(?:that|this|those|these)(?: (?:one|thing)s?)?(?: (?:over )?(?:there|here))?'
 /** Where a question ends. "What's that noise?" and "what's that supposed to mean?" are others. */
 const ended = '(?=\\s*(?:[,.;!?]|$)| (?:and|then|please|now)\\b)'
 
@@ -426,12 +425,17 @@ export const rules: readonly Rule[] = [
   {
     re: from(
       "what(?:'s| is) (?:that|this|it)?(?: ?(?:over |right )?there| over here)",
-      `what(?:'s| is| are) ${those}(?: (?:for|called|made (?:of|from)|used for))?${ended}`,
-      `what do(?:es)? ${those} do${ended}`,
-      `(?:tell me|do you know) what ${those} (?:is|are)${ended}`,
+      `what(?: on earth| the (?:hell|heck))?(?:'s| is| are) (?:${those}|it)(?: (?:for|called|made (?:of|from)|used for))?${ended}`,
+      `what (?:do(?:es)? (?:${those}|it) do|do you call (?:${those}|it))${ended}`,
+      `what (?:am i|are we) (?:looking|pointing) at(?: here)?${ended}`,
+      `(?:tell me|do you know|i wonder) what ${those} (?:is|are)${ended}`,
       `(?:tell me (?:more |something )?about|explain|describe|and|what about) ${those}(?: to (?:me|us))?${ended}`
     ),
-    to: (_, scene) => (scene.that ? { action: { do: 'show', what: scene.that } } : undefined),
+    // "It" is what was spoken of last, if anything was.
+    to: ([words], { it, that }) =>
+      that && (!it || it === that || !/\bit\b/i.test(words))
+        ? { action: { do: 'show', what: that } }
+        : undefined,
     cried: true
   },
   // Places and things come before sides, so "the right terminal" is a terminal and not a direction.
