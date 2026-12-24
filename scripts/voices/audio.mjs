@@ -124,16 +124,21 @@ export function tame(samples, most) {
  */
 export function save({ samples, lufs }, { start, end }, file) {
   const from = Math.max(0, start - edge)
-  const gain = 10 ** ((loudness - lufs) / 20)
-  const part = samples.slice(from * perMs, (end + edge) * perMs).map((sample) => sample * gain)
-  const bytes = Buffer.alloc(part.length * 2)
-  tame(part, 10 ** (ceiling / 20)).forEach((sample, i) =>
-    bytes.writeInt16LE(Math.round(sample * 32767), i * 2)
-  )
-  // lame writes down how much silence it adds at both ends, and browsers leave out exactly that much. An MP3 written by
-  // ffmpeg starts 22 ms late in Chromium and 24 ms late in Safari.
-  execFileSync('lame', ['--silent', '-r', '-s', '24', '-m', 'm', '--cbr', '-b', '64', '-', file], {
-    input: bytes
-  })
+  const part = samples.slice(from * perMs, (end + edge) * perMs)
+  // A line with many loud moments loses some of its loudness when they are turned down, so what is missing is added.
+  for (let missing = loudness - lufs, gain = 0, i = 0; i === 0 || (missing > 0.5 && i < 4); i++) {
+    gain += missing
+    const bytes = Buffer.alloc(part.length * 2)
+    tame(
+      part.map((sample) => sample * 10 ** (gain / 20)),
+      10 ** (ceiling / 20)
+    ).forEach((sample, i) => bytes.writeInt16LE(Math.round(sample * 32767), i * 2))
+    // lame writes down how much silence it adds at both ends, and browsers leave out exactly that much. An MP3 written
+    // by ffmpeg starts 22 ms late in Chromium and 24 ms late in Safari.
+    execFileSync('lame', ['--silent', '-r', '-s', '24', '-m', 'm', '--cbr', '-b', '64', '-', file], {
+      input: bytes
+    })
+    missing = loudness - listen(file).lufs
+  }
   return { from, length: lengthOf(part) }
 }

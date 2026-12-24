@@ -100,4 +100,20 @@ describe.skipIf(!installed)('a saved line', () => {
     }
     // It waits for ffmpeg and lame, which can take many seconds on a busy machine.
   }, 60_000)
+
+  it('is no quieter for having many loud moments, which are all turned down', () => {
+    const folder = mkdtempSync(join(tmpdir(), 'voices-test-'))
+    try {
+      const [spoken, file] = [join(folder, 'line.f32'), join(folder, 'line.mp3')]
+      const clicks = Array.from({ length: 12 }, (_, i) => [300 + i * 100, 303 + i * 100, 0.9])
+      writeFileSync(spoken, hum(2000, [300, 1500, 0.05], ...clicks))
+      const line = listen(spoken)
+      save(line, soundOf(line.samples), file)
+      const saved = listen(file)
+      expect(saved.lufs).toBeGreaterThan(-24.5)
+      expect(peakOf(saved.samples)).toBeLessThan(-5)
+    } finally {
+      rmSync(folder, { recursive: true, force: true })
+    }
+  }, 60_000)
 })
