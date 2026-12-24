@@ -23,6 +23,8 @@ export interface Kind {
   keep?: true
   /** Never after "can you" or "I want you to", which make a question or a wish of it: "I want you to be happy". */
   direct?: true
+  /** Obeyed after an outcry too, as every stop is: "whoa, slow down". */
+  cried?: true
 }
 
 interface Rule extends Kind {
@@ -165,7 +167,11 @@ const perform = (move: Move, ...ways: string[]): Rule => ({
 
 /** Doing a gesture, for "stop waving". */
 const doing =
-  '(?:danc|wav|clapp|jump|hopp|bow|nodd|shak|cheer|point|laugh|smil|cry|yawn|stretch|salut|pos)ing'
+  '(?:danc|wav|clapp|jump|hopp|bow|nodd|shak|cheer|point|laugh|smil|cry|yawn|stretch|salut|pos|read|think|whisper|squatt|shrugg|gasp)ing'
+/** What the avatar is in the middle of, by its name. */
+const act = `(?:(?:the|this|that|your|our|a) )?(?:${tour}s?|touring|walk|danc(?:e|ing)|show|performance)`
+/** Where it ends. "Stop the tour of Paris" is about another one. */
+const ending = '(?: (?:right )?here| at once)?(?! (?:of|through|to|in|on|with|for|from)\\b)'
 
 // The first match wins, so stops come first and longer phrases come before the shorter ones they contain.
 export const rules: readonly Rule[] = [
@@ -187,7 +193,16 @@ export const rules: readonly Rule[] = [
   },
   {
     re: from(
-      'stop (?:talking|speaking|chatting)',
+      `(?:(?:i want|i(?:'d| would) like|let us) to |(?:let's|(?:can|shall|could) (?:we|i)|we can) )?(?:stop|quit|end|cancel|pause|skip|leave|interrupt) ${act}${ending}`,
+      '(?:stop|quit) (?:guiding(?: (?:me|us))?|(?:showing|taking|walking|leading) (?:me|us) (?:around|round|things|everything))',
+      `(?:no more|(?:(?:that(?:'s| is)|i(?:'ve| have) had) )?enough)(?: of)? (?:(?:the|this|that|your) )?(?:${tour}s?|touring)(?: for (?:me|us|now|today))?(?! of\\b)`
+    ),
+    to: say({ do: 'stop' }),
+    stop: true
+  },
+  {
+    re: from(
+      'stop (?:talking|speaking|chatting|explaining|lecturing|rambling|babbling)',
       '(?:be|keep) (?:quiet|quite|silent)|quite please',
       'quiet(?: down| please)?|shush|sh+|hush|shut up|silence',
       '(?:enough|no(?: more)?) talking',
@@ -215,8 +230,9 @@ export const rules: readonly Rule[] = [
   },
   {
     re: from(
-      `(?:wait(?! over there)|hold (?:on|it|up)|hang on|pause)(?: (?:${moment}|a bit))?`,
-      `(?:give me )?${moment}${alone}`
+      `(?:wait(?! over there)|hold (?:on|it|up)|hang on|pause)(?: (?:${moment}|a bit|(?:for )?${span}))?`,
+      `(?:give me )?${moment}${alone}|give me ${span}${alone}`,
+      'hold your horses'
     ),
     to: say({ do: 'stay' }),
     stop: true
@@ -224,8 +240,10 @@ export const rules: readonly Rule[] = [
   {
     re: from(
       `(?:stop|quit) ${doing}(?: (?:at me|around))?`,
-      "stop(?:[,!. ]+stop)*(?: (?:it|that|this|everything|now|right now|at once|immediately|(?:doing|saying) (?:that|this|it)|what you're doing))?",
-      `freeze|halt|whoa|(?:that's )?enough(?: (?:${doing}|of that))?`,
+      "stop(?:[,!. ]+stop)*(?: (?:it|that|this(?: (?:instant|second|minute))?|now|right now|at once|immediately|(?:doing|saying) (?:that|this|it)|(?:what|everything) you(?:'re| are) (?:doing|saying)|everything))?",
+      `freeze|halt|abort|cease|make it stop|(?:that's )?enough(?: (?:${doing}|of that))?`,
+      // "Whoa!" to somebody who walks up. "Whoa, nice kitchen!" is delight.
+      `(?:whoah?|woah)(?:[ ,!]+(?:whoah?|woah))*(?: there)?${alone}`,
       `no more(?: (?:${doing}|walking|of that))?${alone}`,
       "cancel(?: that| it)?|knock it off|cut it out|pack it in|quit (?:it|that)|that(?:'ll| will) do",
       `(?:cut|quit)${alone}`,
@@ -240,7 +258,8 @@ export const rules: readonly Rule[] = [
     re: /^(?:turn|switch|shut|put) (?:(on|off|out|down) )?(?:everything(?: here)?|it all|all of (?:it|them)|them all|both(?: of them)?)(?: (on|off|out|down))?\b/i,
     to: (hit, scene) => {
       const way = hit[1] ?? hit[2]
-      if (!way) return undefined
+      // "Turn everything down" is about how loud it is.
+      if (!way || (/^down$/i.test(way) && !/^shut/i.test(hit[0]))) return undefined
       const on = /^on$/i.test(way)
       const usable = (scene.things ?? []).filter((thing) => thing.use)
       const left = usable.filter((thing) => !!thing.on !== on)
@@ -288,13 +307,15 @@ export const rules: readonly Rule[] = [
   // A guide's round of the place, and whatever is left of it.
   {
     re: from(
-      `(?:(?:(?:give|show|take) (?:me|us)(?: on)?|have|do|start|begin|i(?:'d| would) like|i want|(?:can|could|may) i (?:have|get)|how about) )?(?:a|the|your) ${tour}(?: (?:of|around|round) ${aRoom})?`,
-      `(?:quick )?tour${alone}`,
+      `(?:(?:(?:give|show|take) (?:me|us)(?: on)?|have|do|start|begin|i(?:'d| would) like|i want|(?:can|could|may) i (?:have|get)|how about) )?(?:a|the|your) ${tour}(?: (?:of|around|round) ${aRoom}| over)?`,
+      `(?:(?:let's|(?:i(?:'d| would) like|i want) to|(?:can|could|may|shall) (?:i|we)) )?(?:take|go on|see|join|get|restart) (?:a|the|your|another) ${tour}(?: (?:of|around|round) ${aRoom})?(?! of\\b)`,
+      `(?:do you (?:do|give|have|offer)|is there|are there) (?:a |any )?${tour}s?${alone}`,
+      `another ${tour}${alone}|(?:quick )?tour(?: (?:of )?${aRoom})?${alone}`,
       `(?:show|take|walk) (?:me|us) (?:around|round)(?: ${aRoom})?${here}`,
       `show (?:me|us) (?:everything|what you(?:'ve got| have)|${place})${here}`,
       `(?:what(?:'s| is) (?:t?here)|is there anything) to (?:see|look at)${here}`,
       `what (?:have you got|do you have|(?:can|should) (?:i|we) see) (?:in )?here`,
-      `(?:what(?:'s| is) (?:in |around )?here|what can (?:i|we) see|guide (?:me|us))${alone}`
+      `(?:what(?:'s| is) (?:in |around )?here|what can (?:i|we) see|guide (?:me|us)|lead the way)${alone}`
     ),
     to: (_, scene) => (sights(scene) ? { action: { do: 'tour' } } : undefined),
     strict: true
@@ -305,13 +326,14 @@ export const rules: readonly Rule[] = [
       `show (?:me|us) (?:something|anything)(?: (?:else|interesting|nice))?${here}`,
       "(?:show (?:me|us) |let me see |see |(?:let's )?(?:(?:go|move) )?(?:on )?to )?(?:the )?next (?:one|thing|stop)",
       `what (?:should|shall|do) (?:i|we) (?:look at|see|visit)(?: first| next)?${here}`,
-      `(?:next|what else|what(?:'s| is| comes)? next|(?:is there )?anything else(?: to see)?|show (?:me|us) (?:more|another(?: one)?))${alone}`
+      `(?:next|what else|what(?:'s| is| comes)? next|(?:is there )?anything else(?: to see)?|show (?:me|us) (?:more|another(?: one)?))${alone}`,
+      `skip(?: (?:it|ahead|(?:this|that)(?: (?:one|bit|part))?|to the next(?: one)?))?${alone}`
     ),
     // The short ones are about the round only while there is one: something here has just been spoken of.
     to: (hit, scene) =>
       sights(scene) &&
       ((scene.it && !scene.moved) ||
-        !/(?:next|else|to see|more|another(?: one)?)$/i.test(hit[0]) ||
+        !/^skip|(?:next|else|to see|more|another(?: one)?)$/i.test(hit[0]) ||
         /me \w+ else$/i.test(hit[0]))
         ? { action: { do: 'tour', stops: 1 } }
         : undefined,
@@ -619,6 +641,7 @@ export const rules: readonly Rule[] = [
   {
     re: from(
       `(?:step|move|stand|walk|scoot|get)(?: ${bit}| a step| one step)? (?:back(?! (?:over )?here\\b)|backwards?|further away|away(?: from me)?)(?: ${bit}(?: more)?| a step)?`,
+      '(?:stay|keep) (?:back|away(?: from me)?)|keep (?:your|a|some) distance',
       `back (?:up|off|away)(?: ${bit}(?: more)?| a step)?`,
       `(?:give me|i need) (?:some|a (?:little|bit of|little bit of)|(?:a (?:little|bit) )?more) (?:space|room)`,
       `(?:(?:you(?:'re| are)(?: standing)?|that(?:'s| is)) )?(?:${much} )?too close(?: to me)?`,
@@ -641,7 +664,7 @@ export const rules: readonly Rule[] = [
     re: from(
       'go (?:back )?home|(?:go|get) back to your (?:place|spot|mark|(?:start(?:ing)?|original) (?:point|place|position|spot))',
       'go back(?: to (?:where you (?:were|started|began)|the (?:start|beginning|middle)))?',
-      '(?:go to|stand in) the (?:middle|cent(?:re|er))(?: of the room)?',
+      '(?:(?:go|come|walk|move) (?:back )?(?:in)?to|(?:go and )?stand in) the (?:middle|cent(?:re|er))(?: of the room)?',
       'return(?: to (?:your (?:place|spot)|where you (?:were|started|began)|the start))?|back to your (?:place|spot|mark)|reset your position',
       `reset${alone}`
     ),
@@ -649,7 +672,7 @@ export const rules: readonly Rule[] = [
   },
   {
     re: from(
-      '(?:come (?:over )?(?:and )?)?stand (?:right )?(?:here )?(?:next to|beside|by|near|alongside|with) me'
+      '(?:come (?:over )?(?:and )?)?stand (?:right )?(?:here )?(?:(?:next to|beside|by|near|alongside|with) me|(?:by|at) my side)'
     ),
     to: say({ do: 'come' })
   },
@@ -661,7 +684,7 @@ export const rules: readonly Rule[] = [
       'come (?:on )?(?:over|in(?:side)?|(?:round|around)(?: (?:to )?this side)?)',
       'come (?:and )?(?:have a )?look(?: at (?:this|that))?',
       '(?:walk|get|move|step|get yourself|bring yourself) (?:right |back |over )*here',
-      '(?:come |go |walk )(?:over )?this way|(?:come (?:and )?)?join (?:me|us)|come next to me'
+      '(?:come |go |walk )(?:over )?this way|(?:come (?:and )?)?join (?:me|us)|come next to me|(?:come (?:and )?)?find me'
     ),
     to: say({ do: 'come' })
   },
@@ -711,7 +734,7 @@ export const rules: readonly Rule[] = [
     re: from(
       '(?:turn|rotate) (?:yourself |all the way |right )?(?:around|round|about)|turn half ?way (?:round|around)|turn the other way(?: (?:round|around))?|about (?:turn|face)',
       '(?:show (?:me|us)|let me see|turn) (?:your|the) back(?: (?:on|to) me)?|let me see (?:it|you) from behind',
-      'face (?:away(?: from me)?|the other way)|look (?:behind you|over your shoulder|the other way)'
+      '(?:face|turn) (?:away(?: from me)?|the other way)|look (?:behind you|over your shoulder|the other way)'
     ),
     to: say({ do: 'turn', side: 'around' })
   },
@@ -779,7 +802,7 @@ export const rules: readonly Rule[] = [
       `(?:sit(?: down)?|have a seat|take a seat)(?: (?:next to|beside|by|with) me)? (?:on|in) ${determiner} (?:\\w+ )?${seats}(?: (?:next to|beside|by|with) me)?`,
       'sit (?:back )?down(?: (?:here|there|with me|next to me|beside me))?|sit (?:here|there|back|with me|(?:next to|beside|by|near|opposite) me)|sit yourself down',
       '(?:have|take|grab|find|pull up) a (?:seat|chair)|have a (?:little )?sit(?: down)?|find (?:somewhere|a place) to sit(?: down)?|(?:would you like|do you want) a seat',
-      '(?:have|take) a rest|rest your (?:legs|feet)|be seated|(?:make yourself|get) comfortable|sit'
+      `(?:have|take) a (?:(?:little|short|quick) )?(?:rest|break|breather)|rest(?: (?:a (?:bit|while|moment)|for (?:a (?:bit|while)|${moment})|your (?:legs|feet)))|be seated|(?:make yourself|get) comfortable|sit`
     ),
     to: say({ do: 'sit' })
   },
@@ -794,7 +817,7 @@ export const rules: readonly Rule[] = [
   },
   {
     re: from(
-      "(?:go|walk|move|stand|come|head|get|run)(?: over| right| and stand| and wait| to| on)* (?:there|that (?:spot|place|point|way)|this (?:spot|place|point)|where i(?:'m| am) (?:pointing|looking))",
+      "(?:go|walk|move|stand|come|head|get|run)(?: over| right| and stand| and wait| to| on)* (?:there|that (?:spot|place|point|way)|this (?:spot|place|point)|where i(?:(?:'m| am) (?:pointing|looking)|(?: just)? (?:point|tap|click|touch)(?:p?ed)?\\b))",
       'stand (?:right |over )*here|wait over there'
     ),
     to: say({ do: 'there' })
@@ -805,6 +828,7 @@ export const rules: readonly Rule[] = [
       `(?:walk|wander|look|roam|stroll|move) (?:around|about|round)(?: (?:you|${aRoom}))?`,
       `(?:take|have|go for) a (?:(?:little|quick|short) )?(?:walk|stroll|wander|look(?= a?round))(?: (?:around|round)(?: ${aRoom})?| ${aRoom})?`,
       `(?:go )?(?:and )?explore(?: ${aRoom})?|(?:go )?(?:and )?wander(?: off)?|stretch your legs`,
+      `(?:(?:go|walk|move|wander|stroll) (?:across|through)|cross) ${aRoom}`,
       `walk${alone}`
     ),
     to: say({ do: 'explore' }),
@@ -822,14 +846,17 @@ export const rules: readonly Rule[] = [
     strict: true
   },
   {
-    re: from('speed (?:it )?up|hurry up|hurry|get a move on|pick up the pace|run(?: faster)?|jog'),
+    re: from(
+      `speed (?:it )?up|hurry up|hurry|get a move on|pick up the pace|run(?: faster)?|jog|(?:try to )?keep up(?: with me)?${alone}`
+    ),
     to: say({ do: 'pace', pace: 'faster' }),
     strict: true
   },
   {
     re: from("slow (?:it )?down|take your time|no (?:rush|hurry)|(?:do not|don't) (?:rush|hurry)"),
     to: say({ do: 'pace', pace: 'slower' }),
-    strict: true
+    strict: true,
+    cried: true
   },
   {
     re: from('(?:walk|go) normally|(?:(?:walk|go|back) (?:at |to )?)?(?:(?:a|your) )?normal (?:speed|pace)'),
@@ -845,14 +872,14 @@ export const rules: readonly Rule[] = [
   },
   {
     re: from(
-      `grow(?: (?:taller|bigger))?|double your size|be (?:big|tall|huge|giant)|you(?:'re| are) (?:${much} )?too (?:small|short|tiny)`
+      `grow(?: (?:taller|bigger))?|double your size|(?:be )?(?:twice|double) (?:as (?:big|tall|large)|(?:the|your) size)|be (?:big|tall|huge|(?:a )?giant)|you(?:'re| are) (?:${much} )?too (?:small|short|tiny)`
     ),
     to: say({ do: 'size', size: 'bigger' }),
     strict: true
   },
   {
     re: from(
-      `shrink(?: (?:down|yourself))?|be (?:small|little)|you(?:'re| are) (?:${much} )?too (?:big|tall|large|huge)`
+      `shrink(?: (?:down|yourself))?|(?:be )?half (?:as (?:big|tall|large)|(?:the|your) size|size)|be (?:small|little)|you(?:'re| are) (?:${much} )?too (?:big|tall|large|huge)`
     ),
     to: say({ do: 'size', size: 'smaller' }),
     strict: true
@@ -900,7 +927,7 @@ export const rules: readonly Rule[] = [
   perform('shake', 'shake your head(?: no)?'),
   perform(
     'dance',
-    `dance(?: (?:for|with) ${somebody}| to (?:the|this|that|some) (?:music|song|tune|beat|radio|record)| a (?:little|bit)| (?:some|once) more)?|(?:do )?another dance`,
+    `(?:slow[- ])?dance(?: (?:for|with) ${somebody}| to (?:the|this|that|some) (?:music|song|tune|beat|radio|record)| a (?:little|bit)| (?:some|once) more)?|(?:do )?another dance`,
     'do (?:a|your|the|some|a little)(?: (?:little|happy|silly|funny|new|different))? danc(?:e|ing)|show (?:me|us) (?:your|some) (?:best )?(?:dance )?moves|start dancing|bust a move|boogie',
     "(?:(?:how|what) about|fancy|may i have) (?:a|another|this|the next) dance|(?:it's )?time to dance"
   ),

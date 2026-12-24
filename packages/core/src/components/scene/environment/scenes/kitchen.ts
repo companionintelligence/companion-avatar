@@ -223,7 +223,15 @@ export const kitchen: SceneSpec = {
           on: 'Light the stove',
           off: 'Stop cooking',
           onWords: ['start cooking', 'light the gas', 'fry the onions', 'cook the onions', 'heat the pan'],
-          offWords: ['put out the flame', 'turn off the gas', 'turn off the heat'],
+          offWords: [
+            'put out the flame',
+            'turn off the gas',
+            'turn off the heat',
+            'turn the stove down',
+            'turn down the stove',
+            'turn the heat down',
+            'turn down the heat'
+          ],
           line: 'There. Keep the flame small, and onions turn sweet instead of black.',
           hand: [-0.7, 0.82, -1.62]
         }

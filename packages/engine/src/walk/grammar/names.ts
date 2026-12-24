@@ -136,8 +136,12 @@ const setGoing = new RegExp(
   `^(?:(?:make|set|get|let me see) (.+?) ${moving}(?: round| around)?|give (.+?) (?:a|another) (?:\\w+ )?(?:spin|turn|push|whirl))\\b(.*)$`,
   'i'
 )
-const starting = '(?:turn|switch|put) on|start(?: up)?|use|try(?: out)?|run'
-const stopping = `(?:turn|switch|shut|put) (?:off?|out|down)|(?:stop|pause)(?: ${moving})?|kill|cut|dim`
+const starting = '(?:turn|switch|put) (?:back )?on|start(?: up)?|use|try(?: out)?|run'
+/** "Turn down the radio" is about how loud it plays, and it plays on. */
+const stopping = `(?:turn|switch|shut|put) (?:back )?(?:off?|out)|shut down|(?:stop|pause)(?: ${moving})?|kill|cut|dim|mute|silence`
+/** "Make the music stop", and "no more music" while there is some. */
+const setStill =
+  /^(?:make (.+?) stop|(?:no more|no|enough(?: of)?) (.+?))(?= (?:please|now|thanks|thank you)\b|[\s.!]*$)(.*)$/i
 /** What starts some things and not others: a sign is lit, and a record is played. */
 const fitting = '(light|play|spin)(?: up)?'
 const change = new RegExp(`^(?:(${starting})|(${stopping})|${fitting}|turn|switch|put|shut|have) (.+)$`, 'i')
@@ -198,6 +202,10 @@ function byName(text: string, things: readonly Named[], scene: Vocabulary): Use 
   const going = text.match(setGoing)
   const set = going && find(going[1] ?? going[2])
   if (set && !set.rest) return { what: set.id, on: true, rest: going[3] }
+  const ending = text.match(setStill)
+  const over = ending && find(ending[1] ?? ending[2])
+  if (over && !over.rest && (ending[1] || things.find(({ id }) => id === over.id)!.on))
+    return { what: over.id, on: false, rest: ending[3] }
 
   const [, start, stop, fits, phrase] = text.match(change) ?? []
   const found = phrase ? find(phrase) : undefined
@@ -208,6 +216,6 @@ function byName(text: string, things: readonly Named[], scene: Vocabulary): Use 
   if (found && stop) return { what: found.id, on: false, rest: found.rest.replace(stillMoving, '') }
   // "Turn the lamp on." "Radio off."
   const said = found ?? findNamed(text, { things })
-  const way = said?.rest.match(found ? /^ (?:(on)|off|out|down)\b/i : /^ (?:(on)|off|out)\b/i)
+  const way = said?.rest.match(/^shut/i.test(text) ? /^ (?:off|down)\b/i : /^ (?:back )?(?:(on)|off|out)\b/i)
   return said && way ? { what: said.id, on: !!way[1], rest: said.rest.slice(way[0].length) } : undefined
 }

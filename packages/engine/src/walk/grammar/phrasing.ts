@@ -76,7 +76,7 @@ export const politeAsk = opens([
   "(?:can|could|will|would|won't|can't|couldn't) you(?! walk[\\s.!?]*$)",
   'if you (?:can|could|would)(?: just| please)?(?= \\w)',
   // "Let's dance" is a dance. "Let's go home" and "let's move on" are about the visitor's day.
-  "(?:let(?:'s| us)|(?:can|could|shall|should|will|why don't|how about) we)(?! (?:go (?:back )?home|(?:go|move) (?:forwards?|on))\\b)"
+  "(?:let(?:'s| us)|(?:can|could|shall|should|will|why don't|how about) we)(?! (?:go (?:back )?home|(?:go|move) (?:forwards?|on)|move(?=[\\s.!?]*$))\\b)"
 ])
 
 /** What people put before an order without meaning anything by it. */
@@ -102,6 +102,7 @@ export const opener = opens([
   'i (?:mean|meant|think|guess)',
   // "I said sit down." In "I said sit down and he sat down" somebody tells a story.
   'i said(?= (?:(?!(?:and|but|he|she|they|we|him|her|them)\\b)\\S+ ?){1,7}$)',
+  "i(?: told|'m telling| am telling| asked) you to(?= (?:stop|be quiet|shut up|wait|stay)\\b[^,.;]{0,25}[.!]*$)",
   'do me a favou?r(?: and)?',
   'go ahead and|feel free to',
   "(?:remember|be sure|make sure|don't forget) to",
@@ -115,11 +116,20 @@ export const opener = opens([
   'you (?:can|could|should|may|might|must|need to|have to)',
   "(?:when|once|as soon as) you(?:'re| are|'ve| have) (?:done|finished|ready|(?:got )?there|arrived)",
   "if you (?:(?:can|could|would)(?=,)|like|want|please|(?:do not|don't|wouldn't) mind)",
-  // What comes before a second thought.
-  "no(?:pe)?(?=[,.!]| (?:no|stop|stay|wait|don't)\\b| \\w+ \\w)",
+  // What comes before a second thought. "No music please" is one thing, and the opposite of "music please".
+  "no(?:pe)?(?=[,.!]| (?:no|stop|stay|wait|don't)\\b| (?!\\w+ (?:please|thanks|thank you|today|now)\\b)\\w+ \\w)",
   'no (?:problem|worries)',
   'not (?:there|here|that way|that one|like that|now)',
   'never ?mind|forget (?:it|that)|scratch that|on second thoughts?'
+])
+
+/** What people cry out before a stop: "God, stop!" Before anything else it is only talk: "wow, dance music". */
+export const cry = opens([
+  '(?:ha){2,}h?|(?:ha )+ha|lol|omg|a{2,}h+|o+w+|ouch|ugh+|e+w+|eek|yikes|wh?oops(?:ie)?|oops(?:ie)?|wow|a+r+g+h+',
+  '(?:whoa+h?|woah+)(?: there)?',
+  '(?:oh )?(?:my )?(?:god|gosh|goodness)(?: me)?|jesus|christ|damn(?: it)?|dammit|bloody hell|hell',
+  "for (?:(?:god|heaven|goodness|christ|pete)(?:'?s)?|crying out loud|the love of god)(?: sake)?",
+  "seriously|honestly|dude|man|bro|guys|enough|no more|(?:i'm|i am) (?:serious|warning you|begging you)|i beg you"
 ])
 
 /** "Go and sit", "come and dance": the walk goes without saying. */
@@ -173,10 +183,13 @@ export const tail = new RegExp(
   'i'
 )
 const swift = 'quick(?:ly|er)?|fast(?:er)?|briskly|in a hurry|hurry(?: up)?'
-const gentle = 'slow(?:ly|er)?|carefully|gently|quietly|softly'
-/** "Go to the window as fast as you can." */
+const gentle =
+  'slow(?:ly|er)?(?: (?:and|but) (?:easy|steady|sure|gentle|careful(?:ly)?))?|carefully|gently|quietly|softly'
+/** "Go to the window as fast as you can." Not "come here, slow down", nor "come here, quick question". */
 export const adverb = new RegExp(
-  `^[, ]*\\b(?:but )?(?:(?:very|really|real|super|so|nice and|as|a (?:little )?bit|a little|more) )*(?:(${swift})|(?:${gentle}))(?: as (?:you can|possible))?\\b`,
+  '^[, ]*\\b(?:but )?(?:(?:very|really|real|super|so|nice and|as|a (?:little )?bit|a little|more) )*' +
+    `(?:(${swift})|(?:${gentle}))(?: as (?:you can|possible))?\\b` +
+    '(?! down\\b)(?<!\\b(?:quick|fast|slow)(?= (?:question|one|thing|word|note|favou?r|chat|story|joke|dance|song|check)\\b))',
   'i'
 )
 /** "Spin around three times." */
@@ -242,6 +255,10 @@ export const slip =
 /** The few things that take a stop back. "Stop! Don't move." is a stop said twice. */
 export const unstop =
   /\b(?:never ?mind|scratch that|cancel that|forget (?:it|that)|(?:i|i've|i have) changed my mind|keep going|carry on)\b/i
+
+/** "Stop talking and listen to me" is all one wish. */
+export const listening =
+  /^(?:just |please )*listen(?: (?:up|to me|for (?:once|a (?:bit|while|(?:moment|minute|second|sec)))|please|now|instead))*[\s.!]*$/i
 
 /** Where a clause ends: at a comma, a full stop, or a word that joins two of them. */
 export const boundary =

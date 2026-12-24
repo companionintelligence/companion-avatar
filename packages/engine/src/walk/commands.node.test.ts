@@ -44,7 +44,31 @@ describe('a stop is obeyed however it is worded', () => {
     'Stop dancing',
     'Stop right now!',
     'You can stop now.',
-    "Stop! Don't move."
+    "Stop! Don't move.",
+    // What people cry out before it.
+    'Haha stop',
+    'Oh my God, stop!',
+    'God, stop!',
+    'Ow stop',
+    'Ugh, stop it!',
+    'Oops, stop.',
+    'lol stop',
+    'Woah stop',
+    'Wow, stop',
+    'Dude, stop!',
+    'Seriously, stop it.',
+    "For God's sake, stop!",
+    'Whoa!',
+    'Woah',
+    'Whoa there!',
+    // At the end of something else.
+    'I like it here. Stop!',
+    'What is that? Stop!',
+    'June my friend, stop!',
+    'I told you to stop!',
+    'Stop what you are doing',
+    'Make it stop!',
+    'Stop reading'
   ])('stop: %s', (text) => expect(hear(text, bay)).toEqual(only({ do: 'stop' })))
 
   test.each([
@@ -66,13 +90,60 @@ describe('a stop is obeyed however it is worded', () => {
     "Please don't move.",
     "Don't come any closer.",
     'Hold still',
-    'June, please wait here.'
+    'June, please wait here.',
+    'Wait ten seconds',
+    'Wait 5 seconds, please.',
+    'Hold on for a minute',
+    'Give me ten seconds.',
+    'Hold your horses!'
   ])('stay: %s', (text) => expect(hear(text, bay)).toEqual(only({ do: 'stay' })))
 
-  test.each(['Be quiet.', 'Stop talking', 'Shush', 'Quiet please', 'Okay, stop talking now.'])(
-    'quiet: %s',
-    (text) => expect(hear(text, bay)).toEqual(only({ do: 'quiet' }))
+  test.each([
+    'Be quiet.',
+    'Stop talking',
+    'Shush',
+    'Quiet please',
+    'Okay, stop talking now.',
+    'Stop talking and listen.',
+    'Stop talking and listen to me!',
+    'Be quiet and listen for a moment',
+    'The children are asleep, quiet please'
+  ])('quiet: %s', (text) => expect(hear(text, bay)).toEqual(only({ do: 'quiet' })))
+
+  test.each([
+    'Stop the tour',
+    'Stop this tour!',
+    'Cancel the tour',
+    'Quit the tour.',
+    'End the tour, please.',
+    'Can you stop the tour?',
+    "Let's end the tour here",
+    'I want to stop the tour',
+    'No more tour',
+    "That's enough of the tour",
+    'Stop touring',
+    'Stop showing me around',
+    'Stop the dance'
+  ])('ends what is going on, and starts nothing: %s', (text) =>
+    expect(hear(text, bay)).toEqual(only({ do: 'stop' }))
   )
+
+  test('a stop with another order keeps the order', () => {
+    expect(hear('Stop the tour and sit on the bench', bay).actions).toEqual([
+      { do: 'stop' },
+      { do: 'sit', on: 'bench' }
+    ])
+    expect(hear('Whoa, slow down!', bay)).toEqual(only({ do: 'pace', pace: 'slower' }))
+    expect(hear('Wait, slow down!', bay).actions).toEqual([{ do: 'stay' }, { do: 'pace', pace: 'slower' }])
+    expect(hear('Follow me but slow down', bay).actions).toEqual([
+      { do: 'follow' },
+      { do: 'pace', pace: 'slower' }
+    ])
+    expect(hear('Come here, quick question', bay)).toEqual({
+      actions: [{ do: 'come' }],
+      question: 'quick question'
+    })
+  })
 
   test('a stop with a question keeps the question', () => {
     expect(hear('Stop. What was that noise?', bay)).toEqual({
@@ -97,7 +168,20 @@ describe('a stop is obeyed however it is worded', () => {
     'How do I stop a nosebleed?',
     'Where does the bus stop?',
     'Cancel my appointment.',
-    'Stay hungry, stay foolish.'
+    'Stay hungry, stay foolish.',
+    'Whoa, that’s cool!',
+    'Whoa, nice place.',
+    'Haha that was funny',
+    'Oh my God, this is beautiful',
+    'Seriously, dance is an art',
+    'Wow, dance music!',
+    'The sign said: stop!',
+    'Stop the tour of Paris',
+    'Cancel the tour bus',
+    'I can’t stop laughing',
+    'Never stop',
+    'Stop and smell the roses',
+    'Sit down… no, cancel that.'
   ])('not a stop: %s', (text) => expect(hear(text, bay)).toEqual({ actions: [], question: text }))
 })
 
@@ -723,14 +807,30 @@ describe('starting and stopping what is in the scene', () => {
     ['Play the record player', 'turntable', true],
     ['Spin the wheel', 'wheel', true],
     ['Stop the wheel! Stop it!', 'wheel', false],
-    ['switch off the lamp turn it off', 'lamp', false]
+    ['switch off the lamp turn it off', 'lamp', false],
+    ['Turn the lamp back off', 'lamp', false],
+    ['Turn the record player back on', 'turntable', true],
+    ['Turn back on the lamp', 'lamp', true],
+    ['Shut down the record player', 'turntable', false],
+    ['Shut the record player down', 'turntable', false],
+    ['Mute the record player', 'turntable', false],
+    ['Make the wheel stop', 'wheel', false]
   ])('%s', (text, what, on) => expect(hear(text, shop)).toEqual(use(what as string, on as boolean)))
 
   test('"it" is the last thing the avatar was sent to', () => {
     expect(hear('Turn it on', { ...shop, it: 'lamp' })).toEqual(use('lamp', true))
     expect(hear('Now switch it off again', { ...shop, it: 'lamp' })).toEqual(use('lamp', false))
+    expect(hear('Turn it back on', { ...shop, it: 'lamp' })).toEqual(use('lamp', true))
     expect(hear('Turn it on', shop).actions).toEqual([])
     expect(hear('Turn it on', { ...shop, it: 'bins' }).actions).toEqual([])
+  })
+
+  test('"no lamp, please" puts out one that is lit, and lights none', () => {
+    const lit = { ...shop, things: shop.things!.map((thing) => ({ ...thing, on: thing.id === 'lamp' })) }
+    for (const text of ['No lamp please', 'No more lamp', 'Enough of the lamp']) {
+      expect(hear(text, lit), text).toEqual(use('lamp', false))
+      expect(hear(text, shop).actions, text).toEqual([])
+    }
   })
 
   test('comes after other orders, and before a question', () => {
@@ -754,7 +854,11 @@ describe('starting and stopping what is in the scene', () => {
     'Light the wheel',
     'The lamp down there',
     'Do you play music at weddings?',
-    'I like to play a record on Sundays'
+    'I like to play a record on Sundays',
+    // How loud something plays is not whether it plays.
+    'Turn the record player down',
+    'Turn down the record player a bit',
+    'Turn everything down'
   ])('conversation: %s', (text) => expect(hear(text, shop).actions).toEqual([]))
 
   test('a stop is still a stop', () => {
@@ -917,6 +1021,25 @@ describe('what people say in a room', () => {
     }
   })
 
+  test.each([
+    'Take a tour',
+    "Let's take a tour!",
+    'I’d like to take the tour',
+    'Can we go on a tour?',
+    "Let's take a tour of the kitchen",
+    'Do you give tours?',
+    'Is there a tour?',
+    'Start the tour over',
+    'Another tour, please'
+  ])('a tour: %s', (text) => expect(hear(text, kitchen)).toEqual(only({ do: 'tour' })))
+
+  test('one stop is passed over while there is a round', () => {
+    for (const text of ['Skip', 'Skip it', 'Skip this one', 'Skip ahead, please']) {
+      expect(hear(text, kitchen), text).toEqual(only({ do: 'tour', stops: 1 }))
+      expect(hear(text, { ...kitchen, moved: true }).actions, text).toEqual([])
+    }
+  })
+
   test('there is no tour of an empty room', () => {
     for (const text of ['Give me a tour', 'What else is there?', 'Next'])
       expect(hear(text, { things: [{ id: 'chair', words: ['chair'], seat: true }] }).actions, text).toEqual(
@@ -967,7 +1090,10 @@ describe('what people say in a room', () => {
     'Run along',
     'Smile more often',
     'Make a happy ending for the story',
-    'Take a tour of Paris'
+    'Take a tour of Paris',
+    'Let’s take a tour of Paris',
+    'Do you have tour dates?',
+    'Tour the world'
   ])('conversation: %s', (text) =>
     expect(hear(text, { ...kitchen, paused: true })).toEqual({ actions: [], question: text })
   )
@@ -1037,6 +1163,16 @@ describe('ordinary talk in the words of an order', () => {
     'Can we go home now?',
     'Let’s go home',
     'Let’s move forward',
+    'Let’s move',
+    'Cross the street',
+    'Go where I please',
+    'I need a break',
+    'Give me a break',
+    'Rest in peace',
+    'Keep up the good work',
+    'Find me a recipe',
+    'Half the size of a house',
+    'Stay away from drugs',
     'Turn left and you’ll see it',
     'This way we save money',
     'Go to the sea and sit in the sand',
@@ -1123,7 +1259,22 @@ describe('orders as people really give them', () => {
     ['Just a moment', { do: 'stay' }],
     ['Put your hand down', { do: 'stop' }],
     ['Come with me to the lamp', { do: 'go', to: 'lamp' }],
-    ['Turn on the stove', { do: 'use', what: 'stove', on: true }]
+    ['Turn on the stove', { do: 'use', what: 'stove', on: true }],
+    // Other words for the same.
+    ['Walk across the room', { do: 'explore' }],
+    ['Come to the middle', { do: 'home' }],
+    ['Come and stand by my side', { do: 'come' }],
+    ['Turn away', { do: 'turn', side: 'around' }],
+    ['Stand where I tapped', { do: 'there' }],
+    ['Go where I point', { do: 'there' }],
+    ['Take a break', { do: 'sit' }],
+    ['Rest for a moment', { do: 'sit' }],
+    ['Lead the way', { do: 'tour' }],
+    ['Keep up!', { do: 'pace', pace: 'faster' }],
+    ['Be half your size', { do: 'size', size: 'smaller' }],
+    ['Be a giant!', { do: 'size', size: 'bigger' }],
+    ['Stay back!', { do: 'back' }],
+    ['Slow dance with me', { do: 'perform', move: 'dance' }]
   ])('%s', (text, ...actions) => expect(hear(text, home)).toEqual({ actions, question: '' }))
 
   test.each<[string, Action, string]>([

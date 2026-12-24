@@ -60,16 +60,18 @@ function* layers(text: string, vocative?: RegExp) {
   let words = text
   let asked = false
   let direct = true
-  yield { words, asked, direct }
+  let cried = false
+  yield { words, asked, direct, cried }
   for (let i = 0; i < 8; i++) {
-    const cut = [vocative, say.opener, say.politeAsk, say.goAnd].find((lead) => lead?.test(words))
+    const cut = [vocative, say.opener, say.cry, say.politeAsk, say.goAnd].find((lead) => lead?.test(words))
     if (!cut) return
     asked ||= cut === say.politeAsk
+    cried ||= cut === say.cry
     direct &&= !/\b(?:you|to)\b/i.test(words.match(cut)![0])
     const doing = cut === say.politeAsk || /^(?:start|try|keep)\b/i.test(words)
     words = words.replace(cut, '')
     if (doing) words = say.plainly(words)
-    yield { words, asked, direct }
+    yield { words, asked, direct, cried }
   }
 }
 const heart = (text: string, vocative?: RegExp) => [...layers(text, vocative)].at(-1)!.words
@@ -88,6 +90,7 @@ function read(text: string, reading: Reading): Heard | undefined {
     for (const [said, how] of ways)
       for (const rule of rules) {
         if (rule.direct && (reading.loose || !layer.direct)) continue
+        if (layer.cried && !rule.stop && !rule.cried) continue
         const hit = said.match(rule.re)
         const order = hit && rule.to(hit, scene)
         if (!order) continue
@@ -256,6 +259,7 @@ function halt(action: Action, rest: string, addressed: boolean, reading: Reading
   if (!end?.next) return undefined
   const { next, runs } = end
   if (say.reported.test(next)) return false
+  if (say.listening.test(next)) return { actions: [action], question: '' }
   const more = read(next, { ...reading, depth: reading.depth - 1 })
   if (more) {
     // A second stop says the same thing louder.
@@ -329,11 +333,26 @@ const asking =
 function atTheEnd(text: string, reading: Reading): Heard | undefined {
   const last =
     text.match(/^(.{2,160}?[.!?])\s+([^.!?]+[.!?]*)$/) ?? (reading.loose ? text.match(asking) : null)
-  if (!last || say.quoting.test(last[1]) || say.retraction.test(last[2])) return undefined
-  const order = read(last[2], reading)
+  const order = last && read(last[2], reading)
+  if (!order || order.question) return stopAtLast(text, reading)
+  // "What a lovely tune. Stop!" wants no answer. "Sit down... no, cancel that" is only a change of mind.
+  if (say.retraction.test(last[2]))
+    return order.actions.every(isStop) && !say.unstop.test(last[2])
+      ? { actions: order.actions, question: '' }
+      : undefined
   // "He never calls. What can I say?" asks for no list.
-  if (!order || order.question || order.actions.some((action) => action.do === 'help')) return undefined
+  if (say.quoting.test(last[1]) || order.actions.some((action) => action.do === 'help')) return undefined
   return { actions: order.actions, question: last[1].trim() }
+}
+
+/** "Theo my friend, stop!" Whatever a few words before it say, a stop at the very end is a stop. */
+function stopAtLast(text: string, reading: Reading): Heard | undefined {
+  const last = text.match(
+    /^((?:[\w']+ ){0,4}[\w']+)[,;:!]+ ((?:(?:please|just|now) )*(?:stop|freeze|halt|quiet|shut up)\b.*)$/i
+  )
+  if (!last || say.quoting.test(last[1]) || say.reported.test(last[1])) return undefined
+  const order = read(last[2], { ...reading, depth: 0 })
+  return order && !order.question && order.actions.every(isStop) ? order : undefined
 }
 
 /** "Tell me a story while you walk around" and "tell me a joke and sit down". */
