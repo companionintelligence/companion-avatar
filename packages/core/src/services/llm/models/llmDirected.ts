@@ -1,4 +1,5 @@
 import { emptyStage, hear, isStop } from '@ci-avatar/engine/walk'
+import { AppConfigState } from '../../../app/appConfig'
 import { AvatarState, nobodyHere } from '../../../components/scene/avatar/avatarState'
 import type { SceneSpec } from '../../../components/scene/environment/scenes'
 import { openScene } from '../../../components/scene/environment/scenes/openScene'
@@ -112,10 +113,16 @@ export async function llmDirected(params: LLMParams): Promise<LLMResult> {
         await loadDirectedResponses(),
         name?.includes(' ') ? undefined : name
       )
-      const unseen = nobodyHere() && (shared?.id?.startsWith('can-do') || ordered(userMessage, name))
-      directedResponse = unseen
-        ? { response: 'You can’t see me here, so I can’t move or show you anything. We can still talk.' }
-        : shared
+      if (nobodyHere() && (shared?.id?.startsWith('can-do') || ordered(userMessage, name)))
+        directedResponse = {
+          response: 'You can’t see me here, so I can’t move or show you anything. We can still talk.'
+        }
+      // In a headset nobody can ask how to be heard before they are, and there are no Controls.
+      else if (AppConfigState.get().microphone && shared?.id?.startsWith('microphone'))
+        directedResponse = {
+          response: 'I hear you. The button that turned the microphone on turns it off again.'
+        }
+      else directedResponse = shared
     }
 
     if (!directedResponse) {

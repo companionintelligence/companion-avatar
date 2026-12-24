@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
+import { AppConfigState } from '../../../app/appConfig'
 import { AvatarState } from '../../../components/scene/avatar/avatarState'
 import { AvatarOptions } from '../../../components/scene/avatar/AvatarOptions'
 import { SCENES } from '../../../components/scene/environment/scenes'
@@ -124,6 +125,16 @@ describe('a reply without a model', () => {
     } finally {
       leaveRealRoom()
       AvatarState.set(before)
+    }
+  })
+
+  it('tells nobody how to be heard who is heard', async () => {
+    const heard = 'I hear you. The button that turned the microphone on turns it off again.'
+    for (const question of ['Can you hear me?', 'Is the microphone on?', 'How do I use my voice?']) {
+      expect(repliesOf('microphone')).toContain(await ask(question))
+      AppConfigState.set((now) => ({ ...now, microphone: true }))
+      expect(await ask(question)).toBe(heard)
+      AppConfigState.set((now) => ({ ...now, microphone: false }))
     }
   })
 
