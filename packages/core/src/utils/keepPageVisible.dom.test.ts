@@ -126,11 +126,14 @@ it('lets go of the page when a button takes the focus, whatever makes the window
   expect(laid()).toEqual(whole)
 })
 
-it.each(['<input>', '<textarea></textarea>'])('leaves the buttons where they are for %s of a sheet', (other) => {
-  field(other).focus()
-  see({ height: 505, offsetTop: 100 })
-  expect(laid()).toEqual(['other', '100px', '505px'])
-})
+it.each(['<input>', '<textarea></textarea>'])(
+  'leaves the buttons where they are for %s of a sheet',
+  (other) => {
+    field(other).focus()
+    see({ height: 505, offsetTop: 100 })
+    expect(laid()).toEqual(['other', '100px', '505px'])
+  }
+)
 
 it('measures anew when the phone is turned', () => {
   const message = field('<textarea class="chat-input"></textarea>')
