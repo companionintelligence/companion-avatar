@@ -313,6 +313,10 @@
  *    whole rationale lives next to the code it governs, in
  *    packages/core/src/services/capture/captureMode.ts. What matters here:
  *
+ *    SUPERSEDED IN PART. #167 rewrote the avatar on 2026-08-16 and dropped its
+ *    part of the pin, so only the diorama's lamps are held now. The blink and
+ *    the pose drift again, and the numbers below are of the build before that.
+ *
  *    MEASURED BEFORE, three consecutive `make.sh --no-render` runs on one pinned
  *    kit, worst pair: 8 of 18 shots differed, peak delta 34/255, and the two
  *    datacenter shots differed across 7-16% of their pixels. Three named causes
@@ -487,7 +491,7 @@ export default {
       }
       window.__APP_CONFIG__ = { llm: { llm_provider: "script" } };
 
-      // Hold the scene still for the photograph — hazard 13. Read before first
+      // Hold the lamps still for the photograph — hazard 13. Read before first
       // render by packages/core/src/services/capture/captureMode.ts, which is
       // where the whole rationale lives. Set here rather than by URL so it can
       // never reach a real user, and set in the SAME init script as the LLM pin

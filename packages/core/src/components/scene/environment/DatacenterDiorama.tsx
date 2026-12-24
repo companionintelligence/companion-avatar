@@ -12,7 +12,7 @@
 import { ContactShadows, useGLTF } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, type ComponentProps } from 'react'
-import { getCaptureMode } from '../../../services/capture/captureMode'
+import { isCaptureMode } from '../../../services/capture/captureMode'
 import * as THREE from 'three'
 import {
   DioramaProps,
@@ -513,8 +513,8 @@ function AimedLight({
 function IndicatorLamp({ position, color = '#e8a24a' }: { position: [number, number, number]; color?: string }) {
   const ref = useRef<THREE.PointLight>(null)
   const phase = useMemo(() => Math.random() * Math.PI * 2, [])
-  // Null in every normal run — see services/capture/captureMode.ts.
-  const captureMode = useMemo(() => getCaptureMode(), [])
+  // False in every normal run, see services/capture/captureMode.ts.
+  const captureMode = useMemo(isCaptureMode, [])
   useFrame(({ clock }) => {
     if (!ref.current) return
     // These four lamps are the single largest source of run-to-run pixel
