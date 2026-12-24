@@ -8,7 +8,7 @@
  * `scripts/live-stories` runs this file in plain Node, which is why the grammar is imported with its `.ts`.
  */
 import { isStop, type Action, type Heard, type Vocabulary } from './grammar/orders.ts'
-import { article, escape, namedIn, speaking, spokenOf, which } from './grammar/names.ts'
+import { article, escape, namedIn, speaking, spokenOf, switchable, which } from './grammar/names.ts'
 import * as say from './grammar/phrasing.ts'
 import { rules, sideways, type Found, type Kind } from './grammar/rules.ts'
 import { mend } from './grammar/spelling.ts'
@@ -385,14 +385,12 @@ function another(action: Action, words: string, scene: Vocabulary): Found | unde
   const back = action.do === 'go' && words.match(/^back(?: (?:here|to me))?\b/i)
   if (back) return { action: { do: 'come' }, rest: words.slice(back[0].length) }
 
-  const thing = which(words, spokenOf(action, scene), action.do === 'sit')
+  const after = spokenOf(action, scene)
+  const thing = action.do === 'use' ? switchable(words, after) : which(words, after, action.do === 'sit')
   if (!thing) return undefined
   if (action.do === 'sit') return { action: { do: 'sit', on: thing.id }, rest: thing.rest }
-  const usable = scene.things?.some(({ id, use }) => use && id === thing.id)
   const key = (['to', 'at', 'what'] as const).find((key) => key in action)
-  return key && (action.do !== 'use' || usable)
-    ? { action: { ...action, [key]: thing.id } as Action, rest: thing.rest }
-    : undefined
+  return key && { action: { ...action, [key]: thing.id } as Action, rest: thing.rest }
 }
 
 /** One action for a stop said several ways. */

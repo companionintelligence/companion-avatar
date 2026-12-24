@@ -15,7 +15,7 @@ function pattern(key: string, source: () => string) {
 }
 
 /** Never "my": "look at my bike" is about the visitor's own. */
-const articles = 'the|that|this|those|these|your|our|a|an|some|another|all'
+const articles = 'the|that|this|those|these|your|our|a|an|some|another|all|both'
 export const article = new RegExp(`^(?:${articles})\\s+`, 'i')
 /** "The big window", "the old kitchen table". */
 const looks =
@@ -116,6 +116,15 @@ export const source = (kind: string, scene: Vocabulary) => {
   return /^light/i.test(kind)
     ? findNamed('light', { things })?.id
     : things?.find(({ use }) => use!.on.some((way) => /\bmusic\b/i.test(way)))?.id
+}
+
+/** What can be switched, at the start of a phrase: by its name, or "the music" for whatever plays it here. */
+export function switchable(phrase: string, scene: Vocabulary) {
+  const music = phrase.match(/^(?:(?:the|that|this|your) )?(?:music|song|tune)\b/i)
+  const player = music && source('music', scene)
+  if (player) return { id: player, rest: phrase.slice(music[0].length) }
+  const found = which(phrase, scene, false, /^(?:it|that|this|them)\b/i)
+  return found && scene.things!.some(({ id, use }) => use && id === found.id) ? found : undefined
 }
 
 /** Where something goes, after "on": "put it on the table" switches nothing. */
@@ -253,13 +262,7 @@ function* inItsWords(text: string, things: readonly Named[], scene: Vocabulary):
 }
 
 function byName(text: string, things: readonly Named[], scene: Vocabulary): Use | undefined {
-  const find = (phrase: string) => {
-    const music = phrase.match(/^(?:(?:the|that|this|your) )?(?:music|song|tune)\b/i)
-    const player = music && source('music', scene)
-    if (player) return { id: player, rest: phrase.slice(music[0].length) }
-    const found = which(phrase, scene, false, /^(?:it|that|this|them)\b/i)
-    return found && things.find(({ id }) => id === found.id) ? found : undefined
-  }
+  const find = (phrase: string) => switchable(phrase, scene)
   const going = text.match(setGoing)
   const set = going && find(going[1] ?? going[2])
   if (set && !set.rest) return { what: set.id, on: true, rest: going[3] }

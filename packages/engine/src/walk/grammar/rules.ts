@@ -1,6 +1,6 @@
 /** Every order, by the words it is given in. */
 import { FEELINGS, flip, opposite, type Action, type Feeling, type Move, type Vocabulary } from './orders.ts'
-import { findNamed, findUse, isPlace, placed, source, those, which } from './names.ts'
+import { article, findNamed, findUse, isPlace, placed, source, switchable, those, which } from './names.ts'
 import { alone, bit, howMany, moment, much, nouns, numberOf, secondsOf, span } from './phrasing.ts'
 
 /** An order, any that come with it, and the words that are left when that is not simply what follows. */
@@ -294,7 +294,7 @@ export const rules: readonly Rule[] = [
     stop: true
   },
   {
-    re: /^(?:turn|switch|shut|put) (?:(on|off|out|down) )?(?:everything(?: here)?|it all|all of (?:it|them)|them all|both(?: of them)?)(?: (on|off|out|down))?\b/i,
+    re: /^(?:turn|switch|shut|put) (?:(on|off|out|down) )?(?:everything(?: here)?|it all|all of (?:it|them)|them all|both(?: of them)?(?! (?:the|your|those|these)\b))(?: (on|off|out|down))?\b/i,
     to: (hit, scene) => {
       const way = hit[1] ?? hit[2]
       // "Turn everything down" is about how loud it is.
@@ -307,6 +307,33 @@ export const rules: readonly Rule[] = [
         ({ id }): Action => ({ do: 'use', what: id, on })
       )
       return action && { action, others }
+    }
+  },
+  // "Turn the lamp and the radio off." "Lights and music on, please."
+  {
+    re: /^(turn |switch |shut |put )?(?!(?:on|off|out|down|back)\b)(.+)$/i,
+    to: (hit, scene) => {
+      const all: string[] = []
+      let left = hit[2]
+      for (;;) {
+        const thing = switchable(left, scene)
+        if (!thing) return undefined
+        all.push(thing.id)
+        const and = thing.rest.match(/^(?:,? and|,) /i)
+        left = thing.rest.slice(and?.[0].length)
+        if (!and) break
+      }
+      const way = all.length > 1 && left.match(/^ (?:back )?(?:(on)|off|out)\b/i)
+      const rest = way ? left.slice(way[0].length) : ''
+      // "Put the lamp and the radio on the shelf." "The lamp and the radio on that side are old."
+      if (
+        !way ||
+        (way[1] && article.test(rest.trim())) ||
+        !(hit[1] || /^(?:,? (?:please|now|and|then)\b|[ .!,]*$)/i.test(rest))
+      )
+        return undefined
+      const [action, ...others] = all.map((what): Action => ({ do: 'use', what, on: !!way[1] }))
+      return { action, others, rest }
     }
   },
   // "Music, please." "Lights!" "Can we have some light?" "How about a record?"

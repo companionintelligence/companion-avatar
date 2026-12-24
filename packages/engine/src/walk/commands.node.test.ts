@@ -1130,6 +1130,36 @@ describe('starting and stopping what is in the scene', () => {
     }
   })
 
+  test('is for several things at once', () => {
+    const both = (on: boolean) => ({
+      actions: [
+        { do: 'use', what: 'lamp', on },
+        { do: 'use', what: 'turntable', on }
+      ],
+      question: ''
+    })
+    for (const text of [
+      'Turn the lamp and the record player off.',
+      'Can you switch the lamp and the music off, please?',
+      'Turn off the lamp and the music',
+      'Turn both the lamp and the music off',
+      'Turn off both the lamp and the music',
+      'Lamp and record player off, please'
+    ])
+      expect(hear(text, shop), text).toEqual(both(false))
+    expect(hear('Turn the lamp and the music back on.', shop)).toEqual(both(true))
+    expect(hear('Turn the lamp and the music off and come here.', shop).actions).toEqual([
+      ...both(false).actions,
+      { do: 'come' }
+    ])
+    // Somewhere to put them, and something to say about them.
+    for (const text of [
+      'Put the lamp and the record on the shelf',
+      'The lamp and the record on the shelf are old'
+    ])
+      expect(hear(text, shop), text).toEqual({ actions: [], question: text })
+  })
+
   test('comes after other orders, and before a question', () => {
     expect(hear('Go to the bins, then play a record', shop).actions).toEqual([
       { do: 'go', to: 'bins' },
