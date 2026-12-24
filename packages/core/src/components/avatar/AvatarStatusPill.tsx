@@ -100,6 +100,7 @@ export function AvatarStatusPill({
 
   return (
     <div
+      className="status-pill"
       role="status"
       // At rest there is nothing to tell, and while the avatar speaks the reply itself is read.
       aria-live={atRest || status === 'speaking' ? 'off' : 'polite'}

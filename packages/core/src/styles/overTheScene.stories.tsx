@@ -2,7 +2,7 @@ import { useSimpleStore } from '@hexafield/simple-store/react'
 import type { XRStore } from '@react-three/xr'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useState } from 'react'
-import { expect, userEvent, waitFor, within } from 'storybook/test'
+import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test'
 
 import { initialAppConfig } from '../app/appConfig'
 import { AvatarCaptionOverlay } from '../components/avatar/AvatarCaptionOverlay'
@@ -212,6 +212,9 @@ const meta = {
         phone: size(390, 844),
         phoneOnItsSide: size(844, 390),
         smallPhoneOnItsSide: size(667, 375),
+        phoneWithAKeyboard: size(390, 480),
+        smallPhoneWithAKeyboard: size(360, 340),
+        phoneOnItsSideWithAKeyboard: size(844, 160),
         tablet: size(768, 1024),
         smallWindow: size(900, 700),
         smallLaptop: size(1024, 768),
@@ -291,6 +294,70 @@ export const PhoneOnItsSide: Story = {
 export const SmallPhoneOnItsSide: Story = {
   args: { narrow: true, docked: false },
   globals: { viewport: { value: 'smallPhoneOnItsSide' } }
+}
+
+/**
+ * What a keyboard leaves of a phone's page belongs to the avatar and the message box, whatever is open. The rest is back
+ * when the keyboard goes, and not when the box loses the focus: a tap on Send takes it before the click comes.
+ */
+const whileWriting: Pick<Story, 'beforeEach' | 'play'> = {
+  beforeEach: ({ canvasElement }) => () => void delete canvasElement.dataset.keyboard,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement)
+    const message = page.getByRole('textbox', { name: 'Message' })
+    const send = page.getByRole('button', { name: 'Send message' })
+    const press = (name: string) => fireEvent.click(page.getByRole('button', { name }))
+    const seen = (part: string) =>
+      canvasElement.querySelector(part)?.checkVisibility({ visibilityProperty: true }) === true
+    const { pill, moves, 'Move button': move, 'control bar': bar, 'Controls button': controls } = parts
+    const rest = [pill, moves, move, bar, controls, parts['Gallery button']]
+    for (const [what, part] of [
+      ['moves', moves],
+      ['Controls', bar]
+    ]) {
+      await userEvent.click(message)
+      // It was open before the keyboard made the page as low as this. The box stays, or the keyboard would go at once.
+      press(`Show ${what}`)
+      await waitFor(() => expect(seen(part)).toBe(true))
+      await expect(message).toHaveFocus()
+      const before = rest.filter(seen)
+
+      canvasElement.dataset.keyboard = 'message'
+      await walkingOrNot(canvasElement)
+      await expect(rest.filter(seen)).toEqual([])
+      await expect(message).toHaveFocus()
+      await expect(window.innerHeight - message.getBoundingClientRect().bottom).toBeLessThan(16)
+
+      const { top } = send.getBoundingClientRect()
+      message.blur()
+      for (let frame = 0; frame < 4; frame++) await new Promise(requestAnimationFrame)
+      await expect(send.getBoundingClientRect().top).toBe(top)
+
+      delete canvasElement.dataset.keyboard
+      await expect(rest.filter(seen)).toEqual(before)
+      press(`Hide ${what}`)
+      await waitFor(() => expect(seen(part)).toBe(false))
+    }
+  }
+}
+
+export const PhoneWithAKeyboard: Story = {
+  ...Phone,
+  ...whileWriting,
+  globals: { viewport: { value: 'phoneWithAKeyboard' } }
+}
+
+export const SmallPhoneWithAKeyboard: Story = {
+  ...SmallPhone,
+  ...whileWriting,
+  args: { narrow: true, docked: false },
+  globals: { viewport: { value: 'smallPhoneWithAKeyboard' } }
+}
+
+export const PhoneOnItsSideWithAKeyboard: Story = {
+  ...PhoneOnItsSide,
+  ...whileWriting,
+  globals: { viewport: { value: 'phoneOnItsSideWithAKeyboard' } }
 }
 
 export const Tablet: Story = {

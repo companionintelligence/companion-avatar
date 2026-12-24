@@ -247,6 +247,7 @@ export { LLMSettingsState } from './config/settingsStore'
 export { SettingsPanel } from './components/control/SettingsPanel'
 
 // Utils
+export { keepPageVisible } from './utils/keepPageVisible'
 export { useHasWebGPU } from './utils/useHasWebGPU'
 export { useXRLayout } from './utils/useXRLayout'
 

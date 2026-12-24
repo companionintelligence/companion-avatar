@@ -71,7 +71,14 @@ import { rememberOnboarded, wasOnboarded } from './lib/onboardingFlag'
  * As low as a phone's page is beside its keyboard, with room for the avatar and a caption, or for the chat. A page lower
  * still leaves the caption out, and the chat has the words.
  */
-const isLow = () => window.innerWidth <= 560 && window.innerHeight <= 540 && window.innerHeight > 300
+const isLow = () => {
+  // An iPhone's keyboard lies over the window, and what can be seen gets lower. So it does while somebody zooms in.
+  const view = window.visualViewport
+  const height = view ? view.height * view.scale : window.innerHeight
+  return window.innerWidth <= 560 && height <= 540 && height > 300
+}
+/** As the style sheets see it. */
+const isUpright = () => window.matchMedia('(orientation: portrait)').matches
 
 // Module-local: only `App` is imported from this file (see main.tsx).
 const config = {
@@ -84,15 +91,20 @@ export const App = () => {
   const { isMobile } = useResponsiveLayout()
 
   const [transcriptOpen, setTranscriptOpen] = useState(false)
-  const [portrait, setPortrait] = useState(() => window.innerHeight > window.innerWidth)
+  const [portrait, setPortrait] = useState(isUpright)
   const [low, setLow] = useState(isLow)
   useEffect(() => {
     const resize = () => {
-      setPortrait(window.innerHeight > window.innerWidth)
+      setPortrait(isUpright())
       setLow(isLow())
     }
     window.addEventListener('resize', resize)
-    return () => window.removeEventListener('resize', resize)
+    // An iPhone's keyboard changes this one alone.
+    window.visualViewport?.addEventListener('resize', resize)
+    return () => {
+      window.removeEventListener('resize', resize)
+      window.visualViewport?.removeEventListener('resize', resize)
+    }
   }, [])
 
   const [scene] = useState(openScene)

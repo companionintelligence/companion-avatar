@@ -6,6 +6,7 @@ import {
   STTSettingsState,
   TTSSettingsState,
   ThemeProvider,
+  keepPageVisible,
   loadRuntimeConfig,
   resolveLLMConfig,
   resolveSTTConfig,
@@ -72,4 +73,6 @@ async function page(): Promise<ReactElement> {
 }
 
 // React waits for the page, and what goes wrong on the way to it comes out in the boundary as well.
-createRoot(document.getElementById('root')!).render(<PageBoundary>{page()}</PageBoundary>)
+const root = document.getElementById('root')!
+keepPageVisible(root)
+createRoot(root).render(<PageBoundary>{page()}</PageBoundary>)

@@ -157,7 +157,7 @@ Compile-only check, with no team and no signing: `apps/mobile/scripts/ios-archiv
 2. `apps/web/index.html` viewport meta: add `viewport-fit=cover`. Then add `padding-bottom: env(safe-area-inset-bottom)` to the bottom Controls and input dock, and `padding-top: env(safe-area-inset-top)` to the top header. Without `viewport-fit=cover`, `env()` returns 0, so the padding alone does nothing. On the iPhone 17 Pro the Controls pill sits about 20 pt above the bottom edge, inside the 34 pt home-indicator area (estimated from the screenshot). Recheck on the simulator after the change.
 3. Production build: set `VITE_API_BASE` to the production BFF origin, and add `capacitor://localhost` to the proxy's `APP_ALLOWED_ORIGINS`. Decide `VITE_STT_REMOTE`.
 4. Store builds: no avatar needs removing or gating for licence reasons. The owner decided on 2026-11-14 that the native builds ship all of `assets/` (see Blockers).
-5. Low priority: when the keyboard opens, the avatar canvas shifts up under the status bar, so the head is clipped. Check the canvas sizing on keyboard show.
+5. Done. When the keyboard opened, the avatar canvas shifted up under the status bar, so the head was clipped. `keepPageVisible` in the core now keeps the page above the keyboard.
 
 ## Evidence
 

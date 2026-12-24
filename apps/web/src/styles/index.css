@@ -53,6 +53,13 @@ body {
   justify-content: center;
   align-items: center;
 }
+/* Beside a phone's keyboard, only what can be seen (keepPageVisible in the core). */
+#root[data-keyboard] {
+  position: fixed;
+  top: var(--page-top);
+  left: 0;
+  height: var(--page-height);
+}
 
 h1 {
   font-size: 3.2em;
