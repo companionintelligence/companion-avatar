@@ -476,6 +476,9 @@ function later(text: string, reading: Reading): Heard | undefined {
 function stopAtLast(text: string, reading: Reading): Heard | undefined {
   const last = text.match(say.atLast)
   if (!last || say.quoting.test(last[1]) || say.reported.test(last[1])) return undefined
+  // "We live in a small street, green, quiet." Only after a few words does that hush anybody.
+  if (/^(?:please |just |now )*quiet\b/i.test(last[2]) && !/^(?:[\w']+ ){0,4}[\w']+$/.test(last[1]))
+    return undefined
   const order = read(last[2], { ...reading, depth: 0 })
   return order && !order.question && order.actions.every(isStop) ? order : undefined
 }

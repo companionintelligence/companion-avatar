@@ -157,7 +157,7 @@ export const cry = opens([
 
 /** "Go and sit", "come and dance": the walk goes without saying. */
 export const goAnd =
-  /^(?:go|come)(?: over)?(?: and)? (?=(?:sit|stand|wait|dance|turn|switch|light|play|start|put|take|get|grab|fetch|touch|stretch|jump|wave|bow|hide|join|meet|walk|point|have|find|smell|spin)\b|(?<=go(?: over)?(?: and)? )say\b)/i
+  /^(?:(?:go|come)(?: over)?(?: and)? (?=(?:sit|stand|wait|dance|turn|switch|light|play|start|put|take|get|grab|fetch|touch|stretch|jump|wave|bow|hide|join|meet|walk|point|have|find|smell|spin)\b)|go(?: over)?(?: and)? (?=say\b))/i
 
 /** Words that end an order without changing it. */
 export const tail = new RegExp(
@@ -213,8 +213,8 @@ const gentle =
 /** "Go to the window as fast as you can." Not "come here, slow down", nor "come here, quick question". */
 export const adverb = new RegExp(
   '^[, ]*\\b(?:but )?(?:(?:very|really|real|super|so|nice and|as|a (?:little )?bit|a little|more) )*' +
-    `(?:(${swift})|(?:${gentle}))(?: as (?:you can|possible))?\\b` +
-    '(?! down\\b)(?<!\\b(?:quick|fast|slow)(?= (?:question|one|thing|word|note|favou?r|chat|story|joke|dance|song|check)\\b))',
+    '(?!(?:quick|fast|slow) (?:question|one|thing|word|note|favou?r|chat|story|joke|dance|song|check)\\b)' +
+    `(?:(${swift})|(?:${gentle}))(?: as (?:you can|possible))?\\b(?! down\\b)`,
   'i'
 )
 /** "Spin around three times." */
@@ -384,6 +384,12 @@ export const wondering = /\b(?:what|which|how|where|who|when)\b[^.!]*\?["')]*$/i
 /** Its answer, guessed by whoever asked: "what makes you happy? Music?" Not "what's that noise? Can you stop it?" */
 export const guess = /^(?![^.!?]*\b(?:(?:can|could|will|would|may|shall) (?:you|we|i)|please)\b)[^.!?]*\?/i
 
+const theySay =
+  '(?:sa(?:id|ys|ying)|t(?:old|ells|elling)|ask(?:ed|s)|shout(?:ed|s)|yell(?:ed|s)|whisper(?:ed|s)|repl(?:ied|ies)|' +
+  "answer(?:ed|s)|warn(?:ed|s)|wr(?:ote|ites)|goes like|(?:it|is|was|are|were|'s) called|(?:they|people|always|used to) say)" +
+  `(?: (?:(?:to|at) )?(?:me|us|you|${others}))?` +
+  '(?: (?:it|this|one|two|three|several|the|same|following|something|things?|words?|loudly|again|always|once|every|all|day|time))*' +
+  '[.,:;!?]*$'
 /**
  * What leads up to somebody else's words: "then he told me", "my sister was like", "what does the sign say?", "she
  * had one rule", "my advice is", or a quotation that is not closed yet. After "he said he likes it" it is the visitor
@@ -397,15 +403,10 @@ export const quoting = new RegExp(
     '\\b(?:was|were) (?:shouting|yelling)[.,:;!?]*$|' +
     '(?:^|[,.!?] |\\b(?:and|then|so) )(?:i (?:thought|shouted|yelled|cried|whispered)|(?:he|she)(?: just)? goes)[,:]*$|' +
     "\\b(?:there|it|that)(?:'s| is| was) an? (?:\\w+ )?(?:sign|button|notice|label)[.,:;!?]*$|" +
-    '(?<!\\b(?:i|you|we|they|he|she|it|that|this|there) )\\b(?:is|are|was|were)[,:]*$|' +
+    '(?:^|\\s)(?!(?:i|you|we|they|he|she|it|that|this|there) )\\S+ (?:is|are|was|were)[,:]*$|' +
     "(?:\\b(?:am|is|are|was|were)|'(?:m|s|re)) (?:(?:just|all|so) )?like[,:]*$|" +
     "\\b(?:i|he|she|we|they)(?: (?:am|is|are|was|were)|'(?:m|s|re)) all[,:]*$|" +
-    "(?<!\\b(?:i|you|we)(?:'\\w+)? (?:\\w+ )?)" +
-    '\\b(?:sa(?:id|ys|ying)|t(?:old|ells|elling)|ask(?:ed|s)|shout(?:ed|s)|yell(?:ed|s)|whisper(?:ed|s)|repl(?:ied|ies)|' +
-    "answer(?:ed|s)|warn(?:ed|s)|wr(?:ote|ites)|goes like|(?:it|is|was|are|were|'s) called|(?:they|people|always|used to) say)" +
-    `(?: (?:(?:to|at) )?(?:me|us|you|${others}))?` +
-    '(?: (?:it|this|one|two|three|several|the|same|following|something|things?|words?|loudly|again|always|once|every|all|day|time))*' +
-    '[.,:;!?]*$',
+    `^(?!(?:.*\\W)?(?:i|you|we)(?:'\\w+)? (?:\\w+ )?${theySay}).*\\b${theySay}`,
   'i'
 )
 
@@ -435,7 +436,7 @@ export const statement = new RegExp(
 export const unfinished = /\b(?:if|when(?:ever)?|until|unless|before|after|while|once|than|as soon as) /i
 /** What somebody else does or says, which may be a story: "she looked at me, come here". */
 export const theirs = new RegExp(
-  `${openly}(?:they|he|she)\\b|\\b(?<!\\b(?:i|you|we) )(?:sa(?:id|ys|ying)|t(?:old|ells|elling)|ask(?:ed|s)|remind(?:ed|s))\\b`,
+  `${openly}(?:they|he|she)\\b|(?:^|(?:^|\\s)(?!(?:i|you|we) )\\S+ )(?:sa(?:id|ys|ying)|t(?:old|ells|elling)|ask(?:ed|s)|remind(?:ed|s))\\b`,
   'i'
 )
 /**
@@ -450,15 +451,9 @@ export const explained = new RegExp(
     '\\b(?:one|two|three|four|five|same) (?!(?:minute|second|hour|day|week|month|year)s?\\b)\\w+(?: (?:i|you|we) \\w+)?$',
   'i'
 )
-/**
- * A stop at the very end, and all that was said before it. "Quiet" may belong to that and counts only after a few
- * words: "we live in a small street, green, quiet".
- */
-export const atLast = new RegExp(
-  '^(.+?)[,;:!]+ ((?:(?:please|just|now) )*(?:stop|freeze|halt|shut up|(?:be|keep) quiet|(?:hold|hang) on|hold (?:it|still)|' +
-    "wait(?= \\w)|stay (?:t?here|put|where you are)|(?:don't|do not) move|(?<=^(?:[\\w']+ ){0,4}[\\w']+[,;:!]+ (?:please |now )?)quiet)\\b.*)$",
-  'i'
-)
+/** A stop at the very end, and all that was said before it. */
+export const atLast =
+  /^(.+?)[,;:!]+ ((?:(?:please|just|now) )*(?:stop|freeze|halt|shut up|quiet|(?:be|keep) quiet|(?:hold|hang) on|hold (?:it|still)|wait(?= \w)|stay (?:t?here|put|where you are)|(?:don't|do not) move)\b.*)$/i
 /** "It's dark in here can you light the lamp", up to its request. In "how fast can you run" there is none. */
 export const lead =
   /^(?!(?:how|what|where|when|why|who|which|if)\b).{2,160}?\b(?!(?:how|what|where|when|why|who|which|that|if|whether|and|or|than|as|is|was|the|an?)\b)[\w']+ (?=(?:(?:can|could|would|will) you|please) .)/i
