@@ -162,7 +162,8 @@ const talking = 1.6
 const wobble = 0.15
 
 const sameSeats = (a: readonly Seat[], b: readonly Seat[]) =>
-  a.length === b.length && a.every((seat, i) => seat.id === b[i].id && distance(seat, b[i]) < wobble)
+  a.length === b.length &&
+  a.every((seat, i) => seat.id === b[i].id && distance(seat, b[i]) < wobble && !seat.from === !b[i].from)
 
 /** In the visitor's own room the avatar gets a place on their floor, and walks between their furniture. */
 function InRoom({ origin, voice, name, headHeight }: SessionProps) {

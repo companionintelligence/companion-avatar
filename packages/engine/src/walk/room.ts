@@ -70,49 +70,109 @@ const sittable = { least: 0.28, most: 0.6 }
 /** Room a seated body takes to each side, and how far behind the front edge its hips go, metres. */
 const [elbow, inset] = [0.3, 0.2]
 
-/** Where along a seat to sit: over its long side, near the middle of it, with floor in front to come from. */
-function sitOn(points: readonly Point[], area: Area, viewer: Point): Pose | undefined {
+/** Whether a surface stands in the way of somebody on a floor at this level. */
+const inTheWay = ({ label, points }: Surface, level: number) => {
+  const heights = points.map((p) => p.y - level)
+  return label !== 'door' && Math.min(...heights) < 1.9 && Math.max(...heights) > 0.13
+}
+
+/** What legs keep from a table that the body leans over, and a body from anything taller, metres. */
+const slim = { least: 0.1, body: 0.22, knee: 0.6 }
+/** How far somebody goes along a gap that is too narrow for a walk, metres. */
+const edging = 0.8
+
+/** Tells whether somebody gets straight from one spot to another between things that a walk would keep clear of. */
+function squeezes(surfaces: readonly Surface[], level: number, { bounds, circles }: Area) {
+  const things = surfaces.filter((surface) => inTheWay(surface, level))
+  const all = [
+    ...bounds.map((outline) => ({ outline, keep: slim.body })),
+    ...things.map(({ upright, points }) => ({
+      outline: points,
+      keep: !upright && points.every((p) => p.y - level < slim.knee) ? slim.least : slim.body
+    }))
+  ]
+  return (a: Point, b: Point) =>
+    !circles.some((c) => segmentDistance(c, a, b) < slim.body + c.radius) &&
+    !all.some(
+      ({ outline, keep }) =>
+        crosses(a, b, outline) ||
+        outline.some((p, i) => {
+          const q = outline[(i + 1) % outline.length]
+          return Math.min(segmentDistance(p, a, b), segmentDistance(a, p, q), segmentDistance(b, p, q)) < keep
+        })
+    )
+}
+
+/**
+ * Where along a seat to sit: over its long side, near the middle of it, with floor in front to come from. When a low
+ * table stands before all of it, the way in is `from` an end.
+ */
+function sitOn(
+  points: readonly Point[],
+  area: Area,
+  viewer: Point,
+  fits: (a: Point, b: Point) => boolean
+): (Pose & Pick<Seat, 'from'>) | undefined {
   const centre = { x: middle(points.map((p) => p.x)), z: middle(points.map((p) => p.z)) }
   const edges = points.map((from, i) => ({ from, to: points[(i + 1) % points.length] }))
   const longest = Math.max(...edges.map(({ from, to }) => distance(from, to)))
-  let best: Pose | undefined
-  let least = Infinity
-  for (const { from, to } of edges) {
-    const length = distance(from, to)
-    if (length < 0.4 || length < longest * 0.8) continue
-    const along = heading(from, to)
-    const half = step(from, along, length / 2)
-    const side = along + Math.PI / 2
-    const out = distance(step(half, side, 0.1), centre) > distance(half, centre) ? side : side + Math.PI
-    const spare = Math.max(0, length / 2 - elbow)
-    for (let off = -spare; off <= spare + 1e-6; off += spare / 8 || 1) {
-      const hips = step(step(half, along, off), out, -inset)
-      const feet = step(hips, out, seatDepth)
-      // The visitor may be sitting here.
-      if (Math.min(distance(hips, viewer), distance(feet, viewer)) < abreast) continue
-      // Floor on the far side of a wall, or of a narrow table, is not in front of it.
-      const front = step(hips, out, inset + 0.01)
-      const open = (spot: Point) =>
-        free(spot, area) && !area.objects.some((thing) => crosses(front, spot, thing))
-      if (![0.2, 0.3, 0.42, 0.55].some((ahead) => open(step(feet, out, ahead)))) continue
-      // A couch in the middle of a room is sat on from the visitor's side.
-      const cost = Math.abs(off) + distance(feet, viewer) * 0.3
-      if (cost >= least) continue
-      least = cost
-      best = { ...hips, yaw: Math.atan2(Math.sin(out), Math.cos(out)) }
-    }
+  const places = edges
+    .flatMap(({ from, to }) => {
+      const length = distance(from, to)
+      if (length < 0.4 || length < longest * 0.8) return []
+      const along = heading(from, to)
+      const half = step(from, along, length / 2)
+      const side = along + Math.PI / 2
+      const out = distance(step(half, side, 0.1), centre) > distance(half, centre) ? side : side + Math.PI
+      const spare = Math.max(0, length / 2 - elbow)
+      return Array.from({ length: 17 }, (_, i) => {
+        const off = ((i - 8) / 8) * spare
+        const hips = step(step(half, along, off), out, -inset)
+        const feet = step(hips, out, seatDepth)
+        // A couch in the middle of a room is sat on from the visitor's side.
+        return { hips, feet, along, out, cost: Math.abs(off) + distance(feet, viewer) * 0.3 }
+      })
+    })
+    // The visitor may be sitting here.
+    .filter(({ hips, feet }) => Math.min(distance(hips, viewer), distance(feet, viewer)) >= abreast)
+    .sort((a, b) => a.cost - b.cost)
+  const pose = ({ hips, out }: (typeof places)[number]): Pose => ({
+    ...hips,
+    yaw: Math.atan2(Math.sin(out), Math.cos(out))
+  })
+  const open = places.find(({ hips, feet, out }) => {
+    // Floor on the far side of a wall, or of a narrow table, is not in front of it.
+    const front = step(hips, out, inset + 0.01)
+    return [0.2, 0.3, 0.42, 0.55]
+      .map((ahead) => step(feet, out, ahead))
+      .some((spot) => free(spot, area) && !area.objects.some((thing) => crosses(front, spot, thing)))
+  })
+  if (open) return pose(open)
+  for (const place of places) {
+    const { feet, along, out } = place
+    if (!fits(feet, feet)) continue
+    for (let far = 0.1; far <= edging; far += 0.1)
+      for (const way of [along, along + Math.PI])
+        for (const ahead of [0.06, 0.16, 0.26]) {
+          const from = step(step(feet, way, far), out, ahead)
+          // Not past the visitor's knees.
+          if (!free(from, area) || !fits(from, feet) || segmentDistance(viewer, from, feet) < abreast)
+            continue
+          return { ...pose(place), from }
+        }
   }
-  return best
+  return undefined
 }
 
 /** The places to sit among what the device has named, for a floor at this level. */
 export function seatsIn(surfaces: readonly Surface[], level: number, area: Area, viewer: Point): Seat[] {
   const seats: Seat[] = []
+  const fits = squeezes(surfaces, level, area)
   for (const { label = '', upright, points } of surfaces) {
     const kind = seating[label]
     const height = middle(points.map((p) => p.y)) - level
     if (!kind || upright || height < sittable.least || height > sittable.most) continue
-    const pose = sitOn(points, area, viewer)
+    const pose = sitOn(points, area, viewer, fits)
     const same = seats.filter((seat) => seat.label === kind.label).length
     if (pose) seats.push({ id: same ? `${label}-${same + 1}` : label, ...kind, ...pose, height })
   }
@@ -289,7 +349,7 @@ export class Room {
           Math.abs(low - this.level) < 0.12
         )
           floors.push(points)
-        else if (label !== 'door' && low < this.level + 1.9 && high > this.level + 0.13)
+        else if (inTheWay({ label, upright, points }, this.level))
           walls.push(...(upright ? cutOut(points, this.doors) : [points]))
       }
       const here = floors.find((floor) => inside(viewer, floor))

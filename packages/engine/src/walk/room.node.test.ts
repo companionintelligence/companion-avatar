@@ -2,7 +2,7 @@ import { Matrix4, PerspectiveCamera, Vector3 } from 'three'
 import { describe, expect, test } from 'vitest'
 import type { Action } from './commands'
 import { Director, emptyStage, seatDepth, type Pose, type StageEvent } from './director'
-import { Walker, apart, distance, free, heading, route, step, type Point } from './navigation'
+import { Walker, apart, delta, distance, free, heading, route, step, type Point } from './navigation'
 import { walkRelative } from './relative'
 import { Room, floorLevel, seatAt, seatsIn, type Surface } from './room'
 
@@ -152,6 +152,70 @@ describe('somewhere to sit in a real room', () => {
     expect(seatAt({ x: 1.1, z: -0.35 }, surfaces, seats)).toBeUndefined()
     expect(seatAt({ x: 0, z: 1 }, surfaces, seats)).toBeUndefined()
     expect(seatAt(undefined, surfaces, seats)).toBeUndefined()
+  })
+
+  describe('behind a coffee table as long as the couch', () => {
+    const table = flat(0.45, rect(1.1, 0, 0.6, 1.8), 'table')
+    const room = area(couch, table)
+    const seats = seatsIn([couch, table], 0, room, visitor)
+    const sitting = () => {
+      const director = new Director(
+        { ...emptyStage, start: { x: -1, z: -2, yaw: 0 }, seats },
+        { solid: true }
+      )
+      const frame = { viewer: visitor, look: Math.PI / 2, area: room }
+      const run = (seconds: number, until: () => boolean) => {
+        for (let t = 0; t < seconds && !until(); t += 1 / 60) {
+          director.tick(1 / 60, frame)
+          // Legs in the gap keep a hand's breadth from the table and the couch.
+          expect(free(director.position, room, -0.2)).toBe(true)
+        }
+      }
+      director.tick(0.02, frame)
+      director.order({ do: 'sit' })
+      return { director, run }
+    }
+
+    test('has a way in from the end', () => {
+      expect(seats).toHaveLength(1)
+      const [seat] = seats
+      expect(free(seat.from!, room)).toBe(true)
+      expect(distance(seat.from!, step(seat, seat.yaw, seatDepth))).toBeLessThan(0.81)
+    })
+
+    test('is gone in to with the face forward, and left again the same way', () => {
+      const { director, run } = sitting()
+      run(20, () => director.posture === 'seated')
+      expect(director.posture).toBe('seated')
+      expect(delta(director.yaw, seats[0].yaw)).toBeCloseTo(0)
+      director.order({ do: 'come' })
+      run(20, () => director.posture === 'stand' && director.status === 'Ready')
+      expect(free(director.position, room)).toBe(true)
+      expect(distance(director.position, visitor)).toBeLessThan(1.6)
+    })
+
+    test('leaves nobody stuck in the gap who is told to stop there', () => {
+      const { director, run } = sitting()
+      run(20, () => !free(director.position, room))
+      expect(director.posture).toBe('stand')
+      director.order({ do: 'stop' })
+      run(4, () => false)
+      expect(free(director.position, room)).toBe(true)
+    })
+
+    test('is not for squeezing past a visitor, or anything tall', () => {
+      // On the couch at the end that it would come in by, so it takes the other one.
+      const there = { x: 2, z: Math.sign(seats[0].z || 1) * 0.6 }
+      const [other] = seatsIn([couch, table], 0, room, there)
+      expect(Math.sign(other.z)).toBe(-Math.sign(there.z))
+      const tall = flat(1.1, rect(1.1, 0, 0.6, 1.8), 'shelf')
+      expect(seatsIn([couch, tall], 0, area(couch, tall), visitor)).toEqual([])
+    })
+  })
+
+  test('is found on a chair just as wide as somebody who sits', () => {
+    const chair = flat(0.45, rect(0, -1, 0.6, 0.6), 'chair')
+    expect(seatsIn([chair], 0, area(chair), visitor)).toHaveLength(1)
   })
 
   test('is nowhere with no clear floor in front, or at the wrong height', () => {

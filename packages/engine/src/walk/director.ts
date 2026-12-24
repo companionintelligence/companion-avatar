@@ -78,6 +78,8 @@ export interface Seat extends Point {
   yaw: number
   /** Top of the seat above the floor, metres. */
   height: number
+  /** Free floor at the end of it, to come from when a low table stands before it. */
+  from?: Point
 }
 
 /** A scene as the avatar's feet know it: open floor, what stands on it, and what has a name. */
@@ -1487,9 +1489,10 @@ export class Director {
    */
   private before(seat: Seat, ...further: number[]): Point[] {
     const dock = this.dock(seat)
-    return [0.2, 0.3, 0.42, 0.55, ...further].flatMap((ahead) =>
+    const spots = [0.2, 0.3, 0.42, 0.55, ...further].flatMap((ahead) =>
       [0, 0.35, -0.35, 0.7, -0.7].map((off) => step(dock, seat.yaw + off, ahead))
     )
+    return seat.from ? [seat.from, ...spots] : spots
   }
 
   /** Move in a straight line whatever the floor says, for the last half metre to a seat. */
@@ -1502,6 +1505,12 @@ export class Director {
     // To the point: free floor may end within the last centimetre, and no walk can start off it.
     this.walker.position = goal
     this.walker.speed = 0
+  }
+
+  /** The same with the face forward, along a table that no walk would go so near to. */
+  private *edge(goal: Point): Task {
+    if (distance(this.position, goal) > 0.3) yield* this.swivel(heading(this.position, goal))
+    yield* this.glide(goal, 0.6)
   }
 
   private *swivel(yaw: number, rate = 2.4): Task {
@@ -1555,6 +1564,7 @@ export class Director {
     if (!trouble) {
       this.note = 'Sitting down'
       this.walker.stop(this.note)
+      if (near === seat.from && !this.taken(seat)) yield* this.edge(this.dock(seat))
       yield* this.swivel(seat.yaw)
     }
     // The visitor may have got there first.
@@ -1583,15 +1593,19 @@ export class Director {
     while (this.posture === 'rising') yield
     if (seat) {
       const near = this.approachFrom(seat)
-      if (near) yield* this.glide(near, 0.6)
+      if (near) yield* near === seat.from ? this.edge(near) : this.glide(near, 0.6)
     }
     this.hands = false
   }
 
   /** Whether the visitor is on a seat already, or too near it for the two of them. */
   private taken(seat: Seat) {
-    const near = (point: Point) => distance(point, this.frame.viewer) < abreast
-    return this.solid && (near(seat) || near(this.dock(seat)))
+    const { viewer } = this.frame
+    const dock = this.dock(seat)
+    return (
+      this.solid &&
+      Math.min(distance(seat, viewer), segmentDistance(viewer, dock, seat.from ?? dock)) < abreast
+    )
   }
 
   /** The free spot in front of a seat being left, but not nearer to a person there. No route can start from the seat. */
@@ -1601,7 +1615,8 @@ export class Director {
     const least = this.solid ? Math.min(distance(dock, viewer), personalSpace) - 1e-6 : 0
     const roomy = (spot: Point) => segmentDistance(viewer, dock, spot) >= least
     const spot = this.before(seat, 0.7).find((spot) => free(spot, area) && roomy(spot))
-    return spot ?? nearestFree(dock, area, 1.2, roomy)
+    // The nearest floor may be across the table that it has come round.
+    return spot ?? (seat.from ? undefined : nearestFree(dock, area, 1.2, roomy))
   }
 
   /** Carry a posture on. It never stops halfway, whatever is ordered meanwhile. */

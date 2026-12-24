@@ -67,8 +67,8 @@ ask to follow your hands, because that shows a permission sheet and a pinch work
 Then ask as you would in a scene. Point at the floor and select to send the avatar there, or point and say “go over
 there”. The left stick steers it. It walks around the furniture that your headset knows of. When the headset has marked a
 couch, a bench, a chair or a stool with clear floor in front of it, point at that and select, or say “have a seat”, and
-the avatar sits down there. The scene's own things are not in your room, so they are not offered either, and there is
-nothing for “that” to mean.
+the avatar sits down there. Where a coffee table stands before a couch, it walks in between from the end, given 35 cm. The
+scene's own things are not in your room, so they are not offered either, and there is nothing for “that” to mean.
 
 What a headset knows of a room can be incomplete or wrong. The ways it finds are for the avatar. Watch your own step.
 
@@ -133,7 +133,7 @@ origin is moved until it is.
 | The avatar is put on clear floor, at least a metre away, and only where the visitor means it | [`placing.node.test.ts`](../packages/core/src/components/scene/xr/placing.node.test.ts), [`placement.node.test.ts`](../packages/core/src/components/scene/xr/placement.node.test.ts) |
 | It keeps its spot in the room when the device corrects itself or is recentered, and a table is not taken for the floor | [`realFloor.node.test.ts`](../packages/core/src/components/scene/xr/realFloor.node.test.ts) |
 | A gap in tracking under 0.75 s goes unnoticed. After a longer one nothing moves until the visitor says so | [`tracking.node.test.ts`](../packages/core/src/components/scene/xr/tracking.node.test.ts) |
-| A seat in a real room has the right height and clear floor in front of it | [`room.node.test.ts`](../packages/engine/src/walk/room.node.test.ts) |
+| A seat in a real room has the right height, and clear floor in front of it or at the end of it | [`room.node.test.ts`](../packages/engine/src/walk/room.node.test.ts) |
 | On a phone, a tap on a button is not a tap on the floor behind it | [`PhoneBar.dom.test.tsx`](../packages/core/src/components/scene/xr/PhoneBar.dom.test.tsx) |
 
 ## Try it on a computer
