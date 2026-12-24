@@ -41,6 +41,7 @@ import { llmLocal } from './models/llmLocal'
 import { llmOllama } from './models/llmOllama'
 import { llmProxy } from './models/llmProxy'
 import { askToSend, ConsentDeclinedError, consentApplies, serverDestination } from '../consent/remoteConsent'
+import { createCueParser } from '../cues/inlineCues'
 import { RealRoomState } from '../stage/realRoom'
 import { AvatarState, nobodyHere } from '../../components/scene/avatar/avatarState'
 import { defaultLLMConfig, type LLMConfig, AVAILABLE_LOCAL_MODELS } from './config/llmConfig'
@@ -316,6 +317,8 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
         unfinished = !response.final
         onResponse?.({ ...response, activationState })
       }
+      // A cue moves the avatar and is not read out, so a reply of nothing else has no words in it.
+      const wordless = () => !createCueParser().push(said).text.trim()
       // Ends a reply that was left open, and says the app's own words after it, if it has any.
       const conclude = (notice = '') => {
         const end = { text: '', breath: '', ready: true, final: true, interrupt: request.interrupt }
@@ -414,7 +417,7 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
           }
         }
         turn.record = undefined
-        conclude(said.trim() ? '' : NO_ANSWER)
+        conclude(wordless() ? NO_ANSWER : '')
         return
       }
 
@@ -548,7 +551,7 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
       } finally {
         // A turn that ended without writing the history, such as a failed one, stays out of it.
         turn.record = undefined
-        conclude(said.trim() ? '' : NO_ANSWER)
+        conclude(wordless() ? NO_ANSWER : '')
       }
     },
     [

@@ -368,4 +368,9 @@ describe('useLLMService when a reply does not come as it should', () => {
     const { responses } = await ask(config, answer)
     expect(responses).toEqual([expect.objectContaining({ breath: expect.stringMatching(/\w/), final: true, notice: true })])
   })
+
+  it('gives an answer in words when a model sends nothing but a cue', async () => {
+    const { responses } = await ask(proxy, async () => new Response(chunk('[emote:happy]') + 'data: {"type":"done"}\n\n'))
+    expect(responses.at(-1)).toMatchObject({ breath: expect.stringMatching(/ask me again/), final: true, notice: true })
+  })
 })
