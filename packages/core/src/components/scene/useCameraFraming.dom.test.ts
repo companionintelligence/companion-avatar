@@ -199,6 +199,15 @@ describe('a view of an avatar that has gone somewhere', () => {
     return { camera, orbit, world, onlooker, result, run, pick }
   }
 
+  it('is not held back by how far off a visitor could go before', () => {
+    const { camera, orbit, result } = mount()
+    // They looked at the avatar from close by, with a wall behind them.
+    camera.position.set(1, 1.6, 0)
+    orbit.maxDistance = 1.1
+    act(() => result.current.recenter())
+    expect(camera.position.z).toBeCloseTo(2.4)
+  })
+
   it('is taken from the visitor’s own side while the avatar is at something', () => {
     const { camera, pick } = mount()
     director.place(atTheCounter)

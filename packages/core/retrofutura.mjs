@@ -669,8 +669,30 @@ function bake({ g, colour, lit, solid }, spindle) {
   g.setAttribute('color', new T.BufferAttribute(rgb, 4, true))
   return g
 }
+// Leave out what only shows from outside the building: the backs of its walls, and of what hangs on the front one.
+// Whoever turns or moves the view through a wall then looks into the room from there, and not at the wall.
+function inside(g) {
+  const { position, normal } = g.attributes
+  const p = new T.Vector3(),
+    n = new T.Vector3()
+  const kept = []
+  for (let i = 0; i < g.index.count; i += 3) {
+    const corners = [i, i + 1, i + 2].map((at) => g.index.getX(at))
+    p.fromBufferAttribute(position, corners[0])
+    n.fromBufferAttribute(normal, corners[0])
+    const outer =
+      (p.z > 3.44 && n.z > 0.9) ||
+      (p.z < -25.6 && n.z < -0.9) ||
+      (abs(p.x) > 11 && p.x * n.x > 0) ||
+      (p.y > roof + 0.1 && n.y > 0.9) ||
+      (p.y < -0.08 && n.y < -0.9)
+    if (!outer) kept.push(...corners)
+  }
+  g.setIndex(kept)
+  return g
+}
 function batch(target, parts, name, spindle) {
-  const geometry = mergeGeometries(parts.map((item) => bake(item, spindle)))
+  const geometry = mergeGeometries(parts.map((item) => bake(spindle ? item : { ...item, g: inside(item.g) }, spindle)))
   const mesh = new T.Mesh(geometry, finish)
   mesh.name = name
   target.add(mesh)

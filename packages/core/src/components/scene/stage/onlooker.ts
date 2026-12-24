@@ -229,7 +229,7 @@ export class Onlooker {
 
   /** Move the camera and what it looks at by one frame. */
   update(dt: number, avatar: Subject, camera: Place, target: Place, lens: Lens) {
-    const { half, top = 0.88, jump = false } = lens
+    const { half, wide, top = 0.88, jump = false } = lens
     const { easing } = this
     const from = this.last ?? avatar
     const [dx, dz] = [avatar.x - from.x, avatar.z - from.z]
@@ -240,6 +240,19 @@ export class Onlooker {
     target.x += dx - this.added.x
     target.y = (target.y - this.added.y) * grown
     target.z += dz - this.added.z
+    if (!this.view) {
+      // Two fingers push the whole view along, and with it what it looks at. The avatar goes no further than to the
+      // edge of the picture, or it would soon be lost.
+      const away = gap(camera, target)
+      const [x, z] = [target.x - avatar.x, target.z - avatar.z]
+      const beside = Math.max(0, 1 - (wide * away) / Math.hypot(x, z))
+      const above = Math.max(0, target.y - avatar.head - half * away * 0.8)
+      for (const place of [camera, target]) {
+        place.x -= x * beside
+        place.y -= above
+        place.z -= z * beside
+      }
+    }
     const ease = (easing: Easing, point: Place, goal: Place, rate: number, most?: number) => {
       if (jump) [point.x, point.y, point.z] = [goal.x, goal.y, goal.z]
       else easing.step(point, goal, dt, rate, most)

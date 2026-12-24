@@ -6,7 +6,7 @@ import { StageState, director } from '../../services/stage'
 import { canDolly, composeView, type CameraView, type Framing } from './bayFraming'
 import type { SceneConfig } from './sceneTypes'
 import { stageAnchors, type Anchors } from './stage/anchors'
-import { clearance } from './stage/clearance'
+import { clearance, farthest } from './stage/clearance'
 import { carry, type Onlooker } from './stage/onlooker'
 
 type Vec3 = [number, number, number]
@@ -16,9 +16,16 @@ interface FramingControls {
   target: THREE.Vector3
   enableDamping: boolean
   minDistance?: number
+  maxDistance?: number
   update: () => unknown
   addEventListener?: (type: 'start', listener: () => void) => void
   removeEventListener?: (type: 'start', listener: () => void) => void
+}
+
+/** Settle a view the page has chosen. How far back a visitor could go from the last one says nothing about it. */
+const settle = (controls: FramingControls) => {
+  controls.maxDistance = farthest
+  controls.update()
 }
 
 /**
@@ -120,7 +127,7 @@ export function useCameraFraming(
       camera.position.copy(to)
       camera.lookAt(...aim)
       controls?.target.set(...aim)
-      controls?.update()
+      if (controls) settle(controls)
       return
     }
 
@@ -146,7 +153,7 @@ export function useCameraFraming(
         place.x += there.x - here.x
         place.z += there.z - here.z
       }
-      controls.update()
+      settle(controls)
       if (t < 1) frame = requestAnimationFrame(advance)
       else stop()
     }

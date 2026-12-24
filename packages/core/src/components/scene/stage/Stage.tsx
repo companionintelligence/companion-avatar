@@ -32,7 +32,7 @@ import { isOrbAvatarSource } from '../avatar/orb/orbCatalog'
 import { avatarName, type SceneSpec } from '../environment/scenes'
 import { handTurn, hands, hold } from '../xr/link'
 import { stageAnchors } from './anchors'
-import { clearance, headroom } from './clearance'
+import { farthest, headroom, retreat } from './clearance'
 import { onGrasp } from './grasp'
 import type { Onlooker, Place } from './onlooker'
 import { FootShadow, GoalMark, StudioFloor } from './StageMarks'
@@ -43,8 +43,9 @@ import { useArrowKeys } from './useArrowKeys'
 /** The part of OrbitControls that is moved along with the avatar. */
 interface ViewControls {
   target: Vector3
-  /** How far down round the avatar the visitor can take the view, radians from straight above. */
+  /** How far down round the avatar the visitor can take the view, radians from straight above, and how far off. */
   maxPolarAngle: number
+  maxDistance: number
   domElement?: HTMLElement | null
 }
 
@@ -76,11 +77,11 @@ interface StageProps {
 
 /** From here the whole body fits, with room to move, metres. */
 const wide = { landscape: 2.9, portrait: 3.2 }
-/** How near a wall the camera may back up to, and how far it may go in all, metres. */
-const [elbow, longest] = [0.35, 4]
+/** How far the camera may back up by itself, metres. */
+const longest = 4
 /** How much of the upper half of the picture is used at most. What the page lays over it can leave less. */
 const clear = { landscape: 0.88, portrait: 0.72 }
-/** Seconds between two looks at how much of the picture the page covers. */
+/** Seconds between two looks at how much of the picture the page covers, and at what is behind the camera. */
 const glances = 0.25
 /** How near two palms come before they have met, metres. */
 const clapped = 0.14
@@ -156,12 +157,9 @@ export function Stage({
   const placed = scene.room || inXR
   const away = wide[portrait ? 'portrait' : 'landscape']
   const picture = useThree((state) => state.gl.domElement)
-  /** How far back from there the camera can go. It may stand in a doorway, so the look begins a step ahead. */
+  /** How far back from there the camera can go. */
   const room = useCallback(
-    (from: Place, way: Point) => {
-      const start = { x: from.x - way.x * elbow, y: from.y, z: from.z - way.z * elbow }
-      return clearance(world.current, start, { ...way, y: 0 }, longest + elbow * 2) - elbow * 2
-    },
+    (from: Place, way: Point) => retreat(world.current, from, { ...way, y: 0 }, longest),
     [world]
   )
   useEffect(
@@ -186,7 +184,9 @@ export function Stage({
     ahead: new Vector3(),
     up: new Vector3(),
     shown: new Vector3(),
+    back: new Vector3(),
     free: { top: 1, right: 1 },
+    far: farthest,
     glanced: 0
   }).current
 
@@ -278,7 +278,8 @@ export function Stage({
     const scale = Math.max(1, size)
     const { fov = 50, aspect = 1 } = camera as PerspectiveCamera
     const half = Math.tan((fov * Math.PI) / 360)
-    if ((scratch.glanced += dt) > glances) {
+    const glance = (scratch.glanced += dt) > glances
+    if (glance) {
       scratch.glanced = 0
       scratch.free = uncovered(picture)
     }
@@ -313,9 +314,13 @@ export function Stage({
     )
     // Two fingers push the whole view down, and with it what it looks at.
     view.target.y = Math.max(knee, view.target.y)
-    view.maxPolarAngle = Math.acos(
-      Math.min(0, Math.max(steepest, (knee - view.target.y) / camera.position.distanceTo(view.target)))
-    )
+    const back = scratch.back.subVectors(camera.position, view.target)
+    const off = back.length()
+    view.maxPolarAngle = Math.acos(Math.min(0, Math.max(steepest, (knee - view.target.y) / off)))
+    // The visitor can go back as far as the wall behind them. One who is farther off already, since they turned the
+    // view or the avatar came closer, is not pulled in.
+    if (glance) scratch.far = off + retreat(world.current, camera.position, back, farthest - off)
+    view.maxDistance = Math.max(scratch.far, off)
     const doing = director.steering ? 'steer' : current
     if (order.current !== doing) {
       order.current = doing

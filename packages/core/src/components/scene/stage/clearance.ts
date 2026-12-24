@@ -14,6 +14,19 @@ export function clearance(world: Object3D | null, from: Place, way: Place, far: 
   return ray.intersectObject(room, true)[0]?.distance ?? far
 }
 
+/** How far a visitor can go from what they look at where nothing is in the way, metres. */
+export const farthest = 10
+/** How near a camera may come to a wall with its back, metres. */
+const elbow = 0.35
+
+/** How far a camera can back away from a place before it has its back to a wall, up to `far`. */
+export function retreat(world: Object3D | null, from: Place, way: Place, far: number): number {
+  // It may stand in a doorway, so the look begins a step ahead.
+  const step = elbow / Math.hypot(way.x, way.y, way.z)
+  const start = { x: from.x - way.x * step, y: from.y - way.y * step, z: from.z - way.z * step }
+  return Math.max(0, clearance(world, start, way, far + elbow * 2) - elbow * 2)
+}
+
 /** Beams hang about this much lower than the rest of a ceiling, metres. */
 const beam = 0.2
 

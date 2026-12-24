@@ -22,6 +22,7 @@ import { EnvironmentBoundary, StudioEnvironment } from './environment/StudioEnvi
 import { GraphicsFallback } from './GraphicsFallback'
 import { Scene3DNotice } from './Scene3DNotice'
 import { WebGLGate } from './WebGLGate'
+import { farthest } from './stage/clearance'
 import { Onlooker } from './stage/onlooker'
 import { Stage } from './stage/Stage'
 import { useCameraFraming } from './useCameraFraming'
@@ -138,14 +139,15 @@ const SceneContent = ({
     <XR store={store}>
       <Headset talk={talk} stage={scene.stage} headHeight={headHeight} />
       {!inXR && (
-        // What it looks at is not a prop: it moves with the avatar, and useCameraFraming sets it.
+        // What it looks at is not a prop: it moves with the avatar, and useCameraFraming sets it. The stage sets how
+        // far off and how far down the visitor can go from there.
         <OrbitControls
           ref={controlsRef}
           enablePan={true}
           enableZoom={true}
           enableRotate={true}
           minDistance={look.closest ?? 1}
-          maxDistance={10}
+          maxDistance={farthest}
         />
       )}
 

@@ -404,6 +404,30 @@ describe('the flat-screen camera', () => {
     expect(picture.target.y).toBe(1.4)
   })
 
+  it('keeps the avatar in the picture when two fingers push the view along', () => {
+    const picture = view()
+    const eye = new Onlooker()
+    const push = (x: number, y: number) => {
+      for (const place of [picture.camera, picture.target]) [place.x, place.y] = [place.x + x, place.y + y]
+      run(eye, picture, 0.1)
+    }
+    // Where the head is in the picture, counted from its middle: 1 is an edge.
+    const seen = () => {
+      const { camera, target } = picture
+      const away = Math.hypot(camera.x - target.x, camera.y - target.y, camera.z - target.z)
+      return [(standing.x - target.x) / away / lens.wide, (standing.head - target.y) / away / half]
+    }
+    push(0.5, 0.2)
+    expect(picture.target.x).toBeCloseTo(0.26)
+    expect(picture.target.y).toBeCloseTo(1.6)
+    for (let i = 0; i < 9; i++) push(0.5, 0.3)
+    expect(seen()[0]).toBeCloseTo(-1)
+    expect(seen()[1]).toBeCloseTo(-0.8)
+    // The way from which it is seen stays as it was.
+    expect(picture.camera.x - picture.target.x).toBeCloseTo(0.24)
+    expect(picture.camera.y - picture.target.y).toBeCloseTo(0.2)
+  })
+
   it('takes up where it is after a minute in another tab', () => {
     const picture = view()
     picture.camera.z = 0.73
