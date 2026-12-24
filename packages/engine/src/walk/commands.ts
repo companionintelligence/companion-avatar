@@ -197,17 +197,21 @@ function finish(
     return more ?? likewise(action, left, reading) ?? read(left, then)
   }
   const taken = next.match(say.retraction)
-  if (taken && !(runs && taken.index)) {
+  // "Go to the window. Stop!" ends it now. "Go to the window and stop" says where it ends.
+  const planned = /^[\s,]*(?:(?:and|then|but) )+(?:stop(?! (?:at|by|near)\b)|do not|don't)\b/i.test(rest)
+  if (taken && !planned && !(runs && taken.index)) {
     const from = taken.index! + taken[0].length
     const left = next.slice(from)
     // "Sit down. No, cancel that."
     if (/\w/.test(left) && !left.replace(say.takenBack, '')) return false
     // "Follow me. Stop!" is a stop. "Go left, no, right" is right.
-    const stop = read(next.slice(from - taken[1].length), { ...reading, depth: 0 })
+    const words = next.slice(from - taken[1].length)
+    const stop = read(words, { ...reading, depth: 0 })
     // "Stop the music! Stop it!" means the music both times.
     if (stop && !stop.question && stop.actions.every(isStop))
       return action.do === 'use' && action.on === false ? { actions, question: said } : stop
-    return instead(left) ?? false
+    // "Go to the window. Don't come back." takes nothing back.
+    if (!/^(?:do not|don't) \w/i.test(words)) return instead(left) ?? false
   }
   const slipped = next.match(say.slip)
   const better = slipped && instead(next.slice(slipped[0].length))
@@ -234,25 +238,26 @@ function finish(
         question: [said, more.question].filter(Boolean).join('. ')
       }
   }
-  const why = isWhy(next, text.slice(0, -after.length), runs || /,/.test(mark))
+  const joined = /^ +and\b/i.test(rest)
+  const why = !joined && isWhy(next, text.slice(0, -after.length), !!mark)
   if (runs && (!say.sentence.test(next) || (kind.strict && !why))) return undefined
-  const saying = kind.strict || (kind.saying && /^ +and\b/i.test(rest))
+  const saying = kind.strict || (kind.saying && joined)
   if (saying && !why && !say.asks.test(heart(next, vocative))) return false
   return { actions, question: said ? text.trim() : next }
 }
 
 /**
  * "Slow down! This is too fast for me." After words that people also say to each other, a statement must give the
- * reason. In the same sentence it is one only when somebody is asked for something: "yawn, this is boring" is a sigh.
+ * reason. "Yawn, this is boring" is a sigh.
  */
-function isWhy(next: string, order: string, joined: boolean) {
+function isWhy(next: string, order: string, apart: boolean) {
   if (!say.states.test(next)) return false
   if (
     /\b(?:me|us|my|our)\b/i.test(order) ||
     /\btoo \w|\bfor (?:(?:a|the) (?:photo|picture|camera)|my)\b/i.test(next)
   )
     return true
-  return !joined && !say.comment.test(next) && !/^(?:yawn|gasp|shrug|cry)$/i.test(order.trim())
+  return apart && !say.comment.test(next) && !/^(?:yawn|gasp|shrug|cry)$/i.test(order.trim())
 }
 
 /**
@@ -263,10 +268,10 @@ const covers = (action: Action, next: Action) =>
   Object.entries(next).every(([key, value]) => action[key as keyof Action] === value) ||
   (action.do === 'follow' && next.do === 'come')
 
-/** One order after another. Following has no end of its own, so a stop after it leaves nothing of it. */
+/** One order after another. Following has no end of its own, so a halt after it leaves nothing of it. */
 function together(first: Action[], then: Action[]): Action[] {
   const last = first.at(-1)!
-  if (last.do === 'follow' && isStop(then[0])) return then
+  if (last.do === 'follow' && isStop(then[0]) && then[0].do !== 'quiet') return then
   return [...first, ...(covers(last, then[0]) ? then.slice(1) : then)]
 }
 

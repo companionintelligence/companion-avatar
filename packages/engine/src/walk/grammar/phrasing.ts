@@ -235,16 +235,16 @@ export const plainly = (text: string) =>
       : stem.replace(/([tpngbdm])\1$/i, '$1')
   )
 
-/** Thanks, a word of praise, or "now!", with nothing in it to answer or obey. */
+/** Thanks, a word of praise, "now!" or "don't stop!", with nothing in it to answer or obey. */
 export const pleased =
-  /^(?:(?:(?:that(?:'s| is| was)|you(?:'re| are)) )?(?:(?:so|very|really|just) )?(?:please|thanks?(?: you)?(?: (?:so|very) much)?|nice(?: one| work| moves)?|great(?: job)?|good(?: job| one| work)?|lovely|cool|awesome|wonderful|amazing|brilliant|beautiful|perfect|excellent|fantastic|bravo|wow|yay|well done|ok(?:ay)?|(?:right )?now|at once)[\s,.!]*)+$/i
+  /^(?:(?:(?:that(?:'s| is| was)|you(?:'re| are)) )?(?:(?:so|very|really|just) )?(?:please|thanks?(?: you)?(?: (?:so|very) much)?|nice(?: one| work| moves)?|great(?: job)?|good(?: job| one| work)?|lovely|cool|awesome|wonderful|amazing|brilliant|beautiful|perfect|excellent|fantastic|bravo|wow|yay|well done|ok(?:ay)?|(?:right )?now|at once|(?:do not|don't) stop)[\s,.!]*)+$/i
 
 /** A change of mind. It can come after the question too, in the same final transcript. */
 export const retraction = new RegExp(
   '(?:^|[.!?;,]\\s*)(?:(?:actually|please|wait|sorry|oops|but|oh|on second thoughts?)[,\\s.!?]+){0,3}(' +
     [
       'no\\b(?! (?:one|body|problem|worries|matter|way|doubt|need|hurry|rush)\\b)',
-      "(?:do not|don't)(?=\\s*(?:[.!?,]|$)|\\s+(?:do|move|come|walk|go|follow|bother|sit|stand|wave|dance|stop)\\b)",
+      "(?:do not|don't)(?=\\s*(?:[.!?,]|$)|\\s+(?:do|move|come|walk|go|follow|bother|sit|stand|wave|dance)\\b)",
       'never ?mind\\b',
       'never(?=\\s*(?:[.!?,]|$))',
       'instead(?! of\\b)\\b',
@@ -313,10 +313,13 @@ export const asks =
 const auxiliary =
   "(?:is|are|am|was|were|do|does|did|has|have|had|can|could|will|would|should|may|might)(?:n't)?"
 const verb = `(?:${auxiliary}|can't|won't|needs?|wants?|likes?|loves?|looks?|sounds?|feels?|hurts?|makes?|comes?|came|keeps?|just)`
-/** A statement of its own: "dinner is ready", "my mum is watching", "that looks fun". Not "that way". */
+/**
+ * A statement of its own: "dinner is ready", "my mum is watching", "that looks fun". Not "that way", and not the rest
+ * of a list: "dance, music and art are my life".
+ */
 export const states = new RegExp(
   '^(?:(?:and|but|because|so|oh|well|sorry)[, ]+)*' +
-    `(?:(?:i|we|you|he|she|it|they|there)\\b(?! (?:and|or)\\b)|[\\w']+'(?:s|re)\\b|(?:[\\w']+ ){1,4}?${verb}\\b)`,
+    `(?![\\w']+ (?:and|or)\\b)(?:(?:i|we|you|he|she|it|they|there)\\b|(?:(?:my|our|the) )?[\\w']+'(?:s|re)\\b|(?:[\\w']+ ){1,4}?${verb}\\b)`,
   'i'
 )
 /**

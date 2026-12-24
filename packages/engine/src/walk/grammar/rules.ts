@@ -722,7 +722,7 @@ export const rules: readonly Rule[] = [
   },
   // "This way we save money." "Come what may." "Come again?"
   {
-    re: from('(?:over )?this way|over here|come(?! (?:again|first|last|together|and)\\b)'),
+    re: from('(?:over )?this way|over here|come(?! (?:again|first|last|together|and|here)\\b)'),
     to: say({ do: 'come' }),
     strict: true
   },

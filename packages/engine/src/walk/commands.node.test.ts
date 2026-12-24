@@ -710,6 +710,7 @@ describe('a change of mind', () => {
   test('takes back nothing when only a word like it is said', () => {
     expect(hear('Come here, no worries.', bay).actions).toEqual([{ do: 'come' }])
     expect(hear('Sit down. No problem if not.', bay).actions).toEqual([{ do: 'sit' }])
+    expect(hear('Go to the door. Don’t come back!', bay).actions).toEqual([{ do: 'go', to: 'door' }])
   })
 })
 
@@ -735,6 +736,10 @@ describe('how, how often and when', () => {
       ]
     ],
     ['Wait there for a moment and then come back.', [{ do: 'wait', seconds: 3 }, { do: 'come' }]],
+    // Where it ends is part of the order.
+    ['Go to the door and stop.', [{ do: 'go', to: 'door' }, { do: 'stop' }]],
+    ['Sit down, but don’t move.', [{ do: 'sit' }, { do: 'stay' }]],
+    ['Dance and don’t stop!', [{ do: 'perform', move: 'dance' }]],
     // With nothing to do afterwards it is a stop.
     ['Wait a minute.', [{ do: 'stay' }]]
   ])('%s', (text, actions) => expect(hear(text, bay)).toEqual({ actions, question: '' }))
@@ -1511,14 +1516,20 @@ describe('orders as people really give them', () => {
     ["Get smaller. That's too big.", { do: 'size', size: 'smaller' }, "That's too big."],
     ["Dance for me, it's my birthday!", { do: 'perform', move: 'dance' }, "it's my birthday!"],
     ['Wave! My mum is watching.', { do: 'perform', move: 'wave' }, 'My mum is watching.'],
-    ["Cheer up. It's Christmas.", { do: 'feel', feeling: 'happy' }, "It's Christmas."]
+    ["Cheer up. It's Christmas.", { do: 'feel', feeling: 'happy' }, "It's Christmas."],
+    ['Hurry up, the bus is coming!', { do: 'pace', pace: 'faster' }, 'the bus is coming!']
   ])('a reason after it does not make talk of it: %s', (text, action, question) =>
     expect(hear(text, home)).toEqual({ actions: [action], question })
   )
 
-  test.each(['Dance. It’s my life.', 'Relax. It was only a joke.', 'Yawn. This is boring.'])(
-    'but what is said about the words does: %s',
-    (text) => expect(hear(text, home)).toEqual({ actions: [], question: text })
+  test.each([
+    'Dance. It’s my life.',
+    'Relax. It was only a joke.',
+    'Yawn, this is boring.',
+    'Dance, music and theatre are my life.',
+    'Come here is too hard for our dog.'
+  ])('but what is said about the words does: %s', (text) =>
+    expect(hear(text, home)).toEqual({ actions: [], question: text })
   )
 
   test('what is left to answer stays as the visitor wrote it', () => {
