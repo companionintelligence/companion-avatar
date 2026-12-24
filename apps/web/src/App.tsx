@@ -89,6 +89,11 @@ export const App = () => {
   useEffect(() => {
     if (scene) keepScene(scene.id)
   }, [scene])
+  // What the tab, a bookmark and a screen reader call the page.
+  const pageName = scene && scene.id !== 'none' ? `${scene.label} · Companion Avatar` : 'Companion Avatar'
+  useEffect(() => {
+    document.title = pageName
+  }, [pageName])
   const [framing, setFraming] = useState<NonNullable<SceneConfig['bayFraming']>>('room')
   const activeSceneConfig = useMemo(
     () => (scene ? { ...sceneConfig, environment: scene.id, bayFraming: framing } : sceneConfig),
@@ -325,7 +330,8 @@ export const App = () => {
     <div className={galleryOpen ? 'app-container with-gallery' : 'app-container'}>
       {/* From the top left to the bottom right, which is the way the Tab key goes. Where everything stands on each page is
           in the core's globals.css. */}
-      <div className={controlsOpen ? 'viewport-container controls-open' : 'viewport-container'}>
+      <main className={controlsOpen ? 'viewport-container controls-open' : 'viewport-container'}>
+        <h1 className="visually-hidden">{pageName}</h1>
         <ReplyAnnouncer characterName={avatarName} conversation={agent.services.conversation.state} />
         <Viewport3D
           talk={talk}
@@ -451,7 +457,7 @@ export const App = () => {
         )}
         <MicrophoneNotice problem={micProblem} onDismiss={() => setMicProblem(null)} />
         <ConsentSheet />
-      </div>
+      </main>
       <Gallery
         name={avatarName}
         scene={sceneFor(scene?.id)}

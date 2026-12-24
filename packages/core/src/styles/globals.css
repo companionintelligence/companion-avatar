@@ -503,6 +503,10 @@
 .chat-bubble strong:has(~ button) {
   padding-right: 5rem;
 }
+.chat-bubble [data-chat-text] {
+  /* Lines stay as they were written. */
+  white-space: pre-line;
+}
 .chat-bubble [data-chat-hidden] {
   color: var(--muted-foreground);
   font-style: italic;

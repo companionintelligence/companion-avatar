@@ -1,5 +1,5 @@
 import { useSimpleStore } from '@hexafield/simple-store/react'
-import { ChevronRight, LayoutGrid } from 'lucide-react'
+import { ChevronRight, LayoutGrid, X } from 'lucide-react'
 import { Suspense, lazy, useEffect, useRef, type CSSProperties } from 'react'
 
 import type { AgentService } from '../../services/useAgent'
@@ -20,10 +20,15 @@ export interface GalleryProps {
 
 const Offline = () => (
   <section className="gallery" aria-label="Gallery">
-    <p role="alert">The gallery could not be loaded. Check your connection, then open this page again.</p>
-    <button type="button" onClick={closeGallery}>
-      Close
-    </button>
+    <header>
+      <h2>Gallery</h2>
+      <button type="button" className="gallery-close" aria-label="Close the gallery" onClick={closeGallery}>
+        <X size={18} aria-hidden />
+      </button>
+    </header>
+    <div className="gallery-body">
+      <p role="alert">The gallery could not be loaded. Check your connection, then open this page again.</p>
+    </div>
   </section>
 )
 
