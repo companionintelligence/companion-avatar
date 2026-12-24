@@ -31,7 +31,7 @@ const manners: Partial<Record<Kind, Reply>> = {
   bye: { line: 'I’ll wait here.', emotion: 'happy' },
   no: { line: 'Ready when you are.' },
   sing: { line: SECRETS[1], emotion: 'happy' },
-  sad: { line: 'I’m sorry it hurts this much. Staying right here.', emotion: 'sad' }
+  sad: { line: 'I’m sorry, that sounds very hard. Staying right here.', emotion: 'sad' }
 }
 
 const singular = (text: string) => plain(text).replace(/(\w{3})s\b/g, '$1')

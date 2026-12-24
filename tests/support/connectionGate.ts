@@ -10,7 +10,7 @@ export const E2E_OLLAMA_MODEL = process.env.E2E_OLLAMA_MODEL ?? 'gemma3:1b'
 /**
  * Why the conversation tests cannot run here, or null when the Ollama server answers with the
  * model. Asked from Node before any page loads, so a run without a backend says so in one line
- * instead of seventeen timeouts.
+ * instead of a timeout for every test.
  */
 export async function ollamaBackendProblem(): Promise<string | null> {
   try {

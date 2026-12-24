@@ -123,7 +123,9 @@ contract: RPM/ARKit/viseme morphs (GLB) or humanoid + expression manager (VRM). 
   ([`useAgent.stage.dom.test.tsx`](../packages/core/src/services/useAgent.stage.dom.test.tsx)).
 - **L1**: somebody in danger gets the app's own answer, whatever is connected, and no server is asked
   ([`llmService.dom.test.ts`](../packages/core/src/services/llm/llmService.dom.test.ts)). It knows
-  [these ways](../packages/core/src/services/llm/config/scriptedReply.node.test.ts) of saying so, in English.
+  [these ways](../packages/core/src/services/llm/config/urgentReply.node.test.ts) of saying so, in English.
+- **L1**: whoever asks a connected model whether it is a person gets the app's own answer too
+  ([`honestReply.node.test.ts`](../packages/core/src/services/llm/config/honestReply.node.test.ts)).
 - **L2**: `ChatPanel` / `ChatInput` / `ChatBubble` render + submit.
 - **L4**: chat message → visible response (per vertical), and a typed order → the avatar
   carries it out and says its line (the visit).

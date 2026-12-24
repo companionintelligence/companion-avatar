@@ -44,8 +44,10 @@ import { askToSend, ConsentDeclinedError, consentApplies, serverDestination } fr
 import { createCueParser } from '../cues/inlineCues'
 import { RealRoomState } from '../stage/realRoom'
 import { AvatarState, nobodyHere } from '../../components/scene/avatar/avatarState'
+import { characterName } from '../characters'
 import { defaultLLMConfig, type LLMConfig, AVAILABLE_LOCAL_MODELS } from './config/llmConfig'
 import { toldHere } from './config/guide'
+import { honestReply } from './config/honestReply'
 import { getSystemPrompt, reminder } from './config/systemPrompt'
 import { urgentReply } from './config/urgentReply'
 import type { LLMStatusUpdate, LLMResponse, LLMState, LLMPerformRequest } from './llmTypes'
@@ -437,6 +439,22 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
         }
         turn.record = undefined
         conclude(wordless() ? NO_ANSWER : '')
+        return
+      }
+
+      // So has whoever asks a model whether it is a person. The scripted hosts have a line of their own for that.
+      const honest =
+        config.llm_provider !== 'script' &&
+        honestReply(text, characterName(AvatarState.get().selectedModel))
+      if (honest) {
+        responseCallback({
+          text: honest,
+          breath: honest,
+          ready: true,
+          final: true,
+          interrupt: request.interrupt
+        })
+        updateMessages(text, honest)
         return
       }
 

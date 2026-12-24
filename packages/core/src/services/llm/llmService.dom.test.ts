@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook, waitFor } from '@testing-library/react'
 
@@ -409,5 +410,51 @@ describe('useLLMService for somebody in danger', () => {
       { role: 'user', content: text },
       { role: 'assistant', content: said }
     ])
+  })
+})
+
+describe('useLLMService asked whether it is a person', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  const proxy = { llm_provider: 'proxy', activation_state: 'chat-only', proxy_url: '/api/chat' } as const
+  const ask = async (config: typeof proxy | { llm_provider: 'script' }, text: string) => {
+    const fetched = vi.fn((url: string) =>
+      url.endsWith('.json')
+        ? Promise.resolve(new Response(readFileSync('apps/web/public/assets/directed-responses.json', 'utf8')))
+        : Promise.reject(new Error('offline'))
+    )
+    vi.stubGlobal('fetch', fetched)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const onResponse = vi.fn()
+    const { result } = renderHook(() => useLLMService({ config, onResponse }))
+    await waitFor(() => expect(result.current.state.ready).toBe(true))
+    await act(async () => void (await result.current.actions.processUserInput({ ...request, text })))
+    const said = onResponse.mock.calls.map(([{ breath }]: [LLMResponse]) => breath).join('')
+    const asked = fetched.mock.calls.filter(([url]) => url === proxy.proxy_url).length
+    return { said, asked, messages: result.current.state.messages.slice(1) }
+  }
+
+  it('says what it is without asking the model, and remembers that it did', async () => {
+    const text = 'Are you a real person?'
+    const { said, asked, messages } = await ask(proxy, text)
+    expect(said).toBe('I’m an AI, not a person.')
+    expect(asked).toBe(0)
+    expect(messages).toEqual([
+      { role: 'user', content: text },
+      { role: 'assistant', content: said }
+    ])
+  })
+
+  it('asks the model whether somebody else was one', async () =>
+    expect((await ask(proxy, 'Was Abraham Lincoln a real person?')).asked).toBe(1))
+
+  it('leaves it to the script where no model is connected', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0)
+    expect((await ask({ llm_provider: 'script' }, 'Are you a real person?')).said).toMatch(
+      /character on a screen/
+    )
   })
 })
