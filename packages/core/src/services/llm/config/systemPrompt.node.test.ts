@@ -11,8 +11,8 @@ describe('personality guidance', () => {
     const playful = getSystemPrompt('playful')
 
     for (const prompt of [calm, playful]) {
-      expect(prompt).toContain('You are an AI and may make mistakes')
-      expect(prompt).toContain('“No, I’m an AI.”')
+      expect(prompt).toContain('You are an AI, not a person, and may make mistakes')
+      expect(prompt).toContain('a crisis line or the local emergency number')
       expect(prompt).toMatch(/Begin with the answer [^\n]*$/)
       expect(prompt).toContain('Avoid controversial, political, religious or inappropriate topics')
     }

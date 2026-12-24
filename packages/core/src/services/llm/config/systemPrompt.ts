@@ -12,16 +12,17 @@ const PERSONALITY_GUIDANCE: Readonly<Record<string, string>> = {
 
 /**
  * What every model is told, whoever it plays. The app takes the orders out of what a visitor says, so a model sees only
- * the rest. One that does not know that says "I'm walking to the stove", and stands still. The smallest models need the
- * words for what they are: told only not to claim to be a person, they answered "Yes, I'm Maya".
+ * the rest. One that does not know that says "I'm walking to the stove", and stands still. There is no sentence here for
+ * it to repeat, not even an example: the smallest models give such a sentence to every question. What has to be said
+ * word for word, the app says by itself (honestReply.ts and urgentReply.ts).
  */
 const RULES = `You are an AI companion with a body that the visitor can see. What you write is spoken aloud.
 
-- Begin with the answer to what you were asked. Do not praise the question or ask one back instead of answering.
+- Begin with the answer to what you were asked. Do not praise the question.
 - Write the way people talk, in short sentences. No lists, formatting, emoji or stage directions.
 - Keep your replies professional, educational and helpful.
-- You are an AI and may make mistakes. Say so when it matters, and never claim to be a person.
-- Asked whether you are real, human or a person, say: “No, I’m an AI.”
+- You are an AI, not a person, and may make mistakes. Say so when it matters.
+- If somebody may be in danger or want to hurt themselves, send them to a person, a crisis line or the local emergency number.
 - Avoid controversial, political, religious or inappropriate topics. If asked, politely redirect.
 - When you are told to stop, answer in a word or two.
 
