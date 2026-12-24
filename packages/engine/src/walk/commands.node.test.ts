@@ -1290,6 +1290,80 @@ describe('orders as people really give them', () => {
     expect(hear(text, home)).toEqual({ actions: [action], question })
   )
 
+  test.each<[string, Action]>([
+    ["I've heard enough. Stop.", { do: 'stop' }],
+    ["I'm on the phone. Be quiet!", { do: 'quiet' }],
+    ["I'm on the phone, be quiet.", { do: 'quiet' }],
+    ["I'll be right back. Don't move.", { do: 'stay' }],
+    ["I'll be right back, wait here.", { do: 'stay' }],
+    ['Someone is at the door. Stop talking.', { do: 'quiet' }],
+    ['Come here. I want to show you something. Oh, stop!', { do: 'stop' }],
+    // Following has no end, so nothing of it is left.
+    ['Follow me. Oh, wait here.', { do: 'stay' }],
+    ['Stop. Thank you.', { do: 'stop' }]
+  ])('a stop is heard after anything, and asks for no answer: %s', (text, action) =>
+    expect(hear(text, home)).toEqual(only(action))
+  )
+
+  test.each<[string, Action, string]>([
+    ["It's too loud. Stop the radio.", { do: 'use', what: 'radio', on: false }, "It's too loud."],
+    [
+      "It's dark in here. Turn on the lamp. Thank you.",
+      { do: 'use', what: 'lamp', on: true },
+      "It's dark in here."
+    ],
+    [
+      'This is nice. Come over here. I want to show you something.',
+      { do: 'come' },
+      'This is nice. I want to show you something.'
+    ],
+    ["I can't hear you, come closer", { do: 'closer' }, "I can't hear you"],
+    ['He said he likes it. Come here.', { do: 'come' }, 'He said he likes it.'],
+    ['Thanks for that. Now sit down.', { do: 'sit' }, 'Thanks for that.']
+  ])('an order is heard wherever it stands: %s', (text, action, question) =>
+    expect(hear(text, home)).toEqual({ actions: [action], question })
+  )
+
+  test('and so are two of them, with a remark in between', () => {
+    expect(hear('Come here. I want to show you something. Sit down.', home)).toEqual({
+      actions: [{ do: 'come' }, { do: 'sit' }],
+      question: 'I want to show you something.'
+    })
+  })
+
+  test.each([
+    'My mother always says: come here',
+    'Then he told me. Sit down.',
+    'She had one rule. Stay out of the kitchen. Sit down.',
+    'What does the sign say? Stop.',
+    'The policeman shouted at us. Stop right there!',
+    'Come here, said the king.',
+    'Wait, she said. Don’t go.',
+    // A recipe, a list, a change of plan.
+    'My recipe is simple. Turn on the stove. Fry the onions.',
+    'It’s always the same, sit down, stand up, sit down',
+    'It was in May. No, wait, it was in June.'
+  ])('what somebody else said, or did, stays talk: %s', (text) =>
+    expect(hear(text, home)).toEqual({ actions: [], question: text })
+  )
+
+  test.each<[string, Action, string]>([
+    ['Slow down! This is too fast for me.', { do: 'pace', pace: 'slower' }, 'This is too fast for me.'],
+    ["slow down that's too fast", { do: 'pace', pace: 'slower' }, "that's too fast"],
+    ["Give me a tour. It's my first time here.", { do: 'tour' }, "It's my first time here."],
+    ["Get smaller. That's too big.", { do: 'size', size: 'smaller' }, "That's too big."],
+    ["Dance for me, it's my birthday!", { do: 'perform', move: 'dance' }, "it's my birthday!"],
+    ['Wave! My mum is watching.', { do: 'perform', move: 'wave' }, 'My mum is watching.'],
+    ["Cheer up. It's Christmas.", { do: 'feel', feeling: 'happy' }, "It's Christmas."]
+  ])('a reason after it does not make talk of it: %s', (text, action, question) =>
+    expect(hear(text, home)).toEqual({ actions: [action], question })
+  )
+
+  test.each(['Dance. It’s my life.', 'Relax. It was only a joke.', 'Yawn. This is boring.'])(
+    'but what is said about the words does: %s',
+    (text) => expect(hear(text, home)).toEqual({ actions: [], question: text })
+  )
+
   test('what is left to answer stays as the visitor wrote it', () => {
     for (const question of ['What’s 5 - 3?', 'What is 5*3?', 'What does 🙂 mean?', 'R u ok?'])
       expect(hear(`Sit down. ${question}`, home)).toEqual({ actions: [{ do: 'sit' }], question })

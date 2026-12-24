@@ -228,19 +228,41 @@ function finish(
       read(next, then)
     if (more)
       return {
-        actions: [...actions, ...more.actions.filter((one, i) => i || !covers(actions.at(-1)!, one))],
+        actions: together(actions, more.actions),
         question: [said, more.question].filter(Boolean).join('. ')
       }
   }
-  if (runs && (kind.strict || !say.sentence.test(next))) return undefined
+  const why = isWhy(next, text.slice(0, -after.length), runs || /,/.test(mark))
+  if (runs && (!say.sentence.test(next) || (kind.strict && !why))) return undefined
   const saying = kind.strict || (kind.saying && /^ +and\b/i.test(rest))
-  if (saying && !say.asks.test(heart(next, vocative))) return false
+  if (saying && !why && !say.asks.test(heart(next, vocative))) return false
   return { actions, question: said ? text.trim() : next }
+}
+
+/**
+ * "Slow down! This is too fast for me." After words that people also say to each other, a statement must give the
+ * reason. In the same sentence it is one only when somebody is asked for something: "yawn, this is boring" is a sigh.
+ */
+function isWhy(next: string, order: string, joined: boolean) {
+  if (!say.states.test(next)) return false
+  if (
+    /\b(?:me|us|my|our)\b/i.test(order) ||
+    /\btoo \w|\bfor (?:(?:a|the) (?:photo|picture|camera)|my)\b/i.test(next)
+  )
+    return true
+  return !joined && !say.comment.test(next) && !/^(?:yawn|gasp|shrug|cry)$/i.test(order.trim())
 }
 
 /** "Say hello and wave" is one wave, and "follow me, this way" only says how. */
 const covers = (action: Action, next: Action) =>
   JSON.stringify(action) === JSON.stringify(next) || (action.do === 'follow' && next.do === 'come')
+
+/** One order after another. Following has no end of its own, so a stop after it leaves nothing of it. */
+function together(first: Action[], then: Action[]): Action[] {
+  const last = first.at(-1)!
+  if (last.do === 'follow' && isStop(then[0])) return then
+  return [...first, ...(covers(last, then[0]) ? then.slice(1) : then)]
+}
 
 /** "Spin three times". Turning right round more than once is a spin. */
 function repeated(action: Action, copies: number): Action[] {
@@ -259,7 +281,8 @@ function halt(action: Action, rest: string, addressed: boolean, reading: Reading
   if (!end?.next) return undefined
   const { next, runs } = end
   if (say.reported.test(next)) return false
-  if (say.listening.test(next)) return { actions: [action], question: '' }
+  if (say.listening.test(next) || (!runs && say.pleased.test(next)))
+    return { actions: [action], question: '' }
   const more = read(next, { ...reading, depth: reading.depth - 1 })
   if (more) {
     // A second stop says the same thing louder.
@@ -325,24 +348,55 @@ function strongest(first: Action, others: Action[]): Action[] {
   return all.filter((action, i) => all.findIndex((other) => other.do === action.do) === i)
 }
 
-/** "It's dark in here can you light the lamp". In "how fast can you run" there is no order. */
-const asking =
-  /^((?!(?:how|what|where|when|why|who|which|if)\b).{2,160}?\b(?!(?:how|what|where|when|why|who|which|that|if|whether|and|or|than|as)\b)[\w']+) ((?:(?:can|could|would|will) you|please) .+)$/i
+/**
+ * Where an order may begin after something else: at the next sentence, after a remark and its comma, and, in speech
+ * that is written down without either, at "can you" and "please". After a remark it must be `whole`.
+ */
+function* starts(text: string, loose?: boolean): Generator<{ at: number; whole?: string }> {
+  let from = 0
+  for (const [sentence] of text.matchAll(/.+?(?:[.!?]["')]* +|$)/g)) {
+    if (from) yield { at: from }
+    const remark = sentence.match(say.remark)?.[0].length
+    if (remark) yield { at: from + remark, whole: sentence.slice(remark) }
+    const lead = loose ? sentence.match(say.lead)?.[0].length : undefined
+    if (lead) yield { at: from + lead }
+    from += sentence.length
+  }
+}
 
-/** "I like it here. Can you sit down?" ends in an order. The rest is still answered. */
-function atTheEnd(text: string, reading: Reading): Heard | undefined {
-  const last =
-    text.match(/^(.{2,160}?[.!?])\s+([^.!?]+[.!?]*)$/) ?? (reading.loose ? text.match(asking) : null)
-  const order = last && read(last[2], reading)
-  if (!order || order.question) return stopAtLast(text, reading)
-  // "What a lovely tune. Stop!" wants no answer. "Sit down... no, cancel that" is only a change of mind.
-  if (say.retraction.test(last[2]))
-    return order.actions.every(isStop) && !say.unstop.test(last[2])
-      ? { actions: order.actions, question: '' }
-      : undefined
-  // "He never calls. What can I say?" asks for no list.
-  if (say.quoting.test(last[1]) || order.actions.some((action) => action.do === 'help')) return undefined
-  return { actions: order.actions, question: last[1].trim() }
+/** Read an order, and any that comes after a remark: "come over here. I want to show you something. Sit down." */
+function readOn(text: string, reading: Reading): Heard | undefined {
+  const order = read(text, reading)
+  if (!order?.question || order.question === text || !text.endsWith(order.question)) return order
+  const more = later(order.question, { ...reading, scene: spokenOf(order.actions.at(-1)!, reading.scene) })
+  if (!more) return order
+  return more.actions[0].do === 'stop' ? more : { ...more, actions: together(order.actions, more.actions) }
+}
+
+/** "It's dark in here. Turn on the lamp. Thank you." The order is not where the text begins. The rest is answered. */
+function later(text: string, reading: Reading): Heard | undefined {
+  for (const { at, whole } of starts(text, reading.loose)) {
+    const [before, after] = [text.slice(0, at).replace(/[\s,]+$/, ''), text.slice(at)]
+    // What follows "then he told me" are his words.
+    if (say.quoting.test(before)) return undefined
+    // "It's always the same, sit down, stand up, sit down" is a list.
+    const alone = whole && read(whole, reading)
+    if (whole && (!alone || alone.question || alone.actions.length > 2)) continue
+    const order = readOn(after, reading)
+    if (!order) continue
+    const { actions, question } = order
+    // "He never calls. What can I say?" asks for no list, and "I'm all ears. Go on, what then?" for no walk.
+    if (actions.some((action) => action.do === 'help' || (action.do === 'resume' && question))) continue
+    const stops = isStop(actions[0])
+    // "Sit down... no, cancel that" is a change of mind, and "in May. No, wait, it was June" a slip put right.
+    if (stops && (say.unstop.test(after) || say.pausing.test(after))) continue
+    // "My recipe is simple. Fry the onions. Add the rice." Nobody says that to the avatar.
+    if (!stops && question && !say.states.test(question) && !say.talks.test(question)) continue
+    // "What a lovely tune. Stop!" wants no answer. "What is that? Wait here." does.
+    const answered = !stops || (/\?/.test(before) && !say.retraction.test(after))
+    return { actions, question: [answered && before, question].filter(Boolean).join('\n') }
+  }
+  return undefined
 }
 
 /** "Theo my friend, stop!" Whatever a few words before it say, a stop at the very end is a stop. */
@@ -379,7 +433,10 @@ export function hear(text: string, scene: Vocabulary = {}): Heard {
   const reading = { scene, vocative, depth: DEPTH, tries: { left: TRIES } }
   for (const words of readings(plain, scene)) {
     const heard = understand(words, reading)
-    if (heard) return { ...heard, question: inOwnWords(heard.question, question) }
+    if (!heard) continue
+    // What was said before the order, and after it.
+    const parts = heard.question.split('\n').map((part) => inOwnWords(part, question))
+    return { ...heard, question: parts.join(' ') }
   }
   return { actions: [], question }
 }
@@ -413,11 +470,12 @@ function inOwnWords(question: string, text: string) {
 function understand(text: string, reading: Reading): Heard | undefined {
   const loose = { ...reading, loose: true }
   return (
-    read(text, reading) ??
-    atTheEnd(text, reading) ??
+    readOn(text, reading) ??
+    later(text, reading) ??
+    stopAtLast(text, reading) ??
     alongside(text, reading) ??
-    read(text, loose) ??
-    atTheEnd(text, loose)
+    readOn(text, loose) ??
+    later(text, loose)
   )
 }
 

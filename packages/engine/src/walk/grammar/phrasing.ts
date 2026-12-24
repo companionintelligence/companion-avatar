@@ -87,7 +87,7 @@ export const opener = opens([
   'right(?: then)?(?=[ ,.!]+\\w)',
   `(?:good|great|perfect|cool|nice|fine|lovely|excellent|brilliant|awesome|wonderful|well done)(?: (?:job|one|work))?(?! ${noun}\\b)`,
   // "Thanks!" by itself is answered.
-  '(?:thanks|thank you|cheers)(?![.!?])',
+  '(?:thanks|thank you|cheers)(?: (?:so|very) much)?(?: for (?:that|this|everything|(?:the|your) \\w+))?(?![.!?])',
   // Links. "So you can dance" is a remark.
   'well|now|then|and|but|also|finally|first(?: of all)?|after(?: that|wards?)',
   'so(?! you\\b)',
@@ -98,7 +98,7 @@ export const opener = opens([
   'excuse me|pardon me|listen|look|you know what|by the way',
   '(?:come|go) on(?: then| now)?',
   // Softeners.
-  '(?:pretty )?please|just|kindly|maybe|perhaps|possibly|like|actually|sorry',
+  "(?:pretty )?please|just|kindly|maybe|perhaps|possibly|like|actually|(?:(?:i'm|i am) )?(?:so |very )?sorry",
   'i (?:mean|meant|think|guess)',
   // "I said sit down." In "I said sit down and he sat down" somebody tells a story.
   'i said(?= (?:(?!(?:and|but|he|she|they|we|him|her|them)\\b)\\S+ ?){1,7}$)',
@@ -280,22 +280,96 @@ export const sentence = new RegExp(
   'i'
 )
 /** "Turn left and you'll see it" is how to get to the station. */
-export const consequence = /^you(?:'ll| will)\b/i
-/** "Come here, he said." In "tell me what he said" nobody is quoted. */
-export const reported =
-  /(?:^|[,.!?] *|\b(?!(?:what|that|which|who|how|where|when|why|if|something|anything|everything|nothing|things?|words?|like|as|all)\b)[\w']+ )(?:he|she|they|we|people|everyone|everybody|somebody|someone) (?:said|says?|shouted|yelled|cried|told (?:me|him|her|us|them))[\s.!?]*$/i
+export const consequence = /^you(?:'ll| will| can't miss| cannot miss)\b/i
+const others = '(?:him|her|them|everyone|everybody|(?:the|my|his|her|our|their) \\w+)'
+const speaker = `(?:he|she|they|we|people|somebody|someone|(?:the|my|his|her|our|their) \\w+ \\w+|${others})`
+const saidSo = '(?:said|says?|shouted|yelled|cried|whispered|told (?:me|him|her|us|them))'
+/** Nothing more to it: "he said", and not "he said it was late". */
+const said = `${saidSo}(?=[\\s.!?]*$|[.!?,] | (?:(?:to|at) (?:me|us|${others})|up|down|from|with|again|loudly|softly)\\b)`
+/** "Come here, he said." "Sit, said the king." In "tell me what he said" nobody is quoted. */
+export const reported = new RegExp(
+  `(?:^|[,.!?] *|\\b(?!(?:what|that|which|who|how|where|when|why|if|something|anything|everything|nothing|things?|words?|like|as|all)\\b)[\\w']+ )${speaker} ${said}|` +
+    `^(?!(?:i|you|we|as|like|what)\\b)\\w+ ${said}|^(?!say\\b)${saidSo} (?:${speaker}\\b|\\w+[\\s.!?]*$)|` +
+    `^i (?:suppose|told ${others})[\\s.!?]*$`,
+  'i'
+)
 
 /** Starts of a question or a request, to tell "take a walk and tell me" from "take a walk, that's my advice". */
 export const asks =
   /^(?:what|why|how|when|where|who|whom|whose|which|is|are|am|was|were|do|does|did|can|could|will|would|should|may|might|has|have|had|tell|show|explain|describe|let|give|sing|say|read|help|teach|remind|make|find|play|talk|introduce|name|list|compare|count|i|i'm|i've|i'd|we|you)\b/i
 
+const auxiliary =
+  "(?:is|are|am|was|were|do|does|did|has|have|had|can|could|will|would|should|may|might)(?:n't)?"
+const verb = `(?:${auxiliary}|can't|won't|needs?|wants?|likes?|loves?|looks?|sounds?|feels?|hurts?|makes?|comes?|came|keeps?|just)`
+/** A statement of its own: "dinner is ready", "my mum is watching", "that looks fun". Not "that way". */
+export const states = new RegExp(
+  '^(?:(?:and|but|because|so|oh|well|sorry)[, ]+)*' +
+    `(?:(?:i|we|you|he|she|it|they|there)\\b(?! (?:and|or)\\b)|[\\w']+'(?:s|re)\\b|(?:[\\w']+ ){1,4}?${verb}\\b)`,
+  'i'
+)
+/**
+ * What is said about the words rather than about the order: "dance. It's my life", "relax. It was only a joke".
+ * Never why it was given: "dance! It's my birthday".
+ */
+export const comment =
+  /^(?:that|it|this)(?:'s| is| was)(?: (?:just|only|also|really|still))? (?:(?:my|your|his|her|their|our|the|an?)\b(?!.*\b(?:birthday|first|last|favou?rite|party|pity)\b)|what|how|why|all\b)/i
+
 /** Something to say, which can be done along with something to do. */
 export const telling =
   /^(?:(?:tell|read|sing|give) (?:me|us)|sing|say (?:hello|hi|hey|goodbye|bye|cheese|something)|talk|introduce yourself|explain|describe|teach (?:me|us))\b/i
+/** What people say to the avatar next to an order: a question, or a request. "Add the rice" is part of a recipe. */
+export const talks = new RegExp(
+  '^(?:(?:and|but|so|oh|well|ok(?:ay)?)[, ]+)*' +
+    `(?:what|why|how|when|where|who|which|${auxiliary} (?:i|we|you|he|she|it|they|there|that|this|any(?:one|body))|` +
+    '(?:is|are|was|were|does|did|can|could|will|would|should) (?:the|my|our|your|his|her|their)|' +
+    '(?:tell|show|give|help|let|teach|remind) (?:me|us)|look|listen|guess|remember|say|sing|talk|explain|describe|introduce)\\b',
+  'i'
+)
 
-/** Text about words rather than an order: a quotation, a title, something somebody said. */
-export const quoting =
-  /["“”]|\b(?:say|says|said|told|tells|asked|sign|song|lyric|lyrics|title|called|word|words|phrase|spell|translate|mean|means)\b/i
+/**
+ * What leads up to somebody else's words: "then he told me", "what does the sign say?", "she had one rule", or a
+ * quotation that is not closed yet. After "he said he likes it" it is the visitor who goes on, and "I told you" is
+ * no quotation at all.
+ */
+export const quoting = new RegExp(
+  '^[^"]*"(?:[^"]*"[^"]*")*[^"]*$|“[^”]*$|' +
+    '\\b(?:do|does|did|would) (?:(?!(?:i|you|we)\\b)(?:\\w+ ){1,4}say|(?!(?:i|you|we|it|that|this)\\b)(?:\\w+ ){1,4}mean)\\b[^.!?]*\\?$|' +
+    '\\b(?:rules?|motto|saying|lyrics|title|chorus|\\w+ (?:one|two|three|the|this|his|her|last|first|famous) (?:lines?|words?))[.:!?]*$|' +
+    `\\b(?:told|asked|said to|(?:shouted|yelled|whispered) (?:at|to)) ${others}[.,:;!?]*$|` +
+    "(?<!\\b(?:i|you|we)(?:'\\w+)? (?:\\w+ )?)" +
+    '\\b(?:sa(?:id|ys|ying)|t(?:old|ells|elling)|ask(?:ed|s)|shout(?:ed|s)|yell(?:ed|s)|whisper(?:ed|s)|repl(?:ied|ies)|' +
+    "answer(?:ed|s)|warn(?:ed|s)|wr(?:ote|ites)|goes like|(?:it|is|was|are|were|'s) called|(?:they|people|always|used to) say)" +
+    `(?: (?:(?:to|at) )?(?:me|us|you|${others}))?` +
+    '(?: (?:it|this|one|two|three|several|the|same|following|something|things?|words?|loudly|again|always|once|every|all|day|time))*' +
+    '[.,:;!?]*$',
+  'i'
+)
+
+/**
+ * A remark before an order, up to its comma: "I can't hear you, come closer". It says how something is. In "I get
+ * up, stretch and look outside" and "I like to sit, stand and walk" the verbs belong together.
+ */
+export const remark = new RegExp(
+  '^(?:(?:oh|ah|well|ok(?:ay)?|hey|hi|hello|sorry|but|and|so|wow|yes|no)[, ]+)*' +
+    '(?:i|you|we|they|he|she|it|that|this|there|here|(?:some|every|any|no)(?:one|body)|' +
+    '(?:my|your|our|the|that|this) (?:\\w+ ){0,2}?\\w+)' +
+    "(?:'(?:m|re|s|ve)|'ll be| (?:am|are|is|was|were|will be|(?:ca|do|did|does|have|has|is|are|was|were|could|wo)n't|cannot|" +
+    'have|has|need|want|love|like|hate|feel|think|know|looks?|sounds?|seems?|smells?|hurts?))\\b' +
+    '(?![^,.;:!?]*\\b(?:(?:if|when(?:ever)?|until|unless|before|after|while|once|than) |' +
+    'to (?!(?:show|tell|ask|see|hear|talk|be|know|me|you|us|the|my|your|this|that|a)\\b)\\w))' +
+    '[^,.;:!?]{0,80}, (?!\\w+\\.?$)(?=\\S)',
+  'i'
+)
+/** "It's dark in here can you light the lamp", up to its request. In "how fast can you run" there is none. */
+export const lead =
+  /^(?!(?:how|what|where|when|why|who|which|if)\b).{2,160}?\b(?!(?:how|what|where|when|why|who|which|that|if|whether|and|or|than|as)\b)[\w']+ (?=(?:(?:can|could|would|will) you|please) .)/i
+const hold = '(?:wait|hold on|hang on|just a \\w+|one (?:moment|second|sec|minute))(?: a \\w+)?'
+/** "It was in May. No, wait, in June": a slip put right, and no stop. "Wait, I'm coming" is one. */
+export const pausing = new RegExp(
+  `^(?:(?:(?:no|oh|well|but|and|ah|actually|sorry)\\b[, ]*)+${hold}[.,]|${hold},) ` +
+    "(?!(?:i'm|i am|i need|i want|i can't|let me|don't|please|for me)\\b)",
+  'i'
+)
 
 /** Short ways to write, and the apostrophes that people leave out. */
 const longhand: Record<string, string> = {
@@ -322,6 +396,9 @@ const longhand: Record<string, string> = {
   lets: "let's"
 }
 const short = new RegExp(`\\b(?:${Object.keys(longhand).join('|')})\\b(?!')`, 'gi')
+/** "Its so dark in here", "ill be right back". Without what follows these are words of their own. */
+const clipped =
+  /\b(?:it(?=s (?:so|too|very|really|just|not|an?|my|the|been|getting|dark|cold|late|loud|time to)\b)|i(?=ll (?:be|go|come|get|see|show|take|tell|have|wait)\b))/gi
 
 const hesitation = /(,?)\s*\b(?:u+[hm]+|e+r+m*|h+m+|mm+)\b(,?)\s*/gi
 /** What somebody says twice while they look for the next word: "turn turn it on". "Knock knock" is a joke. */
@@ -341,5 +418,6 @@ export const tidy = (text: string) =>
     .replace(/ +[-–—/|]+ +/g, ', ')
     .replace(/ +[&+] +/g, ' and ')
     .replace(short, (word) => longhand[word.toLowerCase()])
+    .replace(clipped, "$&'")
     .replace(/\s+/g, ' ')
     .trim()

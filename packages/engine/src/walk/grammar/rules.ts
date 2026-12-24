@@ -942,7 +942,7 @@ export const rules: readonly Rule[] = [
   ),
   perform(
     'clap',
-    '(?:clap|applaud)(?: your hands)?(?: for (?:me|us|them))?|give (?:me|us|them|yourself) a (?:round of applause|clap|big hand)'
+    `(?:clap|applaud)(?: your hands)?(?: for ${somebody})?|give (?:me|us|them|yourself) a (?:round of applause|clap|big hand)`
   ),
   perform(
     'cheer',
