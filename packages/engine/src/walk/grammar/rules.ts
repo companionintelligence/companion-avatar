@@ -56,11 +56,12 @@ export function sideways(action: Action, whose: string | undefined, way: string)
 }
 
 /** "Right now" and "right here" are no side. */
-const leftRight = '(left|right(?! (?:now|away|here|there)\\b))'
+const leftRight = '(left|right(?! (?:now|away|here|there|where)\\b))'
 
 /** One easy step of the avatar's, metres. */
 const pace = 0.65
 const amount =
+  '(?:(?:about|around|roughly|maybe) )?' +
   howMany +
   '(?: (small|little|tiny|short|big|large|long|giant|more))? ?(steps?|paces?|met(?:er|re)s?|m|feet|foot|ft|yards?)'
 const directions =
@@ -123,7 +124,7 @@ const inTheWay =
   '(?:get|move|step|come|back|stand) (?:(?:away|back) from|clear of))'
 /** Whoever else is there: "wave to grandma", "dance with my daughter". */
 const somebody =
-  '(?:me|us|him|her|them|everyone|everybody|(?:my|our) (?:(?:little|big|best|old|baby) )?\\w+|the (?:camera|crowd|audience|kids|children|family|baby)|grand(?:ma|pa|mother|father|dad)|gran(?:ny)?|nana?|m[uo]m(?:my)?|dad(?:dy)?)'
+  '(?:me|us|him|her|them|everyone|everybody|(?:my|our) (?:(?:little|big|best|old|baby) )?\\w+|the (?:camera|crowd|audience|kids|children|family|baby|queen|king)|grand(?:ma|pa|mother|father|dad)|gran(?:ny)?|nana?|m[uo]m(?:my)?|dad(?:dy)?)'
 const here = '(?: (?:here|in here|there|around here))?'
 /** The rooms there are, for "show me your kitchen". */
 const place = '(?:the|this|your) (?:room|place|shop|store|kitchen|workshop|studio|lab|observatory|bay)'
@@ -179,6 +180,8 @@ const perform = (move: Move, ...ways: string[]): Rule => ({
 /** Doing a gesture, for "stop waving". */
 const doing =
   '(?:danc|wav|clapp|jump|hopp|bow|nodd|shak|cheer|point|laugh|smil|cry|yawn|stretch|salut|pos|read|think|whisper|squatt|shrugg|gasp)ing'
+/** "Stop talking so much." */
+const tooMuch = '(?: (?:so (?:much|loud(?:ly)?)|all the time|like that))?'
 /** What the avatar is in the middle of, by its name. */
 const act = `(?:(?:the|this|that|your|our|a) )?(?:${tour}s?|touring|walk|danc(?:e|ing)|show|performance)`
 /** Where it ends. "Stop the tour of Paris" is about another one. */
@@ -213,7 +216,7 @@ export const rules: readonly Rule[] = [
   },
   {
     re: from(
-      'stop (?:talking|speaking|chatting|explaining|lecturing|rambling|babbling)',
+      `stop (?:talking|speaking|chatting|explaining|lecturing|rambling|babbling)${tooMuch}`,
       '(?:be|keep) (?:quiet|quite|silent)|quite please',
       'quiet(?: down| please)?|shush|sh+|hush|shut up|silence',
       '(?:enough|no(?: more)?) talking',
@@ -224,7 +227,7 @@ export const rules: readonly Rule[] = [
   },
   {
     re: from(
-      '(?:stop|quit) (?:walking|moving|running|exploring|wandering)(?: (?:around|about|off|away))?',
+      `(?:stop|quit) (?:walking|moving|running|exploring|wandering)(?: (?:around|about|off|away))?${tooMuch}`,
       '(?:stop|quit) follow(?:ing)?(?: me)?(?: around)?',
       '(?:stop|hold it) (?:right )?(?:there|here)|stop where you are',
       '(?:stay|wait|remain) (?:(?:right|just) )?(?:here|there)(?: (?:until|till|while) (?:i|we)\\b[^,.;!?]*)?',
@@ -250,7 +253,7 @@ export const rules: readonly Rule[] = [
   },
   {
     re: from(
-      `(?:stop|quit) ${doing}(?: (?:at me|around))?`,
+      `(?:stop|quit) ${doing}(?: (?:at me|around))?${tooMuch}`,
       "stop(?:[,!. ]+stop)*(?: (?:it|that|this(?: (?:instant|second|minute))?|now|right now|at once|immediately|(?:doing|saying) (?:that|this|it)|(?:what|everything) you(?:'re| are) (?:doing|saying)|everything))?",
       `freeze|halt|abort|cease|make it stop|(?:that's )?enough(?: (?:${doing}|of that))?`,
       // "Whoa!" to somebody who walks up. "Whoa, nice kitchen!" is delight.
@@ -327,7 +330,7 @@ export const rules: readonly Rule[] = [
   // A guide's round of the place, and whatever is left of it.
   {
     re: from(
-      `(?:(?:(?:give|show|take) (?:me|us)(?: on)?|have|do|start|begin|i(?:'d| would) like|i want|(?:can|could|may) i (?:have|get)|how about) )?(?:a|the|your) ${tour}(?: (?:of|around|round) ${aRoom}| over)?`,
+      `(?:(?:(?:give|show|take) (?:me|us)(?: on)?|have|do|start|begin|i(?:'d| would) like|i want|(?:can|could|may) i (?:have|get)|how about) )?(?:a|the|your) ${tour}(?: (?:of|around|round) ${aRoom}|(?: over| again)? from the (?:beginning|start|top)| over)?`,
       `(?:(?:let's|(?:i(?:'d| would) like|i want) to|(?:can|could|may|shall) (?:i|we)) )?(?:take|go on|see|join|get|restart) (?:a|the|your|another) ${tour}(?: (?:of|around|round) ${aRoom})?(?! of\\b)`,
       `(?:do you (?:do|give|have|offer)|is there|are there) (?:a |any )?${tour}s?${alone}`,
       `another ${tour}${alone}|(?:quick )?tour(?: (?:of )?${aRoom})?${alone}`,
@@ -344,7 +347,7 @@ export const rules: readonly Rule[] = [
     re: from(
       `what else (?:is (?:here|there|in here)(?: to see)?|have you got|do you have|can (?:you show me|i see))${here}`,
       `show (?:me|us) (?:something|anything)(?: (?:else|interesting|nice))?${here}`,
-      "(?:show (?:me|us) |let me see |see |(?:let's )?(?:(?:go|move) )?(?:on )?to )?(?:the )?next (?:one|thing|stop)",
+      "(?:show (?:me|us) |let me see |see |(?:let's )?(?:(?:go|move|(?:take|bring) (?:me|us)) )?(?:on )?to )?(?:the )?next (?:one|thing|stop)",
       `what (?:should|shall|do) (?:i|we) (?:look at|see|visit)(?: first| next)?${here}`,
       `(?:next|what else|what(?:'s| is| comes)? next|(?:is there )?anything else(?: to see)?|show (?:me|us) (?:more|another(?: one)?))${alone}`,
       `skip(?: (?:it|ahead|(?:this|that)(?: (?:one|bit|part))?|to the next(?: one)?))?${alone}`
@@ -406,7 +409,7 @@ export const rules: readonly Rule[] = [
   },
   // Places and things come before sides, so "the right terminal" is a terminal and not a direction.
   {
-    re: /^(?:(?:take|lead|bring|walk|guide) me (?:over )?to|(?:go |come )?(?:and )?(?:check(?: (?:out|on))?|have a (?:closer )?look at|take a (?:closer )?look at|visit)|(?:go|come) (?:and )?(?:see|look at|explain|show me)|show (?:me|us)(?: to| what(?:'s| is) (?:in|on))?|let(?:'s| me) see|introduce me to|let me (?:have a look at|look at)|(?:can|could|may) i (?:see|look at|have a look at)|i(?:'d| would) (?:like|love) to (?:see|look at)|i want to (?:see|look at)) (.+)$/i,
+    re: /^(?:(?:take|lead|bring|walk|guide) me (?:over )?to|(?:go |come )?(?:and )?(?:check(?: (?:out|on))?|have a (?:closer )?look at|take a (?:closer )?look at|visit)|(?:go|come) (?:and )?(?:see|look at|explain|show me)|show (?:me|us)(?: to| what(?:'s| is) (?:in|on))?|let(?:'s| me) see|introduce me to|let me (?:have a look at|look at)|(?:can|could|may) (?:i|we) (?:see|look at|have a look at)|i(?:'d| would) (?:like|love) to (?:see|look at)|i want to (?:see|look at)) (.+)$/i,
     to: named((what) => ({ do: 'show', what }))
   },
   {
@@ -645,6 +648,8 @@ export const rules: readonly Rule[] = [
     to: say({ do: 'aside' })
   },
   { re: new RegExp(`^${inTheWay} (.+)$`, 'i'), to: named(() => ({ do: 'aside' })), strict: true },
+  // "Move, I can't see."
+  { re: from('move(?=[,.!])'), to: say({ do: 'aside' }), strict: true },
   {
     re: from(
       '(?:walk|move|step)(?: straight)? (?:forwards?|ahead)|(?:go|keep going|come) forwards?|(?:go|walk|keep going) straight (?:ahead|on)|straight ahead',
@@ -858,7 +863,7 @@ export const rules: readonly Rule[] = [
   },
   {
     re: from(
-      "(?:go|walk|move|stand|come|head|get|run)(?: over| right| and stand| and wait| to| on)* (?:there|that (?:spot|place|point|way)|this (?:spot|place|point)|where i(?:(?:'m| am) (?:pointing|looking)|(?: just)? (?:point|tap|click|touch)(?:p?ed)?\\b))",
+      "(?:go|walk|move|stand|come|head|get|run)(?: over| right| and stand| and wait| to| on)* (?:there|that (?:spot|place|point|way)|this (?:spot|place|point)|(?:where|the (?:spot|place)(?: where)?) i(?:(?:'m| am) (?:pointing(?: (?:at|to))?|looking)|(?: just)? (?:point|tap|click|touch)(?:p?ed)?\\b))",
       'stand (?:right |over )*here|wait over there'
     ),
     to: say({ do: 'there' })
@@ -963,7 +968,10 @@ export const rules: readonly Rule[] = [
     to: say({ do: 'perform', move: 'wave' }),
     keep: true
   },
-  perform('bow', '(?:take|do) a (?:little )?bow|give (?:me|us) a bow|bow(?: down| to me)?|curtsy'),
+  perform(
+    'bow',
+    `(?:take|do) a (?:little )?bow|give (?:me|us) a bow|(?:bow(?: down)?|curtsy)(?: (?:to|for) ${somebody})?`
+  ),
   perform('nod', '(?:do|give (?:me|us)) a nod|nod(?: your head)?(?: yes)?'),
   perform('shake', 'shake your head(?: no)?'),
   perform(

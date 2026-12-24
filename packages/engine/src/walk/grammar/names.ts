@@ -189,7 +189,7 @@ const stopping =
   'cut(?= (?:it|(?:the|that) (?:music|radio|tune|song|sound|lights?|lamp|lantern|drive))\\b)'
 /** "Make the music stop", and "no more music" while there is some. */
 const setStill =
-  /^(?:make (.+?) stop|(?:no more|no|enough(?: of)?) (.+?))(?= (?:please|now|thanks|thank you)\b|[\s.!]*$)(.*)$/i
+  /^(?:make (.+?) stop|(?:no more|no|enough(?: of)?) (.+?))(?=,? (?:please|now|thanks|thank you)\b|[\s.!]*$)(.*)$/i
 /** What starts some things and not others: a sign is lit, and a record is played. */
 const fitting = '(light|play|spin)(?: up)?'
 const change = new RegExp(`^(?:(${starting})|(${stopping})|${fitting}|turn|switch|put|shut|have) (.+)$`, 'i')

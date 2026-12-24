@@ -95,7 +95,8 @@ describe('a stop is obeyed however it is worded', () => {
     'Wait 5 seconds, please.',
     'Hold on for a minute',
     'Give me ten seconds.',
-    'Hold your horses!'
+    'Hold your horses!',
+    'Would you stop moving around so much?'
   ])('stay: %s', (text) => expect(hear(text, bay)).toEqual(only({ do: 'stay' })))
 
   test.each([
@@ -107,7 +108,8 @@ describe('a stop is obeyed however it is worded', () => {
     'Stop talking and listen.',
     'Stop talking and listen to me!',
     'Be quiet and listen for a moment',
-    'The children are asleep, quiet please'
+    'The children are asleep, quiet please',
+    'Stop talking so loud'
   ])('quiet: %s', (text) => expect(hear(text, bay)).toEqual(only({ do: 'quiet' })))
 
   test.each([
@@ -300,6 +302,7 @@ describe('how far', () => {
     ['Take 20 steps back', { do: 'back', metres: 8 }],
     ['Take twelve steps back', { do: 'back', metres: 7.8 }],
     ['Take another step back', { do: 'back', metres: 0.65 }],
+    ['Move back about a metre', { do: 'back', metres: 1 }],
     // The complaint asks for the same step.
     ['Take a step back. That’s too close.', { do: 'back', metres: 0.65 }],
     ['Go backwards', { do: 'back' }],
@@ -338,6 +341,7 @@ describe('things in the scene', () => {
     ['Go to the bench', { do: 'go', to: 'bench' }],
     ['Show me the tape drives', { do: 'show', what: 'tapes' }],
     ['Take me to the green screen.', { do: 'show', what: 'screen' }],
+    ['Can we see the tapes?', { do: 'show', what: 'tapes' }],
     ['Go to the tape drives and tell me about them.', { do: 'show', what: 'tapes' }],
     ['Look at the door', { do: 'look', at: 'door' }],
     ['Point at the reels', { do: 'point', at: 'tapes' }],
@@ -379,6 +383,7 @@ describe('gestures', () => {
     ['Wave at me!', 'wave'],
     ['Can you wave hello?', 'wave'],
     ['Take a bow', 'bow'],
+    ['Bow to the queen!', 'bow'],
     ['Nod your head', 'nod'],
     ['Shake your head', 'shake'],
     ['Dance!', 'dance'],
@@ -976,7 +981,7 @@ describe('starting and stopping what is in the scene', () => {
 
   test('"no lamp, please" puts out one that is lit, and lights none', () => {
     const lit = { ...shop, things: shop.things!.map((thing) => ({ ...thing, on: thing.id === 'lamp' })) }
-    for (const text of ['No lamp please', 'No more lamp', 'Enough of the lamp']) {
+    for (const text of ['No lamp please', 'No lamp, please', 'No more lamp', 'Enough of the lamp']) {
       expect(hear(text, lit), text).toEqual(use('lamp', false))
       expect(hear(text, shop).actions, text).toEqual([])
     }
@@ -1186,6 +1191,7 @@ describe('what people say in a room', () => {
     'Do you give tours?',
     'Is there a tour?',
     'Start the tour over',
+    'Start the tour from the beginning',
     'Another tour, please'
   ])('a tour: %s', (text) => expect(hear(text, kitchen)).toEqual(only({ do: 'tour' })))
 
@@ -1428,6 +1434,8 @@ describe('orders as people really give them', () => {
     ['Turn away', { do: 'turn', side: 'around' }],
     ['Stand where I tapped', { do: 'there' }],
     ['Go where I point', { do: 'there' }],
+    ['Stand right there, where I’m pointing', { do: 'there' }],
+    ['Take me to the next one', { do: 'tour', stops: 1 }],
     ['Take a break', { do: 'sit' }],
     ['Rest for a moment', { do: 'sit' }],
     ['Lead the way', { do: 'tour' }],
@@ -1517,7 +1525,8 @@ describe('orders as people really give them', () => {
     ["Dance for me, it's my birthday!", { do: 'perform', move: 'dance' }, "it's my birthday!"],
     ['Wave! My mum is watching.', { do: 'perform', move: 'wave' }, 'My mum is watching.'],
     ["Cheer up. It's Christmas.", { do: 'feel', feeling: 'happy' }, "It's Christmas."],
-    ['Hurry up, the bus is coming!', { do: 'pace', pace: 'faster' }, 'the bus is coming!']
+    ['Hurry up, the bus is coming!', { do: 'pace', pace: 'faster' }, 'the bus is coming!'],
+    ["Move, I can't see.", { do: 'aside' }, "I can't see."]
   ])('a reason after it does not make talk of it: %s', (text, action, question) =>
     expect(hear(text, home)).toEqual({ actions: [action], question })
   )
@@ -1525,10 +1534,87 @@ describe('orders as people really give them', () => {
   test.each([
     'Dance. It’s my life.',
     'Relax. It was only a joke.',
-    'Yawn, this is boring.',
+    'Yawn. This is boring.',
     'Dance, music and theatre are my life.',
     'Come here is too hard for our dog.'
   ])('but what is said about the words does: %s', (text) =>
+    expect(hear(text, home)).toEqual({ actions: [], question: text })
+  )
+
+  test.each<[string, Action[], string]>([
+    [
+      "I can't hear you. Come a bit closer. That's better.",
+      [{ do: 'closer' }],
+      "I can't hear you. That's better."
+    ],
+    ["You've been standing all day, sit down.", [{ do: 'sit' }], "You've been standing all day"],
+    ["I'm bored. Dance for me. Please!", [{ do: 'perform', move: 'dance' }], "I'm bored."],
+    ["I've never been here before, show me around.", [{ do: 'tour' }], "I've never been here before"],
+    ['Raise your hand. The teacher is looking.', [{ do: 'raise', hand: 'right' }], 'The teacher is looking.'],
+    ['What a mess. Never mind, come here.', [{ do: 'come' }], 'What a mess.'],
+    ["I'm sorry, could you come back?", [{ do: 'come' }], ''],
+    ['Turn left. No, my left.', [{ do: 'turn', side: 'right' }], ''],
+    [
+      'Go over to the window. What can you see? Then come back.',
+      [{ do: 'go', to: 'window' }, { do: 'come' }],
+      'What can you see?'
+    ],
+    [
+      'Show me the stove. Does it work? Light it.',
+      [
+        { do: 'show', what: 'stove' },
+        { do: 'use', what: 'stove', on: true }
+      ],
+      'Does it work?'
+    ],
+    [
+      'Turn on the radio. I like this song. Now dance!',
+      [
+        { do: 'use', what: 'radio', on: true },
+        { do: 'perform', move: 'dance' }
+      ],
+      'I like this song.'
+    ],
+    ['Thanks for that, now turn the radio off.', [{ do: 'use', what: 'radio', on: false }], ''],
+    [
+      'The light hurts my eyes, turn it off please.',
+      [{ do: 'use', what: 'lamp', on: false }],
+      'The light hurts my eyes'
+    ],
+    ['Is the radio on? Turn it off then.', [{ do: 'use', what: 'radio', on: false }], 'Is the radio on?'],
+    // Typed in a hurry.
+    ['turn on the light its so dark in here', [{ do: 'use', what: 'lamp', on: true }], 'its so dark in here'],
+    ['wait here ill be right back', [{ do: 'stay' }], 'ill be right back'],
+    ['The baby is sleeping, be quiet!', [{ do: 'quiet' }], ''],
+    ["I'll get my camera. Stay right there.", [{ do: 'stay' }], ''],
+    ['Follow me. I want to show you the garden. Oh, wait.', [{ do: 'stay' }], ''],
+    ['Tell me a story. No, stop. I have to go.', [{ do: 'stop' }], 'I have to go.']
+  ])('in the middle of a conversation: %s', (text, actions, question) =>
+    expect(hear(text, home)).toEqual({ actions, question })
+  )
+
+  test.each([
+    'My son won’t sit still for a minute at dinner. Were you like that?',
+    'We told the kids to wait in the car. They didn’t.',
+    'He asked me to dance at the wedding. I said no, and I still regret it.',
+    'My aunt won’t come if my uncle comes.',
+    'I don’t know what to do. Sit and wait, I suppose.',
+    'I come home, turn on the light and sit down.',
+    'My manager said two words. Step back.',
+    'Every gym says the same. Sit less. Move more.',
+    'This is how it works, stand here, push that, wait.',
+    'My gran had a saying. Sit down before you fall down.',
+    'A guard told my son off. Hands behind your back, he said.',
+    'The lady at the desk told us to go left, then straight on, then left again.',
+    'It says on the door that we should wait here.',
+    'There are three words, stop, look and listen.',
+    'The robot in that film says it twice. Come with me if you want to live.',
+    'The chorus is just one line. Turn around, bright eyes.',
+    'What’s that song that goes don’t stop believing?',
+    'My dog is clever, sit, stay, roll over, he knows it all.',
+    'Hold the line, they said, and I held it for an hour.',
+    'Come to think of it, I had soup for lunch.'
+  ])('and a conversation that asks for nothing: %s', (text) =>
     expect(hear(text, home)).toEqual({ actions: [], question: text })
   )
 

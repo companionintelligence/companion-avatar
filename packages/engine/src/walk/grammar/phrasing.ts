@@ -86,7 +86,7 @@ export const politeAsk = opens([
   "(?:can|could|will|would|won't|can't|couldn't) you(?! walk[\\s.!?]*$)",
   'if you (?:can|could|would)(?: just| please)?(?= \\w)',
   // "Let's dance" is a dance. "Let's go home" and "let's move on" are about the visitor's day.
-  "(?:let(?:'s| us)|(?:can|could|shall|should|will|why don't|how about) we)(?! (?:go (?:back )?home|(?:go|move) (?:forwards?|on)|move(?=[\\s.!?]*$))\\b)"
+  "(?:let(?:'s| us)|(?:can|could|shall|should|will|why don't|how about) we)(?! (?:go (?:back )?home|(?:go|move) (?:forwards?|on(?! to\\b))|move(?=[\\s.!?]*$))\\b)"
 ])
 
 /** What people put before an order without meaning anything by it. */
@@ -185,6 +185,8 @@ export const tail = new RegExp(
       "when you(?:'re| are) ready",
       '(?:when|where|how)(?:ever)? you (?:can|like|want)(?=\\s*(?:[,.!?]|$))',
       'but not too (?:close|far|fast|slow(?:ly)?)',
+      // "Stand there, where I'm pointing."
+      "(?:right )?where i(?:'m| am) (?:pointing|standing|sitting)",
       // What it is for: "step back so I can see you", "smile while I take a photo".
       '(?:so (?:that )?(?:i|we) (?:can|could)|while (?:i|we) (?:take|film|record)) [^,.;:!?]+',
       `or (?:something|whatever)${alone}`,
@@ -377,7 +379,7 @@ export const remark = new RegExp(
 )
 /** "It's dark in here can you light the lamp", up to its request. In "how fast can you run" there is none. */
 export const lead =
-  /^(?!(?:how|what|where|when|why|who|which|if)\b).{2,160}?\b(?!(?:how|what|where|when|why|who|which|that|if|whether|and|or|than|as)\b)[\w']+ (?=(?:(?:can|could|would|will) you|please) .)/i
+  /^(?!(?:how|what|where|when|why|who|which|if)\b).{2,160}?\b(?!(?:how|what|where|when|why|who|which|that|if|whether|and|or|than|as|is|was|the|an?)\b)[\w']+ (?=(?:(?:can|could|would|will) you|please) .)/i
 const hold = '(?:wait|hold on|hang on|just a \\w+|one (?:moment|second|sec|minute))(?: a \\w+)?'
 /** "It was in May. No, wait, in June": a slip put right, and no stop. "Wait, I'm coming" is one. */
 export const pausing = new RegExp(
