@@ -70,6 +70,10 @@ couch, a bench, a chair or a stool with clear floor in front of it, point at tha
 the avatar sits down there. Where a coffee table stands before a couch, it walks in between from the end, given 35 cm. The
 scene's own things are not in your room, so they are not offered either, and there is nothing for “that” to mean.
 
+It follows you into the next room when your headset has marked the floor of both rooms and the door between them.
+Otherwise it waits where it is, and comes along again when you are back. Asked to get behind you or to walk around you,
+it stays on your side of the wall, and it sits down in the next room only when it can use no seat in yours.
+
 What a headset knows of a room can be incomplete or wrong. The ways it finds are for the avatar. Watch your own step.
 Your own things do not hide the avatar yet: seen from across a table, its legs are drawn over the table.
 
@@ -135,6 +139,8 @@ origin is moved until it is.
 | It keeps its spot in the room when the device corrects itself or is recentered, and a table is not taken for the floor | [`realFloor.node.test.ts`](../packages/core/src/components/scene/xr/realFloor.node.test.ts) |
 | A gap in tracking under 0.75 s goes unnoticed. After a longer one nothing moves until the visitor says so | [`tracking.node.test.ts`](../packages/core/src/components/scene/xr/tracking.node.test.ts) |
 | A seat in a real room has the right height, and clear floor in front of it or at the end of it | [`room.node.test.ts`](../packages/engine/src/walk/room.node.test.ts) |
+| With a door between two rooms the avatar follows through it, and gets behind, walks around or sits across from the visitor only on their side of the wall. Where there is no way it waits and keeps the order | the same |
+| A hand held out at a marked door means the floor of the next room | [`placing.node.test.ts`](../packages/core/src/components/scene/xr/placing.node.test.ts) |
 | On a phone, a tap on a button is not a tap on the floor behind it | [`PhoneBar.dom.test.tsx`](../packages/core/src/components/scene/xr/PhoneBar.dom.test.tsx) |
 
 ## Try it on a computer
@@ -162,4 +168,5 @@ The emulator has perfect tracking, clean surfaces and no weight. Try these on a 
 - talking in the headset's own browser, with its question about the microphone
 - a phone's overlay, its taps, and floors with little to see on them
 - taking the headset off and putting it on again, a dark room, and a long walk
+- a walk together from one room into the next, with both rooms and the door between them set up on the headset
 - how the panel reads, how the clicks feel, how the glide sits with people, and whether the picture keeps up

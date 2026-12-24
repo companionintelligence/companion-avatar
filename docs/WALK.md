@@ -27,7 +27,7 @@ The private [Live Stories server](../scripts/live-stories/README.md#walking-and-
 
 | Try saying | What the character does |
 | --- | --- |
-| “Walk with me” or “Follow me” | Replan toward a point beside the wearer. |
+| “Walk with me” or “Follow me” | Replan toward a point beside the wearer. It hurries, at up to 1.6 m/s, when the wearer gets ahead, and waits where there is no way until there is one. |
 | “Come here” | Approach once, leaving space. |
 | “Stand in front of me” | Walk round into the wearer's view, about a metre and a half away. |
 | “Come closer” | Come up to a little over a metre from the wearer, and nearer still when asked again. |
@@ -58,7 +58,7 @@ node scripts/simulate-avatar-walk.mjs --check --hands wheels
 
 Use `--voice` on both commands with the local command server to check that a delayed transcript cannot restart a stopped walk. Add `--port=5291` when your preview runs on another port.
 
-Click open floor on the left to place Iris, then on the right to send her around the table. Use the strip in the scene to choose Follow. **More** on the strip has Closer, Back, Left, Right, Block and Place. Press **A** or **D** to move sideways, turn with the **arrow keys** and press **R** to reset your view. **Exit** returns to the courtyard. Close the browser to quit. Replace `moon` with any story ID from the links above.
+Click open floor on the left to place Iris, then on the right to send her around the table. Use the strip in the scene to choose Follow. **More** on the strip has Closer, Back, Left, Right, Mark and Place. Press **A** or **D** to move sideways, turn with the **arrow keys** and press **R** to reset your view. **Exit** returns to the courtyard. Close the browser to quit. Replace `moon` with any story ID from the links above.
 
 ## Use a compatible headset browser
 
@@ -67,9 +67,10 @@ Open the same path from a trusted HTTPS origin, or with a device-local loopback 
 | What appears | What to do |
 | --- | --- |
 | Room floor | Check the scanned room. Select a clear starting spot at least 90 cm away. |
-| Play area | The runtime supplied a boundary. Inspect the space and use **More → Block** for missed objects. |
+| Play area | The runtime supplied a boundary. Inspect the space and use **More → Mark** for missed objects. |
 | Mark four corners | Select four floor points around a clear rectangle in order, including your standing position. Use **Undo** or **Reset** to start again. |
 | No clear route | Pick a closer point with more clearance. Use **More → Place** if your starting location is blocked. |
+| Waiting for space | Nothing is free where the character could go. It keeps trying, and walks on as soon as there is a way. |
 | Step back onto the marked floor | You left the area the headset knows. The character waits, and walks on when you return. |
 | Paused | The headset lost its position, or something else covered the view, for longer than a blink. Check your surroundings, then select **Resume** to carry on, or any other command. A reset of tracking space requires fresh placement. |
 
@@ -81,14 +82,14 @@ Open the same path from a trusted HTTPS origin, or with a device-local loopback 
 
 The ray and ring show where the runtime is pointing. A coral target warns of a blocked or out-of-bounds destination. Pointing alone never selects anything. Hand tracking is optional. Walk uses the runtime target ray and select event, without recording or uploading joint positions. If a runtime supplies neither hands nor controllers, use its primary select action if available or return to the courtyard.
 
-In AR the courtyard disappears. Select the floor again to send the character there. The strip fades as they walk and brightens when targeted. **More → Block** toggles an obstacle. **Exit** ends the session and clears the room map.
+In AR the courtyard disappears. Select the floor again to send the character there. The strip fades as they walk and brightens when targeted. **More → Mark** toggles an obstacle. **Exit** ends the session and clears the room map.
 
 ## What runs locally
 
 - The renderer shares the Live Stories rig. Traveled distance drives a captured walk cycle, scaled by measured stride. Idle, gaze and speech continue to use the existing performance code.
-- A flat A* grid plans short routes of up to 9 m between endpoints. Its cells are 16 cm wide, or 8 cm where those find no way. A 29 cm character radius, an extra margin and a separate wearer exclusion constrain the route. Shortcuts and each step are checked for obstructions. A missing route stops the character or makes it wait. The planner, the walker and the command grammar are the app's own, in [packages/engine/src/walk](../packages/engine/src/walk), so the character moves by the same rules in the app's scenes.
+- A flat A* grid plans routes across the floor, as far as 20 m from the character. Its cells are 16 cm wide, or 8 cm where those find no way. A 29 cm character radius, an extra margin and a separate wearer exclusion constrain the route. Shortcuts and each step are checked for obstructions. A missing route stops the character or makes it wait. The planner, the walker and the command grammar are the app's own, in [packages/engine/src/walk](../packages/engine/src/walk), so the character moves by the same rules in the app's scenes.
 - A gap in tracking of up to three quarters of a second goes unnoticed. The character stands still for it and then carries on. After a longer gap it never starts again by itself. The [tracking tests](../apps/web/src/walk/tracking.node.test.ts) check both.
-- The runtime must provide `local-floor`. Room planes, a bounded reference space and CPU depth are optional. The planner intersects available bounds, projects tables and walls to the floor, and keeps temporary depth obstacles for 3.5 seconds. It can only account for geometry the browser exposes and obstacles the user marks. It does not build a full 3D reconstruction or provide visual occlusion of the avatar behind real objects.
+- The runtime must provide `local-floor`. Room planes, a bounded reference space and CPU depth are optional. The planner intersects available bounds, projects tables and walls to the floor, opens a wall where the device reports a door in it and joins the floors on both sides, and keeps temporary depth obstacles for 3.5 seconds. It can only account for geometry the browser exposes and obstacles the user marks. It does not build a full 3D reconstruction or provide visual occlusion of the avatar behind real objects.
 - Walk keeps room state in session memory and requests no raw camera feed. The static preview needs no account or microphone. The private Live Stories host can expose its separate **Talk** and **Send** controls. Speech and text then follow the existing voice server and Hub path. The local planner applies movement commands. No room geometry goes to the language model.
 
 ## Regression checks

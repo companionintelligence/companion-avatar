@@ -495,7 +495,7 @@ Precedence: `localStorage` > runtime `/config.json` > build-time `VITE_LLM_*` de
 
 | Env var             | Default                              | Purpose                                                             |
 | -------------------- | ------------------------------------ | -------------------------------------------------------------------- |
-| `APP_LLM_PROVIDER`   | `proxy`                              | Set `script` for the standalone tour. The default needs the companion proxy. |
+| `APP_LLM_PROVIDER`   | `proxy`                              | Set `script` for the standalone tour. The default needs the companion proxy. Capitals do not matter, and a name that the app does not know leaves the scripted replies on and is reported in the browser's console. |
 | `APP_OLLAMA_URL`     | Empty on web                       | Set the upstream URL on the proxy for Ollama. |
 | `APP_LLM_MODEL`      | Empty for proxy, `gemma3:1b` for direct Ollama | Set the same model as the upstream. |
 | `APP_TTS_MODE`       | `browser`                            | `browser` (speechSynthesis), `pocket`, `local`, `remote` or `headtts` |

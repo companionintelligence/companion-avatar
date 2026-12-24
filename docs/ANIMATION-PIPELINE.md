@@ -39,8 +39,10 @@ so the **RPM 240-clip library is drop-in for every GLB avatar with zero retarget
   each to its config key so `actions[clipName]` resolves.
 - **Duration scaling:** `updateAnimationDurations` overwrites each clip duration with
   `real_seconds × 0.6 × 1000` ms — an unexplained global shortening factor feeding blend/relax math.
-- Actions/mixer are built by drei `useAnimations(allAnimations, avatarRef)`, then handed to the
-  service via `animationService.actions.setup(actions, mixer, avatar, idle_loop)`.
+- `useExternalAnimations` gives the clips that came. A file that does not come is left out with a warning in the console,
+  and the avatar stands in the first resting motion that did. Actions and mixer are built from the clips by drei
+  `useAnimations(animations, avatarRef)`, then handed to the service via
+  `animationService.actions.setup(actions, mixer, idleClip)`.
 
 ## 4. The animation service state machine (`animationService.ts`)
 

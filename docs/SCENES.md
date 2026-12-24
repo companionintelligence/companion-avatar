@@ -20,8 +20,9 @@ phone and desktop apps open in the scene they were left in, unless you have chos
 
 With no model connected, a host answers from the script of the scene, and says so when asked something it does not
 cover. In a scene without a host the avatar knows what each thing is, and answers the rest from
-[one shared script](../apps/web/public/assets/directed-responses.json). In your own room it has that script alone. A
-connected model is told who it plays, what is in the room, and that the app moves its body.
+[one shared script](../apps/web/public/assets/directed-responses.json). In your own room a host keeps to what holds
+anywhere in their own script, in their own voice, and anybody else has the shared script alone. A connected model is
+told who it plays, what is in the room, and that the app moves its body.
 
 ## What to say
 
@@ -39,7 +40,7 @@ things that scene has. The examples are from Maya's kitchen.
 | See what is here | “Give me a tour” · “Next” · “What should I look at first?” · “What else is there?” · “Show me the herbs” · “Point at the radio” · “Bring me the jars” |
 | Start and stop things | “Light the stove” · “Play the radio” · “Turn it off” |
 | Look, point and touch | “Look at the jars” · “Look up” · “Look to your left” · “Point at me” · “Touch the stove” |
-| Sit and stand | “Have a seat” · “Sit on the bench” · “Sit by the window” · “Stand up” |
+| Sit and stand | “Have a seat” · “Sit on the bench” · “Sit by the window” · “Sit across from me” · “Stand up” |
 | Turn, and set the pace | “Turn around” · “Turn left” · “Turn 90 degrees to the right” · “Face me” · “Walk faster” · “Run to the stove” · “Tiptoe to the window” |
 | Gestures and faces | “Wave” · “Dance” · “Take a bow” · “Do a squat” · “Spin three times” · “Raise your hand” · “Tell me a secret” · “Surprise me” · “Do that again” · “Smile” · “Look surprised” |
 | Meet its hand | “High five” · “Shake my hand” |
@@ -53,14 +54,18 @@ things that scene has. The examples are from Maya's kitchen.
   point at: “What’s that?”, “Turn that off”.
 - Orders can follow one another: “Go to the stove, light it, then sit down.” The rest of a sentence is answered as
   usual: “Follow me and tell me what’s for supper.”
-- “It” is the last thing you or the avatar spoke of. “No, the window”, “No, the other one” and “No, the other way” put
-  the last order right.
-- Walking around you, or around a thing, takes floor on every side. Where there is too little it says so.
+- “It” is the last thing you or the avatar spoke of, and for “turn it off” the last one that can be switched. “No, the
+  window” and “No, the other way” put the last order right. So does “No, the other one” where there are two of a kind,
+  such as two seats or two hands.
+- “Walk around” goes on until you say stop, or for three places when another order follows it.
+- “Walk around the table” goes all the way round where there is floor. Otherwise it goes as far as it can to either side
+  and comes back. Where there is too little for that, and for a walk around you, it says so.
 - What you ask for while the avatar is still loading, it does as soon as it is there.
 - It has no way to carry things. Asked to bring something, it says so and points at it.
 - For a high five or a handshake it steps up and holds a hand out. In a headset it waits for yours. On a screen it goes
   through with it alone.
-- “Stop” ends a walk, a gesture and a reply. “Keep going” takes the walk up again for the next five minutes.
+- “Stop” ends a walk, a gesture and a reply. “Keep going” takes the walk up again for the next five minutes. “Be quiet”
+  ends the reply alone, and on a tour the tour with it.
 - In your own room it knows no furniture by name, unless a headset has named a seat. “Come over to the window” brings it
   to you there. To send it somewhere you are not, tap or point at the floor.
 - Words that only sound like an order stay conversation: “Follow me on social media”, “Walk me through it”.
@@ -68,7 +73,7 @@ things that scene has. The examples are from Maya's kitchen.
 You can also tap the floor to send the avatar there, tap a seat to have it sit down, tap a thing to be shown it and once
 more to start or stop it, or steer with the arrow keys. A tap on the avatar gets a wave, and the next ones a nod, a cheer
 and a shrug. Drag to look around the room, and scroll or pinch to go nearer or back, as far as its walls. The gallery's
-**Things to say** page has buttons to try: orders for the scene you are in, and questions for its host.
+**Things to say** page has buttons to try: orders for the scene you are in, questions for its host, and some small talk.
 
 An orb has no arms and no face. It walks with you, shows you round and talks like the others, and asked for a gesture it
 glows.

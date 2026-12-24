@@ -174,7 +174,8 @@ soon it fidgets, and how much the head joins in.
 | Playful | 1.16 m/s | 1 | 0.9 | 0.85 | 1.5 |
 | Thoughtful | 0.8 m/s | 0.65 | 0.5 | 0.4 | 0.85 |
 
-“Walk faster” and “walk slower” change the pace from there.
+“Walk faster” and “walk slower” change the pace from there. An avatar that follows somebody and has fallen behind goes
+at most half as fast again, and never faster than 1.6 m/s.
 
 ## What is tested
 
