@@ -210,8 +210,8 @@ function finish(
   const slipped = next.match(say.slip)
   const better = slipped && instead(next.slice(slipped[0].length))
   if (better) return better
-  // "Explore? What does that mean?" asks about the word.
-  if (mark.includes('?') && !asked) return false
+  // "Explore? What does that mean?" asks about the word. "What's that? Turn it on." asks about the thing.
+  if (mark.includes('?') && !asked && action.do !== 'show') return false
 
   // "Go to the window and tell me about it" is one request.
   if (

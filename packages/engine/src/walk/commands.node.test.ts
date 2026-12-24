@@ -760,11 +760,34 @@ describe('head, arms and hands', () => {
 describe('what the visitor points at', () => {
   const pointing = { ...bay, that: 'screen' }
   test.each<[string, Action]>([
-    ['What is that?', { do: 'show', what: 'screen', ask: true }],
+    // Told in the thing's own words, so nothing is left for a reply engine that cannot see the hand.
+    ['What is that?', { do: 'show', what: 'screen' }],
+    ['what’s this', { do: 'show', what: 'screen' }],
+    ['Wow, what is that thing?', { do: 'show', what: 'screen' }],
+    ['What does that do?', { do: 'show', what: 'screen' }],
+    ['Tell me about that.', { do: 'show', what: 'screen' }],
+    ['And that one?', { do: 'show', what: 'screen' }],
     ['Go to that.', { do: 'go', to: 'screen' }],
     ['Show me that one.', { do: 'show', what: 'screen' }],
     ['Touch that.', { do: 'touch', what: 'screen' }]
-  ])('%s', (text, action) => expect(hear(text, pointing).actions).toEqual([action]))
+  ])('%s', (text, action) => expect(hear(text, pointing)).toEqual(only(action)))
+
+  test('is what comes next, too', () => {
+    const { things } = home
+    expect(hear('What’s that? Turn it on.', { things, it: 'stove', that: 'radio' }).actions).toEqual([
+      { do: 'show', what: 'radio' },
+      { do: 'use', what: 'radio', on: true }
+    ])
+  })
+
+  test.each([
+    'What’s that noise?',
+    'What’s that supposed to mean?',
+    'And that is why I left.',
+    'What does that mean?'
+  ])('is another question: %s', (text) =>
+    expect(hear(text, pointing)).toEqual({ actions: [], question: text })
+  )
 
   test('is only a word when they point at nothing', () => {
     expect(hear('What is that?', bay).actions).toEqual([])

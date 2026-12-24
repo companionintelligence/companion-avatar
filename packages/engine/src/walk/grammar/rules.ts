@@ -129,6 +129,10 @@ const aboutIt: Rule['to'] = (hit, scene) => {
   return found && { action: { do: 'show', what: found.id }, rest: hit[2] }
 }
 
+const those = '(?:that|this|those|these)(?: (?:one|thing)s?)?(?: (?:over )?(?:there|here))?'
+/** Where a question ends. "What's that noise?" and "what's that supposed to mean?" are others. */
+const ended = '(?=\\s*(?:[,.;!?]|$)| (?:and|then|please|now)\\b)'
+
 /** What plays music here, or gives light. */
 const source = (kind: string, scene: Vocabulary) => {
   const things = scene.things?.filter(({ use }) => use)
@@ -377,9 +381,17 @@ export const rules: readonly Rule[] = [
     }),
     strict: true
   },
+  // What the visitor points at is told in its own words, because a reply engine cannot know what "that" is.
   {
-    re: from("what(?:'s| is) (?:that|this|it)?(?: ?(?:over |right )?there| over here)"),
-    to: (_, scene) => (scene.that ? { action: { do: 'show', what: scene.that } } : undefined)
+    re: from(
+      "what(?:'s| is) (?:that|this|it)?(?: ?(?:over |right )?there| over here)",
+      `what(?:'s| is| are) ${those}(?: (?:for|called|made (?:of|from)|used for))?${ended}`,
+      `what do(?:es)? ${those} do${ended}`,
+      `(?:tell me|do you know) what ${those} (?:is|are)${ended}`,
+      `(?:tell me (?:more |something )?about|explain|describe|and|what about) ${those}(?: to (?:me|us))?${ended}`
+    ),
+    to: (_, scene) => (scene.that ? { action: { do: 'show', what: scene.that } } : undefined),
+    cried: true
   },
   // Places and things come before sides, so "the right terminal" is a terminal and not a direction.
   {
@@ -396,7 +408,7 @@ export const rules: readonly Rule[] = [
   {
     re: /^(?:tell me (?:more |something )?about|talk (?:to me )?about|explain|describe) (.+)$/i,
     to: (hit, scene) => {
-      const found = which(hit[1], { ...scene, it: undefined })
+      const found = which(hit[1], { things: scene.things })
       return found && /^[^,.;!?]{0,40}[.!?]*$/.test(found.rest)
         ? { action: { do: 'show', what: found.id, ask: true }, rest: '' }
         : undefined
@@ -405,9 +417,9 @@ export const rules: readonly Rule[] = [
   // "What are the tape drives for?" is about them, and the question goes on to the reply engine. "What's your
   // view?" and "what is a light year?" are not.
   {
-    re: /^what(?:(?:'s| is| are)(?: (?:in|on|inside)| (?!your\b))|(?: have you got| do you have) (?:in|on)| do| does) ?(.+)$/i,
+    re: /^what(?:(?:'s| is| are)(?: (?:in|on|inside)| (?!your\b))|(?: have you got| do you have) (?:in|on)| do(?:es)?\b) ?(.+)$/i,
     to: (hit, scene) => {
-      const found = which(hit[1], { ...scene, it: undefined })
+      const found = which(hit[1], { things: scene.things })
       return found &&
         /^(?: (?:for|called|about|made (?:of|from)|used for|doing|do|mean|say))?[\s.!?]*$/i.test(found.rest)
         ? { action: { do: 'show', what: found.id, ask: true }, rest: '' }

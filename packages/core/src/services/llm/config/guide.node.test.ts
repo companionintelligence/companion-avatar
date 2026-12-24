@@ -4,8 +4,8 @@ import { AvatarOptions } from '../../../components/scene/avatar/AvatarOptions'
 import { SCENES, sceneFor } from '../../../components/scene/environment/scenes'
 import { CAST, characterFor } from '../../characters'
 import { helpLine } from '../../stage/stageReplies'
-import { director } from '../../stage/stageService'
-import { guideReply, guideSentences, rolePrompt } from './guide'
+import { director, enterStage, leaveStage, setStageStatus, takeOrders } from '../../stage/stageService'
+import { guideReply, guideSentences, rolePrompt, toldHere } from './guide'
 
 const hosted = SCENES.filter((scene) => scene.guide)
 const [bay, kitchen, workshop, observatory, shop] = hosted
@@ -198,6 +198,24 @@ describe('what a connected model is told', () => {
       'You play June, the woman operating Bay 07, a fictional 1976 computer room. You are an AI guide. Give a warm, precise reply in one or two short spoken sentences. The visitor can see six twin-reel tape drives, an amber status panel and two green monitors. Explain one tangible detail at a time. Never claim to have accessed real records or controlled hardware.'
     )
   })
+
+  it.each(SCENES.map((scene) => [scene.label, scene] as const))(
+    '%s: is what the avatar has just said of a thing the visitor points at, and never asked what it is',
+    (_, { stage }) => {
+      enterStage(stage)
+      setStageStatus({ ready: true })
+      const eyes = { viewer: { x: stage.start.x, z: stage.start.z + 1.8 }, look: Math.PI }
+      director.tick(0.05, eyes)
+      for (const { at, label, line } of stage.things) {
+        const pointing = { ...eyes, aim: { x: at[0], z: at[2] } }
+        director.tick(0.05, pointing)
+        expect(takeOrders('What’s that?')?.question, label).toBe('')
+        director.tick(0.05, pointing)
+        expect(toldHere(), label).toBe(line)
+      }
+      leaveStage()
+    }
+  )
 
   it('is who the avatar is, wherever they are', () => {
     for (const { source, name } of CAST) {
