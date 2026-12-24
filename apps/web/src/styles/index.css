@@ -44,11 +44,14 @@ body {
   align-items: center;
   min-width: 320px;
   min-height: 100vh;
+  min-height: 100dvh;
 }
 
 #root {
   width: 100%;
   height: 100vh;
+  /* 100vh has what lies under a phone browser's address bar in it, and that was the lowest row of buttons. */
+  height: 100dvh;
   display: flex;
   justify-content: center;
   align-items: center;
