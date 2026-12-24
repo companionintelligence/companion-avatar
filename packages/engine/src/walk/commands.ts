@@ -281,6 +281,9 @@ function halt(action: Action, rest: string, addressed: boolean, reading: Reading
   if (!end?.next) return undefined
   const { next, runs } = end
   if (say.reported.test(next)) return false
+  // "Stop dance and sit down" asks for no dance.
+  const refused = runs && next.match(say.refused)
+  if (refused) return halt(action, next.slice(refused[0].length), false, reading)
   if (say.listening.test(next) || (!runs && say.pleased.test(next)))
     return { actions: [action], question: '' }
   const more = read(next, { ...reading, depth: reading.depth - 1 })

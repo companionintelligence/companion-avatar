@@ -56,6 +56,13 @@ export const nouns = {
   squat: 'squat'
 } as const
 const noun = `(?:${Object.keys(nouns).join('|')})(?:s|es)?`
+/** What people ask for by its name alone, and refuse with a "no" or a "stop" before it: "no dance for me". */
+const unwanted = (more: string) =>
+  `(?:(?:an?|the|any|more|your|that|this) )*(?:${noun}|(?:\\w+ )?tours?|walks?|high[- ]?fives?|handshakes?${more})` +
+  '(?:,? (?:please|thanks?(?: you)?|today|now|yet|again|for (?:me|us|today|now)))*(?=[\\s,.;!?]*$|[,.;!?]| (?:and|but|just)\\b)'
+export const refused = new RegExp(`^${unwanted('')}`, 'i')
+/** The same with what is not of its own doing: a stop does not end that, and "enough music" may be a remark. */
+const none = `(?! ${unwanted('|music|lights?|help')})`
 
 /** One of these at the start, and whatever separates it from the rest. */
 const opens = (words: readonly string[]) => new RegExp(`^(?:${words.join('|')})\\b[ ,.!:;-]*`, 'i')
@@ -116,11 +123,13 @@ export const opener = opens([
   'you (?:can|could|should|may|might|must|need to|have to)',
   "(?:when|once|as soon as) you(?:'re| are|'ve| have) (?:done|finished|ready|(?:got )?there|arrived)",
   "if you (?:(?:can|could|would)(?=,)|like|want|please|(?:do not|don't|wouldn't) mind)",
+  // "No tour, just follow me." "Never mind the lamp, go to the window."
+  '(?:no|not|never ?mind|forget)(?: (?:an?|the|any|more|your|that|this))? \\w+(?=, \\w)',
   // What comes before a second thought. "No music please" is one thing, and the opposite of "music please".
-  "no(?:pe)?(?=[,.!]| (?:no|stop|stay|wait|don't)\\b| (?!\\w+ (?:please|thanks|thank you|today|now)\\b)\\w+ \\w)",
+  `no(?:pe)?(?=[,.!]| (?:no|stop|stay|wait|don't)\\b|${none} (?!\\w+ (?:please|thanks|thank you|today|now)\\b)\\w+ \\w)`,
   'no (?:problem|worries)',
   'not (?:there|here|that way|that one|like that|now)',
-  'never ?mind|forget (?:it|that)|scratch that|on second thoughts?'
+  `never ?mind${none}|forget (?:it|that)|scratch that|on second thoughts?`
 ])
 
 /** What people cry out before a stop: "God, stop!" Before anything else it is only talk: "wow, dance music". */

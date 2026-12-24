@@ -128,6 +128,33 @@ describe('a stop is obeyed however it is worded', () => {
     expect(hear(text, bay)).toEqual(only({ do: 'stop' }))
   )
 
+  test.each([
+    'No music please',
+    'No tour, please',
+    'No the tour',
+    'Never mind the tour',
+    'Never mind music',
+    'No high five, please.',
+    'No dance for me, thanks'
+  ])('a refusal is not carried out: %s', (text) =>
+    expect(hear(text, home)).toEqual({ actions: [], question: text })
+  )
+
+  test.each([
+    'Stop dance',
+    'Stop wave!',
+    'Enough dance',
+    'Cancel tour',
+    'Pause the tour',
+    'Stop that dance now'
+  ])('and ends what it names: %s', (text) => expect(hear(text, home)).toEqual(only({ do: 'stop' })))
+
+  test('what is wanted instead is done', () => {
+    expect(hear('No tour, just follow me', home)).toEqual(only({ do: 'follow' }))
+    expect(hear('Never mind the lamp, go to the window', home)).toEqual(only({ do: 'go', to: 'window' }))
+    expect(hear('Stop dance and sit down', home).actions).toEqual([{ do: 'stop' }, { do: 'sit' }])
+  })
+
   test('a stop with another order keeps the order', () => {
     expect(hear('Stop the tour and sit on the bench', bay).actions).toEqual([
       { do: 'stop' },
