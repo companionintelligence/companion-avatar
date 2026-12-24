@@ -5,6 +5,8 @@ import { useCallback, useId, useRef, useState, type KeyboardEvent, type WheelEve
 
 import { StageState, commandsFor, direct, type StageStatus } from '../../services/stage'
 import { useHeightVariable } from '../common/useHeightVariable'
+import { AvatarState } from '../scene/avatar/avatarState'
+import { isOrbAvatarSource } from '../scene/avatar/orb/orbCatalog'
 
 interface MovePanelProps {
   /** What the avatar answers to. */
@@ -28,6 +30,7 @@ const wayIn: Record<string, string> = { stay: 'follow', stand: 'sit' }
  */
 export function MovePanel({ name, stage, open, onOpenChange }: MovePanelProps) {
   const [status] = useSimpleStore(StageState) as [StageStatus, unknown]
+  const [{ selectedModel }] = useSimpleStore(AvatarState)
   const [tab, setTab] = useState<Tab>('walk')
   const id = useId()
   const tabs = useRef<HTMLDivElement>(null)
@@ -45,6 +48,8 @@ export function MovePanel({ name, stage, open, onOpenChange }: MovePanelProps) {
   if (!status.ready) return null
 
   const commands = commandsFor(stage, status)
+  // An orb has nothing to make a gesture with.
+  if (isOrbAvatarSource(selectedModel)) commands.gestures = []
   const shown = (Object.keys(titles) as Tab[]).filter((key) => commands[key].length)
   const current = shown.includes(tab) ? tab : 'walk'
   const lead = {

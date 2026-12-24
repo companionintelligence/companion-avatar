@@ -138,6 +138,18 @@ describe('a reply without a model', () => {
     }
   })
 
+  it('offers an orb’s visitor nothing that takes arms or a face', async () => {
+    const before = AvatarState.get()
+    AvatarState.set({ ...before, selectedModel: 'orb:violet' })
+    try {
+      const said = await ask('What can you do?')
+      expect(said).toMatch(/come closer, follow you or walk around you/)
+      expect(said).not.toMatch(/wave|dance|bow|look/)
+    } finally {
+      AvatarState.set(before)
+    }
+  })
+
   it('offers no movement where nobody can be shown', async () => {
     const before = AvatarState.get()
     const show = (model: string) => AvatarState.set({ ...before, selectedModel: model, failedModel: model })

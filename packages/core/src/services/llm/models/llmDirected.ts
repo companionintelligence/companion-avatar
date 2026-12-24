@@ -1,6 +1,7 @@
 import { emptyStage, hear, isStop } from '@ci-avatar/engine/walk'
 import { AppConfigState } from '../../../app/appConfig'
 import { AvatarState, nobodyHere } from '../../../components/scene/avatar/avatarState'
+import { isOrbAvatarSource } from '../../../components/scene/avatar/orb/orbCatalog'
 import type { SceneSpec } from '../../../components/scene/environment/scenes'
 import { openScene } from '../../../components/scene/environment/scenes/openScene'
 import { characterFor, characterName } from '../../characters'
@@ -116,6 +117,11 @@ export async function llmDirected(params: LLMParams): Promise<LLMResult> {
       if (nobodyHere() && (shared?.id?.startsWith('can-do') || ordered(userMessage, name)))
         directedResponse = {
           response: 'You can’t see me here, so I can’t move or show you anything. We can still talk.'
+        }
+      else if (isOrbAvatarSource(AvatarState.get().selectedModel) && shared?.id?.startsWith('can-do'))
+        directedResponse = {
+          response:
+            'Ask me to come closer, follow you or walk around you. I also know jokes, riddles and a few stories.'
         }
       // In a headset nobody can ask how to be heard before they are, and there are no Controls.
       else if (AppConfigState.get().microphone && shared?.id?.startsWith('microphone'))

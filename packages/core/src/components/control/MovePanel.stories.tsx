@@ -3,6 +3,7 @@ import { useState, type ComponentProps } from 'react'
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 
 import { StageState } from '../../services/stage'
+import { AvatarState } from '../scene/avatar/avatarState'
 import { sceneFor } from '../scene/environment/scenes'
 import { MovePanel } from './MovePanel'
 
@@ -50,6 +51,21 @@ type Story = StoryObj<typeof meta>
 export const Open: Story = {}
 
 export const Closed: Story = { args: { open: false } }
+
+/** An orb has neither arms nor a face, so there are no gestures to ask it for. */
+export const ForAnOrb: Story = {
+  args: { name: 'Green Orb' },
+  beforeEach: () => {
+    inScene()()
+    const before = AvatarState.get()
+    AvatarState.set({ ...before, selectedModel: 'orb:green' })
+    return () => AvatarState.set(before)
+  },
+  play: async ({ canvasElement }) => {
+    const tabs = within(canvasElement).getAllByRole('tab')
+    await expect(tabs.map((tab) => tab.textContent)).toEqual(['Walk', 'Show me'])
+  }
+}
 
 /** Stop is in reach with the panel shut. */
 export const Walking: Story = {

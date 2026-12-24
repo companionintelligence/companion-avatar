@@ -2,6 +2,7 @@ import { afterEach, expect, test } from 'vitest'
 import type { Action } from '@ci-avatar/engine/walk'
 import {
   ACKNOWLEDGEMENTS,
+  GLOWS,
   REFUSALS,
   SECRETS,
   acknowledge,
@@ -39,6 +40,19 @@ test('what can be seen, or has a line of its own, is not announced', () => {
   // The line about a thing comes when it starts, a walk later.
   for (const on of [true, false])
     expect(ACKNOWLEDGEMENTS.use).toContain(spoken({ do: 'use', what: 'stove', on }))
+})
+
+test('an orb says that it has no arms and no face, and keeps its secrets like anybody else', () => {
+  const orb = (...actions: Action[]) => acknowledge(actions, true)
+  for (const order of [
+    { do: 'perform', move: 'wave' },
+    { do: 'feel', feeling: 'sad' },
+    { do: 'hand', way: 'five' }
+  ] as const)
+    expect(GLOWS).toContain(orb(order))
+  expect(orb({ do: 'perform', move: 'whisper' })).toBeUndefined()
+  expect(ACKNOWLEDGEMENTS.follow).toContain(orb({ do: 'perform', move: 'wave' }, { do: 'follow' }))
+  expect(orb({ do: 'stop' })).toBeUndefined()
 })
 
 test('what is done already is not said to begin', () => {

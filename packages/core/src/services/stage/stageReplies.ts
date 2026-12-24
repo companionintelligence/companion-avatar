@@ -70,6 +70,12 @@ export const ACKNOWLEDGEMENTS: Record<Heading, readonly string[]> = {
   pace: ['Sure.', 'Of course.']
 }
 
+/** From an orb that is asked for arms or a face. It flares up instead. No host is one, so this is not recorded. */
+export const GLOWS = [
+  'I’m only a light, with no arms and no face. This is me glowing.',
+  'No arms and no face, I’m afraid. I glow instead.'
+] as const
+
 /** At the end of a tour, so the visitor knows that was all of it. */
 export const TOURED = 'That’s everything here. Ask me about anything you’d like to see again.'
 
@@ -118,8 +124,15 @@ function settled(action: Action): string | undefined {
 /** What is whispered while the avatar leans over. */
 export const secret = () => next('whisper', SECRETS)
 
-/** Something to say as an order starts. Nothing for gestures and turns, which answer for themselves. */
-export function acknowledge(actions: readonly Action[]): string | undefined {
+const takesABody = (action: Action) =>
+  ['feel', 'hand', 'surprise'].includes(action.do) || (action.do === 'perform' && action.move !== 'whisper')
+
+/**
+ * Something to say as an order starts. Nothing for gestures and turns, which answer for themselves, unless the avatar
+ * is an `orb` and has nothing to make a gesture with.
+ */
+export function acknowledge(actions: readonly Action[], orb = false): string | undefined {
+  if (orb && actions.length && actions.every(takesABody)) return next('glow', GLOWS)
   // A thing being shown has its own line, said as the walk to it starts.
   const speaks = (action: Action) =>
     ['show', 'help'].includes(action.do) || (action.do === 'tour' && !!action.stops)

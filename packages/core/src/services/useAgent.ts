@@ -31,6 +31,7 @@ import { buildWordStarts, scheduleCues, type ScheduledCue, type WordStart } from
 import { cleanText } from './tts/textUtils'
 import { PersonalitySettingsState } from './animation/personalityState'
 import { AvatarState } from '../components/scene/avatar/avatarState'
+import { isOrbAvatarSource } from '../components/scene/avatar/orb/orbCatalog'
 import { characterName } from './characters'
 import {
   acknowledge,
@@ -619,8 +620,9 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
     // sentence is conversation.
     const heard = takeOrders(text, characterName(avatar))
     if (heard && !heard.question) {
-      const answer = StageState.get().ready ? acknowledge : putOff
-      assentRef.current = answer(heard.actions) ?? ''
+      const { actions } = heard
+      const answer = StageState.get().ready ? acknowledge(actions, isOrbAvatarSource(avatar)) : putOff(actions)
+      assentRef.current = answer ?? ''
       setTimeout(() => turnsRef.current.assent(), FIRST_STEP_MS)
       return
     }
