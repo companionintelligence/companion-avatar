@@ -335,15 +335,35 @@ describe('the flat-screen camera', () => {
     expect(seen(picture, { ...face, x: -0.25 }, phone).x).toBeGreaterThan(-1)
   })
 
-  it('does not turn a view that the visitor has taken hold of', () => {
+  it('leaves a visitor who takes hold of the view where they are, with the avatar in the middle again', () => {
+    const [shows, plain] = [view(), view()]
+    const eyes = [new Onlooker(), new Onlooker()]
+    const thing = { ...standing, shows: { x: 3, y: 2.6, z: 0 } }
+    hear(eyes[0], shows, go)
+    hear(eyes[1], plain, go)
+    run(eyes[0], shows, 1, thing)
+    run(eyes[1], plain, 1)
+    expect(shows.target.x - plain.target.x).toBeGreaterThan(0.3)
+    eyes[0].grasp()
+    const held = structuredClone(shows.camera)
+    run(eyes[0], shows, 3, thing)
+    expect(shows.camera).toEqual(held)
+    expect(shows.target.x).toBeCloseTo(plain.target.x, 2)
+  })
+
+  it('takes what it was turned aside for as no part of the visitor’s own view', () => {
     const picture = view()
     const eye = new Onlooker()
+    run(eye, picture, 0.1)
     hear(eye, picture, go)
-    run(eye, picture, 1, { ...standing, shows: { x: 3, y: 2.6, z: 0 } })
-    eye.letGo()
-    const held = structuredClone(picture)
-    run(eye, picture, 2, { ...standing, shows: { x: 3, y: 2.6, z: 0 } })
-    expect(picture).toEqual(held)
+    run(eye, picture, 1, { ...standing, busy: true, shows: { x: 3, y: 2.6, z: 0 } })
+    // A drag, and before the view has turned back the next order.
+    eye.grasp()
+    hear(eye, picture, { do: 'perform', move: 'dance' })
+    run(eye, picture, 1, { ...standing, busy: true })
+    run(eye, picture, 8)
+    expect(eye.managing).toBe(false)
+    expect(picture.target.x).toBeCloseTo(view().target.x, 2)
   })
 
   it('leaves room for the bar over the top of a phone’s picture', () => {
@@ -378,7 +398,7 @@ describe('the flat-screen camera', () => {
     picture.camera.z = 0.73
     const eye = new Onlooker()
     hear(eye, picture, go)
-    eye.letGo()
+    eye.grasp()
     run(eye, picture, 1)
     expect(picture.camera.z).toBe(0.73)
     expect(picture.target.y).toBe(1.4)

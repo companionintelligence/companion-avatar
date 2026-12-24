@@ -1,7 +1,7 @@
 import { OrbitControls } from '@react-three/drei'
 import { Canvas, useThree } from '@react-three/fiber'
 import { XR, type XRStore } from '@react-three/xr'
-import { memo, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import type { JuneTalk } from '../../services/stt/useJuneTalk'
 import type { SceneConfig } from './sceneTypes'
@@ -13,7 +13,7 @@ import { AvatarModel } from './avatar/AvatarModel'
 import { AvatarLightingRig } from '../avatar/AvatarLightingRig'
 import { isNativeShell } from '../../config/nativeShell'
 import { resolveAvatarScale } from '../avatar/avatarSizing'
-import { direct } from '../../services/stage'
+import { direct, leaveStage } from '../../services/stage'
 import { sceneFor } from './environment/scenes'
 import { Room } from './environment/scenes/rooms'
 import { EnvironmentBoundary, StudioEnvironment } from './environment/StudioEnvironment'
@@ -115,6 +115,9 @@ const SceneContent = ({
       }
     })
   }, [recenter, setRecenterHandler, worldGroupRef])
+
+  // Here and not in the stage, which is hidden while a character loads, and that is no reason to clear it.
+  useLayoutEffect(() => leaveStage, [])
 
   // Determine shadow settings based on quality
   const shadowMapSize = quality?.shadowMapSize || 1024

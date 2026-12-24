@@ -145,7 +145,17 @@ export class Onlooker {
     this.letGo()
   }
 
-  /** The visitor has taken hold of the view, or chosen another one. */
+  /**
+   * The visitor has taken hold of the view, which is theirs from here. If it is turned to something beside the
+   * avatar just now, it still turns back by itself, or the avatar would be at the edge of every picture after it.
+   */
+  grasp() {
+    this.view = undefined
+    this.quiet = undefined
+    this.easing = { ...easings(), aside: this.easing.aside }
+  }
+
+  /** Another view has been chosen for the visitor, and set. */
   letGo() {
     this.view = undefined
     this.quiet = undefined
@@ -184,10 +194,10 @@ export class Onlooker {
     this.mode = asked === 'wait' ? 'wait' : 'watch'
     this.quiet = asked === 'glance' ? 0 : undefined
 
-    const avatar = this.last ?? target
+    const { added, last: avatar = target } = this
     this.view ??= {
       from: { x: camera.x, y: camera.y, z: camera.z },
-      at: { x: target.x - avatar.x, y: target.y, z: target.z - avatar.z }
+      at: { x: target.x - added.x - avatar.x, y: target.y - added.y, z: target.z - added.z - avatar.z }
     }
     const { from, at, back } = this.view
     if (back) return
@@ -338,13 +348,16 @@ export function carry([x, y, z]: Triple, from: Anchor, to: Anchor): Triple {
   return [to.x + dx * cos + dz * sin, to.y + (y - from.y) * grown, to.z - dx * sin + dz * cos]
 }
 
+/** How far a finger may slip during a tap, pixels. */
+export const slip = 6
+
 /**
  * Whether the pointer moved so far between down and up that it was dragging the view. A headset's ray and a
  * fingertip have no pixels to count, and the pointer events library throws when it is asked for them.
  */
 export function wasDrag(event: { readonly delta?: number }): boolean {
   try {
-    return (event.delta ?? 0) > 6
+    return (event.delta ?? 0) > slip
   } catch {
     return false
   }

@@ -18,7 +18,6 @@ import {
   aimed,
   director,
   enterStage,
-  leaveStage,
   onStageEvent,
   sensedFloor,
   setStageStatus,
@@ -33,6 +32,7 @@ import { avatarName, type SceneSpec } from '../environment/scenes'
 import { handTurn, hands, hold } from '../xr/link'
 import { stageAnchors } from './anchors'
 import { clearance, headroom } from './clearance'
+import { onGrasp } from './grasp'
 import type { Onlooker, Place } from './onlooker'
 import { FootShadow, GoalMark, StudioFloor } from './StageMarks'
 import { AvatarTouch, StageTouch } from './StageTouch'
@@ -42,9 +42,13 @@ import { useArrowKeys } from './useArrowKeys'
 /** The part of OrbitControls that is moved along with the avatar. */
 interface ViewControls {
   target: Vector3
-  addEventListener: (type: 'start', listener: () => void) => void
-  removeEventListener: (type: 'start', listener: () => void) => void
+  /** How far down round the avatar the visitor can take the view, radians from straight above. */
+  maxPolarAngle: number
+  domElement?: HTMLElement | null
 }
+
+/** The visitor's view stays this far above the floor, metres. */
+const knee = 0.12
 
 interface StageProps {
   scene: SceneSpec
@@ -118,12 +122,27 @@ export function Stage({
     fitted.current = 1
     sight.life = life
     sight.size = life * StageState.get().size
+    // An orb has no hands, and would leave these as the last body had them.
+    sight.gesturing = false
+    sight.palm = undefined
     mover.current?.position.set(here.start.x, 0, here.start.z)
     mover.current?.rotation.set(0, here.start.yaw, 0)
     mover.current?.scale.setScalar(sight.size)
     mover.current?.updateWorldMatrix(true, true)
   }, [stage, selectedModel, inXR, real, life, onlooker])
-  useLayoutEffect(() => leaveStage, [])
+
+  // While another character is on its way this one is only hidden, and nobody is there to take an order. The new
+  // one has the size that was asked for and, in the visitor's own room, the place where the last one stood.
+  const now = useRef(real)
+  now.current = real
+  const hidden = useRef<{ ready: boolean; real: boolean }>(undefined)
+  useLayoutEffect(() => {
+    if (hidden.current?.ready && hidden.current.real && now.current) setStageStatus({ ready: true })
+    return () => {
+      hidden.current = { ready: StageState.get().ready, real: now.current }
+      setStageStatus({ ready: false })
+    }
+  }, [])
 
   /** Whether a voice comes from somewhere. On a flat screen without a room there is nowhere for it to be. */
   const placed = scene.room || inXR
@@ -146,11 +165,8 @@ export function Stage({
     [inXR, placed, recenter]
   )
   useEffect(() => {
-    const view = controls.current
-    if (inXR || !view) return
-    const taken = () => onlooker.letGo()
-    view.addEventListener('start', taken)
-    return () => view.removeEventListener('start', taken)
+    const surface = controls.current?.domElement
+    if (!inXR && surface) return onGrasp(surface, () => onlooker.grasp())
   }, [controls, inXR, onlooker])
 
   const order = useRef<Action | 'steer'>(undefined)
@@ -287,6 +303,9 @@ export function Stage({
         far: Math.max(4.2, away * 1.45) * scale,
         jump: less
       }
+    )
+    view.maxPolarAngle = Math.acos(
+      Math.min(0, Math.max(-1, (knee - view.target.y) / camera.position.distanceTo(view.target)))
     )
     const doing = director.steering ? 'steer' : current
     if (order.current !== doing) {
