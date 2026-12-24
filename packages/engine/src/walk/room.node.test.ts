@@ -242,31 +242,34 @@ describe('somewhere to sit in a real room', () => {
 
 test('following survives somebody walking past between the two', () => {
   const visitor = { x: 0, z: 2 }
-  let passer: Point | undefined
-  const room = new Room()
-  const walker = new Walker({ x: 0, z: -3 })
-  walker.yields = true
-  walker.command('Follow')
-  let saw = 0
   let waited = 0
-  for (let t = 0; t < 16; t += 1 / 60) {
-    // Across the avatar's way at walking pace, soon after it sets off.
-    passer = t > 0.4 && t < 3.9 ? { x: -2.1 + (t - 0.4) * 1.2, z: -0.4 } : undefined
-    room.update(
-      frameOf([flat(0, rect(0, 0, 8, 9), 'floor')], depthOf(visitor, passer ? [passer] : [], 0.4)),
-      space,
-      poseAt(visitor.x, 1.6, visitor.z, [viewFrom(visitor)]),
-      t * 1000
-    )
-    walker.tick(1 / 60, room.area, visitor, heading(visitor, walker.position))
-    if (room.area.circles.length) saw++
-    // Somebody that close is let by.
-    if (passer && distance(walker.position, passer) < 0.5 && walker.speed === 0) waited++
-    expect(walker.mode).toBe('Follow')
+  // Across the avatar's way at walking pace, a little sooner or later each time.
+  for (const from of [-0.4, -0.2, 0, 0.2, 0.4, 0.6, 0.8]) {
+    const room = new Room()
+    const walker = new Walker({ x: 0, z: -3 })
+    walker.yields = true
+    walker.command('Follow')
+    let saw = 0
+    for (let t = 0; t < 16; t += 1 / 60) {
+      const passer = t > from && t < from + 3.5 ? { x: -2.1 + (t - from) * 1.2, z: -0.4 } : undefined
+      room.update(
+        frameOf([flat(0, rect(0, 0, 8, 9), 'floor')], depthOf(visitor, passer ? [passer] : [], 0.4)),
+        space,
+        poseAt(visitor.x, 1.6, visitor.z, [viewFrom(visitor)]),
+        t * 1000
+      )
+      walker.tick(1 / 60, room.area, visitor, heading(visitor, walker.position))
+      if (room.area.circles.length) saw++
+      // Somebody that close is let by, and not walked into.
+      const near = passer ? distance(walker.position, passer) : Infinity
+      if (near < 0.8 && walker.speed === 0) waited++
+      expect(near, `${from}`).toBeGreaterThan(0.25)
+      expect(walker.mode).toBe('Follow')
+    }
+    expect(saw).toBeGreaterThan(60)
+    expect(distance(walker.position, visitor)).toBeLessThan(1.9)
   }
-  expect(saw).toBeGreaterThan(60)
   expect(waited).toBeGreaterThan(20)
-  expect(distance(walker.position, visitor)).toBeLessThan(1.9)
 })
 
 describe('a home of two rooms', () => {

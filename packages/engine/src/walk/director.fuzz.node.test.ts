@@ -17,7 +17,10 @@ const pick = <T>(roll: Dice, list: readonly T[]) => list[Math.floor(roll() * lis
 /** A room of any size with a table, a shelf, a pillar, two things to look at and a couch, wherever they fall. */
 function aRoom(roll: Dice) {
   const [width, depth] = [between(roll, 3, 8), between(roll, 3, 8)]
-  const somewhere = () => ({ x: between(roll, -width / 2, width / 2), z: between(roll, -depth / 2, depth / 2) })
+  const somewhere = () => ({
+    x: between(roll, -width / 2, width / 2),
+    z: between(roll, -depth / 2, depth / 2)
+  })
   const box = ({ x, z }: Point, w: number, d: number): Point[] => [
     { x: x - w / 2, z: z - d / 2 },
     { x: x + w / 2, z: z - d / 2 },
@@ -42,7 +45,9 @@ function aRoom(roll: Dice) {
     const { x, z } = somewhere()
     return { id, label: id, words: [id], at: [x, between(roll, 0.2, 2.4), z] as const }
   })
-  const seats = [{ id: 'couch', label: 'couch', words: ['couch'], ...somewhere(), yaw: roll() * 6, height: 0.45 }]
+  const seats = [
+    { id: 'couch', label: 'couch', words: ['couch'], ...somewhere(), yaw: roll() * 6, height: 0.45 }
+  ]
   const stage: Stage = { floor, start: { ...open(), yaw: roll() * 6 }, things, seats }
   return { stage, open }
 }
@@ -117,13 +122,17 @@ function visit(seed: number) {
 
     const { position } = director
     const moved = distance(before, position)
-    if (![position.x, position.z, director.yaw, walker.speed].every(Number.isFinite)) broken.add('has no place')
+    if (![position.x, position.z, director.yaw, walker.speed].every(Number.isFinite))
+      broken.add('has no place')
     if (moved > dt * 2.1) broken.add(`jumps ${moved.toFixed(2)} m`)
     if (Math.abs(delta(yaw, director.yaw)) > dt * 5.7) broken.add('spins round in a frame')
     // Its feet leave open floor only to get into a seat and out of it.
     const seat = seats.some((seat) => distance(seat, position) < 1.35)
     if (moved && !seat && !free(position, floor)) broken.add('walks through something')
-    const [close, room] = [distance(position, viewer), director.steering || seat ? 0.55 : personalSpace - 0.03]
+    const [close, room] = [
+      distance(position, viewer),
+      director.steering || seat ? 0.55 : personalSpace - 0.03
+    ]
     if (moved && director.solid && close < Math.min(near - 1e-6, room)) broken.add('walks into the visitor')
     if (stopped && distance(stopped, position) > 1e-6) broken.add('moves after a stop')
     const { point, current } = director

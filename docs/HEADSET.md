@@ -70,6 +70,11 @@ couch, a bench, a chair or a stool with clear floor in front of it, point at tha
 the avatar sits down there. Where a coffee table stands before a couch, it walks in between from the end, given 35 cm. The
 scene's own things are not in your room, so they are not offered either, and there is nothing for “that” to mean.
 
+Asked to walk with you, it comes along a little ahead of you and to a side, where your headset or phone shows it, and
+keeps your pace. In a passage it goes on ahead or comes after you. In a small room with much furniture there is often no
+floor beside you: then it waits or comes after you, and steps into view once you stand still. Walk right at it, and it
+makes room.
+
 It follows you into the next room when your headset has marked the floor of both rooms and the door between them.
 Otherwise it waits where it is, and comes along again when you are back. Asked to get behind you or to walk around you,
 it stays on your side of the wall, and it sits down in the next room only when it can use no seat in yours.
@@ -139,7 +144,9 @@ origin is moved until it is.
 | It keeps its spot in the room when the device corrects itself or is recentered, and a table is not taken for the floor | [`realFloor.node.test.ts`](../packages/core/src/components/scene/xr/realFloor.node.test.ts) |
 | A gap in tracking under 0.75 s goes unnoticed. After a longer one nothing moves until the visitor says so | [`tracking.node.test.ts`](../packages/core/src/components/scene/xr/tracking.node.test.ts) |
 | A seat in a real room has the right height, and clear floor in front of it or at the end of it | [`room.node.test.ts`](../packages/engine/src/walk/room.node.test.ts) |
-| With a door between two rooms the avatar follows through it, and gets behind, walks around or sits across from the visitor only on their side of the wall. Where there is no way it waits and keeps the order | the same |
+| Asked along, the avatar walks where a headset, slim glasses or a phone shows it, at an even pace, and ahead of the visitor or after them in a passage | [`navigation.node.test.ts`](../packages/engine/src/walk/navigation.node.test.ts) |
+| It makes room for somebody who walks right at it, and goes neither toward them nor through a wall for that | the same |
+| With a door between two rooms the avatar follows through it, and gets behind, walks around or sits across from the visitor only on their side of the wall. Where there is no way it waits and keeps the order | [`room.node.test.ts`](../packages/engine/src/walk/room.node.test.ts) |
 | A hand held out at a marked door means the floor of the next room | [`placing.node.test.ts`](../packages/core/src/components/scene/xr/placing.node.test.ts) |
 | On a phone, a tap on a button is not a tap on the floor behind it | [`PhoneBar.dom.test.tsx`](../packages/core/src/components/scene/xr/PhoneBar.dom.test.tsx) |
 
@@ -168,5 +175,6 @@ The emulator has perfect tracking, clean surfaces and no weight. Try these on a 
 - talking in the headset's own browser, with its question about the microphone
 - a phone's overlay, its taps, and floors with little to see on them
 - taking the headset off and putting it on again, a dark room, and a long walk
-- a walk together from one room into the next, with both rooms and the door between them set up on the headset
+- a walk together, and whether the avatar is where one looks for it and never in the way
+- the same from one room into the next, with both rooms and the door between them set up on the headset
 - how the panel reads, how the clicks feel, how the glide sits with people, and whether the picture keeps up

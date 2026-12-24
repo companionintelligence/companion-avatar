@@ -27,7 +27,7 @@ The private [Live Stories server](../scripts/live-stories/README.md#walking-and-
 
 | Try saying | What the character does |
 | --- | --- |
-| “Walk with me” or “Follow me” | Replan toward a point beside the wearer. It hurries, at up to 1.6 m/s, when the wearer gets ahead, and waits where there is no way until there is one. |
+| “Walk with me” or “Follow me” | Walk along a little ahead of the wearer and to a side, where they see it, at their pace. In a passage it goes on ahead or comes after them. It hurries, at up to 1.6 m/s, when it has fallen behind, and waits where there is no way until there is one. |
 | “Come here” | Approach once, leaving space. |
 | “Stand in front of me” | Walk round into the wearer's view, about a metre and a half away. |
 | “Come closer” | Come up to a little over a metre from the wearer, and nearer still when asked again. |

@@ -61,6 +61,9 @@ things that scene has. The examples are from Maya's kitchen.
   such as two seats or two hands. “And the lamp?” asks the same of another thing.
 - “Don’t” refuses an order: the avatar stays where it is, or does what you want instead. “Don’t sit on the bench, sit on
   the chair.” “Go to the window, not the stove.”
+- “Walk with me”, said in a headset or behind a phone, has it come along a little ahead of you and to a side, where you
+  see it, at your pace. In a passage it goes on ahead or comes after you, and when you stop it turns to you. On a screen
+  it comes after the camera and stands in front of it.
 - “Walk around” goes on until you say stop, or for three places when another order follows it.
 - “Walk around the table” goes all the way round where there is floor. Otherwise it goes as far as it can to either side
   and comes back. Where there is too little for that, and for a walk around you, it says so.

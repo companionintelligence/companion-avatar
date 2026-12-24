@@ -4,6 +4,7 @@ import {
   Director,
   checkStage,
   clipSeatHeight,
+  emptyStage,
   seatDepth,
   type Frame,
   type Stage,
@@ -1903,4 +1904,18 @@ describe('checkStage', () => {
     ])
       expect(said).toContain(part)
   })
+})
+
+test.each([
+  ['a headset', undefined, 0.83],
+  ['slim glasses', 0.6, 0.48],
+  ['a phone held upright', 0.38, 0.3]
+])('comes along where %s shows it', (_, view, off) => {
+  const start = { x: 0, z: -1.6, yaw: 0 }
+  const { director, ask, see, run } = on({ ...emptyStage, start }, { solid: true })
+  const viewer = { x: 0, z: 0 }
+  see({ viewer, look: 0, view, area: { bounds: [rect(0, 0, 8, 8)], objects: [], circles: [] } })
+  ask('Walk with me')
+  run(8, () => false)
+  expect(Math.abs(delta(0, heading(viewer, director.position)))).toBeCloseTo(off, 1)
 })

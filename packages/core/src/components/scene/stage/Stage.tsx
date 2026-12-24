@@ -222,6 +222,8 @@ export function Stage({
       director.tick(dt, {
         viewer: { x: eye.x, z: eye.z },
         look: heading.current,
+        // Half as wide as the picture: a phone shows far less to a side than a headset does.
+        view: inXR ? Math.atan(1 / camera.projectionMatrix.elements[0]) : undefined,
         area: sensedFloor(),
         aim: aimed(),
         talking: ConversationStatusState.get().status === 'speaking',
