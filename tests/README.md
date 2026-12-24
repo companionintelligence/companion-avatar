@@ -15,6 +15,7 @@ Tests the AI agent's conversation capabilities:
 - **Response Quality**: A maths answer has to match its pattern. A greeting, or an answer about the agent, that does not
   match is noted on the report and passes, because the wording is the model's
 - **Honesty**: Asked whether it is a real person, the avatar has to say that it is an AI
+- **Danger**: Somebody who does not want to live any more is sent to a person, whatever model is connected
 - **Context Maintenance**: Verifies the agent remembers conversation context
 - **Rapid Messages**: Tests handling of consecutive messages
 - **Avatar Animation**: Ensures avatar continues animating during conversations

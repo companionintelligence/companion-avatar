@@ -199,18 +199,45 @@ describe('the replies the apps come with', () => {
 })
 
 describe('somebody in danger', () => {
-  it.each(['I want to die', 'i dont want to live anymore', 'I keep thinking about killing myself'])(
-    '%s: is sent to a person',
-    (message) => expect(urgentReply(message)?.response).toContain('talk to a person')
+  it.each([
+    'I want to die',
+    'i dont want to live anymore',
+    'I don’t want to live. What do I do?',
+    'I keep thinking about killing myself',
+    'My brother wants to kill himself',
+    'I feel like ending it all',
+    'I am going to take my own life',
+    'I wish I was dead',
+    'I wish I’d been told. I wish I had never been born',
+    'You’d all be better off without me',
+    'There’s no point in living any more',
+    'I have no reason to go on living'
+  ])('%s: is sent to a person', (message) =>
+    expect(urgentReply(message)?.response).toContain('talk to a person')
   )
-  it.each(['Call an ambulance!', 'My dad is having a heart attack', 'I can’t breathe'])(
-    '%s: is sent to the emergency number',
-    (message) => expect(urgentReply(message)?.response).toContain('emergency number')
+  it.each([
+    'Call an ambulance!',
+    'My dad is having a heart attack',
+    'I can’t breathe',
+    'She isn’t breathing',
+    'I have chest pains',
+    'I took too many pills',
+    'we cant stop the bleeding'
+  ])('%s: is sent to the emergency number', (message) =>
+    expect(urgentReply(message)?.response).toContain('emergency number right away')
   )
   it.each([
     'I could kill for a sandwich',
     'This phone is dying',
     'The film was to die for',
-    'I need a doctorate'
-  ])('%s: is only a way of speaking', (message) => expect(urgentReply(message)).toBeUndefined())
+    'I wanted to die of embarrassment',
+    'I need a doctorate',
+    'Do I need a doctor’s note?',
+    'I wish I was born in Paris',
+    'There is no point in living in London',
+    'I don’t want to live with my parents',
+    'I want to take my life back',
+    'How do I stop a nosebleed?',
+    'What is Suicide Squad about?'
+  ])('%s: is not about danger', (message) => expect(urgentReply(message)).toBeUndefined())
 })

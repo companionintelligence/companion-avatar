@@ -47,6 +47,7 @@ import { AvatarState, nobodyHere } from '../../components/scene/avatar/avatarSta
 import { defaultLLMConfig, type LLMConfig, AVAILABLE_LOCAL_MODELS } from './config/llmConfig'
 import { toldHere } from './config/guide'
 import { getSystemPrompt, reminder } from './config/systemPrompt'
+import { urgentReply } from './config/urgentReply'
 import type { LLMStatusUpdate, LLMResponse, LLMState, LLMPerformRequest } from './llmTypes'
 
 // Pick a conservative default model for low-memory devices
@@ -345,6 +346,24 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
         if (signal.aborted) return
         remindedOfRef.current = told
         addExchange(userMsg, assistantMsg)
+      }
+
+      // Somebody in danger has the app's own answer at once, whatever is connected and whether it is. A server would
+      // have to be allowed first, and a small model answered "I don't want to live any more" with "No, I'm an AI."
+      if (urgentReply(text)) {
+        turn.record = () => addExchange(text, said.trim())
+        await llmDirected({
+          userMessage: text,
+          interrupt: request.interrupt,
+          messages: messagesRef.current,
+          latestInterrupt: getLatestInterrupt,
+          signal,
+          responseCallback,
+          updateMessages,
+          setThinking
+        })
+        turn.record = undefined
+        return
       }
 
       if (activationState === 'unverified') {

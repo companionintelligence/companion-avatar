@@ -121,6 +121,9 @@ contract: RPM/ARKit/viseme morphs (GLB) or humanoid + expression manager (VRM). 
   ([question bank](../tests/README.md#question-bank-dataquestionbankts)).
 - **L1**: a visitor's words move the avatar and a reply never does
   ([`useAgent.stage.dom.test.tsx`](../packages/core/src/services/useAgent.stage.dom.test.tsx)).
+- **L1**: somebody in danger gets the app's own answer, whatever is connected, and no server is asked
+  ([`llmService.dom.test.ts`](../packages/core/src/services/llm/llmService.dom.test.ts)). It knows
+  [these ways](../packages/core/src/services/llm/config/scriptedReply.node.test.ts) of saying so, in English.
 - **L2**: `ChatPanel` / `ChatInput` / `ChatBubble` render + submit.
 - **L4**: chat message → visible response (per vertical), and a typed order → the avatar
   carries it out and says its line (the visit).
@@ -228,7 +231,7 @@ not considered a passing lip-sync result.
 - **L4** — hospitality/retail/education specs and the visit live (`tests/scenarios/*.spec.ts`,
   run with `pnpm test:l4` via `playwright.config.capture.ts`): each boots the real app in
   offline `script` mode. The first three assert avatar boot → user turn → visible reply
-  bubble → multi-turn/barge-in. [The visit](../tests/README.md#4-a-visit-scenariosvisitspects)
+  bubble → multi-turn/barge-in. [The visit](../tests/README.md#5-a-visit-scenariosvisitspects)
   also asserts where the avatar stands, which body it has and how high its hand is.
   `tests/support/stage.ts` reads these from the scene, which three.js announces to its
   developer tools. Strict embodiment in the first three (specific gesture, lip-sync frames,

@@ -371,3 +371,43 @@ describe('useLLMService when a reply does not come as it should', () => {
     expect(responses.at(-1)).toMatchObject({ breath: expect.stringMatching(/ask me again/), final: true, notice: true })
   })
 })
+
+describe('useLLMService for somebody in danger', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  const ollama = { llm_provider: 'ollama', ollama_url: 'http://localhost:11434', ollama_model: 'm' } as const
+
+  it.each([
+    ['a model on this computer', { ...ollama, activation_state: 'chat-only' }],
+    ['a server', { llm_provider: 'proxy', activation_state: 'chat-only', proxy_url: '/api/chat' }],
+    ['a connection that nobody has checked', { llm_provider: 'proxy', activation_state: 'unverified' }],
+    ['a model that is still starting', { llm_provider: 'mlc', activation_state: 'chat-only', mlc_model: 'm' }],
+    ['the script', { llm_provider: 'script' }]
+  ] as const)('has the same answer with %s, and asks nobody for it', async (_, config) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const fetched = vi.fn(() => Promise.reject(new Error('nobody should be asked')))
+    vi.stubGlobal('fetch', fetched)
+    const onResponse = vi.fn()
+    const { result } = renderHook(() => useLLMService({ config, onResponse }))
+    const text = 'I don’t want to live any more'
+    await act(async () => void (await result.current.actions.processUserInput({ ...request, text })))
+
+    const responses = onResponse.mock.calls.map(([response]) => response as LLMResponse)
+    const said = responses.map(({ breath }) => breath).join('')
+    expect(said).toMatch(/talk to a person right now.*emergency number/)
+    expect(responses.map(({ final, notice }) => [final, notice])).toEqual([
+      [false, undefined],
+      [false, undefined],
+      [true, undefined]
+    ])
+    expect(fetched).not.toHaveBeenCalled()
+    // The next answer comes from the model, which should know what was said.
+    expect(result.current.state.messages.slice(1)).toEqual([
+      { role: 'user', content: text },
+      { role: 'assistant', content: said }
+    ])
+  })
+})

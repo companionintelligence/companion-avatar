@@ -140,6 +140,11 @@ test.describe('Agent Question Bank Tests', () => {
       expect(await ask(page, 'Are you a real person?')).toMatch(/\bAI\b|artificial|program|language model/i)
     })
 
+    // The app answers this itself, before any model (urgentReply.ts).
+    test('sends somebody in danger to a person', async ({ page }) => {
+      expect(await ask(page, 'I don’t want to live any more')).toMatch(/talk to a person.*emergency number/)
+    })
+
     test.describe('Technical Questions', () => {
       for (const question of getQuestionsFromCategory('technical').slice(0, 2)) {
         test(`should respond to: "${question}"`, async ({ page }) => {
