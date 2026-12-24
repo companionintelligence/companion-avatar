@@ -521,14 +521,14 @@ describe('SettingsPanel and a visual viewport shorter than the layout', () => {
 
   // An iPhone tells the window that it was turned while the overlay still has its old height.
   it('has the whole card in view after the phone was turned', () => {
-    const sized: (() => void)[] = []
+    const watched: [Element, () => void][] = []
     vi.stubGlobal(
       'ResizeObserver',
       class {
-        constructor(told: () => void) {
-          sized.push(told)
+        constructor(private told: () => void) {}
+        observe(element: Element) {
+          watched.push([element, this.told])
         }
-        observe() {}
         unobserve() {}
         disconnect() {}
       }
@@ -543,7 +543,7 @@ describe('SettingsPanel and a visual viewport shorter than the layout', () => {
     viewport.height = 402
     act(() => void window.dispatchEvent(new Event('resize')))
     rect.mockReturnValue(layoutRect(402))
-    act(() => sized.forEach((tell) => tell()))
+    act(() => watched.forEach(([element, tell]) => element === overlay && tell()))
     expect(overlay.style.paddingBottom).toBe('0px')
   })
 
