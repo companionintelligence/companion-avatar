@@ -87,16 +87,30 @@ const nudge = (whose: string | undefined, hand: string): Action => ({
   metres: pace
 })
 
-/** Where a seat is: "sit across from me", "sit on the chair opposite me". */
-const facingMe = '(?:opposite|across from|in front of|facing|face to face with) me'
-
 const named =
-  (action: (id: string) => Action, seat?: boolean): Rule['to'] =>
+  (action: (id: string) => Action): Rule['to'] =>
   (hit, scene) => {
-    const found = which(hit[1], scene, seat)
+    const found = which(hit[1], scene)
+    return found && { action: action(found.id), rest: found.rest }
+  }
+
+/** Where a seat is: "sit across from me", "sit down, right in front of me". No second order, to stand there. */
+const facingMe =
+  ',?(?: (?:right|directly|just))? ' +
+  '(?:(?:opposite|across(?: the table)? from|in front of|facing|face to face with) (?:me|the camera)|where i can see you)'
+
+/** On a seat, or by a thing. "The chair opposite me" is the one across, of all that have the name. */
+const sit =
+  (where: 'on' | 'by'): Rule['to'] =>
+  (hit, scene) => {
+    const on = where === 'on'
+    const found = which(hit[1], scene, on)
     if (!found) return undefined
-    const rest = seat ? found.rest.replace(new RegExp(`^ ${facingMe}\\b`, 'i'), '') : found.rest
-    return { action: action(found.id), rest }
+    const across = found.rest.match(from(facingMe))
+    return {
+      action: { do: 'sit', ...(on ? { on: found.id } : { by: found.id }), ...(across && { across: true }) },
+      rest: found.rest.slice(across?.[0].length)
+    }
   }
 
 const determiner = '(?:the|this|that|my|our|your)'
@@ -833,16 +847,16 @@ export const rules: readonly Rule[] = [
   // Seats: a named one, or the nearest.
   {
     re: /^(?:sit(?: back)?(?: down)?|have a seat|take a seat|be seated)(?: (?:next to|beside|by|with) me)?(?: over)? (?:on|in|at|by|next to|near) (?:my )?(.+)$/i,
-    to: named((on) => ({ do: 'sit', on }), true)
+    to: sit('on')
   },
   {
     re: /^(?:sit(?: back)?(?: down)?|have a seat|take a seat|be seated)(?: over)? (?:at|by|next to|near|beside|in front of|under) (.+)$/i,
-    to: named((by) => ({ do: 'sit', by }))
+    to: sit('by')
   },
   {
     re: from(
-      `sit(?: down)?(?: (?:over )?(?:here|there)| (?:on|in) ${determiner} (?:\\w+ )?${seats})? ${facingMe}`,
-      `(?:have|take) (?:a|the) (?:seat|chair) ${facingMe}`
+      `sit(?: down)?(?: (?:(?:over|right) )?(?:here|there)| (?:on|in) ${determiner} (?:\\w+ )?${seats})?${facingMe}`,
+      `(?:have|take|grab|find|pull up) (?:a|the) (?:seat|chair)(?: and sit(?: down)?)?${facingMe}`
     ),
     to: say({ do: 'sit', across: true })
   },

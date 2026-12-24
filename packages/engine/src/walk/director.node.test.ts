@@ -1480,6 +1480,25 @@ describe('where to be', () => {
     expect(director.vocabulary().it).toBe(id)
   })
 
+  test.each([
+    ['behind the visitor', { x: 1.6, z: 2.2, yaw: Math.PI }],
+    ['turned away from them', { x: 0.2, z: -1.6, yaw: Math.PI }],
+    ['where they stand', { x: 0, z: 0.6, yaw: 0 }]
+  ])('takes "the chair opposite me" to be none that is %s', (_, first) => {
+    const chair = { label: 'Chair', words: ['chair'], height: 0.46 }
+    const seats = [
+      { ...chair, id: 'chair', ...first },
+      { ...chair, id: 'chair-2', x: 0.7, z: -2.6, yaw: 0 },
+      { ...open.seats[0], x: 0, z: -2.6, yaw: 0 }
+    ]
+    const { director, ask, run, see } = on({ ...open, seats }, { solid: true })
+    see({ viewer: { x: 0, z: 1 }, look: Math.PI })
+    ask('Sit on the chair opposite me')
+    run()
+    expect(director.posture).toBe('seated')
+    expect(director.vocabulary().it).toBe('chair-2')
+  })
+
   test('turns as far as it is told, the long way round as well', () => {
     const { director, ask, run } = on(open)
     ask('Turn 90 degrees to the left')

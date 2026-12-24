@@ -1510,7 +1510,11 @@ export class Director {
       const { viewer, look } = this.frame
       const off = (seat: Seat) =>
         Math.abs(delta(look, heading(viewer, seat))) + Math.abs(delta(seat.yaw, heading(seat, viewer)))
-      const seats = this.stage.seats.filter((seat) => !this.walled(seat, viewer))
+      // Every chair in the visitor's own room has the same name, so "the chair opposite me" may be any of them.
+      const named = this.stage.seats.find((seat) => seat.id === id)
+      const seats = this.stage.seats.filter(
+        (seat) => (!named || seat.label === named.label) && !this.walled(seat, viewer)
+      )
       id = nearest(
         seats.filter((seat) => !this.taken(seat)),
         off

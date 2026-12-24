@@ -104,7 +104,7 @@ type Order =
   /** The spot the visitor is pointing at. */
   | { do: 'there' }
   | { do: 'explore' }
-  /** On a seat, on the one nearest to a thing, or on the one that is most nearly across from the visitor. */
+  /** On a seat, or by a thing. `across`: on the one of that kind that is most nearly across from the visitor. */
   | { do: 'sit'; on?: string; by?: string; across?: true }
   | { do: 'stand' }
   | { do: 'perform'; move: Move }
