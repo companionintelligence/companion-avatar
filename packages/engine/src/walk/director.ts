@@ -285,8 +285,8 @@ const smooth = (share: number) => {
   return t * t * (3 - 2 * t)
 }
 
-/** Whether an order is about a thing here, or a seat. */
-const names = (action: Action) => 'to' in action || 'at' in action || 'what' in action || action.do === 'sit'
+/** Whether an order is about a thing here. */
+const names = (action: Action) => 'to' in action || 'at' in action || 'what' in action
 
 /** An order being carried out. It yields once a frame, and ends with what went wrong, if anything did. */
 type Task = Generator<void, Trouble | void, void>
@@ -360,8 +360,9 @@ export class Director {
   private patience = 0
   private forget = 0
   private moved = false
-  /** The last order that named a thing or a side, and how long it can still be put right. */
+  /** The last order that named a thing or a side, the last about a thing, and how long they can be put right. */
   private recent?: Action
+  private recentThing?: Action
   private correct = 0
   /** How long ago the visitor pointed somewhere new. */
   private sinceAim = Infinity
@@ -463,7 +464,7 @@ export class Director {
     this.using = []
     this.it = this.switched = undefined
     this.paused = undefined
-    this.recent = undefined
+    this.recent = this.recentThing = undefined
     this.patience = 0
     this.note = 'Ready'
   }
@@ -539,6 +540,7 @@ export class Director {
       switched: this.it && this.switched,
       that: this.pointedAt?.id,
       recent: this.recent,
+      recentThing: this.recentThing,
       moved: this.moved,
       repeat: !!this.last,
       paused: !!this.paused,
@@ -579,8 +581,10 @@ export class Director {
     if (!list.length) return
     // On a tour it would speak again at the next thing, so there it waits with the rest of the round.
     if (list[0].do === 'quiet' && this.current?.do === 'tour') list[0] = { do: 'stop' }
-    const last = [...list].reverse().find((action) => opposite(action) || names(action))
+    const latest = [...list].reverse()
+    const last = latest.find((action) => action.do === 'sit' || opposite(action) || names(action))
     if (last) [this.recent, this.correct] = [last, correction]
+    this.recentThing = latest.find(names) ?? this.recentThing
     // A wave does not end a walk, and neither does a change of pace. Two gestures take turns.
     while (
       list.length &&
@@ -1731,7 +1735,7 @@ export class Director {
     else this.patience = Math.max(0, this.patience - dt)
     if ((this.forget -= dt) <= 0) this.it = undefined
     if ((this.lapse -= dt) <= 0) this.paused = undefined
-    if ((this.correct -= dt) <= 0) this.recent = undefined
+    if ((this.correct -= dt) <= 0) this.recent = this.recentThing = undefined
     this.sinceAim = frame.aim === this.frame.aim ? this.sinceAim + dt : 0
     // A dance goes on after its order is done.
     if (this.frame.gesturing && !frame.gesturing && this.note === (this.last && whole[this.last]?.doing))

@@ -1810,6 +1810,24 @@ describe('what was meant', () => {
     expect(ask('No, the shelf').actions).toEqual([])
   })
 
+  test('"and the window?" is about the last thing it was asked for, though it has sat down since', () => {
+    const { ask, run } = on()
+    ask('Show me the shelf')
+    run()
+    for (const [order, what] of [
+      ['Sit down', 'window'],
+      ['Turn left', 'shelf']
+    ]) {
+      ask(order)
+      run()
+      expect(ask(`And the ${what}?`).actions, order).toEqual([{ do: 'show', what }])
+      run()
+    }
+    ask('Sit down')
+    run(30, () => false)
+    expect(ask('And the window?').actions).toEqual([])
+  })
+
   test('the other side of a small turn is as far from the visitor, and not its back', () => {
     const { director, ask, run } = on()
     const from = director.yaw

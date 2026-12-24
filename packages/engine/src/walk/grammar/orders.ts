@@ -150,6 +150,8 @@ export interface Vocabulary {
   that?: string
   /** The last order that named a thing or a side, a moment ago: "no, the lamp", "the other way". */
   recent?: Action
+  /** The last one about a thing, when it has sat down or turned since: "and the lamp?" */
+  recentThing?: Action
   /** Whether the visitor has asked about something else since "it" was named. */
   moved?: boolean
   /** Whether there is a walk to carry on with. */

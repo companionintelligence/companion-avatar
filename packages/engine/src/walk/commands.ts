@@ -105,14 +105,19 @@ function read(text: string, reading: Reading): Heard | undefined {
   // "No, the lamp." "And now the radio." "What about the window?" "The radio instead."
   const about = words.match(/^(?:what|how) about (.+)$/i) ?? words.match(/^(.+) instead[\s.!]*$/i)
   const lead = text.slice(0, text.length - words.length)
-  return scene.recent &&
-    (about ||
-      // "The other radio we had was louder" goes on, and asks for nothing.
-      (/^(?:the )?other\b/i.test(words)
-        ? !reading.loose
-        : /\b(?:and|now|no|nope|not|sorry|next|then|also|mean|meant|said)\b/i.test(lead)))
-    ? likewise(scene.recent, about ? about[1] : words, { ...reading, depth: 1 })
-    : undefined
+  const again =
+    about ||
+    // "The other radio we had was louder" goes on, and asks for nothing.
+    (/^(?:the )?other\b/i.test(words)
+      ? !reading.loose
+      : /\b(?:and|now|no|nope|not|sorry|next|then|also|mean|meant|said)\b/i.test(lead))
+  if (!again) return undefined
+  // "Show me the stove. Sit down. And the lamp?" Nobody sits on a lamp, so it goes with the stove.
+  for (const last of [scene.recent, scene.recentThing]) {
+    const heard = last && likewise(last, about ? about[1] : words, { ...reading, depth: 1 })
+    if (heard) return heard
+  }
+  return undefined
 }
 
 /** The small words after an order, and what they change about it. */
