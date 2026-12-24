@@ -316,8 +316,14 @@ function halt(action: Action, rest: string, addressed: boolean, reading: Reading
 /** "Go left, then right" and "show me the radio and the lamp": the same again with something else. */
 function likewise(action: Action, text: string, reading: Reading): Heard | undefined {
   const { scene, depth } = reading
-  const words = text.replace(/^(?:(?:and|then|now|next|also|please|to|at|on|by|over|towards?)\b[, ]*)+/i, '')
-  const found = another(action, words, scene)
+  // "Turn off the lamp and on the radio."
+  const way = action.do === 'use' && text.match(/^(?:on|off) (?=\w)/i)
+  const like = way ? { ...action, on: /^on/i.test(way[0]) } : action
+  const words = (way ? text.slice(way[0].length) : text).replace(
+    /^(?:(?:and|then|now|next|also|please|to|at|on|by|over|towards?)\b[, ]*)+/i,
+    ''
+  )
+  const found = another(like, words, scene)
   return (
     (found &&
       finish(

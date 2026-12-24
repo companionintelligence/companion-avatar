@@ -1039,6 +1039,19 @@ describe('starting and stopping what is in the scene', () => {
       { do: 'use', what: 'lamp', on: false },
       { do: 'use', what: 'lamp', on: true }
     ])
+    // One off and the other on, whichever is named first.
+    const swapped = [
+      { do: 'use', what: 'lamp', on: false },
+      { do: 'use', what: 'turntable', on: true }
+    ]
+    for (const text of [
+      'Turn off the lamp and on the record player.',
+      'Turn the lamp off, then on the record player',
+      'Turn the lamp off and the record player on'
+    ])
+      expect(hear(text, shop), text).toEqual({ actions: swapped, question: '' })
+    expect(hear('Turn on the music and off the lamp.', shop).actions).toEqual([...swapped].reverse())
+    expect(hear('Turn on the lamp and off you go!', shop).actions).toEqual(use('lamp', true).actions)
     expect(hear('put the lamp out go to the bins', shop).actions).toEqual([
       { do: 'use', what: 'lamp', on: false },
       { do: 'go', to: 'bins' }

@@ -340,8 +340,10 @@ export const rules: readonly Rule[] = [
       const found = findUse(hit[1], scene)
       if (!found) return undefined
       const use = (on: boolean): Action => ({ do: 'use', what: found.what, on })
-      // "Turn it off and on again."
-      const back = found.rest.match(/^,? (?:(?:and|then) )+(?:back )?(on|off)\b/i)
+      // "Turn it off and on again." Not "and on the radio", nor "and off you go".
+      const back = found.rest.match(
+        /^,? (?:(?:and|then) )+(?:back )?(on|off)\b(?! (?:the|that|your|you|we)\b)/i
+      )
       return {
         action: use(found.on),
         others: back ? [use(/^on$/i.test(back[1]))] : [],
