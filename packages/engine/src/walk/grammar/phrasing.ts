@@ -332,6 +332,12 @@ export const states = new RegExp(
  */
 export const comment =
   /^(?:that|it|this)(?:'s| is| was)(?: (?:just|only|also|really|still))? (?:(?:my|your|his|her|their|our|the|an?)\b(?!.*\b(?:birthday|first|last|favou?rite|party|pity)\b)|what|how|why|all\b)/i
+/**
+ * What people ask for by its name alone they also talk about: "music. It keeps me young", "dance, everybody needs
+ * it". Only how things are now is a reason there: "light. It's dark in here".
+ */
+export const topic = new RegExp(`^${unwanted('|music|lights?|laughs?|smiles?')}$`, 'i')
+export const ofTopic = /^it (?!(?:is|looks?|sounds?|feels?|gets?|hurts?|needs?|has|will)\b)\w|\bit[\s.!]*$/i
 
 /** Something to say, which can be done along with something to do. */
 export const telling =

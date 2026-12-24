@@ -239,7 +239,7 @@ function finish(
       }
   }
   const joined = /^ +and\b/i.test(rest)
-  const why = !joined && isWhy(next, text.slice(0, -after.length), !!mark)
+  const why = !joined && isWhy(next, text.slice(0, -after.length).trim(), mark)
   if (runs && (!say.sentence.test(next) || (kind.strict && !why))) return undefined
   const saying = kind.strict || (kind.saying && joined)
   if (saying && !why && !say.asks.test(heart(next, vocative))) return false
@@ -250,14 +250,15 @@ function finish(
  * "Slow down! This is too fast for me." After words that people also say to each other, a statement must give the
  * reason. "Yawn, this is boring" is a sigh.
  */
-function isWhy(next: string, order: string, apart: boolean) {
+function isWhy(next: string, order: string, mark: string) {
   if (!say.states.test(next)) return false
   if (
     /\b(?:me|us|my|our)\b/i.test(order) ||
     /\btoo \w|\bfor (?:(?:a|the) (?:photo|picture|camera)|my)\b/i.test(next)
   )
     return true
-  return apart && !say.comment.test(next) && !/^(?:yawn|gasp|shrug|cry)$/i.test(order.trim())
+  if (!mark || say.comment.test(next) || /^(?:yawn|gasp|shrug|cry)$/i.test(order)) return false
+  return mark.includes('!') || !say.topic.test(order) || !say.ofTopic.test(next)
 }
 
 /**

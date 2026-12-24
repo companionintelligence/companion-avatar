@@ -1531,6 +1531,7 @@ describe('orders as people really give them', () => {
     ['Wave! My mum is watching.', { do: 'perform', move: 'wave' }, 'My mum is watching.'],
     ["Cheer up. It's Christmas.", { do: 'feel', feeling: 'happy' }, "It's Christmas."],
     ['Hurry up, the bus is coming!', { do: 'pace', pace: 'faster' }, 'the bus is coming!'],
+    ['Dance! It makes my daughter laugh.', { do: 'perform', move: 'dance' }, 'It makes my daughter laugh.'],
     ["Move, I can't see.", { do: 'aside' }, "I can't see."]
   ])('a reason after it does not make talk of it: %s', (text, action, question) =>
     expect(hear(text, home)).toEqual({ actions: [action], question })
@@ -1538,6 +1539,8 @@ describe('orders as people really give them', () => {
 
   test.each([
     'Dance. It’s my life.',
+    'Dance. It keeps me young.',
+    'Music, everybody needs it.',
     'Relax. It was only a joke.',
     'Yawn. This is boring.',
     'Dance, music and theatre are my life.',
