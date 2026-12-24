@@ -66,6 +66,8 @@ const unwanted = (more: string) =>
 export const refused = new RegExp(`^${unwanted('')}`, 'i')
 /** The same with what is not of its own doing: a stop does not end that, and "enough music" may be a remark. */
 const none = `(?! ${unwanted('|music|lights?|help')})`
+/** Words that stop it by themselves. "No stop, please!" refuses nothing called a stop. */
+const halts = '(?:stop|stay|wait|enough|freeze|halt|quiet|shush|hush)\\b'
 
 /** What a visitor praises rather than asks for, with nothing after it but thanks: "great tour, thank you". */
 const praised =
@@ -134,9 +136,9 @@ export const opener = opens([
   "(?:when|once|as soon as) you(?:'re| are|'ve| have) (?:done|finished|ready|(?:got )?there|arrived)",
   "if you (?:(?:can|could|would)(?=,)|like|want|please|(?:do not|don't|wouldn't) mind)",
   // "No tour, just follow me." "Never mind the lamp, go to the window."
-  '(?:no|not|never ?mind|forget)(?: (?:an?|the|any|more|your|that|this))? \\w+(?=, \\w)',
+  `(?:no|not|never ?mind|forget) (?:(?:an?|the|any|more|your|that|this) |(?!no\\b|${halts}))\\w+(?=, \\w)`,
   // What comes before a second thought. "No music please" is one thing, and the opposite of "music please".
-  `no(?:pe)?(?=[,.!]| (?:no|stop|stay|wait|don't)\\b|${none} (?!\\w+ (?:please|thanks|thank you|today|now)\\b)\\w+ \\w)`,
+  `no(?:pe)?(?=[,.!]| (?:(?:no|don't)\\b|${halts})|${none} (?!\\w+ (?:please|thanks|thank you|today|now)\\b)\\w+ \\w)`,
   'no (?:problem|worries)',
   'not (?:there|here|that way|that one|like that|now)|wrong one',
   `never ?mind${none}|forget (?:it|that)|scratch that|on second thoughts?`

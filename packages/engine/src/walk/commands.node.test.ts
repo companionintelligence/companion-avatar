@@ -30,6 +30,10 @@ describe('a stop is obeyed however it is worded', () => {
     'OK stop',
     'Okay, stop please.',
     'Oh no, stop!',
+    // The comma comes after the stop, which refuses nothing.
+    'No stop, please!',
+    'Oh no stop, please.',
+    'No enough, thank you.',
     'June, stop!',
     'June! Stop!',
     'Stop June',
@@ -80,6 +84,7 @@ describe('a stop is obeyed however it is worded', () => {
     'Wait here',
     'Wait',
     'Wait!',
+    'No wait, please.',
     'Hold on.',
     'Stop walking.',
     'Stop following me.',
@@ -155,6 +160,7 @@ describe('a stop is obeyed however it is worded', () => {
     expect(hear('No tour, just follow me', home)).toEqual(only({ do: 'follow' }))
     expect(hear('Never mind the lamp, go to the window', home)).toEqual(only({ do: 'go', to: 'window' }))
     expect(hear('Stop dance and sit down', home).actions).toEqual([{ do: 'stop' }, { do: 'sit' }])
+    expect(hear('No stop, sit down', home).actions).toEqual([{ do: 'stop' }, { do: 'sit' }])
   })
 
   test('a stop with another order keeps the order', () => {
@@ -182,6 +188,10 @@ describe('a stop is obeyed however it is worded', () => {
     expect(hear('Wait, what does that mean?', bay)).toEqual({
       actions: [{ do: 'stay' }],
       question: 'what does that mean?'
+    })
+    expect(hear("No stop, you're hurting me.", bay)).toEqual({
+      actions: [{ do: 'stop' }],
+      question: "you're hurting me."
     })
   })
 
