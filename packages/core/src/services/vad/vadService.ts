@@ -173,16 +173,22 @@ export const useVADService = ({
     }
   }, [config.microphoneEnabled, config.vadEnabled, startListening, stopListening])
 
-  // A hung model load or unanswered permission prompt must not leave the
-  // app armed indefinitely. stop() also closes a stream granted after timeout.
+  // A hung model load or unanswered permission prompt must not leave the app armed indefinitely. stop() also
+  // closes a stream granted after that. A page that is busy with a room has no time to start anything, so what
+  // counts is twenty seconds in which it had, and a minute in any case.
   useEffect(() => {
     if (!config.microphoneEnabled || !config.vadEnabled || isListening) return
-    const timeout = setTimeout(() => {
+    const asked = Date.now()
+    let seconds = 0
+    const timer = setInterval(() => {
+      seconds += 1
+      if (seconds < 20 && Date.now() - asked < 60_000) return
+      clearInterval(timer)
       if (!controller.isWanted()) return
       void stopListening()
       latestRef.current.onUnavailable?.(new Error('Microphone startup timed out'))
-    }, 20_000)
-    return () => clearTimeout(timeout)
+    }, 1000)
+    return () => clearInterval(timer)
   }, [config.microphoneEnabled, config.vadEnabled, controller, isListening, stopListening])
 
   // Cleanup on unmount
