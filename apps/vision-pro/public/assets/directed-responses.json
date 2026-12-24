@@ -417,7 +417,12 @@
         "do you see that", "can you see where i am", "is the camera on", "is my camera on",
         "are you filming …", "are you using the camera", "are you using my camera",
         "why do you need the camera", "why do you need my camera", "look at my …", "look at this",
-        "do you like my room", "do you like my house", "what do you think of my room"
+        "do you like my room", "do you like my house", "what do you think of my room",
+        "is my camera being recorded", "is my camera recording", "is the camera recording", "who can see me",
+        "who can see my …", "can anybody see me", "can anybody see my …", "can anyone see me", "can anyone see my …",
+        "can anybody else see me", "can anybody else see my …", "can anyone else see me", "can anyone else see my …",
+        "can other people see me", "can other people see my …", "do you take pictures …", "do you save pictures …",
+        "what do you do with my camera", "what happens to the camera’s picture"
       ],
       "responses": [
         { "id": "camera-1", "emotion": "neutral", "response": "I never get your camera’s picture. In your own room your device tells me where the floor is, and what is in my way." },
