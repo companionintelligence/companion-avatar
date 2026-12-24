@@ -240,6 +240,8 @@ const together = { five: 0.45, shake: 1.7 } as const
 /** How long a turn to a camera may take before the avatar settles where it is, seconds. */
 const attention = 2.5
 const paces = { slower: 0.72, normal: 1.05, faster: 1.4 } as const
+/** How many places a look around takes in when something else is to be done after it. */
+const few = 3
 
 const notes: Partial<Record<Trouble, string>> = {
   near: 'As close as I can',
@@ -1298,15 +1300,25 @@ export class Director {
     return yield* this.walkTo(goal)
   }
 
-  /** Wander from one thing to the next, or about the floor when nothing here has a name. */
+  /**
+   * Wander from one thing to the next, or about the floor when nothing here has a name. It goes on until somebody ends
+   * it, or for a few places when there is an order after it.
+   */
   private *explore(): Task {
     yield* this.rise()
     if (this.stage.things.length < 2) {
       this.walker.command('Explore')
+      if (!this.queue.length) return
+      const looking = () => this.walker.status === 'Taking a look'
+      for (let places = 0; places < few; places++) {
+        yield* this.wait(8, looking)
+        yield* this.wait(3, () => !looking())
+      }
+      this.walker.stop()
       return
     }
     this.visited = []
-    for (;;) {
+    for (let places = 0; !this.queue.length || places < few; places++) {
       const fresh = this.stage.things.filter((thing) => !this.visited.includes(thing.id))
       if (!fresh.length) {
         this.visited = this.visited.slice(-1)

@@ -214,6 +214,27 @@ describe('orders in a row', () => {
     ask('Go to the window')
     expect(names()).toEqual(['perform', 'perform', 'still'])
   })
+
+  test.each([
+    ['', room],
+    [' in a room where nothing has a name', { ...room, things: [] }]
+  ])('a look around ends after a few places when something comes after it%s', (_, stage) => {
+    const { director, ask, run, events } = on(stage)
+    ask('Walk around and then sit down')
+    let gone = 0
+    let last = director.position
+    run(90, () => {
+      gone += distance(last, director.position)
+      last = director.position
+      return director.posture === 'seated'
+    })
+    expect(events.map((event) => event.type === 'done' && event.action.do)).toEqual(['explore', 'sit'])
+    expect(gone).toBeGreaterThan(3)
+    // On its own it goes on.
+    ask('Look around')
+    run(90)
+    expect(director.busy).toBe(true)
+  })
 })
 
 describe('a stop', () => {
