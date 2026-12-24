@@ -132,6 +132,74 @@ describe('the visitor’s floor', () => {
   })
 })
 
+describe('a floor that only hits can find', () => {
+  /** The room for a device that supposes the floor to be `off` below the real one, and names no surfaces. */
+  const start = (holds: 'headset' | 'phone', eye: number, off = 0) => {
+    const device = new Device({ x: 0, y: -off, z: 0, yaw: 0 })
+    device.planes = false
+    device.head = { ...device.head, y: eye }
+    const floor = new RealFloor(holds)
+    /** Aim the middle of the view at something this high above the real floor. */
+    const aim = (height: number, seconds: number) => device.run(floor, seconds, height + off)
+    return { device, floor, aim }
+  }
+
+  test('is not the table that a headset looks at first', () => {
+    const { floor, aim } = start('headset', 1.65)
+    aim(0.73, 5)
+    expect(floor.found).toBe(false)
+    expect(floor.eyes?.y).toBeCloseTo(1.65)
+    aim(0.03, 0.5)
+    expect(floor.found).toBe(true)
+    aim(0.73, 5)
+    expect(floor.eyes?.y).toBeCloseTo(1.62, 1)
+  })
+
+  test('is the floor for a phone in low hands, after a moment', () => {
+    const { floor, aim } = start('phone', 1.05, 0.55)
+    aim(0, 1)
+    expect(floor.found).toBe(false)
+    aim(0, 3)
+    expect(floor.found).toBe(true)
+    expect(floor.eyes?.y).toBeCloseTo(1.05)
+  })
+
+  test('takes the avatar off a table once the phone has seen the floor', async () => {
+    const { device, floor, aim } = start('phone', 1.4, 0.2)
+    aim(0.45, 4)
+    expect(floor.eyes?.y).toBeCloseTo(0.95)
+    const spot = { x: -1.1, z: -0.8, yaw: 0.6 }
+    floor.pin(device.frame, device.space, spot)
+    await Promise.resolve()
+    // The table again, and the visitor has gone round it.
+    device.head = { ...device.head, x: -0.4 }
+    aim(0.45, 1)
+    expect(floor.sank).toBe(false)
+    let times = 0
+    for (let i = 0; i < 60; i++) {
+      aim(0, 1 / 60)
+      if (floor.sank) times++
+      await Promise.resolve()
+    }
+    expect(times).toBe(1)
+    expect(floor.eyes?.y).toBeCloseTo(1.4)
+    // The table is no floor from now on, and the avatar is held where it was.
+    aim(0.45, 5)
+    expect(floor.eyes?.y).toBeCloseTo(1.4)
+    device.origin = { x: 0.3, y: -0.2, z: 0.1, yaw: 0.2 }
+    aim(0, 2)
+    expect(distance(device.really(floor, spot), spot)).toBeLessThan(0.02)
+  })
+
+  test('is found again at the top of the stairs', () => {
+    const { device, floor, aim } = start('headset', 1.6)
+    aim(0, 0.5)
+    device.head = { ...device.head, y: 4.2 }
+    aim(2.6, 1)
+    expect(floor.eyes?.y).toBeCloseTo(1.6, 1)
+  })
+})
+
 describe('an avatar in the room', () => {
   const spot = { x: -1.1, z: -0.8, yaw: 0.6 }
   const recentered: Stand = { x: 0.9, y: 0.05, z: -0.7, yaw: 1.9 }

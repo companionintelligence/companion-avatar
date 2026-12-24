@@ -171,7 +171,7 @@ function InRoom({ origin, voice, name, headHeight }: SessionProps) {
   const holds = phone ? 'phone' : 'headset'
   const light = useThree(({ scene }) => scene.environmentRotation)
   const [room] = useSimpleStore(RealRoomState) as [RealRoomStatus, unknown]
-  const [floor] = useState(() => new RealFloor())
+  const [floor] = useState(() => new RealFloor(holds))
   const [placement] = useState(() => new Placement(patience[holds]))
   const [ring] = useState(() => new RingHolder())
   const [taps] = useState(() => new Taps())
@@ -237,6 +237,7 @@ function InRoom({ origin, voice, name, headHeight }: SessionProps) {
       const now = performance.now()
       floor.update(frame, space, pose, now, hits(frame, space))
       hang(origin.current, floor.origin)
+      if (floor.sank) placement.again()
       const { eyes, area, surfaces } = floor
       if (!eyes) return
       const { x, y, z } = pose.transform.position

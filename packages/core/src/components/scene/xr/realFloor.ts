@@ -14,6 +14,18 @@ import { fromOrigin, inScene, originFor, standing, toOrigin, type Ground, type S
 /** A correction larger than this is made at once. A smaller one is eased, so nothing twitches. */
 const large = { off: 0.25, turned: 0.2 }
 
+/** A level surface this far above the floor is a step, or something to put things on, metres. */
+const raised = 0.15
+/**
+ * How far above the floor that the device supposes the real one can be, metres. A headset knows it well. A
+ * phone takes it to be a grown person's height below the hand that holds it.
+ */
+const trusted = { headset: 0.25, phone: 0.45 }
+/** How long a phone looks at a surface higher than that before it goes by it, milliseconds. */
+const convinced = 3000
+/** No eyes are further above the floor that they stand on, metres. */
+const tallest = 2.3
+
 /**
  * The visitor's own floor, in the scene's frame: at height zero, metres.
  *
@@ -29,6 +41,8 @@ export class RealFloor implements Ground {
   surfaces: readonly Surface[] = []
   /** Whether the floor has been seen. Until then it is where the device supposes it to be. */
   found = false
+  /** Whether it has just turned out to be lower than it was taken for. The avatar was put on a table. */
+  sank = false
   /** The visitor's eyes, in the scene. */
   eyes?: Stand
   private room = new Room()
@@ -38,6 +52,13 @@ export class RealFloor implements Ground {
   private asked?: object
   private jumped = false
   private last = 0
+  /** How long the middle of the view has been on something that is too high for a floor. */
+  private doubted = 0
+  private readonly holds: keyof typeof trusted
+
+  constructor(holds: keyof typeof trusted = 'headset') {
+    this.holds = holds
+  }
 
   /**
    * A frame in which the device knows where it is. `hit` is the height of a level surface in the middle of
@@ -52,7 +73,8 @@ export class RealFloor implements Ground {
       this.room.level = -this.origin.y
     }
     this.jumped = false
-    const share = 1 - Math.exp((-6 * (now - this.last)) / 1000)
+    const passed = now - this.last
+    const share = 1 - Math.exp((-6 * passed) / 1000)
     this.last = now
 
     const anchored = this.anchor && frame.getPose(this.anchor.held.anchorSpace, space)
@@ -60,14 +82,21 @@ export class RealFloor implements Ground {
     if (held && this.anchor) this.correct(originFor(held, this.anchor.at), share)
 
     this.room.update(frame, space, pose, now)
-    const level =
-      floorLevel(this.room.surfaces, eyes) ??
-      held?.y ??
-      (hit === undefined ? undefined : this.hits.add(hit, eyes.y))
+    const met = hit === undefined ? undefined : this.meet(hit, eyes.y, passed)
+    const lower = met !== undefined && met < this.room.level - raised
+    const level = floorLevel(this.room.surfaces, eyes) ?? (lower ? met : (held?.y ?? met))
+    this.sank = false
     if (level !== undefined) {
+      // A device that names what it sees does not take a table for the floor.
+      const named = this.room.surfaces.some(({ label }) => label)
+      this.sank = this.found && !named && level < this.room.level - raised
       this.room.level = level
-      this.origin.y += (-level - this.origin.y) * (this.found ? share : 1)
+      this.origin.y += (-level - this.origin.y) * (this.found && !this.sank ? share : 1)
       this.found = true
+    }
+    if (this.sank && this.anchor) {
+      const { at } = this.anchor
+      this.pin(frame, space, { x: at.x, z: at.z, yaw: at.yaw - Math.PI })
     }
     if (this.room.area !== this.mapped) this.map()
     this.eyes = inScene(this.origin, eyes)
@@ -114,6 +143,22 @@ export class RealFloor implements Ground {
     this.asked = undefined
     this.anchor?.held.delete()
     this.anchor = undefined
+  }
+
+  /**
+   * The middle of the view is on a level surface at this height. That is the floor's height, unless something
+   * lower has been seen already, or it is well above where the device supposes the floor.
+   */
+  private meet(y: number, eye: number, passed: number): number | undefined {
+    const level = this.hits.add(y, eye)
+    if (level === undefined) return undefined
+    const { level: known } = this.room
+    if (level < known + (this.found ? raised : trusted[this.holds])) return level
+    // The visitor has gone up some stairs.
+    if (eye - known > tallest) return level
+    if (this.found || this.holds === 'headset') return undefined
+    this.doubted += passed
+    return this.doubted > convinced ? level : undefined
   }
 
   /** Move the origin to where it should be, or part of the way there. */

@@ -100,7 +100,9 @@ and only the origin that it measures from is ever moved. In your own room the fl
 origin is moved until it is.
 
 - The floor is the surface that the device calls one. Without that it is where twelve hit tests in a row agree, and after
-  a few seconds of looking it is where the device supposes it to be.
+  a few seconds of looking it is where the device supposes it to be. A surface that such hits find well above that is a
+  table: a headset never takes it for the floor, and a phone, which only guesses its height, does so after three seconds.
+  Once a lower one is seen, the floor goes there and the phone asks again where the avatar should stand.
 - The place of the avatar is held by an anchor where there are anchors.
 - [`Room`](../packages/engine/src/walk/room.ts) turns surfaces and depth into floor, furniture and seats for the
   [`Walker`](../packages/engine/src/walk/navigation.ts).
@@ -124,7 +126,7 @@ origin is moved until it is.
 | “That” is what the visitor points at, for a moment, and only a word when they point at nothing | the same, and [`commands.node.test.ts`](../packages/engine/src/walk/commands.node.test.ts) |
 | A hand means a spot by staying on it, and not by passing over it | [`placing.node.test.ts`](../packages/core/src/components/scene/xr/placing.node.test.ts) |
 | The avatar is put on clear floor, at least a metre away, and only where the visitor means it | [`placing.node.test.ts`](../packages/core/src/components/scene/xr/placing.node.test.ts), [`placement.node.test.ts`](../packages/core/src/components/scene/xr/placement.node.test.ts) |
-| It keeps its spot in the room when the device corrects itself or is recentered | [`realFloor.node.test.ts`](../packages/core/src/components/scene/xr/realFloor.node.test.ts) |
+| It keeps its spot in the room when the device corrects itself or is recentered, and a table is not taken for the floor | [`realFloor.node.test.ts`](../packages/core/src/components/scene/xr/realFloor.node.test.ts) |
 | A gap in tracking under 0.75 s goes unnoticed. After a longer one nothing moves until the visitor says so | [`tracking.node.test.ts`](../packages/core/src/components/scene/xr/tracking.node.test.ts) |
 | A seat in a real room has the right height and clear floor in front of it | [`room.node.test.ts`](../packages/engine/src/walk/room.node.test.ts) |
 | On a phone, a tap on a button is not a tap on the floor behind it | [`PhoneBar.dom.test.tsx`](../packages/core/src/components/scene/xr/PhoneBar.dom.test.tsx) |
