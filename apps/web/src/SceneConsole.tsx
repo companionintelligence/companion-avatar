@@ -23,7 +23,15 @@ import {
   VolumeX,
   RefreshCw
 } from 'lucide-react'
-import type { JuneTalk, SceneConfig, SceneSpec, TourPlayback } from '@ci-avatar/core'
+import { useSimpleStore } from '@hexafield/simple-store/react'
+import {
+  AvatarState,
+  nobodyHere,
+  type JuneTalk,
+  type SceneConfig,
+  type SceneSpec,
+  type TourPlayback
+} from '@ci-avatar/core'
 import './console.css'
 
 type Framing = NonNullable<SceneConfig['bayFraming']>
@@ -72,6 +80,7 @@ export function SceneConsole({
   ask: (q: string) => void
 }) {
   const control = playback && transport[playback.action]
+  const nobody = nobodyHere(useSimpleStore(AvatarState)[0])
   const [sound, setSound] = useState(false)
   const [error, setError] = useState(false)
   const bed = useRef<HTMLAudioElement>(null)
@@ -94,22 +103,24 @@ export function SceneConsole({
             {host} · {scripted ? 'Scripted tour' : 'Model chat'}
           </span>
         </div>
-        <div className="bay-camera">
-          <Camera aria-hidden="true" size={17} />
-          <select
-            className="bay-framing"
-            aria-label="Camera framing"
-            title="Camera framing"
-            value={framing}
-            onChange={(event) => onFramingChange(event.currentTarget.value as Framing)}
-          >
-            <option value="room">Room</option>
-            <option value="full">Full body</option>
-            <option value="mid">Waist up</option>
-            <option value="upper">Portrait</option>
-            <option value="head">Close-up</option>
-          </select>
-        </div>
+        {!nobody && (
+          <div className="bay-camera">
+            <Camera aria-hidden="true" size={17} />
+            <select
+              className="bay-framing"
+              aria-label="Camera framing"
+              title="Camera framing"
+              value={framing}
+              onChange={(event) => onFramingChange(event.currentTarget.value as Framing)}
+            >
+              <option value="room">Room</option>
+              <option value="full">Full body</option>
+              <option value="mid">Waist up</option>
+              <option value="upper">Portrait</option>
+              <option value="head">Close-up</option>
+            </select>
+          </div>
+        )}
       </div>
       <div className="bay-switches">
         {document.querySelector('meta[name="avatar-live-stories"]') && (

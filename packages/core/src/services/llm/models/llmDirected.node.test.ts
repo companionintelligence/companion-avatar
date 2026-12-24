@@ -127,6 +127,26 @@ describe('a reply without a model', () => {
     }
   })
 
+  it('offers no movement where nobody can be shown', async () => {
+    const before = AvatarState.get()
+    const show = (model: string) => AvatarState.set({ ...before, selectedModel: model, failedModel: model })
+    try {
+      show(AvatarOptions.Aria)
+      for (const order of ['Come here', 'Dance for me', 'What can you do?'])
+        expect(await ask(order)).toMatch(/^You can’t see me here/)
+      expect(await ask('Thanks, that helped')).not.toMatch(/^You can’t see me here/)
+
+      // Each host has a sentence of their own for it.
+      for (const { id, host, guide } of SCENES.filter((scene) => scene.guide)) {
+        openScene(id)
+        show(host!)
+        expect(guide!.otherwise).toContain(await ask('What can you do?'))
+      }
+    } finally {
+      AvatarState.set(before)
+    }
+  })
+
   it('is given sentence by sentence, with the same words in the end', async () => {
     openScene('retrofutura')
     let transcript = ''

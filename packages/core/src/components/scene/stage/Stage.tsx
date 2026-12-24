@@ -27,7 +27,7 @@ import {
 } from '../../../services/stage'
 import { playClap } from '../../../services/stage/clap'
 import { setEars, setVoicePosition } from '../../../services/tts/audioGraph'
-import { AvatarState } from '../avatar/avatarState'
+import { AvatarState, nobodyHere } from '../avatar/avatarState'
 import { isOrbAvatarSource } from '../avatar/orb/orbCatalog'
 import { avatarName, type SceneSpec } from '../environment/scenes'
 import { handTurn, hands, hold } from '../xr/link'
@@ -112,7 +112,8 @@ export function Stage({
   /** The last size that was held against the ceiling. */
   const fitted = useRef(1)
   const real = useXR((state) => state.mode === 'immersive-ar')
-  const [{ selectedModel }] = useSimpleStore(AvatarState)
+  const [avatar] = useSimpleStore(AvatarState)
+  const { selectedModel } = avatar
   const calm = useMemo(() => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)'), [])
   useArrowKeys()
 
@@ -211,7 +212,7 @@ export function Stage({
 
     // The avatar. It has no place in a real room until it is given one, and stands still while the headset
     // has lost its own.
-    const here = !real || StageState.get().ready
+    const here = !nobodyHere(avatar) && (!real || StageState.get().ready)
     director.solid = inXR
     if (here && hold.moves()) {
       const { palm } = sight

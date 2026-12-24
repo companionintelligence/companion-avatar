@@ -214,6 +214,17 @@ describe('moves', () => {
   })
 })
 
+it('says so where nobody can be shown, and offers no orders', async () => {
+  AvatarState.set((now) => ({ ...now, failedModel: now.selectedModel }))
+  setStageStatus({ ready: false })
+  const { unmount } = show('moves')
+  expect(await screen.findByText(/there is nobody to move/)).toBeInTheDocument()
+  unmount()
+  show('say')
+  expect(await screen.findByRole('button', { name: 'Tell me a joke' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Come here' })).toBeNull()
+})
+
 describe('voices', () => {
   it('are heard from the avatar itself when that is who is on screen', async () => {
     show('voices')

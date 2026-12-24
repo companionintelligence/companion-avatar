@@ -4,7 +4,7 @@ import { Play, Square } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
 import { StageState, direct, type StageStatus } from '../../services/stage'
-import { AvatarState } from '../scene/avatar/avatarState'
+import { AvatarState, nobodyHere } from '../scene/avatar/avatarState'
 import { isOrbAvatarSource } from '../scene/avatar/orb/orbCatalog'
 import type { GalleryProps } from './Gallery'
 import { FACES, movesFor } from './galleryContent'
@@ -32,7 +32,7 @@ function Choice({ label, say, playing, onPress }: ChoiceProps) {
 
 export function MovesSection({ name, scene }: GalleryProps) {
   const [status] = useSimpleStore(StageState) as [StageStatus, unknown]
-  const [{ selectedModel }] = useSimpleStore(AvatarState)
+  const [avatar] = useSimpleStore(AvatarState)
   const [playing, setPlaying] = useState<{ move: Move; all: boolean }>()
   const end = useRef<() => void>(undefined)
   useEffect(() => () => end.current?.(), [])
@@ -41,6 +41,8 @@ export function MovesSection({ name, scene }: GalleryProps) {
     end.current = playMoves(moves, (move) => setPlaying(move && { move, all: moves.length > 1 }))
   }
 
+  if (nobodyHere(avatar))
+    return <p>The avatar can’t be shown here, so there is nobody to move. You can still talk in the chat.</p>
   if (!status.ready) return <p>The avatar is on its way.</p>
 
   const { gestures, together, orders } = movesFor(scene.stage, status)
@@ -48,7 +50,7 @@ export function MovesSection({ name, scene }: GalleryProps) {
   return (
     <>
       <p>Press a move, or say its words to {name ?? 'the avatar'}.</p>
-      {isOrbAvatarSource(selectedModel) ? (
+      {isOrbAvatarSource(avatar.selectedModel) ? (
         <p>The orb has no arms and no face. Choose somebody under People to see gestures and feelings.</p>
       ) : (
         <>

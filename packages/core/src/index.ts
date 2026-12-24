@@ -106,7 +106,7 @@ export { Viewport3D } from './components/scene/Viewport3D'
 export { sceneConfig } from './components/scene/sceneTypes'
 export type { SceneConfig } from './components/scene/sceneTypes'
 export { AvatarModel } from './components/scene/avatar/AvatarModel'
-export { AvatarState } from './components/scene/avatar/avatarState'
+export { AvatarState, nobodyHere } from './components/scene/avatar/avatarState'
 export { Gallery, GalleryButton } from './components/gallery/Gallery'
 export { GalleryState } from './components/gallery/galleryState'
 export {

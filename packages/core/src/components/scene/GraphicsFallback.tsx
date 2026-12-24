@@ -1,6 +1,13 @@
-import { memo } from 'react'
+import { useSimpleStore } from '@hexafield/simple-store/react'
+import { memo, useEffect } from 'react'
+import { AvatarState } from './avatar/avatarState'
 
 export const GraphicsFallback = memo(() => {
+  // Whoever is chosen cannot be shown here, and the rest of the page has to know.
+  const [{ selectedModel }] = useSimpleStore(AvatarState)
+  useEffect(() => {
+    AvatarState.set((now) => ({ ...now, failedModel: selectedModel }))
+  }, [selectedModel])
   return (
     <div style={{
       height: '100%',

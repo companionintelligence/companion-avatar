@@ -1,5 +1,6 @@
-import { render } from '@testing-library/react'
+import { act, render } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { AvatarState, nobodyHere, setSelectedAvatarModel } from './avatar/avatarState'
 import { WebGLGate } from './WebGLGate'
 
 describe('WebGLGate', () => {
@@ -20,6 +21,16 @@ describe('WebGLGate', () => {
     expect(container.textContent).toContain('WebGL unavailable')
     expect(container.querySelector('button')?.textContent).toContain('Reload app')
     expect(Child).not.toHaveBeenCalled()
+  })
+
+  it('tells the rest of the page that nobody can be shown, whoever is chosen', () => {
+    const before = AvatarState.get()
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+    render(<WebGLGate>scene</WebGLGate>)
+    expect(nobodyHere()).toBe(true)
+    act(() => setSelectedAvatarModel('/another.glb'))
+    expect(nobodyHere()).toBe(true)
+    AvatarState.set(before)
   })
 
   it('renders its children when WebGL2 is available', () => {

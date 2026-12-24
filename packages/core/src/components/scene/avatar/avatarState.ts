@@ -39,7 +39,7 @@ export const AvatarState = createSimpleStore({
    * stored choice waits for a scene without one.
    */
   selectedModel: (openScene()?.host ?? readSelectedModel()) as string,
-  /** The model that could not be loaded last, until another is chosen. The default is shown instead. */
+  /** The model that could not be shown last, until another is chosen. The default stands in for it. */
   failedModel: null as string | null,
   visemesEnabled: true,
   selectedAnimation: '',
@@ -47,6 +47,10 @@ export const AvatarState = createSimpleStore({
   animationsEnabled: true,
   dynamicsEnabled: true
 })
+
+/** Whether nobody can be shown: not even the default could be loaded, or there is no 3D view. */
+export const nobodyHere = ({ selectedModel, failedModel } = AvatarState.get()): boolean =>
+  failedModel === selectedModel
 
 /** Applies and remembers a catalog selection or a validated custom avatar source. Choosing one clears a failure. */
 export function setSelectedAvatarModel(selectedModel: string): void {

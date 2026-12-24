@@ -1,11 +1,12 @@
-import { emptyStage } from '@ci-avatar/engine/walk'
-import { AvatarState } from '../../../components/scene/avatar/avatarState'
+import { emptyStage, hear, isStop } from '@ci-avatar/engine/walk'
+import { AvatarState, nobodyHere } from '../../../components/scene/avatar/avatarState'
 import type { SceneSpec } from '../../../components/scene/environment/scenes'
 import { openScene } from '../../../components/scene/environment/scenes/openScene'
 import { characterFor, characterName } from '../../characters'
 import { EMOTIONS } from '../../emote/emoteTypes'
 import { inRealRoom, RealRoomState } from '../../stage/realRoom'
 import { helpLine, sentencesOf } from '../../stage/stageReplies'
+import { director } from '../../stage/stageService'
 import { guideReply } from '../config/guide'
 import { DIRECTED_RESPONSES_URL } from '../config/llmConfig'
 import { scriptedReply, type DirectedConfig } from '../config/scriptedReply'
@@ -51,6 +52,11 @@ const first = (line: string) => sentencesOf(line)[0]
  */
 function openScript(): Pick<SceneSpec, 'stage' | 'guide' | 'host'> | undefined {
   const scene = openScene()
+  if (scene?.guide && nobodyHere()) {
+    // "What can you do?" is answered with orders, and nobody is there to carry them out. What to ask about is left.
+    const help = { id: 'help', words: [], line: sentencesOf(scene.guide.otherwise).at(-1)! }
+    return { ...scene, guide: { ...scene.guide, topics: [...scene.guide.topics, help] } }
+  }
   if (!inRealRoom()) return scene
   if (!scene?.guide || characterFor(AvatarState.get().selectedModel) !== characterFor(scene.host))
     return undefined
@@ -77,6 +83,10 @@ function openScript(): Pick<SceneSpec, 'stage' | 'guide' | 'host'> | undefined {
   }
 }
 
+/** Whether somebody asks for a movement. It comes here as a question only where nobody can make one. */
+const ordered = (message: string, name?: string) =>
+  hear(message, director.vocabulary(name)).actions.some((action) => !isStop(action))
+
 export async function llmDirected(params: LLMParams): Promise<LLMResult> {
   const { userMessage, interrupt, latestInterrupt, responseCallback, updateMessages, setThinking } = params
 
@@ -96,12 +106,17 @@ export async function llmDirected(params: LLMParams): Promise<LLMResult> {
     const name = characterName(AvatarState.get().selectedModel)
     let directedResponse = urgentReply(userMessage) ?? (script && guideReply(script, userMessage, name))
     // Several words, such as "Violet Orb", describe an avatar and are no name to give.
-    if (!directedResponse)
-      directedResponse = scriptedReply(
+    if (!directedResponse) {
+      const shared = scriptedReply(
         userMessage,
         await loadDirectedResponses(),
         name?.includes(' ') ? undefined : name
       )
+      const unseen = nobodyHere() && (shared?.id?.startsWith('can-do') || ordered(userMessage, name))
+      directedResponse = unseen
+        ? { response: 'You can’t see me here, so I can’t move or show you anything. We can still talk.' }
+        : shared
+    }
 
     if (!directedResponse) {
       setThinking?.(false)

@@ -49,6 +49,13 @@ describe('what the model is told of the place', () => {
     expect(own).toContain('the visitor’s own room')
   })
 
+  it('is that nobody sees it, where nothing can be shown', () => {
+    open('kitchen')
+    const { host } = sceneFor('kitchen')
+    expect(getSystemPrompt('friendly', host)).not.toContain('nobody can move you')
+    expect(getSystemPrompt('friendly', host, false, true)).toContain('nobody can move you')
+  })
+
   it('is short enough for a small model in the browser', () => {
     for (const { id, host } of SCENES) {
       open(id)

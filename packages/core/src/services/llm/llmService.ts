@@ -42,6 +42,7 @@ import { llmOllama } from './models/llmOllama'
 import { llmProxy } from './models/llmProxy'
 import { askToSend, ConsentDeclinedError, consentApplies, serverDestination } from '../consent/remoteConsent'
 import { RealRoomState } from '../stage/realRoom'
+import { AvatarState, nobodyHere } from '../../components/scene/avatar/avatarState'
 import { defaultLLMConfig, type LLMConfig, AVAILABLE_LOCAL_MODELS } from './config/llmConfig'
 import { toldHere } from './config/guide'
 import { getSystemPrompt, reminder } from './config/systemPrompt'
@@ -90,9 +91,10 @@ type LLMServiceProps = {
 export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse }: LLMServiceProps) => {
   const config = useMemo(() => ({ ...defaultLLMConfig, ...configPartial }), [configPartial])
   const realRoom = useSimpleStore(RealRoomState)[0].state !== 'off'
+  const unseen = nobodyHere(useSimpleStore(AvatarState)[0])
   const systemPrompt = useMemo(
-    () => getSystemPrompt(config.personality, config.avatar, realRoom),
-    [config.personality, config.avatar, realRoom]
+    () => getSystemPrompt(config.personality, config.avatar, realRoom, unseen),
+    [config.personality, config.avatar, realRoom, unseen]
   )
   const [state, setState] = useState<LLMState>({
     messages: [{ role: 'system', content: systemPrompt }],

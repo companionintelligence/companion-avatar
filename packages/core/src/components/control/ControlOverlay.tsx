@@ -1,3 +1,4 @@
+import { useSimpleStore } from '@hexafield/simple-store/react'
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 
 import { ToggleButton } from '../common/ToggleButton'
@@ -8,6 +9,7 @@ import type { ActivationState } from '../../services/llm/config/llmConfig'
 import { ControlPanel } from './ControlPanel'
 import { SettingsPanel } from './SettingsPanel'
 import type { SceneActions } from '../scene/Scene3D'
+import { AvatarState, nobodyHere } from '../scene/avatar/avatarState'
 import { isNativeShell } from '../../config/nativeShell'
 import { describeTalkReason } from '../../services/talk/talkService'
 import { useTalkService } from '../../services/talk/useTalkService'
@@ -63,6 +65,7 @@ export const ControlOverlay = memo(({
   const [xrSupport, setXrSupport] = useState({ ar: false, vr: false })
   const [xrProblem, setXrProblem] = useState('')
   const talk = useTalkService()
+  const nobody = nobodyHere(useSimpleStore(AvatarState)[0])
 
   // Changing the display mode must never change microphone permission or voice intent.
   const handleEnterARMode = useCallback(() => {
@@ -152,9 +155,9 @@ export const ControlOverlay = memo(({
         onEnterARMode={offersXR(xrSupport.ar) ? handleEnterARMode : undefined}
         onEnterVRMode={offersXR(xrSupport.vr) ? handleEnterVRMode : undefined}
         onExitXR={xrSessionActive ? handleExitXR : undefined}
-        onRecenter={handleRecenter}
-        onScaleUp={handleScaleUp}
-        onScaleDown={handleScaleDown}
+        onRecenter={nobody ? undefined : handleRecenter}
+        onScaleUp={nobody ? undefined : handleScaleUp}
+        onScaleDown={nobody ? undefined : handleScaleDown}
         onOpenSettings={() => setShowSettings(true)}
         xrStatusText={xrStatusText}
         xrCanEnterAR={xrSupport.ar}

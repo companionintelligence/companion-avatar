@@ -13,7 +13,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 
 import { mixSpeech } from '../../../services/face/neuralSpeech'
 import { AvatarOptions, isRocketboxAvatar } from './AvatarOptions'
-import { AvatarState } from './avatarState'
+import { AvatarState, nobodyHere } from './avatarState'
 import { AvatarBoundary } from './AvatarBoundary'
 import { forgetAvatarFile, useAvatarFile } from './avatarFile'
 import { VRM0_HEAD_OFFSET_X, locateAvatarHead } from './headLocate'
@@ -956,8 +956,8 @@ const AvatarModelMemo = memo(AvatarModelComponent)
 // reads the same voice and conversation status and frames itself the same way.
 export const AvatarModel = (props: AvatarModelProps) => {
   const [state] = useSimpleStore(AvatarState)
-  // The usual one has failed, and nobody stands in for it. Choosing it again tries again.
-  if (state.failedModel === state.selectedModel) return null
+  // Choosing one again tries again.
+  if (nobodyHere(state)) return null
   if (isOrbAvatarSource(state.selectedModel)) {
     return (
       <OrbAvatar

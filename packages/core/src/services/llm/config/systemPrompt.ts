@@ -28,15 +28,25 @@ You cannot see the visitor. Of your surroundings you know only what is written h
 const OWN_ROOM =
   'You are standing in the visitor’s own room, in augmented reality, and cannot see it. To send you somewhere, they tap the floor, or point at it and say “go over there”.'
 
+const UNSEEN =
+  'Today the visitor sees neither you nor any of this, because their device cannot show it. So nobody can move you, and you have nothing to show them: if they ask, say so.'
+
 /** For the turn that follows it: a line the avatar said as it moved is in no history, because no model wrote it. */
 export const reminder = (line: string) => `\n\nJust now the app had you say: “${line}” They may ask about that.`
 
 /**
  * `avatar` is the one in the scene, whose part the model plays. In the visitor's own room, `realRoom`, there is
- * nothing of the scene for it to talk about.
+ * nothing of the scene for it to talk about. `unseen` is where nobody can be shown.
  */
-export function getSystemPrompt(personality = 'friendly', avatar?: string, realRoom = false): string {
+export function getSystemPrompt(
+  personality = 'friendly',
+  avatar?: string,
+  realRoom = false,
+  unseen = false
+): string {
   const role = rolePrompt(realRoom ? undefined : openScene(), avatar)
   const style = PERSONALITY_GUIDANCE[personality] ?? PERSONALITY_GUIDANCE.friendly
-  return [RULES, realRoom && OWN_ROOM, role, '\n## Conversation style:', style].filter(Boolean).join('\n')
+  return [RULES, realRoom && OWN_ROOM, role, unseen && UNSEEN, '\n## Conversation style:', style]
+    .filter(Boolean)
+    .join('\n')
 }

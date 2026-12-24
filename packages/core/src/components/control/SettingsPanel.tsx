@@ -56,7 +56,12 @@ import { useVisibleViewportInsets } from '../../utils/useVisibleViewportInsets'
 import { AvatarOptions } from '../scene/avatar/AvatarOptions'
 import { CC0_AVATAR_SOURCES } from '../scene/avatar/cc0Avatars'
 import { ORB_AVATAR_OPTIONS } from '../scene/avatar/orb/orbCatalog'
-import { AVATAR_SELECTION_STORAGE_KEY, AvatarState, setSelectedAvatarModel } from '../scene/avatar/avatarState'
+import {
+  AVATAR_SELECTION_STORAGE_KEY,
+  AvatarState,
+  nobodyHere,
+  setSelectedAvatarModel
+} from '../scene/avatar/avatarState'
 import { SCENES, sceneFor } from '../scene/environment/scenes'
 import { openScene } from '../scene/environment/scenes/openScene'
 import { GalleryRow } from '../gallery/Gallery'
@@ -806,7 +811,7 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
               Show it
             </button>
           </div>
-          {(avatarError || avatarState.failedModel) && (
+          {(avatarError || (avatarState.failedModel && !nobodyHere(avatarState))) && (
             <div role="alert" style={{ fontSize: 11, color: 'var(--destructive, #f87171)', overflowWrap: 'anywhere' }}>
               {avatarError ?? `Could not load ${avatarState.failedModel}, so the default avatar is shown.`}
             </div>

@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AppConfigState, initialAppConfig } from '../../app/appConfig'
 import type { AgentService } from '../../services/useAgent'
+import { AvatarState } from '../scene/avatar/avatarState'
 import { ControlOverlay } from './ControlOverlay'
 
 vi.mock('./SettingsPanel', () => ({ SettingsPanel: () => null }))
@@ -54,6 +55,15 @@ it('has its buttons right after the one that shows them, for the Tab key', async
   screen.getByRole('button', { name: 'Hide Controls' }).focus()
   await userEvent.tab()
   expect(screen.getByRole('button', { name: 'Mic' })).toHaveFocus()
+})
+
+it('has no buttons for an avatar that cannot be shown', () => {
+  const before = AvatarState.get()
+  render(overlay(null))
+  expect(screen.getByRole('button', { name: 'Larger' })).toBeEnabled()
+  act(() => AvatarState.set((now) => ({ ...now, failedModel: now.selectedModel })))
+  expect(screen.queryByRole('button', { name: /^(Recenter|Smaller|Larger)$/ })).toBeNull()
+  AvatarState.set(before)
 })
 
 describe('VR and AR', () => {

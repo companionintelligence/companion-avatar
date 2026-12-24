@@ -2,7 +2,7 @@ import { useProgress } from '@react-three/drei'
 import { useSimpleStore } from '@hexafield/simple-store/react'
 import { useEffect, useState, type CSSProperties } from 'react'
 import { sheetButtonStyle } from '../common/sheetStyles'
-import { AvatarState } from './avatar/avatarState'
+import { AvatarState, nobodyHere } from './avatar/avatarState'
 
 /** The models a room is made of. Its light is replaced when it is missing, and nobody needs to hear of it. */
 const ofRoom = /\/assets\/(environments|props)\/.*\.glb$/
@@ -40,14 +40,13 @@ export function Scene3DNotice({ lost }: { lost: boolean }) {
   const missing = useProgress((state) => state.errors)
   const loading = useLasting(useProgress((state) => state.active))
   const gone = useLasting(lost)
-  const [{ selectedModel, failedModel }] = useSimpleStore(AvatarState)
+  const [avatar] = useSimpleStore(AvatarState)
 
   let trouble
   if (gone) trouble = 'The 3D view has stopped.'
-  // For any other the usual one stands in.
-  else if (failedModel === selectedModel) trouble = 'The avatar could not be loaded.'
+  else if (nobodyHere(avatar)) trouble = 'The avatar could not be loaded.'
   else if (missing.some((url) => ofRoom.test(url))) trouble = 'The room could not be loaded.'
-  else if (failedModel) trouble = 'That avatar could not be loaded. Here is the usual one instead.'
+  else if (avatar.failedModel) trouble = 'That avatar could not be loaded. Here is the usual one instead.'
 
   if (trouble)
     return (
