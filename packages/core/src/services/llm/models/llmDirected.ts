@@ -9,9 +9,9 @@ import { EMOTIONS } from '../../emote/emoteTypes'
 import { inRealRoom, RealRoomState } from '../../stage/realRoom'
 import { helpLine, sentencesOf } from '../../stage/stageReplies'
 import { director } from '../../stage/stageService'
-import { guideReply } from '../config/guide'
+import { guideReply, rememberLine } from '../config/guide'
 import { DIRECTED_RESPONSES_URL } from '../config/llmConfig'
-import { scriptedReply, type DirectedConfig } from '../config/scriptedReply'
+import { findGroup, scriptedReply, type DirectedConfig } from '../config/scriptedReply'
 import { smallTalk } from '../config/smallTalk'
 import { urgentReply } from '../config/urgentReply'
 import { readLatestInterrupt } from '../llmInterrupt'
@@ -85,6 +85,18 @@ function openScript(): Pick<SceneSpec, 'stage' | 'guide' | 'host'> | undefined {
   }
 }
 
+/**
+ * Whether somebody asks what is seen or kept of them, with the camera on in their own room. A host has no answer of
+ * their own to that, and the shared one is true. It is worth the device's voice for as long as it is not recorded.
+ */
+async function asksWhatIsSeen(message: string, name?: string): Promise<boolean> {
+  if (!inRealRoom()) return false
+  // Without the shared answers a host still has a script.
+  const shared = await loadDirectedResponses().catch(() => undefined)
+  const group = shared && findGroup(message, shared, name?.toLowerCase())
+  return /^(privacy|camera|seeing)-/.test(group?.responses[0]?.id ?? '')
+}
+
 /** Whether somebody asks for a movement. It comes here as a question only where nobody can make one. */
 const ordered = (message: string, name?: string) =>
   hear(message, director.vocabulary(name)).actions.some((action) => !isStop(action))
@@ -103,10 +115,11 @@ export async function llmDirected(params: LLMParams): Promise<LLMResult> {
   setThinking?.(true)
 
   try {
-    // A scene with a host has a script of its own. The rest share one file.
-    const script = openScript()
     const name = characterName(AvatarState.get().selectedModel)
-    let directedResponse = urgentReply(userMessage) ?? (script && guideReply(script, userMessage, name))
+    const urgent = urgentReply(userMessage)
+    // A scene with a host has a script of its own. The rest share one file.
+    const script = urgent || (await asksWhatIsSeen(userMessage, name)) ? undefined : openScript()
+    let directedResponse = urgent ?? (script && guideReply(script, userMessage, name))
     // Several words, such as "Violet Orb", describe an avatar and are no name to give.
     if (!directedResponse) {
       const shared = scriptedReply(
@@ -135,6 +148,7 @@ export async function llmDirected(params: LLMParams): Promise<LLMResult> {
       setThinking?.(false)
       return { success: false, error: new Error('No response found') }
     }
+    if (!script) rememberLine(directedResponse.response)
 
     // Simulate streaming response like LLM
     const sentences = sentencesOf(directedResponse.response)

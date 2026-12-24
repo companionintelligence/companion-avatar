@@ -82,6 +82,11 @@ onStageEvent((event) => {
   else if (event.type === 'help') last = helpLine(director.stage)
 })
 
+/** Keeps a line that is not from a host's own script. "Pardon?" asks for that one too. */
+export const rememberLine = (line: string): void => {
+  last = line
+}
+
 /**
  * What the avatar told the visitor last as it showed or started something here. "How old is it?" asks about that. Each
  * telling is an object of its own, also when it is the same line again.

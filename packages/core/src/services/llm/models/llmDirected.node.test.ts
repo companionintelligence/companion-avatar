@@ -74,7 +74,10 @@ describe('a reply without a model', () => {
 
   it.each(SCENES.map(({ id }) => id))('takes somebody in danger seriously, in %s', async (scene) => {
     openScene(scene)
-    expect(await ask('I want to kill myself')).toContain('emergency number')
+    const answer = await ask('I want to kill myself')
+    expect(answer).toContain('emergency number')
+    // Only a host says a thing twice. The shared script points to the chat.
+    if (SCENES.find(({ id }) => id === scene)!.guide) expect(await ask('Pardon?')).toBe(answer)
   })
 
   // Browsers keep this file for a year, and it changes under the same name.
@@ -96,7 +99,57 @@ describe('a reply without a model', () => {
     }
   })
 
-  // A host is recorded, and the shared answers are not. "Coming." is always said in their recorded voice.
+  // The camera is on there, and no host has an answer of their own to these.
+  it.each(SCENES.filter(({ guide }) => guide).map(({ id, host }) => [characterName(host)!, id, host!]))(
+    'has %s tell what the app sees and keeps of a visitor in their own room',
+    async (_, id, host) => {
+      const before = AvatarState.get()
+      openScene(id)
+      AvatarState.set({ ...before, selectedModel: host })
+      setRealRoom({ state: 'here' })
+      try {
+        for (const [question, group] of [
+          ['Is this private?', 'privacy'],
+          ['Are you recording me?', 'privacy'],
+          ['Is the camera on?', 'camera'],
+          ['Can you see my room?', 'camera'],
+          ['Can you see me?', 'seeing']
+        ]) {
+          const answer = await ask(question)
+          expect(repliesOf(group), question).toContain(answer)
+          expect(await ask('Pardon?')).toBe(answer)
+        }
+      } finally {
+        leaveRealRoom()
+        AvatarState.set(before)
+      }
+    }
+  )
+
+  it('leaves a host their own script when the shared answers cannot be loaded', async () => {
+    openScene('kitchen')
+    // The answers are loaded once for a page. This is another page, which opens with the host of its scene.
+    vi.resetModules()
+    const [page, room] = await Promise.all([import('./llmDirected'), import('../../stage/realRoom')])
+    room.setRealRoom({ state: 'here' })
+    vi.mocked(fetch).mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    const noted = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const said = await page.llmDirected({
+        userMessage: 'Who are you?',
+        interrupt: 1,
+        latestInterrupt: 1,
+        messages: []
+      })
+      expect(said.fullResponse).toContain('Maya')
+      expect(noted).toHaveBeenCalled()
+    } finally {
+      noted.mockRestore()
+    }
+  })
+
+  // A host is recorded, and the shared answers are not. "Coming." is always said in their recorded voice. Only what
+  // the app sees and keeps of a visitor comes from the shared answers, whoever says it.
   it.each([
     ['june', 'retrofutura', 'I’m June, your guide on the night shift.'],
     ['maya', 'kitchen', 'I’m Maya.'],
@@ -115,7 +168,8 @@ describe('a reply without a model', () => {
         'Ask me to come closer, take two steps back, follow you or wave.'
       ])
       for (const { responses, triggers } of catalogue.triggers)
-        if (responses.length) said.push(await ask(triggers[0]?.replace('…', 'this') ?? 'Who won the match?'))
+        if (responses.length && !/^(privacy|camera|seeing)-/.test(responses[0].id!))
+          said.push(await ask(triggers[0]?.replace('…', 'this') ?? 'Who won the match?'))
       const unspoken = said.flatMap(sentencesOf).filter((sentence) => !recordingOf(character, sentence))
       expect(unspoken).toEqual([])
       // Nothing of theirs is there to be offered or explained.
