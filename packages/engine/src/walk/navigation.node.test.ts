@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { describe, expect, test } from 'vitest'
 import { Walker, clear, distance, free, heading, route, step, type Area, type Point } from './navigation'
 
 const box = (x: number, z: number, w: number, d: number): Point[] => [
@@ -57,4 +57,74 @@ test('finds a gap that is just wide enough, from wherever it starts', () => {
     )
     expect(tight).toEqual([])
   }
+})
+
+describe('walking together', () => {
+  /** A corridor two metres wide, and somebody told to follow the visitor who stands in it. */
+  const corridor = (...objects: Point[][]): Area => ({ bounds: [box(0, 40, 2, 100)], objects, circles: [] })
+  const follower = () => {
+    const walker = new Walker({ x: 0, z: 0 })
+    walker.yields = true
+    walker.pace = 1.05
+    walker.command('Follow')
+    return walker
+  }
+  const run = (walker: Walker, seconds: number, area: Area, who: () => Point) => {
+    let fastest = 0
+    for (let t = 0; t < seconds; t += 1 / 60) {
+      walker.tick(1 / 60, area, who(), 0)
+      fastest = Math.max(fastest, walker.speed)
+      expect(walker.mode).toBe('Follow')
+    }
+    return fastest
+  }
+
+  test.each([1.05, 1.25, 1.4])('keeps up with somebody who walks at %f m a second', (pace) => {
+    const walker = follower()
+    const visitor = { x: 0, z: 2 }
+    const fastest = run(walker, 50, corridor(), () => ({ x: 0, z: (visitor.z += pace / 60) }))
+    expect(distance(walker.position, visitor)).toBeLessThan(3.5)
+    // No faster than legs go at a walk.
+    expect(fastest).toBeLessThan(1.61)
+    run(walker, 6, corridor(), () => visitor)
+    expect(walker.status).toBe('Beside you')
+    expect(distance(walker.position, visitor)).toBeLessThan(1.87)
+  })
+
+  test('goes as far as there is a way, waits there, and goes on when there is one again', () => {
+    const walker = follower()
+    const visitor = { x: 0, z: 2 }
+    const door = corridor(box(0, 8, 2, 0.1))
+    // Through a door that shuts behind the visitor.
+    run(walker, 3, corridor(), () => ({ x: 0, z: (visitor.z += 1.4 / 60) }))
+    run(walker, 5, door, () => ({ x: 0, z: (visitor.z += 1.4 / 60) }))
+    run(walker, 120, door, () => visitor)
+    expect(walker.position.z).toBeGreaterThan(7)
+    expect(walker.position.z).toBeLessThan(7.7)
+    expect(walker.speed).toBe(0)
+    run(walker, 12, corridor(), () => visitor)
+    expect(distance(walker.position, visitor)).toBeLessThan(1.87)
+  })
+
+  test('is still wanted after somebody has stood in the way for a while', () => {
+    const walker = follower()
+    const visitor = { x: 0, z: 5 }
+    // So close all round it that there is nowhere to step aside to.
+    const crowd = corridor(box(0, 0, 2, 3))
+    run(walker, 30, crowd, () => visitor)
+    expect(distance(walker.position, { x: 0, z: 0 })).toBeLessThan(0.01)
+    run(walker, 8, corridor(), () => visitor)
+    expect(distance(walker.position, visitor)).toBeLessThan(1.87)
+  })
+})
+
+test('finds the way to somebody twelve metres off', () => {
+  const area: Area = {
+    bounds: [box(0, 6, 8, 16)],
+    objects: [box(-1, 4, 6, 0.4), box(1, 8, 6, 0.4)],
+    circles: []
+  }
+  const way = route({ x: 0, z: 0 }, { x: 0, z: 12 }, area)
+  expect(way.length).toBeGreaterThan(2)
+  expect(way.at(-1)).toEqual({ x: 0, z: 12 })
 })

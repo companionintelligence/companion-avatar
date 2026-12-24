@@ -22,6 +22,7 @@ import {
   route,
   segmentDistance,
   step,
+  waysFrom,
   type Area,
   type Point
 } from './navigation'
@@ -790,7 +791,7 @@ export class Director {
     const { viewer, look } = this.frame
     const goal = [0, 0.35, -0.35, 0.7, -0.7]
       .flatMap((off) => [1.1, 1.3, 1.6].map((far) => step(viewer, look + Math.PI + off, far)))
-      .find((spot) => this.reachable(spot))
+      .find(this.reachable())
     return goal ? yield* this.walkTo(goal) : 'route'
   }
 
@@ -818,7 +819,7 @@ export class Director {
       ? nearestFree({ x: (one.x + two.x) / 2, z: (one.z + two.z) / 2 }, this.ground, 0.9)
       : [0, 0.35, -0.35, 0.7, -0.7, 1, -1]
           .flatMap((off) => [0.6, 0.8, 1, 1.3].map((far) => step(one, away + off, far)))
-          .find((spot) => this.reachable(spot))
+          .find(this.reachable())
     const trouble = goal ? yield* this.walkTo(goal) : 'route'
     if (trouble) return trouble
     yield* this.turnTo(viewer)
@@ -1117,11 +1118,11 @@ export class Director {
     return this.solid ? around(area, viewer, this.position) : area
   }
 
-  /** Whether the body can stand on a spot and get there. */
-  private reachable(spot: Point) {
+  /** Tells of any spot whether the body can stand on it and get there. */
+  private reachable() {
     const area = this.ground
-    if (!free(spot, area)) return false
-    return distance(this.position, spot) < 0.06 || route(this.position, spot, area).length > 0
+    const to = waysFrom(this.position, area)
+    return (spot: Point) => free(spot, area) && (distance(this.position, spot) < 0.06 || to(spot).length > 0)
   }
 
   /**
@@ -1129,7 +1130,8 @@ export class Director {
    * front.
    */
   standFor(place: Thing | Seat): Point | undefined {
-    if (!('at' in place)) return this.before(place).find((spot) => this.reachable(spot))
+    const reachable = this.reachable()
+    if (!('at' in place)) return this.before(place).find(reachable)
     const { viewer } = this.frame
     const area = this.ground
     if (place.stand && free(place.stand, area)) return place.stand
@@ -1146,7 +1148,7 @@ export class Director {
         const cost = distance(this.position, spot) * 0.4 + away + (off < 0.5 ? 1.2 : 0) + (off > 2 ? 1.5 : 0)
         spots.push({ spot, cost })
       }
-    return spots.sort((a, b) => a.cost - b.cost).find(({ spot }) => this.reachable(spot))?.spot
+    return spots.sort((a, b) => a.cost - b.cost).find(({ spot }) => reachable(spot))?.spot
   }
 
   /** Walk to where one stands for a thing or a seat. */

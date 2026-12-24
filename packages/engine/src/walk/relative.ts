@@ -5,8 +5,8 @@ import {
   free,
   heading,
   inside,
-  route,
   step,
+  waysFrom,
   type Area,
   type Point,
   type Walker
@@ -86,9 +86,9 @@ export function walkRelative(
     )
   }
   const open = spots.filter((spot) => free(spot, area))
-  const map = walker.solid ? around(area, viewer, walker.position) : area
+  const to = waysFrom(walker.position, walker.solid ? around(area, viewer, walker.position) : area)
   // With no way to any of them the walk says so itself, once it has stepped off a spot that is not free just now.
-  const goal = open.find((spot) => route(walker.position, spot, map).length) ?? open[0]
+  const goal = open.find((spot) => to(spot).length) ?? open[0]
   if (!goal) walker.stop('That spot is blocked')
   else if (distance(goal, walker.position) < 0.12) walker.stop('Arrived')
   // The usual router takes it from here, so new obstacles and the visitor's own steps still count.

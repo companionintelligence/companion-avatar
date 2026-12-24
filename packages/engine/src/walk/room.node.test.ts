@@ -179,8 +179,8 @@ test('following survives somebody walking past between the two', () => {
   let saw = 0
   let waited = 0
   for (let t = 0; t < 16; t += 1 / 60) {
-    // Across the avatar's way at walking pace, a second after it sets off.
-    passer = t > 1 && t < 4.5 ? { x: -2.1 + (t - 1) * 1.2, z: -0.4 } : undefined
+    // Across the avatar's way at walking pace, soon after it sets off.
+    passer = t > 0.4 && t < 3.9 ? { x: -2.1 + (t - 0.4) * 1.2, z: -0.4 } : undefined
     room.update(
       frameOf([flat(0, rect(0, 0, 8, 9), 'floor')], depth),
       space,

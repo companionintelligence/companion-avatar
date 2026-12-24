@@ -1,4 +1,4 @@
-import { findAStarWalkPath, type WalkPoint } from './grid'
+import { findAStarWalkPaths, type WalkPoint } from './grid'
 
 export type Point = WalkPoint
 export type Area = {
@@ -11,6 +11,8 @@ export type Motion = 'Stay' | 'Walk' | 'Follow' | 'Explore'
 export const radius = 0.29
 /** Closer to a person than this and the avatar stands still, or steps back when it yields. */
 export const personalSpace = 0.87
+/** How fast somebody hurries who follows and has fallen behind, metres a second. Legs still do that at a walk. */
+const brisk = 1.6
 export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z)
 export const delta = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a))
 export const heading = (a: Point, b: Point) => Math.atan2(b.x - a.x, b.z - a.z)
@@ -74,43 +76,62 @@ export function clear(a: Point, b: Point, area: Area) {
 }
 /** Cells that are quick to search, and finer ones for a narrow way that falls between those, metres. */
 const cells = [0.16, 0.08]
-function search(a: Point, b: Point, area: Area, cellSize: number): Point[] {
+/** No floor is searched any further off than this, metres. */
+const farthest = 20
+/** The ways out of a among cells of one size. */
+function search(a: Point, area: Area, cellSize: number) {
   // With this to spare round every cell, a step from one to the next cannot brush anything either.
   const spare = Math.hypot(need, cellSize / Math.SQRT2) - need
-  try {
-    const result = findAStarWalkPath(a, b, {
-      minX: a.x - 9.6,
-      minZ: a.z - 9.6,
-      maxX: a.x + 9.6,
-      maxZ: a.z + 9.6,
-      cellSize,
-      obstacles: [],
-      blocked: (p) => !free(p, area, spare),
-      reach: (point, cell) => clear(point, cell, area)
-    })
-    const path = [a]
-    for (let i = 0; i < result.length - 1; ) {
-      let j = result.length - 1
-      while (j > i && !clear(result[i], result[j], area)) j--
-      if (j === i) return []
-      path.push(result[j])
-      i = j
+  const uncircled = { ...area, circles: [] }
+  /** Where the floor ends to one side of a, in whole cells from it. */
+  const edge = (axis: 'x' | 'z', way: 1 | -1) => {
+    const ends = area.bounds.map((poly) => Math.max(...poly.map((p) => way * (p[axis] - a[axis]))))
+    return a[axis] + way * cellSize * Math.ceil(Math.min(farthest, ...ends) / cellSize)
+  }
+  const find = findAStarWalkPaths(a, {
+    minX: edge('x', -1),
+    minZ: edge('z', -1),
+    maxX: edge('x', 1),
+    maxZ: edge('z', 1),
+    cellSize,
+    obstacles: area.circles.map((c) => ({ ...c, radius: c.radius + need + spare })),
+    blocked: (p) => !free(p, uncircled, spare),
+    reach: (point, cell) => clear(point, cell, area)
+  })
+  return (b: Point): Point[] => {
+    try {
+      const result = find(b)
+      const path = [a]
+      for (let i = 0; i < result.length - 1; ) {
+        let j = result.length - 1
+        while (j > i && !clear(result[i], result[j], area)) j--
+        if (j === i) return []
+        path.push(result[j])
+        i = j
+      }
+      return path.length > 1 ? path : []
+    } catch {
+      return []
     }
-    return path.length > 1 ? path : []
-  } catch {
+  }
+}
+/**
+ * The way from a to each place asked for, in straight legs, or nothing when there is none. To ask for many places at
+ * once costs little more than to ask for one.
+ */
+export function waysFrom(a: Point, area: Area): (b: Point) => Point[] {
+  const searches: ReturnType<typeof search>[] = []
+  return (b) => {
+    if (!free(a, area) || !free(b, area)) return []
+    if (clear(a, b, area)) return [a, b]
+    for (const [i, cellSize] of cells.entries()) {
+      const path = (searches[i] ??= search(a, area, cellSize))(b)
+      if (path.length) return path
+    }
     return []
   }
 }
-/** The way from a to b in straight legs, or nothing when there is none. The planner sees only a local patch. */
-export function route(a: Point, b: Point, area: Area): Point[] {
-  if (distance(a, b) > 9 || !free(a, area) || !free(b, area)) return []
-  if (clear(a, b, area)) return [a, b]
-  for (const cellSize of cells) {
-    const path = search(a, b, area, cellSize)
-    if (path.length) return path
-  }
-  return []
-}
+export const route = (a: Point, b: Point, area: Area): Point[] => waysFrom(a, area)(b)
 
 /** The length of a route, metres. */
 export const lengthOf = (path: readonly Point[]) =>
@@ -179,6 +200,8 @@ export class Walker {
   private reverse = false
   private crowded = 0
   private turning = false
+  /** How often it has looked for a way to the visitor since it last found one. */
+  private looks = 0
   constructor(position: Point, yaw = 0) {
     this.position = { ...position }
     this.yaw = yaw
@@ -195,6 +218,7 @@ export class Walker {
     this.reverse = false
     this.held = false
     this.crowded = 0
+    this.looks = 0
   }
   command(mode: Motion, target?: Point, backward = false) {
     this.stop()
@@ -225,7 +249,10 @@ export class Walker {
         this.anchor = { ...viewer }
         return
       }
-      if (this.path.length && this.anchor && distance(this.anchor, viewer) < 0.32) return
+      // Nothing takes as long as to look for a way where there is none, so while the visitor stays where they are two
+      // looks in three are left out.
+      const still = this.anchor && distance(this.anchor, viewer) < 0.32
+      if (still && (this.path.length || this.looks++ % 3)) return
       this.anchor = { ...viewer }
       // Aim alongside the wearer. If one shoulder is blocked, try the other or trail behind.
       const toward = heading(viewer, this.position)
@@ -239,12 +266,12 @@ export class Walker {
         look + Math.PI,
         ...[0.36, -0.36, 0.72, -0.72, 1.08, -1.08].map((angle) => toward + angle)
       ]
-      this.path = []
-      // Prefer a reachable point on the same side of a table over circling it.
+      const to = waysFrom(this.position, area)
+      // Prefer a reachable point on the same side of a table over circling it. With no way to any, go on to the last
+      // place there was a way to, and wait there for the next.
       let best = Infinity
       for (const angle of choices) {
-        const dest = step(viewer, angle, 1.42)
-        const trial = route(this.position, dest, area)
+        const trial = to(step(viewer, angle, 1.42))
         if (!trial.length) continue
         const length = lengthOf(trial)
         if (length < best) {
@@ -253,13 +280,15 @@ export class Walker {
         }
         if (length <= d - 0.82) break
       }
+      this.looks = best < Infinity ? 0 : 1
       this.status = this.path.length ? 'Following' : 'No clear route'
     } else if (this.mode === 'Explore') {
       if (this.path.length || this.pause > 0) return
+      const to = waysFrom(this.position, area)
       for (let i = 0; i < 8; i++) {
         const candidate = step(this.position, Math.random() * Math.PI * 2, 1.2 + Math.random() * 2.7)
         if (this.solid && distance(candidate, viewer) > 3.8) continue
-        const run = route(this.position, candidate, area)
+        const run = to(candidate)
         if (run.length) {
           this.path = run.slice(1)
           break
@@ -320,13 +349,18 @@ export class Walker {
       0.8,
       (q) => segmentDistance(viewer, this.position, q) >= near
     )
-    if (out && this.crowded < 6) {
+    // A walk to one place gives up in the end. Walking together lasts until somebody ends it.
+    const lasting = this.mode === 'Follow' || this.mode === 'Explore'
+    if (out && (lasting || this.crowded < 6)) {
       this.status = 'Moving out of the way'
       this.shuffle(out, 0.5, dt)
-      return
+    } else if (this.mode === 'Stay' || (!lasting && this.crowded > 6))
+      this.stop('Check floor and place again')
+    else {
+      this.status = 'Waiting for space'
+      // Look again in half a second.
+      if (lasting) this.crowded = 0
     }
-    if (this.mode === 'Stay' || this.crowded > 6) this.stop('Check floor and place again')
-    else this.status = 'Waiting for space'
   }
   tick(dt: number, area: Area, viewer: Point, look: number) {
     dt = Math.min(0.05, Math.max(0, dt))
@@ -364,7 +398,7 @@ export class Walker {
         this.speed = 0
       }
       if (!this.path.length || this.mode === 'Follow') this.plan(map, viewer, look)
-      this.cooldown = this.path.length ? 0.34 : 0.85
+      this.cooldown = this.path.length && !this.looks ? 0.34 : 0.85
     }
     const target = this.path[0]
     const face = this.facing ?? viewer
@@ -384,9 +418,13 @@ export class Walker {
       return
     }
     const remaining = distance(this.position, target)
+    // Somebody who follows and has fallen behind goes faster, the more so the further they still have to go.
+    const late = this.mode === 'Follow' ? lengthOf([this.position, ...this.path]) - 0.6 : 0
     const desired =
       Math.min(
-        this.reverse ? Math.min(this.pace, 0.55) : this.pace,
+        this.reverse
+          ? Math.min(this.pace, 0.55)
+          : Math.max(this.pace, Math.min(brisk, this.pace + late * 0.4)),
         Math.sqrt(3 * (this.path.length > 1 ? remaining + 0.14 : remaining))
       ) * Math.max(0, Math.cos(turn))
     this.speed += Math.max(-dt * 4, Math.min(dt * 2.6, desired - this.speed))
@@ -406,10 +444,10 @@ export class Walker {
       if (!this.path.length) {
         this.speed = 0
         if (this.mode === 'Walk') this.stop('Arrived')
-        else {
+        else if (this.mode === 'Explore') {
           this.pause = 2.5
-          this.status = this.mode === 'Follow' ? 'Beside you' : 'Taking a look'
-        }
+          this.status = 'Taking a look'
+        } else if (d < 1.86) this.status = 'Beside you'
       }
     }
   }

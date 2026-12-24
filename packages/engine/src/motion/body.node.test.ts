@@ -89,10 +89,10 @@ const stage = async (file: string) => {
 }
 
 /** Somebody who sets off after half a second, keeps a pace, and stops after three: how far they are, metres. */
-const trip = (pace: number) => {
+const trip = (pace: number, brake = 4) => {
   const gone = [0]
   for (let i = 1, speed = 0; i < 240; i++) {
-    if (i > 30) speed = i < 180 ? Math.min(pace, speed + 2.6 * FRAME) : Math.max(0, speed - 4 * FRAME)
+    if (i > 30) speed = i < 180 ? Math.min(pace, speed + 2.6 * FRAME) : Math.max(0, speed - brake * FRAME)
     gone.push(gone[i - 1] + speed * FRAME)
   }
   return (i: number) => gone[i]
@@ -100,9 +100,12 @@ const trip = (pace: number) => {
 
 /** Walks and turns, by where they have the body in each frame. */
 const WAYS: Record<string, (i: number) => Place> = (() => {
-  const [walk, back, aside, round, turn] = [1.05, 0.55, 0.72, 1.05, 1.8].map(trip)
+  const [walk, back, aside, round, turn] = [1.05, 0.55, 0.72, 1.05, 1.8].map((pace) => trip(pace))
+  // After a visitor who is far ahead, and slower toward the end of the way, as the walker is.
+  const hurry = trip(1.6, 1.5)
   return {
     walking: (i) => ({ x: 0, z: walk(i), yaw: 0 }),
+    hurrying: (i) => ({ x: 0, z: hurry(i), yaw: 0 }),
     'stepping back': (i) => ({ x: 0, z: -back(i), yaw: 0 }),
     'stepping aside': (i) => ({ x: aside(i), z: 0, yaw: 0 }),
     'walking round a bend': (i) => {

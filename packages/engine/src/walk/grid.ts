@@ -91,10 +91,13 @@ function pop(heap: Entry[]): Entry | undefined {
 }
 
 /**
+ * The ways from one start to one goal after another. Whatever a search has found out about the floor serves the
+ * next, and one that found no way has been everywhere that can be walked to.
+ *
  * Deterministic eight-neighbour A* in the XZ floor plane. Diagonal corner cutting is
  * rejected, and obstacle radii already include the avatar's body clearance.
  */
-export function findAStarWalkPath(start: WalkPoint, goal: WalkPoint, grid: AStarGrid): WalkPoint[] {
+export function findAStarWalkPaths(start: WalkPoint, grid: AStarGrid): (goal: WalkPoint) => WalkPoint[] {
   if (!(grid.cellSize > 0) || grid.minX >= grid.maxX || grid.minZ >= grid.maxZ) {
     throw new Error('A* grid bounds and cell size must be valid.')
   }
@@ -115,18 +118,19 @@ export function findAStarWalkPath(start: WalkPoint, goal: WalkPoint, grid: AStar
   const inBounds = (cell: Cell) => cell.x >= 0 && cell.x <= maxCellX && cell.z >= 0 && cell.z <= maxCellZ
   // 0 not looked at, 1 free, 2 blocked. A floor test walks every polygon edge, so ask once per cell.
   const known = new Uint8Array(width * (maxCellZ + 1))
+  // A headset can report a hundred obstacles. Each one marks the few cells under it, so that no cell has to ask them all.
+  for (const { x, z, radius } of grid.obstacles) {
+    const from = toCell({ x: x - radius, z: z - radius })
+    const to = toCell({ x: x + radius, z: z + radius })
+    for (let j = Math.max(0, from.z); j <= Math.min(maxCellZ, to.z); j++)
+      for (let i = Math.max(0, from.x); i <= Math.min(maxCellX, to.x); i++) {
+        const point = toWorld({ x: i, z: j })
+        if (Math.hypot(point.x - x, point.z - z) <= radius) known[index({ x: i, z: j })] = 2
+      }
+  }
   const isBlocked = (cell: Cell) => {
     const at = index(cell)
-    if (!known[at]) {
-      const point = toWorld(cell)
-      known[at] =
-        grid.blocked?.(point) ||
-        grid.obstacles.some(
-          (obstacle) => Math.hypot(point.x - obstacle.x, point.z - obstacle.z) <= obstacle.radius
-        )
-          ? 2
-          : 1
-    }
+    if (!known[at]) known[at] = grid.blocked?.(toWorld(cell)) ? 2 : 1
     return known[at] === 2
   }
 
@@ -153,59 +157,69 @@ export function findAStarWalkPath(start: WalkPoint, goal: WalkPoint, grid: AStar
   }
 
   const startCell = enter(start)
-  const goalCell = enter(goal)
-  if (!startCell || !goalCell) throw new Error('A* start and goal must be outside obstacles.')
-
   const cells = known.length
-  const previous = new Int32Array(cells).fill(-1)
-  const cost = new Float64Array(cells).fill(Infinity)
-  const closed = new Uint8Array(cells)
-  const open: Entry[] = []
-  cost[index(startCell)] = 0
-  push(open, { ...startCell, score: distance(startCell, goalCell) })
+  let everywhere: Uint8Array | undefined
 
-  for (let current = pop(open); current; current = pop(open)) {
-    const at = index(current)
-    // A cell is pushed again when a cheaper way to it turns up. The first one out is the cheapest.
-    if (closed[at]) continue
+  return (goal) => {
+    const goalCell = enter(goal)
+    if (!startCell || !goalCell) throw new Error('A* start and goal must be outside obstacles.')
 
-    if (current.x === goalCell.x && current.z === goalCell.z) {
-      const route: WalkPoint[] = []
-      for (let i = at; i >= 0; i = previous[i])
-        route.push(toWorld({ x: i % width, z: Math.floor(i / width) }))
-      route.reverse()
-      // A cell the point itself rounds to is replaced by the point. A neighbouring one stays on the way.
-      const own = toCell(start)
-      if (own.x === startCell.x && own.z === startCell.z) route[0] = { ...start }
-      else route.unshift({ ...start })
-      const end = toCell(goal)
-      if (route.length > 1 && end.x === goalCell.x && end.z === goalCell.z)
-        route[route.length - 1] = { ...goal }
-      else route.push({ ...goal })
-      return route
-    }
+    const previous = new Int32Array(cells).fill(-1)
+    const cost = new Float64Array(cells).fill(Infinity)
+    const closed = new Uint8Array(cells)
+    const open: Entry[] = []
+    cost[index(startCell)] = 0
+    if (!everywhere || everywhere[index(goalCell)])
+      push(open, { ...startCell, score: distance(startCell, goalCell) })
 
-    closed[at] = 1
-    for (const direction of DIRECTIONS) {
-      const next = { x: current.x + direction.x, z: current.z + direction.z }
-      if (!inBounds(next) || closed[index(next)] || isBlocked(next)) continue
-      if (direction.x !== 0 && direction.z !== 0) {
-        if (
-          isBlocked({ x: current.x + direction.x, z: current.z }) ||
-          isBlocked({ x: current.x, z: current.z + direction.z })
-        )
-          continue
+    for (let current = pop(open); current; current = pop(open)) {
+      const at = index(current)
+      // A cell is pushed again when a cheaper way to it turns up. The first one out is the cheapest.
+      if (closed[at]) continue
+
+      if (current.x === goalCell.x && current.z === goalCell.z) {
+        const route: WalkPoint[] = []
+        for (let i = at; i >= 0; i = previous[i])
+          route.push(toWorld({ x: i % width, z: Math.floor(i / width) }))
+        route.reverse()
+        // A cell the point itself rounds to is replaced by the point. A neighbouring one stays on the way.
+        const own = toCell(start)
+        if (own.x === startCell.x && own.z === startCell.z) route[0] = { ...start }
+        else route.unshift({ ...start })
+        const end = toCell(goal)
+        if (route.length > 1 && end.x === goalCell.x && end.z === goalCell.z)
+          route[route.length - 1] = { ...goal }
+        else route.push({ ...goal })
+        return route
       }
 
-      if (grid.clear && !grid.clear(toWorld(current), toWorld(next))) continue
-      const to = index(next)
-      const tentative = cost[at] + direction.cost
-      if (tentative >= cost[to]) continue
-      previous[to] = at
-      cost[to] = tentative
-      push(open, { ...next, score: tentative + distance(next, goalCell) })
-    }
-  }
+      closed[at] = 1
+      for (const direction of DIRECTIONS) {
+        const next = { x: current.x + direction.x, z: current.z + direction.z }
+        if (!inBounds(next) || closed[index(next)] || isBlocked(next)) continue
+        if (direction.x !== 0 && direction.z !== 0) {
+          if (
+            isBlocked({ x: current.x + direction.x, z: current.z }) ||
+            isBlocked({ x: current.x, z: current.z + direction.z })
+          )
+            continue
+        }
 
-  throw new Error('A* could not find a walkable route between the requested points.')
+        if (grid.clear && !grid.clear(toWorld(current), toWorld(next))) continue
+        const to = index(next)
+        const tentative = cost[at] + direction.cost
+        if (tentative >= cost[to]) continue
+        previous[to] = at
+        cost[to] = tentative
+        push(open, { ...next, score: tentative + distance(next, goalCell) })
+      }
+    }
+
+    everywhere ??= closed
+    throw new Error('A* could not find a walkable route between the requested points.')
+  }
 }
+
+/** The way from a start to a goal. It throws when there is none. */
+export const findAStarWalkPath = (start: WalkPoint, goal: WalkPoint, grid: AStarGrid): WalkPoint[] =>
+  findAStarWalkPaths(start, grid)(goal)
