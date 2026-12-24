@@ -14,7 +14,9 @@ function motionOf(action) {
 export function splitMotion(text, name) {
   if (typeof text !== 'string' || !text.trim() || text.length > 500) throw Error('Invalid transcript')
   const { actions, question } = hear(text, { name })
-  const motion = actions.length === 1 ? motionOf(actions[0]) : undefined
+  // The page carries out one order at a time, but a stop counts whatever else is said with it.
+  const asked = actions.map(motionOf)
+  const motion = asked.length === 1 ? asked[0] : asked.find((one) => one === 'Stay')
   return motion ? { motion, question } : { question: text.trim() }
 }
 

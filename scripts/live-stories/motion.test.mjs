@@ -17,7 +17,10 @@ describe('only visitor speech can control the walk', () => {
     // A change of mind that ends in a stop is obeyed as one.
     ['Come here. Cancel that.', 'Stay'],
     ['Walk around, do not move.', 'Stay'],
-    ['Walk right, on second thought, hold on.', 'Stay']
+    ['Walk right, on second thought, hold on.', 'Stay'],
+    // So is one that has another order beside it.
+    ['Stop. Come here!', 'Stay'],
+    ["Come back! Don't walk away!", 'Stay']
   ])('accept %s', (input, motion) => expect(splitMotion(input, 'Iris')).toEqual({ motion, question: '' }))
   test.each([
     'Never follow me.',
@@ -26,6 +29,7 @@ describe('only visitor speech can control the walk', () => {
     'Walk right through the door.',
     'Explore the market.',
     'Stop, no, never mind.',
+    'Come here and walk around.',
     'Maya, follow me.',
     'The sign says “walk left”.',
     'Tell me to stop walking.',
