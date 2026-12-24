@@ -519,6 +519,49 @@ describe('SettingsPanel and a visual viewport shorter than the layout', () => {
     expect(overlay.style.paddingBottom).toBe('31px')
   })
 
+  it('follows a page that moves beside the keyboard, for as long as it is open', () => {
+    const viewport = new FakeVisualViewport()
+    viewport.height = 505
+    vi.stubGlobal('visualViewport', viewport)
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(layoutRect(874))
+    const move = (to: number) => {
+      viewport.offsetTop = viewport.pageTop = to
+      act(() => void viewport.dispatchEvent(new Event('scroll')))
+    }
+
+    const { unmount } = render(<SettingsPanel isOpen onClose={vi.fn()} />)
+    const overlay = screen.getByRole('dialog')
+    move(360)
+    expect(overlay.style.paddingTop).toBe('360px')
+    expect(overlay.style.paddingBottom).toBe('9px')
+
+    const removed = vi.spyOn(viewport, 'removeEventListener')
+    unmount()
+    expect(removed.mock.calls.map(([name]) => name).sort()).toEqual(['resize', 'scroll'])
+  })
+
+  it('brings the field above the keyboard once, and then leaves the settings to the reader', () => {
+    const viewport = new FakeVisualViewport()
+    viewport.height = 874
+    vi.stubGlobal('visualViewport', viewport)
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return this.matches('input') ? layoutRect(44, 700) : layoutRect(874)
+    })
+    render(<SettingsPanel isOpen onClose={vi.fn()} />)
+    const list = screen.getByRole('heading', { name: 'Settings' }).nextElementSibling!
+    screen.getByLabelText('Custom avatar URL').focus()
+
+    viewport.height = 505
+    act(() => void viewport.dispatchEvent(new Event('resize')))
+    expect(list.scrollTop).toBe(285)
+
+    // Somebody looks for another setting, and the page moves under the finger. Rounding makes that one row more.
+    list.scrollTop = 0
+    viewport.offsetTop = viewport.pageTop = 20.5
+    act(() => void viewport.dispatchEvent(new Event('scroll')))
+    expect(list.scrollTop).toBe(0)
+  })
+
   // An iPhone tells the window that it was turned while the overlay still has its old height.
   it('has the whole card in view after the phone was turned', () => {
     const watched: [Element, () => void][] = []
@@ -559,7 +602,9 @@ describe('SettingsPanel and a visual viewport shorter than the layout', () => {
 
   it('leaves a pinch-zoomed page alone', () => {
     const viewport = new FakeVisualViewport()
+    vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(402)
     viewport.scale = 2
+    viewport.width = 201
     viewport.height = 437
     vi.stubGlobal('visualViewport', viewport)
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(layoutRect(874))

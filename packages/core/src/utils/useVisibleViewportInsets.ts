@@ -1,4 +1,6 @@
-import { useLayoutEffect, useState, type RefObject } from 'react'
+import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
+
+import { isPinched } from './pinched'
 
 /** How much of an element lies above and below the part of the page the user can see, in CSS px. */
 export interface VisibleViewportInsets {
@@ -20,9 +22,9 @@ const LOWEST_DIALOG = 220
  * the dialog's bottom row, Save and Cancel, sits below the visible area. Padding the overlay by these
  * insets centres the dialog in what is visible instead, above the keyboard while it is open.
  *
- * Pinch-zoom also shrinks the visual viewport, but that is the user looking closer, so a zoomed
- * page (scale other than 1) reports null and keeps its layout. So does a phone on its side while its
- * keyboard is open: no dialog fits in what is left there, and iOS moves the page to the field by itself.
+ * Pinch-zoom also shrinks the visual viewport, but that is the user looking closer, so a pinched page
+ * keeps the layout it has. A phone on its side reports null while its keyboard is open: no dialog fits in
+ * what is left there, and iOS moves the page to the field by itself.
  */
 export function useVisibleViewportInsets(
   ref: RefObject<HTMLElement | null>,
@@ -36,8 +38,9 @@ export function useVisibleViewportInsets(
     if (!viewport) return
 
     const update = () => {
+      if (isPinched(viewport)) return
       const element = ref.current
-      if (!element || Math.abs(viewport.scale - 1) > 0.01 || viewport.height < LOWEST_DIALOG) {
+      if (!element || viewport.height < LOWEST_DIALOG) {
         setInsets(null)
         return
       }
@@ -69,11 +72,17 @@ export function useVisibleViewportInsets(
     }
   }, [enabled, ref])
 
-  // The dialog is lower now, and what somebody is typing in may have gone below its edge.
+  // When the dialog gets lower, what somebody is typing in may go below its edge. A page that only moves hides as many
+  // rows as before, or one more or less by rounding, and the dialog stays where it was scrolled to.
+  const hidden = insets ? insets.top + insets.bottom : 0
+  const counted = useRef(0)
   useLayoutEffect(() => {
+    const more = hidden - counted.current
+    if (Math.abs(more) <= 1) return
+    counted.current = hidden
     const field = document.activeElement
-    if (insets && field?.matches('input, textarea') && ref.current?.contains(field)) scrollToMiddle(field)
-  }, [insets, ref])
+    if (more > 0 && field?.matches('input, textarea') && ref.current?.contains(field)) scrollToMiddle(field)
+  }, [hidden, ref])
 
   return enabled ? insets : null
 }

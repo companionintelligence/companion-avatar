@@ -85,6 +85,18 @@ it('moves nothing between the press on Send, which takes the focus, and the clic
   expect(laid()).toEqual(['message', '360px', '505px'])
 })
 
+it('stays with somebody who puts the finger into the box again', () => {
+  const message = field('<textarea class="chat-input"></textarea>')
+  message.focus()
+  see({ height: 505, offsetTop: 369 })
+  message.blur()
+  message.focus()
+  // The other end of the page.
+  see({ offsetTop: 0 }, 'scroll')
+  vi.advanceTimersByTime(1000)
+  expect(laid()).toEqual(['message', '0px', '505px'])
+})
+
 it('knows that there is no keyboard without a field', () => {
   const message = field('<textarea class="chat-input"></textarea>')
   message.focus()
@@ -103,8 +115,19 @@ it('knows that there is no keyboard without a field', () => {
   expect(laid()).toEqual(['message', '0px', '200px'])
 })
 
-it('leaves the buttons where they are for a field of the settings', () => {
-  field('<input>').focus()
+it('lets go of the page when a button takes the focus, whatever makes the window low', () => {
+  field('<textarea class="chat-input"></textarea>').focus()
+  // Another app takes the lower half of the screen. The box has the focus still.
+  lay(402, 380)
+  see({ height: 380 })
+  expect(laid()).toEqual(['message', '0px', '380px'])
+  field('<button></button>').focus()
+  vi.advanceTimersByTime(1000)
+  expect(laid()).toEqual(whole)
+})
+
+it.each(['<input>', '<textarea></textarea>'])('leaves the buttons where they are for %s of a sheet', (other) => {
+  field(other).focus()
   see({ height: 505, offsetTop: 100 })
   expect(laid()).toEqual(['other', '100px', '505px'])
 })
@@ -119,6 +142,51 @@ it('measures anew when the phone is turned', () => {
   expect(laid()).toEqual(['message', '248px', '154px'])
 })
 
+it('knows the keyboard of an Android phone that is turned while somebody writes', () => {
+  lay(412, 780)
+  see({ width: 412, height: 780 })
+  field('<textarea class="chat-input"></textarea>').focus()
+  lay(412, 480)
+  see({ height: 480 })
+  expect(laid()).toEqual(['message', '0px', '480px'])
+  // On its side, and with the keyboard still open.
+  lay(890, 130)
+  see({ width: 890, height: 130 })
+  expect(laid()).toEqual(['message', '0px', '130px'])
+  lay(890, 332)
+  see({ height: 332 })
+  expect(laid()).toEqual(whole)
+  // The box has kept the focus. Another tap on it opens the keyboard, and the phone is turned back.
+  lay(890, 130)
+  see({ height: 130 })
+  lay(412, 480)
+  see({ width: 412, height: 480 })
+  expect(laid()).toEqual(['message', '0px', '480px'])
+  lay(412, 780)
+  see({ height: 780 })
+  expect(laid()).toEqual(whole)
+})
+
+it('leaves the page where it is while somebody looks closer at what they write', () => {
+  field('<textarea class="chat-input"></textarea>').focus()
+  see({ height: 505, offsetTop: 369 })
+  see({ width: 201, height: 252.5, scale: 2, offsetTop: 500 })
+  see({ offsetTop: 600 }, 'scroll')
+  expect(laid()).toEqual(['message', '369px', '505px'])
+  // The keyboard goes, and they still look closer.
+  see({ height: 437, offsetTop: 0 })
+  expect(laid()).toEqual(whole)
+})
+
+// Read off Safari at 115 %. The scale is that of the page zoom, and nobody has pinched the page.
+it('fits a page that Safari shows larger', () => {
+  lay(350, 622)
+  see({ width: 350, height: 622, scale: 1.15 })
+  field('<textarea class="chat-input"></textarea>').focus()
+  see({ height: 357.8, offsetTop: 264 })
+  expect(laid()).toEqual(['message', '264px', '357.8px'])
+})
+
 it('takes nothing else for a keyboard', () => {
   field('<textarea class="chat-input"></textarea>').focus()
   // What iOS can forget to give back, and what the bars of a browser take.
@@ -131,6 +199,19 @@ it('takes nothing else for a keyboard', () => {
   finger = false
   lay(402, 500)
   see({ width: 402, height: 500, scale: 1 })
+  expect(laid()).toEqual(whole)
+})
+
+it('leaves the page alone when it has been stopped', () => {
+  const message = field('<textarea class="chat-input"></textarea>')
+  message.focus()
+  see({ height: 505, offsetTop: 369 })
+  message.blur()
+  stop()
+  expect(laid()).toEqual(whole)
+  message.focus()
+  see({ height: 400 })
+  see({ offsetTop: 300 }, 'scroll')
   expect(laid()).toEqual(whole)
 })
 
