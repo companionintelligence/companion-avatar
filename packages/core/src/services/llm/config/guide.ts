@@ -176,7 +176,8 @@ function setting({ stage, guide }: Pick<SceneSpec, 'stage' | 'guide'>): string |
 
 /**
  * The part a model plays: the character this avatar is, and what is around them. An avatar outside the cast is a guide
- * where there is something to see, and elsewhere has only its name.
+ * where there is something to see, and elsewhere has only its name. Told only to explain one detail at a time, a model
+ * gave one with everything: somebody who thought of their exam heard how nice the herbs smell.
  */
 export function rolePrompt(scene: SceneSpec | undefined, avatar = scene?.host): string | undefined {
   const character = characterFor(avatar)
@@ -188,7 +189,7 @@ export function rolePrompt(scene: SceneSpec | undefined, avatar = scene?.host): 
       ? `You play ${character.name}, ${character.about}. You are an AI guide.`
       : `You are an AI guide${name ? ' called ' + name : ''}.`,
     'Give a warm, precise reply in one or two short spoken sentences.',
-    ...(around ? [around, 'Explain one tangible detail at a time.'] : []),
+    ...(around ? [around, 'Speak of the place only when you are asked about it, one detail at a time.'] : []),
     'Never claim to have accessed real records or controlled hardware.'
   ].join(' ')
 }
