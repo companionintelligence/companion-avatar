@@ -108,12 +108,18 @@ describe('walking together', () => {
     const door = corridor(box(0, 8, 2, 0.1))
     // Through a door that shuts behind the visitor.
     run(walker, 3, corridor(), () => ({ x: 0, z: (visitor.z += 1.4 / 60) }))
-    run(walker, 5, door, () => ({ x: 0, z: (visitor.z += 1.4 / 60) }))
-    run(walker, 120, door, () => visitor)
+    const said = new Set<string>()
+    run(walker, 125, door, () => {
+      said.add(walker.status)
+      if (visitor.z < 13) visitor.z += 1.4 / 60
+      return visitor
+    })
     expect(walker.position.z).toBeGreaterThan(7)
     expect(walker.position.z).toBeLessThan(7.7)
     expect(walker.speed).toBe(0)
     expect(walker.status).toBe('Waiting for space')
+    // It never says that it is beside somebody who is on the far side.
+    expect([...said]).toEqual(['Following', 'Waiting for space'])
     run(walker, 12, corridor(), () => visitor)
     expect(distance(walker.position, visitor)).toBeLessThan(1.87)
   })

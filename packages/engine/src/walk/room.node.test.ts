@@ -290,6 +290,7 @@ describe('a home of two rooms', () => {
     flat(0.7, rect(1.4, -5.4, 1, 1), 'table')
   ]
   const door = upright('door', { x: 0.57, z: -2 }, { x: -0.33, z: -2 }, 2.1)
+  const hatch = upright('door', { x: 1.8, z: -2 }, { x: 1.3, z: -2 }, 2.1)
 
   /** Follows a visitor who walks there at an easy pace, while the headset sees this. */
   const together = (posts?: Point[]) => {
@@ -315,17 +316,19 @@ describe('a home of two rooms', () => {
   }
 
   test.each([
-    ['', undefined],
+    ['', [door], undefined],
     [
       ', whose frame the headset also sees',
+      [door],
       [
         { x: -0.33, z: -2.05 },
         { x: 0.57, z: -2.05 }
       ]
-    ]
-  ])('is one floor where a door joins them%s', (_, posts) => {
+    ],
+    [', and not where one is too narrow to walk through', [hatch, door], undefined]
+  ])('is one floor where a door joins them%s', (_, doors, posts) => {
     const { room, walker, go } = together(posts)
-    const seen = () => [...near, ...far, door]
+    const seen = () => [...near, ...far, ...doors]
     go({ x: 0, z: 1.4 }, 1, seen)
     // The doorway is as wide as the door, and beside it the wall stands as before.
     expect(free({ x: 0.12, z: -2.05 }, room.area)).toBe(true)
@@ -389,6 +392,13 @@ describe('a home of two rooms', () => {
       { x: 1.2, z: 1.5, yaw: Math.PI },
       [next, armchair],
       'done'
+    ],
+    [
+      'sit across from a visitor who has no seat on their side',
+      { do: 'sit', across: true },
+      { x: 1.2, z: 1.5, yaw: Math.PI },
+      [next],
+      'refused'
     ],
     ['sit down', { do: 'sit' }, { x: 1.2, z: 1.5, yaw: Math.PI }, [next, armchair], 'done']
   ])('does not send the avatar behind the wall to %s', (_, order, viewer, things, end) => {

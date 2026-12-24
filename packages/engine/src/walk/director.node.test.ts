@@ -1358,8 +1358,11 @@ describe('around the visitor and around the furniture', () => {
     expect(scene.events.at(-1)).toMatchObject({ type: 'done' })
   })
 
-  test('goes round from beside what stands between it and the table', () => {
-    const objects = [...hall.floor.objects, rect(0, -0.6, 0.2, 2.4)]
+  test.each([
+    ['something stands on', [rect(0, -0.6, 0.2, 2.4)]],
+    ['there is no way to', [rect(-0.45, -1.4, 0.1, 0.8), rect(0.45, -1.4, 0.1, 0.8), rect(0, -1, 1, 0.1)]]
+  ])('goes round from another side when %s its own', (_, things) => {
+    const objects = [...hall.floor.objects, ...things]
     const scene = on({ ...hall, floor: { ...hall.floor, objects } })
     scene.director.place({ x: 0, z: 1.4, yaw: 0 })
     scene.ask('Walk around the table')
@@ -1369,11 +1372,19 @@ describe('around the visitor and around the furniture', () => {
     for (const side of [1, -1]) expect(Math.max(...points.map(({ x }) => x * side))).toBeGreaterThan(1)
   })
 
-  test('says so when there is no way round', () => {
-    const scene = on(hall)
-    scene.ask('Walk around the window')
-    scene.run()
+  test.each([
+    ['round a thing on the wall', 'Walk around the window', hall],
+    [
+      'to walk all of a circle',
+      'Walk in a circle',
+      { ...hall, floor: { ...room.floor, bounds: [rect(0.7, 0, 2, 9)], objects: [] } }
+    ]
+  ])('says so when there is no way %s', (_, order, stage) => {
+    const scene = on(stage)
+    scene.ask(order)
+    const points = trail(scene)
     expect(scene.events).toContainEqual(expect.objectContaining({ type: 'refused', trouble: 'route' }))
+    expect(distance(points[0], points.at(-1)!)).toBe(0)
   })
 
   test.each([
