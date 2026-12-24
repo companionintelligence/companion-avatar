@@ -77,11 +77,16 @@ const nudge = (whose: string | undefined, hand: string): Action => ({
   metres: pace
 })
 
+/** Where a seat is: "sit across from me", "sit on the chair opposite me". */
+const facingMe = '(?:opposite|across from|in front of|facing) me'
+
 const named =
   (action: (id: string) => Action, seat?: boolean): Rule['to'] =>
   (hit, scene) => {
     const found = which(hit[1], scene, seat)
-    return found && { action: action(found.id), rest: found.rest }
+    if (!found) return undefined
+    const rest = seat ? found.rest.replace(new RegExp(`^ ${facingMe}\\b`, 'i'), '') : found.rest
+    return { action: action(found.id), rest }
   }
 
 const determiner = '(?:the|this|that|my|our|your)'
@@ -798,9 +803,13 @@ export const rules: readonly Rule[] = [
     to: named((by) => ({ do: 'sit', by }))
   },
   {
+    re: from(`(?:sit(?: down)?|have a seat|take a seat) ${facingMe}`),
+    to: say({ do: 'sit', across: true })
+  },
+  {
     re: from(
       `(?:sit(?: down)?|have a seat|take a seat)(?: (?:next to|beside|by|with) me)? (?:on|in) ${determiner} (?:\\w+ )?${seats}(?: (?:next to|beside|by|with) me)?`,
-      'sit (?:back )?down(?: (?:here|there|with me|next to me|beside me))?|sit (?:here|there|back|with me|(?:next to|beside|by|near|opposite) me)|sit yourself down',
+      'sit (?:back )?down(?: (?:here|there|with me|next to me|beside me))?|sit (?:here|there|back|with me|(?:next to|beside|by|near) me)|sit yourself down',
       '(?:have|take|grab|find|pull up) a (?:seat|chair)|have a (?:little )?sit(?: down)?|find (?:somewhere|a place) to sit(?: down)?|(?:would you like|do you want) a seat',
       `(?:have|take) a (?:(?:little|short|quick) )?(?:rest|break|breather)|rest(?: (?:a (?:bit|while|moment)|for (?:a (?:bit|while)|${moment})|your (?:legs|feet)))|be seated|(?:make yourself|get) comfortable|sit`
     ),

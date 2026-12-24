@@ -1333,6 +1333,19 @@ describe('where to be', () => {
     expect(director.vocabulary().it).toBe('couch')
   })
 
+  test.each([
+    ['stool', { x: 0.6, z: 1.6 }],
+    ['couch', { x: -0.6, z: 1.6 }]
+  ])('sits on the seat across from the visitor, near or far, and stays there: the %s', (id, viewer) => {
+    const { director, ask, run, see } = on(open, { solid: true })
+    see({ viewer, look: heading(viewer, open.seats.find((seat) => seat.id === id)!) })
+    ask('Sit across from me')
+    run()
+    run(5, () => false)
+    expect(director.posture).toBe('seated')
+    expect(director.vocabulary().it).toBe(id)
+  })
+
   test('turns as far as it is told, the long way round as well', () => {
     const { director, ask, run } = on(open)
     ask('Turn 90 degrees to the left')

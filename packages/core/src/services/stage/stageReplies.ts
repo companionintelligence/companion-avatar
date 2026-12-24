@@ -93,7 +93,7 @@ function settled(action: Action): string | undefined {
   const { seated, away } = StageState.get()
   const near = !seated && distance(director.position, sight.visitor) <= beside
   if (action.do === 'come' && near) return 'I’m right with you.'
-  if (action.do === 'sit' && seated && !action.on && !action.by) return 'That’s done already.'
+  if (action.do === 'sit' && seated && !action.on && !action.by && !action.across) return 'That’s done already.'
   if ((action.do === 'stand' && !seated) || (action.do === 'home' && !away)) return 'Ready when you are.'
   return undefined
 }

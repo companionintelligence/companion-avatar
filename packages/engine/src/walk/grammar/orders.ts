@@ -104,8 +104,8 @@ type Order =
   /** The spot the visitor is pointing at. */
   | { do: 'there' }
   | { do: 'explore' }
-  /** On a seat, or on the one nearest to a thing. */
-  | { do: 'sit'; on?: string; by?: string }
+  /** On a seat, on the one nearest to a thing, or on the one that is most nearly across from the visitor. */
+  | { do: 'sit'; on?: string; by?: string; across?: true }
   | { do: 'stand' }
   | { do: 'perform'; move: Move }
   /** A gesture of the avatar's own choosing. */

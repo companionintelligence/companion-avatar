@@ -755,7 +755,7 @@ export class Director {
       case 'explore':
         return this.explore()
       case 'sit':
-        return this.sit(action.on, action.by)
+        return this.sit(action)
       case 'stand':
         return this.rise()
       case 'home':
@@ -1431,11 +1431,21 @@ export class Director {
     }
   }
 
-  private *sit(id?: string, by?: string): Task {
+  private *sit({ on: id, by, across }: { on?: string; by?: string; across?: true }): Task {
     const thing = by && this.find(by)
     if (thing) {
       id = nearest(this.stage.seats, (seat) => distance(seat, flat(thing.at)))?.id
       if (!id) return 'seat'
+    }
+    if (across) {
+      // Face to face: the least to one side of what the visitor looks at, and the least turned away from them.
+      const { viewer, look } = this.frame
+      const off = (seat: Seat) =>
+        Math.abs(delta(look, heading(viewer, seat))) + Math.abs(delta(seat.yaw, heading(seat, viewer)))
+      id = nearest(
+        this.stage.seats.filter((seat) => !this.taken(seat)),
+        off
+      )?.id
     }
     if ((this.posture === 'sitting' || this.posture === 'seated') && (!id || this.seat?.id === id)) return
     yield* this.rise()

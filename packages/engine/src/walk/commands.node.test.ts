@@ -241,6 +241,8 @@ describe('orders to walk', () => {
     ['Have a seat', { do: 'sit' }],
     ['Would you sit down, please?', { do: 'sit' }],
     ['Sit on the bench', { do: 'sit', on: 'bench' }],
+    ['Sit across from me', { do: 'sit', across: true }],
+    ['Sit on the bench opposite me', { do: 'sit', on: 'bench' }],
     ['Take a seat in the armchair.', { do: 'sit', on: 'chair' }],
     ['Stand up', { do: 'stand' }],
     ['Get up, please', { do: 'stand' }],
