@@ -1381,6 +1381,7 @@ describe('orders as people really give them', () => {
     ['okay so walk to the lamp', { do: 'go', to: 'lamp' }],
     ['hey over here', { do: 'come' }],
     ['please come', { do: 'come' }],
+    ['Good morning, Maya, wave to my mum', { do: 'perform', move: 'wave' }],
     ['i said sit down', { do: 'sit' }],
     ['do me a favour and sit down', { do: 'sit' }],
     ['one second maya', { do: 'stay' }],

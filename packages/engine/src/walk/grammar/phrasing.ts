@@ -91,6 +91,8 @@ export const politeAsk = opens([
 
 /** What people put before an order without meaning anything by it. */
 export const opener = opens([
+  // "Good" by itself is praise.
+  'good (?:morning|afternoon|evening)|nice to (?:meet|see) you(?: too| again)?',
   // A yes, and a word of praise. "Yes, right" agrees, and "great dance" is a compliment.
   '(?:[oa]h+|ok(?:ay)?|yes|yeah|yep|yup|sure)(?![ ,]+right[\\s.!?]*$)',
   'al(?:l )?righty?',
