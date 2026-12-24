@@ -113,6 +113,7 @@ describe('walking together', () => {
     expect(walker.position.z).toBeGreaterThan(7)
     expect(walker.position.z).toBeLessThan(7.7)
     expect(walker.speed).toBe(0)
+    expect(walker.status).toBe('Waiting for space')
     run(walker, 12, corridor(), () => visitor)
     expect(distance(walker.position, visitor)).toBeLessThan(1.87)
   })

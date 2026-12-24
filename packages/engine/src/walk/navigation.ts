@@ -290,7 +290,7 @@ export class Walker {
         if (length <= d - 0.82) break
       }
       this.looks = best < Infinity ? 0 : 1
-      this.status = this.path.length ? 'Following' : 'No clear route'
+      this.status = this.path.length ? 'Following' : 'Waiting for space'
     } else if (this.mode === 'Explore') {
       if (this.path.length || this.pause > 0) return
       const to = waysFrom(this.position, area)
