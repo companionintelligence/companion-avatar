@@ -10,7 +10,7 @@ import { characterName } from '../../characters'
 import { leaveRealRoom, setRealRoom } from '../../stage/realRoom'
 import { sentencesOf } from '../../stage/stageReplies'
 import { recordingOf } from '../../tts/recordings'
-import type { DirectedConfig } from '../config/scriptedReply'
+import { aboutVisitor, type DirectedConfig } from '../config/scriptedReply'
 import { llmDirected } from './llmDirected'
 
 /** The replies the apps and the website come with. */
@@ -99,8 +99,10 @@ describe('a reply without a model', () => {
     }
   })
 
+  const hosts = SCENES.filter(({ guide }) => guide).map(({ id, host }) => [characterName(host)!, id, host!])
+
   // The camera is on there, and no host has an answer of their own to these.
-  it.each(SCENES.filter(({ guide }) => guide).map(({ id, host }) => [characterName(host)!, id, host!]))(
+  it.each(hosts)(
     'has %s tell what the app sees and keeps of a visitor in their own room',
     async (_, id, host) => {
       const before = AvatarState.get()
@@ -126,6 +128,27 @@ describe('a reply without a model', () => {
     }
   )
 
+  it.each(hosts)('has %s tell it in their scene as well, and nothing else that sounds like it', async (_, id, host) => {
+    const before = AvatarState.get()
+    openScene(id)
+    AvatarState.set({ ...before, selectedModel: host })
+    try {
+      const all = ['privacy', 'camera', 'seeing'].flatMap(repliesOf)
+      const phrases = catalogue.triggers.filter(aboutVisitor).flatMap(({ triggers }) => triggers)
+      const elsewhere: string[] = []
+      for (const phrase of phrases) {
+        const question = phrase.replace(/^… | …$/g, '')
+        if (!all.includes(await ask(question + '?'))) elsewhere.push(question)
+      }
+      // These ask about a thing of the scene.
+      expect(elsewhere).toEqual(['is it safe', 'is this safe', 'where does it go'])
+      for (const question of ['Who can see Jupiter tonight?', 'Do you keep bees?', 'What do you know about steel?'])
+        expect(all, question).not.toContain(await ask(question))
+    } finally {
+      AvatarState.set(before)
+    }
+  })
+
   it('leaves a host their own script when the shared answers cannot be loaded', async () => {
     openScene('kitchen')
     // The answers are loaded once for a page. This is another page, which opens with the host of its scene.
@@ -148,8 +171,7 @@ describe('a reply without a model', () => {
     }
   })
 
-  // A host is recorded, and the shared answers are not. "Coming." is always said in their recorded voice. Only what
-  // the app sees and keeps of a visitor comes from the shared answers, whoever says it.
+  // A host is recorded, and most of the shared answers are not. "Coming." is always said in their recorded voice.
   it.each([
     ['june', 'retrofutura', 'I’m June, your guide on the night shift.'],
     ['maya', 'kitchen', 'I’m Maya.'],
@@ -168,8 +190,7 @@ describe('a reply without a model', () => {
         'Ask me to come closer, take two steps back, follow you or wave.'
       ])
       for (const { responses, triggers } of catalogue.triggers)
-        if (responses.length && !/^(privacy|camera|seeing)-/.test(responses[0].id!))
-          said.push(await ask(triggers[0]?.replace('…', 'this') ?? 'Who won the match?'))
+        if (responses.length) said.push(await ask(triggers[0]?.replace('…', 'this') ?? 'Who won the match?'))
       const unspoken = said.flatMap(sentencesOf).filter((sentence) => !recordingOf(character, sentence))
       expect(unspoken).toEqual([])
       // Nothing of theirs is there to be offered or explained.

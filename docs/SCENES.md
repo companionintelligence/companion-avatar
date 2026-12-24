@@ -21,8 +21,9 @@ phone and desktop apps open in the scene they were left in, unless you have chos
 With no model connected, a host answers from the script of the scene, and says so when asked something it does not
 cover. In a scene without a host the avatar knows what each thing is, and answers the rest from
 [one shared script](../apps/web/public/assets/directed-responses.json). In your own room a host keeps to what holds
-anywhere in their own script, in their own voice, and anybody else has the shared script alone. A connected model is
-told who it plays, what is in the room, and that the app moves its body.
+anywhere in their own script, in their own voice, and anybody else has the shared script alone. What the app sees, hears
+and keeps of you is answered from the shared script everywhere: ask “Is this private?” or “Can you see me?”. A
+connected model is told who it plays, what is in the room, and that the app moves its body.
 
 ## What to say
 

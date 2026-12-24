@@ -33,6 +33,13 @@ export interface DirectedConfig {
   triggers: TriggerGroup[]
 }
 
+/**
+ * Whether a group answers what the app sees, hears and keeps of a visitor. No host has an answer of their own to that,
+ * and the shared one is true everywhere. So every host says it, and is recorded with it.
+ */
+export const aboutVisitor = (group?: TriggerGroup): boolean =>
+  /^(privacy|camera|seeing)-/.test(group?.responses[0]?.id ?? '')
+
 /** Short forms and other spellings, so that a phrase is written only once. */
 const spelled: Record<string, string> = {
   u: 'you',

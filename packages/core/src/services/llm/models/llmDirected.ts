@@ -11,7 +11,7 @@ import { helpLine, sentencesOf } from '../../stage/stageReplies'
 import { director } from '../../stage/stageService'
 import { guideReply, rememberLine } from '../config/guide'
 import { DIRECTED_RESPONSES_URL } from '../config/llmConfig'
-import { findGroup, scriptedReply, type DirectedConfig } from '../config/scriptedReply'
+import { aboutVisitor, findGroup, scriptedReply, type DirectedConfig } from '../config/scriptedReply'
 import { smallTalk } from '../config/smallTalk'
 import { urgentReply } from '../config/urgentReply'
 import { readLatestInterrupt } from '../llmInterrupt'
@@ -86,15 +86,25 @@ function openScript(): Pick<SceneSpec, 'stage' | 'guide' | 'host'> | undefined {
 }
 
 /**
- * Whether somebody asks what is seen or kept of them, with the camera on in their own room. A host has no answer of
- * their own to that, and the shared one is true. It is worth the device's voice for as long as it is not recorded.
+ * What a question about the visitor has in it. Only such a question makes a host wait for the shared answers. In a scene
+ * "Is it safe?" is about the bicycle's brakes.
+ */
+const ofTheVisitor = new RegExp(
+  '\\b(?:privacy|private|data|record(?:ed|ing)?|listening|spying|watching|filming|camera|pictures|secure|trust|app|store|' +
+    'save|keep|share|send|who|see|look|wearing|pretty|beautiful|room|house|know|say|talk)\\b',
+  'i'
+)
+
+/**
+ * Whether somebody asks what is seen, heard or kept of them. In a scene the question must be nothing else, or "Who can
+ * see Jupiter?" would be one. In the visitor's own room the camera is on, and more may follow.
  */
 async function asksWhatIsSeen(message: string, name?: string): Promise<boolean> {
-  if (!inRealRoom()) return false
+  const here = inRealRoom()
+  if (!here && !ofTheVisitor.test(message)) return false
   // Without the shared answers a host still has a script.
   const shared = await loadDirectedResponses().catch(() => undefined)
-  const group = shared && findGroup(message, shared, name?.toLowerCase())
-  return /^(privacy|camera|seeing)-/.test(group?.responses[0]?.id ?? '')
+  return aboutVisitor(shared && findGroup(message, shared, name?.toLowerCase(), here ? 1 : 0))
 }
 
 /** Whether somebody asks for a movement. It comes here as a question only where nobody can make one. */

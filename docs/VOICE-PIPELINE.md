@@ -124,9 +124,9 @@ pitch: the device's voices change speed themselves, and every other sound is str
 ### Recorded lines
 
 The hosts are recorded saying every sentence of their own scene's script and all that any host can say: about moving,
-what they can do in augmented reality, to somebody in danger, and the sentence that "Hear it" uses
-([`linesToRecord.ts`](../packages/core/src/services/tts/linesToRecord.ts)). Each sentence is an MP3 in
-`assets/voices/<character>/`, named by a hash of its words and the voice. A table for each character in
+what they can do in augmented reality, what the app sees and keeps of a visitor, to somebody in danger, and the sentence
+that "Hear it" uses ([`linesToRecord.ts`](../packages/core/src/services/tts/linesToRecord.ts)). Each sentence is an MP3
+in `assets/voices/<character>/`, named by a hash of its words and the voice. A table for each character in
 `packages/core/src/services/tts/recorded/` has the times of its words and mouth shapes. June's first eleven lines are
 the released files in `assets/environments/bay07/`: they have a place in her table and are never written again.
 
