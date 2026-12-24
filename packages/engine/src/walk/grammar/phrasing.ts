@@ -477,10 +477,11 @@ export const atLast =
 export const lead =
   /^(?!(?:how|what|where|when|why|who|which|if)\b).{2,160}?\b(?!(?:how|what|where|when|why|who|which|that|if|whether|and|or|than|as|is|was|the|an?)\b)[\w']+ (?=(?:(?:can|could|would|will) you|please) .)/i
 const hold = '(?:wait|hold on|hang on|just a \\w+|one (?:moment|second|sec|minute))(?: a \\w+)?'
-/** "It was in May. No, wait, in June": a slip put right, and no stop. "Wait, I'm coming" is one. */
+/** "It was in May. No, wait, in June" and "No, stop, eleven": a slip put right. "Wait, I'm coming" is a stop. */
 export const pausing = new RegExp(
   `^(?:(?:(?:no|oh|well|but|and|ah|actually|sorry)\\b[, ]*)+${hold}[.,]|${hold},) ` +
-    "(?!(?:i'm|i am|i need|i want|i can't|let me|don't|please|for me)\\b)",
+    "(?!(?:i'm|i am|i need|i want|i can't|let me|don't|please|for me)\\b)" +
+    `|^(?:no,? )?(?:stop|${hold})[.,] (?:${numbers.join('|')}|\\d+)[\\s.!?]*$`,
   'i'
 )
 

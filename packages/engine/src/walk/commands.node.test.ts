@@ -214,6 +214,10 @@ describe('a stop is obeyed however it is worded', () => {
     for (const text of ["What time is it? Don't move.", "What time is it? Don't go away, please."])
       expect(hear(text, bay), text).toEqual({ actions: [{ do: 'stay' }], question: 'What time is it?' })
     expect(hear('What time is it? Never mind, stop.', bay)).toEqual(only({ do: 'stop' }))
+    expect(hear('What was her name? Wait. Joy. No, Hope.', bay)).toEqual({
+      actions: [{ do: 'stay' }],
+      question: 'What was her name? Joy. No, Hope.'
+    })
   })
 
   test.each([
@@ -1734,7 +1738,8 @@ describe('orders as people really give them', () => {
     // A recipe, a list, a change of plan.
     'My recipe is simple. Turn on the stove. Fry the onions.',
     'It’s always the same, sit down, stand up, sit down',
-    'It was in May. No, wait, it was in June.'
+    'It was in May. No, wait, it was in June.',
+    'It costs ten euros. No, stop, eleven.'
   ])('what somebody else said, or did, stays talk: %s', (text) =>
     expect(hear(text, home)).toEqual({ actions: [], question: text })
   )

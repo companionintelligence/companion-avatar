@@ -488,8 +488,9 @@ function later(text: string, reading: Reading): Heard | undefined {
     if (!stops && say.wondering.test(before) && say.guess.test(after)) continue
     // "My recipe is simple. Fry the onions. Add the rice." Nobody says that to the avatar.
     if (!stops && question && !say.states.test(question) && !say.talks.test(question)) continue
-    // "What a lovely tune. Stop!" wants no answer, nor does "What is that? No, stop." "What is that? Don't move." does.
-    const instead = after.match(say.retraction)?.[1]
+    // "What a lovely tune. Stop!" wants no answer, nor does "What is that? No, stop." "What is that? Don't move." does,
+    // and so does "What was her name? Wait. Joy. No, Hope."
+    const instead = after.slice(0, after.length - question.length).match(say.retraction)?.[1]
     const answered = !stops || (/\?/.test(before) && (!instead || /^do/i.test(instead)))
     return { actions, question: [answered && before, question].filter(Boolean).join('\n') }
   }
