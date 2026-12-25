@@ -3,7 +3,7 @@ import { Bay07 } from './environment/Bay07'
 import { OrbitControls } from '@react-three/drei'
 import { Canvas, useThree } from '@react-three/fiber'
 import { createXRStore, IfInSessionMode, XR, XROrigin, type XRStore } from '@react-three/xr'
-import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import type { JuneTalk } from '../../services/stt/useJuneTalk'
 import type { SceneConfig } from './sceneTypes'
@@ -392,23 +392,27 @@ const Scene3DComponent = ({ talk, sceneConfig, visemeService, emoteService, anim
           max: 1,
         }}
       >
-        <SceneContent
-          talk={talk}
-          sceneConfig={sceneConfig}
-          visemeService={visemeService}
-          emoteService={emoteService}
-          animationService={animationService}
-          ttsService={ttsService}
-          store={store}
-          quality={quality}
-          startQuality={startQuality}
-          capabilities={capabilities}
-          worldGroupRef={worldGroupRef}
-          worldScale={worldScale}
-          setRecenterHandler={(fn) => {
-            recenterSceneRef.current = fn
-          }}
-        />
+        {/* What has no boundary of its own, such as the studio's light, waits for its file here. Left to the Canvas, the
+            wait would suspend the page around it too, and a tap there, such as on Mic, could be lost. */}
+        <Suspense fallback={null}>
+          <SceneContent
+            talk={talk}
+            sceneConfig={sceneConfig}
+            visemeService={visemeService}
+            emoteService={emoteService}
+            animationService={animationService}
+            ttsService={ttsService}
+            store={store}
+            quality={quality}
+            startQuality={startQuality}
+            capabilities={capabilities}
+            worldGroupRef={worldGroupRef}
+            worldScale={worldScale}
+            setRecenterHandler={(fn) => {
+              recenterSceneRef.current = fn
+            }}
+          />
+        </Suspense>
       </Canvas>
     </div>
   )

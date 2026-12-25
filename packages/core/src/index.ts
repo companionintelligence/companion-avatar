@@ -202,7 +202,7 @@ export { ThemeProvider, useTheme } from './theme/ThemeProvider'
 export type { Theme } from './theme/ThemeProvider'
 
 // App utilities
-export { AppConfigState, initialAppConfig } from './app/appConfig'
+export { AppConfigState, initialAppConfig, useAppConfig } from './app/appConfig'
 export type { AppConfig, AppState } from './app/appConfig'
 export { useResponsiveLayout } from './app/layoutService'
 
