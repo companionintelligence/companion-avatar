@@ -27,7 +27,8 @@
   --font-sans: "Manrope", system-ui, sans-serif;
   --font-display: "Archivo Black", "Manrope", system-ui, sans-serif;
 
-  --radius: 0.625rem;
+  /* The website's corners: 5px on panels and pictures, 3px on controls and tags. */
+  --radius: 5px;
 
   /* Light theme (default) */
   --background: oklch(97.901% 0.0084 168.758); /* #f3faf7 */
@@ -79,11 +80,11 @@
   --aqua-light: #72ddd4;
   --teal-accent: #2c676d;
   --teal-mid: #409b9b;
-  --radius-sm: calc(var(--radius, 0.625rem) - 4px);
-  --radius-md: calc(var(--radius, 0.625rem) - 2px);
-  --radius-lg: var(--radius, 0.625rem);
-  --radius-xl: calc(var(--radius, 0.625rem) + 4px);
-  --radius-2xl: calc(var(--radius, 0.625rem) + 10px);
+  --radius-sm: 3px;
+  --radius-md: 3px;
+  --radius-lg: 5px;
+  --radius-xl: 5px;
+  --radius-2xl: 5px;
 
   /* enriched — semantic status + gradients + elevation (light) */
   --success: #0f5132;

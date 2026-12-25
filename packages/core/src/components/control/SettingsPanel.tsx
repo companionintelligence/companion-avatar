@@ -177,7 +177,7 @@ function ToggleRow({
           flex: '0 0 auto',
           width: '2.75rem',
           height: '1.5rem',
-          borderRadius: '999px',
+          borderRadius: 'var(--radius-sm, 3px)',
           border: '0.0625rem solid var(--border)',
           background: checked ? 'var(--primary)' : 'var(--muted)',
           position: 'relative',
@@ -193,7 +193,7 @@ function ToggleRow({
             left: checked ? '1.375rem' : '0.125rem',
             width: '1.125rem',
             height: '1.125rem',
-            borderRadius: '50%',
+            borderRadius: '2px',
             background: checked ? 'var(--primary-foreground)' : 'var(--card-foreground)',
             transition: 'left 0.15s ease'
           }}

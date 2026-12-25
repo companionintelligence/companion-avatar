@@ -57,7 +57,7 @@ export const ChatBubble = ({ message, onReport, characterName = 'Assistant' }: C
           position: 'relative',
           maxWidth: '70%',
           padding: '0.5rem 0.75rem',
-          borderRadius: '0.75rem',
+          borderRadius: 'var(--radius-lg, 5px)',
           background: message.isUser
             ? 'linear-gradient(135deg, rgba(0,131,145,0.25) 0%, rgba(0,131,145,0.12) 100%)'
             : 'linear-gradient(135deg, rgba(255,255,255,0.1) 0%, rgba(255,255,255,0.05) 100%)',

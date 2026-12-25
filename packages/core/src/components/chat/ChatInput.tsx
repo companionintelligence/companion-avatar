@@ -1,4 +1,5 @@
 import { useMemo, memo, useCallback } from "react"
+import { useSharedRow } from '../../app/layoutService'
 import { useXRLayout } from '../../utils/useXRLayout'
 
 interface ChatInputProps {
@@ -11,6 +12,8 @@ interface ChatInputProps {
   vadDetecting?: boolean
   sttTranscript?: string
   sttListening?: boolean
+  /** Whether the control bar is open. Collapsed, the bar leaves the bottom row, and the box drops down into it. */
+  controlsOpen?: boolean
 }
 
 export const ChatInput = memo(({
@@ -22,9 +25,14 @@ export const ChatInput = memo(({
   vadListening = false,
   vadDetecting = false,
   sttTranscript = '',
-  sttListening = false
+  sttListening = false,
+  controlsOpen = true
 }: ChatInputProps) => {
   const isMobile = window.innerWidth <= 768
+  // Collapsed, the bottom row holds only the Controls button and the voice pill at the left. A wide screen has room for the
+  // centred box beside them; a narrower one keeps it just above them, so the box never covers the pill.
+  const inRow = useSharedRow(controlsOpen)
+  const rest = controlsOpen ? (isMobile ? '10.75rem' : '7.5rem') : inRow ? '1.25rem' : '5.5rem'
   const { isXR } = useXRLayout()
 
   // The detector can listen for minutes between utterances. Only the live
@@ -56,7 +64,7 @@ export const ChatInput = memo(({
         // eight controls wrap to two 44 px rows — 124 px of bar, topping out at
         // 9rem — and the input at 7.5rem was underneath it. 10.75rem leaves a
         // 28 px gap between the two, which is what the mobile capture wanted.
-        bottom: `calc(${isXR ? '9rem' : isMobile ? 'var(--bay-composer-bottom, 10.75rem)' : 'var(--bay-composer-bottom, 7.5rem)'} + env(safe-area-inset-bottom))`,
+        bottom: `calc(${isXR ? '9rem' : `var(--bay-composer-bottom, ${rest})`} + env(safe-area-inset-bottom))`,
         // `left: 50%` shrink-to-fits against half the screen; with an explicit
         // width that is survivable, but `maxWidth: 90%` then resolves against
         // that same half, so the input was capped at 45% of a phone screen.
@@ -90,9 +98,11 @@ export const ChatInput = memo(({
               className="chat-input"
               aria-label="Message"
               style={{
+                // A block, so no line-gap sits under it and it shares a baseline with the microphone button beside it.
+                display: 'block',
                 width: '100%',
                 padding: isXR ? '0.9rem 3.5rem 0.9rem 1.5rem' : '0.75rem 3.6rem 0.75rem 1.25rem',
-                borderRadius: '9999px',
+                borderRadius: 'var(--radius-lg, 5px)',
                 resize: 'none',
                 border: 'none',
                 outlineOffset: '3px',
@@ -120,8 +130,9 @@ export const ChatInput = memo(({
             <div
               style={{
                 position: 'absolute',
-                right: '0.375rem',
-                top: '46%',
+                // As far from the end of the field as from its top and bottom.
+                right: isXR ? '0.4rem' : '0.125rem',
+                top: '50%',
                 transform: 'translateY(-50%)',
                 zIndex: 1
               }}
@@ -132,7 +143,7 @@ export const ChatInput = memo(({
                 style={{
                   background: 'var(--primary)',
                   border: '0.0625rem solid var(--primary)',
-                  borderRadius: '50%',
+                  borderRadius: 'var(--radius-sm, 3px)',
                   width: '2.75rem',
                   height: '2.75rem',
                   cursor: 'pointer',

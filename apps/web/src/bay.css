@@ -1,7 +1,6 @@
-/* The closed controls occupy one row. Give the extra space to the transcript
-   while keeping the lower half of June's face visible in the Room view. */
+/* The transcript stands on the message box, which is this high while the controls are closed (see ChatInput). */
 .bay-transcript-open {
-  --bay-composer-bottom: 6.5rem;
+  --bay-composer-bottom: 5.5rem;
 }
 
 .bay-console {

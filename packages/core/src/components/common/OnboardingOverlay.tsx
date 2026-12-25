@@ -38,7 +38,7 @@ export const OnboardingOverlay = ({
       maxHeight: '90vh',
       overflowY: 'auto',
       padding: isXR ? '1.5rem' : '1.25rem',
-      borderRadius: '1rem',
+      borderRadius: 'var(--radius-lg, 5px)',
       background: 'linear-gradient(180deg, rgba(16,25,30,0.85) 0%, rgba(17,43,48,0.85) 100%)',
       border: '0.0625rem solid rgba(255,255,255,0.12)',
       boxShadow: '0 0.5rem 1.5rem rgba(0,0,0,0.3)',
@@ -102,7 +102,7 @@ export const OnboardingOverlay = ({
               style={{
                 marginBottom: '1.25rem',
                 padding: '0.75rem',
-                borderRadius: '0.75rem',
+                borderRadius: 'var(--radius-lg, 5px)',
                 border: '0.0625rem solid rgba(255,255,255,0.14)',
                 background: 'rgba(0,0,0,0.16)'
               }}
@@ -130,7 +130,7 @@ export const OnboardingOverlay = ({
                     border: '0.0625rem solid rgba(255,255,255,0.25)',
                     color: '#FFFFFF',
                     padding: '0.45rem 0.6rem',
-                    borderRadius: '0.55rem',
+                    borderRadius: 'var(--radius-sm, 3px)',
                     fontSize: '0.75rem',
                     cursor: healthState === 'checking' ? 'wait' : 'pointer',
                     opacity: healthState === 'checking' ? 0.65 : 1
@@ -161,7 +161,7 @@ export const OnboardingOverlay = ({
               border: '0.0625rem solid rgba(0,131,145,0.4)',
               color: '#FFFFFF',
               padding: isXR ? '0.75rem 1.25rem' : '0.6rem 1rem',
-              borderRadius: '0.75rem',
+              borderRadius: 'var(--radius-sm, 3px)',
               fontSize: isXR ? '1rem' : '0.9rem',
               cursor: 'pointer',
               boxShadow: '0 0.25rem 0.5rem rgba(0,0,0,0.2)'

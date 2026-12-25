@@ -242,6 +242,34 @@ describe('the status pill', () => {
   })
 })
 
+describe('the bottom of the screen while the controls are closed', () => {
+  /** How far up a part of the page stands, in rem. */
+  const height = (part: HTMLElement | null): number =>
+    part?.style.bottom ? Number(/[\d.]+(?=rem)/.exec(part.style.bottom)) : height(part!.parentElement)
+  /** The message box and the pill are this high, in rem. */
+  const row = 3
+
+  it.each([
+    [390, 'above the pill'],
+    [1024, 'above the pill'],
+    [1366, 'beside the pill']
+  ])('at %i px, the message box stands %s and the caption above the message box', async (width, place) => {
+    vi.stubGlobal('innerWidth', width)
+    history.replaceState(null, '', '/?env=retrofutura')
+    giveTheBrowserAVoice()
+    render(<App />)
+    await settle()
+    await ask('Hello')
+    await stream('Hello, it is good to see you')
+
+    const field = height(screen.getByRole('textbox', { name: 'Message' }))
+    const mic = height(screen.getByRole('status', { name: 'Speaking' }))
+    if (place === 'beside the pill') expect(field).toBe(mic)
+    else expect(field).toBeGreaterThanOrEqual(mic + row)
+    expect(height(screen.getByRole('status', { name: 'June caption' }))).toBeGreaterThan(field + row)
+  })
+})
+
 it('keeps the last reply on screen in the tour until the visitor says something', async () => {
   history.replaceState(null, '', '/?env=retrofutura')
   giveTheBrowserAVoice()

@@ -205,7 +205,7 @@ export type { Theme } from './theme/ThemeProvider'
 // App utilities
 export { AppConfigState, initialAppConfig, useAppConfig } from './app/appConfig'
 export type { AppConfig, AppState } from './app/appConfig'
-export { useResponsiveLayout } from './app/layoutService'
+export { useResponsiveLayout, useSharedRow } from './app/layoutService'
 
 // Runtime configuration
 export { loadRuntimeConfig, __resetRuntimeConfigCache } from './config/runtimeConfig'

@@ -24,6 +24,7 @@ import {
   useAgent,
   useRememberedConnection,
   useResponsiveLayout,
+  useSharedRow,
   AppConfigState,
   type AppConfig,
   useAppConfig,
@@ -55,6 +56,7 @@ import {
 } from '@ci-avatar/core'
 
 import { rememberOnboarded, wasOnboarded } from './lib/onboardingFlag'
+import { moveXREmulatorButton } from './moveXREmulatorButton'
 
 // Module-local: only `App` is imported from this file (see main.tsx).
 const config = {
@@ -105,6 +107,9 @@ export const App = () => {
     xrStore.current = store
   }, [])
   useEffect(wakeAudioOnFirstGesture, [])
+  // The WebXR emulator that comes with localhost puts its button over the logo. June's tour has no logo there, and its own
+  // controls where the button would go.
+  useEffect(() => (tour ? undefined : moveXREmulatorButton()), [tour])
 
   // The demo is the demo whatever the last check said: a check run on a server that was then not
   // saved must not relabel scripted replies.
@@ -274,6 +279,7 @@ export const App = () => {
   // In the tour the last reply stays on screen until there are new words to show.
   const keptReply = tour && !controlsOpen && lastReply && !lastReply.isUser && !lastReply.reported ? lastReply.text : ''
   const visitorSpeaks = voiceStatus === 'listening' && Boolean(voiceCaption)
+  const inRow = useSharedRow(controlsOpen)
   const handleContinue = useCallback(() => {
     setShowOnboarding(false)
     // Closing the card must not undo a check: onboarding has its own Check connection button, and a
@@ -304,7 +310,13 @@ export const App = () => {
           analyser={voiceAnalyser}
           micError={!agent.state.sttAllowed ? 'Microphone access is unavailable' : null}
           showWaveform={!isMobile}
-          style={controlsOpen ? { display: 'none' } : { left: 'calc(10rem + env(safe-area-inset-left))', bottom: 'calc(1.25rem + env(safe-area-inset-bottom))', maxWidth: 'calc(100% - 10rem - 1.25rem)' }}
+          style={controlsOpen ? { display: 'none' } : {
+            bottom: 'calc(1.25rem + env(safe-area-inset-bottom))',
+            // In one row with the message box, which is 25rem wide, the pill ends where the box begins and grows to the left.
+            ...(inRow
+              ? { left: 'auto', right: 'calc(50% + 13rem)', maxWidth: 'calc(50% - 23.5rem)' }
+              : { left: 'calc(10rem + env(safe-area-inset-left))', maxWidth: 'calc(100% - 10rem - 1.25rem)' })
+          }}
           // The pill and its Stop turn the same setting as the Mic button, so the button never reads
           // off while the microphone is open, or on after Stop.
           onPillClick={() =>
@@ -328,16 +340,12 @@ export const App = () => {
           visible={visitorSpeaks || !(dockTranscript && transcriptOpen)}
           text={voiceCaption || keptReply}
           speaker={visitorSpeaks ? 'user' : 'avatar'}
-          // Night Shift keeps the chat field visible even when the control bar is closed.
-          // Reserve the field's height for longer replies as well as single lines.
-          style={
-            controlsOpen || tour
-              ? {
-                  bottom: `calc(${isMobile ? '14.25rem' : '11.25rem'} + env(safe-area-inset-bottom))`,
-                  ...(isMobile ? {} : { width: 'clamp(16rem, calc(100% - 37rem), 42rem)' })
-                }
-              : undefined
-          }
+          // The caption stands above the message box, which goes down when the control bar closes (see ChatInput). Beside
+          // the open chat history it keeps to the middle.
+          style={{
+            bottom: `calc(${controlsOpen ? (isMobile ? '14.25rem' : '11.25rem') : inRow ? '5rem' : '9.25rem'} + env(safe-area-inset-bottom))`,
+            ...((controlsOpen || tour) && !isMobile ? { width: 'clamp(16rem, calc(100% - 37rem), 42rem)' } : {})
+          }}
         />
         {tour ? !controlsOpen && <BayControls
           framing={framing}
@@ -353,7 +361,7 @@ export const App = () => {
             agent.actions.submitMessage(question)
             agent.actions.setEmotion(question.includes('tape') ? 'happy' : 'alert')
           }} /> : <LogoOverlay />}
-        <ChatOverlay config={appState} agent={agent} />
+        <ChatOverlay config={appState} agent={agent} controlsOpen={controlsOpen} />
         <ControlOverlay
           config={appState}
           handleAppStateChange={handleAppStateChange}
