@@ -1,6 +1,6 @@
 # Night Shift with June · 1.2 rehearsal
 
-**iOS submitted on December 20, 2026.** Apple reported Waiting for Review. This status covers iPhone and iPad only. [The candidate](../release/candidate.json) is **v1.2.0-rc.2**, Apple **1.2**, build **504004** with manual release. Keep the earlier RC1 container pair and build 504003 device evidence separate from this candidate. The [matrix](RELEASE-MATRIX.md) covers each planned route. [Store copy and the reviewer walkthrough](STORE-JUNE.md) are drafts. A clean dry run authorizes no distribution.
+**Released for iPhone and iPad on December 21, 2026**, a day after the build was submitted. This status covers no other channel. [The candidate](../release/candidate.json) is **v1.2.0-rc.2**, Apple **1.2**, build **504004** with manual release. Keep the earlier RC1 container pair and build 504003 device evidence separate from this candidate. The [matrix](RELEASE-MATRIX.md) covers each planned route. [Store copy and the reviewer walkthrough](STORE-JUNE.md) are drafts. A clean dry run authorizes no distribution.
 
 ### Mac and Play status on December 20, 2026
 

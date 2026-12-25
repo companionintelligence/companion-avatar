@@ -1,6 +1,6 @@
 # Companion Avatar · store drafts for June 1.2
 
-These are review drafts for the matching builds. Confirm the feature list on the device before use. Start with the [release gates](RELEASE-JUNE.md) and [test matrix](RELEASE-MATRIX.md). Use the [tour test](../scripts/check-tour.mjs) as the web walkthrough reference. The [iPhone and iPad submission](../release/candidate.json) joined the review queue on December 20, 2026 with manual release. The copy below is for planning other channels. Keep private review notes out of public copy.
+These are review drafts for the matching builds. Confirm the feature list on the device before use. Start with the [release gates](RELEASE-JUNE.md) and [test matrix](RELEASE-MATRIX.md). Use the [tour test](../scripts/check-tour.mjs) as the web walkthrough reference. The [iPhone and iPad submission](../release/candidate.json) has been in the App Store since December 21, 2026. The copy below is for planning other channels. Keep private review notes out of public copy.
 
 ## Shared English copy
 
