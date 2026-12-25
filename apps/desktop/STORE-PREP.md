@@ -82,10 +82,10 @@ Measured 2026-11-02 from `apps/web/dist` (read-only):
   figure. In decimal units it is about 270 MB.
 - 82 model files (`.glb`, `.vrm`, `.gltf`, `.bin`) total 244.9 MB (233.5 MiB).
 
-Measured 2026-12-24 in what `scripts/pack-assets.mjs` copies from `assets/` into every web build, in
+Measured 2026-12-25 in what `scripts/pack-assets.mjs` copies from `assets/` into every web build, in
 decimal units. The build itself was not measured again:
 
-- All of it is 254.8 MB: avatars 200.6, rooms and their sounds 27.2, animations 16.1, recorded
+- All of it is 256.9 MB: avatars 200.6, rooms and their sounds 27.2, animations 18.3, recorded
   voices 10.8. The machine models in `assets/props/` and the clips that no avatar plays stay out.
 - The 10 VRM files under `assets/avatars/vrm/` total 119.0 MB. `NOTICE.md` records their embedded
   terms: redistribution prohibited, author only, or no commercial use. Two are VRoid Hub terms.
