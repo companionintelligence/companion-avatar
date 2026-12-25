@@ -31,6 +31,11 @@ export const WithText: Story = {
   args: { message: 'What is on my calendar tomorrow?' }
 }
 
+/** As the app shows it, with the line that says who answers. */
+export const WithNotice: Story = {
+  args: { notice: 'You are talking to an AI, not a person. It can be wrong.' }
+}
+
 export const Recording: Story = {
   args: { isRecording: true, vadDetecting: true }
 }

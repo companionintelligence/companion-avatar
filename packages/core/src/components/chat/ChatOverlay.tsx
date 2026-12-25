@@ -2,7 +2,12 @@ import { memo, useCallback, useState } from 'react'
 
 import { ChatInput } from './ChatInput'
 import { type AppConfig } from '../../app/appConfig'
+import { useModelAnswers } from '../../services/llm/useModelAnswers'
 import type { AgentService } from '../../services/useAgent'
+
+const MODEL_NOTICE = 'You are talking to an AI, not a person. It can be wrong.'
+/** For the scripted demo, where no model answers. */
+const SCRIPT_NOTICE = 'The replies here are scripted. No AI or person is answering.'
 
 interface ChatOverlayProps {
   config: AppConfig
@@ -18,6 +23,7 @@ export const ChatOverlay = memo(({
   controlsOpen = true,
 }: ChatOverlayProps) => {
   const [currentInputMessage, setCurrentInputMessage] = useState('')
+  const modelAnswers = useModelAnswers()
   const handleSubmit = useCallback((message: string) => {
     if (!message.trim()) return
     // On phones WebKit pans the entire scene to reveal the field. Dismiss the
@@ -55,6 +61,7 @@ export const ChatOverlay = memo(({
         sttTranscript={agent.state.currentTranscript}
         sttListening={agent.state.sttIsListening}
         controlsOpen={controlsOpen}
+        notice={modelAnswers ? MODEL_NOTICE : SCRIPT_NOTICE}
       />
     </>
   )

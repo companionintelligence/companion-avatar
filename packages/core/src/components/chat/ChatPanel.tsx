@@ -65,9 +65,9 @@ export const ChatPanel = ({ messages, characterName, startCollapsed = false, doc
    * becomes a top sheet instead — full width, docked under the logo, above the speaker —
    * which is the same information in a shape a phone actually has room for.
    */
-  // Match the input's bottom inset, then clear its 3rem field and a half-rem gap.
+  // Match the input's bottom inset, then clear its 3rem field, the line above it that says who answers and a half-rem gap.
   // Reserve the top 53% for the presenter, including her mouth in Room framing.
-  const dock = 'var(--bay-composer-bottom, 10.75rem) + 3.5rem + env(safe-area-inset-bottom)'
+  const dock = 'var(--bay-composer-bottom, 10.75rem) + 5.5rem + env(safe-area-inset-bottom)'
   const sheetStyle = isMobile
     ? {
         ...(dockAboveInput
