@@ -16,6 +16,7 @@ import {
   ControlOverlay,
   OnboardingOverlay,
   ConsentSheet,
+  CrisisHelp,
   ReportSheet,
   appReportDestination,
   askConsent,
@@ -313,6 +314,7 @@ export const App = () => {
         )}
         {!tour && <div {...spatial(PANEL_DEPTH.logo)}><LogoOverlay /></div>}
         <ChatOverlay config={appState} agent={agent} />
+        <CrisisHelp />
         <div {...spatial(PANEL_DEPTH.controls)}>
           <ControlOverlay
             config={appState}

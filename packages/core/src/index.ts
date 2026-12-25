@@ -74,6 +74,9 @@ export {
 } from './services/consent/remoteConsent'
 export { ConsentSheet } from './components/common/ConsentSheet'
 
+// Where to find help, when the person says that they may kill or hurt themselves
+export { CrisisHelp } from './components/common/CrisisHelp'
+
 // Services - Reporting a reply
 export {
   appReportDestination,

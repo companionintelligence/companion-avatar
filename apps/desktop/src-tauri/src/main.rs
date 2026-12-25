@@ -26,10 +26,11 @@ fn is_app_page(url: &Url, dev_url: Option<&Url>) -> bool {
     }
 }
 
-/// True for links that belong in the system browser or mail client. Everything else that
-/// is not an app page (about:, data:, blob:) stays in the window, where the web app put it.
+/// True for links that belong in the system browser, or in the app the system has for mail, calls or
+/// text messages. Everything else that is not an app page (about:, data:, blob:) stays in the window,
+/// where the web app put it.
 fn opens_in_browser(url: &Url) -> bool {
-    matches!(url.scheme(), "http" | "https" | "mailto")
+    matches!(url.scheme(), "http" | "https" | "mailto" | "tel" | "sms")
 }
 
 /// Whether the webview may follow a navigation. A link out of the app is handed to the
@@ -136,6 +137,9 @@ mod tests {
             "https://ci.computer",
             "https://ollama.com/download",
             "mailto:someone@example.com",
+            // The crisis line on the card that says where to find help.
+            "tel:988",
+            "sms:988",
             // The hosted web app is a website like any other: the app shows its bundled copy.
             "https://avatar.ci.computer/",
         ] {

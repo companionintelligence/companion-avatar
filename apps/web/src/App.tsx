@@ -48,6 +48,7 @@ import {
   askConsent,
   consentApplies,
   ConsentSheet,
+  CrisisHelp,
   useVoiceBlocked,
   voiceDestination,
   reportDestination,
@@ -362,6 +363,7 @@ export const App = () => {
             agent.actions.setEmotion(question.includes('tape') ? 'happy' : 'alert')
           }} /> : <LogoOverlay />}
         <ChatOverlay config={appState} agent={agent} controlsOpen={controlsOpen} />
+        <CrisisHelp />
         <ControlOverlay
           config={appState}
           handleAppStateChange={handleAppStateChange}

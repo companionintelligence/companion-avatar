@@ -62,10 +62,11 @@ For a language model, open Settings, pick **Proxy** (your BFF's `https://<host>/
 ## Links
 
 The app's own pages stay in the window: `tauri://localhost`, `http(s)://tauri.localhost`, and the Vite
-dev server under `tauri dev`. Any other `http`, `https` or `mailto` link opens in the system browser or
-mail client, and the window stays where it was. That holds for a plain link, a `target="_blank"` link
-and `window.open` alike. Without it, a plain link would replace the app with the web page and leave no
-way back, and a `target="_blank"` link would do nothing.
+dev server under `tauri dev`. Any other `http`, `https`, `mailto`, `tel` or `sms` link opens in the system
+browser, or in the app the system has for mail, calls or text messages, and the window stays where it was.
+That holds for a plain link, a `target="_blank"` link and `window.open` alike. Without it, a plain link
+would replace the app with the web page and leave no way back, and a `target="_blank"` link would do
+nothing.
 
 `src-tauri/src/main.rs` does this. The window is declared in `tauri.conf.json` with `create: false` and
 built in `setup()`, so that `on_navigation` and `on_new_window` can be attached to it; both hand the link
