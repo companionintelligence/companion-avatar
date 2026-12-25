@@ -16,6 +16,7 @@ import {
 import { SCENES } from '../../../components/scene/environment/scenes'
 import { guideReply } from './guide'
 import { findGroup, type DirectedConfig } from './scriptedReply'
+import { unclearReply, urgentReply } from './urgentReply'
 
 const replies: DirectedConfig = JSON.parse(
   readFileSync(
@@ -23,8 +24,11 @@ const replies: DirectedConfig = JSON.parse(
     'utf8'
   )
 )
-/** The group that answers, by the name its answers carry: "hello" for "hello-1". */
-const answers = (text: string) => findGroup(text, replies)?.responses[0].id?.replace(/-1$/, '')
+/** The group that answers, by the name its answers carry: "hello" for "hello-1". A cry for help comes before them all. */
+const answers = (text: string) =>
+  urgentReply(text) || unclearReply(text)
+    ? 'help'
+    : findGroup(text, replies)?.responses[0].id?.replace(/-1$/, '')
 
 const pairs = (table: Record<string, readonly string[]>) =>
   Object.entries(table).flatMap(([expected, texts]) => texts.map((text) => [text, expected] as const))

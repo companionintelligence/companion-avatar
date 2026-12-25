@@ -83,8 +83,7 @@ export {
   crisisHelpFor,
   crisisHelpOpen,
   offerCrisisHelp,
-  useCrisisHelp,
-  useCrisisHelpShown
+  useCrisisHelp
 } from './services/crisis/crisisHelp'
 
 // Services - Reporting a reply
@@ -120,7 +119,7 @@ export { Viewport3D } from './components/scene/Viewport3D'
 export { sceneConfig, sceneInAddress } from './components/scene/sceneTypes'
 export type { SceneConfig } from './components/scene/sceneTypes'
 export {
-  HELP_SIGNS,
+  helpSign,
   noticeSign,
   paintSign,
   SIGN_PIXELS_PER_METRE,

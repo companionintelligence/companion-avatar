@@ -136,7 +136,7 @@ export const smallTalk: Record<string, readonly string[]> = {
   real: ['Are you real?', 'Are you a robot?', 'Am I talking to a person?'],
   maker: ['Who made you?', 'Who made this app?'],
   'this-app': ['What is this?', 'What does this app do?', 'How does this work?'],
-  'can-do': ['What can you do?', 'How can you help me?', 'I’m bored', 'Can you help me?'],
+  'can-do': ['What can you do?', 'How can you help me?', 'I’m bored'],
   'cannot-do': [
     'Set a timer for ten minutes',
     'Can you order a pizza?',

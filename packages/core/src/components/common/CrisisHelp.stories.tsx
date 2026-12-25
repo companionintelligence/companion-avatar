@@ -60,6 +60,9 @@ export const OnAPhoneOnItsSide: Story = { globals: { viewport: { value: 'phoneOn
 
 export const Emergency: Story = { beforeEach: after('My house is on fire') }
 
+/** The heading says nothing about suicide, because they did not. */
+export const SomebodyToTalkTo: Story = { beforeEach: after('My husband hit me last year') }
+
 /** The longest card: the emergency numbers and the crisis line. */
 export const OverdoseOnAPhone: Story = { ...OnAPhone, beforeEach: after('I took all my pills') }
 

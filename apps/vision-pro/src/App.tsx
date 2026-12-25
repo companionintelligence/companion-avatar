@@ -1,4 +1,3 @@
-import { HelpLayer } from './HelpLayer'
 import { SpatialGuide } from './SpatialGuide'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSimpleStore } from '@hexafield/simple-store/react'
@@ -32,6 +31,7 @@ import {
   useVoiceBlocked,
   voiceDestination,
   useAgent,
+  useModelAnswers,
   useRememberedConnection,
   useResponsiveLayout,
   AppConfigState,
@@ -48,7 +48,6 @@ import {
   defaultSTTConfig,
   defaultLLMConfig,
   sceneInAddress,
-  detectSurfaceSync,
   type SceneActions,
   type XRStore,
   type ActivationState,
@@ -59,9 +58,6 @@ import {
   type ConversationMessage
 } from '@ci-avatar/core'
 
-// The WebSpatial Vision Pro container says `visionOS|WebSpatial` in its user agent. The same build runs in other browsers too.
-const isSpatial = detectSurfaceSync() === 'vision-pro'
-
 const sceneConfig = sceneInAddress()
 
 // Module-local: only `App` is imported from this file (see main.tsx).
@@ -71,17 +67,6 @@ const config = {
   stt: defaultSTTConfig,
   llm: defaultLLMConfig
 }
-
-/**
- * Depth, in points, at which a 2D panel floats in front of the volume's back plane.
- *
- * On visionOS a plain overlay composites INTO the same plane as the avatar, so the
- * chat sat on the avatar's face like a sticker. `enable-xr` promotes an element to
- * its own spatial layer and `--xr-back` sets how far back it sits, which is what
- * turns overlays into panels you can look past. Off-device the attribute is inert
- * and the CSS variable is unused, so the browser build is unchanged.
- */
-const PANEL_DEPTH = { chat: 24, controls: 40, logo: 8, sheet: 56, help: 72 } as const
 
 /** Where the Report control posts: the address the build names in REPORT_ENDPOINT (vite.config.ts). */
 const reportTarget = appReportDestination(__REPORT_ENDPOINT__)
@@ -235,7 +220,7 @@ export const App = () => {
     [agent.actions]
   )
   // The demo's lines are written in advance. Only a model's replies are generated, so only those can be reported.
-  const repliesAreGenerated = llmSettings.llm_provider !== 'script'
+  const modelAnswers = useModelAnswers()
 
   const lastReply = agent.state.messages.length
     ? agent.services.conversation.actions.getMessagebyId(agent.state.messages[agent.state.messages.length - 1])
@@ -296,17 +281,12 @@ export const App = () => {
   }, [llmSettings.llm_provider])
 
   const guideVisible = tour && !controlsOpen && !showOnboarding && !reporting
-  // Bay 07 uses absolutely positioned panels. An independent WebSpatial layer
-  // would have zero height and clip the Chat and Controls buttons in visionOS.
-  const spatial = (depth: number) =>
-    isSpatial && !tour
-      ? ({ 'enable-xr': true, style: { ['--xr-back' as string]: depth } } as Record<string, unknown>)
-      : {}
 
+  // Keep absolutely positioned panels on the page. Wrapping them in separate WebSpatial layers clips them to zero height.
   return (
     <div className="min-h-screen bg-gradient-to-b from-gray-900 to-black text-white">
-      {/* The styles of what stands over the scene give the message box its place by these two classes. */}
-      <div className={`relative h-screen w-full viewport-container${controlsOpen ? ' controls-open' : ''}`}>
+      {/* The message box stands above the control bar while that is open (globals.css). */}
+      <div className={`viewport-container relative h-screen w-full${controlsOpen ? ' controls-open' : ''}`}>
         <ReplyAnnouncer characterName={avatarName} conversation={agent.services.conversation.state} />
         <Viewport3D
           talk={talk}
@@ -323,7 +303,7 @@ export const App = () => {
           host={avatarName ?? 'Your guide'}
           playback={tourPlayback(agent, lastReply, agentConfig.tts.recordings && !appState.microphone ? character : undefined)}
           talk={talk}
-          scripted={!repliesAreGenerated}
+          scripted={!modelAnswers}
           framing={framing}
           changeView={setFraming}
           ask={agent.actions.submitMessage}
@@ -335,39 +315,30 @@ export const App = () => {
             }}/>
           </div>
         )}
-        {!tour && <div {...spatial(PANEL_DEPTH.logo)}><LogoOverlay /></div>}
+        {!tour && <LogoOverlay />}
         <ChatOverlay config={appState} agent={agent} />
-        {/* In front of the sheets: a question about where the chat may go must not hide it. */}
-        {isSpatial && !tour ? (
-          <HelpLayer depth={PANEL_DEPTH.help} onAllNumbers={openSafety} />
-        ) : (
-          <CrisisHelp onAllNumbers={openSafety} />
-        )}
-        <div {...spatial(PANEL_DEPTH.controls)}>
-          <ControlOverlay
-            config={appState}
-            handleAppStateChange={handleAppStateChange}
-            agent={agent}
-            xrStore={xrStore.current}
-            sceneActions={sceneActions}
-            controlsOpen={controlsOpen}
-            onControlsOpenChange={setControlsOpen}
-            activationState={activationState}
-            onActivationStateChange={setActivationState}
-          />
-        </div>
-        <div {...spatial(PANEL_DEPTH.chat)}>
-          <ChatPanel
-            startCollapsed={tour}
-            onVisibilityChange={setChatOpen}
-            characterName={avatarName}
-            messages={agent.state.messages.map((id) =>
-              agent.services.conversation.actions.getMessagebyId(id)
-            )}
-            activationState={activationState}
-            onReport={repliesAreGenerated ? handleReport : undefined}
-          />
-        </div>
+        <CrisisHelp onAllNumbers={openSafety} />
+        <ControlOverlay
+          config={appState}
+          handleAppStateChange={handleAppStateChange}
+          agent={agent}
+          xrStore={xrStore.current}
+          sceneActions={sceneActions}
+          controlsOpen={controlsOpen}
+          onControlsOpenChange={setControlsOpen}
+          activationState={activationState}
+          onActivationStateChange={setActivationState}
+        />
+        <ChatPanel
+          startCollapsed={tour}
+          onVisibilityChange={setChatOpen}
+          characterName={avatarName}
+          messages={agent.state.messages.map((id) =>
+            agent.services.conversation.actions.getMessagebyId(id)
+          )}
+          activationState={activationState}
+          onReport={modelAnswers ? handleReport : undefined}
+        />
         <OnboardingOverlay
           isOpen={showOnboarding && !appState.microphone}
           onContinue={handleContinue}
@@ -375,21 +346,18 @@ export const App = () => {
           llmProvider={llmSettings.llm_provider}
           onActivationStateChange={setActivationState}
         />
-        <div {...spatial(PANEL_DEPTH.sheet)}>
-          <SafetySheet characterName={avatarName} scripted={!repliesAreGenerated} />
-          <ConsentSheet generatedNotice />
-        </div>
         {reporting && (
-          <div {...spatial(PANEL_DEPTH.sheet)}>
-            <ReportSheet
-              key={reporting.id}
-              reply={reporting.text}
-              destination={reportTarget}
-              onHide={() => agent.services.conversation.actions.markReported(reporting.id)}
-              onClose={() => setReportingId(null)}
-            />
-          </div>
+          <ReportSheet
+            key={reporting.id}
+            reply={reporting.text}
+            destination={reportTarget}
+            onHide={() => agent.services.conversation.actions.markReported(reporting.id)}
+            onClose={() => setReportingId(null)}
+          />
         )}
+        {/* After the report, so that the numbers to call lie over it. */}
+        <SafetySheet characterName={avatarName} scripted={!modelAnswers} />
+        <ConsentSheet generatedNotice={modelAnswers} />
       </div>
     </div>
   )

@@ -84,6 +84,7 @@ The default instructions (used unless `APP_TALK_INSTRUCTIONS` is set) tell the c
 - never claim to be, or imitate, a real or famous person;
 - stay family-friendly, and refuse harmful, sexual, hateful, dangerous or illegal requests;
 - when the visitor talks about suicide or self-harm, answer with care and point them to a crisis line;
+- when somebody is in danger right now, tell the visitor to call their local emergency number at once;
 - not ask for personal details;
 - give no medical, legal or financial advice beyond common sense.
 

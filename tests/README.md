@@ -85,7 +85,7 @@ The test waits for what the page shows or for where the avatar is, and for no se
 avatar, its body and its hands in the scene, through what three.js tells its developer tools. The app has no test code
 for this.
 
-It runs with the three other scenarios, which are described in [TESTING-PIPELINE.md](../docs/TESTING-PIPELINE.md#verticals-l4-scenario-specs):
+It runs with the four other scenarios, which are described in [TESTING-PIPELINE.md](../docs/TESTING-PIPELINE.md#verticals-l4-scenario-specs):
 
 ```bash
 pnpm test:l4

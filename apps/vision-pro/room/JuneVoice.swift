@@ -401,6 +401,10 @@ struct JuneVoicePanel: View {
             } else {
                 // The web app says the same above its message box.
                 Text("You are talking to an AI, not a person. It can be wrong.").font(.callout)
+                // No list of phrases is at work here, so the numbers are always in sight.
+                Text(
+                    "In danger? Call 911, 999 or 112. Thinking of suicide? In the US and Canada, call or text 988. Elsewhere, findahelpline.com."
+                ).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 if !voice.question.isEmpty { Text(voice.question).foregroundStyle(.secondary).lineLimit(4) }
                 Text(voice.caption).font(.headline).lineLimit(8).fixedSize(horizontal: false, vertical: true)
                 if voice.phase == .offline {

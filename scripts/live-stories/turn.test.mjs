@@ -44,11 +44,12 @@ test('Four distinct roles, voices, rigs and scenes', () => {
   for (const f of ['code', 'id', 'name', 'voice', 'role']) assert.equal(new Set(stories.map((s) => s[f])).size, 4)
   for (const s of stories) assert.ok(messages(s, [], 'Question')[0].content.includes(s.name))
 })
-test('No role claims to be human, and each points to a crisis line', () => {
+test('No role claims to be human, and each points to a crisis line and to the emergency number', () => {
   for (const s of [...stories, room]) {
     const [{ content }] = messages(s, [], 'Question')
     assert.match(content, /You are an AI\. Never claim to be human\./)
     assert.match(content, /suicide or self-harm.* crisis line: nine eight eight.* find a helpline dot com/)
+    assert.match(content, /in danger right now, .*tell them to call their local emergency number at once/)
   }
 })
 test('Only completed pairs enter the next request, in order', () => {

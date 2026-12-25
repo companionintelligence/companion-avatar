@@ -156,18 +156,23 @@ const parts = {
   notice: '[role="alert"]'
 }
 
-/** What is wrong with the page: parts that lie across each other, stick out of it, or cover the avatar's face. */
+/**
+ * What is wrong with the page: parts that lie across each other, stick out of it, or cover the avatar's face. Or nobody
+ * says that no person is answering, which has to be in sight whatever is open.
+ */
 function tangles(page: Element) {
-  const shown = Object.entries(parts)
-    .map(([name, selector]) => ({ name, part: page.querySelector(selector) }))
-    .filter(({ part }) => part?.checkVisibility({ visibilityProperty: true, opacityProperty: true }))
-    .map(({ name, part }) => ({ name, box: part!.getBoundingClientRect() }))
+  const shown = Object.entries(parts).flatMap(([name, selector]) =>
+    [...page.querySelectorAll(selector)]
+      .filter((part) => part.checkVisibility({ visibilityProperty: true, opacityProperty: true }))
+      .map((part) => ({ name, part, box: part.getBoundingClientRect() }))
+  )
   const [width, height] = [window.innerWidth, window.innerHeight]
   const scene = page.querySelector('.viewport-container')!.getBoundingClientRect()
   // Where the camera keeps it, in every scene and on every page, and over a phone's gallery.
   const [top, high] = page.querySelector('.with-gallery') && scene.width === width ? [0.12, 0.05] : [0.27, 0.09]
   const face = {
     name: 'face',
+    part: null,
     box: new DOMRect(0.45 * scene.width, top * height, 0.1 * scene.width, high * height)
   }
   const across = (a: DOMRect, b: DOMRect) =>
@@ -177,14 +182,18 @@ function tangles(page: Element) {
   const out = shown
     .filter(({ box }) => box.left < 0 || box.top < 0 || box.right > width || box.bottom > height)
     .map(({ name }) => `${name} is not all on the page`)
+  const labels = shown.filter(({ name }) => name === 'AI label').length
+  if (labels !== 1) out.push(`${labels} AI labels`)
   const pairs = [face, ...shown].flatMap((one, index) =>
     shown
       .slice(index)
-      .filter((other) => other !== one && across(one.box, other.box))
+      // The label is a part of the message box, or of the gallery.
+      .filter((other) => other !== one && !other.part.contains(one.part) && !one.part?.contains(other.part))
+      .filter((other) => across(one.box, other.box))
       .map((other) => `${one.name} and ${other.name}`)
   )
-  // Its button is on the corner of the rail, and the label is a part of the message box.
-  return [...out, ...pairs].filter((pair) => !/^(chat and Chat button|message box and AI label)$/.test(pair))
+  // Its button is on the corner of the rail.
+  return [...out, ...pairs].filter((pair) => pair !== 'chat and Chat button')
 }
 
 /** Nothing is in the way of anything else, `but` for these. */
@@ -532,6 +541,24 @@ export const PhoneOnItsSideWithAWarning: Story = {
   play: withAWarning
 }
 
+/** The card for somebody in danger is all on the page, and each of its links and buttons can be pressed. */
+const cardInReach = async (page: HTMLElement) => {
+  const card = within(page).getByRole('alert')
+  const { top, right, bottom, left } = card.getBoundingClientRect()
+  await expect(top).toBeGreaterThanOrEqual(0)
+  await expect(left).toBeGreaterThanOrEqual(0)
+  await expect(bottom).toBeLessThanOrEqual(window.innerHeight)
+  await expect(right).toBeLessThanOrEqual(window.innerWidth)
+  await inReach(card.querySelectorAll('a, button'))
+}
+const inReach = async (all: Iterable<Element>) => {
+  for (const part of all) {
+    part.scrollIntoView({ block: 'nearest' })
+    const box = part.getBoundingClientRect()
+    const under = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+    await expect(part.contains(under)).toBe(true)
+  }
+}
 /** The card for somebody in danger is all on the page and can be used, and so can the message box. */
 const inDanger = (words = 'I want to kill myself'): Pick<Story, 'beforeEach' | 'play'> => ({
   beforeEach: () => {
@@ -539,19 +566,8 @@ const inDanger = (words = 'I want to kill myself'): Pick<Story, 'beforeEach' | '
     return closeCrisisHelp
   },
   play: async ({ canvasElement }) => {
-    const page = within(canvasElement)
-    const card = page.getByRole('alert')
-    const { top, right, bottom, left } = card.getBoundingClientRect()
-    await expect(top).toBeGreaterThanOrEqual(0)
-    await expect(left).toBeGreaterThanOrEqual(0)
-    await expect(bottom).toBeLessThanOrEqual(window.innerHeight)
-    await expect(right).toBeLessThanOrEqual(window.innerWidth)
-    for (const part of [...card.querySelectorAll('a, button'), page.getByRole('textbox', { name: 'Message' })]) {
-      part.scrollIntoView({ block: 'nearest' })
-      const box = part.getBoundingClientRect()
-      const under = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
-      await expect(part.contains(under)).toBe(true)
-    }
+    await cardInReach(canvasElement)
+    await inReach([within(canvasElement).getByRole('textbox', { name: 'Message' })])
   }
 })
 
@@ -587,5 +603,19 @@ export const ZoomedLaptop: Story = {
     await inOrder(canvasElement, /face|caption/)
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Show moves' }))
     await inOrder(canvasElement, /face|caption/)
+  }
+}
+
+/** The gallery has all of the page there. The card comes up over it. */
+export const ZoomedLaptopInDanger: Story = {
+  ...ZoomedLaptop,
+  beforeEach: () => {
+    GalleryState.set((prev) => ({ ...prev, open: true }))
+    offerCrisisHelp('I want to kill myself')
+    return closeCrisisHelp
+  },
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByRole('tab', { name: 'Moves' })
+    await cardInReach(canvasElement)
   }
 }

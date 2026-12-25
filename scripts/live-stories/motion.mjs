@@ -1,6 +1,7 @@
 // Only finalized visitor input can request movement. Neither model text nor
 // partial speech hypotheses reach this parser. The grammar is the app's own, so
 // a phrase means the same thing typed, spoken here, or said in a headset.
+import { dangersIn } from '../../packages/core/src/services/llm/config/urgentReply.ts'
 import { hear } from '../../packages/engine/src/walk/commands.ts'
 
 // What the Walk page can do. Any other order stays in the conversation.
@@ -24,5 +25,7 @@ export function visitorTurn(story, transcript, walk) {
   if (walk === undefined) return { question: transcript }
   if (walk !== 'mixed' && walk !== 'only') throw Error('Invalid voice mode')
   const { motion, question } = splitMotion(transcript, story.name)
-  return { motion, question: walk === 'only' ? '' : question }
+  if (walk === 'only') return { motion, question: '' }
+  // "My dad collapsed. Stop!" stops the avatar, and is answered all the same, as in the app (useAgent.ts).
+  return { motion, question: dangersIn(transcript).length ? transcript.trim() : question }
 }

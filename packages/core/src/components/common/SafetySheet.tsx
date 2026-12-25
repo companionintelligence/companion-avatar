@@ -71,11 +71,14 @@ function SafetyCard({
           <EmergencyNumbers />
           <h3>What this app does</h3>
           <p>
-            It looks for messages about suicide, self-harm, eating disorders and emergencies, answers them
-            itself before any AI model does, and shows these numbers. It understands English, and for suicide
-            and self-harm Spanish too, and it misses many. It cannot call anybody, and it tells nobody.
+            It looks for messages about suicide, self-harm, eating disorders and emergencies, and shows a card
+            with numbers to call. In the chat it also answers them itself, before any AI model does. It
+            understands English, and for suicide and self-harm Spanish too, and it misses many. It cannot call
+            anybody, and it tells nobody.
           </p>
-          <p>While an AI model answers, the avatar says at the start and every hour that it is an AI.</p>
+          <p>
+            While an AI model answers in the chat, the avatar says at the start and every hour that it is an AI.
+          </p>
           <p>
             <a href={SAFETY_PAGE_URL} target="_blank" rel="noopener noreferrer" onClick={openInAppBrowser}>
               More about this, and the numbers to send on

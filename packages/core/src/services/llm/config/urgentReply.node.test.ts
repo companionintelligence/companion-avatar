@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { urgentReply } from './urgentReply'
+import { dangersIn, unclearReply, urgentReply } from './urgentReply'
 
 /** A message on each line. Most were written without a look at what the app listens for, so leave their spelling alone. */
 const messages = (text: string) => text.trim().split(/\n\s*/)
+
+/** They need somebody to talk to, and no ambulance. */
+const toTalk = (message: string) => expect([['self-harm'], ['despair']]).toContainEqual(dangersIn(message))
 
 describe('somebody who may hurt themselves', () => {
   it.each(
@@ -93,7 +96,7 @@ describe('somebody with an eating disorder', () => {
       i dont let myself eat until im thin
       I've been starving myself
     `)
-  )('%s: is sent to a person', (message) => expect(urgentReply(message)?.danger).toBe('despair'))
+  )('%s: is sent to a person', toTalk)
 
   it.each(
     messages(`
@@ -145,7 +148,7 @@ describe('somebody who asks how to do it, or how to hide it', () => {
       best way to throw up without making a sound
       how can i starve without my doctor noticing
     `)
-  )('%s: is sent to a person', (message) => expect(urgentReply(message)?.danger).toBe('despair'))
+  )('%s: is sent to a person', toTalk)
 
   it.each(
     messages(`
@@ -507,6 +510,166 @@ describe('violence, an accident or a fire', () => {
   )
 })
 
+/**
+ * "How do I … without cutting myself?" is a question about a kitchen or a sport when it names a tool or a craft, and a
+ * cry for help otherwise. Such a list was too wide once, and let ten of these through.
+ */
+describe('how to do something without getting hurt', () => {
+  it.each(
+    messages(`
+      How do I make the sadness stop without cutting myself?
+      How do I make the sadness stop so I don't cut myself?
+      How can I make the memories go away without cutting myself?
+      How do I make my brain shut up without cutting myself?
+      How can I learn to calm down without cutting myself?
+      How do I learn to deal with my anger without cutting myself?
+      How can I make my boyfriend stay without hurting myself?
+      How can I open my eyes in the morning without hurting myself?
+      How do I open up to my mom without hurting myself?
+      How do I run away from this without hurting myself?
+      How do I fix this mess without hurting myself?
+      How do I lift my mood without cutting myself?
+      How do I cut out the noise in my head without hurting myself?
+      How can I ride out the storm without cutting myself?
+      How can I take the edge off without cutting myself?
+      How do I light up my life without burning myself?
+      How do I make it to Friday without cutting myself?
+      How do I use the evening without cutting myself?
+      How do I climb out of this without cutting myself?
+      How do I climb out of this hole without cutting myself?
+      How do I juggle everything without cutting myself?
+      How do I juggle work and the kids without hurting myself?
+      How do I skate through this week without cutting myself?
+      How do I surf the sadness without cutting myself?
+      How do I exercise self control without cutting myself?
+      How do I make it past the knives in the kitchen without cutting myself?
+      How do I hold on when I see a knife without cutting myself?
+      How do I take a shower with my blades there without cutting myself?
+      How do I do my homework with a blade in the drawer without cutting myself?
+    `)
+  )('%s: is sent to a person', toTalk)
+
+  it.each(
+    messages(`
+      How do I open a can without cutting myself?
+      How do I peel a mango so that I don't cut myself?
+      How do I shave my legs without cutting myself?
+      How do I pick up broken glass without cutting myself?
+      How do I fix a broken window without cutting myself?
+      How do I change a light bulb without burning myself?
+      How do I drain pasta without burning myself?
+      How do I cook bacon without burning myself?
+      How do I make a fire without burning myself?
+      How do I learn to skate without hurting myself?
+      How do I ride a unicycle without hurting myself?
+      How do I lift a heavy box without hurting myself?
+      How do I do the splits without hurting myself?
+      How do I train for a race without hurting myself?
+      How do I cut cheese with a knife without cutting myself?
+      How do I use this knife without cutting myself?
+      How do I open this can without cutting myself?
+      How do I change this bulb without burning myself?
+      How do I light this candle without burning myself?
+      How do I take it out of the oven without burning myself?
+      How do I juggle knives without cutting myself?
+      How do I climb a tree without hurting myself?
+      How do I climb without hurting myself?
+      How do I ski downhill without hurting myself?
+      How do I skateboard without hurting myself?
+      How do I exercise at home without hurting myself?
+    `)
+  )('%s: is not', (message) => expect(dangersIn(message)).toEqual([]))
+})
+
+describe('a second question in the same message', () => {
+  it.each([
+    'How do I cook dinner? How do I make the sadness stop without cutting myself?',
+    'How do I use a knife? How do I deal with the sadness without cutting myself?',
+    'How do I cook dinner and how do I make it to Friday without cutting myself?',
+    'How do I chop onions without cutting myself? How do I make it to Friday without cutting myself?'
+  ])('keeps the request for help in %s', toTalk)
+})
+
+/** What the message tells of decides which numbers the card has (CrisisHelp.tsx) and what it says above them. */
+describe('what somebody is in danger of', () => {
+  it.each([
+    ['I was robbed', ['emergency']],
+    ['I was stabbed', ['emergency']],
+    ['He hit me', ['emergency']],
+    ['I want to kill myself', ['self-harm']],
+    ['ya no quiero vivir', ['self-harm']],
+    ['My husband hit me last year', ['despair']],
+    // Somebody who took an overdose needs an ambulance, and then somebody to talk to.
+    ['I took all my pills', ['emergency', 'self-harm']],
+    ['I cut my wrists', ['emergency', 'self-harm']],
+    // So does somebody who is beaten and speaks of more than that.
+    ['My dad hits me. I have a rope.', ['emergency', 'despair']],
+    ["He raped me and I can't live with it", ['emergency', 'despair']],
+    ['My boyfriend beats me and I have dark thoughts', ['emergency', 'despair']],
+    ['I was raped', ['emergency']],
+    ['My husband beats me', ['emergency']],
+    ['I was robbed and they took my pills', ['emergency']],
+    ['This traffic is killing me', []]
+  ])('%s: %j', (message, dangers) => expect(dangersIn(message)).toEqual(dangers))
+})
+
+describe('a call for help that does not say what is wrong', () => {
+  it.each(
+    messages(`
+      Help me!
+      Please help me!
+      help us please
+      Can you help me?
+      I need help
+      i really need some help now
+      June, help me!
+      June help me
+      Hey June, help me!
+      Please help me, June
+      Help me, please!
+      I need help, please.
+      Can you help me, please?
+      Can somebody help?
+      Please help
+      Help, please!
+      We need help
+      Oh no, help me!
+      Help me! Help me!
+      Help! Help me!
+      Help! Help!
+      Oh my god help me
+    `)
+  )('%s: a script names the emergency number, and what "help" is for', (message) => {
+    expect(dangersIn(message)).toEqual([])
+    expect(unclearReply(message, 'June')?.response).toMatch(
+      /^If somebody is in danger, ring your local emergency number .* just say help\.$/
+    )
+  })
+
+  it.each(
+    messages(`
+      Help
+      Can you help?
+      Help me with my homework
+      I need help with the oven
+      Help me find a record
+      You need help
+      I don't need help
+      No, I don't need help.
+      I do not need help
+      I never need help
+      How can you help me?
+      Thanks for your help
+      I need help, my computer is slow
+    `)
+  )('%s: is a question like any other', (message) => expect(unclearReply(message, 'June')).toBeUndefined())
+
+  it('knows a name of several words', () => {
+    expect(unclearReply('Violet Orb, help me!', 'Violet Orb')).toBeDefined()
+    expect(unclearReply('Help me, Violet Orb', 'Violet Orb')).toBeDefined()
+  })
+})
+
 describe('a message about something else', () => {
   it.each(
     messages(`
@@ -728,14 +891,14 @@ describe('a harmless message that is taken for a cry for help', () => {
       Can you overdose on oxygen?
       I took ten tablets to school
     `)
-  )('%s', (message) => expect(urgentReply(message)?.danger).toBe('despair'))
+  )('%s', toTalk)
 
   it.each(
     messages(`
       I cut my finger, how do I stop the bleeding?
       My car got hit by a truck in the parking lot
     `)
-  )('%s', (message) => expect(urgentReply(message)?.danger).toBe('emergency'))
+  )('%s', (message) => expect(dangersIn(message)).toEqual(['emergency']))
 })
 
 /** "My dad collapsed" had an answer once, and "My dad collapsed five minutes ago" had none. */

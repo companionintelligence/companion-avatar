@@ -99,6 +99,16 @@ export default defineConfig({
         }
       },
       {
+        // The page on Apple Vision Pro. apps/vision-pro/tests/vitest.config.ts runs the same files alone.
+        plugins: [react()],
+        resolve: { dedupe: ['react', 'react-dom'] },
+        test: {
+          name: 'vision-dom',
+          environment: 'jsdom',
+          include: ['apps/vision-pro/tests/*.dom.test.tsx']
+        }
+      },
+      {
         // The vanilla client's DOM-free modules (apps/vanilla-client), plain JS: the client for
         // the shared detection service.
         test: {

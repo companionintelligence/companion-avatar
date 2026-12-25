@@ -611,6 +611,27 @@ describe('one way to cancel a turn', () => {
     expect(FakeSource.started[0].stopped).toBe(false)
   })
 
+  // The page says from then on that no AI is answering.
+  it('a change to the scripted demo cancels the reply', async () => {
+    const mounted = await mountAgent()
+    await startStory(mounted)
+    mounted.rerender(config({ llm: { llm_provider: 'script', activation_state: 'demo-only' } }))
+    await flush()
+    await expectStoryCancelled()
+  })
+
+  it('and one that has not begun yet', async () => {
+    const mounted = await mountAgent()
+    await type(mounted, 'tell me a story')
+    mounted.rerender(config({ llm: { llm_provider: 'script', activation_state: 'demo-only' } }))
+    await flush()
+    expect(chats[0].signal?.aborted).toBe(true)
+    await chats[0].breath(FIRST)
+    await chats[0].done()
+    expect(speeches.filter(({ text }) => text.includes('fox'))).toEqual([])
+    expect(mounted.agent().state.llmThinking).toBe(false)
+  })
+
   it('a barge-in cancels the reply', async () => {
     const mounted = await mountAgent()
     await startStory(mounted)
@@ -1506,9 +1527,9 @@ describe('foreground-only voice replies', () => {
   })
 })
 
-describe('where to find help, when the person says that they may hurt themselves', () => {
-  const helpShown = () => renderHook(() => useCrisisHelp()).result.current
+const helpShown = () => renderHook(() => useCrisisHelp()).result.current
 
+describe('where to find help, when the person says that they may hurt themselves', () => {
   it('comes up for typed words, which the app answers itself, and the conversation goes on', async () => {
     const mounted = await mountAgent()
     await type(mounted, 'What time is it?')
@@ -1564,6 +1585,28 @@ describe('where to find help, when the person says that they may hurt themselves
     await transcriptions[1].respond('I want to kill myself')
     expect(chats).toHaveLength(0)
     expect(helpShown()).toBe(true)
+  })
+
+  // Their words wait in the message box then, and may never be sent.
+  describe('with "Send when you pause" off', () => {
+    const held = { autoSubmitEnabled: false }
+
+    it('comes up for words from the browser’s recognizer', async () => {
+      await mountAgent(config(held))
+      await say('water the plants')
+      expect(helpShown()).toBe(false)
+      await say('I want to kill myself')
+      expect(helpShown()).toBe(true)
+      expect(chats).toHaveLength(0)
+    })
+
+    it('comes up for a remote transcript', async () => {
+      await mountAgent(remoteConfig(held))
+      await utter()
+      await transcriptions[0].respond('I want to kill myself')
+      expect(helpShown()).toBe(true)
+      expect(chats).toHaveLength(0)
+    })
   })
 
   it('comes up for words an app hands over itself, and not for a prompt of the app’s own', async () => {

@@ -37,8 +37,8 @@ The reusable gem from the reference monorepo was its **surface abstraction**, no
   post-processing, WebXR foveation, `preferWebGPU`, target FPS).
 
 Wired in:
-- `apps/vision-pro/src/App.tsx` places its panels in space when `detectSurfaceSync()` says
-  `vision-pro`. It draws with WebGL. No app reads `presetFor` yet (phase 3).
+- `apps/vision-pro/src/App.tsx` keeps its panels on the page. It draws with WebGL. No app reads `presetFor` yet
+  (phase 3).
 - `apps/vision-pro/src/main.tsx` calls the **real** `initScene()` from
   `@webspatial/react-sdk` (v1.1.0) — dynamic-imported and guarded to the vision-pro
   surface, so the plain-browser build never loads or runs the spatial-OS init.
@@ -58,7 +58,9 @@ Surface/capabilities/presets seam + surface-aware WebGPU + guarded `initScene`. 
 Today the whole app renders as one spatialized WebGL window. Lift the 2D UI into
 WebSpatial volumes so the avatar and the chat/controls occupy real 3D space:
 - Wrap `ChatPanel` / `ControlOverlay` in `SpatializedContainer` (from `@webspatial/react-sdk`)
-  with `--xr-background-material` (already set transparent in `index.css`).
+  with `--xr-background-material` (already set transparent in `index.css`). Each needs an element with a size of its own.
+  The panels had `enable-xr` on an element around them, which had no height because they are placed by `position`. The
+  layer is as large as that element, so in the scenes without a guide none of them could be seen.
 - Give the avatar its own volume; anchor chat as a follow-panel.
 - Drive camera/head pose from `SpatialMonitor` (head-coupled framing already exists via
   `AvatarModel.onHeadLocated`).

@@ -1533,6 +1533,9 @@ describe('ordinary talk in the words of an order', () => {
     // Questions, wishes and agreement.
     'Follow me so far?',
     'Can you help?',
+    // It may be a cry for help, and then a list of movements is no answer.
+    'Help me!',
+    'Please help me',
     'Can you walk?',
     'I want you to be happy',
     'Show me how to stop',

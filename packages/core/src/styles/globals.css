@@ -230,10 +230,11 @@
   /* All in the row are 3rem high. */
   --row-top: 4.75rem;
   --composer-bottom: var(--row-top);
-  --caption-bottom: calc(
+  --on-the-composer: calc(
     var(--composer-bottom) + var(--composer-lift, 0rem) + var(--composer-height, 3rem) + 0.5rem +
       env(safe-area-inset-bottom)
   );
+  --caption-bottom: var(--on-the-composer);
   /* Between the console of a scene and the chat. */
   --caption-width: clamp(16rem, 100% - 37rem, 42rem);
   /* Between Controls and Move. */
@@ -285,12 +286,9 @@
     --pill-width: calc(100% - 9rem - env(safe-area-inset-left) - env(safe-area-inset-right));
   }
 }
-/* On a phone no higher than most the strip takes the place of the message box, or the avatar's face would not be seen. */
+/* Hide only the input under the move strip. Keep the AI notice visible. */
 @media (max-height: 639px) and (orientation: portrait), (max-height: 799px) and (max-width: 560px) {
-  .viewport-container:has(> .move-panel) {
-    --caption-bottom: calc(var(--row-top) + var(--strip-height, 6.75rem) + 0.5rem + env(safe-area-inset-bottom));
-  }
-  .viewport-container:has(> .move-panel) > .composer {
+  .viewport-container:has(> .move-panel) .chat-box {
     display: none;
   }
 }
@@ -319,9 +317,9 @@
   }
   /* The control bar takes the whole of the bottom. */
   .viewport-container.controls-open {
-    --caption-bottom: calc(1.75rem + var(--bar-height, 5.5rem) + env(safe-area-inset-bottom));
+    --caption-bottom: var(--on-the-composer);
   }
-  .controls-open > .composer {
+  .controls-open .chat-box {
     display: none;
   }
 }
@@ -469,7 +467,7 @@
   background: var(--ring);
 }
 @media (max-height: 500px) and (min-width: 561px) and (orientation: landscape) {
-  .viewport-container .chat-composer {
+  .viewport-container:not(.controls-open) .chat-composer {
     right: calc(7.75rem + env(safe-area-inset-right));
     bottom: calc(var(--composer-bottom) + env(safe-area-inset-bottom));
     left: var(--composer-left);
@@ -1209,6 +1207,7 @@
   flex: none;
   align-items: center;
   justify-content: space-between;
+  gap: 0.5rem;
   padding: calc(0.5rem + env(safe-area-inset-top)) 0.5rem 0 1rem;
 }
 .gallery h2,
@@ -1287,6 +1286,17 @@
 }
 .gallery .gallery-grip {
   display: none;
+}
+/* Who, or what, is answering (AiLabel). It is here only where the gallery hides the message box, which has it too. */
+.gallery .ai-label {
+  left: auto;
+  z-index: 1;
+  display: none;
+  flex: 0 1 15.5rem;
+  margin: 0 0 0 auto;
+  padding: 0.1875rem 0.5rem;
+  font-size: 0.75rem;
+  transform: none;
 }
 .gallery [role='tablist'] {
   display: flex;
@@ -1465,15 +1475,26 @@
     height: 88vh;
   }
   .gallery header {
-    padding-top: 0.75rem;
+    padding-top: 1.5rem;
   }
+  /* A button does not stretch between its edges, so it needs its size. */
   .gallery .gallery-grip {
     position: absolute;
-    inset: 0 3.5rem 0 0;
+    top: 0;
+    left: 0;
     display: block;
+    width: calc(100% - 3.5rem);
+    height: 100%;
     border: 0;
     background: transparent;
     touch-action: none;
+  }
+  .gallery .ai-label {
+    display: flex;
+  }
+  /* The line is as high as a finger here, and above it is the grip. */
+  .gallery .ai-label::after {
+    content: none;
   }
   .gallery-grip::before {
     content: '';
@@ -1496,6 +1517,13 @@
   :root:not([data-over-camera]) .with-gallery :is(.bay-console, .composer) {
     display: none;
   }
+  .gallery .ai-label {
+    display: flex;
+  }
+  /* The gallery carries the notice, so no input or label occupies the space above the controls. */
+  :root:not([data-over-camera]) .with-gallery > .viewport-container.controls-open {
+    --caption-bottom: calc(var(--composer-bottom) + env(safe-area-inset-bottom));
+  }
 }
 /* On the smallest phones on their side the chat reaches as far as the logo. */
 @media (max-height: 500px) and (max-width: 700px) and (orientation: landscape) {
@@ -1511,8 +1539,8 @@
   .viewport-container {
     --chat-width: 100%;
   }
-  /* The strip of moves takes its place. */
-  .viewport-container:has(> .move-panel) > .composer {
+  /* The strip of moves takes its place, and the line above it that of the scene's panel. */
+  .viewport-container:has(> .move-panel) :is(.chat-box, .bay-console) {
     display: none;
   }
   .gallery {
@@ -1523,6 +1551,10 @@
   }
   .with-gallery > .viewport-container {
     visibility: hidden;
+  }
+  /* But not where to find help, nor a question that waits for an answer. Those lie over the gallery. */
+  .with-gallery > .viewport-container > :is([data-private], :has(> .sheet)) {
+    visibility: visible;
   }
 }
 /* No room for the captions. The chat has the same words. */
@@ -1550,8 +1582,9 @@
   visibility: hidden;
 }
 /* What somebody types in stays, however low the keyboard makes the page. */
-.viewport-container:has(> .composer :focus) > .composer,
-[data-keyboard='message'] .viewport-container > .composer {
+.viewport-container:has(> .composer .chat-box :focus) > .composer,
+.viewport-container .chat-box:focus-within,
+[data-keyboard='message'] .viewport-container :is(.composer, .chat-box) {
   display: block;
 }
 /* A phone on its side has room for the avatar there, but not for the captions or the logo as well. */
@@ -2009,6 +2042,10 @@
   font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
+}
+/* The website paints a link under the pointer in this button's own colour, and the number would be gone. */
+.helplines a:hover {
+  color: var(--primary-foreground);
 }
 .helplines a:focus-visible {
   outline: 0.125rem solid var(--ring);

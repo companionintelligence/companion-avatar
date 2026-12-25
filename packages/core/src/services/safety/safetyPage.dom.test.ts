@@ -37,6 +37,10 @@ describe('the page about safety on the web', () => {
     expect(said).toContain('AI companions may not be suitable for some people under 18.')
     expect(said).toContain('It understands English, and for suicide and self-harm Spanish too, and it misses many')
     expect(said).toContain('It cannot call anybody, and it tells nobody.')
+    // There the card comes up, and the words are the model's (session.ts, talkService.ts).
+    expect(said).toContain('In “Talk live” and “Live stories”, and when you talk on the Walk page, the AI model answers.')
+    // JuneVoice.swift has the numbers on her panel instead.
+    expect(said).toContain('June’s room on Apple Vision Pro has no such list.')
   })
 
   it('can be found', () => {

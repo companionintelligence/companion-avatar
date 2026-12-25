@@ -20,6 +20,7 @@ import { defaultVadConfig, type VADConfig, type VADResult } from './vad/vadConfi
 import { defaultTTSConfig, type TTSConfig, type WhisperData } from './tts/ttsConfig'
 import { defaultSTTConfig, type STTConfig } from './stt/sttConfig'
 import { defaultLLMConfig, type LLMConfig } from './llm/config/llmConfig'
+import { dangersIn } from './llm/config/urgentReply'
 import { resetActiveFace } from './face/faceCompositorRegistry'
 import { beginTurn, mark as markLatency } from './telemetry/latency'
 import { transcribeRemote } from './stt/remoteStt'
@@ -628,7 +629,9 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
     // An order to the avatar's body is carried out here, and never waits for a model. What is left of the
     // sentence is conversation.
     const heard = takeOrders(text, characterName(avatar))
-    if (heard && !heard.question) {
+    // "I cut myself, please stop" stops the avatar, and is answered all the same (llmService.ts).
+    const danger = dangersIn(text).length > 0
+    if (heard && !heard.question && !danger) {
       const { actions } = heard
       const answer = StageState.get().ready ? acknowledge(actions, isOrbAvatarSource(avatar)) : putOff(actions)
       assentRef.current = answer ?? ''
@@ -636,7 +639,7 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
       return
     }
     llmService.actions.processUserInput({
-      text: heard?.question ?? text,
+      text: (!danger && heard?.question) || text,
       human: true,
       final: true,
       bargein: appConfig.bargeInEnabled,
@@ -646,6 +649,8 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
 
   /** What the user has said: the next turn, or with Auto-submit off, words for the message box. A stop never waits. */
   const takeSpoken = (text: string, transcript = false) => {
+    // Now, because words for the message box may never be sent.
+    if (!transcript) offerCrisisHelp(text)
     if (!appConfig.autoSubmitEnabled && !asksToStop(text, characterName(avatar))) return setDictated({ text })
     markLatency('stt-final')
     startTurn(text, transcript)
@@ -690,14 +695,19 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
     []
   )
 
-  // Another avatar neither finishes what the last one was saying, nor says it in its own voice.
-  const speakerRef = useRef(avatar)
+  // Another avatar neither finishes what the last one was saying, nor says it in its own voice. Nor does a model's
+  // answer go on once the replies are scripted, or begin, because the page says from then on that no AI is answering.
+  const scripted = llmConfig.llm_provider === 'script'
+  const speakerRef = useRef({ avatar, scripted })
   useEffect(() => {
-    if (speakerRef.current === avatar) return
-    speakerRef.current = avatar
+    const before = speakerRef.current
+    if (before.avatar === avatar && before.scripted === scripted) return
+    speakerRef.current = { avatar, scripted }
     const turns = turnsRef.current
-    if (replyRef.current.streaming || turns.speakingNow()) turns.cancelTurn()
-  }, [avatar])
+    // A question that waits for its answer is dropped only with the model, not with the avatar.
+    const awaited = scripted && !before.scripted && llmService.state.thinking
+    if (awaited || replyRef.current.streaming || turns.speakingNow()) turns.cancelTurn()
+  }, [avatar, scripted, llmService.state.thinking])
 
   /** `later` has words to send: each request still out ahead of it has TRANSCRIPT_HOLD_MS left, at most. */
   const limitTheWaitFor = (later: PendingTranscript) => {

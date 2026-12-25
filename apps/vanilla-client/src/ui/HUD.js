@@ -18,7 +18,7 @@ export class HUD {
       'splash', 'splash-status', 'status-backend', 'dot-backend', 'status-agent',
       'dot-agent', 'status-detect', 'dot-detect', 'btn-camera', 'btn-come',
       'btn-ar', 'btn-vr', 'btn-settings', 'settings', 'chat-log', 'chat-input',
-      'ptt-btn', 'pip', 'toasts', 'crisis-layer', 'crisis-help', 'crisis-close',
+      'ptt-btn', 'pip', 'toasts', 'crisis-layer', 'crisis-help', 'crisis-emergency', 'crisis-talk', 'crisis-close',
       'set-ai-base', 'set-ai-model', 'set-ai-key', 'set-avatar', 'set-tts',
       'set-stt', 'set-frames', 'set-detect', 'set-proactive', 'set-save', 'set-reset',
     ]) {
@@ -240,8 +240,15 @@ export class HUD {
     this.events.on('stt-error', (msg) => this.toast(msg));
     this.events.on('toast', (msg) => this.toast(msg));
     followVisibleArea(el['crisis-layer']);
-    this.events.on('crisis-help', () => { el['crisis-help'].hidden = false; });
-    el['crisis-close'].addEventListener('click', () => { el['crisis-help'].hidden = true; });
+    // A second danger adds to the first, and nothing goes until the card is closed.
+    this.events.on('crisis-help', (dangers) => {
+      if (dangers.includes('emergency')) el['crisis-emergency'].hidden = false;
+      if (dangers.some((danger) => danger !== 'emergency')) el['crisis-talk'].hidden = false;
+      el['crisis-help'].hidden = false;
+    });
+    el['crisis-close'].addEventListener('click', () => {
+      for (const part of ['crisis-help', 'crisis-emergency', 'crisis-talk']) el[part].hidden = true;
+    });
     this.events.on('flat-detections', (detections) => this.drawPipDetections(detections));
   }
 }

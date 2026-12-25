@@ -2,7 +2,9 @@ import { useSimpleStore } from '@hexafield/simple-store/react'
 import { X } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type FC, type KeyboardEvent, type RefObject } from 'react'
 
+import { useAnswerNotice } from '../../services/llm/useModelAnswers'
 import { StageState } from '../../services/stage'
+import { AiLabel } from '../chat/AiLabel'
 import type { GalleryProps } from './Gallery'
 import { GalleryState, SECTIONS, closeGallery, showSection, type Section } from './galleryState'
 import { MovesSection } from './MovesSection'
@@ -71,6 +73,7 @@ export default function GalleryPanel(props: GalleryProps) {
   const panel = useRef<HTMLElement>(null)
   const tabs = useRef<HTMLDivElement>(null)
   const { Body } = sections[section]
+  const notice = useAnswerNotice()
 
   useEffect(() => {
     if (pressed) tabs.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus()
@@ -122,6 +125,8 @@ export default function GalleryPanel(props: GalleryProps) {
       <header>
         <h2>Gallery</h2>
         <Grip sheet={panel} tall={tall} onTall={setTall} />
+        {/* Seen where the gallery hides the message box, which has the same line. */}
+        <AiLabel notice={notice} />
         <button type="button" className="gallery-close" aria-label="Close the gallery" onClick={closeGallery}>
           <X size={18} aria-hidden />
         </button>

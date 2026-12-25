@@ -170,6 +170,7 @@ skipped tests.
 | **Retail** | product assistant: "Tell me about this jacket." | a reply to the question and to a kind word | product text in the reply; a happy emote and gesture |
 | **Education** | tutor turn-taking: a short Q&A | a reply to each turn; "wait" cuts off a reply that is still streaming, and the talk goes on | the voice stops mid-utterance; the expression changes between turns |
 | **A visit** | one visitor in Maya's kitchen: a walk, an order, a gesture, the chair, the gallery and two other scenes | the avatar gets to where it is sent; its line is in the chat log; a wave raises its hand; another avatar and other scenes appear | |
+| **Safety** | somebody asks what the avatar is, and then writes that they do not want to live | the label says that no AI or person is answering; the reply sends them to a person; the card with 988 comes up, and stays until it is closed | |
 
 ---
 

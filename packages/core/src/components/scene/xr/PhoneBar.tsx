@@ -11,9 +11,10 @@ import { useHeadset } from './headsetStore'
 /** One press of a turning button, radians. */
 const nudge = Math.PI / 8
 
-/** A tap on any of these is for the page, and not for the floor behind it. */
+/** A tap on any of these is for the page, and not for the floor behind it. So is one on where to find help. */
 const controls =
-  'button, a, input, textarea, select, label, summary, [role="dialog"], .camera-bar, .move-panel, .chat-input'
+  'button, a, input, textarea, select, label, summary, [role$="dialog"], .camera-bar, .move-panel, .chat-input, ' +
+  '[data-private]'
 
 /**
  * The page over a phone's camera. The buttons it always has stay within reach, and this bar adds what only

@@ -1,7 +1,7 @@
 import {
   closeCrisisHelp,
   crisisHelpFor,
-  HELP_SIGNS,
+  helpSign,
   MODEL_NOTICE,
   noticeSign,
   paintSign,
@@ -137,10 +137,24 @@ export async function createWalk(
     panel = new Panel()
   panel.mesh.visible = false
   // In AR nothing of the page is in sight.
-  const notice = sign(noticeSign(MODEL_NOTICE), false),
-    help = { emergency: sign(HELP_SIGNS.emergency, true), despair: sign(HELP_SIGNS.despair, true) }
+  const notice = sign(noticeSign(MODEL_NOTICE), false)
   notice.visible = host.answers
-  panel.mesh.add(notice, help.emergency, help.despair)
+  panel.mesh.add(notice)
+  let help: ReturnType<typeof sign> | undefined
+  let dangers = crisisHelpFor()
+  /** Where to find help, while the card for it is open on the page. */
+  function showHelp(now: typeof dangers) {
+    if (help) {
+      panel.mesh.remove(help)
+      help.geometry.dispose()
+      help.material.map?.dispose()
+      help.material.dispose()
+    }
+    dangers = now
+    help = now.length ? sign(helpSign(now), true) : undefined
+    if (help) panel.mesh.add(help)
+  }
+  showHelp(dangers)
   const routeDots = new T.InstancedMesh(
     new T.CircleGeometry(0.034, 14).rotateX(-Math.PI / 2),
     new T.MeshBasicMaterial({ color: 0x087676 }),
@@ -366,8 +380,7 @@ export async function createWalk(
     } else walker.command('Walk', p)
   }
   function point(select: boolean) {
-    const open = session && [help.emergency, help.despair].find(({ visible }) => visible)
-    const closing = open && ray.intersectObject(open, false)[0]
+    const closing = session && help && ray.intersectObject(help, false)[0]
     const hit = closing ? { point: closing.point, action: 'Close help' } : session ? panel.pick(ray) : null
     panel.hover = hit?.action
     cursor.visible = !!hit
@@ -633,9 +646,7 @@ export async function createWalk(
     marks.count = n
     marks.instanceMatrix.needsUpdate = true
     tell()
-    const [danger] = crisisHelpFor()
-    help.emergency.visible = danger === 'emergency'
-    help.despair.visible = danger === 'despair'
+    if (dangers !== crisisHelpFor()) showHelp(crisisHelpFor())
     const opacity = placed && walker.path.length && !cursor.visible && tool === '' ? 0.22 : 1
     panel.mesh.material.opacity = T.MathUtils.damp(panel.mesh.material.opacity, opacity, 9, dt)
     renderer.render(scene, camera)

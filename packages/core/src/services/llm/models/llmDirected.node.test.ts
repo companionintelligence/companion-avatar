@@ -56,6 +56,14 @@ describe('a reply without a model', () => {
     ['Tell me about this jacket.', 'default']
   ])('%s: %s', async (message, group) => expect(repliesOf(group)).toContain(await ask(message)))
 
+  it.each(['?env=kitchen', '?env=datacenter-1970s', '?env=none'])(
+    'names the emergency number first to somebody who only calls for help (%s)',
+    async (search) => {
+      vi.stubGlobal('window', { location: { search } })
+      expect(await ask('Help me!')).toMatch(/^If somebody is in danger, ring your local emergency number right away\./)
+    }
+  )
+
   it('gives the name of the avatar, unless it only describes one', async () => {
     const before = AvatarState.get()
     const introductions = async (selectedModel: string) => {

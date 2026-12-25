@@ -1,3 +1,4 @@
+import { useSimpleStore } from '@hexafield/simple-store/react'
 import { useEffect, useRef, type CSSProperties } from 'react'
 
 import {
@@ -7,6 +8,7 @@ import {
   useConsentState,
   type ConsentQuestion
 } from '../../services/consent/remoteConsent'
+import { SafetyState } from '../../services/safety/aiNotice'
 import { useVisibleViewportInsets } from '../../utils/useVisibleViewportInsets'
 import { sheetButtonStyle, sheetCardStyle, sheetOverlayStyle, sheetPrimaryButtonStyle } from './sheetStyles'
 import { useModal } from './useModal'
@@ -132,8 +134,10 @@ function ConsentCard({ question, generatedNotice }: { question: ConsentQuestion;
  */
 export const ConsentSheet = ({ generatedNotice = false }: { generatedNotice?: boolean }) => {
   const { question } = useConsentState()
+  const [{ open: numbersOpen }] = useSimpleStore(SafetyState)
   useEffect(() => registerConsentPresenter(), [])
-  if (!question) return null
+  // The question waits while somebody looks for a number to call.
+  if (!question || numbersOpen) return null
   return (
     <ConsentCard
       key={`${question.destination.id} ${question.kind}`}
