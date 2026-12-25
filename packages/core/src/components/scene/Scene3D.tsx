@@ -299,7 +299,8 @@ const SceneContent = ({
             // HRTF just makes a centred figure sound off-axis.
             spatialAudio={inXR}
             selfShadows={quality.avatarSelfShadows}
-            pixelsPerMetre={quality.avatarPixelsPerMetre}
+            // Bay 07 has a close-up from 0.7 m. A phone, whose picture is smaller, has enough for that already.
+            pixelsPerMetre={quality.avatarPixelsPerMetre / (bay && !capabilities.isMobile ? 0.7 : 1)}
             drawnDetail={quality.drawnDetail}
             inRoom={(sceneConfig.environment ?? 'none') !== 'none'}
           />
