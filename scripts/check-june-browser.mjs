@@ -160,6 +160,17 @@ try {
     await xr.exerciseXR(page, button, 'VR')
     await xr.exerciseXR(page, button, 'AR')
   } else {
+    if (vision) {
+      // The message box stands above the control bar, so it can be used while that is open. A trial presses nothing.
+      await button('Show Controls').click()
+      const message = page.getByRole('textbox', { name: 'Message' })
+      await message.click({ trial: true, timeout: 20000 })
+      await message.fill('Hello')
+      await button('Send message').click({ trial: true, timeout: 20000 })
+      await message.fill('')
+      await button('Hide Controls').click()
+      console.log('message box free')
+    }
     await button('Talk to June').click()
     if (vision) await button('Allow').click()
     await button('Send voice').or(page.getByRole('alert')).first().waitFor()
