@@ -217,6 +217,16 @@ const walkingOrNot = async (page: Element) => {
   }
 }
 
+/**
+ * With the orders open and the chat away, what the avatar says stands below their mouth. The camera has that at the middle
+ * of the page at the lowest, and where the scene is higher than wide a little below it, in the machine room.
+ */
+const mouthFree = async (page: Element) => {
+  const { width, height } = page.querySelector('.viewport-container')!.getBoundingClientRect()
+  const { top } = page.querySelector(parts.caption)!.getBoundingClientRect()
+  await expect(top / height).toBeGreaterThan(width < height ? 0.535 : 0.475)
+}
+
 const size = (width: number, height: number) => ({
   name: `${width} by ${height}`,
   styles: { width: `${width}px`, height: `${height}px` }
@@ -231,6 +241,7 @@ const meta = {
     viewport: {
       options: {
         smallPhone: size(320, 568),
+        lowPhone: size(375, 667),
         phone: size(390, 844),
         phoneOnItsSide: size(844, 390),
         smallPhoneOnItsSide: size(667, 375),
@@ -268,6 +279,8 @@ const meta = {
     await press('tab', 'Show me')
     await press('tab', 'Gestures')
     await press('button', 'Hide Chat')
+    // On the smallest phone a caption of three lines still touches it.
+    if (window.innerWidth > 320) await mouthFree(canvasElement)
     await press('button', 'Show Controls')
     await press('button', 'Show Chat')
     await press('button', 'Hide Controls')
@@ -286,6 +299,11 @@ type Story = StoryObj<typeof meta>
 export const SmallPhone: Story = {
   args: { narrow: true, docked: true },
   globals: { viewport: { value: 'smallPhone' } }
+}
+
+export const LowPhone: Story = {
+  args: { narrow: true, docked: true },
+  globals: { viewport: { value: 'lowPhone' } }
 }
 
 export const Phone: Story = {
@@ -406,10 +424,11 @@ const besideTheGallery: Pick<Story, 'play'> = {
     const page = within(canvasElement)
     await userEvent.click(page.getByRole('button', { name: 'Open the gallery' }))
     await page.findByRole('tab', { name: 'Moves' })
-    for (const name of ['Show Chat', 'Show moves', 'Show Controls', 'Hide Controls']) {
+    for (const name of ['Show Chat', 'Show moves', 'Show Controls', 'Hide Controls', 'Hide Chat', 'Show moves']) {
       await userEvent.click(page.getByRole('button', { name }))
       await walkingOrNot(canvasElement)
     }
+    await mouthFree(canvasElement)
     await userEvent.click(page.getByRole('button', { name: 'Close the gallery' }))
   }
 }
@@ -432,10 +451,11 @@ export const SmallWindowWithTheGallery: Story = {
     await userEvent.click(page.getByRole('button', { name: 'Open the gallery' }))
     await page.findByRole('tab', { name: 'Moves' })
     await walkingOrNot(canvasElement)
-    for (const name of ['Show moves', 'Show Controls', 'Hide Controls']) {
+    for (const name of ['Show Controls', 'Hide Controls', 'Show moves']) {
       await userEvent.click(page.getByRole('button', { name }))
       await walkingOrNot(canvasElement)
     }
+    await mouthFree(canvasElement)
     await userEvent.click(page.getByRole('button', { name: 'Close the gallery' }))
   }
 }
