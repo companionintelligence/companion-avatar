@@ -7,8 +7,8 @@
 Not submitted yet. What a reviewer has not seen before:
 
 - **Four more rooms and hosts**, moves and a gallery. All of it is in the app, and the tours use recordings, as June’s does.
-- **What the avatar is.** A label on the message box says “a character” with scripted replies and “an AI” with a model, and never a person. It opens a card with that, the limits of the app and numbers to call. The same is on the [public page](https://avatar.ci.computer/safety/) ([check](../../tests/scenarios/safety.spec.ts)).
-- **Somebody in danger.** When a message says so, the app answers itself, without the model, and shows the numbers ([tests](../../packages/core/src/services/llm/config/urgentReply.node.test.ts), [card](../../packages/core/src/components/common/HelpCard.dom.test.tsx)). It misses much of what people write in their own words, so it is no protection to rely on.
+- **What the avatar is.** A label on the message box says that the replies are scripted, or that an AI gives them, and that no person does. It opens a sheet with that, the limits of the app and numbers to call. The same is on the [public page](https://avatar.ci.computer/safety/) ([check](../../tests/scenarios/safety.spec.ts)).
+- **Somebody in danger.** When a message says so, the app answers itself, without the model, and shows the numbers ([tests](../../packages/core/src/services/llm/config/urgentReply.node.test.ts), [card](../../packages/core/src/components/common/CrisisHelp.dom.test.tsx)). It misses much of what people write in their own words, so it is no protection to rely on.
 
 What leaves the device is what it was in 1.2, so the privacy answers stay as they are.
 

@@ -1,3 +1,4 @@
+import { HelpLayer } from './HelpLayer'
 import { SpatialGuide } from './SpatialGuide'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSimpleStore } from '@hexafield/simple-store/react'
@@ -21,8 +22,9 @@ import {
   ControlOverlay,
   OnboardingOverlay,
   ConsentSheet,
-  HelpCard,
+  CrisisHelp,
   SafetySheet,
+  openSafety,
   ReplyAnnouncer,
   ReportSheet,
   appReportDestination,
@@ -79,7 +81,7 @@ const config = {
  * turns overlays into panels you can look past. Off-device the attribute is inert
  * and the CSS variable is unused, so the browser build is unchanged.
  */
-const PANEL_DEPTH = { chat: 24, controls: 40, logo: 8, sheet: 56 } as const
+const PANEL_DEPTH = { chat: 24, controls: 40, logo: 8, sheet: 56, help: 72 } as const
 
 /** Where the Report control posts: the address the build names in REPORT_ENDPOINT (vite.config.ts). */
 const reportTarget = appReportDestination(__REPORT_ENDPOINT__)
@@ -333,7 +335,13 @@ export const App = () => {
           </div>
         )}
         {!tour && <div {...spatial(PANEL_DEPTH.logo)}><LogoOverlay /></div>}
-        <ChatOverlay config={appState} agent={agent} characterName={avatarName} scripted={!repliesAreGenerated} />
+        <ChatOverlay config={appState} agent={agent} />
+        {/* In front of the sheets: a question about where the chat may go must not hide it. */}
+        {isSpatial && !tour ? (
+          <HelpLayer depth={PANEL_DEPTH.help} onAllNumbers={openSafety} />
+        ) : (
+          <CrisisHelp onAllNumbers={openSafety} />
+        )}
         <div {...spatial(PANEL_DEPTH.controls)}>
           <ControlOverlay
             config={appState}
@@ -367,7 +375,6 @@ export const App = () => {
           onActivationStateChange={setActivationState}
         />
         <div {...spatial(PANEL_DEPTH.sheet)}>
-          <HelpCard message={agent.services.conversation.state.messageMap[agent.services.conversation.state.lastUserMessageId]} />
           <SafetySheet characterName={avatarName} scripted={!repliesAreGenerated} />
           <ConsentSheet generatedNotice />
         </div>

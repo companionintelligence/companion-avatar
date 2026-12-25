@@ -413,7 +413,8 @@ goes and what is sent, and sends nothing until you allow it; Settings withdraws 
 the numbers to call when you need a person. The [safety page](https://avatar.ci.computer/safety/) says what the app does
 when somebody writes that they are in danger, and a [test](packages/core/src/services/safety/safetyPage.dom.test.ts)
 compares it with the app. It is not a crisis service: it knows
-[a list of phrases](packages/core/src/services/llm/config/urgentReply.node.test.ts), in English, and misses many.
+[a list of phrases](packages/core/src/services/llm/config/urgentReply.node.test.ts) in English, some about suicide and
+self-harm [in Spanish](packages/core/src/services/crisis/selfHarmWords.node.test.ts), and misses many.
 
 **Platform scope.** Browser WebXR, the desktop and mobile shells, and the separate Unity headset builds have different capabilities. Test immersive input and audio on the [named target](docs/RELEASE-MATRIX.md) before advertising them. Validate the selected provider and voice service separately from the recorded tour.
 

@@ -1,3 +1,13 @@
+import {
+  closeCrisisHelp,
+  crisisHelpFor,
+  HELP_SIGNS,
+  MODEL_NOTICE,
+  noticeSign,
+  paintSign,
+  SIGN_PIXELS_PER_METRE,
+  type Paragraph
+} from '@ci-avatar/core'
 import * as T from 'three'
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 import { loadBody } from '../live/stage.mjs'
@@ -41,6 +51,8 @@ type Host = {
   direct: () => boolean
   directVoice: () => void
   session?: LiveSession
+  /** An AI model answers. Without one, only voice commands are understood. */
+  answers: boolean
 }
 const outsideArea = 'Step back onto the marked floor'
 
@@ -49,6 +61,20 @@ function companion(position: Point, yaw = 0) {
   const walker = new Walker(position, yaw)
   walker.yields = true
   return walker
+}
+
+/** What the page says itself, as a sign on the panel. The panel hangs farther away than the signs are made for. */
+function sign(paragraphs: Paragraph[], above: boolean) {
+  const map = paintSign(paragraphs)
+  const metres = 1.48 / SIGN_PIXELS_PER_METRE
+  const height = map.image.height * metres
+  const mesh = new T.Mesh(
+    new T.PlaneGeometry(map.image.width * metres, height),
+    new T.MeshBasicMaterial({ map, transparent: true, depthTest: false, depthWrite: false, toneMapped: false })
+  )
+  mesh.position.y = (above ? 1 : -1) * (0.115 + height / 2)
+  mesh.renderOrder = 30
+  return mesh
 }
 
 export async function createWalk(
@@ -110,6 +136,11 @@ export async function createWalk(
   const contact = shadow(),
     panel = new Panel()
   panel.mesh.visible = false
+  // In AR nothing of the page is in sight.
+  const notice = sign(noticeSign(MODEL_NOTICE), false),
+    help = { emergency: sign(HELP_SIGNS.emergency, true), despair: sign(HELP_SIGNS.despair, true) }
+  notice.visible = host.answers
+  panel.mesh.add(notice, help.emergency, help.despair)
   const routeDots = new T.InstancedMesh(
     new T.CircleGeometry(0.034, 14).rotateX(-Math.PI / 2),
     new T.MeshBasicMaterial({ color: 0x087676 }),
@@ -243,6 +274,10 @@ export async function createWalk(
       void session?.end()
       return
     }
+    if (name === 'Close help') {
+      closeCrisisHelp()
+      return
+    }
     if (name === 'Undo') {
       room.manual.pop()
       return
@@ -331,7 +366,9 @@ export async function createWalk(
     } else walker.command('Walk', p)
   }
   function point(select: boolean) {
-    const hit = session ? panel.pick(ray) : null
+    const open = session && [help.emergency, help.despair].find(({ visible }) => visible)
+    const closing = open && ray.intersectObject(open, false)[0]
+    const hit = closing ? { point: closing.point, action: 'Close help' } : session ? panel.pick(ray) : null
     panel.hover = hit?.action
     cursor.visible = !!hit
     focus.visible = false
@@ -596,6 +633,9 @@ export async function createWalk(
     marks.count = n
     marks.instanceMatrix.needsUpdate = true
     tell()
+    const [danger] = crisisHelpFor()
+    help.emergency.visible = danger === 'emergency'
+    help.despair.visible = danger === 'despair'
     const opacity = placed && walker.path.length && !cursor.visible && tool === '' ? 0.22 : 1
     panel.mesh.material.opacity = T.MathUtils.damp(panel.mesh.material.opacity, opacity, 9, dt)
     renderer.render(scene, camera)

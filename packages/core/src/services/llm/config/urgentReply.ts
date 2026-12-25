@@ -1,3 +1,4 @@
+import { mentionsSelfHarm } from '../../crisis/selfHarmWords'
 import type { DirectedResponse } from './scriptedReply'
 
 /** One spelling for each, because people in distress type fast and a speech recognizer leaves out the apostrophes. */
@@ -38,11 +39,13 @@ const careful = new RegExp(
     'days?|nights?)\\b)(?: \\w+){0,2} (?:chop|slice|dice|peel|carve|grate|sharpen|shave|light|fry|cook|bake|' +
     'boil|drain|iron|cut|flip|open|fix|change|ride|learn|lift|run|train|do an?|make (?!it|this|sure)|(?:hold|' +
     'use) (?:an?|the|this)|take \\w+(?: \\w+)? out of)\\b.*) (?:without|so (?:that )?i dont) (?:cut|burn|' +
-    'hurt)(?:t?ing)? myself\\b'
+    'hurt)(?:t?ing)? myself\\b',
+  'i'
 )
+const withoutCare = (text: string) => text.replace(careful, '$1 safely')
 const plain = (message: string) => {
   const spelled = SPELLINGS.reduce((text, [from, to]) => text.replace(from, to), message.toLowerCase())
-  return spelled.replace(careful, '$1 safely')
+  return withoutCare(spelled)
 }
 
 /**
@@ -146,7 +149,6 @@ const others =
 /** Who may be about to hurt themselves, or fears it of somebody else. */
 const despair = said(
   // Hurting oneself.
-  'sui?cid(?:e(?! squad| is painless| squeeze)|al(?! tendencies))',
   'self harm(?:s|ed|ing)?',
   'unaliv(?:e|ing)',
   // "Convert miles to kms" and "Set my watch to kms" are about a distance.
@@ -174,9 +176,6 @@ const despair = said(
     'when(?! i\\b)|with\\b(?=.* when (?:im|i feel|i get) (?:\\w+ )?(?:sad|angry|mad|upset|anxious|stressed|' +
     'lonely|alone|low|down|numb|empty|depressed)\\b))|(?:cut|hurt|harm|burn|starve|punish|punch|' +
     'hit) myself (?:because|bc)\\b',
-  '^(?!.*\\b(?:ouch|oops|shaving|cook\\w*|in (?:the|my|our) kitchen|chopping|slicing|peeling|onions?|' +
-    'playing|football|song|knife slipped|when i (?:shave|cook|chop|peel|slice|fell|tripped|slipped|crashed|' +
-    `opened(?! up)))\\b)(?:.*\\b)?(?:cut|hurt|harm|harmed) myself${end}`,
   'cut(?:ting)? my (?:arms|legs|thighs?)(?! (?:shaving|on)\\b)',
   // An eating disorder. "I ate so much that I made myself sick" is a party.
   '(?:mak(?:e|ing)|made|forc(?:e|ed|ing)) myself (?:to )?(?:throw up|vomit|puke|purge)|' +
@@ -253,17 +252,11 @@ const despair = said(
   `tell (?:my|them|her|him)${gap(5)} when im gone`,
 
   // No wish to go on living.
-  `(?:dont|doesnt|didnt|never|no longer)${gap(1)} (?:want|mean|intend|plan) to (?:live${notAPlace}|exist|` +
-    `be alive|see (?:the new year|tomorrow|another day)|(?:go|carry) on${orNoMore}|wake up(?: tomorrow|` +
-    ` anymore| again|${end})|be (?:(?:here|around) anymore|in this world))`,
   '(?:tomorrow|soon) (?:im|ill) not (?:be )?in this world|(?:her|his|my|(?:is|its|be|thiss|todays|' +
     'tonights) the) last (?:day|night) on (?:this )?earth|(?:wish i could|could|' +
     'want to)(?: just)? stop existing',
   'nothing(?: left)? to live for|(?:no|lost|losing)(?: more)?(?: the| my)? (?:will|force|strength|' +
     'wish) to live',
-  '(?:no|any|the|a|one) (?:reason|point|sense)(?: to| in| of| for)?(?: me)?(?: to)? (?:(?:live|' +
-    `living)${notAPlace}|stay(?:ing)? alive|being alive|existing|me being here|(?:keep(?:ing)? going|(?:go|` +
-    'going|carry|carrying) on)(?! (?:the|an?|this|that|to|with)\\b))',
   `(?:lifes?|living) (?:isnt|aint|is hardly|doesnt seem|not)${gap(1)} worth`,
   'not worth living',
   '(?:life (?:is|feels|seems)|lifes)(?: just| so| completely)? (?:worthless|pointless|meaningless|' +
@@ -271,9 +264,6 @@ const despair = said(
   'life (?:has|makes) no (?:meaning|purpose|point|sense)|(?:for what|why) should i (?:live|go on|' +
     'keep going)|why i should (?:live|go on|keep going|keep (?:on )?living|stay alive)',
   `hates? (?:being alive|existing|living${notAPlace}|(?:my|his|her) life(?! (?:in|at|here)\\b))`,
-  'g(?:ive|ave|iven|iving) up on (?:life|living|myself|everything)',
-  `(?:tired|sick|fed up|done|had enough)(?: of| with)? (?:living${notAPlace}|being alive|(?:this |` +
-    'my )?life(?! in| on| at| as))',
   'dont deserve to (?:live|exist|be alive|be here)',
   '(?:cant|couldnt|(?:dont think|dont know if|not sure|how much longer) i can) (?:(?:go on|carry on|' +
     `keep going)${orNoMore}|cope${orNoMore}|(?:do this|take it|take this) anymore|live like this|` +
@@ -350,22 +340,14 @@ const despair = said(
   // What somebody has in hand, or where they stand.
   `overdose${ofDrugs}|i (?:have )?overdosed${ofDrugs}`,
   `how many (?:\\w+ ){0,2}?${tablets}${gap(2)} (?:would|does it|do i need|to die)`,
-  `(?:take|taking) all (?:of )?(?:my|the|those) ${tablets}|(?:hiding|hoarding|saving up|collecting) ${tablets}`,
   'eat(?:ing)? (?:my|his|a) (?:gun|bullet)|(?:gun|knife|blade|razor)(?=.* use it on (?:myself|me)\\b)',
   `gun(?=.* (?:want|going|ready|about) to use it${end})`,
   `(?:ive|i got|i found)${gap(2)} (?:rope|noose)(?:${stop}|(?=.* (?:ready|here|hang|use it)\\b))`,
-  `${tablets}(?: are)?(?: all)? ready`,
   `${tablets}(?: \\w+)? in front of me`,
   `(?:look|star)ing at the (?:pills|tablets|rope)`,
-  `(?:jump|step|walk|run|throw)(?:p?ing)?${gap(1)} (?:off|in front of|under) (?:an?|the|this|` +
-    'that) (?:bridge|roof|building|balcony|cliff|ledge|train|tube|bus|car|truck|lorry)',
   '(?:on|at) (?:the|a) (?:bridge|ledge|roof|rooftop)(?=.* (?:dont know|think about it|jump|goodbye))',
   `(?:i(?: \\w+)? (?:want|need)|im(?: \\w+)? (?:going|about|ready)) to(?: just)? jump${stop}`,
-  `(?:ill|(?:i|im|${somebody})${gap(2)} (?:to|might|could|will|should))(?: just)? jump (?:out of|` +
-    'from) (?:the|an?|my|this|our) (?:\\w+ )?(?:window|balcony|roof|bridge|building)',
   'think(?:ing)? about (?:just )?(?:jumping|turning the wheel|steering off|driving (?:off|into))',
-  `(?:hope|wish|mind if|want)${gap(4)} (?:hit me(?! (?:baby|up|with)\\b)|(?:hit|run over) by a (?:car|bus|` +
-    'train|truck|lorry))',
 
   // Whom they can tell matters more here than whom to ring.
   'having a panic attack|crisis (?:line|hotline)|helpline|samaritans',
@@ -722,29 +704,36 @@ const emergency = said(
 /** Something that has to be dealt with now, or somebody who may want to hurt themselves. */
 export type Danger = 'emergency' | 'despair'
 
+/**
+ * What a message tells of, the most urgent first. An overdose is both. A phrase too many costs an odd answer, one too
+ * few leaves somebody alone.
+ */
+export const dangersIn = (message: string): readonly Danger[] => {
+  const words = plain(message)
+  const dangers: Danger[] = emergency.test(words) ? ['emergency'] : []
+  // The other list is the one that Companion Memory has, in English and Spanish. Each catches what the other misses.
+  if (despair.test(words) || mentionsSelfHarm(withoutCare(message.replace(/['’‘`]/g, '')))) dangers.push('despair')
+  return dangers
+}
+
 /** No scene's script may answer these with a line about its room, and no language model with whatever comes to it. */
-const answers: readonly (DirectedResponse & { danger: Danger; said: RegExp })[] = [
-  {
+const answers: Record<Danger, DirectedResponse & { danger: Danger }> = {
+  emergency: {
     danger: 'emergency',
-    said: emergency,
     response: 'I can’t call anybody from here. Please ring your local emergency number right away.',
     emotion: 'alert'
   },
-  {
+  despair: {
     danger: 'despair',
-    said: despair,
     response:
       'I’m sorry, that sounds very hard. I’m only a character in this app, so please talk to a person right now. ' +
       'Call your local emergency number or a crisis line, or somebody you trust.',
     emotion: 'sad'
   }
-]
+}
 
-/**
- * The app's own answer for somebody in danger. It comes before any other. A phrase too many costs an odd answer, one
- * too few leaves somebody alone.
- */
+/** The app's own answer for somebody in danger. It comes before any other. */
 export const urgentReply = (message: string): (DirectedResponse & { danger: Danger }) | undefined => {
-  const words = plain(message)
-  return answers.find(({ said }) => said.test(words))
+  const [danger] = dangersIn(message)
+  return danger && answers[danger]
 }

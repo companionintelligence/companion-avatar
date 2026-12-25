@@ -17,6 +17,10 @@ const roles = {
     'You write record shop invitations. Ask about the first customer experience only if missing. Once given, write just the invitation with the supplied hours and activity. Picking a record means choosing the music to play. Never imply a giveaway, discount, free item or posted message.'
 }
 
+// Holds for every role. An answer is cut off at 82 tokens (pool), so the longer one has a limit too.
+const care =
+  ' You are an AI. Never claim to be human. If the visitor talks about suicide or self-harm, leave the role aside and answer calmly and with care, in up to 45 words. Point them to a crisis line: nine eight eight, by call or text, in the US and Canada, or find a helpline dot com anywhere else.'
+
 // Give the recognizer a bounded topic hint, never raw private history
 // or an action that could accidentally trigger a walk.
 export function speechVocabulary(story, history) {
@@ -63,7 +67,7 @@ export function messages(story, history, text) {
         '. ' +
         roles[story.id] +
         ' Answer in natural spoken English. Use at most 24 words in total. Give one concrete answer. Open with a short answer of three to five words. End it with a period. Add one short detail only if needed. No lists, filler or speaker labels.'
-  return [{ role: 'system', content: instruction }, ...context, { role: 'user', content: text.trim() }]
+  return [{ role: 'system', content: instruction + care }, ...context, { role: 'user', content: text.trim() }]
 }
 
 // Send a complete, meaningful phrase to the synthesizer while the model is still decoding.

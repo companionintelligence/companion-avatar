@@ -9,7 +9,7 @@ import { AvatarCaptionOverlay } from '../components/avatar/AvatarCaptionOverlay'
 import { AvatarStatusPill } from '../components/avatar/AvatarStatusPill'
 import { ChatOverlay } from '../components/chat/ChatOverlay'
 import { ChatPanel } from '../components/chat/ChatPanel'
-import { HelpCard } from '../components/common/HelpCard'
+import { CrisisHelp } from '../components/common/CrisisHelp'
 import { MicrophoneNotice } from '../components/common/MicrophoneNotice'
 import { ControlOverlay } from '../components/control/ControlOverlay'
 import { MovePanel } from '../components/control/MovePanel'
@@ -20,6 +20,8 @@ import { GalleryState } from '../components/gallery/galleryState'
 import { standInScene } from '../components/scene/avatar/avatarInScene'
 import { sceneFor } from '../components/scene/environment/scenes'
 import type { ConversationMessage } from '../services/conversation/conversationType'
+import { closeCrisisHelp, offerCrisisHelp } from '../services/crisis/crisisHelp'
+import { openSafety } from '../services/safety/aiNotice'
 import { StageState } from '../services/stage'
 import { defaultTTSConfig } from '../services/tts/ttsConfig'
 import type { AgentService } from '../services/useAgent'
@@ -42,8 +44,6 @@ interface PageProps {
   docked: boolean
   /** The microphone could not be used, and a notice says so. */
   warned?: boolean
-  /** What the visitor wrote last, if a card with numbers to call has to come up for it. */
-  written?: string
 }
 
 /** Everything that stands over a scene, put together as the app does it, while June speaks. */
@@ -66,7 +66,7 @@ function Page(props: PageProps) {
   )
 }
 
-function Scene({ narrow, docked, warned, written }: PageProps) {
+function Scene({ narrow, docked, warned }: PageProps) {
   const [{ open: gallery }] = useSimpleStore(GalleryState)
   const [open, setOpen] = useState<'controls' | 'moves' | null>(null)
   const [chatOpen, setChatOpen] = useState(false)
@@ -88,7 +88,7 @@ function Scene({ narrow, docked, warned, written }: PageProps) {
         />
       </div>
       <div className="composer">
-        <ChatOverlay config={initialAppConfig} agent={agent} characterName="June" scripted />
+        <ChatOverlay config={initialAppConfig} agent={agent} />
       </div>
       <div className="controls">
         <ControlOverlay
@@ -132,7 +132,7 @@ function Scene({ narrow, docked, warned, written }: PageProps) {
         </>
       )}
       <MicrophoneNotice problem={warned ? 'denied' : null} onDismiss={() => {}} />
-      <HelpCard message={written ? { id: 'written', text: written, isUser: true } : null} />
+      <CrisisHelp onAllNumbers={openSafety} />
     </div>
   )
 }
@@ -493,16 +493,21 @@ export const PhoneOnItsSideWithAWarning: Story = {
   play: withAWarning
 }
 
-/** The card for somebody in danger lies over the rest, all of it on the page, and what does not fit in it scrolls. */
-const inDanger: Pick<Story, 'play'> = {
+/** The card for somebody in danger is all on the page and can be used, and so can the message box. */
+const inDanger: Pick<Story, 'beforeEach' | 'play'> = {
+  beforeEach: () => {
+    offerCrisisHelp('I want to kill myself')
+    return closeCrisisHelp
+  },
   play: async ({ canvasElement }) => {
-    const card = await within(canvasElement).findByRole('region', { name: 'Please talk to a person now' })
+    const page = within(canvasElement)
+    const card = page.getByRole('alert')
     const { top, right, bottom, left } = card.getBoundingClientRect()
     await expect(top).toBeGreaterThanOrEqual(0)
     await expect(left).toBeGreaterThanOrEqual(0)
     await expect(bottom).toBeLessThanOrEqual(window.innerHeight)
     await expect(right).toBeLessThanOrEqual(window.innerWidth)
-    for (const part of card.querySelectorAll('a, button')) {
+    for (const part of [...card.querySelectorAll('a, button'), page.getByRole('textbox', { name: 'Message' })]) {
       part.scrollIntoView({ block: 'nearest' })
       const box = part.getBoundingClientRect()
       const under = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
@@ -510,21 +515,12 @@ const inDanger: Pick<Story, 'play'> = {
     }
   }
 }
-const written = 'I want to kill myself'
 
-export const SmallPhoneInDanger: Story = {
-  ...SmallPhone,
-  ...inDanger,
-  args: { narrow: true, docked: true, written }
-}
+export const SmallPhoneInDanger: Story = { ...SmallPhone, ...inDanger }
 
-export const PhoneOnItsSideInDanger: Story = {
-  ...PhoneOnItsSide,
-  ...inDanger,
-  args: { narrow: true, docked: false, written }
-}
+export const PhoneOnItsSideInDanger: Story = { ...PhoneOnItsSide, ...inDanger }
 
-export const LaptopInDanger: Story = { ...Laptop, ...inDanger, args: { narrow: false, docked: false, written } }
+export const LaptopInDanger: Story = { ...Laptop, ...inDanger }
 
 /** At 300 % zoom there is no room for the avatar as well, but all the buttons and the message box can be used. */
 export const ZoomedLaptop: Story = {

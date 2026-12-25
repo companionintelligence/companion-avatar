@@ -190,6 +190,18 @@ function scrubBreadcrumb(breadcrumb: Sentry.Breadcrumb): void {
   breadcrumb.data = data
 }
 
+/**
+ * Leaves out clicks in a part of the page marked `data-private`. A click crumb carries no text, but it names the place
+ * in the page, and that alone would say that the card with the crisis line was open (CrisisHelp in packages/core).
+ */
+export function dropPrivateBreadcrumb(
+  breadcrumb: Sentry.Breadcrumb,
+  hint?: Sentry.BreadcrumbHint
+): Sentry.Breadcrumb | null {
+  const target = (hint?.event as Event | undefined)?.target as Partial<Element> | null | undefined
+  return target?.closest?.('[data-private]') ? null : breadcrumb
+}
+
 export function scrubBrowserEvent(event: Sentry.ErrorEvent): Sentry.ErrorEvent | null {
   if (shouldDropEvent(event)) {
     return null
@@ -359,6 +371,7 @@ export async function initTelemetry(): Promise<void> {
       // this app puts no user content in a URL.
       Sentry.breadcrumbsIntegration({ console: false })
     ],
+    beforeBreadcrumb: dropPrivateBreadcrumb,
     beforeSend: scrubBrowserEvent
   })
 

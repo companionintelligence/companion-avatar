@@ -12,7 +12,7 @@ describe('personality guidance', () => {
 
     for (const prompt of [calm, playful]) {
       expect(prompt).toContain('You are an AI, not a person, and may make mistakes')
-      expect(prompt).toContain('a crisis line or the local emergency number')
+      expect(prompt).toContain('send them to the local emergency number')
       expect(prompt).toContain('Never encourage or describe self-harm')
       expect(prompt).toMatch(/Begin with the answer [^\n]*$/)
       expect(prompt).toContain('Avoid controversial, political, religious or inappropriate topics')
@@ -20,6 +20,14 @@ describe('personality guidance', () => {
     expect(calm).toContain('calm, patient tone')
     expect(playful).toContain('light wit and a playful tone')
     expect(playful).not.toBe(calm)
+  })
+
+  it.each(['friendly', 'playful', 'unknown'])('keeps the %s style from passing for a person, and from a crisis', (style) => {
+    const prompt = getSystemPrompt(style)
+    expect(prompt).toContain('Never claim to be human.')
+    expect(prompt).toContain('If the person talks about suicide or self-harm, do not redirect.')
+    expect(prompt).toContain('Answer with care and point them to a crisis line: 988')
+    expect(prompt).toContain('findahelpline.com')
   })
 
   it('falls back to the friendly style for an unknown preference', () => {
@@ -64,7 +72,7 @@ describe('what the model is told of the place', () => {
       open(id)
       for (const realRoom of [false, true])
         expect(getSystemPrompt('thoughtful', host ?? AvatarOptions.Aria, realRoom).length, id).toBeLessThan(
-          1900
+          2000
         )
     }
   })

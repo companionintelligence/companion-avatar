@@ -132,7 +132,8 @@ async function chat(input, res, signal) {
     const { motion, question } = visitorTurn(story, query, input.walk)
     if (motion) emit({ query, motion })
     if (input.walk === 'only' || (motion && !question)) {
-      if (!motion) emit({ error: 'Try “follow me”, “walk left” or “stay here”.' })
+      // The page looks at the words itself, for its card with the crisis line.
+      if (!motion) emit({ query, error: 'Try “follow me”, “walk left” or “stay here”.' })
       else emit({ done: true, local: true })
       return
     }

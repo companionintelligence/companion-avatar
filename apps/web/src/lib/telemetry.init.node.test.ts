@@ -199,6 +199,7 @@ describe('initTelemetry — privacy options', () => {
     expect(options.replaysOnErrorSampleRate).toBeUndefined()
     expect(options.profilesSampleRate).toBeUndefined()
     expect(options.beforeSend).toBe(telemetry.scrubBrowserEvent)
+    expect(options.beforeBreadcrumb).toBe(telemetry.dropPrivateBreadcrumb)
   })
 
   it('disables console breadcrumbs — the app logs whole conversations', async () => {

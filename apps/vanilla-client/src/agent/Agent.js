@@ -1,3 +1,4 @@
+import { mentionsSelfHarm } from '../../../../packages/core/src/services/crisis/selfHarmWords.ts';
 import { AIClient, userMessage } from './AIClient.js';
 import { Memory } from './Memory.js';
 import { ToolRegistry } from './ToolRegistry.js';
@@ -47,6 +48,8 @@ export class Agent {
   async handleUtterance(text) {
     text = text?.trim();
     if (!text) return;
+    // First of all, and whatever the model says: the HUD shows where to find help. The words are only looked at here.
+    if (mentionsSelfHarm(text)) this.events.emit('crisis-help');
     if (this._busy) {
       // Barge-in: cancel the running turn and wait for it to drain so the
       // chat history never interleaves two turns' tool calls.
@@ -143,7 +146,9 @@ export class Agent {
         `SPATIAL MEMORY (recently seen): ${scene}.\n` +
         'If an image is attached to the user message, it is the live view from the user\'s camera ' +
         '— treat it as what you both are looking at right now.\n' +
-        'Speak plainly: no markdown, no emoji, no stage directions.',
+        'Speak plainly: no markdown, no emoji, no stage directions.\n' +
+        'Never claim to be human. If the user talks about suicide or self-harm, answer with care and point them to a ' +
+        'crisis line: 988 by call or text in the US and Canada, findahelpline.com anywhere else.',
     };
   }
 

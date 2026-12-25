@@ -29,6 +29,7 @@ import { createCueParser, type CueEvent, type CueNames, type CueParseResult, typ
 import { buildWordStarts, scheduleCues, type ScheduledCue, type WordStart } from './cues/cueSchedule'
 import { cleanText } from './tts/textUtils'
 import { PersonalitySettingsState } from './animation/personalityState'
+import { offerCrisisHelp } from './crisis/crisisHelp'
 import { AvatarState } from '../components/scene/avatar/avatarState'
 import { isOrbAvatarSource } from '../components/scene/avatar/orb/orbCatalog'
 import { characterName } from './characters'
@@ -614,10 +615,14 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
 
   /**
    * Cancels the turn in progress and sends the user's words as the next one. A transcript of the app's own
-   * transcription leaves the others pending: they were spoken after it.
+   * transcription leaves the others pending: they were spoken after it. It has also been looked at already, when it
+   * came in (transcribeUtterance).
    */
   const startTurn = (text: string, transcript = false) => {
-    if (!transcript) dropTranscripts()
+    if (!transcript) {
+      dropTranscripts()
+      offerCrisisHelp(text)
+    }
     cancelTurn()
     conversation.actions.addMessage(text, true)
     // An order to the avatar's body is carried out here, and never waits for a model. What is left of the
@@ -727,6 +732,8 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
       utterance.answered = true
       clearTimeout(utterance.giveUp)
       if (result.ok && result.text && !signal.aborted) {
+        // At once: its turn may have to wait for the ones spoken before it.
+        offerCrisisHelp(result.text)
         // The user has said something new, so the reply in progress ends now, even if this has to wait.
         if (appConfig.autoSubmitEnabled) turnsRef.current.cancelTurn()
         limitTheWaitFor(utterance)
@@ -840,6 +847,7 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
     (request: LLMPerformRequest) => {
       // Only a request that will start a turn cancels the one in progress.
       if (request.final && request.text?.trim()) {
+        if (request.human) offerCrisisHelp(request.text)
         turnsRef.current.dropTranscripts()
         turnsRef.current.cancelTurn()
       }

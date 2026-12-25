@@ -16,8 +16,8 @@ interface SafetySheetProps {
 }
 
 /**
- * What the avatar is, and what the app does for somebody in danger. The label at the message box, Settings and HelpCard
- * open it.
+ * What the avatar is, and what the app does for somebody in danger. The label at the message box, Settings and the card
+ * with the first numbers (CrisisHelp) open it.
  */
 function SafetyCard({
   characterName = 'The avatar',
@@ -32,6 +32,8 @@ function SafetyCard({
   return (
     <div
       ref={overlayRef}
+      // As in CrisisHelp: an error report may not say that this was open, or which number was pressed.
+      data-private
       style={{
         ...sheetOverlayStyle(1350),
         paddingTop: hiddenRows?.top ?? 0,
@@ -70,8 +72,8 @@ function SafetyCard({
           <h3>What this app does</h3>
           <p>
             It looks for messages about suicide, self-harm, eating disorders and emergencies, answers them
-            itself before any AI model does, and shows these numbers. It understands only English and misses
-            many. It cannot call anybody, and it tells nobody.
+            itself before any AI model does, and shows these numbers. It understands English, and for suicide
+            and self-harm Spanish too, and it misses many. It cannot call anybody, and it tells nobody.
           </p>
           <p>While an AI model answers, the avatar says at the start and every hour that it is an AI.</p>
           <p>

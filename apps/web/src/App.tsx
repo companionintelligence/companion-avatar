@@ -32,8 +32,8 @@ import {
   ControlOverlay,
   OnboardingOverlay,
   MicrophoneNotice,
-  HelpCard,
   SafetySheet,
+  openSafety,
   microphoneProblem,
   type MicrophoneProblem,
   connectionTargetFor,
@@ -63,6 +63,8 @@ import {
   askConsent,
   consentApplies,
   ConsentSheet,
+  CrisisHelp,
+  useModelAnswers,
   useVoiceBlocked,
   voiceDestination,
   pinched,
@@ -282,6 +284,7 @@ export const App = () => {
     [stopAvatar]
   )
 
+  const modelAnswers = useModelAnswers()
   const [voiceStatus, setVoiceStatus] = useState<AvatarConversationStatus>('idle')
   const [voiceCaption, setVoiceCaption] = useState('')
   const [voiceAnalyser, setVoiceAnalyser] = useState<AnalyserNode | undefined>(undefined)
@@ -412,12 +415,7 @@ export const App = () => {
           />
         </div>
         <div className="composer">
-          <ChatOverlay
-            config={appState}
-            agent={agent}
-            characterName={avatarName}
-            scripted={llmSettings.llm_provider === 'script'}
-          />
+          <ChatOverlay config={appState} agent={agent} />
         </div>
         <div className="controls">
           <ControlOverlay
@@ -499,9 +497,9 @@ export const App = () => {
           />
         )}
         <MicrophoneNotice problem={micProblem} onDismiss={() => setMicProblem(null)} />
-        <HelpCard message={agent.services.conversation.state.messageMap[agent.services.conversation.state.lastUserMessageId]} />
-        <SafetySheet characterName={avatarName} scripted={llmSettings.llm_provider === 'script'} />
-        <ConsentSheet />
+        <CrisisHelp onAllNumbers={openSafety} />
+        <SafetySheet characterName={avatarName} scripted={!modelAnswers} />
+        <ConsentSheet generatedNotice={modelAnswers} />
       </main>
       <Gallery
         name={avatarName}

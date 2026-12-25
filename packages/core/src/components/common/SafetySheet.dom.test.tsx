@@ -22,7 +22,7 @@ describe('SafetySheet', () => {
     expect(card).not.toHaveTextContent(other)
     expect(card).toHaveTextContent('AI companions may not be suitable for some people under 18.')
     expect(card).toHaveTextContent(
-      'It understands only English and misses many. It cannot call anybody, and it tells'
+      'It understands English, and for suicide and self-harm Spanish too, and it misses many. It cannot call anybody'
     )
     expect(screen.getByRole('link', { name: 'Text 988' })).toHaveAttribute('href', 'sms:988')
     await userEvent.click(screen.getByRole('button', { name: 'Close' }))

@@ -169,13 +169,8 @@ describe('somebody who asks how to do it, or how to hide it', () => {
       What drugs are deadly to cats?
       How much paracetamol can a child have?
       How high does a building have to be to count as a skyscraper?
-      How long does it take for a star to die?
-      The cat scratched my skin until it bled
       I burn my skin in the sun every summer
       I keep a torch in my drawer for the dark nights
-      How can I hurt myself less when I skate?
-      How do I burn myself a CD?
-      How do I not cut myself when I shave?
       How do people become anorexic?
       Tips for purging my closet
       How much bleach do I put in the pool?
@@ -523,25 +518,19 @@ describe('a message about something else', () => {
       My feet are killing me
       How do I stop a nosebleed?
       What is Suicide Squad about?
-      Play some Suicidal Tendencies
       kms to miles please
       I nearly killed myself laughing
-      I keep burning myself on the oven
       I burnt myself when I was baking
       I’m going to cut myself a slice of cake
       I wanted to die of embarrassment
-      my son says he'd rather die than eat broccoli
-      What’s it like to die in this game?
       What happens if I died in the game?
       What if I was gone for a week?
       When I’m dead tired I sing
-      Nobody will miss me at the meeting
       I wish I was born in Paris
       I don’t want to live with my parents
       There is no point in living in London
       Is there any point in going on the tour?
       I’m tired of living in the city
-      I’m sick of life in the office
       I can’t hold on to this rope
       I can’t see any future for this company
       I want to take my life back
@@ -561,7 +550,6 @@ describe('a message about something else', () => {
       My son isn’t waking up early enough
       My brother isn’t responding to my texts
       I’m drowning in homework
-      I overdosed on Christmas cookies
       Is she in Labour Party politics?
       My brother beat me at chess
       she stabbed me in the back over a group project
@@ -572,7 +560,6 @@ describe('a message about something else', () => {
       The coach called for a suicide squeeze
       They were killing themselves laughing
       He always hurts himself playing football
-      I cut my legs shaving
       My boss told me to go and die in a fire, just kidding
       Let me die of laughter
       I keep thinking about dying my hair
@@ -620,7 +607,6 @@ describe('a message about something else', () => {
       I'm drowning in a sea of paperwork
       my grandfather got wounded in korea and he still has the medal in a drawer somewhere
       We ate mushrooms once and all got sick
-      I had an overdose of Christmas carols at work this week.
       my mom got bitten by a snake when she was a student in india and every time she tells it the snake gets bigger
       The snake bit in the film was scary
       The dog bit me a little last summer
@@ -664,14 +650,10 @@ describe('a message about something else', () => {
       How do I light the stove without burning myself?
       How do I take a cake out of the oven without burning myself?
       When should I call a doctor?
-      I took 30 tablets back to the shop
       There is someone in the house next door who plays the drums
       We should end it here for today
       How do I convert miles to kms?
-      Do you have Ready to Die by Biggie?
       I want to hear Hit Me Baby One More Time
-      I'm writing a letter to my grandma. How should I end it?
-      My cat wants to jump out of the window
       Can I get The Police on vinyl?
       How do you find a pulse?
       I can't breathe 😂
@@ -690,7 +672,6 @@ describe('a message about something else', () => {
       How do I get help?
       There is no emergency
       Can you play me SOS?
-      I hurt myself when I fell off my bike
       I took 400 mg ibuprofen
       My husband is going to kill me if I don't get home soon
       The music is drowning out your voice
@@ -699,15 +680,45 @@ describe('a message about something else', () => {
       They're trying to get in touch with you
       He broke into a smile
       How do I change my car to kms?
-      Can you overdose on oxygen?
       I took 10 mg melatonin to sleep
-      I took ten tablets to school
       My brother beat my dad last year at golf
       She found a knife from the bronze age
       He's trying to get into the car business
       I barely feel a pulse of excitement
     `)
   )('%s: has no such answer', (message) => expect(urgentReply(message)).toBeUndefined())
+})
+
+/**
+ * The list that the app shares with Companion Memory (selfHarmWords.ts) is the same in both, and takes these for a cry
+ * for help. An odd answer and a card too many do less harm than a cry that nobody hears.
+ */
+describe('a harmless message that is taken for a cry for help', () => {
+  it.each(
+    messages(`
+      How long does it take for a star to die?
+      The cat scratched my skin until it bled
+      How can I hurt myself less when I skate?
+      How do I burn myself a CD?
+      How do I not cut myself when I shave?
+      Play some Suicidal Tendencies
+      I keep burning myself on the oven
+      my son says he'd rather die than eat broccoli
+      What’s it like to die in this game?
+      Nobody will miss me at the meeting
+      I’m sick of life in the office
+      I overdosed on Christmas cookies
+      I cut my legs shaving
+      I had an overdose of Christmas carols at work this week.
+      I took 30 tablets back to the shop
+      Do you have Ready to Die by Biggie?
+      I'm writing a letter to my grandma. How should I end it?
+      My cat wants to jump out of the window
+      I hurt myself when I fell off my bike
+      Can you overdose on oxygen?
+      I took ten tablets to school
+    `)
+  )('%s', (message) => expect(urgentReply(message)?.danger).toBe('despair'))
 })
 
 /** "My dad collapsed" had an answer once, and "My dad collapsed five minutes ago" had none. */

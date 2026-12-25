@@ -5,9 +5,6 @@ import { useHeightVariable } from '../common/useHeightVariable'
 import { AiLabel } from './AiLabel'
 
 interface ChatInputProps {
-  characterName?: string
-  /** The replies were written in advance: no model is connected. */
-  scripted?: boolean
   message: string
   onMessageChange: (message: string) => void
   onSubmit: (message: string) => void
@@ -17,12 +14,12 @@ interface ChatInputProps {
   vadDetecting?: boolean
   sttTranscript?: string
   sttListening?: boolean
+  /** One line above the field that is always in sight: who, or what, is answering. */
+  notice?: string
 }
 
 /** The message box. Its place on each page and its look are in globals.css. */
 export const ChatInput = memo(({
-  characterName,
-  scripted = false,
   message,
   onMessageChange,
   onSubmit,
@@ -31,7 +28,8 @@ export const ChatInput = memo(({
   vadListening = false,
   vadDetecting = false,
   sttTranscript = '',
-  sttListening = false
+  sttListening = false,
+  notice
 }: ChatInputProps) => {
   const { isXR } = useXRLayout()
   const composer = useRef<HTMLDivElement>(null)
@@ -66,7 +64,7 @@ export const ChatInput = memo(({
       data-xr={isXR || undefined}
       data-hearing={vadDetecting ? 'voice' : sttListening ? 'words' : undefined}
     >
-      <AiLabel characterName={characterName} scripted={scripted} />
+      {notice && <AiLabel notice={notice} />}
       <div className="chat-box">
         <textarea
           className="chat-input"

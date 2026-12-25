@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { CrisisHelp, MODEL_NOTICE } from '@ci-avatar/core'
 import {
   Glasses,
   Footprints,
@@ -150,6 +151,7 @@ export function Walk() {
       {
         update: setState,
         session: chat.current,
+        answers: live,
         speak,
         voice: () => (enabled && !waiting.current ? voiceLabel() : ''),
         motion: motion.current,
@@ -256,6 +258,8 @@ export function Walk() {
             {error || line}
           </div>
         )}
+        {/* With voice commands only, nobody answers. */}
+        {live && <p className="walk-notice">{MODEL_NOTICE}</p>}
         <div
           className="walk-card"
           onKeyDown={(e) => {
@@ -382,6 +386,7 @@ export function Walk() {
           )}
         </div>
       </div>
+      <CrisisHelp />
     </main>
   )
 }

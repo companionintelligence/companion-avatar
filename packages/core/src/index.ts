@@ -3,6 +3,7 @@ export { useLLMService } from './services/llm/llmService'
 export * from './services/llm/llmTypes'
 export { defaultLLMConfig, SYSTEM_PROMPT, AVAILABLE_LOCAL_MODELS } from './services/llm/config/llmConfig'
 export type { ActivationState, LLMConfig, LLMProvider } from './services/llm/config/llmConfig'
+export { MODEL_NOTICE, useModelAnswers } from './services/llm/useModelAnswers'
 
 // Services - TTS (WhisperData is also in visemes, use tts version as canonical)
 export { useTTSService } from './services/tts/ttsService'
@@ -73,9 +74,18 @@ export {
 } from './services/consent/remoteConsent'
 export { ConsentSheet } from './components/common/ConsentSheet'
 
-// Services - What the avatar is, and help for somebody in danger
-export { HelpCard } from './components/common/HelpCard'
+// What the avatar is, and where to find help for somebody in danger
 export { SafetySheet } from './components/common/SafetySheet'
+export { openSafety } from './services/safety/aiNotice'
+export { CrisisHelp } from './components/common/CrisisHelp'
+export {
+  closeCrisisHelp,
+  crisisHelpFor,
+  crisisHelpOpen,
+  offerCrisisHelp,
+  useCrisisHelp,
+  useCrisisHelpShown
+} from './services/crisis/crisisHelp'
 
 // Services - Reporting a reply
 export {
@@ -109,6 +119,13 @@ export { useJuneTalk, type JuneTalk } from './services/stt/useJuneTalk'
 export { Viewport3D } from './components/scene/Viewport3D'
 export { sceneConfig, sceneInAddress } from './components/scene/sceneTypes'
 export type { SceneConfig } from './components/scene/sceneTypes'
+export {
+  HELP_SIGNS,
+  noticeSign,
+  paintSign,
+  SIGN_PIXELS_PER_METRE,
+  type Paragraph
+} from './components/scene/signs'
 export { AvatarModel } from './components/scene/avatar/AvatarModel'
 export { AvatarState, nobodyHere } from './components/scene/avatar/avatarState'
 export { Gallery, GalleryButton } from './components/gallery/Gallery'

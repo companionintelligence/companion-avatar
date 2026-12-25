@@ -35,6 +35,7 @@ import { AvatarState } from '../avatar/avatarState'
 import { characterName } from '../../../services/characters'
 import type { JuneTalk } from '../../../services/stt/useJuneTalk'
 import { watchXRVoiceSession } from '../xrVoiceSession'
+import { XRNotice } from '../XRNotice'
 import { DarkEdge } from './DarkEdge'
 import { PlainRays } from './Inputs'
 import { Panel } from './Panel'
@@ -92,6 +93,7 @@ export function Headset({ talk, ...props }: HeadsetProps) {
   return (
     <XROrigin ref={origin}>
       {session && <Session {...props} {...{ origin, voice, name }} />}
+      <XRNotice />
       <PlainRays />
     </XROrigin>
   )

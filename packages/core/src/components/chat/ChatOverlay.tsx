@@ -2,24 +2,21 @@ import { memo, useCallback, useEffect, useState } from 'react'
 
 import { ChatInput } from './ChatInput'
 import { type AppConfig } from '../../app/appConfig'
+import { useAnswerNotice } from '../../services/llm/useModelAnswers'
 import type { AgentService } from '../../services/useAgent'
 
 interface ChatOverlayProps {
   config: AppConfig
   agent: AgentService
-  characterName?: string
-  /** The replies were written in advance: no model is connected. */
-  scripted?: boolean
 }
 
 
 export const ChatOverlay = memo(({
   config,
-  agent,
-  characterName,
-  scripted
+  agent
 }: ChatOverlayProps) => {
   const [currentInputMessage, setCurrentInputMessage] = useState('')
+  const notice = useAnswerNotice()
   const { dictated } = agent.state
   useEffect(() => {
     if (dictated) setCurrentInputMessage((draft) => `${draft} ${dictated.text}`.trim())
@@ -47,8 +44,6 @@ export const ChatOverlay = memo(({
 
   return (
     <ChatInput
-      characterName={characterName}
-      scripted={scripted}
       message={currentInputMessage}
       onMessageChange={setCurrentInputMessage}
       onSubmit={handleSubmit}
@@ -58,6 +53,7 @@ export const ChatOverlay = memo(({
       vadDetecting={agent.state.vadIsDetecting}
       sttTranscript={agent.state.currentTranscript}
       sttListening={agent.state.sttIsListening}
+      notice={notice}
     />
   )
 })

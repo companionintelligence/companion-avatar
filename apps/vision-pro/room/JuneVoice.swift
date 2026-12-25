@@ -399,6 +399,8 @@ struct JuneVoicePanel: View {
                     voice.connect()
                 }
             } else {
+                // The web app says the same above its message box.
+                Text("You are talking to an AI, not a person. It can be wrong.").font(.callout)
                 if !voice.question.isEmpty { Text(voice.question).foregroundStyle(.secondary).lineLimit(4) }
                 Text(voice.caption).font(.headline).lineLimit(8).fixedSize(horizontal: false, vertical: true)
                 if voice.phase == .offline {

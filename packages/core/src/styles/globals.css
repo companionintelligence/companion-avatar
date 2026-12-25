@@ -344,6 +344,12 @@
     width: auto;
     max-width: none;
   }
+  /* The box is not in the middle there, and over the button beside it there is room. */
+  .viewport-container:not(.controls-open, :has(> .move-panel)) .ai-label {
+    left: 0;
+    max-width: calc(100vw - 2.5rem - env(safe-area-inset-left) - env(safe-area-inset-right));
+    transform: none;
+  }
 }
 .chat-composer[data-xr] {
   width: 30rem;
@@ -389,23 +395,31 @@
 .chat-composer[data-hearing='words'] .chat-input {
   background: #562e21;
 }
-/* What the avatar is. It stands on the box in every layout, so its height is part of the composer's. */
+/*
+ * Who, or what, is answering (AiLabel). It stands on the box in every layout, so its height is part of the composer's. It
+ * may be wider than the box, to stay on one line. On a phone it takes two, because no word of it may be cut.
+ */
 .ai-label {
   position: relative;
+  left: 50%;
   display: flex;
   align-items: center;
   gap: 0.375rem;
-  max-width: 100%;
-  min-height: 1.5rem;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100vw - 2rem);
   margin: 0 0 0.25rem;
-  padding: 0 0.625rem;
+  padding: 0.1875rem 0.625rem;
   border: 0;
   border-radius: var(--radius-sm);
   background: #102325f0;
   color: #d7e9e9;
   font: inherit;
   font-size: 0.75rem;
-  line-height: 1.5rem;
+  line-height: 1.5;
+  text-align: start;
+  text-wrap: balance;
+  transform: translateX(-50%);
   cursor: pointer;
 }
 /* A finger needs more than the words. */
@@ -413,11 +427,6 @@
   position: absolute;
   inset: -0.625rem -0.625rem -0.25rem;
   content: '';
-}
-.ai-label span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .ai-label svg {
   flex: none;
@@ -1971,48 +1980,6 @@
 .helplines a:focus-visible {
   outline: 0.125rem solid var(--ring);
   outline-offset: 0.125rem;
-}
-
-/* For somebody in danger (HelpCard): where the captions are, and over the message box on a low page. */
-.help-card {
-  position: absolute;
-  inset: auto 0 var(--caption-bottom, 11rem);
-  z-index: 1100;
-  box-sizing: border-box;
-  width: min(24rem, 100% - 2rem);
-  max-height: calc(100% - var(--caption-bottom, 11rem) - 1rem - env(safe-area-inset-top));
-  margin: 0 auto;
-  padding: 1rem;
-  overflow: auto;
-  border: 0.0625rem solid var(--xr-glass-border);
-  border-radius: var(--radius-lg);
-  background: var(--card);
-  box-shadow: var(--xr-elevation);
-  color: var(--card-foreground);
-}
-@media (max-height: 760px) {
-  .help-card {
-    bottom: calc(0.5rem + env(safe-area-inset-bottom));
-    max-height: calc(100% - 1rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-  }
-}
-/* It covers the middle of the caption. The chat has the words. */
-.viewport-container:has(> .help-card) > .captions {
-  visibility: hidden;
-}
-.help-card h2 {
-  margin: 0 0 0.5rem;
-  font-size: 1.1rem;
-}
-.help-card p {
-  margin: 0 0 0.75rem;
-  font-size: 0.85rem;
-  line-height: 1.45;
-}
-.help-card-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
 }
 
 /* What the avatar is (SafetySheet). */

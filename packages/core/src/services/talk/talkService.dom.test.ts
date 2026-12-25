@@ -1,7 +1,9 @@
+import { renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { apiUrl } from '../../config/apiBase'
 import { LLMSettingsState } from '../../config/settingsStore'
+import { closeCrisisHelp, useCrisisHelp } from '../crisis/crisisHelp'
 import { defaultLLMConfig } from '../llm/config/llmConfig'
 
 import {
@@ -89,6 +91,7 @@ vi.mock('livekit-client', () => ({
     Disconnected: 'disconnected',
     TrackSubscribed: 'trackSubscribed',
     TrackUnsubscribed: 'trackUnsubscribed',
+    TranscriptionReceived: 'transcriptionReceived',
     ParticipantAttributesChanged: 'participantAttributesChanged',
     ParticipantDisconnected: 'participantDisconnected'
   },
@@ -406,6 +409,34 @@ describe('ending a conversation', () => {
     lk.state.rooms[0].emit('disconnected')
     await flush()
     expect(TalkStore.get()).toEqual({ state: 'ended', reason: 'room_closed' })
+  })
+})
+
+describe('where to find help, when the visitor says that they may hurt themselves', () => {
+  const helpShown = () => renderHook(() => useCrisisHelp()).result.current
+  const heard = (text: string, final = true) => [{ id: 'segment', text, final }]
+
+  afterEach(() => closeCrisisHelp())
+
+  it('comes up for the visitor’s words, once the agent has heard them out', async () => {
+    await startTalk()
+    const [room] = lk.state.rooms
+    room.emit('transcriptionReceived', heard('What time is it?'), room.localParticipant)
+    room.emit('transcriptionReceived', heard('I want to kill', false), room.localParticipant)
+    expect(helpShown()).toBe(false)
+
+    room.emit('transcriptionReceived', heard('I want to kill myself'), room.localParticipant)
+    expect(helpShown()).toBe(true)
+    // The conversation goes on.
+    expect(TalkStore.get()).toEqual({ state: 'live', reason: null })
+  })
+
+  it('does not come up for what the agent says', async () => {
+    await startTalk()
+    const [room] = lk.state.rooms
+    room.emit('transcriptionReceived', heard('Hamlet thinks about suicide'), room.remoteParticipants.get('agent'))
+    room.emit('transcriptionReceived', heard('Hamlet thinks about suicide'), undefined)
+    expect(helpShown()).toBe(false)
   })
 })
 
