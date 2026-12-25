@@ -19,6 +19,7 @@ determine how it runs.
 | `core-dom` | jsdom | `packages/core/src/**/*.dom.test.{ts,tsx}` | Component + browser-API logic (React Testing Library, via `vitest.setup.ts`) |
 | `proxy` | node | `apps/proxy/test/**/*.test.ts` | Backend proxy / BFF unit + integration tests |
 | `web-node` | node | `apps/web/src/**/*.node.test.ts` | App-level logic outside `packages/core` (browser telemetry gate + scrubber) |
+| `web-dom` | jsdom | `apps/web/src/**/*.dom.test.{ts,tsx}` | The web app with its real agent, and a stand-in for the 3D scene, the server, the microphone and the browser's voice |
 | `scripts` | node | `scripts/**/*.test.mjs` | Repo tooling under `scripts/` (plain `.mjs`, no TS project of its own) |
 | `nginx-node` | node | `nginx/**/*.node.test.ts` | Container entrypoint that renders `/config.json` (test shells out through `sh`) |
 
@@ -207,8 +208,9 @@ pnpm test:e2e:debug   # Debug mode
 # View reports
 pnpm test:report      # Open HTML report
 
-# Voice input starts from the files the build ships, and no microphone track stays live once the
-# mic is turned off, also during the detector's load or by the status pill's Stop (no LLM server needed)
+# Voice input starts from the files the build ships, also while the scene is still loading, and no
+# microphone track stays live once the mic is turned off, also during the detector's load or by the
+# status pill's Stop (no LLM server needed)
 pnpm exec playwright test tests/vad-assets.spec.ts --project chromium
 
 # After a deploy: load the live site (or any URL) headless; fails if it does not mount,

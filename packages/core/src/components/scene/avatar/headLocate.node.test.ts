@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 
-import { VRM0_HEAD_OFFSET_X, locateAvatarHead } from './headLocate'
+import { VRM0_HEAD_OFFSET_X, guessAvatarHead, locateAvatarHead } from './headLocate'
 
 /** An avatar standing at `x`, with its head bone 1.5 m up, as a bust's head sits. */
 const rig = (x: number) => {
@@ -31,7 +31,7 @@ const addEyes = (head: THREE.Object3D, z: number) => {
 }
 
 /**
- * The default avatar's rest pose, read from 25-1-3_CI_model_male_Greg.glb: each bone's offset from its
+ * The default avatar's rest pose, read from 25-1-3_CI_model_male_Greg.hd.glb: each bone's offset from its
  * parent and its x rotation in degrees. Its neck leans forward 23 degrees and its head tips back 19.
  */
 const gregSkeleton = () => {
@@ -176,5 +176,24 @@ describe('locateAvatarHead', () => {
     expect(location.cameraPosition[1]).toBeCloseTo(location.headWorldPosition.y, 6)
     // +z of the avatar is +x in the world after a quarter turn about y.
     expect(location.cameraPosition[0] - location.headWorldPosition.x).toBeCloseTo(0.5, 3)
+  })
+})
+
+describe('guessAvatarHead', () => {
+  // As the hall and Bay 07 are filmed, in a wide window and on an upright phone (ENVIRONMENT_LOOK in Scene3D)
+  it.each([
+    [1.25, 0.2],
+    [1.35, -0.07],
+    [2.09, 0.17],
+    [2.85, 0.12]
+  ])('has the room seen from where the camera will stand, %d m in front of the head', (cameraDistance, cameraTargetDrop) => {
+    for (const isVRM of [false, true]) {
+      const { avatar, head } = gregSkeleton()
+      const view = { isVRM, cameraDistance, cameraTargetDrop }
+      const [guessed, found] = [guessAvatarHead(view), locateAvatarHead(avatar, head, view)]
+      for (const part of ['cameraTarget', 'cameraPosition'] as const) {
+        expect(new THREE.Vector3(...guessed[part]).distanceTo(new THREE.Vector3(...found[part]))).toBeLessThan(0.05)
+      }
+    }
   })
 })

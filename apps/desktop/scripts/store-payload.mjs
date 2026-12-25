@@ -7,10 +7,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 export function verifyAssets(dist, expected = '') {
   const required = [
     'index.html',
-    'assets/environments/bay07.glb',
+    'assets/environments/bay07-01.glb',
     'assets/environments/bay07.wav',
     'credits/react-ai-voice-avatar.txt',
-    'assets/avatars/rocketbox/Female_Adult_07.mid.glb',
+    'assets/avatars/rocketbox/Female_Adult_07.hd.glb',
     'assets/animations/rocketbox/rocketbox-anims-female.glb',
     ...Array.from({length: 11}, (_, i) => 'assets/environments/bay07/june-' + String(i).padStart(2, '0') + '.mp3'),
   ]

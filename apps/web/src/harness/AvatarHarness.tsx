@@ -23,6 +23,7 @@ import {
   AvatarState,
   AvatarOptions,
   DatacenterDiorama,
+  MachineRoomLight,
   ORB_AVATAR_OPTIONS,
   getAvatarCatalog,
   getIdleClip,
@@ -38,6 +39,7 @@ import {
   getFaceOverride,
   getFaceSpeechDebug,
   getOrbSnapshot,
+  isFeminineAvatar,
   isRocketboxAvatar,
   setConversationStatus,
   setFaceOverride,
@@ -68,22 +70,29 @@ const params = new URLSearchParams(location.search)
 const initialAvatar = params.get('avatar')
 const transparent = params.get('bg') === 'transparent'
 const astarWalkDemo = params.get('walk') === 'astar'
-const WALK_START: WalkPoint = { x: -2.6, z: 2.5 }
-const WALK_GOAL: WalkPoint = { x: 2.6, z: 2.5 }
+/** How far in front of the desk the walk crosses the machine room. The front wall is at 3.3 m. */
+const WALK_Z = 1.25
+const WALK_START: WalkPoint = { x: -2.6, z: WALK_Z }
+const WALK_GOAL: WalkPoint = { x: 2.6, z: WALK_Z }
 const ASTAR_GRID = {
   minX: -3.2,
   maxX: 3.2,
-  minZ: 1.5,
-  maxZ: 4.0,
+  minZ: WALK_Z - 1,
+  maxZ: WALK_Z + 1.5,
   cellSize: 0.25,
   // The cart is modelled as a circle whose radius includes a walking clearance margin.
-  obstacles: [{ x: 0, z: 2.5, radius: 0.75 }]
+  obstacles: [{ x: 0, z: WALK_Z, radius: 0.75 }]
 } as const
 const ASTAR_WALK_PATH = findAStarWalkPath(WALK_START, WALK_GOAL, ASTAR_GRID)
 
 /** The source for a harness avatar name: a model from AvatarOptions, or a drawn orb. */
 const avatarSource = (name: string): string | undefined =>
   AvatarOptions[name as keyof typeof AvatarOptions] ?? ORB_AVATAR_OPTIONS[name]
+
+// Chosen before the first render: the app's own avatar may be loaded by then, and would be drawn and reported as
+// loaded in place of the one the page asks for.
+const initialSource = initialAvatar ? avatarSource(initialAvatar) : undefined
+if (initialSource) AvatarState.set((s) => ({ ...s, selectedModel: initialSource }))
 
 // Fixed for the life of the page. An unknown engine or level throws here, on purpose.
 const speechMode = speechModeFromParams(params)
@@ -125,7 +134,7 @@ function isVRMSelected() {
 /** Catalog for the active avatar — feminine-aware and Rocketbox-aware, mirroring AvatarModel. */
 function activeCatalog() {
   const model = AvatarState.get().selectedModel
-  return getAvatarCatalog(isVRMSelected(), /female|woman/i.test(model), isRocketboxAvatar(model))
+  return getAvatarCatalog(isVRMSelected(), isFeminineAvatar(model), isRocketboxAvatar(model))
 }
 
 const morphIndexCache = new WeakMap<THREE.Mesh, Record<string, number>>()
@@ -294,11 +303,6 @@ function HarnessScene() {
   })
 
   useEffect(() => {
-    const initialSource = initialAvatar ? avatarSource(initialAvatar) : undefined
-    if (initialSource) {
-      AvatarState.set((s) => ({ ...s, selectedModel: initialSource }))
-    }
-
     const w = window
     const prepareAStarWalk = () => {
       if (!astarWalkDemo) return null
@@ -363,7 +367,9 @@ function HarnessScene() {
       }
       const startInfo = {
         headAfterPlacement: head.getWorldPosition(new THREE.Vector3()).toArray(),
-        walkingClipFound: Boolean(walking && animations.state.actions?.[walking.name]),
+        walkingClipFound: Boolean(
+          walking && (animations.state.actions?.[walking.name] || animations.state.coming?.awaits(walking.name))
+        ),
         walkMode: procedural ? 'procedural rig gait for VRM without a walking clip' : 'retargeted GLB walking clip',
         gaitBones: gaitBones.map(({ bone }) => bone.name)
       }
@@ -545,13 +551,18 @@ function HarnessScene() {
       /**
        * Isolated capture: stop everything and play ONLY this clip, cleanly looping from
        * t=0 at full weight, bypassing the idle/greet/queue interplay. Returns the clip
-       * duration in ms so the capture window can be exactly one seam-free pass.
+       * duration in ms so the capture window can be exactly one seam-free pass. For a clip
+       * that is still loading that is a promise, which `page.evaluate` waits for.
        */
-      captureClip(clip: string) {
+      captureClip: function capture(clip: string): number | Promise<number> {
         const catalog = activeCatalog()
         const found = catalog[clip] ?? Object.values(catalog).find((c) => c.name === clip)
         const st = animations.state
         const action = found && st.actions?.[found.name]
+        if (found && !action && st.coming?.awaits(found.name)) {
+          st.coming.hurry(found.name)
+          return new Promise<void>((go) => setTimeout(go, 20)).then(() => capture(clip))
+        }
         if (!action) return 0
         Object.values(st.actions ?? {}).forEach((a) => a && a.stop())
         action.reset()
@@ -887,14 +898,19 @@ function HarnessScene() {
 
   return (
     <>
-      <ambientLight intensity={astarWalkDemo ? 0.26 : 0.75} />
-      <directionalLight position={[2.5, 4, 3]} intensity={astarWalkDemo ? 0.32 : 1.25} />
-      <directionalLight position={[-2, 1, -2]} intensity={astarWalkDemo ? 0.18 : 0.35} />
-      {astarWalkDemo ? <DatacenterDiorama /> : <StudioEnvironment />}
-      {astarWalkDemo && (
+      {astarWalkDemo ? (
         <>
+          <MachineRoomLight castShadow={false} mapSize={0} figure={1} toon={false} />
+          <DatacenterDiorama />
           <AStarWalkRoute />
           <MaintenanceCart />
+        </>
+      ) : (
+        <>
+          <ambientLight intensity={0.75} />
+          <directionalLight position={[2.5, 4, 3]} intensity={1.25} />
+          <directionalLight position={[-2, 1, -2]} intensity={0.35} />
+          <StudioEnvironment />
         </>
       )}
       <CameraRig frameRef={frameRef} />
@@ -938,7 +954,7 @@ function AStarWalkRoute() {
 /** Floor-level obstacle used by the A* QA route, styled as a period service cart. */
 function MaintenanceCart() {
   return (
-    <group name="A-star route obstacle: maintenance cart" position={[0, 0, 2.5]}>
+    <group name="A-star route obstacle: maintenance cart" position={[0, 0, WALK_Z]}>
       <mesh position={[0, 0.22, 0]} castShadow receiveShadow>
         <boxGeometry args={[1.04, 0.16, 0.66]} />
         <meshStandardMaterial color="#424d50" metalness={0.68} roughness={0.42} />

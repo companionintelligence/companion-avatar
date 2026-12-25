@@ -13,6 +13,8 @@
  * playing the audio is a category error that happens to look like drift.
  */
 
+type Vec3 = [number, number, number]
+
 let context: AudioContext | null = null
 let analyser: AnalyserNode | null = null
 let panner: PannerNode | null = null
@@ -68,7 +70,9 @@ export function getAudioGraph(): SharedAudioGraph | null {
  * desktop viewport, where the avatar is a bust on screen rather than a body in
  * the room, and HRTF just makes it sound off-centre.
  */
-export function setVoicePosition(position: [number, number, number] | null): void {
+export function setVoicePosition(position: Vec3 | null): void {
+  // Every avatar says this as it appears. Without a panner there is nothing to undo, and building the graph takes a while.
+  if (!position && !panner) return
   const graph = getAudioGraph()
   if (!graph) return
   const { context: ctx, analyser: node } = graph
@@ -120,6 +124,24 @@ export function setVoicePosition(position: [number, number, number] | null): voi
   }
 }
 
+/**
+ * Put the listener's ears at `position`, facing along `forward`. A headset has to say so in every frame: otherwise they stay
+ * at the world's origin, on the floor under the avatar, and its voice comes from overhead.
+ */
+export function setListenerPose(position: Vec3, forward: Vec3, up: Vec3): void {
+  const listener = panner && context?.listener
+  if (!listener) return
+  if (listener.positionX) {
+    ;[listener.positionX.value, listener.positionY.value, listener.positionZ.value] = position
+    ;[listener.forwardX.value, listener.forwardY.value, listener.forwardZ.value] = forward
+    ;[listener.upX.value, listener.upY.value, listener.upZ.value] = up
+  } else {
+    // Firefox and older Safari have only the deprecated setters.
+    listener.setPosition(...position)
+    listener.setOrientation(...forward, ...up)
+  }
+}
+
 /** Resume a suspended context — call from a user-gesture handler. */
 export async function resumeAudioGraph(): Promise<void> {
   const graph = getAudioGraph()
@@ -130,6 +152,51 @@ export async function resumeAudioGraph(): Promise<void> {
       // A resume outside a gesture is rejected; the next gesture will retry.
     }
   }
+}
+
+/** Safari takes these for a tap or a key press. A touch counts once it ends, so `touchstart` is too early. */
+const GESTURES = ['touchend', 'click', 'keydown']
+
+/** Calls `wake` on every tap and key press until it has worked: a browser does not take each of them for a gesture. */
+function onGesturesUntilAwake(wake: () => boolean | Promise<boolean>): () => void {
+  const attempt = async () => {
+    if (await wake()) stop()
+  }
+  const stop = () => GESTURES.forEach((type) => window.removeEventListener(type, attempt, true))
+  GESTURES.forEach((type) => window.addEventListener(type, attempt, true))
+  return stop
+}
+
+const wakeSound = async () => {
+  await resumeAudioGraph()
+  return getAudioGraph()?.context.state !== 'suspended'
+}
+
+/** iPhone, iPad and Vision Pro, where every browser is Safari underneath. An iPad calls itself a Mac, but no Mac has a touch screen. */
+const isAppleTouchDevice = () => navigator.vendor.startsWith('Apple') && navigator.maxTouchPoints > 1
+
+/**
+ * On those devices the browser's own voice has a lock of its own: it drops every sentence, without a word, until one was
+ * spoken inside a click or a key press. A touch that wakes the sound can be too little. An empty sentence will do.
+ *
+ * Nowhere else: in Chrome on Linux an empty sentence silences the voice until the browser is restarted.
+ */
+const wakeBrowserVoice = () => {
+  if (!isAppleTouchDevice() || !('speechSynthesis' in window) || speechSynthesis.speaking) return true
+  speechSynthesis.speak(new SpeechSynthesisUtterance(''))
+  const taken = speechSynthesis.speaking || speechSynthesis.pending
+  // So that no reply can end up waiting behind it.
+  speechSynthesis.cancel()
+  return taken
+}
+
+/**
+ * Wakes the sound and the browser's own voice on the first tap or key press. Safari on iPhone keeps a page silent until
+ * it asks for them inside one, and a reply comes too late for that. Returns what stops the waiting.
+ */
+export function wakeAudioOnFirstGesture(): () => void {
+  const stops = [onGesturesUntilAwake(wakeSound), onGesturesUntilAwake(wakeBrowserVoice)]
+  return () => stops.forEach((stop) => stop())
 }
 
 /** Test hook — drops the shared graph so a fresh one is created. */

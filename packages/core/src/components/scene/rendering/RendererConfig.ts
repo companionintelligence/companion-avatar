@@ -15,7 +15,7 @@ export interface DeviceCapabilities {
   isTablet: boolean
   /** An iPad, whether it says so or browses as a Mac. Not a headset that passes for one. */
   isIPad: boolean
-  hasWebGPU: boolean
+  isIPhone: boolean
   hasWebGL2: boolean
   devicePixelRatio: number
   maxTextureSize: number
@@ -50,14 +50,22 @@ export interface RenderQuality {
   useShadows: boolean
   /** Whether the avatar's own meshes receive shadows. With shadows on, they cast onto the floor either way. */
   avatarSelfShadows: boolean
+  /** How finely the screen can show an avatar, in pixels per metre. Its pictures are shrunk to that as they load. */
+  avatarPixelsPerMetre: number
+  /** How much of an avatar drawn in code (orb/) to draw, 0..1: the share of its particles, for one. */
+  drawnDetail: number
   useFXAA: boolean
   useSSAO: boolean
 }
 
 /**
- * Detect device capabilities
+ * Detect device capabilities.
+ *
+ * Nothing here waits, because the scene has no canvas before this answers. WebGPU is left out for that reason: the scene
+ * draws with WebGL, and to look for a WebGPU adapter keeps the graphics process busy just when the scene needs it. Only a
+ * WebGPU trial looks for one (guideRenderer.ts).
  */
-export const detectCapabilities = async (): Promise<DeviceCapabilities> => {
+export const detectCapabilities = (): DeviceCapabilities => {
   // iPadOS sends a Mac user agent (Safari and WKWebView both browse as a desktop by default), so
   // the user agent alone calls an iPad a Mac. No Mac has a touch screen: more than one touch point
   // means an iPad. It is a tablet at any width, since the iPad mini is 744 points wide in portrait
@@ -69,24 +77,7 @@ export const detectCapabilities = async (): Promise<DeviceCapabilities> => {
   const isDesktop = !isMobile && !isTablet
   // Vision Pro's Safari reads like an iPad too. It has WebXR, which iPadOS does not.
   const isIPad = (isIPadAsMac || /iPad/i.test(navigator.userAgent)) && !('xr' in navigator)
-
-  // Check WebGPU support
-  let hasWebGPU = false
-  if ('gpu' in navigator) {
-    // An optional adapter probe must not block the default WebGL renderer.
-    let timer: ReturnType<typeof setTimeout> | undefined
-    try {
-      const adapter = await Promise.race([
-        navigator.gpu.requestAdapter(),
-        new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), 1500) })
-      ])
-      hasWebGPU = !!adapter
-    } catch {
-      hasWebGPU = false
-    } finally {
-      clearTimeout(timer)
-    }
-  }
+  const isIPhone = /iPhone|iPod/i.test(navigator.userAgent)
 
   // Check WebGL2 support
   const canvas = document.createElement('canvas')
@@ -99,8 +90,7 @@ export const detectCapabilities = async (): Promise<DeviceCapabilities> => {
     maxTextureSize = gl.getParameter(gl.MAX_TEXTURE_SIZE)
   }
 
-  // Get device pixel ratio (capped for performance)
-  const devicePixelRatio = Math.min(window.devicePixelRatio || 1, 2)
+  const devicePixelRatio = window.devicePixelRatio || 1
 
   // Get GPU vendor info for optimization hints. The RENDERER string is the one
   // that names the implementation ("ANGLE (Google, Vulkan … SwiftShader Device)"),
@@ -122,7 +112,7 @@ export const detectCapabilities = async (): Promise<DeviceCapabilities> => {
     isMobile,
     isTablet,
     isIPad,
-    hasWebGPU,
+    isIPhone,
     hasWebGL2,
     devicePixelRatio,
     maxTextureSize,
@@ -133,7 +123,8 @@ export const detectCapabilities = async (): Promise<DeviceCapabilities> => {
 }
 
 /**
- * Get render quality settings based on device capabilities
+ * Get render quality settings based on device capabilities. How finely the picture is drawn is only where it starts: from
+ * there it follows the device, see AdaptivePicture.
  */
 export const getRenderQuality = (capabilities: DeviceCapabilities, forceQuality?: 'low' | 'medium' | 'high'): RenderQuality => {
   // Determine quality level
@@ -163,13 +154,18 @@ export const getRenderQuality = (capabilities: DeviceCapabilities, forceQuality?
   const settings: Record<'low' | 'medium' | 'high', Omit<RenderQuality, 'avatarSelfShadows'>> = {
     low: {
       shadowMapSize: 512,
-      antialiasing: false,
+      // Phones do this in passing as they draw. A CPU does not.
+      antialiasing: !capabilities.isSoftwareRenderer,
       pixelRatio: Math.min(capabilities.devicePixelRatio, 1.5),
       toneMapping: THREE.ACESFilmicToneMapping,
       toneMappingExposure: 1.0,
       outputColorSpace: THREE.SRGBColorSpace,
       maxLights: 4,
       useShadows: false,
+      // A tall phone at this pixel ratio, with the 50 degree camera 1 m away. Twice as fine, they looked the same even at pixel
+      // ratio 3.
+      avatarPixelsPerMetre: 1400,
+      drawnDetail: capabilities.isSoftwareRenderer ? 0.15 : 0.35,
       useFXAA: false,
       useSSAO: false
     },
@@ -182,6 +178,8 @@ export const getRenderQuality = (capabilities: DeviceCapabilities, forceQuality?
       outputColorSpace: THREE.SRGBColorSpace,
       maxLights: 6,
       useShadows: true,
+      avatarPixelsPerMetre: 2300,
+      drawnDetail: 0.6,
       useFXAA: true,
       useSSAO: false
     },
@@ -194,14 +192,18 @@ export const getRenderQuality = (capabilities: DeviceCapabilities, forceQuality?
       outputColorSpace: THREE.SRGBColorSpace,
       maxLights: 8,
       useShadows: true,
+      // A 4K screen
+      avatarPixelsPerMetre: 2300,
+      drawnDetail: 1,
       useFXAA: true,
       useSSAO: true
     }
   }
 
-  // An iPad's shadows are unfiltered (BasicShadowMap) and its 1024 map covers 10 m, about a centimetre a
-  // texel, so a figure that shades itself shows square patches on the face, hair and clothes.
-  return { ...settings[quality], avatarSelfShadows: !capabilities.isIPad }
+  // A figure that shaded itself showed square patches on the face, hair and clothes on an iPad, when its shadow map was
+  // unfiltered and covered 10 m. The map is finer now, but that has not been tried on an iPad yet, nor on an iPhone, which
+  // draws in the same way.
+  return { ...settings[quality], avatarSelfShadows: !capabilities.isIPad && !capabilities.isIPhone }
 }
 
 /**
@@ -230,13 +232,12 @@ export const configureRenderer = (
   capabilities: DeviceCapabilities,
   quality: RenderQuality
 ): void => {
-  // Set pixel ratio
-  renderer.setPixelRatio(quality.pixelRatio)
+  // Not the pixel ratio: the canvas has set it, and doing it again would empty the picture.
 
   // Enable/disable shadows
   renderer.shadowMap.enabled = quality.useShadows
   if (quality.useShadows) {
-    renderer.shadowMap.type = capabilities.isMobile ? THREE.BasicShadowMap : THREE.PCFSoftShadowMap
+    renderer.shadowMap.type = THREE.PCFShadowMap
   }
 
   // Tone mapping

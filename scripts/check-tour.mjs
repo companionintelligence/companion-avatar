@@ -75,7 +75,7 @@ try {
       await page.waitForFunction(() =>
         performance
           .getEntriesByType("resource")
-          .some((r) => r.name.endsWith("Female_Adult_07.mid.glb")),
+          .some((r) => r.name.endsWith("Female_Adult_07.hd.glb")),
       );
       await page.getByLabel("Camera framing").selectOption("room");
       await page.getByLabel("Camera framing").selectOption("upper");
@@ -171,7 +171,7 @@ try {
           () => document.documentElement.scrollWidth <= innerWidth,
         ),
       );
-      assert(requested.has("/assets/environments/bay07.glb"));
+      assert(requested.has("/assets/environments/bay07-01.glb"));
       assert(requested.has("/assets/environments/bay07/june-00.mp3"));
       assert.deepEqual(errors, []);
       const row = {

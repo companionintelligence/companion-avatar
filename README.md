@@ -17,11 +17,11 @@
   <a href="#docker--ci-hub"><img src="https://img.shields.io/badge/Run%20with%20Docker-Run%20with%20Docker-0a6358?style=for-the-badge&logo=docker&logoColor=white" alt="Run with Docker" height="30"></a>
 </p>
 
-## June 1.2 · release preparation
+## June 1.2
 
 **June 1.2** takes you inside a 1976 computer room. Choose a bank of tape drives or a glowing green screen and listen to June explain how it works. The [recorded tour](packages/core/src/services/llm/config/bay07.node.test.ts) and [interactive controls](scripts/check-tour.mjs) are the starting point. Open-ended chat uses a separately configured service.
 
-The [mobile candidate](release/candidate.json) is **v1.2.0-rc.2**, Apple **1.2**, build **504004**. On December 20, 2026, Apple queued 1.2 for iPhone and iPad review with manual release. The Mac App Store draft uses build **504005** with a camera menu fix. Google Play has a private store listing draft. Check each destination for its actual available version. [Release steps](docs/RELEASE-JUNE.md) · [28 distribution targets](docs/RELEASE-MATRIX.md) · [Store copy and campaign](docs/STORE-JUNE.md)
+The [mobile candidate](release/candidate.json) is **v1.2.0-rc.2**, Apple **1.2**, build **504004**. It has been in the App Store for iPhone and iPad since December 21, 2026. The Mac App Store draft uses build **504005** with a camera menu fix. Google Play has a private store listing draft. Check each destination for its actual available version. [Release steps](docs/RELEASE-JUNE.md) · [28 distribution targets](docs/RELEASE-MATRIX.md) · [Store copy and campaign](docs/STORE-JUNE.md)
 
 For a clean preview, install Node 24 and the pnpm version in this repository, then run the commands below. Open the local preview URL with `?env=retrofutura`. No model, headset or microphone is required to try the guided tour.
 
@@ -79,7 +79,7 @@ Each other build is named **Avatar**, plus what sets it apart from the other Ava
 
 | Icon | Name | Runs on | Made from | Where it stands |
 |---|---|---|---|---|
-| <img src="docs/images/builds/avatar.png" width="44" alt="Companion Avatar icon"> | **Companion Avatar** | iPhone and iPad | `apps/mobile` (Capacitor 8), [iOS](#ios) | [App Store record](https://apps.apple.com/us/app/companion-avatar/id6757939947) · [1.2 submission](docs/RELEASE-JUNE.md) · manual release after approval |
+| <img src="docs/images/builds/avatar.png" width="44" alt="Companion Avatar icon"> | **Companion Avatar** | iPhone and iPad | `apps/mobile` (Capacitor 8), [iOS](#ios) | [App Store record](https://apps.apple.com/us/app/companion-avatar/id6757939947) · [1.2](docs/RELEASE-JUNE.md), released December 21, 2026 |
 | <img src="docs/images/builds/avatar.png" width="44" alt="Companion Avatar icon"> | **Companion Avatar** | Android phones and tablets | `apps/mobile` (Capacitor 8), [Android](#android) | [Earlier v0.3.0 APK](https://github.com/companionintelligence/Companion-Avatar/releases/tag/v0.3.0) used a temporary key. [Google Play preparation](apps/mobile/STORE-PREP-ANDROID.md) |
 | <img src="docs/images/builds/avatar.png" width="44" alt="Companion Avatar icon"> | **Companion Avatar** | Apple Vision Pro | [June in your room](apps/vision-pro/ROOM.md) · WebSpatial and RealityKit | [Separate WebSpatial build and review](apps/vision-pro/APP_STORE_PUBLISHING.md) |
 | <img src="docs/images/builds/avatar.png" width="44" alt="Companion Avatar icon"> | **Companion Avatar** | macOS, Windows, Linux | `apps/desktop` (Tauri 2), `snap/` | v0.3.0 pre-release; macOS DMG signed and notarized, Windows and Linux unsigned ([release](https://github.com/companionintelligence/Companion-Avatar/releases/tag/v0.3.0)) |
@@ -356,7 +356,8 @@ again. The 2026-11-24 run of all four targets this way, with its findings, is in
 
 The web app also ships as a desktop app for Windows, macOS and Linux ([`apps/desktop`](apps/desktop/README.md), Tauri 2)
 and as iPhone, iPad and Android apps ([`apps/mobile`](apps/mobile/README.md), Capacitor 8). Each carries its own copy of the web
-build, [packaged tour assets](apps/desktop/scripts/store-payload.mjs), `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`. None loads the website.
+build, all that it uses of `assets/` (every avatar, the animations and the rooms, with the [tour's own
+files](apps/desktop/scripts/store-payload.mjs)), `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`. None loads the website.
 
 **Download** a pre-release from [Releases](https://github.com/companionintelligence/Companion-Avatar/releases),
 starting with v0.2.0:
@@ -422,7 +423,7 @@ workflow with their own credentials. The runbook, with what every channel still 
 | --- | --- | --- | --- |
 | GitHub pre-release | Desktop installers and optional APK | [`native-release.yml`](.github/workflows/native-release.yml) | v0.3.0 published; see its signing details above |
 | macOS | dmg, Developer ID signed and notarized | `native-release.yml`, or `apps/desktop/scripts/desktop-notarize.sh` | 1.2.0 universal DMG verified locally with notarization and stapling |
-| iOS | App Store and TestFlight build | [`mobile-release.yml`](.github/workflows/mobile-release.yml), or `apps/mobile/scripts/ios-archive.sh` | Apple queued 1.2 for iPhone and iPad review on December 20, 2026. Manual release selected |
+| iOS | App Store and TestFlight build | [`mobile-release.yml`](.github/workflows/mobile-release.yml), or `apps/mobile/scripts/ios-archive.sh` | 1.2 has been in the App Store for iPhone and iPad since December 21, 2026 |
 | Android | `.aab` for Google Play | `mobile-release.yml`, or `apps/mobile/scripts/android-release.sh` | 1.2.0 signed for upload. Draft created. Play enrollment and testing pending |
 | Windows | Signed NSIS and MSI | `native-release.yml`, or `apps/desktop/scripts/desktop-build-windows.mjs` | Needs Azure Artifact Signing or a code-signing certificate |
 | Snap | `avatar-companion` | [`snap-build.yml`](.github/workflows/snap-build.yml) | Written, not built yet; needs `snapcraft register` |
@@ -559,7 +560,7 @@ the user's machine and must allow the app's origin via CORS (for Ollama set
 - **LLM Integration**: Local (WebLLM, Ollama) and cloud backends
 - **Voice Pipeline**: STT → LLM → TTS with viseme lip sync
 - **WebXR Support**: AR/VR experiences via @react-three/xr
-- **WebGPU Rendering**: Optional high-performance rendering
+- **WebGPU Rendering**: In the vanilla client; the web and Vision Pro apps draw with WebGL
 
 
 ## How it fits together

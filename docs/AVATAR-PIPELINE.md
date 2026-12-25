@@ -25,7 +25,7 @@ hardcoded, must standardize avatar input"* — which is exactly what the asset p
 
 ## 2. The rig contract (what every avatar MUST expose)
 
-Verified from the service code **and** from a shipping asset (`25-1-3_CI_model_male_Greg.glb`). This
+Verified from the service code **and** from a shipping asset (`25-1-3_CI_model_male_Greg.hd.glb`). This
 is the **Ready Player Me export profile** — reproduce it or the avatar breaks.
 
 **A. Visemes (lip-sync)** — `services/visemes/visemeTypes.ts`

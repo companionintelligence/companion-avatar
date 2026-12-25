@@ -10,7 +10,7 @@ Start with [June](RELEASE-JUNE.md) and the [full matrix](RELEASE-MATRIX.md). Run
 
 ### June release inputs
 
-The proposed tag is `v1.2.0-rc.2`. Use [candidate.json](../release/candidate.json) and the [native consistency tests](../apps/mobile/tests/release-candidate.test.mjs) to check Apple version 1.2 and build 504004 before signing. Apple queued the iOS 1.2 submission for review on December 20, 2026. The new version replaced the 1.1 draft and retained manual release. Check review status before shipping. The Mac App Store draft subsequently used 504005 in a separate staging checkout. Reserve a fresh build number before another upload.
+The proposed tag is `v1.2.0-rc.2`. Use [candidate.json](../release/candidate.json) and the [native consistency tests](../apps/mobile/tests/release-candidate.test.mjs) to check Apple version 1.2 and build 504004 before signing. The iOS build was submitted on December 20, 2026 in place of the 1.1 draft, and has been in the App Store for iPhone and iPad since December 21, 2026. The Mac App Store draft subsequently used 504005 in a separate staging checkout. Reserve a fresh build number before another upload.
 
 The [camera check](../scripts/check-camera-menu.mjs) switches all five framings at five window widths in WebKit and Chromium. It verifies clearance for the camera icon, a readable label, a 44-pixel target and a working 3D canvas without a hidden error button. Investigate failed checks before capturing the listing. Record the engine and operating system when reviewing screenshots.
 

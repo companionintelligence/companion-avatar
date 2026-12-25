@@ -20,11 +20,13 @@ import {
   microphoneProblem,
   type MicrophoneProblem,
   connectionTargetFor,
+  isAtWork,
   useAgent,
   useRememberedConnection,
   useResponsiveLayout,
   AppConfigState,
   type AppConfig,
+  useAppConfig,
   defaultVadConfig,
   defaultSTTConfig,
   defaultLLMConfig,
@@ -32,12 +34,15 @@ import {
   STTSettingsState,
   TTSSettingsState,
   sceneConfig,
-  useHasWebGPU,
+  sceneInAddress,
+  useScreenAwake,
   type SceneActions,
   type SceneConfig,
-  type EnvironmentPreset,
   type ActivationState,
   setConversationStatus,
+  AT_REST,
+  turnEvents,
+  wakeAudioOnFirstGesture,
   type AvatarConversationStatus,
   askConsent,
   consentApplies,
@@ -58,16 +63,6 @@ const config = {
   llm: defaultLLMConfig
 }
 
-// ?env=datacenter-1970s opts into the 1970s research-datacenter environment around the
-// avatar (see @ci-avatar/core's DatacenterDiorama). The store shell uses June on a fresh installation.
-function resolveEnvironmentOverride(): EnvironmentPreset | undefined {
-  const raw = new URLSearchParams(location.search).get('env')
-  if (raw === 'datacenter-1970s' || raw === 'datacenter1970s') return 'datacenter-1970s'
-  if (inBay07()) return 'retrofutura'
-  if (raw === 'none') return 'none'
-  return undefined
-}
-
 export const App = () => {
   const { isMobile } = useResponsiveLayout()
 
@@ -79,17 +74,16 @@ export const App = () => {
     return () => window.removeEventListener('resize', resize)
   }, [])
 
-  const [environment] = useState(resolveEnvironmentOverride)
+  // Bay 07 at ?env=retrofutura. The phone and desktop apps open there too, until the person has chosen another character.
+  const [tour] = useState(inBay07)
   const [framing, setFraming] = useState<NonNullable<SceneConfig['bayFraming']>>('room')
-  const activeSceneConfig = useMemo(() => {
-    if (environment === 'retrofutura') return { ...sceneConfig, environment, bayFraming: framing }
-    return environment ? { ...sceneConfig, environment } : sceneConfig
-  }, [environment, framing])
-
-  const tour = activeSceneConfig.environment === 'retrofutura'
+  const activeSceneConfig = useMemo(
+    () => (tour ? { ...sceneConfig, environment: 'retrofutura' as const, bayFraming: framing } : sceneInAddress()),
+    [tour, framing]
+  )
   const dockTranscript = tour && isMobile && portraitHeight
   const xrStore = useRef<XRStore | null>(null)
-  const [appState, setAppState] = useSimpleStore(AppConfigState)
+  const appState = useAppConfig()
   // Phones start with the controls collapsed, so the voice status pill has room beside the Controls toggle. The
   // open control bar covers that corner at every width, so the pill hides while the bar is open. Once the user
   // toggles the bar, their choice wins over the default.
@@ -110,6 +104,7 @@ export const App = () => {
   const setXRStore = useCallback((store: XRStore) => {
     xrStore.current = store
   }, [])
+  useEffect(wakeAudioOnFirstGesture, [])
 
   // The demo is the demo whatever the last check said: a check run on a server that was then not
   // saved must not relabel scripted replies.
@@ -189,8 +184,8 @@ export const App = () => {
       withVoiceConsent(() => AppConfigState.set((prev) => ({ ...prev, microphone: true })))
       return
     }
-    setAppState(newAppState)
-  }, [appState.microphone, setAppState, withVoiceConsent])
+    AppConfigState.set(newAppState)
+  }, [appState.microphone, withVoiceConsent])
 
   // The reply being reported. It stops being spoken while the sheet is open.
   const [reportingId, setReportingId] = useState<string | null>(null)
@@ -203,11 +198,11 @@ export const App = () => {
     [agent.actions]
   )
 
-  const hasWebGPU = useHasWebGPU()
-  const webGPUEnabled = appState.webGPUEnabled && hasWebGPU
   const [voiceStatus, setVoiceStatus] = useState<AvatarConversationStatus>('idle')
   const [voiceCaption, setVoiceCaption] = useState('')
   const [voiceAnalyser, setVoiceAnalyser] = useState<AnalyserNode | undefined>(undefined)
+  // The microphone counts for as long as it is on, also when nobody speaks, since a phone that locks itself stops listening.
+  useScreenAwake(appState.microphone || isAtWork(agent.state))
 
   /**
    * The conversation's declared state machine.
@@ -221,7 +216,7 @@ export const App = () => {
    * producing a wrong avatar state.
    */
   const machineRef = useRef(new ConversationMachine())
-  const sensedRef = useRef({ speaking: false, thinking: false, listening: false })
+  const sensedRef = useRef(AT_REST)
 
   // TTS uses refs for frame-rate-sensitive state, so poll the small presentation
   // surface instead of forcing the render loop to become React stateful.
@@ -229,27 +224,18 @@ export const App = () => {
     const updateVoiceSurface = () => {
       const speechInfo = agent.services.tts.actions.getCurrentSpeechInfo()
       const isSpeaking = Boolean(speechInfo.text)
-      const isThinking = agent.state.llmThinking
-      const isListening = talk?.stage === 'recording' || agent.state.vadIsListening || agent.state.sttIsListening
 
       // Edges, not levels: the machine wants "audio started", not "audio is on".
       const machine = machineRef.current
-      const was = sensedRef.current
-      if (isListening && !was.listening) machine.send('MIC_OPENED')
-      if (isThinking && !was.thinking) machine.send('USER_SUBMITTED')
-      if (isSpeaking && !was.speaking) {
-        // A quick scripted turn can finish generating between two samples.
-        if (machine.current === 'idle' || machine.current === 'listening') machine.send('USER_SUBMITTED')
-        machine.send('AUDIO_STARTED')
+      const sensed = {
+        listening: talk?.stage === 'recording' || agent.state.vadIsListening || agent.state.sttIsListening,
+        thinking: agent.state.llmThinking,
+        speaking: isSpeaking,
+        queued: agent.services.tts.actions.getQueueStatus().isProcessing,
+        turn: agent.services.llm.state._latest_interrupt
       }
-      if (!isSpeaking && was.speaking) machine.send('AUDIO_ENDED')
-      if (!isThinking && !isSpeaking && machine.current === 'thinking') {
-        // Text-only replies and unavailable system voices can finish with no playback edge.
-        const queue = agent.services.tts.actions.getQueueStatus()
-        if (!queue.isProcessing && !queue.queueLength) machine.send('AUDIO_ENDED')
-      }
-      if (!isListening && was.listening && !isThinking && !isSpeaking) machine.send('MIC_CLOSED')
-      sensedRef.current = { speaking: isSpeaking, thinking: isThinking, listening: isListening }
+      for (const event of turnEvents(sensedRef.current, sensed)) machine.send(event)
+      sensedRef.current = sensed
 
       // `loading` is a model-download concern, not a conversational state, so it
       // sits outside the machine and simply outranks it in presentation.
@@ -260,12 +246,13 @@ export const App = () => {
       // Share it with the avatar's dynamics engine, not just the status pill.
       setConversationStatus(nextStatus)
       setVoiceAnalyser(agent.services.tts.actions.getAnalyser())
-      setVoiceCaption(isSpeaking ? speechInfo.text : agent.state.currentTranscript)
+      setVoiceCaption(nextStatus === 'speaking' ? speechInfo.text : nextStatus === 'listening' ? agent.state.currentTranscript : '')
     }
     updateVoiceSurface()
     const timer = window.setInterval(updateVoiceSurface, 100)
     return () => window.clearInterval(timer)
   }, [
+    agent.services.llm.state._latest_interrupt,
     agent.services.tts.actions,
     agent.state.currentTranscript,
     agent.state.llmLoading,
@@ -284,6 +271,9 @@ export const App = () => {
   const lastReply = agent.state.messages.length
     ? agent.services.conversation.actions.getMessagebyId(agent.state.messages[agent.state.messages.length - 1])
     : null
+  // In the tour the last reply stays on screen until there are new words to show.
+  const keptReply = tour && !controlsOpen && lastReply && !lastReply.isUser && !lastReply.reported ? lastReply.text : ''
+  const visitorSpeaks = voiceStatus === 'listening' && Boolean(voiceCaption)
   const handleContinue = useCallback(() => {
     setShowOnboarding(false)
     // Closing the card must not undo a check: onboarding has its own Check connection button, and a
@@ -308,7 +298,6 @@ export const App = () => {
           ttsService={agent.services.tts}
           setXRStore={setXRStore}
           onSceneActionsReady={setSceneActions}
-          webGPUEnabled={webGPUEnabled}
         />
         <AvatarStatusPill
           status={voiceStatus}
@@ -335,9 +324,10 @@ export const App = () => {
         />
         <AvatarCaptionOverlay
           characterName={tour ? 'June' : undefined}
-          visible={voiceStatus === 'listening' || (!(dockTranscript && transcriptOpen) && (voiceStatus === 'speaking' || Boolean(tour && lastReply && !lastReply.isUser && !lastReply.reported && !controlsOpen)))}
-          text={voiceStatus === 'listening' || voiceStatus === 'speaking' ? voiceCaption : tour && !lastReply?.reported ? lastReply?.text ?? '' : ''}
-          speaker={voiceStatus === 'listening' ? 'user' : 'avatar'}
+          // The docked transcript of the tour shows what June says, so there the caption is the visitor's alone.
+          visible={visitorSpeaks || !(dockTranscript && transcriptOpen)}
+          text={voiceCaption || keptReply}
+          speaker={visitorSpeaks ? 'user' : 'avatar'}
           // Night Shift keeps the chat field visible even when the control bar is closed.
           // Reserve the field's height for longer replies as well as single lines.
           style={

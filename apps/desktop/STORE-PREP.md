@@ -90,6 +90,10 @@ Measured 2026-11-02 from `apps/web/dist` (read-only):
 Every desktop build copies all of `apps/web/dist` into the binary, so every build carries these
 files.
 
+On 2026-12-24 `assets/` had changed (sizes of the files; no desktop build was measured): 199.0 MB of avatars, of
+which the VRMs are 129.5, the twelve Rocketbox avatars 45.1 and the thirteen Ready Player Me avatars
+24.1. The 34.3 MB of props are no longer packed. `apps/web/dist` is 261.6 MB, or 180.7 MB zipped.
+
 **Decided 2026-11-14: ship them.** The owner stated on 2026-11-14 that Companion Intelligence
 has permission to redistribute the bundled avatars, animations and props, and decided that the
 native builds include all of `assets/` as it is. The earlier rule for this track (no build leaves

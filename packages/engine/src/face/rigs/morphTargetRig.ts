@@ -30,7 +30,7 @@ export interface MorphTargetMeshLike {
  * reports real viseme ids.
  *
  * The other direction: a head with NO `viseme_*` morph at all (ARKit-only exports, and
- * the catalog's one-morph heads that carry just `mouthOpen`) cannot take a `viseme:` key
+ * one-morph heads, which carry just `mouthOpen`) cannot take a `viseme:` key
  * as it is, so the key is folded onto the ARKit mouth weights the head does have (see
  * `visemeFold.ts`). Without that the timed lip-sync tiers, which publish only `viseme:`
  * keys, moved nothing on such a head. A head that carries any `viseme_*` morph is left

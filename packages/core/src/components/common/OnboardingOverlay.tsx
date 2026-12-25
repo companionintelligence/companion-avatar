@@ -58,8 +58,8 @@ export const OnboardingOverlay = ({
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        background: 'rgba(5,10,12,0.6)',
-        backdropFilter: 'blur(6px)'
+        background: 'var(--xr-scrim-bg)',
+        backdropFilter: 'var(--xr-scrim-filter)'
       }}
     >
       <div style={cardStyle}>

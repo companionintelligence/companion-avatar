@@ -128,7 +128,7 @@ flowchart TD
 ## Rendering & platform
 
 `Scene3D` mounts `AvatarModel` inside an `@react-three/xr` session; `packages/core/src/platform`
-detects the **surface** and picks a render preset (see [WEBSPATIAL-PLAN.md](WEBSPATIAL-PLAN.md)).
+detects the **surface** and has a render preset for each, which no app reads yet (see [WEBSPATIAL-PLAN.md](WEBSPATIAL-PLAN.md)).
 
 | Surface | Detect | Render preset (DPR · shadows · post · foveation · WebGPU · fps) |
 |---|---|---|
@@ -137,8 +137,11 @@ detects the **surface** and picks a render preset (see [WEBSPATIAL-PLAN.md](WEBS
 | quest | `OculusBrowser` | 1.2 · none · off · 1.0 · no · 72 |
 | vision-pro | `visionOS\|WebSpatial` | 1.0 · none · medium · 0.5 · yes · 90 |
 
-Rendering is WebGL by default; a WebGPU path (`MToonNodeMaterial`, `useHasWebGPU`) is
-gated per surface. XR uses WebXR in the browser and WebSpatial in the native builds.
+The web app, also inside the native shells, and the Vision Pro app render with WebGL, and neither looks
+for a WebGPU adapter before the scene is drawn (`RendererConfig.node.test.ts`). A trial is the one
+exception: on a desktop, `?env=retrofutura&renderer=webgpu` waits for an adapter for up to 1.5 seconds
+and draws Bay 07 with WebGPU if there is one (`guideRenderer.node.test.ts`). The avatar has a material
+for that (`MToonNodeMaterial`). XR uses WebXR in the browser and WebSpatial in the native builds.
 
 ## Deployment
 

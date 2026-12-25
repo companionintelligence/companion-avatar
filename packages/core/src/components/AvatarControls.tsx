@@ -92,7 +92,6 @@ const Dropdown = ({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            backdropFilter: 'blur(1.25rem)',
             minHeight: isMobile ? '2.5rem' : '2.75rem'
           }}
           onMouseEnter={(e) => {
@@ -135,7 +134,6 @@ const Dropdown = ({
               right: 0,
               zIndex: 1000,
               background: 'linear-gradient(180deg, rgba(16,25,30,0.95) 0%, rgba(17,43,48,0.95) 100%)',
-              backdropFilter: 'blur(1.25rem)',
               border: '0.0625rem solid rgba(255, 255, 255, 0.15)',
               borderRadius: '0.5rem',
               boxShadow: '0 0.5rem 1rem rgba(0,0,0,0.3)',
@@ -283,7 +281,6 @@ export const AvatarControls = ({ isVisible, onToggleVisibility }: AvatarControls
           flexDirection: 'column',
           gap: isMobile ? '0.75rem' : '1rem',
           background: 'linear-gradient(180deg, rgba(16,25,30,0.8) 0%, rgba(17,43,48,0.8) 100%)',
-          backdropFilter: 'blur(1.25rem)',
           padding: isMobile ? '1rem' : '1.5rem',
           borderRadius: '1rem',
           border: '0.0625rem solid rgba(255,255,255,0.12)',

@@ -15,9 +15,9 @@ VERIFIED vs. UNVERIFIED
 * ``RPM_TO_VRM_HUMANBONES``, ``RPM_BONES``, ``RPM_CONTRACT_BONES`` — **VERIFIED**
   by parsing the RPM T-pose GLBs on disk
   (``/Users/liam/devel/3d/animation-library-master/{masculine,feminine}/glb/*_TPose.glb``)
-  and cross-checked against the shipping ``rpm-mixamo-t-posed.glb`` in-app.
+  and cross-checked against ``pipeline/rpm-mixamo-t-posed.glb``.
 * ``OCULUS_VISEMES`` (15) and ``ARKIT_MORPHS`` (the app's ARKit-52 target set) —
-  **VERIFIED** against the shipping ``25-1-3_CI_model_male_Greg.glb`` (the
+  **VERIFIED** against ``25-1-3_CI_model_male_Greg.glb`` (the
   reference RPM export the rig contract is drawn from) and the TypeScript
   service types (``visemeTypes.ts`` / ``emoteTypes.ts``).
 * ``HUMGEN_TO_OCULUS_VISEME`` and ``HUMGEN_TO_ARKIT`` — **NOT VERIFIED**. HumGen3D

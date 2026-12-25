@@ -102,3 +102,17 @@ test.describe('Green Orb', () => {
     }
   })
 })
+
+test.describe('A drawn avatar that cannot be loaded', () => {
+  for (const [name, missing] of [
+    ['Hologram', /hologram-01\.bin/],
+    ['Swarm', /SwarmBody/]
+  ] as const) {
+    test(`${name} gives way to the default avatar, and the page stays`, async ({ page }) => {
+      await page.route(missing, (route) => route.fulfill({ status: 404, body: '' }))
+      await page.goto(harnessUrl({ avatar: name, shot: 'face', bg: 'dark' }), { waitUntil: 'domcontentloaded' })
+      await page.waitForFunction(() => window.__harness?.currentAvatar().endsWith('.glb') && window.__avatarLoaded, { timeout: 60_000 })
+      await expect(page.locator('canvas')).toHaveCount(1)
+    })
+  }
+})
