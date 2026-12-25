@@ -145,6 +145,13 @@ under the terms of the avatar that it shows. Those of the orbs are our own.
   2023 pixiv Inc. The licence text follows this list.
 - `assets/animations/neutral.json` is a three.js animation clip whose source and
   author are not recorded.
+- **Kimodo**: June's two gestures for Vision Pro, in
+  `apps/vision-pro/room/gestures.json`, were made with NVIDIA's
+  [Kimodo](https://github.com/nv-tlabs/kimodo) and its model
+  [Kimodo-SOMA-RP-v1.2](https://huggingface.co/nvidia/Kimodo-SOMA-RP-v1.2). The
+  model's licence, the [NVIDIA Open Model License](https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/),
+  claims no ownership of its outputs. [ROOM.md](apps/vision-pro/ROOM.md#authoring-new-gestures)
+  tells how they were made.
 
 <details>
 <summary>MIT License (pixiv/ChatVRM)</summary>
