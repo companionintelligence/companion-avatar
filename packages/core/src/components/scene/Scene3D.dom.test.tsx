@@ -73,7 +73,7 @@ const Page = () => {
   useVADService({ config: { microphoneEnabled: config.microphone } })
   return (
     <>
-      <Scene3D sceneConfig={studio} webGPUEnabled={false} />
+      <Scene3D sceneConfig={studio} />
       <ControlPanel config={config} isRecording={config.microphone} handleAppStateChange={AppConfigState.set} isVisible />
     </>
   )

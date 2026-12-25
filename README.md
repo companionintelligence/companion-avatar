@@ -545,7 +545,7 @@ the user's machine and must allow the app's origin via CORS (for Ollama set
 - **LLM Integration**: Local (WebLLM, Ollama) and cloud backends
 - **Voice Pipeline**: STT → LLM → TTS with viseme lip sync
 - **WebXR Support**: AR/VR experiences via @react-three/xr
-- **WebGPU Rendering**: Optional high-performance rendering
+- **WebGPU Rendering**: In the vanilla client; the web and Vision Pro apps draw with WebGL
 
 
 ## How it fits together

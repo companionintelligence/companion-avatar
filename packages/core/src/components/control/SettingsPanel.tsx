@@ -5,7 +5,6 @@ import {
   ChevronRight,
   ExternalLink,
   Info,
-  MonitorCog,
   Server,
   Settings as SettingsIcon,
   ShieldCheck,
@@ -48,7 +47,6 @@ import {
 } from '../../config/appConfigService'
 import { loadRuntimeConfig } from '../../config/runtimeConfig'
 import { AppConfigState } from '../../app/appConfig'
-import { useHasWebGPU } from '../../utils/useHasWebGPU'
 import { useXRLayout } from '../../utils/useXRLayout'
 import { useVisibleViewportInsets } from '../../utils/useVisibleViewportInsets'
 import { AvatarOptions, isRocketboxAvatar } from '../scene/avatar/AvatarOptions'
@@ -149,13 +147,11 @@ function ToggleRow({
   label,
   hint,
   checked,
-  disabled,
   onChange
 }: {
   label: string
   hint?: string
   checked: boolean
-  disabled?: boolean
   onChange: (next: boolean) => void
 }) {
   return (
@@ -165,8 +161,7 @@ function ToggleRow({
         alignItems: 'center',
         justifyContent: 'space-between',
         gap: '0.75rem',
-        padding: '0.5rem 0',
-        opacity: disabled ? 0.5 : 1
+        padding: '0.5rem 0'
       }}
     >
       <div>
@@ -177,8 +172,7 @@ function ToggleRow({
         role="switch"
         aria-checked={checked}
         aria-label={label}
-        disabled={disabled}
-        onClick={() => !disabled && onChange(!checked)}
+        onClick={() => onChange(!checked)}
         style={{
           flex: '0 0 auto',
           width: '2.75rem',
@@ -187,7 +181,7 @@ function ToggleRow({
           border: '0.0625rem solid var(--border)',
           background: checked ? 'var(--primary)' : 'var(--muted)',
           position: 'relative',
-          cursor: disabled ? 'not-allowed' : 'pointer',
+          cursor: 'pointer',
           transition: 'background 0.15s ease',
           padding: 0
         }}
@@ -327,7 +321,6 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
     }
   }, [isOpen, ttsSettings.mode])
 
-  const hasWebGPU = useHasWebGPU(isOpen)
   const { grants } = useConsentState()
   const [sttSettings] = useSimpleStore(STTSettingsState)
   // Voice that goes to Apple is not in the list below: iOS asks about it and keeps the answer.
@@ -954,15 +947,6 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
             </>
           )}
         </div>
-
-        <SectionHeader icon={<MonitorCog size={13} aria-hidden />}>Graphics</SectionHeader>
-        <ToggleRow
-          label="WebGPU rendering"
-          hint={hasWebGPU ? 'Faster rendering where supported' : 'Not supported on this device'}
-          checked={appConfig.webGPUEnabled}
-          disabled={!hasWebGPU}
-          onChange={(v) => AppConfigState.set((prev) => ({ ...prev, webGPUEnabled: v }))}
-        />
 
         </div>
 

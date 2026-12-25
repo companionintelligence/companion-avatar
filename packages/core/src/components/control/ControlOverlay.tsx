@@ -1,3 +1,4 @@
+import { useSimpleStore } from '@hexafield/simple-store/react'
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 
 import { ToggleButton } from '../common/ToggleButton'
@@ -8,6 +9,7 @@ import type { ActivationState } from '../../services/llm/config/llmConfig'
 import { ControlPanel } from './ControlPanel'
 import { SettingsPanel } from './SettingsPanel'
 import type { SceneActions } from '../scene/Scene3D'
+import { AvatarInScene } from '../scene/avatar/avatarInScene'
 import { useXRLayout } from '../../utils/useXRLayout'
 import { isNativeShell } from '../../config/nativeShell'
 import { describeTalkReason } from '../../services/talk/talkService'
@@ -54,6 +56,7 @@ export const ControlOverlay = memo(({
   const [xrMode, setXrMode] = useState<XRSessionMode | null>(null)
   const [xrSessionActive, setXrSessionActive] = useState(false)
   const [xrSupport, setXrSupport] = useState({ ar: false, vr: false })
+  const [avatarInScene] = useSimpleStore(AvatarInScene)
   const { isXR } = useXRLayout()
   const talk = useTalkService()
   
@@ -122,9 +125,9 @@ export const ControlOverlay = memo(({
 
   const xrStatusText = useMemo(() => {
     if (xrSessionActive) return `XR: active (${xrMode || 'unknown'})`
-    if (xrSupport.ar || xrSupport.vr) return 'XR: ready'
+    if (xrSupport.ar || xrSupport.vr) return avatarInScene ? 'XR: ready' : 'XR: waiting for the avatar'
     return 'XR: unavailable'
-  }, [xrSessionActive, xrMode, xrSupport])
+  }, [xrSessionActive, xrMode, xrSupport, avatarInScene])
   return (
     <>
       {/* Control Buttons */}
@@ -142,6 +145,7 @@ export const ControlOverlay = memo(({
         xrStatusText={xrStatusText}
         xrCanEnterAR={xrSupport.ar}
         xrCanEnterVR={xrSupport.vr}
+        avatarLoading={!avatarInScene}
         vadDetecting={agent.state.vadIsDetecting}
         ttsActive={agent.state.ttsIsSpeaking}
         isVisible={isButtonsVisible}

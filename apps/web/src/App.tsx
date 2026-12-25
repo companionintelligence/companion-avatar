@@ -40,6 +40,9 @@ import {
   type SceneConfig,
   type ActivationState,
   setConversationStatus,
+  AT_REST,
+  turnEvents,
+  wakeAudioOnFirstGesture,
   type AvatarConversationStatus,
   askConsent,
   consentApplies,
@@ -101,6 +104,7 @@ export const App = () => {
   const setXRStore = useCallback((store: XRStore) => {
     xrStore.current = store
   }, [])
+  useEffect(wakeAudioOnFirstGesture, [])
 
   // The demo is the demo whatever the last check said: a check run on a server that was then not
   // saved must not relabel scripted replies.
@@ -197,8 +201,7 @@ export const App = () => {
   const [voiceStatus, setVoiceStatus] = useState<AvatarConversationStatus>('idle')
   const [voiceCaption, setVoiceCaption] = useState('')
   const [voiceAnalyser, setVoiceAnalyser] = useState<AnalyserNode | undefined>(undefined)
-  // Not `voiceStatus`: it reads 'idle' during a pause in a slow reply, while the rest is still on its way. The microphone
-  // counts for as long as it is on, also when nobody speaks, since a phone that locks itself stops listening.
+  // The microphone counts for as long as it is on, also when nobody speaks, since a phone that locks itself stops listening.
   useScreenAwake(appState.microphone || isAtWork(agent.state))
 
   /**
@@ -213,7 +216,7 @@ export const App = () => {
    * producing a wrong avatar state.
    */
   const machineRef = useRef(new ConversationMachine())
-  const sensedRef = useRef({ speaking: false, thinking: false, listening: false })
+  const sensedRef = useRef(AT_REST)
 
   // TTS uses refs for frame-rate-sensitive state, so poll the small presentation
   // surface instead of forcing the render loop to become React stateful.
@@ -221,27 +224,18 @@ export const App = () => {
     const updateVoiceSurface = () => {
       const speechInfo = agent.services.tts.actions.getCurrentSpeechInfo()
       const isSpeaking = Boolean(speechInfo.text)
-      const isThinking = agent.state.llmThinking
-      const isListening = talk?.stage === 'recording' || agent.state.vadIsListening || agent.state.sttIsListening
 
       // Edges, not levels: the machine wants "audio started", not "audio is on".
       const machine = machineRef.current
-      const was = sensedRef.current
-      if (isListening && !was.listening) machine.send('MIC_OPENED')
-      if (isThinking && !was.thinking) machine.send('USER_SUBMITTED')
-      if (isSpeaking && !was.speaking) {
-        // A quick scripted turn can finish generating between two samples.
-        if (machine.current === 'idle' || machine.current === 'listening') machine.send('USER_SUBMITTED')
-        machine.send('AUDIO_STARTED')
+      const sensed = {
+        listening: talk?.stage === 'recording' || agent.state.vadIsListening || agent.state.sttIsListening,
+        thinking: agent.state.llmThinking,
+        speaking: isSpeaking,
+        queued: agent.services.tts.actions.getQueueStatus().isProcessing,
+        turn: agent.services.llm.state._latest_interrupt
       }
-      if (!isSpeaking && was.speaking) machine.send('AUDIO_ENDED')
-      if (!isThinking && !isSpeaking && machine.current === 'thinking') {
-        // Text-only replies and unavailable system voices can finish with no playback edge.
-        const queue = agent.services.tts.actions.getQueueStatus()
-        if (!queue.isProcessing && !queue.queueLength) machine.send('AUDIO_ENDED')
-      }
-      if (!isListening && was.listening && !isThinking && !isSpeaking) machine.send('MIC_CLOSED')
-      sensedRef.current = { speaking: isSpeaking, thinking: isThinking, listening: isListening }
+      for (const event of turnEvents(sensedRef.current, sensed)) machine.send(event)
+      sensedRef.current = sensed
 
       // `loading` is a model-download concern, not a conversational state, so it
       // sits outside the machine and simply outranks it in presentation.
@@ -252,12 +246,13 @@ export const App = () => {
       // Share it with the avatar's dynamics engine, not just the status pill.
       setConversationStatus(nextStatus)
       setVoiceAnalyser(agent.services.tts.actions.getAnalyser())
-      setVoiceCaption(isSpeaking ? speechInfo.text : agent.state.currentTranscript)
+      setVoiceCaption(nextStatus === 'speaking' ? speechInfo.text : nextStatus === 'listening' ? agent.state.currentTranscript : '')
     }
     updateVoiceSurface()
     const timer = window.setInterval(updateVoiceSurface, 100)
     return () => window.clearInterval(timer)
   }, [
+    agent.services.llm.state._latest_interrupt,
     agent.services.tts.actions,
     agent.state.currentTranscript,
     agent.state.llmLoading,
@@ -276,6 +271,9 @@ export const App = () => {
   const lastReply = agent.state.messages.length
     ? agent.services.conversation.actions.getMessagebyId(agent.state.messages[agent.state.messages.length - 1])
     : null
+  // In the tour the last reply stays on screen until there are new words to show.
+  const keptReply = tour && !controlsOpen && lastReply && !lastReply.isUser && !lastReply.reported ? lastReply.text : ''
+  const visitorSpeaks = voiceStatus === 'listening' && Boolean(voiceCaption)
   const handleContinue = useCallback(() => {
     setShowOnboarding(false)
     // Closing the card must not undo a check: onboarding has its own Check connection button, and a
@@ -326,9 +324,10 @@ export const App = () => {
         />
         <AvatarCaptionOverlay
           characterName={tour ? 'June' : undefined}
-          visible={voiceStatus === 'listening' || (!(dockTranscript && transcriptOpen) && (voiceStatus === 'speaking' || Boolean(tour && lastReply && !lastReply.isUser && !lastReply.reported && !controlsOpen)))}
-          text={voiceStatus === 'listening' || voiceStatus === 'speaking' ? voiceCaption : tour && !lastReply?.reported ? lastReply?.text ?? '' : ''}
-          speaker={voiceStatus === 'listening' ? 'user' : 'avatar'}
+          // The docked transcript of the tour shows what June says, so there the caption is the visitor's alone.
+          visible={visitorSpeaks || !(dockTranscript && transcriptOpen)}
+          text={voiceCaption || keptReply}
+          speaker={visitorSpeaks ? 'user' : 'avatar'}
           // Night Shift keeps the chat field visible even when the control bar is closed.
           // Reserve the field's height for longer replies as well as single lines.
           style={
