@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { build, version } from '../../../../../release/candidate.json'
 import { createXRDiagnostics } from './xrDiagnostics'
 
 const dsn = 'https://0123456789abcdef0123456789abcdef@o1.ingest.us.sentry.io/42'
@@ -84,7 +85,7 @@ describe('optional XR diagnostics', () => {
       platform: 'javascript',
       timestamp: expect.any(Number),
       level: 'error',
-      release: 'companion-avatar@1.2.0+504004',
+      release: `companion-avatar@${version}+${build}`,
       tags: { channel: 'web' },
       message: 'avatar.xr.runtime_error'
     })

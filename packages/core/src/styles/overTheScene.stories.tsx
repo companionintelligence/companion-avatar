@@ -195,14 +195,16 @@ const inOrder = async (page: Element, but = /^$/) => {
 
 /**
  * With nothing open the message box is in the bottom row, as high as the pill, where the page is wide enough or has no
- * height to spare. Elsewhere it is above the row. The label is on the box, and the caption above both.
+ * height to spare. Elsewhere it is above the row, and so is the larger one in a headset's browser. The label is on the
+ * box, and the caption above both.
  */
 const boxInTheRow = async (page: Element) => {
   const [box, composer, pill, caption] = ['.chat-box', parts['message box'], parts.pill, parts.caption].map((part) =>
     page.querySelector(part)!.getBoundingClientRect()
   )
   const [width, height] = [window.innerWidth, window.innerHeight]
-  if (width >= 1240 || (height <= 500 && width > 560)) await expect([box.top, box.bottom]).toEqual([pill.top, pill.bottom])
+  const wide = width >= 1240 && !page.querySelector('[data-xr]')
+  if (wide || (height <= 500 && width > 560)) await expect([box.top, box.bottom]).toEqual([pill.top, pill.bottom])
   else await expect(box.bottom).toBeLessThan(pill.top)
   await expect(caption.bottom).toBeLessThan(composer.top)
 }
