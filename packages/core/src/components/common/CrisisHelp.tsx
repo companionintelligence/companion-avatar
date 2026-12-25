@@ -1,6 +1,6 @@
 import { useRef, type CSSProperties } from 'react'
 
-import { closeCrisisHelp, useCrisisHelp } from '../../services/crisis/crisisHelp'
+import { closeCrisisHelp, CRISIS_TEXT, CRISIS_TITLE, useCrisisHelp } from '../../services/crisis/crisisHelp'
 import { openInAppBrowser } from '../../utils/inAppBrowser'
 import { useVisibleViewportInsets } from '../../utils/useVisibleViewportInsets'
 import { sheetButtonStyle, sheetPrimaryButtonStyle } from './sheetStyles'
@@ -56,13 +56,8 @@ function Card() {
           color: 'var(--card-foreground)'
         }}
       >
-        <h2 style={{ margin: '0 0 0.375rem', fontSize: '1rem', lineHeight: 1.3 }}>
-          If you are thinking about suicide or hurting yourself, you can talk to someone now.
-        </h2>
-        <p style={{ margin: '0 0 0.625rem', fontSize: '0.9rem', lineHeight: 1.4 }}>
-          In the US and Canada, call or text 988, any time, free. If someone is in danger right now, call 911. Anywhere
-          else, find a helpline at findahelpline.com.
-        </p>
+        <h2 style={{ margin: '0 0 0.375rem', fontSize: '1rem', lineHeight: 1.3 }}>{CRISIS_TITLE}</h2>
+        <p style={{ margin: '0 0 0.625rem', fontSize: '0.9rem', lineHeight: 1.4 }}>{CRISIS_TEXT}</p>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
           <a href="tel:988" style={{ ...sheetPrimaryButtonStyle, ...linkStyle }}>
             Call 988
