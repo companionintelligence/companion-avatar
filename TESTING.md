@@ -207,7 +207,7 @@ pnpm test:e2e:debug   # Debug mode
 # View reports
 pnpm test:report      # Open HTML report
 
-# Voice input starts from the files the build ships, also while the avatar is still loading, and no
+# Voice input starts from the files the build ships, also while the scene is still loading, and no
 # microphone track stays live once the mic is turned off, also during the detector's load or by the
 # status pill's Stop (no LLM server needed)
 pnpm exec playwright test tests/vad-assets.spec.ts --project chromium

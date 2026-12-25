@@ -139,21 +139,21 @@ test('turning the microphone off leaves no track live, also after taps while the
   expect(modelRequests).toBe(1)
 })
 
-/** The rest of the page does not wait for the avatar, which takes a while on a slow device or connection. */
-test('a tap on Mic while the avatar is still loading turns the microphone on, and the next one turns it off', async ({ page }) => {
+/** The rest of the page does not wait for the scene, which takes a while to load on a slow device or connection. */
+test('a tap on Mic while the scene is still loading turns the microphone on, and the next one turns it off', async ({ page }) => {
   await page.addInitScript(recordMicrophone)
   await page.addInitScript(() => localStorage.setItem('ci_avatar_onboarded', 'true'))
-  // The avatar's file is asked for and never arrives.
-  let avatarRequests = 0
-  await page.route('**/assets/avatars/**', () => {
-    avatarRequests += 1
+  // The avatar and the plain studio's light are asked for and never arrive.
+  const held = new Set<string>()
+  await page.route(/\/assets\/(avatars|environments)\//, (route) => {
+    held.add(route.request().url().includes('/avatars/') ? 'avatar' : 'light')
   })
   const liveTracks = () =>
     page.evaluate(() => (window as unknown as MicWindow).__micTracks.filter((t) => t.readyState === 'live').length)
   const mic = page.getByRole('button', { name: /^(Mic|Mic on|Listening)$/ })
 
-  await page.goto('/')
-  await expect.poll(() => avatarRequests, { timeout: 45_000 }).toBeGreaterThan(0)
+  await page.goto('/?env=none')
+  await expect.poll(() => held.size, { timeout: 45_000 }).toBe(2)
   await mic.click()
   await expect(mic).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('[role="status"][aria-label="Listening"]')).toBeAttached({ timeout: 45_000 })

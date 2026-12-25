@@ -377,8 +377,8 @@ const Scene3DComponent = ({ sceneConfig, visemeService, emoteService, animationS
           max: 1,
         }}
       >
-        {/* The scene waits for its files here. Left to the Canvas, the wait would suspend the page around it too, and
-            a tap there, such as on Mic, could be lost until the avatar had loaded. */}
+        {/* What has no boundary of its own, such as the studio's light, waits for its file here. Left to the Canvas, the
+            wait would suspend the page around it too, and a tap there, such as on Mic, could be lost. */}
         <Suspense fallback={null}>
           <SceneContent
             sceneConfig={sceneConfig}

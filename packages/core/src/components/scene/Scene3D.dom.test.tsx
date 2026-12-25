@@ -11,16 +11,14 @@ import { ControlPanel } from '../control/ControlPanel'
 import { Scene3D } from './Scene3D'
 import { sceneConfig } from './sceneTypes'
 
-const scene = vi.hoisted(() => ({ avatarRenders: 0, loading: new Promise<never>(() => {}) }))
-vi.mock('./avatar/AvatarModel', () => ({
-  AvatarModel: () => {
-    scene.avatarRenders += 1
-    return use(scene.loading)
-  }
-}))
+const light = vi.hoisted(() => ({ renders: 0, loading: new Promise<never>(() => {}) }))
+vi.mock('./avatar/AvatarModel', () => ({ AvatarModel: () => null }))
 vi.mock('./environment/StudioEnvironment', async (original) => ({
   ...(await original<typeof import('./environment/StudioEnvironment')>()),
-  StudioEnvironment: () => null
+  StudioEnvironment: () => {
+    light.renders += 1
+    return use(light.loading)
+  }
 }))
 // On localhost the scene starts a WebXR emulator, except in a native shell.
 vi.mock('../../config/nativeShell', async (original) => ({
@@ -67,22 +65,24 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+const studio = { ...sceneConfig, environment: 'none' as const }
+
 /** The real scene, Mic button and voice detector, joined by the app's settings as in the apps. */
 const Page = () => {
   const config = useAppConfig()
   useVADService({ config: { microphoneEnabled: config.microphone } })
   return (
     <>
-      <Scene3D sceneConfig={sceneConfig} webGPUEnabled={false} />
+      <Scene3D sceneConfig={studio} webGPUEnabled={false} />
       <ControlPanel config={config} isRecording={config.microphone} handleAppStateChange={AppConfigState.set} isVisible />
     </>
   )
 }
 
 // R3F passes a wait inside its canvas on to the page around it, and React can then hold back a change on that page.
-it('starts the microphone at a tap on Mic while the avatar is still loading, and stops it at the next tap', async () => {
+it('starts the microphone at a tap on Mic while the scene is still loading, and stops it at the next tap', async () => {
   render(<Page />)
-  await waitFor(() => expect(scene.avatarRenders).toBeGreaterThan(0), { timeout: 4_000 })
+  await waitFor(() => expect(light.renders).toBeGreaterThan(0), { timeout: 4_000 })
   await act(async () => {
     for (let i = 0; i < 5; i += 1) await flush()
   })
