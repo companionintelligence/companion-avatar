@@ -20,11 +20,11 @@ const MOUTH = ['aa', 'ee', 'ih', 'oh', 'ou'] as const
 const YUKI = 'neutral aa ih ou ee oh blink blinkLeft blinkRight angry relaxed happy sad Surprised Extra'.split(' ')
 
 /**
- * Aria (HumGen, VRM 1.0): the VRM presets plus 35 ARKit names as custom expressions, read from
- * humgen-aria-02.vrm. `mouthClose` and `mouthPucker` are among them, but `viseme:` keys fold onto the five
- * presets on every VRM that does not export the Oculus names, Aria included.
+ * A HumGen head as pipeline/generate_vrm.py exports it (VRM 1.0): the VRM presets plus 35 ARKit names as custom
+ * expressions. `mouthClose` and `mouthPucker` are among them, but `viseme:` keys fold onto the five presets on
+ * every VRM that does not export the Oculus names.
  */
-const ARIA = [
+const HUMGEN = [
   'aa angry blink blinkLeft blinkRight ee happy ih lookDown lookLeft lookRight lookUp neutral oh ou relaxed sad',
   'surprised browDownLeft browDownRight browInnerUp browOuterUpLeft browOuterUpRight cheekSquintLeft',
   'cheekSquintRight eyeBlinkLeft eyeBlinkRight eyeSquintLeft eyeSquintRight eyeWideLeft eyeWideRight eyesClosed',
@@ -37,7 +37,7 @@ const ARIA = [
 
 const HEADS: readonly (readonly [string, readonly string[]])[] = [
   ['Yuki', YUKI],
-  ['Aria', ARIA]
+  ['HumGen', HUMGEN]
 ]
 
 /** three-vrm's expression manager, reduced to what the rig touches: clamped weights, unknown names ignored. */

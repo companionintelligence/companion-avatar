@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -250,6 +251,15 @@ describe('the asset catalogue', () => {
     expect(result.missing).toEqual(['avatars/new.vrm'])
   })
 
+  it('records the sha256 that each Rocketbox file has', () => {
+    const items = ASSET_GROUPS.flatMap((group) => group.items ?? []).filter(({ file }) => file.includes('/rocketbox/'))
+    expect(items).toHaveLength(14)
+    for (const { file, source } of items) {
+      const sha256 = createHash('sha256').update(readFileSync(path.join(ROOT, 'assets', file))).digest('hex')
+      expect(source.endsWith(`sha256 ${sha256}`), file).toBe(true)
+    }
+  })
+
   it('gives every group an author or per-file authors, a source and a licence', () => {
     for (const group of ASSET_GROUPS) {
       expect(group.source, group.title).toBeTruthy()
@@ -265,7 +275,8 @@ describe('the asset catalogue', () => {
   it('credits the Ready Player Me avatars under CC BY-NC 4.0 and ChatVRM\'s clip under MIT', () => {
     const rpm = ASSET_GROUPS.find((g) => g.title === 'Ready Player Me avatars')
     expect(rpm.license).toBe('CC BY-NC 4.0')
-    expect(rpm.files).toContain('avatars/25-1-3_CI_model_male_Greg.glb')
+    expect(rpm.files).toContain('avatars/25-1-3_CI_model_male_Greg.hd.glb')
+    expect(rpm.changes).toContain('scripts/rpm-hd.mjs') // the licence asks for a note of what was changed
     const chatvrm = ASSET_GROUPS.find((g) => g.files?.includes('animations/vrm/idle_loop.vrma'))
     expect(chatvrm.license).toBe('MIT')
     expect(chatvrm.holder).toBe('Copyright (c) 2023 pixiv Inc.')

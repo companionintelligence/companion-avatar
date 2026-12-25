@@ -9,8 +9,8 @@ import type { VisemeId } from '../../lipsync/VisemeSchedule'
  * the legacy word-timed sequence) publish `viseme:aa`, `viseme:PP`, … — the phonetic
  * IDENTITY, not a set of muscle weights. A head with `viseme_*` morphs takes that
  * identity as-is, which is lossless. A head WITHOUT them used to ignore it: the morph-target
- * rig forwarded `viseme:X` only to a `viseme_X` morph, so on the three catalog avatars that
- * ship just `mouthOpen` and `mouthSmile` (Brit, Liam, Liam CES), and on any ARKit-only GLB,
+ * rig forwarded `viseme:X` only to a `viseme_X` morph, so on a head that has just `mouthOpen`
+ * and `mouthSmile` (as Brit, Liam and Liam CES did at the time), and on any ARKit-only GLB,
  * the timed tier claimed the mouth and moved nothing. VRMs were never affected: their rig
  * has folded `viseme:` onto the VRM mouth set since it was written.
  *

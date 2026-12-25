@@ -39,7 +39,6 @@ export const Tooltip = ({ children, content, position = 'top', delay = 500 }: To
       fontWeight: '500',
       color: 'var(--popover-foreground)',
       background: 'var(--popover)',
-      backdropFilter: 'blur(var(--xr-glass-blur))',
       border: '0.0625rem solid var(--border)',
       borderRadius: 'var(--radius-md)',
       padding: '0.5rem 0.75rem',

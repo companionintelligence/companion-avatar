@@ -123,7 +123,8 @@ export async function llmCloud(params: LLMParams): Promise<LLMResult> {
 
       updateMessages?.(userMessage, cleanedResponse)
 
-      const fragments = cleanedResponse.split(/(?<=[.!?])|(?<=,)/)
+      // Each piece ends with its mark. A lookbehind would say that too, but it throws before iOS 16.4 and the app supports 15.
+      const fragments = cleanedResponse.match(/[^.!?,]*[.!?,]|[^.!?,]+$/g) ?? []
       fragments.forEach((breath, index) => {
         if (responseCallback && breath.trim()) {
           responseCallback({

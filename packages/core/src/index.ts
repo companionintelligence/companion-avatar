@@ -87,7 +87,7 @@ export {
 export { ReportSheet } from './components/chat/ReportSheet'
 
 // Services - Agent
-export { useAgent } from './services/useAgent'
+export { isAtWork, useAgent } from './services/useAgent'
 export type { AgentService, AgentConfig, AgentCallbacks } from './services/useAgent'
 
 // Services - Talk live (the LiveKit character agent; off unless VITE_TALK_ENABLED=true)
@@ -120,12 +120,12 @@ export {
   setConversationStatus,
   type ConversationStatus
 } from './services/conversation/conversationStatus'
-export { AvatarOptions, isRocketboxAvatar } from './components/scene/avatar/AvatarOptions'
+export { AvatarOptions, isFeminineAvatar, isRocketboxAvatar } from './components/scene/avatar/AvatarOptions'
 export {
   GREEN_ORB_PALETTE,
   ORB_AVATAR_OPTIONS,
   isOrbAvatarSource,
-  orbPaletteFor,
+  orbDesignFor,
   type OrbPalette
 } from './components/scene/avatar/orb/orbCatalog'
 export { OrbAvatar, type OrbAvatarProps } from './components/scene/avatar/orb/OrbAvatar'
@@ -144,9 +144,8 @@ export type { SceneActions } from './components/scene/Scene3D'
 // can still type the store that ControlOverlay/Viewport3D require.
 export type { XRStore } from '@react-three/xr'
 export { DatacenterDiorama } from './components/scene/environment/DatacenterDiorama'
+export { MachineRoomLight } from './components/scene/environment/MachineRoomLight'
 export { StudioEnvironment } from './components/scene/environment/StudioEnvironment'
-export { DioramaProps } from './components/scene/environment/DioramaProps'
-export type { DioramaPropName } from './components/scene/environment/DioramaProps'
 export { ENVIRONMENT_PRESETS } from './components/scene/environment/environmentTypes'
 export type { EnvironmentPreset } from './components/scene/environment/environmentTypes'
 
@@ -226,6 +225,7 @@ export { SettingsPanel } from './components/control/SettingsPanel'
 
 // Utils
 export { useHasWebGPU } from './utils/useHasWebGPU'
+export { useScreenAwake } from './utils/useScreenAwake'
 export { useXRLayout } from './utils/useXRLayout'
 
 // Platform — surface detection + per-surface render presets (multi-platform seam)

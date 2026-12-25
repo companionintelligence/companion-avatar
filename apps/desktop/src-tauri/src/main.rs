@@ -58,7 +58,7 @@ fn main() {
             let handle = app.handle().clone();
             // The window is declared in tauri.conf.json with `create: false` and built here,
             // because the two link handlers can only be attached to a builder.
-            let config = app
+            let mut config = app
                 .config()
                 .app
                 .windows
@@ -66,6 +66,11 @@ fn main() {
                 .find(|window| window.label == "main")
                 .cloned()
                 .expect("tauri.conf.json declares the main window");
+            // On macOS a background colour goes through a private WebKit setting, which App Review
+            // may refuse. The window stays white there until the page paints.
+            if cfg!(target_os = "macos") {
+                config.background_color = None;
+            }
             let dev_url = if tauri::is_dev() {
                 app.config().build.dev_url.clone()
             } else {

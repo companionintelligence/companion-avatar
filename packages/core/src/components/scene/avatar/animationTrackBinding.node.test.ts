@@ -158,8 +158,8 @@ const LIMBS = [
   ['rightleg', 'rightfoot']
 ]
 
-const MALE = '25-1-3_CI_model_male_Greg.glb'
-const FEMALE = '25-1-3_CI_model_female_Ash.glb'
+const MALE = '25-1-3_CI_model_male_Greg.hd.glb'
+const FEMALE = '25-1-3_CI_model_female_Ash.hd.glb'
 
 // The clip playing on the rig it was authored on is the reference for how the avatar should stand
 describe('bindAnimationClipToModel: the clips and avatars that ship', () => {
@@ -198,6 +198,148 @@ describe('bindAnimationClipToModel: the clips and avatars that ship', () => {
         if (from !== 'hips') expect(length([from, to]), `length from ${from}`).toBeCloseTo(restLengths[index], 4)
       })
     }
+  })
+})
+
+const degrees = THREE.MathUtils.radToDeg
+
+// A clip's own rig rolls its limbs, and rests its collar bones, otherwise than the avatars do. Taken over as they were,
+// its rotations slumped the men's shoulders, squared the women's, and wrung both.
+describe('bindAnimationClipToModel: the arms of the avatars that were built with them hanging', () => {
+  const PAIRS = [
+    ['idle-stable', MALE],
+    ['standing-idle-watch', MALE],
+    ['basic-idle', MALE],
+    ['Talking', MALE],
+    ['Praying', MALE],
+    ['basic-idle', FEMALE],
+    ['Clapping', FEMALE],
+    ['rpm/feminine/F_Standing_Idle_001', FEMALE],
+    ['rpm/feminine/F_Talking_Variations_001', FEMALE]
+  ]
+  const MOMENTS = [0, 0.2, 0.4, 0.6, 0.8]
+  const SIDES = ['left', 'right']
+
+  /** The clip bound to the avatar, and what sets both the avatar and the clip's own rig to a moment of it. */
+  const bind = async (name: string, avatar: string) => {
+    const source = await loadClip(name)
+    const rig = loadSkeleton(avatar)
+    const built = loadSkeleton(avatar)
+    const clip = bindAnimationClipToModel(source.clip, rig, name, { sourceRoot: source.scene, dropHeadAndNeck: true })
+    const poseAt = (fraction: number) => {
+      pose(source.scene, source.clip, fraction * source.clip.duration)
+      pose(rig, clip, fraction * source.clip.duration)
+    }
+    return { rig, built, own: source.scene, clip, poseAt }
+  }
+  const line = (rig: THREE.Object3D, from: string, to: string) => at(rig, to).sub(at(rig, from))
+
+  it.each(PAIRS)('%s on %s: a collar bone is where it was built while its arm hangs', async (name, avatar) => {
+    const { rig, built, clip, poseAt } = await bind(name, avatar)
+    const steps = Array.from({ length: Math.ceil(clip.duration * 10) }, (_, i) => i / Math.ceil(clip.duration * 10))
+    for (const side of SIDES) {
+      let lowest = Infinity
+      let away = Infinity
+      for (const fraction of steps) {
+        poseAt(fraction)
+        const chest = joint(rig, 'spine2').getWorldQuaternion(new THREE.Quaternion()).invert()
+        const down = new THREE.Vector3(0, -1, 0).applyQuaternion(facing(built, 'spine2').invert())
+        const raised = line(rig, `${side}arm`, `${side}forearm`).applyQuaternion(chest).angleTo(down)
+        if (raised >= lowest) continue
+        lowest = raised
+        away = degrees(joint(rig, `${side}shoulder`).quaternion.angleTo(joint(built, `${side}shoulder`).quaternion))
+      }
+      expect(away, side).toBeLessThan(5)
+    }
+  })
+
+  it.each(PAIRS)('%s on %s: the elbows bend the way they were built to', async (name, avatar) => {
+    const { rig, built, poseAt } = await bind(name, avatar)
+    const bend = (from: THREE.Object3D, side: string) => {
+      const { x, z } = new THREE.Vector3(0, 1, 0).applyQuaternion(joint(from, `${side}forearm`).quaternion)
+      return new THREE.Vector2(x, z)
+    }
+    for (const fraction of MOMENTS) {
+      poseAt(fraction)
+      for (const side of SIDES) {
+        const now = bend(rig, side)
+        // A straight elbow bends no way
+        if (now.length() > 0.1) expect(degrees(now.angleTo(bend(built, side))), `${side} at ${fraction}`).toBeLessThan(6)
+      }
+    }
+  })
+
+  it.each(PAIRS)('%s on %s: the hands and the fingers are held as in the clip', async (name, avatar) => {
+    const { rig, own, poseAt } = await bind(name, avatar)
+    for (const fraction of MOMENTS) {
+      poseAt(fraction)
+      for (const side of SIDES) {
+        const off = (from: string, to: string) => degrees(line(rig, side + from, side + to).angleTo(line(own, side + from, side + to)))
+        expect(off('handindex1', 'handpinky1'), `${side} knuckles at ${fraction}`).toBeLessThan(6)
+        expect(off('handindex1', 'handindex2'), `${side} first finger at ${fraction}`).toBeLessThan(2)
+      }
+    }
+  })
+
+  // Only the clip it stands with is fitted before the avatar moves. The others are fitted while it stands there, by the
+  // rotations it was loaded with, which it keeps on its bones for that.
+  it.each([
+    ['Talking', MALE],
+    ['Praying', MALE],
+    ['rpm/feminine/F_Talking_Variations_001', FEMALE]
+  ])('%s on %s: is fitted the same once the avatar has moved', async (name, avatar) => {
+    const { clip: atOnce } = await bind(name, avatar)
+    const [idle, source] = [await loadClip('idle-stable'), await loadClip(name)]
+    const rig = loadSkeleton(avatar)
+    const fit = ({ clip, scene }: typeof idle) =>
+      bindAnimationClipToModel(clip, rig, name, { sourceRoot: scene, dropHeadAndNeck: true })
+    const standing = fit(idle)
+    rig.traverse((node) => {
+      if ((node as THREE.Bone).isBone) node.userData.initialRotation = node.rotation.clone()
+    })
+    const built = joint(rig, 'leftarm').quaternion.clone()
+    pose(rig, standing, 1)
+    expect(degrees(joint(rig, 'leftarm').quaternion.angleTo(built))).toBeGreaterThan(5)
+
+    const later = fit(source)
+    expect(later.tracks.map((track) => track.name)).toEqual(atOnce.tracks.map((track) => track.name))
+    const [now, then] = [new THREE.Quaternion(), new THREE.Quaternion()]
+    let furthest = 0
+    later.tracks.forEach((track, index) => {
+      if (!track.name.endsWith('.quaternion')) return
+      const { times, values } = atOnce.tracks[index]
+      expect([...track.times]).toEqual([...times])
+      for (let i = 0; i < values.length; i += 4) {
+        furthest = Math.max(furthest, degrees(now.fromArray(track.values, i).angleTo(then.fromArray(values, i))))
+      }
+    })
+    expect(furthest).toBeLessThan(0.1)
+  })
+
+  it('leaves the rotations of a clip alone on an avatar built with straight arms', () => {
+    const rigOf = () => {
+      const root = new THREE.Group()
+      let parent: THREE.Object3D = root
+      for (const name of ['Hips', 'Spine2', 'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand']) {
+        const bone = new THREE.Bone()
+        bone.name = name
+        bone.position.y = 0.2
+        if (name === 'LeftShoulder') bone.rotation.z = -Math.PI / 2
+        parent.add(bone)
+        parent = bone
+      }
+      return root
+    }
+    const keys = [0.3, 0, 0.1, 0.9, 0, 0.2, 0.4, 0.8]
+    const clip = new THREE.AnimationClip(
+      'wave',
+      1,
+      ['LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand'].map(
+        (name) => new THREE.QuaternionKeyframeTrack(`${name}.quaternion`, [0, 1], keys)
+      )
+    )
+    const bound = bindAnimationClipToModel(clip, rigOf(), 'wave', { sourceRoot: rigOf() })
+    expect(bound.tracks.map(({ values }) => [...values])).toEqual(clip.tracks.map(({ values }) => [...values]))
   })
 })
 

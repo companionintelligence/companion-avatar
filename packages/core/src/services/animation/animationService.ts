@@ -1,8 +1,18 @@
 import * as THREE from 'three'
 
 import { ANIMATION_CLIPS, getIdleClip } from './config/animationClips'
-import type { AnimationCategory, AnimationClip, AnimationPerformanceData, AnimationState } from './animationTypes'
+import type {
+  AnimationCategory,
+  AnimationClip,
+  AnimationPerformanceData,
+  AnimationState,
+  ComingClips,
+  QueuedClip
+} from './animationTypes'
 import { getPersonalityConfiguration } from './config/personalityConfig'
+
+/** How long a clip that has not arrived yet is waited for once it should play. A gesture that comes later is out of place. */
+const PATIENCE_MS = 3000
 
 /**
  * Animation service.
@@ -87,7 +97,8 @@ export function setupAnimationState(
   actions: Record<string, THREE.AnimationAction>,
   mixer: THREE.AnimationMixer,
   avatar?: THREE.Object3D,
-  catalog?: Record<string, AnimationClip>
+  catalog?: Record<string, AnimationClip>,
+  coming?: ComingClips
 ) {
   // The queue, current clip and transition belong to the previous actions and mixer. They are
   // dropped only when either changes identity. A re-setup of the same actions (animations switched
@@ -105,6 +116,7 @@ export function setupAnimationState(
   state.mixer = mixer
   state.avatar = avatar
   if (catalog) state.catalog = catalog
+  state.coming = coming
 
   const listener: THREE.EventListener<THREE.AnimationMixerEventMap['finished'], 'finished', THREE.AnimationMixer> = (
     event
@@ -163,8 +175,8 @@ export function setAnimationEnabled(state: AnimationState, enabled: boolean) {
 export function startPerformance(state: AnimationState, performanceData: AnimationPerformanceData, _startTime: number) {
   if (!state.actions) return
 
-  // Resolve an explicit clip, or pick a loaded clip of the requested category.
-  const configuredClip = performanceData.clip ?? pickLoadedClipByCategory(state, performanceData.category)
+  // Resolve an explicit clip, or pick a clip of the requested category.
+  const configuredClip = performanceData.clip ?? pickClipByCategory(state, performanceData.category)
   if (!configuredClip) return
 
   // Runtime clip instance honoring performance overrides.
@@ -177,9 +189,18 @@ export function startPerformance(state: AnimationState, performanceData: Animati
   const personalityBlend = getPersonalityConfiguration(state.currentPersonality).blendTime
   const blendMs = performanceData.blendTime ?? configuredClip.blendTime ?? personalityBlend ?? 500
 
+  const isComing = isOnItsWay(state, runtimeClip)
+  if (isComing) state.coming?.hurry(runtimeClip.name)
+
   // Immediate performances play now — crossFadeTo cleanly interrupts an in-flight
   // transition, so gating on !isTransitioning only made gestures queue-and-stall.
   if (performanceData.immediate) {
+    // The newest one counts: it would have interrupted an earlier one that is still being waited for.
+    state.queue = (state.queue ?? []).filter((queued) => !queued.immediate || performanceData.givesWay)
+    if (isComing) {
+      state.queue.unshift({ clip: runtimeClip, blendTime: blendMs, immediate: true })
+      return
+    }
     playClip(state, runtimeClip, blendMs)
     state.lastChangeTime = performance.now()
   } else {
@@ -192,8 +213,8 @@ export function startPerformance(state: AnimationState, performanceData: Animati
 export function updateAnimation(state: AnimationState, delta: number) {
   if (!state.enabled || !state.mixer) return
 
-  // NOTE: do NOT call state.mixer.update(delta) here. drei's useAnimations (which created this
-  // mixer) already ticks it in its own useFrame, so calling it again double-advanced mixer time
+  // NOTE: do NOT call state.mixer.update(delta) here. The avatar that made this mixer
+  // (AvatarModel) already ticks it in its own useFrame, so calling it again double-advanced mixer time
   // and every clip played at 2x speed with crossfades completing in half their blendTime.
   // (Review: docs/ANIMATION-SYSTEM-REVIEW.md, H12/H13.) This function only runs the
   // service-level transition/queue/cycling bookkeeping below.
@@ -223,10 +244,15 @@ export function updateAnimation(state: AnimationState, delta: number) {
   // transition settles. Finite gestures must remain the active clip until the
   // mixer emits `finished`; draining them here would cut a wave/dance short at
   // the end of its blend window instead of letting the authored motion finish.
+  // One that was to play at once and has just arrived does not wait for either.
   const currentClipIsInfinite = !Number.isFinite(state.currentClip.loopCount ?? Infinity)
-  if (currentClipIsInfinite && !state.isTransitioning && state.queue && state.queue.length > 0) {
-    advanceToNext(state, now)
-    return
+  const isFree = currentClipIsInfinite && !state.isTransitioning
+  if (state.queue?.[0]?.immediate || isFree) {
+    const next = takeFromQueue(state, now, isFree)
+    if (next) {
+      playQueued(state, next, now)
+      return
+    }
   }
 
   // Finite clips advance on the mixer 'finished' event. Infinite/looping clips
@@ -239,6 +265,35 @@ export function updateAnimation(state: AnimationState, delta: number) {
   }
 }
 
+/** Whether a clip has not arrived yet but will. */
+const isOnItsWay = (state: AnimationState, { name }: AnimationClip): boolean =>
+  !state.actions?.[name] && Boolean(state.coming?.awaits(name))
+
+/**
+ * Takes the next clip off the queue if it can play. One that is still on its way keeps its place, and the avatar stands
+ * until it is there. One that never comes, or takes too long, is left out. While the avatar is not free, only a clip that
+ * is to interrupt it can play.
+ */
+function takeFromQueue(state: AnimationState, now: number, isFree = true): QueuedClip | undefined {
+  while (state.queue?.length) {
+    const [next] = state.queue
+    if (!isFree && !next.immediate) return undefined
+    if (isOnItsWay(state, next.clip)) {
+      next.until ??= now + PATIENCE_MS
+      if (now < next.until) return undefined
+    }
+    state.queue.shift()
+    if (state.actions?.[next.clip.name]) return next
+  }
+  return undefined
+}
+
+function playQueued(state: AnimationState, { clip, blendTime }: { clip: AnimationClip; blendTime?: number }, now: number) {
+  const blend = (blendTime ?? clip.blendTime) || getPersonalityConfiguration(state.currentPersonality).blendTime
+  playClip(state, clip, blend)
+  state.lastChangeTime = now
+}
+
 /**
  * Choose and play the next clip: a queued performance first, then a cycled clip
  * if cycling is on, else fall back to the idle base so finite gestures never
@@ -247,17 +302,14 @@ export function updateAnimation(state: AnimationState, delta: number) {
 function advanceToNext(state: AnimationState, now: number) {
   if (!state.actions) return
 
-  let item: { clip: AnimationClip; blendTime?: number } | null = null
+  let item: { clip: AnimationClip; blendTime?: number } | undefined = takeFromQueue(state, now)
 
-  if (state.queue && state.queue.length > 0) {
-    item = state.queue.shift() || null
-  }
-
-  if (!item && state.cyclingState.cyclingEnabled) {
+  // While the next clip in the queue is on its way, the avatar stands and is ready for it.
+  if (!item && state.cyclingState.cyclingEnabled && !state.queue?.length) {
     // An empty personality/catalog intersection yields no clip. Skip the cycle step rather
-    // than hand playClip an undefined clip.
+    // than hand playClip an undefined clip. The same goes for a clip that is not loaded.
     const cycled = pickNextClip(state)
-    if (cycled) item = { clip: cycled, blendTime: undefined }
+    if (cycled && state.actions[cycled.name]) item = { clip: cycled, blendTime: undefined }
   }
 
   if (!item) {
@@ -272,13 +324,7 @@ function advanceToNext(state: AnimationState, now: number) {
     }
   }
 
-  if (!item) return
-
-  const clip = item.clip
-  const blend =
-    (item.blendTime ?? clip.blendTime) || getPersonalityConfiguration(state.currentPersonality).blendTime
-  playClip(state, clip, blend)
-  state.lastChangeTime = now
+  if (item) playQueued(state, item, now)
 }
 
 // --------------------- Helpers ---------------------
@@ -364,6 +410,22 @@ export function pickLoadedClipByCategory(
     }
   }
   return chosen
+}
+
+/**
+ * A loaded clip of a category, as above. While clips are still loading, the first of the category that is on its way
+ * goes before a loaded clip of a less fitting category: it is there in a moment.
+ */
+function pickClipByCategory(state: AnimationState, category?: AnimationCategory): AnimationClip | undefined {
+  const loaded = pickLoadedClipByCategory(state, category)
+  if (!category || !state.catalog || !state.coming) return loaded
+  const clips = Object.values(state.catalog)
+  for (const fitting of [category, ...(CATEGORY_FALLBACKS[category] ?? [])]) {
+    if (loaded?.category === fitting) return loaded
+    const coming = clips.find((clip) => clip.category === fitting && isOnItsWay(state, clip))
+    if (coming) return coming
+  }
+  return loaded
 }
 
 /** Apply loop/clamp/blend-mode config to an action from its clip definition. */
@@ -475,6 +537,7 @@ export function enqueueAnimation(state: AnimationState, performanceData: Animati
   }
   const personalityBlend = getPersonalityConfiguration(state.currentPersonality).blendTime
   const blendMs = performanceData.blendTime ?? configuredClip.blendTime ?? personalityBlend ?? 500
+  if (isOnItsWay(state, runtimeClip)) state.coming?.hurry(runtimeClip.name)
   if (!state.queue) state.queue = []
   state.queue.push({ clip: runtimeClip, blendTime: blendMs })
 }
@@ -487,7 +550,7 @@ export function clearAnimationQueue(state: AnimationState) {
  * Convert a normal clip into an additive clip relative to a reference pose (frame 0
  * of the base clip by default), so it can be layered over a base animation with an
  * action created using THREE.AdditiveAnimationBlendMode. Provided for future additive
- * layering; the current pipeline (drei useAnimations) plays clips in normal mode.
+ * layering; the current pipeline plays clips in normal mode.
  */
 export function makeAdditiveClip(clip: THREE.AnimationClip, referenceFrame = 0): THREE.AnimationClip {
   const additive = clip.clone()
