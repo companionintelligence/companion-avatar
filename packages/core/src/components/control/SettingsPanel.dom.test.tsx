@@ -170,6 +170,14 @@ describe('SettingsPanel layout', () => {
   })
 
   // A custom avatar that could not load is replaced by the default (AvatarBoundary); Settings says why.
+  // The scene is drawn with WebGL whatever the setting, so its switch changed nothing.
+  it('has no switch for WebGPU', () => {
+    render(<SettingsPanel isOpen onClose={vi.fn()} />)
+    expect(screen.getAllByRole('switch')).not.toHaveLength(0)
+    expect(screen.queryByRole('switch', { name: /webgpu/i })).toBeNull()
+    expect(screen.queryByText('Graphics')).toBeNull()
+  })
+
   it('says which avatar could not load, until another is chosen', async () => {
     const before = AvatarState.get()
     try {

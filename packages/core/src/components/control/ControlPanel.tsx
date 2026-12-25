@@ -28,6 +28,8 @@ interface ControlPanelProps {
   xrStatusText?: string
   xrCanEnterAR?: boolean
   xrCanEnterVR?: boolean
+  /** No avatar stands in the scene yet. A headset entered now would leave its wearer standing in the avatar's place. */
+  avatarLoading?: boolean
   vadDetecting?: boolean
   ttsActive?: boolean
   isVisible: boolean
@@ -109,6 +111,7 @@ export const ControlPanel = memo(({
   xrStatusText,
   xrCanEnterAR = false,
   xrCanEnterVR = false,
+  avatarLoading = false,
   vadDetecting = false,
   isVisible
 }: ControlPanelProps) => {
@@ -137,6 +140,9 @@ export const ControlPanel = memo(({
   // running), and put it ABOVE the bar so it is never the thing hugging the
   // bottom edge.
   const showXrStatus = Boolean(xrStatusText) && xrStatusText !== 'XR: unavailable'
+
+  const enterTooltip = (mode: 'VR' | 'AR', supported: boolean) =>
+    !supported ? `${mode} not supported` : avatarLoading ? 'Waiting for the avatar' : `Enter ${mode} Mode`
 
   // The mic button, plus one for every action given.
   const actionCount =
@@ -228,8 +234,8 @@ export const ControlPanel = memo(({
             showLabel={showLabels}
             size={controlButtonSize}
             onClick={onEnterVRMode}
-            disabled={!xrCanEnterVR}
-            tooltipContent={xrCanEnterVR ? 'Enter VR Mode' : 'VR not supported'}
+            disabled={!xrCanEnterVR || avatarLoading}
+            tooltipContent={enterTooltip('VR', xrCanEnterVR)}
           />
         )}
 
@@ -240,8 +246,8 @@ export const ControlPanel = memo(({
             showLabel={showLabels}
             size={controlButtonSize}
             onClick={onEnterARMode}
-            disabled={!xrCanEnterAR}
-            tooltipContent={xrCanEnterAR ? 'Enter AR Mode' : 'AR not supported'}
+            disabled={!xrCanEnterAR || avatarLoading}
+            tooltipContent={enterTooltip('AR', xrCanEnterAR)}
           />
         )}
 

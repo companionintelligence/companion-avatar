@@ -14,6 +14,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { AvatarOptions, isFeminineAvatar, isRocketboxAvatar } from './AvatarOptions'
 import { AvatarState, useSelectedModel } from './avatarState'
 import { AvatarBoundary } from './AvatarBoundary'
+import { standInScene } from './avatarInScene'
 import { locateAvatarHead } from './headLocate'
 import { OrbAvatar } from './orb/OrbAvatar'
 import { HOLOGRAM_URL, isOrbAvatarSource } from './orb/orbCatalog'
@@ -370,6 +371,7 @@ const AvatarModelComponent = ({
       }
       headAt.current = headWorldPosition.toArray()
     }
+    return standInScene()
   }, [avatarScene])
 
   useLayoutEffect(() => {
