@@ -474,6 +474,18 @@ describe('the flat-screen camera', () => {
       expect(eye.held).toBeUndefined()
     })
 
+    it('stays under the ceiling when the visitor raises the view and then goes back', () => {
+      const eye = new Onlooker()
+      const picture = { camera: { x: 0, y: 2.2, z: 1.2 }, target: { x: 0, y: 1, z: 0 } }
+      const low = { ...indoors, over: 1.5 }
+      run(eye, picture, 1, standing, low)
+      expect(picture.camera.y).toBeCloseTo(2.2)
+      picture.camera = { x: 0, y: 5, z: 4 }
+      run(eye, picture, 1, standing, low)
+      expect(picture.camera.y).toBeCloseTo(2.5)
+      expect(eye.held?.far).toBeCloseTo(1.5 * Math.SQRT2)
+    })
+
     it('does not look past the end of it when the view is pushed along', () => {
       const eye = new Onlooker()
       const picture = { camera: { x: 0, y: 1.5, z: 3 }, target: { x: 0, y: 1, z: 0 } }
