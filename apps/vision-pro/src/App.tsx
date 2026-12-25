@@ -71,7 +71,7 @@ const config = {
  * turns overlays into panels you can look past. Off-device the attribute is inert
  * and the CSS variable is unused, so the browser build is unchanged.
  */
-const PANEL_DEPTH = { chat: 24, controls: 40, logo: 8, sheet: 56 } as const
+const PANEL_DEPTH = { chat: 24, controls: 40, logo: 8, sheet: 56, help: 72 } as const
 
 /** Where the Report control posts: the address the build names in REPORT_ENDPOINT (vite.config.ts). */
 const reportTarget = appReportDestination(__REPORT_ENDPOINT__)
@@ -314,7 +314,10 @@ export const App = () => {
         )}
         {!tour && <div {...spatial(PANEL_DEPTH.logo)}><LogoOverlay /></div>}
         <ChatOverlay config={appState} agent={agent} />
-        <CrisisHelp />
+        {/* In front of the sheets: a question about where the chat may go must not hide it. */}
+        <div {...spatial(PANEL_DEPTH.help)}>
+          <CrisisHelp />
+        </div>
         <div {...spatial(PANEL_DEPTH.controls)}>
           <ControlOverlay
             config={appState}
