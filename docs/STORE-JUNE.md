@@ -8,13 +8,13 @@ These are review drafts for the matching builds. Confirm the feature list on the
 
 **Subtitle**  3D characters you can talk to
 
-**Short description**  Visit June, Maya, Theo, Iris and Felix, and let them show you round.
+**Short description**  Visit June, Maya, Theo, Iris and Felix, and let them show you around.
 
 **Suggested keywords**  AI,LLM,VRM,chat,voice,virtual guide,assistant,computer history,retro,record shop,telescope,tour
 
 **What’s new**
 
-Four more people have opened their doors. Maya is in her kitchen, Theo in his bicycle workshop, Iris in the observatory and Felix in his record shop. Each of them shows you round, like June on the night shift.
+Four more people have opened their doors. Maya is in her kitchen, Theo in his bicycle workshop, Iris in the observatory and Felix in his record shop. Each of them shows you around, like June on the night shift.
 
 They can move now. Tap the floor to send them there, or write “come closer”, “sit down” or “raise your hand”.
 
@@ -24,7 +24,7 @@ A label on the message box now says whether you are talking to a scripted charac
 
 **App Store and Google Play description**
 
-Step into somebody else’s day. June is on the night shift in a 1970s computer room. Maya is in her kitchen, Theo mends bicycles, Iris has a telescope and Felix sells records. Each of them shows you round.
+Step into somebody else’s day. June is on the night shift in a 1970s computer room. Maya is in her kitchen, Theo mends bicycles, Iris has a telescope and Felix sells records. Each of them shows you around.
 
 LOOK AROUND
 
