@@ -44,6 +44,17 @@ describe('the memory of a model', () => {
     expect(freed.sort()).toEqual(EVERYTHING)
   })
 
+  // three.js keeps the last picture of a shadow, and sent it again, closed, for the next avatar if that had no pictures
+  it('leaves no texture that the graphics card would be sent again', () => {
+    const { model, forget } = loadModel()
+    const { material } = model.children[0].children[0] as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>
+    for (const texture of [material.map!, material.emissiveMap!]) texture.needsUpdate = true
+    showModel('/shadow.glb', model)
+    holdModel('/shadow.glb', forget)()
+    vi.runAllTimers()
+    expect([material.map!.version, material.emissiveMap!.version]).toEqual([0, 0])
+  })
+
   it('is let go by the loader when the model is left again while it loads', () => {
     const { freed, forget } = loadModel()
     holdModel('/slow.glb', forget)()

@@ -49,6 +49,8 @@ export interface Lens {
   far: number
   /** How far there is floor from a place in a direction, in a room where the visitor's view has to stay over it. */
   floor?: (from: Point, way: Point) => number
+  /** How far that view can be above what is looked at, metres. The ceiling is there. */
+  over?: number
   /** Cut instead of easing, for someone who has asked for less motion. */
   jump?: boolean
 }
@@ -242,13 +244,23 @@ export class Onlooker {
     return { x: from.x + back.x * further, y: from.y, z: from.z + back.z * further }
   }
 
-  /** Brings a view closer that would leave the floor, and up to the face, which is what one looks at from there. */
-  private hold(dt: number, avatar: Subject, camera: Place, target: Place, floor: NonNullable<Lens['floor']>) {
+  /** Brings a view closer that would leave the room, and up to the face, which is what one looks at from there. */
+  private hold(
+    dt: number,
+    avatar: Subject,
+    camera: Place,
+    target: Place,
+    { floor, over = Infinity }: { floor: NonNullable<Lens['floor']>; over?: number }
+  ) {
     const off = gap(camera, target)
     const way = { x: camera.x - target.x, z: camera.z - target.z }
     // The visitor may be looking at something that stands beside the floor.
     const free = Math.max(least, floor(target, way) || floor(avatar, way))
-    const most = (free * off) / Math.max(flat(camera, target), 0.01)
+    // As far as the wall, or up to the ceiling if that comes first at this slant.
+    const most = Math.min(
+      (free * off) / Math.max(flat(camera, target), 0.01),
+      (Math.max(least, over) * off) / Math.max(camera.y - target.y, 0.01)
+    )
     const next = this.tether.step(off, most, dt)
     this.lift = Math.max(0, avatar.head - target.y) * this.tether.pull
     camera.x = target.x + (way.x * next) / off
@@ -288,7 +300,7 @@ export class Onlooker {
         place.y -= above
         place.z -= z * beside
       }
-      if (floor) this.hold(dt, avatar, camera, target, floor)
+      if (floor) this.hold(dt, avatar, camera, target, { floor, over: lens.over })
     } else this.tether.drop()
     const ease = (easing: Easing, point: Place, goal: Place, rate: number, most?: number) => {
       if (jump) [point.x, point.y, point.z] = [goal.x, goal.y, goal.z]

@@ -326,6 +326,7 @@ export function Stage({
         near: away * scale,
         far: Math.max(4.2, away * 1.45) * scale,
         floor: indoors || undefined,
+        over: scratch.over,
         jump: less
       }
     )
@@ -343,7 +344,7 @@ export function Stage({
     if (glance) scratch.far = off + retreat(world.current, camera.position, back, farthest - off)
     view.maxDistance = Math.max(scratch.far, off)
     view.minDistance = look.closest ?? 1
-    // Where the view has to stay over the floor, that decides.
+    // Where the view has to stay over the floor and under the ceiling, that decides.
     const { held } = onlooker
     if (held) {
       view.minDistance = Math.min(view.minDistance, held.near)

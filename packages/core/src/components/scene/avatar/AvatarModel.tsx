@@ -24,6 +24,7 @@ import { fitTextures } from './avatarTextures'
 import { packFaceShapes } from './faceShapes'
 import { setAvatarShadows } from './avatarShadows'
 import { lightByAngle } from './drawnLight'
+import { keepSkinCovered } from './coveredSkin'
 import { forgetFile, holdModel, showModel } from './modelMemory'
 import { addBoneOffsets, removeBoneOffsets, type AddedOffsets } from './boneOffsets'
 import { updateVrmFrameMotion } from './vrmFrameMotion'
@@ -109,6 +110,7 @@ const andPrepare = (plugin: VRMLoaderPlugin) => {
   const makeVrm = plugin.afterRoot.bind(plugin)
   plugin.afterRoot = async (gltf) => {
     await makeVrm(gltf)
+    keepSkinCovered(gltf.scene)
     prepareVrm(gltf)
     await printShirt(gltf)
   }

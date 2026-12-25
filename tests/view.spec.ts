@@ -66,19 +66,22 @@ test('the view stays in the machine room, wherever the avatar is and however far
   expect(Math.max(...seen)).toBeGreaterThan(tape.stand.z + 1.5)
 })
 
-test('the view stays below the ceiling, however far up and back it is taken', async ({ page }) => {
-  test.setTimeout(120_000)
-  await enter(page)
-  const low = (await roomAbove(page))!
+const orders = { 'back and then up': [goBack, goUp], 'up and then back': [goUp, goBack] }
+for (const [name, steps] of Object.entries(orders)) {
+  test(`the view stays below the ceiling, however far it is taken ${name}`, async ({ page }) => {
+    test.setTimeout(120_000)
+    await enter(page)
+    const low = (await roomAbove(page))!
 
-  await page.mouse.move(200, 120)
-  for (let time = 0; time < 3; time++) {
-    await goBack(page)
-    await goUp(page)
-    // The view follows the hand with a delay, and is held back once a frame.
-    await page.waitForTimeout(1500)
-  }
-  const high = await roomAbove(page)
-  expect(high, 'the camera went through the ceiling').toBeGreaterThan(0)
-  expect(high, 'the view did not go up').toBeLessThan(low - 0.2)
-})
+    await page.mouse.move(200, 120)
+    for (let time = 0; time < 3; time++) {
+      for (const take of steps) {
+        await take(page)
+        // The view follows the hand with a delay, and is held back once a frame.
+        await page.waitForTimeout(1500)
+        expect(await roomAbove(page), 'the camera went through the ceiling').toBeGreaterThan(0)
+      }
+    }
+    expect(await roomAbove(page), 'the view did not go up').toBeLessThan(low - 0.2)
+  })
+}

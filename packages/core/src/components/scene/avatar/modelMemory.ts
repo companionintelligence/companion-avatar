@@ -14,14 +14,18 @@ const entryOf = (source: string) => {
 }
 
 const free = (model: THREE.Object3D) => {
-  const pictures = new Set<unknown>()
+  const textures = new Set<THREE.Texture>()
   model.traverse((child) => {
-    for (const texture of [(child as THREE.Mesh).material ?? []].flat().flatMap(texturesOf)) pictures.add(texture.source.data)
+    for (const texture of [(child as THREE.Mesh).material ?? []].flat().flatMap(texturesOf)) textures.add(texture)
   })
   VRMUtils.deepDispose(model)
+  // three.js draws all shadows with one material, which keeps the last picture it was given. A texture of version 0 is
+  // not sent to the graphics card, so the picture is not missed there once it is closed.
+  for (const texture of textures) texture.version = 0
   // Otherwise the browser keeps the decoded pictures until it next clears up. On a phone that can be too late: with a few
   // avatars looked at one after the other, they took 125 MB.
-  for (const picture of pictures) (picture as Partial<ImageBitmap> | null)?.close?.()
+  const pictures = new Set([...textures].map(({ source }) => source.data as Partial<ImageBitmap> | null))
+  for (const picture of pictures) picture?.close?.()
 }
 
 /**
