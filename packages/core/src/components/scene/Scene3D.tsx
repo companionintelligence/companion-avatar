@@ -300,7 +300,7 @@ const SceneContent = ({
             spatialAudio={inXR}
             selfShadows={quality.avatarSelfShadows}
             // Bay 07 has a close-up from 0.7 m. A phone, whose picture is smaller, has enough for that already.
-            pixelsPerMetre={quality.avatarPixelsPerMetre / (bay && !capabilities.isMobile ? 0.7 : 1)}
+            pixelsPerMetre={quality.avatarPixelsPerMetre / (bay && (capabilities.isDesktop || capabilities.isTablet) ? 0.7 : 1)}
             drawnDetail={quality.drawnDetail}
             inRoom={(sceneConfig.environment ?? 'none') !== 'none'}
           />
