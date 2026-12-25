@@ -32,7 +32,14 @@ describe('resolveConfig', () => {
     expect(cfg.ttsUpstream).toBe('cosyvoice')
     expect(cfg.ttsUrl).toBe('http://host.docker.internal:8880')
     expect(cfg.ttsModel).toBe('cosyvoice2-0.5b')
-    expect(cfg.ttsVoice).toBe('default')
+    // No voice of its own: each adapter falls back on its upstream's (upstreams/cosyvoice.ts, upstreams/headtts.ts).
+    expect(cfg.ttsVoice).toBe('')
+  })
+
+  it('treats a blank APP_TTS_VOICE as unset, and trims one that is set', () => {
+    expect(resolveConfig({ APP_TTS_VOICE: '' }).ttsVoice).toBe('')
+    expect(resolveConfig({ APP_TTS_VOICE: '   ' }).ttsVoice).toBe('')
+    expect(resolveConfig({ APP_TTS_VOICE: ' af_heart ' }).ttsVoice).toBe('af_heart')
   })
 
   it('overrides TTS settings from env and strips the trailing slash', () => {
@@ -50,6 +57,25 @@ describe('resolveConfig', () => {
     expect(() => resolveConfig({ APP_TTS_UPSTREAM: 'bogus' })).toThrow(/Invalid APP_TTS_UPSTREAM/)
   })
 
+  it('has no memory unless APP_CISERVER_URL names one', () => {
+    expect(resolveConfig({}).ciServerUrl).toBe('')
+    expect(resolveConfig({ APP_CISERVER_URL: '  ' }).ciServerUrl).toBe('')
+    const cfg = resolveConfig({ APP_CISERVER_URL: ' http://ci-memory:8642/api/ ', APP_CI_SERVER_API_KEY: ' k\n' })
+    expect(cfg.ciServerUrl).toBe('http://ci-memory:8642/api')
+    expect(cfg.ciServerApiKey).toBe('k')
+  })
+
+  it('refuses APP_UPSTREAM=ci-server with no Memory URL, or nothing to generate with', () => {
+    expect(() => resolveConfig({ APP_UPSTREAM: 'ci-server' })).toThrow(/APP_CISERVER_URL/)
+    expect(() =>
+      resolveConfig({
+        APP_UPSTREAM: 'ci-server',
+        APP_CISERVER_URL: 'http://m:3030',
+        APP_MEMORY_GENERATION_UPSTREAM: 'ci-server'
+      })
+    ).toThrow(/APP_MEMORY_GENERATION_UPSTREAM/)
+  })
+
   it('selects the aiavatarkit upstream and requires its identifier', () => {
     expect(() => resolveConfig({ APP_UPSTREAM: 'aiavatarkit' })).toThrow(/APP_AIAVATARKIT_TOKEN/)
     const cfg = resolveConfig({ APP_UPSTREAM: 'aiavatarkit', APP_AIAVATARKIT_TOKEN: 'visitor-1' })
@@ -61,5 +87,17 @@ describe('resolveConfig', () => {
   it('strips the trailing slash from the aiavatarkit URL', () => {
     const cfg = resolveConfig({ APP_AIAVATARKIT_URL: 'http://avatar:8000/v1/' })
     expect(cfg.aiavatarkitUrl).toBe('http://avatar:8000/v1')
+  })
+
+  it('leaves the context window to the Ollama server unless APP_OLLAMA_NUM_CTX is set', () => {
+    expect(resolveConfig({}).ollamaNumCtx).toBeNull()
+    expect(resolveConfig({ APP_OLLAMA_NUM_CTX: ' ' }).ollamaNumCtx).toBeNull()
+    expect(resolveConfig({ APP_OLLAMA_NUM_CTX: '4096' }).ollamaNumCtx).toBe(4096)
+  })
+
+  it('rejects an APP_OLLAMA_NUM_CTX that is not a sensible whole number of tokens', () => {
+    for (const bad of ['4k', '4096.5', '0', '-1', '100', '99999999']) {
+      expect(() => resolveConfig({ APP_OLLAMA_NUM_CTX: bad })).toThrow(/APP_OLLAMA_NUM_CTX/)
+    }
   })
 })

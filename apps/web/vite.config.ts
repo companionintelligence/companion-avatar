@@ -5,6 +5,7 @@ import basicSsl from '@vitejs/plugin-basic-ssl'
 
 import { assertPwa } from '../../scripts/check-pwa.mjs'
 import { assertNoDistSecrets } from '../../scripts/check-dist-secrets.mjs'
+import { vadAssets } from '../../scripts/vite-vad-assets.mjs'
 
 /**
  * Fail the build when the installable app's service worker disagrees with itself: the cache
@@ -81,10 +82,36 @@ function checkDistSecrets(): Plugin {
   }
 }
 
+/** Replace the CDN-loaded neural TTS worker before Vite scans new URL() worker entries. */
+function mobileStoreVoiceWorker(): Plugin {
+  const original = "new Worker(new URL('./vits.worker.ts', import.meta.url), { type: 'module' })"
+  const replacement = "new Worker(new URL('./vits.worker.store.ts', import.meta.url), { type: 'module' })"
+  return {
+    name: 'ci-avatar-mobile-store-voice-worker',
+    enforce: 'pre',
+    transform(code, id) {
+      if (process.env.VITE_MOBILE_STORE_BUILD !== 'true') return null
+      if (id.endsWith('/packages/core/src/services/tts/ttsService.ts')) {
+        if (!code.includes(original)) throw new Error('The mobile store voice-worker source changed; update this replacement.')
+        return code.replace(original, replacement)
+      }
+      if (id.endsWith('/packages/core/src/components/control/SettingsPanel.tsx')) {
+        const catalogImport = "void import('@diffusionstudio/vits-web')"
+        if (!code.includes(catalogImport)) throw new Error('The mobile store voice catalog source changed; update this replacement.')
+        return code.replace(catalogImport, 'void Promise.resolve({ PATH_MAP: {} })')
+      }
+      return null
+    }
+  }
+}
+
 export default defineConfig({
   plugins: [
     ...(process.env.VITE_USE_SSL === 'true' ? [basicSsl()] : []),
+    mobileStoreVoiceWorker(),
     react(),
+    // The voice-activity detector's worklet, model and onnxruntime files, from the app's own origin.
+    vadAssets(),
     // Last, so they check the output after every other plugin has had its say.
     checkPwa(),
     checkDistSecrets()
@@ -103,6 +130,17 @@ export default defineConfig({
   resolve: {
     dedupe: ['react', 'react-dom', 'three']
   },
+  worker: {
+    // Workers are bundled as ES modules, and the app starts them as module workers. The local text-to-speech
+    // worker (packages/core/src/services/tts/vits.worker.ts) loads parts of vits-web with import(), which
+    // Vite's default worker format (iife) cannot split into chunks.
+    format: 'es'
+  },
+  // No optimizeDeps.exclude for onnxruntime-web (the voice-activity model's runtime): excluded, the
+  // dev server left the pre-bundled @ricky0123/vad-web (CommonJS) with a require() no browser has
+  // ('Dynamic require of "onnxruntime-web/wasm" is not supported'), so voice input could not start
+  // there. It had been excluded so that it found its .mjs and .wasm beside its own module; the app
+  // now gives MicVAD the folder vadAssets() serves instead.
   build: {
     rollupOptions: {
       onwarn(warning, warn) {

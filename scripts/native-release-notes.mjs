@@ -2,15 +2,17 @@
 /**
  * native-release-notes.mjs: the notes for a native pre-release, from the files it publishes.
  *
- * .github/workflows/native-release.yml runs it in the publish job, over the folder of release
- * files, and passes the result to `gh release create --notes-file`:
+ * .github/workflows/native-release.yml runs it in the assemble job, over the folder of release
+ * files, and the publish job passes the result to `gh release create --notes-file`:
  *
  *   node scripts/native-release-notes.mjs --dir dist --tag v0.2.0 --version 0.2.0 \
- *     --commit <sha> --repo companionintelligence/Companion-Avatar [--android-signing <file>]
+ *     --commit <sha> --repo companionintelligence/Companion-Avatar \
+ *     [--android-signing <file>] [--desktop-signing <file>]
  *
  * --android-signing names the file the Android job writes: `mode=keystore|throwaway` and
  * `cert=<the signing certificate's SHA-256>`, one per line. Without an APK in --dir there is no
- * Android section.
+ * Android section. --desktop-signing names the file the assemble job writes: `macos=developer-id|adhoc`
+ * and `windows=azure|unsigned`. Without it the desktop files are unsigned.
  */
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -31,7 +33,17 @@ export function parseSigning(text) {
   return out
 }
 
-export function releaseNotes({ files, tag, version, commit, repo, server = 'https://github.com', signing = {} }) {
+export function releaseNotes({ files, tag, version, commit, repo, server = 'https://github.com', signing = {}, desktop = {} }) {
+  const notarized = desktop.macos === 'developer-id'
+  const authenticode = desktop.windows === 'azure'
+  const desktopSigning =
+    notarized && authenticode
+      ? 'the Windows installers are code-signed, and the macOS app is signed with a Developer ID and notarized'
+      : notarized
+        ? 'the Windows installers are not code-signed; the macOS app is signed with a Developer ID and notarized'
+        : authenticode
+          ? 'the Windows installers are code-signed; the macOS app is ad-hoc signed and not notarized'
+          : 'the desktop installers are not code-signed or notarized'
   const exe = pick(files, '-windows-x64-setup.exe')
   const msi = pick(files, '-windows-x64.msi')
   const dmg = pick(files, '-macos-universal.dmg')
@@ -46,10 +58,10 @@ export function releaseNotes({ files, tag, version, commit, repo, server = 'http
   const line = (text = '') => out.push(text)
 
   line(
-    `Avatar Companion ${version} is a **pre-release** of the ${apps}, built from ` +
+    `Companion Avatar ${version} is a **pre-release** of the ${apps}, built from ` +
       `[\`${short}\`](${server}/${repo}/commit/${commit}) by the Native release workflow. ` +
       'It is for trying the apps, not a store build: nothing here went through the Microsoft Store, ' +
-      'the Mac App Store or Google Play, and the desktop installers are not code-signed or notarized.'
+      `the Mac App Store or Google Play, and ${desktopSigning}.`
   )
   line()
   line('## Downloads')
@@ -79,21 +91,22 @@ export function releaseNotes({ files, tag, version, commit, repo, server = 'http
   line('- The 3D avatar, with every bundled avatar to pick from in Settings, its body animations, expressions and lip-sync.')
   line(
     '- Text chat with the built-in demo responder. Its answers are scripted, not from a language model, and the ' +
-      'session says **Demo-only**. If a first message is answered with "run Check connection", open Settings and ' +
+      'session says **Scripted**. If a first message is answered with "run Check connection", open Settings and ' +
       'press **Check connection** once.'
   )
   line('- Spoken replies, with the system voice, where the app\'s WebView offers speech synthesis.')
   line(
-    '- **On-device** (Settings) is meant to run a small language model with WebGPU. It loads its engine from a CDN ' +
-      '(esm.run) and the model from huggingface.co, and it does not work in the desktop app, whose content security ' +
-      'policy blocks that engine. In the Android app it needs a WebView with WebGPU; it has not been tried there.'
+    '- **On-device** (Settings) is meant to run a small language model with WebGPU. Its engine ships with the app; the ' +
+      'model downloads from huggingface.co (and its compiled library from raw.githubusercontent.com) the first time. ' +
+      'It is switched off in the desktop app, where it has not been run yet. In the Android app it needs a WebView ' +
+      'with WebGPU; it has not been tried there.'
   )
   line()
   line('What they do not do in this release:')
   line()
   line(
     '- **No language model is built in.** For real answers, open Settings and pick **Proxy** with the chat URL of ' +
-      'your own Avatar Companion server (`https://<your-server>/api/chat`), or **Ollama** with your Ollama server\'s ' +
+      'your own Companion Avatar server (`https://<your-server>/api/chat`), or **Ollama** with your Ollama server\'s ' +
       'address, then press **Check connection**. The desktop app reaches servers over HTTPS, or over plain HTTP on ' +
       'the same computer (`localhost`, `127.0.0.1`); the Android app over HTTPS only. Ollama must allow the app: on ' +
       'Windows set `OLLAMA_ORIGINS=http://tauri.localhost`. A server built from this release accepts the apps without ' +
@@ -106,7 +119,6 @@ export function releaseNotes({ files, tag, version, commit, repo, server = 'http
   )
   line('- Voice input depends on the WebView\'s speech recognition, which the app WebViews may not offer. Text chat always works.')
   line('- No WebXR or immersive mode: it is not available in the apps\' WebViews. Use the website on a headset.')
-  line('- The 1970s datacenter diorama is in the apps, but nothing in them switches to it yet (on the web it is `?env=datacenter-1970s`).')
   line()
   line(
     'Your settings, including the server you pick, stay on the device, and chat goes only to the server you pick. ' +
@@ -119,19 +131,25 @@ export function releaseNotes({ files, tag, version, commit, repo, server = 'http
   line('### Windows')
   line()
   line(
-    'The installers are not code-signed, so Microsoft Defender SmartScreen may say "Windows protected your PC". ' +
-      'Click **More info**, then **Run anyway**. The installer downloads Microsoft Edge WebView2 if Windows does not ' +
-      'already have it.'
+    (authenticode
+      ? 'The installers are code-signed. Microsoft Defender SmartScreen may still warn about a new file; check the ' +
+        'publisher it names before you click **More info**, then **Run anyway**. '
+      : 'The installers are not code-signed, so Microsoft Defender SmartScreen may say "Windows protected your PC". ' +
+        'Click **More info**, then **Run anyway**. ') +
+      'The installer downloads Microsoft Edge WebView2 if Windows does not already have it.'
   )
   line()
   line('### macOS')
   line()
   line(
-    'The app is ad-hoc signed and not notarized, so macOS will not open it with a double-click the first time. ' +
-      'Open the .dmg and drag **Avatar Companion** to Applications. Then right-click (or Control-click) it in ' +
-      'Applications, choose **Open**, and click **Open** again. If macOS still refuses (on macOS 15 and later it ' +
-      'will), open **System Settings > Privacy & Security**, scroll to the message about Avatar Companion and ' +
-      'click **Open Anyway**.'
+    notarized
+      ? 'The app is signed with a Developer ID certificate and notarized by Apple. Open the .dmg, drag **Avatar ' +
+          'Companion** to Applications and open it; macOS asks once whether to open an app from the internet.'
+      : 'The app is ad-hoc signed and not notarized, so macOS will not open it with a double-click the first time. ' +
+          'Open the .dmg and drag **Companion Avatar** to Applications. Then right-click (or Control-click) it in ' +
+          'Applications, choose **Open**, and click **Open** again. If macOS still refuses (on macOS 15 and later it ' +
+          'will), open **System Settings > Privacy & Security**, scroll to the message about Companion Avatar and ' +
+          'click **Open Anyway**.'
   )
   line()
   line('### Linux')
@@ -176,7 +194,7 @@ export function releaseNotes({ files, tag, version, commit, repo, server = 'http
   line('## Licences')
   line()
   line(
-    'Avatar Companion is licensed under the PolyForm Noncommercial License 1.0.0 (`LICENSE`, ' +
+    'Companion Avatar is licensed under the PolyForm Noncommercial License 1.0.0 (`LICENSE`, ' +
       'https://polyformproject.org/licenses/noncommercial/1.0.0).'
   )
   line()
@@ -211,6 +229,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
   const args = parseArgs(process.argv.slice(2))
   const files = readdirSync(args.dir).sort()
   const signing = args['android-signing'] ? parseSigning(readFileSync(args['android-signing'], 'utf8')) : {}
+  const desktop = args['desktop-signing'] ? parseSigning(readFileSync(args['desktop-signing'], 'utf8')) : {}
   process.stdout.write(
     releaseNotes({
       files,
@@ -219,7 +238,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
       commit: args.commit,
       repo: args.repo,
       server: process.env.GITHUB_SERVER_URL || 'https://github.com',
-      signing
+      signing,
+      desktop
     })
   )
 }

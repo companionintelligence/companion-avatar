@@ -1,20 +1,18 @@
 # WebSpatial Support Plan — CI Embodied Companion
 
-> Strategy anchor: the ByteDance pitch ("Personal Agents in 2025 / Private Embodied
-> Companions"). WebSpatial is the lever to ship the **single WebXR avatar build** to
+> Strategy: WebSpatial is the lever to ship the **single WebXR avatar build** to
 > **all major spatial platforms in 2026** — visionOS, Android XR, Meta Horizon OS, and
-> **Pico/TikTok** — "elevating the experience for more platforms with our limited
-> resources." One codebase, many surfaces; private on-prem agent backend for enterprise.
+> **Pico**. One codebase, many surfaces; private on-prem agent backend for enterprise.
 
 ## Where we are
 
 `apps/vision-pro` is already ahead on WebSpatial tooling — it has the full toolchain
-wired that the reference monorepo (`ci-time-machine`) has *not* yet built:
+wired that the reference monorepo (an earlier Compass codebase, now archived) has *not* yet built:
 
-| | this repo `apps/vision-pro` | `ci-time-machine/apps/vision-pro` |
+| | this repo `apps/vision-pro` | reference `apps/vision-pro` |
 |---|---|---|
 | `@webspatial/react-sdk` + `vite-plugin` + `builder` | ✅ wired (`vite.config.ts`) | ❌ placeholder shell |
-| `dev:avp` / `build:avp` / `publish:avp` | ✅ | ❌ |
+| `dev:avp` / `build:avp` / `build:avp:store` | ✅ | ❌ |
 | App Store publishing doc | ✅ `APP_STORE_PUBLISHING.md` | ❌ |
 | Surface/preset abstraction | ✅ **added here** (`packages/core/src/platform`) | ✅ `packages/engine` (the pattern we borrowed) |
 | Shares avatar + services from one core lib | ✅ `@ci-avatar/core` | partial (stubs) |
@@ -27,7 +25,7 @@ renders the same `Viewport3D`/`AvatarModel`/services from `@ci-avatar/core` as t
 
 ## What this PR changes (the refactor)
 
-The reusable gem from `ci-time-machine` was its **surface abstraction**, not its
+The reusable gem from the reference monorepo was its **surface abstraction**, not its
 (placeholder) vision-pro app. Backported and avatar-tuned into `packages/core/src/platform/`:
 
 - **`surface.ts`** — `Surface` union (`desktop | mobile-ios | mobile-android | quest |
@@ -39,8 +37,8 @@ The reusable gem from `ci-time-machine` was its **surface abstraction**, not its
   post-processing, WebXR foveation, `preferWebGPU`, target FPS).
 
 Wired in:
-- `apps/vision-pro/src/App.tsx` resolves `presetFor(detectSurfaceSync())` and gates
-  WebGPU by `preferWebGPU` (Quest's browser WebGPU is immature → stays off there).
+- `apps/vision-pro/src/App.tsx` places its panels in space when `detectSurfaceSync()` says
+  `vision-pro`. It draws with WebGL. No app reads `presetFor` yet (phase 3).
 - `apps/vision-pro/src/main.tsx` calls the **real** `initScene()` from
   `@webspatial/react-sdk` (v1.1.0) — dynamic-imported and guarded to the vision-pro
   surface, so the plain-browser build never loads or runs the spatial-OS init.
@@ -75,16 +73,16 @@ Add a vision-pro variant of the `AvatarHarness` capture surface (`@webspatial/re
 JSX) so the WebP visual matrix + render matrix run against the spatial build too, not
 just `apps/web`. Wire a `build:avp` smoke into CI (dry-run; device/simulator stays manual).
 
-### Phase 5 — Platform fan-out (2026 roadmap, per the pitch)
+### Phase 5 — Platform fan-out (2026 roadmap)
 - **Android XR / Pico / Horizon OS**: WebSpatial's export targets + the same
   `detectSurfaceSync` seam. Add surfaces + presets as SDKs land.
-- **Publish**: `publish:avp` → App Store Connect (visionOS); parallel store paths for
-  Pico/Horizon as WebSpatial adds them.
+- **Publishing** uses a verified local IPA from `build:avp:store`. Upload separately with
+  Transporter or Xcode as described in the [visionOS guide](../apps/vision-pro/APP_STORE_PUBLISHING.md).
 - **Enterprise**: on-prem agent backend via the existing BFF (`apps/proxy`) so spatial
   clients talk to a private CI-Server, not a public API.
 
 ## Open items / risks
-- **`build:avp` / `publish:avp`** need macOS + Xcode + visionOS SDK — not runnable in
+- **`build:avp` / `build:avp:store`** need macOS + Xcode + visionOS SDK — not runnable in
   headless CI; keep as a manual/device gate (Phase 4 adds a build-only dry-run).
 - **`initScene` runtime behavior** is verified to compile + stay out of the web build;
   its on-device effect needs a Vision Pro / simulator pass (Phase 2).

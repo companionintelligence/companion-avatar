@@ -1,4 +1,4 @@
-# Testing — CI-Spatial-Agent-Web
+# Testing — companion-avatar
 
 This repo has two independent test systems. **Vitest** (unit/component tests) is what
 actually gates PR merges in CI; **Playwright** (documented in the rest of this file) is a
@@ -19,6 +19,7 @@ determine how it runs.
 | `core-dom` | jsdom | `packages/core/src/**/*.dom.test.{ts,tsx}` | Component + browser-API logic (React Testing Library, via `vitest.setup.ts`) |
 | `proxy` | node | `apps/proxy/test/**/*.test.ts` | Backend proxy / BFF unit + integration tests |
 | `web-node` | node | `apps/web/src/**/*.node.test.ts` | App-level logic outside `packages/core` (browser telemetry gate + scrubber) |
+| `web-dom` | jsdom | `apps/web/src/**/*.dom.test.{ts,tsx}` | The web app with its real agent, and a stand-in for the 3D scene, the server, the microphone and the browser's voice |
 | `scripts` | node | `scripts/**/*.test.mjs` | Repo tooling under `scripts/` (plain `.mjs`, no TS project of its own) |
 | `nginx-node` | node | `nginx/**/*.node.test.ts` | Container entrypoint that renders `/config.json` (test shells out through `sh`) |
 
@@ -52,6 +53,38 @@ Scope a run to one project with Vitest's own `--project` flag, e.g.
 tests` step is just `pnpm test`. That step (alongside lint, the web typecheck/build, and
 a Storybook build smoke test) is what gates merges — the Playwright suite below has no
 job in that workflow and does not block a PR.
+
+### Storybook stories (browser mode)
+
+`pnpm test:stories` runs every Storybook story as a Vitest test in headless Chromium, through
+`@storybook/addon-vitest` and Playwright. Each test renders the story, runs its play function,
+then runs axe through `@storybook/addon-a11y`. The config is `apps/web/vitest.config.ts`, not
+one of the projects above, so `pnpm test` still needs no browser.
+
+- The stories sit beside their components under `packages/core/src/components`;
+  `apps/web/.storybook/main.ts` finds them.
+- `parameters.a11y.test` is `'error'` in `apps/web/.storybook/preview.tsx`, so an axe
+  violation fails the story. Setting a story to `parameters: { a11y: { test: 'todo' } }` needs
+  the owner's review in the same pull request, and a comment naming the rule: at `'todo'` the
+  test passes and the run prints nothing about the violation.
+- State stories (`Default`, `Open`) have no play function. Each interaction gets its own story
+  with one (`FiresOnClick`, `CollapsesOnToggle`), so the state stories look the same in
+  Storybook. A story that changes shared state, such as a store or localStorage, puts it back
+  from `beforeEach` (see `SettingsPanel.stories.tsx`).
+- axe sees the DOM only. The WebGL scene has no stories. Every story renders at the addon's
+  1200 by 900 viewport, so the phone layouts are not tested.
+- Run the stories of one file by name: `pnpm test:stories ChatPanel`.
+- `pnpm check:stories` is the registry check (`scripts/check-stories.mjs`). It typechecks the
+  stories and the Storybook config (`apps/web/tsconfig.stories.json`), then runs the
+  planted-bug witness in `apps/web/.storybook-witness`, which must fail on `button-name` and
+  `image-alt`, then runs every story and requires Vitest to report that all of them passed. A
+  witness that passes means axe is not running at `'error'`.
+- The first run needs Playwright's Chromium:
+  `pnpm --filter @ci-avatar/web exec playwright install chromium`.
+- Storybook telemetry is off: `core.disableTelemetry` in `main.ts`, and the script sets
+  `STORYBOOK_DISABLE_TELEMETRY=1`.
+
+The suite is registered as `component-stories` in `.agent-configs/specs.toml`.
 
 ## Playwright — End-to-End / Browser Tests
 
@@ -130,13 +163,25 @@ Successfully created comprehensive end-to-end testing infrastructure using Playw
 ## Infrastructure
 
 ### Configuration (`playwright.config.ts`)
-- **Base URL**: http://localhost:5174
-- **Timeouts**: 60s per test, 120s for server startup
+- **App under test**: the dev server on http://localhost:5173 by default. `E2E_SERVER=preview` builds the app and
+  the harness page for production (`apps/web/vite.e2e.config.ts`) and serves them with `vite preview` on
+  http://127.0.0.1:4196 (`E2E_PORT`). Use preview where the dev server cannot serve the app, for example on a Mac
+  whose antivirus quarantines Vite's pre-bundled `@react-three/drei`.
+- **Backend**: both build the app against Ollama, `E2E_OLLAMA_URL` (default http://localhost:11434) with
+  `E2E_OLLAMA_MODEL` (default `gemma3:1b`). The agent specs check that server first and press Check
+  connection before they talk. Without it they are skipped with the reason; `E2E_REQUIRE_BACKEND=1` fails
+  them instead.
+- **Timing tests**: the frame-rate and blink tests skip, with the reason, under software rendering (no GPU)
+  or when the host's load per CPU is above `E2E_MAX_LOAD_PER_CPU` (default 1.5). Either makes a frame rate
+  meaningless (`tests/support/timingGate.ts`).
+- **Speech for the face tests**: the synthetic voice at full level, as in `playwright.config.harness.ts`
+  (`HARNESS_TTS`, `HARNESS_TTS_VOLUME`).
+- **Not in this config**: `tests/container/`, which needs the published container and has its own config.
+- **Timeouts**: 60s per test, 120s for server startup (600s for a preview build)
 - **Browser**: Chromium (Chrome for Testing)
 - **Permissions**: Microphone, speaker auto-granted
 - **Media**: Fake devices for consistent testing
 - **Reports**: HTML, JSON, screenshots, videos
-- **Auto Server**: Starts dev server with Ollama config
 
 ### Test Data (`tests/data/questionBank.ts`)
 - 50+ test questions across 8 categories
@@ -162,6 +207,15 @@ pnpm test:e2e:debug   # Debug mode
 
 # View reports
 pnpm test:report      # Open HTML report
+
+# Voice input starts from the files the build ships, also while the scene is still loading, and no
+# microphone track stays live once the mic is turned off, also during the detector's load or by the
+# status pill's Stop (no LLM server needed)
+pnpm exec playwright test tests/vad-assets.spec.ts --project chromium
+
+# After a deploy: load the live site (or any URL) headless; fails if it does not mount,
+# asks any origin but its own for anything, or lacks a voice-input file (scripts/smoke-live.mjs)
+pnpm smoke:live [url] [--allow https://*.arweave.net]
 ```
 
 ## Test Results Location
@@ -323,7 +377,7 @@ pnpm test:report
 
 ## Conclusion
 
-A comprehensive E2E testing framework is now in place for the CI-XR-Web application. The tests cover the three critical areas requested:
+A comprehensive E2E testing framework is now in place for the companion-avatar application. The tests cover the three critical areas requested:
 1. ✅ **Question bank testing** - Automated testing of agent responses
 2. ✅ **STT/TTS testing** - Speech input/output verification
 3. ✅ **Animation verification** - Avatar animation monitoring

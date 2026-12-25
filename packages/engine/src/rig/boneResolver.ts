@@ -26,23 +26,28 @@ export type BoneSlot =
  * any substring: an RPM avatar ships a "Headphones" mesh, and binding gaze to a
  * prop is a memorable way to lose an afternoon.
  */
+/**
+ * Biped names (3ds Max, as the Microsoft Rocketbox avatars carry them): `Bip01 L UpperArm` is `Bip01_L_UpperArm`
+ * once GLTFLoader has replaced the spaces, and either form resolves. The `bip01` prefix and the `L`/`R` forms of
+ * the side bones are matched as well.
+ */
 export const BONE_PATTERNS: Readonly<Record<BoneSlot, RegExp>> = {
-  hips: /^(mixamorig)?(hips|pelvis|root)$/i,
-  spine: /^(mixamorig)?spine$/i,
-  spine1: /^(mixamorig)?(spine1|chest)$/i,
-  spine2: /^(mixamorig)?(spine2|upperchest)$/i,
-  neck: /^(mixamorig)?neck$/i,
-  head: /^(mixamorig)?head$/i,
-  leftEye: /^(mixamorig)?(lefteye|eye[_.]?l)$/i,
-  rightEye: /^(mixamorig)?(righteye|eye[_.]?r)$/i,
-  leftShoulder: /^(mixamorig)?(leftshoulder|shoulder[_.]?l)$/i,
-  rightShoulder: /^(mixamorig)?(rightshoulder|shoulder[_.]?r)$/i,
-  leftArm: /^(mixamorig)?(leftarm|upperarm[_.]?l|l[_.]?upperarm)$/i,
-  rightArm: /^(mixamorig)?(rightarm|upperarm[_.]?r|r[_.]?upperarm)$/i,
-  leftForeArm: /^(mixamorig)?(leftforearm|lowerarm[_.]?l|forearm[_.]?l)$/i,
-  rightForeArm: /^(mixamorig)?(rightforearm|lowerarm[_.]?r|forearm[_.]?r)$/i,
-  leftHand: /^(mixamorig)?(lefthand|hand[_.]?l)$/i,
-  rightHand: /^(mixamorig)?(righthand|hand[_.]?r)$/i
+  hips: /^(mixamorig|bip01[ _.]?)?(hips|pelvis|root)$/i,
+  spine: /^(mixamorig|bip01[ _.]?)?spine$/i,
+  spine1: /^(mixamorig|bip01[ _.]?)?(spine1|chest)$/i,
+  spine2: /^(mixamorig|bip01[ _.]?)?(spine2|upperchest)$/i,
+  neck: /^(mixamorig|bip01[ _.]?)?neck$/i,
+  head: /^(mixamorig|bip01[ _.]?)?head$/i,
+  leftEye: /^(mixamorig|bip01[ _.]?)?(lefteye|eye[_.]?l|l[ _.]?eye)$/i,
+  rightEye: /^(mixamorig|bip01[ _.]?)?(righteye|eye[_.]?r|r[ _.]?eye)$/i,
+  leftShoulder: /^(mixamorig|bip01[ _.]?)?(leftshoulder|shoulder[_.]?l|l[ _.]?clavicle)$/i,
+  rightShoulder: /^(mixamorig|bip01[ _.]?)?(rightshoulder|shoulder[_.]?r|r[ _.]?clavicle)$/i,
+  leftArm: /^(mixamorig|bip01[ _.]?)?(leftarm|upperarm[_.]?l|l[ _.]?upperarm)$/i,
+  rightArm: /^(mixamorig|bip01[ _.]?)?(rightarm|upperarm[_.]?r|r[ _.]?upperarm)$/i,
+  leftForeArm: /^(mixamorig|bip01[ _.]?)?(leftforearm|lowerarm[_.]?l|forearm[_.]?l|l[ _.]?forearm)$/i,
+  rightForeArm: /^(mixamorig|bip01[ _.]?)?(rightforearm|lowerarm[_.]?r|forearm[_.]?r|r[ _.]?forearm)$/i,
+  leftHand: /^(mixamorig|bip01[ _.]?)?(lefthand|hand[_.]?l|l[ _.]?hand)$/i,
+  rightHand: /^(mixamorig|bip01[ _.]?)?(righthand|hand[_.]?r|r[ _.]?hand)$/i
 }
 
 /** The minimal structural node a resolver needs. three.js objects satisfy it. */

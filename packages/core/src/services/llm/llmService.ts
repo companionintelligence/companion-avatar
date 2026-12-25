@@ -8,7 +8,7 @@
  * - Local LLM support using Ollama (preferred) or WebLLM fallback
  * - Remote API support (OpenAI, Anthropic, etc.)
  * - Streaming responses with "breath" chunking for TTS integration
- * - Barge-in interruption support
+ * - Barge-in interruption support: cancel() ends the turn in flight
  * - System prompt management
  * - Conversation context handling
  * - Environment variable configuration
@@ -39,7 +39,9 @@ import { llmDirected } from './models/llmDirected'
 import { llmLocal } from './models/llmLocal'
 import { llmOllama } from './models/llmOllama'
 import { llmProxy } from './models/llmProxy'
-import { defaultLLMConfig, SYSTEM_PROMPT, type LLMConfig, AVAILABLE_LOCAL_MODELS } from './config/llmConfig'
+import { askToSend, ConsentDeclinedError, consentApplies, serverDestination } from '../consent/remoteConsent'
+import { defaultLLMConfig, type LLMConfig, AVAILABLE_LOCAL_MODELS } from './config/llmConfig'
+import { getSystemPrompt } from './config/systemPrompt'
 import type { LLMStatusUpdate, LLMResponse, LLMState, LLMPerformRequest } from './llmTypes'
 
 // Pick a conservative default model for low-memory devices
@@ -53,12 +55,25 @@ function pickConservativeLocalModel(cfg: LLMConfig): string {
   return cfg.mlc_model || 'Llama-3.2-3B-Instruct-q4f16_1-MLC'
 }
 
-// Worker string for WebLLM
-const workerString = `
-import * as webllm from 'https://esm.run/@mlc-ai/web-llm';
-const handler = new webllm.WebWorkerMLCEngineHandler();
-self.onmessage = (msg) => { handler.onmessage(msg); };
-`
+// A random id for one conversation. Not crypto.randomUUID, which a page served over plain HTTP does not have, as on
+// an appliance reached by its LAN address.
+function newConversationId(): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('')
+}
+
+/** Where a turn is sent, or null for the providers that run in the app. */
+function chatServerUrl(config: LLMConfig): string | null {
+  if (config.llm_provider === 'proxy') return config.proxy_url || '/api/chat'
+  if (config.llm_provider === 'ollama' && config.ollama_model) {
+    const host = config.ollama_url?.trim()
+    // The Ollama client adds http:// to a bare host:port.
+    return host ? (host.includes('://') ? host : `http://${host}`) : null
+  }
+  if (config.llm_provider === 'openai' && config.openai_api_key && config.openai_model) {
+    return config.openai_api_url || null
+  }
+  return null
+}
 
 type LLMServiceProps = {
   config?: Partial<LLMConfig>
@@ -68,8 +83,9 @@ type LLMServiceProps = {
 
 export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse }: LLMServiceProps) => {
   const config = useMemo(() => ({ ...defaultLLMConfig, ...configPartial }), [configPartial])
+  const systemPrompt = useMemo(() => getSystemPrompt(config.personality), [config.personality])
   const [state, setState] = useState<LLMState>({
-    messages: [{ role: 'system', content: SYSTEM_PROMPT }],
+    messages: [{ role: 'system', content: systemPrompt }],
     thinking: false,
     ready: false,
     loading: false,
@@ -80,12 +96,53 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
 
   const initializedRef = useRef(false)
 
+  // The conversation the history in `state.messages` belongs to. Made at its first turn and dropped with the history.
+  const conversationIdRef = useRef('')
+
+  const serverUrl = chatServerUrl(config)
+
   // Live "newest turn" marker. Adapters receive a getter over this ref (not a copy),
   // so an in-flight stream from a previous turn observes the latest interrupt and
   // self-cancels. Passing request.interrupt by value made the guard compare a number
   // to itself, so a new user turn never stopped the previous turn's network stream.
   const latestInterruptRef = useRef(0)
   const getLatestInterrupt = useCallback(() => latestInterruptRef.current, [])
+
+  // The history, current as soon as it changes: a turn cancelled to make way for the next one is in the
+  // next one's request, which is built before React has rendered again.
+  const messagesRef = useRef(state.messages)
+  const setMessages = useCallback((messages: LLMState['messages']) => {
+    messagesRef.current = messages
+    setState((prev) => ({ ...prev, messages }))
+  }, [])
+
+  // A style change updates the system message while preserving the current conversation.
+  useEffect(() => {
+    const current = messagesRef.current
+    if (current[0]?.role === 'system' && current[0].content === systemPrompt) return
+    const history = current.filter((message) => message.role !== 'system')
+    setMessages([{ role: 'system', content: systemPrompt }, ...history])
+  }, [setMessages, systemPrompt])
+
+  // The turn in flight. Aborting it ends its request, and nothing it produces afterwards gets out.
+  // `record` is set while its exchange is still to be written to the history.
+  const turnRef = useRef<{
+    controller: AbortController
+    record?: () => void
+    interruptEngine?: () => void
+  } | null>(null)
+
+  const cancel = useCallback(() => {
+    const turn = turnRef.current
+    if (!turn) return
+    turnRef.current = null
+    // The adapters also compare interrupt numbers between chunks, so move that marker past the turn.
+    latestInterruptRef.current = Math.max(Date.now(), latestInterruptRef.current + 1)
+    turn.controller.abort()
+    turn.interruptEngine?.()
+    turn.record?.()
+    setState((prev) => (prev.thinking ? { ...prev, thinking: false } : prev))
+  }, [])
 
   const processThinkBlocks = useCallback((input: string) => {
     const thinkBlocks: string[] = []
@@ -154,10 +211,9 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
         })
       }
 
-      // Use web worker approach for better performance
-      const worker = new Worker(URL.createObjectURL(new Blob([workerString], { type: 'text/javascript' })), {
-        type: 'module'
-      })
+      // The engine runs in a worker. Vite bundles webllm.worker.ts with @mlc-ai/web-llm, and the browser
+      // loads it from the app's own origin.
+      const worker = new Worker(new URL('./webllm.worker.ts', import.meta.url), { type: 'module' })
 
       const webllm = await import('@mlc-ai/web-llm')
       const engine = await webllm.CreateWebWorkerMLCEngine(worker, safeModel, { initProgressCallback })
@@ -227,14 +283,39 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
       const text = request.text?.trim()
       if (!text || !text.length) return
 
-      // Publish this turn as the newest interrupt BEFORE dispatching, so any stream
-      // still running from a previous turn (which holds getLatestInterrupt) sees a
-      // newer value and self-cancels.
+      // A new turn replaces the one in flight. Publish this one as the newest interrupt BEFORE dispatching.
+      cancel()
+      const turn: NonNullable<typeof turnRef.current> = { controller: new AbortController() }
+      turnRef.current = turn
+      const { signal } = turn.controller
       latestInterruptRef.current = request.interrupt
 
       const activationState = config.activation_state
+      // A cancelled turn is silent: none of its replies, statuses or errors get out.
       const responseCallback = (response: LLMResponse) => {
+        if (signal.aborted) return
+        said += response.breath
         onResponse?.({ ...response, activationState })
+      }
+      const statusCallback = (update: LLMStatusUpdate) => {
+        if (!signal.aborted) onStatus?.(update)
+      }
+      const setThinking = (thinking: boolean) => {
+        if (!signal.aborted) setState((prev) => ({ ...prev, thinking }))
+      }
+      // The reply as far as it has been handed on to be spoken.
+      let said = ''
+      const addExchange = (userMsg: string, assistantMsg: string) => {
+        turn.record = undefined
+        setMessages([
+          ...messagesRef.current,
+          { role: 'user', content: userMsg },
+          ...(assistantMsg ? [{ role: 'assistant' as const, content: assistantMsg }] : [])
+        ])
+      }
+      // What an adapter writes when it is done. cancel() has already recorded a cancelled turn.
+      const updateMessages = (userMsg: string, assistantMsg: string) => {
+        if (!signal.aborted) addExchange(userMsg, assistantMsg)
       }
 
       if (activationState === 'unverified') {
@@ -244,7 +325,8 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
           breath: 'I am not connected yet. Open Settings and run Check connection before we talk.',
           ready: true,
           final: true,
-          interrupt: request.interrupt
+          interrupt: request.interrupt,
+          notice: true
         })
         return
       }
@@ -260,7 +342,8 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
             breath: 'Your connection is verified, but the language model is still starting. I will not use a scripted answer; please try again shortly.',
             ready: true,
             final: true,
-            interrupt: request.interrupt
+            interrupt: request.interrupt,
+            notice: true
           })
           return
         }
@@ -272,7 +355,7 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
             color: 'loading',
             text:
               activationState === 'demo-only'
-                ? 'Demo mode — no private memory'
+                ? 'Scripted replies — no private memory'
                 : state.loading
                   ? 'Model loading, using fallback responses...'
                   : 'Model not ready, using fallback responses...'
@@ -284,26 +367,18 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
         const baseParams = {
           userMessage: text,
           interrupt: request.interrupt,
-          messages: state.messages,
+          messages: messagesRef.current,
           latestInterrupt: getLatestInterrupt,
+          signal,
           responseCallback,
-          updateMessages: (userMsg: string, assistantMsg: string) => {
-            setState((prev) => ({
-              ...prev,
-              messages: [
-                ...prev.messages,
-                { role: 'user', content: userMsg },
-                { role: 'assistant', content: assistantMsg }
-              ]
-            }))
-          },
-          setThinking: (thinking: boolean) => {
-            setState((prev) => ({ ...prev, thinking }))
-          },
-          statusCallback: onStatus,
+          updateMessages,
+          setThinking,
+          statusCallback,
           processThinkBlocks
         }
 
+        // A cancelled turn is still part of the conversation, with what it had replied, if anything.
+        turn.record = () => addExchange(text, said.trim())
         try {
           const result = await llmDirected(baseParams)
           if (!result.success && result.error) {
@@ -324,13 +399,28 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
             })
           }
         }
+        turn.record = undefined
         return
       }
 
-      // Handle interruptions
-      if (state.thinking && state.engine?.interruptGenerate) {
-        state.engine.interruptGenerate()
-        setState((prev) => ({ ...prev, thinking: false }))
+      // Said in the chat instead of a reply when the person has not allowed the send.
+      const notSent = (name: string) => {
+        statusCallback({ color: 'error', text: 'Not sent' })
+        responseCallback({
+          text: '',
+          breath: `Not sent. You haven’t allowed sharing your chat with ${name}.`,
+          ready: true,
+          final: true,
+          interrupt: request.interrupt,
+          notice: true
+        })
+      }
+
+      // In the apps, ask before the conversation goes to a server (remoteConsent.ts). Asked here, before the
+      // turn is recorded, so a refused message never enters the history that later turns send.
+      if (serverUrl && consentApplies() && !(await askToSend(serverUrl, 'chat', signal))) {
+        if (!signal.aborted) notSent(serverDestination(serverUrl)?.name ?? serverUrl)
+        return
       }
 
       setState((prev) => ({ ...prev, _latest_interrupt: request.interrupt }))
@@ -338,29 +428,25 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
       const baseParams = {
         userMessage: text,
         interrupt: request.interrupt,
-        messages: state.messages,
+        messages: messagesRef.current,
         latestInterrupt: getLatestInterrupt,
+        signal,
         responseCallback,
-        updateMessages: (userMsg: string, assistantMsg: string) => {
-          setState((prev) => ({
-            ...prev,
-            messages: [
-              ...prev.messages,
-              { role: 'user', content: userMsg },
-              { role: 'assistant', content: assistantMsg }
-            ]
-          }))
-        },
-        setThinking: (thinking: boolean) => {
-          setState((prev) => ({ ...prev, thinking }))
-        },
-        statusCallback: onStatus,
+        updateMessages,
+        setThinking,
+        statusCallback,
         processThinkBlocks
       }
 
       // Surface a backend failure to the user as a visible chat message instead
       // of failing silently (previously errors only went to the console).
       const surfaceBackendFailure = (backend: string, error: Error) => {
+        // An adapter reports a cancelled request as a failure. The backend did nothing wrong.
+        if (signal.aborted) return
+        if (error instanceof ConsentDeclinedError) {
+          notSent(error.destinationName)
+          return
+        }
         console.error(`LLM: ${backend} reasoning failed:`, error)
         onStatus?.({
           color: 'error',
@@ -371,10 +457,13 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
           breath: `I couldn't reach my ${backend} language model backend. Please check that it is running and that this app is configured to point at it.`,
           ready: true,
           final: true,
-          interrupt: request.interrupt
+          interrupt: request.interrupt,
+          notice: true
         })
       }
 
+      // A cancelled turn is still part of the conversation, with what it had replied, if anything.
+      turn.record = () => addExchange(text, said.trim())
       try {
         // Route to appropriate LLM based on config
         if (config.llm_provider === 'script') {
@@ -386,7 +475,8 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
           const result = await llmProxy({
             ...baseParams,
             llmUrl: config.proxy_url || '/api/chat',
-            llmModel: config.proxy_model
+            llmModel: config.proxy_model,
+            sessionId: (conversationIdRef.current ||= newConversationId())
           })
           if (!result.success && result.error) {
             surfaceBackendFailure('Proxy', result.error)
@@ -401,10 +491,13 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
             surfaceBackendFailure('Ollama', result.error)
           }
         } else if (config.llm_provider === 'mlc' && config.mlc_model && state.engine) {
+          const engine = state.engine
+          turn.interruptEngine = () => engine.interruptGenerate()
           const result = await llmLocal({
             ...baseParams,
-            engine: state.engine
+            engine
           })
+          turn.interruptEngine = undefined
           if (!result.success && result.error) {
             console.error('LLM: Local reasoning failed:', result.error)
           }
@@ -434,21 +527,25 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
           }
         }
       } catch (error) {
+        if (signal.aborted) return
         console.error('LLM - error processing input:', error)
         onStatus?.({
           color: 'error',
           text: 'Error processing request'
         })
+      } finally {
+        // A turn that ended without writing the history, such as a failed one, stays out of it.
+        turn.record = undefined
       }
     },
     [
+      cancel,
       state.loading,
       state.ready,
-      state.thinking,
       state.engine,
-      state.messages,
       state._latest_interrupt,
       getLatestInterrupt,
+      setMessages,
       onResponse,
       onStatus,
       processThinkBlocks,
@@ -461,24 +558,24 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
       config.ollama_url,
       config.proxy_url,
       config.proxy_model,
-      config.activation_state
+      config.activation_state,
+      serverUrl
     ]
   )
 
   const clearHistory = useCallback(() => {
-    setState((prev) => ({
-      ...prev,
-      messages: [{ role: 'system', content: SYSTEM_PROMPT }]
-    }))
-  }, [])
+    conversationIdRef.current = ''
+    setMessages([{ role: 'system', content: systemPrompt }])
+  }, [setMessages, systemPrompt])
 
   const actions = useMemo(
     () => ({
       load,
       processUserInput,
+      cancel,
       clearHistory
     }),
-    [load, processUserInput, clearHistory]
+    [load, processUserInput, cancel, clearHistory]
   )
 
   return useMemo(

@@ -2,7 +2,7 @@
   "name": "@ci-avatar/proxy",
   "private": true,
   "license": "PolyForm-Noncommercial-1.0.0",
-  "version": "0.2.0",
+  "version": "1.2.0",
   "type": "module",
   "main": "./src/server.ts",
   "scripts": {
@@ -24,7 +24,7 @@
     "eslint": "^9.39.2",
     "tsx": "^4.23.0",
     "typescript": "^5.8.3",
-    "vitest": "^4.1.9"
+    "vitest": "^4.1.12"
   },
   "engines": {
     "node": ">=20"

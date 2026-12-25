@@ -29,8 +29,15 @@ android {
         applicationId "com.companionintelligence.avatar"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 2
-        versionName "0.2.0"
+        versionCode 504004
+        versionName "1.2.0"
+        // Google Play takes each versionCode once and Android installs only upwards, so a store build
+        // (.github/workflows/mobile-release.yml) checks AVATAR_VERSION_CODE against the release candidate.
+        // Without it the number above applies, as in the GitHub pre-release APK.
+        def storeVersionCode = System.getenv('AVATAR_VERSION_CODE')
+        if (storeVersionCode) {
+            versionCode storeVersionCode.toInteger()
+        }
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

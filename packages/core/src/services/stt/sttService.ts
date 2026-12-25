@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { defaultSTTConfig, type STTConfig } from './sttConfig'
+import { useVoiceBlocked } from '../consent/remoteConsent'
 
 
 interface STTPerformResult {
@@ -19,6 +20,8 @@ interface UseSTTServiceProps {
   config?: Partial<STTConfig>
   onPerform?: (result: STTPerformResult) => void
   onInterimTranscript?: (text: string) => void
+  /** The recognizer was refused (`not-allowed`, `service-not-allowed`): speech will not be transcribed. */
+  onDenied?: () => void
 }
 
 interface SpeechRecognitionAlternative {
@@ -48,6 +51,8 @@ interface BaseSpeechRecognition {
   interimResults: boolean
   start(): void
   stop(): void
+  /** Stops without returning a result for what has been heard. */
+  abort(): void
   onstart: (() => void) | null
   onend: (() => void) | null
   onerror: ((event: Event) => void) | null
@@ -88,24 +93,58 @@ export function collectRecognitionResults(event: SpeechRecognitionEventType): Re
   return out
 }
 
+/**
+ * Speech input through the browser's SpeechRecognition. On Chromium it sends the microphone audio to the
+ * browser vendor's servers. With `config.remote` the app transcribes through its own server instead
+ * (remoteStt.ts), and this service never makes or starts a recognizer.
+ *
+ * In the apps the recognizer's audio can reach whoever runs it, so it is not started until the person
+ * has allowed that (remoteConsent.ts). On iOS the system asks that itself, with its own alert.
+ */
 export const useSTTService = ({
   config: configPartial = {},
   onPerform,
-  onInterimTranscript
+  onInterimTranscript,
+  onDenied
 }: UseSTTServiceProps = {}) => {
   const config = { ...defaultSTTConfig, ...configPartial }
   const [isListening, setIsListening] = useState(false)
   const [allowed, setAllowed] = useState(true)
   const [desired, setDesired] = useState(false)
+  // True while the person has not allowed the recognizer to hear them.
+  const blocked = useVoiceBlocked(false)
 
   const recognitionRef = useRef<ExtendedSpeechRecognition | null>(null)
   const rcounterRef = useRef(1)
   const bcounterRef = useRef(1)
   const activeRef = useRef(false)
+  /** Set by discard(): results are ignored until a new session has started. */
+  const droppedRef = useRef(false)
   const retryRef = useRef({ count: 0, timerId: 0 as number | undefined })
 
+  // The recognizer is made once and its handlers live as long as it does, while the caller passes new
+  // callbacks on every render, closing over that render's settings and conversation. What the handlers call
+  // and read is kept here, committed after each render, so a result always goes to the current ones.
+  const latestRef = useRef({ allowed, desired, blocked, remote: config.remote, onPerform, onInterimTranscript, onDenied })
+  useLayoutEffect(() => {
+    latestRef.current = { allowed, desired, blocked, remote: config.remote, onPerform, onInterimTranscript, onDenied }
+  })
+
+  /** Whether the recognizer should be running now. */
+  const wanted = useCallback(() => {
+    const { allowed, desired, blocked, remote } = latestRef.current
+    return allowed && desired && !blocked && !remote
+  }, [])
+
+  const clearRetry = useCallback(() => {
+    if (retryRef.current.timerId) {
+      clearTimeout(retryRef.current.timerId)
+      retryRef.current.timerId = undefined
+    }
+  }, [])
+
   const initRecognition = useCallback(() => {
-    if (recognitionRef.current) return
+    if (recognitionRef.current || latestRef.current.remote) return
 
     const windowWithSpeech = window as WindowWithSpeech
 
@@ -130,6 +169,8 @@ export const useSTTService = ({
       if (activeRef.current) return
       try {
         recognition.start()
+        // start() throws until the last session has ended, so nothing that session heard can still arrive.
+        droppedRef.current = false
       } catch {
         console.error('STT: recognizer started but with error')
       }
@@ -163,7 +204,7 @@ export const useSTTService = ({
 
       // Decide backoff based on error type
       let delayMs = 200
-      let shouldRestart = desired && allowed
+      let shouldRestart = wanted()
 
       switch (errorType) {
         case 'not-allowed':
@@ -172,6 +213,7 @@ export const useSTTService = ({
           setAllowed(false)
           activeRef.current = false
           shouldRestart = false
+          latestRef.current.onDenied?.()
           break
         case 'audio-capture':
           // No microphone available
@@ -189,7 +231,7 @@ export const useSTTService = ({
             window.addEventListener(
               'online',
               () => {
-                if (desired && allowed) {
+                if (wanted()) {
                   recognition.start2()
                 }
               },
@@ -207,16 +249,13 @@ export const useSTTService = ({
       }
 
       // Clear any pending restart
-      if (retryRef.current.timerId) {
-        clearTimeout(retryRef.current.timerId)
-        retryRef.current.timerId = undefined
-      }
+      clearRetry()
 
       if (!shouldRestart) return
 
       // Schedule restart guarded by desired/allowed flags
       retryRef.current.timerId = window.setTimeout(() => {
-        if (desired && allowed) {
+        if (wanted()) {
           recognition.start2?.()
         }
       }, delayMs)
@@ -237,6 +276,9 @@ export const useSTTService = ({
     }
 
     recognition.onresult = (event: SpeechRecognitionEventType) => {
+      // Dropped: a result after discard(), or still on its way when the app moved to remote transcription
+      // or the person withdrew their consent.
+      if (droppedRef.current || latestRef.current.remote || latestRef.current.blocked) return
       for (const { text, final, confidence } of collectRecognitionResults(event)) {
         const comment = `User vocalization ${bcounterRef.current} final ${final}`
 
@@ -253,13 +295,13 @@ export const useSTTService = ({
           bargein: true
         }
 
-        onPerform?.(performResult)
+        latestRef.current.onPerform?.(performResult)
 
         if (!final) {
-          onInterimTranscript?.(text)
+          latestRef.current.onInterimTranscript?.(text)
           bcounterRef.current++
         } else {
-          onInterimTranscript?.('')
+          latestRef.current.onInterimTranscript?.('')
           rcounterRef.current++
           bcounterRef.current = 1
           kick()
@@ -272,17 +314,34 @@ export const useSTTService = ({
     recognition.kick = kick
 
     recognitionRef.current = recognition
-  }, [desired, allowed, onPerform, onInterimTranscript, config.continuous, config.language])
+  }, [wanted, clearRetry, config.continuous, config.language])
 
   const updateListening = useCallback(() => {
     if (!recognitionRef.current) return
 
-    if (allowed && desired) {
+    if (allowed && desired && !blocked && !config.remote) {
       recognitionRef.current.start2()
     } else {
       recognitionRef.current.stop2()
     }
-  }, [allowed, desired])
+  }, [allowed, desired, blocked, config.remote])
+
+  /**
+   * Drops whatever the recognizer has heard and not yet reported, so it never becomes a turn. Chromium ignores
+   * abort() after stop() and still returns a result, so results are also ignored until a new session starts.
+   */
+  const discard = useCallback(() => {
+    droppedRef.current = true
+    const recognition = recognitionRef.current
+    if (!recognition) return
+    clearRetry()
+    try {
+      recognition.abort()
+    } catch {
+      // It was not running.
+    }
+    activeRef.current = false
+  }, [clearRetry])
 
   const setAllowedState = useCallback((state: boolean) => {
     setAllowed(state)
@@ -302,13 +361,20 @@ export const useSTTService = ({
     updateListening()
   }, [updateListening])
 
+  // Moving to remote transcription ends the browser's recognizer, if one was already running, and so
+  // does withdrawing consent for it.
+  useEffect(() => {
+    if (config.remote || blocked) discard()
+  }, [config.remote, blocked, discard])
+
   useEffect(() => {
     return () => {
+      clearRetry()
       if (recognitionRef.current) {
         recognitionRef.current.stop2?.()
       }
     }
-  }, [])
+  }, [clearRetry])
 
 
   const state = useMemo(() => ({
@@ -322,9 +388,10 @@ export const useSTTService = ({
       setAllowed: setAllowedState,
       setDesired: setDesiredState,
       startListening: () => setDesiredState(true),
-      stopListening: () => setDesiredState(false)
+      stopListening: () => setDesiredState(false),
+      discard
     }),
-    [setAllowedState, setDesiredState]
+    [setAllowedState, setDesiredState, discard]
   )
 
   return useMemo(

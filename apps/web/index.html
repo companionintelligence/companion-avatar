@@ -16,30 +16,30 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon-180.png" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-title" content="Avatar" />
+    <meta name="apple-mobile-web-app-title" content="Avatar Web" />
     <!-- Manrope is self-hosted via @fontsource (see main.tsx) so it works offline
          in the appliance container; no external font CDN. -->
     <meta
       name="description"
-      content="Avatar Companion — an embodied AI companion with a 3D avatar, voice interaction, and WebXR support, part of the Companion Intelligence platform."
+      content="Companion Avatar — an embodied AI companion with a 3D avatar, voice interaction, and WebXR support, part of the Companion Intelligence platform."
     />
-    <title>Avatar Companion</title>
+    <title>Companion Avatar</title>
     <link rel="canonical" href="https://avatar.ci.computer/" />
     <meta name="robots" content="index, follow" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Companion Intelligence" />
-    <meta property="og:title" content="Avatar Companion" />
+    <meta property="og:title" content="Companion Avatar" />
     <meta
       property="og:description"
-      content="Avatar Companion — an embodied AI companion with a 3D avatar, voice interaction, and WebXR support, part of the Companion Intelligence platform."
+      content="Companion Avatar — an embodied AI companion with a 3D avatar, voice interaction, and WebXR support, part of the Companion Intelligence platform."
     />
     <meta property="og:url" content="https://avatar.ci.computer/" />
     <meta property="og:locale" content="en_US" />
     <meta name="twitter:card" content="summary" />
-    <meta name="twitter:title" content="Avatar Companion" />
+    <meta name="twitter:title" content="Companion Avatar" />
     <meta
       name="twitter:description"
-      content="Avatar Companion — an embodied AI companion with a 3D avatar, voice interaction, and WebXR support, part of the Companion Intelligence platform."
+      content="Companion Avatar — an embodied AI companion with a 3D avatar, voice interaction, and WebXR support, part of the Companion Intelligence platform."
     />
     <!-- Structured data for search and answer engines: a data block, not a script that runs. -->
     <script type="application/ld+json">
@@ -56,8 +56,8 @@
           "@type": "WebSite",
           "@id": "https://avatar.ci.computer/#website",
           "url": "https://avatar.ci.computer/",
-          "name": "Avatar Companion",
-          "description": "Avatar Companion — an embodied AI companion with a 3D avatar, voice interaction, and WebXR support, part of the Companion Intelligence platform.",
+          "name": "Companion Avatar",
+          "description": "Companion Avatar — an embodied AI companion with a 3D avatar, voice interaction, and WebXR support, part of the Companion Intelligence platform.",
           "inLanguage": "en",
           "publisher": { "@id": "https://ci.computer/#organization" }
         },
@@ -65,8 +65,8 @@
           "@type": "WebPage",
           "@id": "https://avatar.ci.computer/#webpage",
           "url": "https://avatar.ci.computer/",
-          "name": "Avatar Companion",
-          "description": "Avatar Companion — an embodied AI companion with a 3D avatar, voice interaction, and WebXR support, part of the Companion Intelligence platform.",
+          "name": "Companion Avatar",
+          "description": "Companion Avatar — an embodied AI companion with a 3D avatar, voice interaction, and WebXR support, part of the Companion Intelligence platform.",
           "inLanguage": "en",
           "isPartOf": { "@id": "https://avatar.ci.computer/#website" },
           "about": { "@id": "https://avatar.ci.computer/#app" },
@@ -75,9 +75,9 @@
         {
           "@type": "WebApplication",
           "@id": "https://avatar.ci.computer/#app",
-          "name": "Avatar Companion",
+          "name": "Companion Avatar",
           "url": "https://avatar.ci.computer/",
-          "description": "Avatar Companion — an embodied AI companion with a 3D avatar, voice interaction, and WebXR support, part of the Companion Intelligence platform.",
+          "description": "Companion Avatar — an embodied AI companion with a 3D avatar, voice interaction, and WebXR support, part of the Companion Intelligence platform.",
           "applicationCategory": "UtilitiesApplication",
           "operatingSystem": "Any (web browser)",
           "image": "https://avatar.ci.computer/icons/icon-512.png",
@@ -89,7 +89,24 @@
     </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <style>
+        .avatar-start { position: fixed; inset: 0; display: grid; place-content: center;
+          background: #041620; color: #fff; font: 500 16px/1.55 system-ui,sans-serif; text-align: center }
+        .avatar-start img { margin: 0 auto 18px; border-radius: 20% }
+        .avatar-start strong { font-size: 22px; letter-spacing: -.5px }
+        .avatar-start span { color: #bfd0d8 }
+        .avatar-start a { color: #ffd597; padding: 14px; visibility: hidden;
+          animation: avatar-retry 0s linear 10s forwards }
+        @keyframes avatar-retry { to { visibility: visible } }
+      </style>
+      <div class="avatar-start" role="status">
+        <img src="/icons/icon-192.png" width="72" height="72" alt="" />
+        <strong>Companion Avatar</strong>
+        <span>Opening your studio…</span>
+        <a href="">Taking too long? Reload</a>
+      </div>
+    </div>
     <!-- three r182's WebGPU build reads self.GPUShaderStage while its module loads. Browsers
          only define that in a secure context (HTTPS or localhost), so on a plain-HTTP address,
          which is what a Hub's local install hands out, the import threw and the page stayed

@@ -37,9 +37,11 @@ describe('AvatarDynamicsEngine render-layer behavior', () => {
 
     expect(output.blendshapes.browInnerUp).toBeGreaterThan(0)
     expect(output.blendshapes.cheekSquintLeft).toBeGreaterThan(0)
-    expect(output.boneRotations.LeftArm).toBeDefined()
-    expect(output.boneRotations.LeftForeArm.x).toBeGreaterThan(0)
+    expect(output.boneRotations.LeftShoulder).toBeDefined()
     expect(output.boneRotations.Spine2).toBeDefined()
+    // The arms are the clip's (see idlePose.node.test.ts)
+    expect(output.boneRotations.LeftArm).toBeUndefined()
+    expect(output.boneRotations.LeftForeArm).toBeUndefined()
   })
 
   it('adds attentive listening and thinking behavior without leaving stale face state', () => {

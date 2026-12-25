@@ -1,5 +1,6 @@
 node_modules/
 dist/
+apps/*/dist-june/
 .env.local
 *.log
 .tmp/
@@ -24,3 +25,11 @@ docs/visual-tests/shots/*-verified.png
 
 # Harness state captures (tests/harness-states.spec.ts): regenerated on every run.
 docs/visual-tests/states/
+
+# Playwright output
+playwright-report/
+test-results/
+
+# Local release rehearsal output
+output/playwright/
+output/release/

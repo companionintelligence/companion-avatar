@@ -1,7 +1,10 @@
-# Avatar Companion desktop: store prep
+# Companion Avatar desktop: store prep
 
-Written 2026-11-02 by the desktop track in the `native-shells` worktree of `CI-Spatial-Agent-Web`.
-Nothing here has been signed for distribution, notarized, uploaded or submitted to a store.
+> For June 1.2 use [Desktop store builds](STORE-BUILDS.md) for the two Mac signing modes, Windows MSIX, Snap and local Flatpak packaging. The observations below describe earlier releases.
+
+Updated 2026-12-11 in the attached macos-store-prep-2026-12-10 worktree.
+The local universal 0.2.0 direct-download app and DMG were signed, notarized, stapled, and accepted
+by Gatekeeper. They have not been uploaded to a public release or submitted to a store.
 Read the owner decisions at the end. Decision 5, which avatars, animations and props may ship, was
 made on 2026-11-14: all of them (see Payload).
 
@@ -17,40 +20,46 @@ made on 2026-11-14: all of them (see Payload).
 | CSP `connect-src` allows `blob:` (embedded GLTF textures load through blob URLs) | Changed. Checked in a browser against the same policy |
 | Window centred on the primary display (`center: true`) | Changed. Not shown to fix anything |
 | `src-tauri/Entitlements.plist` wired as `bundle.macOS.entitlements` | Wired. Debug build passes. Unsigned debug builds do not carry it |
-| `scripts/desktop-notarize.sh` | Written. Missing-config and identity checks tested. Nothing signed, nothing sent to Apple |
+| `scripts/desktop-notarize.sh` | Signs, notarizes and staples direct-download builds; auto-selects one unambiguous Developer ID identity and accepts a notarytool Keychain profile. On LiamBook, `CompanionAvatarNotary` validated and the 0.2.0 universal app and DMG passed notarization, stapling and Gatekeeper |
+| `scripts/macos-appstore.sh` | Added a separate universal, sandboxed .pkg path with profile, entitlement, app-signature and package-signature checks. A matching Mac App Store profile is still missing |
 | Windows NSIS target and thumbprint from the environment | Written. `scripts/desktop-build-windows.mjs` env checks tested on macOS. No Windows build |
 | Linux `deb` and `rpm` targets (AppImage dropped in v0.2.0) | Written in `src-tauri/tauri.linux.conf.json`. Built by `native-release.yml` on ubuntu-22.04, not on a local host |
 | Icons | Validated: PNG sizes, ICNS and ICO structure, `iconutil` parses the ICNS |
 
-## Web-side changes the lead needs
+## June 1.2 release readiness
 
-These are not in the desktop track and were not made here.
+On December 20, 2026 the universal Developer ID app and DMG passed notarization, stapling and Gatekeeper. The local release used a G2 identity. Public distribution remains a separate step.
 
-1. **The WebXR emulator starts inside the desktop webview.** `createXRStore()` in
-   `packages/core/src/components/scene/Scene3D.tsx` (line 279) takes the `@pmndrs/xr` defaults. Its
-   `emulate` option defaults to `'metaQuest3'`, and the emulator is injected when
-   `location.hostname` is `localhost`. The Tauri origin is `tauri://localhost`, so the emulator
-   starts in the desktop webview. The probe found `navigator.xr` present and `navigator.userAgent`
-   replaced by a Quest 3 string. `useXRLayout` (`packages/core/src/utils/useXRLayout.ts`) can then
-   set `isXR` to true without a coarse pointer, and `detectSurfaceSync` reads the same string. The
-   browser harness at `127.0.0.1` did not start the emulator, which fits the hostname rule. Suggested
-   fix: pass `emulate: false` to `createXRStore` (and to any other call site) when
-   `'__TAURI_INTERNALS__' in window`, or behind a native-shell build flag.
-2. **Chat and voice calls go to the wrong origin.** `apiUrl()` in `packages/core/src/config/apiBase.ts`
-   prefixes `VITE_API_BASE` when it is set. The `apps/web/dist` snapshot was built without it, so
-   `/api/chat`, `/api/stt`, `/api/tts`, `/api/talk/token` and `/api/config/telemetry` resolve against
-   `tauri://localhost`. Build the bundle the shell loads with `VITE_API_BASE` set to the BFF's absolute
-   origin. The BFF now allows `tauri://localhost`, `http://tauri.localhost` and
-   `https://tauri.localhost` by default (`APP_ORIGINS` in `apps/proxy/src/config.ts`). The first of
-   these was not exercised at runtime.
-3. No web change is needed for the CSP. The desktop CSP now allows `blob:` in `connect-src`.
+The [Mac draft](https://appstoreconnect.apple.com/apps/6757939947/distribution) shares `com.companionintelligence.avatar` with iOS and visionOS. It uses manual release. The Mac App Store build overrides the Tauri identifier during packaging. The direct app retains `computer.ci.avatar`. Test the two preference containers independently.
+
+The Developer ID and Mac App Store routes use different certificates and packages. Apple does not require
+notarization for apps distributed through the Mac App Store; its store review already performs equivalent
+security checks. Direct downloads require notarization; the local 0.2.0 artifact has passed. See
+[Apple's notarization requirements](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)
+and [Tauri's Mac App Store guide](https://v2.tauri.app/distribute/app-store/).
+
+## Web runtime integration
+
+1. **The WebXR emulator is already disabled in native shells.**
+   `Scene3D.tsx` calls `createXRStore({ emulate: false })` when `isNativeShell()` detects Tauri or
+   Capacitor. Confirm the desktop layout in runtime QA; no source change is outstanding for this
+   item.
+2. **Hosted chat and voice need a product decision.** `apiUrl()` in
+   `packages/core/src/config/apiBase.ts` prefixes `VITE_API_BASE` when set. The public native release
+   workflow intentionally builds without `VITE_API_BASE` or another server address, so it starts in
+   demo mode and relative `/api/*` requests cannot reach a hosted BFF from `tauri://localhost`. If the
+   Mac store build should include Companion-hosted chat and voice, set `VITE_API_BASE` to the public
+   HTTPS BFF origin and verify its CORS allowlist for `tauri://localhost`. If it remains a demo and
+   user-configured-server build, verify those promised paths and make the limitation clear in the
+   listing. This setting must not contain API credentials.
+3. No web change is needed for the CSP. The desktop CSP already allows `blob:` in `connect-src`.
 
 ## Distribution routes
 
 | | Direct (macOS Developer ID, Windows NSIS, Linux packages) | Mac App Store | Microsoft Store |
 | --- | --- | --- | --- |
 | Package | `.app` (in a DMG if wanted), NSIS `.exe` and `.msi`, `.deb`, `.rpm` | `.pkg` from `productbuild`, sandboxed | MSIX (not verified here) |
-| Signing | Developer ID Application, hardened runtime, notarized and stapled by `scripts/desktop-notarize.sh`. Authenticode for Windows via `WINDOWS_CERTIFICATE_THUMBPRINT` | Apple Distribution for the app and Mac Installer Distribution for the `.pkg`. The older "3rd Party Mac Developer" names also work. App Sandbox required | Partner Center signs MSIX for the store (not verified here) |
+| Signing | Developer ID Application, hardened runtime, notarized and stapled by `scripts/desktop-notarize.sh`. Authenticode for Windows via `WINDOWS_CERTIFICATE_THUMBPRINT` | Mac App Distribution/Apple Distribution for the app, a matching Mac App Store Connect provisioning profile, and Mac Installer Distribution for the `.pkg`. The older "3rd Party Mac Developer" names also work. App Sandbox required; notarization is not used | Partner Center signs MSIX for the store (not verified here) |
 | Review | None by Apple or Microsoft. Gatekeeper and SmartScreen warn on unsigned or unnotarized builds | Apple App Review. Guideline 4.2 (Minimum Functionality) is a rejection risk for a plain web wrapper | Microsoft Store certification |
 | Updates | Needs an updater and its own signing key (owner decision) | Store updates | Store updates |
 | Fees | Not applicable | Apple program terms | Partner Center terms |
@@ -60,7 +69,10 @@ agreements before any submission.
 
 The GitHub pre-releases from `.github/workflows/native-release.yml` (v0.2.0 on) are the direct route
 without signing: Windows NSIS and MSI not code-signed, macOS ad-hoc signed and not notarized, Linux
-deb and rpm. Their release notes explain SmartScreen and Gatekeeper.
+deb and rpm. Their release notes explain SmartScreen and Gatekeeper. The same workflow signs the macOS
+app with `macos_signing=developer-id` (notarized and stapled) and the Windows installers with
+`windows_signing=azure` ([docs/RELEASE-PIPELINES.md](../../docs/RELEASE-PIPELINES.md)). Those
+installers are not Microsoft Store ready ([why](../../docs/RELEASE-PIPELINES.md#windows)).
 
 ## Payload: third-party avatar models
 
@@ -71,12 +83,16 @@ Measured 2026-11-02 from `apps/web/dist` (read-only):
 - 82 model files (`.glb`, `.vrm`, `.gltf`, `.bin`) total 244.9 MB (233.5 MiB).
 - The 10 VRM files under `assets/avatars/vrm/` total 119.0 MB. `NOTICE.md` records their embedded
   terms: redistribution prohibited, author only, or no commercial use. Two are VRoid Hub terms.
-- `assets/avatars/humgen-aria-01.vrm` (22.6 MB) is Companion Intelligence's, made with Human
+- `assets/avatars/humgen-aria-02.vrm` (22.6 MB) is Companion Intelligence's, made with Human
   Generator 3D. The other GLB avatars total 51.4 MB. Twelve of them carry the glTF copyright
   "Ready Player Me": Ready Player Me Avatar Creator output, published under CC BY-NC 4.0.
 
 Every desktop build copies all of `apps/web/dist` into the binary, so every build carries these
 files.
+
+On 2026-12-24 `assets/` had changed (sizes of the files; no desktop build was measured): 199.0 MB of avatars, of
+which the VRMs are 129.5, the twelve Rocketbox avatars 45.1 and the thirteen Ready Player Me avatars
+24.1. The 34.3 MB of props are no longer packed. `apps/web/dist` is 261.6 MB, or 180.7 MB zipped.
 
 **Decided 2026-11-14: ship them.** The owner stated on 2026-11-14 that Companion Intelligence
 has permission to redistribute the bundled avatars, animations and props, and decided that the
@@ -94,17 +110,16 @@ store listing.
 
 ## Owner decisions
 
-1. **Bundle identifier.** `computer.ci.avatar` in `tauri.conf.json` is provisional. It becomes the
-   App Store Connect and Partner Center identity, and changing it later creates a new app. Pick the
-   final value before any signed build.
-2. **Signing identities.** The login keychain of the build Mac holds one Developer ID Application
-   identity and one Apple Distribution identity. Neither was used. Decide which identities the
-   owner intends to use for each route, and where their private keys are held. For Windows, an
-   Authenticode certificate's SHA-1 thumbprint goes in `WINDOWS_CERTIFICATE_THUMBPRINT`.
-3. **Notarization.** Choose the notary credential: an App Store Connect API key (`APPLE_API_KEY`,
-   `APPLE_API_ISSUER`, `APPLE_API_KEY_PATH`) or an Apple ID with an app-specific password
-   (`APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID`). The API key is preferred because no secret
-   goes on the command line.
+1. **Bundle identifier.** Keep the existing direct download identity. Use the shared Apple identity for the App Store, including its provisioning profile when building for TestFlight.
+2. **Signing identities.** The local keychain has valid Developer ID Application and Apple
+   Distribution identities. The Mac App Store builder also needs a valid Mac Installer Distribution
+   identity for the same team. Add signing material to the GitHub `production` environment for CI;
+   do not put certificates, passwords or API key contents in chat or source control.
+3. **Notarization.** For local direct builds, store App Store Connect API key credentials in the
+   Keychain with `xcrun notarytool store-credentials` and set `APPLE_NOTARY_PROFILE`. For GitHub,
+   set `APPSTORE_API_KEY_ID`, `APPSTORE_API_ISSUER_ID` and
+   `APPSTORE_API_PRIVATE_KEY_BASE64` as environment secrets. The workflow also supports Apple ID
+   and app-specific-password secrets, but the API key route is preferred.
 4. **Licence.** The repository licence is PolyForm Noncommercial 1.0.0, which restricts commercial
    use. Decide whether store distribution is allowed under it, paid or free, or whether a separate
    store licence is needed.
@@ -114,14 +129,53 @@ store listing.
    no commercial use) are kept in `NOTICE.md` as credit, beside that permission.
 6. **Updates.** Decide whether direct builds ship an updater. Tauri's updater needs a signing key that
    the owner generates and holds.
-7. **Privacy.** Decide the privacy policy URL and the store privacy answers for microphone use.
-   `NSMicrophoneUsageDescription` is already in `Info.plist`. Check whether Apple's privacy manifest
-   rules apply to this build.
+7. **Privacy and export compliance.** `NSMicrophoneUsageDescription` is already in `Info.plist`.
+   The Mac plist now declares `ITSAppUsesNonExemptEncryption=false`: the source audit found the
+   browser's `crypto.getRandomValues` call for random IDs, but no custom encryption implementation;
+   network encryption uses the system HTTPS/TLS stack. Confirm this classification in App Store
+   Connect's export-compliance flow when submitting, and complete microphone privacy answers.
 8. **Store review risk.** Apple Guideline 4.2 (Minimum Functionality) can reject an app that mainly
-   wraps a website, and the shell's only native behaviour so far is opening links in the system
-   browser. Decide what native value the Mac App Store build adds before submitting.
-9. **Emulator and API base.** Decide with the web owner that the desktop build skips the WebXR
-   emulator and sets `VITE_API_BASE` (see Web-side changes).
+   wraps a website. The shell currently adds link handling and microphone access; Chat/voice runtime
+   configuration still needs verification. Confirm the Mac app's native value, test it under the
+   sandbox, and prepare real Mac screenshots before submitting.
+9. **Web runtime.** Native shells already disable the WebXR emulator. Decide whether the store build
+   includes Companion-hosted chat and voice: the current public release workflow omits `VITE_API_BASE`
+   and starts in demo mode. Set a public HTTPS BFF origin only if those hosted features are part of
+   this release, and verify CORS and the store build at runtime.
+
+## Mac App Store setup
+
+1. Use Companion Avatar 1.2 under the macOS platform of Apple record 6757939947. Verify the bundle ID is `com.companionintelligence.avatar`. Keep the release manual.
+2. In Certificates, Identifiers & Profiles, create a Mac App Distribution certificate and a
+   Mac App Store Connect provisioning profile for that explicit bundle ID. Create a
+   Mac Installer Distribution certificate too. Import both certificates, including private keys,
+   into the build Mac's login keychain.
+3. Save the profile outside Git or at the ignored default
+   apps/desktop/src-tauri/MacAppStore.provisionprofile.
+4. Choose a new numeric build number for every upload. Run the preflight with
+   MACOS_APPSTORE_BUILD_NUMBER=1 pnpm run build:appstore -- --check; replace 1 with a value newer
+   than the latest uploaded build.
+5. Build with MACOS_APPSTORE_BUILD_NUMBER=<new number> pnpm run build:appstore. The script checks
+   the profile, bundle ID, signing team, App Sandbox entitlements and universal architectures, then
+   writes src-tauri/target/appstore/Companion-Avatar-<number>.pkg.
+6. Install and exercise the signed app under its sandbox. Then use Transporter or App Store Connect
+   to upload the .pkg; wait for processing, attach the build to the Mac version, finish metadata,
+   privacy/export-compliance answers, screenshots, age rating and pricing, then submit for review.
+   The script does not upload or submit.
+
+For a local direct build, create a Keychain profile once (replace placeholders locally; never paste a
+private key or password into chat):
+
+    xcrun notarytool store-credentials CompanionAvatarNotary \
+      --key /secure/path/AuthKey_<KEY_ID>.p8 --key-id <KEY_ID> --issuer <ISSUER_ID>
+    APPLE_NOTARY_PROFILE=CompanionAvatarNotary scripts/desktop-notarize.sh --check
+
+The notary script auto-selects the only valid Developer ID Application identity. If the keychain has
+more than one, set APPLE_SIGNING_IDENTITY. For CI, create the GitHub production environment and set
+APPLE_CERTIFICATE (base64 PKCS#12), APPLE_CERTIFICATE_PASSWORD, APPSTORE_API_KEY_ID,
+APPSTORE_API_ISSUER_ID and APPSTORE_API_PRIVATE_KEY_BASE64. Use a Developer ID Application
+certificate for direct downloads; a Mac App Distribution certificate or provisioning profile cannot
+replace it.
 
 ## Commands
 
@@ -130,13 +184,14 @@ From `apps/desktop`:
 ```sh
 pnpm exec tauri build --debug --bundles app --config '{"build":{"beforeBuildCommand":""}}'   # debug .app, web bundle not rebuilt
 scripts/desktop-notarize.sh --check                                                         # environment check only, nothing signed
-scripts/desktop-notarize.sh "src-tauri/target/release/bundle/macos/Avatar Companion.app"    # sign, notarize, staple (needs owner credentials)
+scripts/desktop-notarize.sh "src-tauri/target/release/bundle/macos/Companion Avatar.app"    # sign, notarize, staple (needs owner credentials)
 node scripts/desktop-build-windows.mjs                                                      # Windows NSIS and MSI, on Windows, needs WINDOWS_CERTIFICATE_THUMBPRINT
 pnpm exec tauri build --bundles deb,rpm                                                     # Linux, on Linux (not run here)
 ```
 
-`scripts/desktop-notarize.sh` exits 2 and names the missing variables when they are not set, and it
-signs nothing in that case. It never prints values.
+`scripts/desktop-notarize.sh --check` now auto-selects the single valid Developer ID identity on
+this Mac and reports that notary credentials are missing. It does not print values or sign anything
+in check mode.
 
 ## Verified and not verified
 
@@ -161,13 +216,15 @@ Not verified:
   (`CGSSessionScreenIsLocked` = `Yes`). In the runs that were probed, WebKit reported the page as
   hidden (`document.visibilityState` was `hidden`, `requestAnimationFrame` did not run) and painted
   nothing. The app is not known to be at fault. Repeat the check from an unlocked session: launch
-  `Avatar Companion.app` from `src-tauri/target/debug/bundle/macos/`, keep the window on screen and
+  `Companion Avatar.app` from `src-tauri/target/debug/bundle/macos/`, keep the window on screen and
   in front, and take a screenshot.
 - Windows and Linux builds. There is no Windows or Linux host here.
-- Developer ID signing, notarization and stapling. Not run, to avoid sending the app to Apple.
+- The local universal 0.2.0 app and DMG passed Developer ID signing, Apple's notarization, stapling,
+  Gatekeeper assessment, universal-architecture inspection, and `hdiutil verify`. This does not verify
+  the Mac App Store package or end-user runtime behaviour.
 - Mac App Store sandbox behaviour under a real signature. The entitlements were checked only by
   ad-hoc signing a scratch copy.
 - WebXR in WKWebView or WebView2.
-- Chat and voice against a BFF. Not tested. The `/api/*` calls resolve against `tauri://localhost`
-  (web-side change 2).
+- Chat and voice against a hosted BFF. Not tested; the public build intentionally starts in demo mode
+  without `VITE_API_BASE` (see Web runtime integration).
 - Store acceptance by Apple or Microsoft.

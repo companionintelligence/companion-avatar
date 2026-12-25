@@ -4,13 +4,18 @@ import { useCallback, useMemo } from 'react'
 import type { ConversationMessage, ConversationState } from './conversationType'
 import { initialConversationState } from './conversationType'
 
+// A message is kept under its id, and two can be added in the same millisecond, so each id is higher
+// than the last.
+let lastId = 0
+const nextId = () => String((lastId = Math.max(Date.now(), lastId + 1)))
+
 export const useConversationService = () => {
   const [state, setState] = useSimpleStore<ConversationState>(() => initialConversationState)
 
   const addMessage = useCallback(
     (text: string, isUser: boolean) => {
       const newMessage: ConversationMessage = {
-        id: Date.now().toString(),
+        id: nextId(),
         text,
         isUser,
         timestamp: Date.now()
@@ -28,19 +33,22 @@ export const useConversationService = () => {
   )
 
   const streamMessage = useCallback(
-    (fragment: string, finished: boolean) => {
+    (fragment: string, finished: boolean, notice?: boolean) => {
       setState((prev) => {
         const lastLLMStreamingMessage = prev.messageMap[prev.lastAgentResponseId]
         if (lastLLMStreamingMessage?.text.endsWith('...')) {
           prev.messageMap[prev.lastAgentResponseId].text = lastLLMStreamingMessage.text.slice(0, -3) + fragment + (finished ? '' : '...')
           return { ...prev, messageMap: { ...prev.messageMap, [prev.lastAgentResponseId]: lastLLMStreamingMessage } }
         } else {
+          // The end of a reply with no message open, and nothing to put in one.
+          if (finished && !fragment) return prev
           // Add new message
           const newMessage: ConversationMessage = {
-            id: Date.now().toString(),
+            id: nextId(),
             text: fragment + (finished ? '' : '...'),
             isUser: false,
-            timestamp: Date.now()
+            timestamp: Date.now(),
+            ...(notice ? { notice } : {})
           }
           return {  ...prev,
             messages: [...prev.messages, newMessage.id],
@@ -52,6 +60,17 @@ export const useConversationService = () => {
       })
     },
     [setState, state.messageMap]
+  )
+
+  const markReported = useCallback(
+    (id: string) => {
+      setState((prev) => {
+        const message = prev.messageMap[id]
+        if (!message) return prev
+        return { ...prev, messageMap: { ...prev.messageMap, [id]: { ...message, reported: true } } }
+      })
+    },
+    [setState]
   )
 
   const clearAllMessages = useCallback(() => {
@@ -66,10 +85,11 @@ export const useConversationService = () => {
     () => ({
       addMessage,
       streamMessage,
+      markReported,
       clearAllMessages,
       getMessagebyId
     }),
-    [addMessage, streamMessage, clearAllMessages, getMessagebyId]
+    [addMessage, streamMessage, markReported, clearAllMessages, getMessagebyId]
   )
 
   return useMemo(

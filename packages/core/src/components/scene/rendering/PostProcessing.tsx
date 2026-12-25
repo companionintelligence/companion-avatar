@@ -16,9 +16,8 @@ interface PostProcessingProps {
   /**
    * Screen-space ambient occlusion. OFF unless the caller asks, because the default viewport
    * is one avatar on a transparent background — there is nothing for an occlusion term to
-   * occlude, and it would be paying a depth pass for it. The diorama is the opposite case:
-   * twenty cabinets with panel gaps, louvres and door seams, all of which are modelled and
-   * none of which read without something darkening the crevices.
+   * occlude, and it would be paying a depth pass for it. It is meant for a room with modelled
+   * geometry. No scene asks for it now: the machine room has its shading painted in.
    */
   ao?: boolean
 }
@@ -73,7 +72,9 @@ const PostProcessingComponent = ({ enabled, quality, isMobile, ao = false }: Pos
     />
   )
 
-  return <EffectComposer multisampling={quality === 'high' ? 8 : 4}>{effects}</EffectComposer>
+  // Four samples for each pixel, as many as the canvas has in the machine room, where nothing goes through here. These buffers
+  // hold 16-bit colours: eight samples of a 4K screen take 800 MB.
+  return <EffectComposer multisampling={4}>{effects}</EffectComposer>
 }
 
 export const PostProcessing = memo(PostProcessingComponent)

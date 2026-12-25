@@ -55,3 +55,6 @@ interface ImportMetaEnv {
 interface ImportMeta {
   readonly env: ImportMetaEnv
 }
+
+/** The REPORT_ENDPOINT build key (vite.config.ts): where the Report control posts. '' in a development build. */
+declare const __REPORT_ENDPOINT__: string

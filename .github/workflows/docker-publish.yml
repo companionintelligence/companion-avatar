@@ -1,8 +1,9 @@
 name: Publish container
 
-# Builds the container, runs it, screenshots its web UI as a gate, then pushes
-# to GHCR. The marketplace manifest pins :latest, so every push to main republishes
-# :latest (plus an immutable :sha-<short> tag).
+# Manual rehearsal by default. Public writes require the publish input.
+# Select an RC tag for the candidate only. A matching stable tag also updates
+# the stable aliases. A branch publishes only its commit tag.
+# The Marketplace records a separate digest pin for each verified image.
 
 # >>> ci-local:gated original triggers below, restore with `ci-local restore`
 # on:
@@ -15,6 +16,12 @@ name: Publish container
 # <<< ci-local:gated
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish verified images to public GHCR
+        type: boolean
+        required: true
+        default: false
 
 concurrency:
   group: publish-${{ github.workflow }}-${{ github.ref }}
@@ -27,11 +34,14 @@ env:
 jobs:
   publish:
     name: Build, screenshot-test, publish
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
       contents: read
       packages: write
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
+      version: ${{ steps.meta.outputs.version }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -45,34 +55,11 @@ jobs:
 
       - name: Compute tags
         id: meta
-        shell: bash
         run: |
-          set -euo pipefail
-          short="$(git rev-parse --short HEAD)"
-          echo "sha_tag=${IMAGE_NAME}:sha-${short}" >> "$GITHUB_OUTPUT"
-          tags="${IMAGE_NAME}:latest,${IMAGE_NAME}:sha-${short}"
-          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
-            tags="${tags},${IMAGE_NAME}:${GITHUB_REF_NAME}"
-          fi
-          echo "tags=${tags}" >> "$GITHUB_OUTPUT"
+          node scripts/release-candidate.mjs
+          node scripts/container-tags.mjs
 
-      # Advisory only — a missing secret must never fail the publish. Without it
-      # the build arg below expands to empty, the Dockerfile ARG default wins,
-      # and we ship the same DSN-less bundle we always did (SDK tree-shaken out).
-      - name: Check Sentry DSN availability
-        shell: bash
-        env:
-          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
-        run: |
-          if [ -z "${SENTRY_DSN}" ]; then
-            echo "::notice::SENTRY_DSN secret is not set — publishing a bundle with no DSN compiled in. The Sentry SDK is tree-shaken out entirely and the image cannot report."
-          else
-            echo "SENTRY_DSN is set — baking it into the published web bundle."
-          fi
-
-      # Built WITH the DSN so the screenshot gate exercises the bundle that
-      # actually ships: a configured build keeps ~90 kB of SDK and takes the
-      # consent-then-init path, neither of which a DSN-less build has.
+      # The public ingest address is optional. Never forward an authentication token.
       - name: Build image (load for testing)
         uses: docker/build-push-action@v6
         with:
@@ -80,7 +67,7 @@ jobs:
           load: true
           tags: ${{ steps.meta.outputs.sha_tag }}
           build-args: |
-            VITE_SENTRY_DSN=${{ secrets.SENTRY_DSN }}
+            VITE_XR_SENTRY_DSN=${{ vars.XR_SENTRY_DSN }}
             VITE_SENTRY_RELEASE=ci-spatial-companion-web@${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
@@ -91,13 +78,13 @@ jobs:
         # no proxy runs in this job, and telemetry.ts fails closed on an
         # unreachable or non-OK config. So the screenshot gate cannot report even
         # with a DSN baked in.
-        run: docker run -d --name app -p 8080:${INTERNAL_PORT} ${{ steps.meta.outputs.sha_tag }}
+        run: docker run -d --name app -p "127.0.0.1:8080:${INTERNAL_PORT}" ${{ steps.meta.outputs.sha_tag }}
 
       - name: Wait for HTTP
         run: |
-          for i in $(seq 1 60); do
+          for _ in $(seq 1 60); do
             code="$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/ || true)"
-            if [ "$code" != "000" ] && [ "$code" -lt 500 ]; then echo "up ($code)"; exit 0; fi
+            if [ "$code" = "200" ]; then echo "up ($code)"; exit 0; fi
             sleep 2
           done
           echo "container never responded"; docker logs app; exit 1
@@ -140,11 +127,12 @@ jobs:
         run: docker rm -f app || true
 
       - name: Log in to GHCR
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'workflow_dispatch' && inputs.publish
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.repository_owner }}" --password-stdin
 
       - name: Build and push
-        if: github.event_name != 'pull_request'
+        id: push
+        if: github.event_name == 'workflow_dispatch' && inputs.publish
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -157,7 +145,22 @@ jobs:
           # enter the artifact. The proxy sidecar is the opposite case — plain
           # SENTRY_DSN read from the container env; see publish-proxy.yml.
           build-args: |
-            VITE_SENTRY_DSN=${{ secrets.SENTRY_DSN }}
+            VITE_XR_SENTRY_DSN=${{ vars.XR_SENTRY_DSN }}
             VITE_SENTRY_RELEASE=ci-spatial-companion-web@${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=min
+
+      - name: Verify and record the published web digest
+        if: github.event_name == 'workflow_dispatch' && inputs.publish
+        shell: bash
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          inspect="$(docker buildx imagetools inspect "${IMAGE_NAME}@${DIGEST}")"
+          for platform in linux/amd64 linux/arm64; do
+            grep -Eq "Platform:[[:space:]]+${platform}([/[:space:]]|$)" <<<"$inspect"
+          done
+          echo "Web pin \`${IMAGE_NAME}:${VERSION}@${DIGEST}\`" >> "$GITHUB_STEP_SUMMARY"

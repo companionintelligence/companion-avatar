@@ -5,6 +5,8 @@
  * richest facial driver a given avatar supports.
  */
 
+import { canonicalMorphName } from '@ci-avatar/engine'
+
 import { detectFacialTier, describeFacialTier, type FacialTier, type FacialTierId } from './facialTiers'
 
 export interface FacialRigInfo {
@@ -35,7 +37,7 @@ export function facialNamesFromScene(scene: SceneLike): string[] {
   const names = new Set<string>()
   scene.traverse((o: unknown) => {
     const dict = (o as MorphMesh).morphTargetDictionary
-    if (dict) for (const k of Object.keys(dict)) names.add(k)
+    if (dict) for (const k of Object.keys(dict)) names.add(canonicalMorphName(k))
   })
   return [...names]
 }

@@ -1,372 +1,67 @@
-# Error reporting (Sentry)
+# Error reporting for Companion Avatar
 
-Spatial Companion reports crashes to [Sentry](https://sentry.io). It is
-**opt-out**: on any build configured with a DSN, reporting is **on by default**,
-and the user turns it off with the **Share crash reports** toggle in the app
-store (or `CI_TELEMETRY=off` directly). See [Turning it off](#turning-it-off).
+The June client offers **Settings → Share error codes** when the build has a valid reporting destination. It starts off. People can take the recorded tour without turning it on. Turning it off cancels pending attempts immediately. It cannot recall a delivered event. Read the [Avatar privacy notice](https://ci.computer/privacy/companion-avatar) and the [switch test](../../packages/core/src/components/control/ErrorSharing.dom.test.tsx).
 
-Two statements are both true here and easy to conflate:
+This control covers the fixed JavaScript error codes below. Sending feedback about a particular generated reply uses its own confirmation and destination. A separately operated proxy has its own [server settings](#separate-proxy-and-legacy-sdk-settings). Unity and Unreal builds have separate code and release checks.
 
-- **Configured with a DSN → reporting is on** unless the user turns it off. That
-  is the shipped appliance: release images carry a DSN.
-- **No DSN → nothing initialises**, the SDK is not even in the browser bundle,
-  and neither container makes an outbound connection. That is a source checkout,
-  a local `pnpm dev`, or any image built without a DSN. It is the absence of
-  configuration, not a privacy setting.
+## Projects and configuration
 
-So "opt-out" describes what a user of the appliance experiences. It does not
-mean a DSN-less build quietly reports — it cannot, and
-[Bundle shape](#bundle-shape) measures it.
+Keep the existing Sentry projects in the `companion-intelligence` organization separate.
 
-Each of the two components has its own DSN and can be in either state
-independently: the SPA's is baked in at build time, the proxy's is read at
-runtime. This follows the fleet contract set by CI-Server
-(`docs/operations/error-reporting.md` there is the reference); CI-Import-Tools
-and Companion-Planning ship the same env contract.
-
-## Privacy posture
-
-This app is a **conversation**. The user speaks to an avatar, a local model
-answers, and the reply is spoken back. Prompts and model output are user content
-and must never leave the device — which makes reporting here deliberately
-narrower than a Sentry default install, and narrower in two places than the rest
-of the fleet:
-
-| Setting | Value | Why |
+| Product | Project | Scope |
 |---|---|---|
-| `sendDefaultPii` | `false` | No IPs, cookies, or request bodies. |
-| `tracesSampleRate` | `0` | Errors only. Traces would ship request shapes, and this proxy's requests *are* the conversation. |
-| Session replay | not installed | Would record the conversation on screen. |
-| Profiling | not installed | — |
-| `includeServerName` | `false` (proxy) | The hostname identifies the household like a home path does. |
-| `LocalVariables` integration | **removed** (proxy) | See below. |
-| Console breadcrumbs | **off** (browser) | See below. |
-| `beforeSend` | scrubber | Redacts credentials and home paths, drops cookies/body/query string. |
+| Companion Avatar | `ci-avatar` | The clients built from this repository |
+| Companion Scan | `ci-scan` | Scan builds only |
+| Companion Compass | `ci-compass` | Compass builds only |
 
-### The two conversation-specific hardenings
+Use the Avatar project's **public ingestion address** for `XR_SENTRY_DSN` in the release environment. For a direct Vite build pass that value as `VITE_XR_SENTRY_DSN`. Vite embeds it in public files. Keep auth tokens, private keys, signing credentials and other projects' addresses out of client builds. Do not set the legacy browser variable `VITE_SENTRY_DSN` for June. The [artifact tests](../../apps/mobile/tests/reporting.test.mjs) check destination matching, SDK and credential markers, and Apple diagnostic declarations.
 
-Both were found by reading what the SDK actually collects by default, and
-neither could be fixed by a `beforeSend` regex — no pattern recognises prose as
-private.
+The [client implementation](../../packages/core/src/services/telemetry/xrDiagnostics.ts) accepts an HTTPS Sentry SaaS project address with a public key, a supported ingestion host and a numeric project ID. A missing or invalid address leaves the new switch unavailable. A nonempty XR address suppresses the legacy browser SDK even if the XR address is invalid. See [SDK precedence tests](../../apps/web/src/lib/telemetry.init.node.test.ts).
 
-1. **`LocalVariables` is dropped from the proxy's integrations.** It is on by
-   default in `@sentry/node`, and with `captureAllExceptions` (its default) it
-   attaches captured locals to *handled* exceptions too. The locals of the
-   `/api/chat` handler are `body` and `messages` — the user's entire prompt
-   history — and of `/api/tts`, `text`, the assistant's reply. This is the Node
-   equivalent of the `include_local_variables=False` the fleet's Python services
-   set. The scrubber still walks `frame.vars` as the belt-and-braces half.
+### Which builds ask an operator?
 
-2. **Console breadcrumbs are off in the browser.** `breadcrumbsIntegration`
-   records `console.*` calls by default, with the joined message *and* the raw
-   arguments. This app logs:
+| Build | Channel | Permission after the local switch is on |
+|---|---|---|
+| Browser, WebXR and container | `web` (default) | The browser requires an affirmative operator response for each attempted category. The default route is the same origin. [Pages](../../.github/workflows/pages-deploy.yml) supplies the XR address only when a proxy URL is configured. |
+| Capacitor iPhone, iPad and Android | `mobile` | The [mobile workflow](../../.github/workflows/mobile-release.yml) sets the package label. A serverless package asks only the user. A configured API base adds an operator check. An unlabeled mobile store build without an operator route omits the setting. |
+| Tauri desktop | `desktop` | Set the label for the web bundle embedded in the installer. Serverless packages use local permission. Confirm the desktop channel in the actual bundle. |
+| WebSpatial | `vision` | The [IPA wrapper](../../apps/vision-pro/scripts/store-build.mjs) passes the channel and public address to the child build. Check the hosted site separately. A standalone browser preview does not establish the installed headset's behavior. |
 
-   | Call site | What it logs |
-   |---|---|
-   | `packages/core/src/services/llm/models/llmCloud.ts:53` | the entire outbound request body — every prompt and reply in the conversation |
-   | `packages/core/src/services/llm/models/llmCloud.ts:65` | the `RequestInit`, including the `Authorization: Bearer <api key>` header |
-   | `packages/core/src/services/llm/models/llmLocal.ts:72` | each generated fragment as it is published |
-   | `packages/core/src/services/tts/ttsService.ts:16,457` | the text being spoken |
+Set the native label with `VITE_XR_PACKAGE` at build time. A configured operator takes precedence on every channel. Supply **one** of `VITE_XR_PROXY_URL` or `VITE_API_BASE`. Both together, an unsupported channel, credentials in the operator URL, a non-HTTPS URL, query parameters or a fragment disable this configuration. Changing the chat provider in Settings does not rewrite these build inputs. See [client consent tests](../../packages/core/src/services/telemetry/xrDiagnostics.dom.test.ts).
 
-   These are legitimate development logs, so rather than delete them the app
-   installs `breadcrumbsIntegration({ console: false })` and never records the
-   crumbs at all. fetch/xhr/dom/history crumbs stay: none of them carries a
-   request body, and this app puts no user content in a URL (chat, TTS and the
-   consent check are all `POST`/`GET` with the content in the body — audited).
+For an operator-managed build, the client asks for `GET /api/config/telemetry` under the operator's base path. A terminal `/api/chat` is stripped before appending that route. Only an HTTP success with JSON `{"enabled":true}` permits sending. The result represents the operator's permission only. A redirect, failure, timeout or missing route prevents delivery. The client checks local permission again immediately before sending. The entire attempt has a five-second timeout. Do not proxy the permission request to an unrelated public API. Verify cross-origin access from the intended client separately from the chat preflight.
 
-### Kill switches
+The [proxy route tests](../../apps/proxy/test/routes.config.test.ts) cover `CI_LOCAL_ONLY=true` and `CI_TELEMETRY=off`. Either setting on the proxy denies the operator check, even if a visitor opted in. Local-only takes precedence. The endpoint does not return a project address or require a proxy DSN. An unset veto can allow an attempt but cannot opt in the visitor. Serverless packages have no operator to consult.
 
-Two switches disable reporting even when a DSN is baked into an image, so an
-operator can turn it off without a rebuild:
+## What a report contains
 
-| Variable | Effect |
+The [intercepted browser check](../../scripts/check-xr-consent.mjs) asserts the complete envelope. The only two messages are `avatar.xr.runtime_error` and `avatar.xr.unhandled_rejection`. Each event includes a random event ID, integer timestamp, JavaScript platform, error level, package channel and a release identifier derived from [candidate.json](../../release/candidate.json). For build 504004 that identifier is `companion-avatar@1.2.0+504004`.
+
+The handler never reads the thrown value or rejection reason. It excludes exception text, stack traces, raw logs, prompts, replies, audio, images, account identifiers, camera data and location. The request to Sentry omits credentials and the referrer. Sentry receives the network address as part of the connection. Check IP scrubbing and retention in the destination project before release. This mechanism does not record native crashes, replay sessions or measure conversation latency.
+
+The preference is local to the browser origin, channel, ingestion host and project. The client attempts each category at most once per page load, including failed attempts. A rate-limit response stops further reports for that client instance. There is no offline queue. If storage fails while disabling sharing, the current instance blocks delivery and displays a warning. Verify the saved preference before relying on it after a reload.
+
+## Verify without sending data
+
+Start in a clean checkout. The [June rehearsal](../../.github/workflows/june-candidate.yml) first checks unconfigured bundles. Its final step builds fresh test bundles with a synthetic project address. Never distribute those fixtures. Run the [diagnostics checks](../TESTING-PIPELINE.md#diagnostics-and-consent) before copying a production build into a shell.
+
+| Failure | What to inspect |
 |---|---|
-| `CI_TELEMETRY=off` | Explicit opt-out (also `false`, `0`, `no`, `disabled`). |
-| `CI_LOCAL_ONLY=true` | Local-only mode means zero phone-home (also `1`, `yes`, `on`). |
+| No setting appears | Confirm the correct app, the public address at build time, the channel label and operator URL. Run [the artifact checker](../../scripts/check-xr-reports.mjs) against the exact directory packaged. |
+| Setting is on but there is no event | Check local storage, operator permission, origin policy, network restrictions and category suppression. Reproduce with the intercepted harness using a fresh page. Do not trigger a customer error. |
+| Unexpected destination or SDK marker | Halt that build. Remove inherited legacy inputs, rebuild from clean output, then check the package again. A successful static scan alone cannot prove runtime delivery. |
+| A user reports unintended sharing | Turn off sharing locally and block the operator route where applicable. Isolate affected releases, preserve non-content evidence and review the destination, consent history and public notice. |
 
-`CI_LOCAL_ONLY` takes precedence over `CI_TELEMETRY`, which takes precedence
-over the DSN. Leaving `CI_TELEMETRY` unset is not "off" — it means the DSN
-decides, which on a release image means on. The resolved reason is exposed as
-`disabledReason` (`local-only` | `opt-out` | `no-dsn`) and logged at proxy start.
+## Separate proxy and legacy SDK settings
 
-The marketplace manifest ships these as a user-facing **"Share crash reports"**
-toggle (`marketplace/ci-spatial-companion-webxr/config.json`), default **on**,
-wired to `CI_TELEMETRY` on *both* services in `docker-compose.json` — so one
-switch covers the SPA and the sidecar together.
+The Node proxy and older browser builds have a different, opt-out SDK path. Do not infer the June user's choice from these settings or reuse the Avatar client DSN for server logs.
 
-## What gets scrubbed
+- **Node proxy.** [Settings tests](../../apps/proxy/test/telemetry.settings.test.ts) cover the runtime `SENTRY_DSN`, local-only and operator switches. Without a DSN the proxy SDK stays off. With one, either veto disables it. To keep server telemetry disabled, leave the server DSN unset and verify the deployment environment. Set the operator veto too if clients must be blocked. The [bootstrap](../../apps/proxy/src/instrument.ts) removes captured locals and automatic exception handlers, disables traces and profiling, and omits the server name.
+- **Older browser builds.** [Initialization tests](../../apps/web/src/lib/telemetry.init.node.test.ts) cover the legacy `VITE_SENTRY_DSN` path. When configured on its own, it checks the proxy before SDK initialization and disables console breadcrumbs. That initialization check differs from June's per-category consent check. Rebuild without this variable before testing the new consent flow.
+- **SDK event scrubbing.** The [proxy tests](../../apps/proxy/test/telemetry.scrubEvent.test.ts) and [browser tests](../../apps/web/src/lib/telemetry.node.test.ts) exercise redaction of conversation fields, credentials, identity headers, home directories, request bodies and URL parameters. Keep the shared fixtures and key filters aligned. Free-form exception strings can contain sensitive prose even after pattern filtering. Avoid placing user content in thrown messages or logs.
 
-`apps/proxy/src/telemetry/scrubEvent.ts` and `apps/web/src/lib/telemetry.ts`
-implement the same rules. They are separate build graphs, so the code is
-duplicated on purpose; the shared case list
-(`apps/proxy/src/telemetry/scrubFixtures.ts` ↔
-`apps/web/src/lib/telemetryScrubFixtures.ts`) is run by both suites and a drift
-test compares the two files byte for byte.
+### Maintaining the proxy
 
-- Bearer tokens, `api_key=` / `password:` / `token:` style pairs, Tailscale
-  `tskey-…`, and credentials in connection URLs → `[Filtered]`
-- Home directories (`/Users/<name>`, `/home/<name>`, `C:\Users\<name>`) → `~`,
-  since they leak the account name. Windows patterns are applied **first**: the
-  macOS rule otherwise matches inside `C:/Users/<name>` and leaves a stranded
-  `C:~/…`
-- Object and header keys matching
-  `password|secret|token|authorization|cookie|jwt|api[-_ ]?key|dsn|pepper|private_key|signature`
-  → `[Filtered]`. The hyphenated form matters: `sendDefaultPii: false` does
-  **not** stop request headers reaching the event — it only resolves an
-  IP-oriented deny list for span attributes — so this regex is the only guard.
-- Object and header keys matching the anchored identity set
-  `(?:^|[-_])user$|(?:^|[-_])owner$|username|email|forwarded|^remote-` →
-  `[Filtered]`. These name a *person* rather than carrying a credential, so no
-  value-level rule can ever catch them. The BFF sits behind CI-Hub's Traefik
-  forward-auth, which injects `X-CI-Hub-User`, `-Timestamp` and `-Signature` on
-  every authenticated request; the SDK ships the headers that *arrived*, so all
-  three reach the event with no reference in our code at all. Anchored on
-  purpose: `user-agent`, `user_id` and `owner_id` stay as diagnostics.
-- **Plus, only in this repo:** keys matching
-  `messages|prompt|completion|transcript|utterance` → `[Filtered]`. In a chat
-  client those key names *are* the conversation, and no regex over the value
-  would recognise it.
-- The BFF copy and the browser copy must declare those two key regexes as
-  **byte-identical literals**; a test in each suite reads both source files and
-  compares them, and the shared `KEY_SCRUB_CASES` list is run against both
-  implementations through `scrubValue`, request headers and breadcrumb `data`.
-- Request cookies and bodies dropped; **query strings removed from
-  `request.query_string`, from `request.url`, and from the
-  `referer`/`referrer`/`location` headers** — the SDK builds `request.url` from
-  `req.url`, which on a Node server is path+query, so filtering only
-  `query_string` redacts nothing
-- Stack frame `filename` / `abs_path` (absolute paths outside Docker), the
-  `context_line` / `pre_context` / `post_context` source snippets the
-  ContextLines integration attaches around the throw site, and captured `vars`.
-  The path *body* is deliberately left intact beyond the home-dir collapse —
-  Sentry groups issues on `filename`
-- `server_name` (the machine hostname) removed, and `includeServerName: false`
-  set at init on the proxy
-- Breadcrumbs: `message`, and the whole `data` **object** — not each value in
-  turn, or the crumb's own keys are never key-checked and a bare `data.token` or
-  `data.prompt` ships intact — with `url`/`from`/`to` then treated as URLs. This
-  matters more than it sounds: fetch/xhr crumbs carry `data.url` *with the query
-  string*, and console crumbs carry raw arguments (which is why the browser does
-  not record them at all)
-- Strings over 8 KB truncated, so a stray blob can't smuggle a transcript out
-  inside an exception message
-- Cyclic and deeply nested payloads bottom out at depth 8 rather than stalling
-  `beforeSend`
+The proxy's [configuration tests](../../apps/proxy/test/telemetry.settings.test.ts) cover the `SENTRY_ENV`, `APP_ENVIRONMENT` and `NODE_ENV` fallback order. `SENTRY_RELEASE` overrides the release assembled from the component and `APP_VERSION`. Keep those labels distinct from client release IDs. An operator can verify the effective proxy status and disabled reason at startup without printing addresses or credentials.
 
-The browser copy additionally drops chunk-load and `ResizeObserver` noise
-outright.
-
-### The browser consent check
-
-A DSN baked into the bundle at build time cannot be revoked afterwards, so the
-kill switches would not reach the browser on their own. Before calling
-`Sentry.init`, the SPA asks `GET /api/config/telemetry` whether reporting is
-permitted and **fails closed** if that endpoint is unreachable, non-2xx, or
-malformed. In the container nginx proxies `/api/` to the sidecar from the same
-origin (`nginx/default.conf`); in dev the Vite server proxies it to
-`pnpm dev:proxy` on `:8787`.
-
-This is what makes the app-store "Share crash reports" toggle actually apply to
-the browser. With reporting on by default, it is also the only channel through
-which a user's "off" reaches a bundle whose DSN is already baked in.
-
-> **One deliberate difference from CI-Server's `TelemetryConfigController`.**
-> There the API and the bundle ship in one container, so the endpoint resolves
-> the *whole* gate, `SENTRY_DSN` included. Here the SPA and the proxy are two
-> separate images, and the proxy may legitimately have no `SENTRY_DSN` of its
-> own. Resolving the DSN half in the sidecar would mean a web image built *with*
-> a DSN never reports unless an unrelated DSN was also set on the proxy — a
-> silent, undiagnosable failure. So this endpoint answers only the question it
-> can answer for the browser, from the two kill switches. The DSN half of the
-> gate stays at the browser's build time, where it also decides whether the SDK
-> is bundled at all. That reasoning is unchanged by the opt-out flip.
-
-**Read `{"enabled": true}` precisely.** It means *the user has not turned
-reporting off* — nothing more. It is not a statement that reporting is happening,
-because this endpoint cannot see the browser's build-time DSN: a bundle built
-without one gets `enabled: true` here and still initialises nothing, having
-shipped no SDK to initialise. The two halves are ANDed in the browser, and only
-the browser knows both. Conversely `{"enabled": false, "reason": …}` *is*
-conclusive — an operator kill switch stops the SPA regardless of its DSN.
-
-The endpoint never returns the DSN, and is deliberately unauthenticated (there
-is no auth on this proxy at all).
-
-### Bundle shape
-
-With `VITE_SENTRY_DSN` unset the whole init path folds to dead code and the SDK
-is tree-shaken out entirely. Measured on this repo (total `dist/**/*.js` bytes,
-`pnpm --filter @ci-avatar/web build`):
-
-| Build | Total JS | `captureException` occurrences |
-|---|---|---|
-| before telemetry existed (pre-#119) | 12,965,440 B | 0 |
-| no DSN | **12,965,468 B** | **0** |
-| `VITE_SENTRY_DSN` set | **13,058,289 B** | 3 |
-
-That is **+92,821 B raw (+90.6 kB)** for the SDK with a DSN, and **+28 B**
-without one — the residue of the folded `void initTelemetry()` call. No
-`@sentry` string of any kind survives in the DSN-less bundle.
-
-Keep the module-scope shape exactly as written:
-
-```ts
-const DSN = import.meta.env.VITE_SENTRY_DSN   // NO optional chaining
-…
-if (!DSN) return
-```
-
-`import.meta.env.X?.trim()` folds under Rollup but **not** under `rolldown-vite`,
-which silently kept the entire SDK in a sibling repo's DSN-less bundle. This app
-is on Rollup-backed Vite 6 today; the shape is what keeps it safe if that
-changes.
-
-## Sentry projects
-
-One project per marketplace app id, matching the fleet convention
-(`ci-memory` for CI-Server, `ci-import-tools` for CI-Import-Tools):
-
-Spatial Companion reports into the **`ci-spatial-companion-webxr`** project in
-the `companion-intelligence` org. **The project does not exist yet** — the org
-sets `allowMemberProjectCreation: false`, so an owner has to create it and issue
-the DSNs.
-
-Its two components are separated by the `component` tag, which is set on every
-event and matches the published image names:
-
-| Component | `component` tag | DSN variable |
-|---|---|---|
-| `apps/web` (SPA) | `ci-spatial-companion-webxr` | `VITE_SENTRY_DSN` (**build time**) |
-| `apps/proxy` (BFF) | `ci-spatial-companion-proxy` | `SENTRY_DSN` (runtime) |
-
-Point both at the same DSN and filter by `component:` in Sentry, or split them
-into two projects later without touching any code — the env contract is the same
-either way.
-
-```
-sentry issue list companion-intelligence/ci-spatial-companion-webxr --query "component:ci-spatial-companion-proxy"
-```
-
-`apps/vision-pro` is **not** instrumented: it ships to the App Store rather than
-as a marketplace container, and it has no BFF of its own to ask for consent, so
-it would fail closed on every launch.
-
-## Configuring the DSNs
-
-Supplying a DSN is what puts a component into the opt-out posture described at
-the top of this document. Each component has its own.
-
-Proxy (runtime env — no rebuild):
-
-```bash
-SENTRY_DSN=https://<key>@o<org>.ingest.us.sentry.io/<id>
-SENTRY_ENV=production          # or APP_ENVIRONMENT, or NODE_ENV
-APP_VERSION=0.1.0              # release becomes ci-spatial-companion-proxy@0.1.0
-```
-
-Browser (**build time** — Vite bakes it in; it must be present when
-`pnpm --filter @ci-avatar/web build` runs, not at container start):
-
-```bash
-docker build \
-  --build-arg VITE_SENTRY_DSN=https://<key>@o<org>.ingest.us.sentry.io/<id> \
-  --build-arg VITE_SENTRY_ENVIRONMENT=production \
-  --build-arg VITE_SENTRY_RELEASE=ci-spatial-companion-webxr@0.1.0 \
-  -t ci-spatial-companion-webxr .
-```
-
-## Turning it off
-
-Reporting is on wherever a DSN is configured, so this is the part that matters.
-Two switches, in precedence order — the first that applies wins:
-
-| # | Switch | Effect |
-|---|---|---|
-| 1 | `CI_LOCAL_ONLY=true` | Local-only mode: zero phone-home, telemetry included. Beats everything. |
-| 2 | `CI_TELEMETRY=off` | Explicit opt-out (also `false`, `0`, `no`, `disabled`). This is what the app-store **Share crash reports** toggle sets. |
-
-Both are runtime env and need no rebuild, even for the SPA whose DSN is baked
-in — that is what the consent endpoint is for.
-
-```bash
-CI_TELEMETRY=off    # on the proxy container: stops the BFF, and the browser too
-CI_LOCAL_ONLY=true  # beats everything
-```
-
-Two things worth being precise about:
-
-- **Set it on the proxy.** The SPA has no env of its own at runtime; it learns
-  the operator's decision only by asking the sidecar. The marketplace
-  `docker-compose.json` wires `CI_TELEMETRY` to *both* services, so the toggle
-  covers both, but a hand-rolled deployment that sets it only on the web
-  container silences nothing.
-- **Unsetting `CI_TELEMETRY` is not a way to turn reporting off.** It hands the
-  decision back to each component's DSN, which on a release image means on.
-
-The other way to have no reporting is to build without a DSN, which is not a
-switch but the absence of configuration: no DSN, no SDK in the bundle, nothing
-to turn off.
-
-## Verifying
-
-```bash
-sentry issue list companion-intelligence/ci-spatial-companion-webxr --query "is:unresolved"
-```
-
-To confirm reporting is genuinely inert without a DSN, start the proxy with no
-`SENTRY_DSN` and check the startup line — it prints
-`[proxy] error reporting off (no-dsn)` — and that no request reaches
-`ingest.sentry.io`. For the browser, grep the built bundle:
-
-```bash
-grep -rl captureException apps/web/dist   # must print nothing without a DSN
-```
-
-## Where it hooks in
-
-| Path | Role |
-|---|---|
-| `apps/proxy/src/instrument.ts` | `Sentry.init`; must stay the first import in `server.ts`. Also owns the crash/shutdown handlers |
-| `apps/proxy/src/telemetry/settings.ts` | Resolves the gate from env |
-| `apps/proxy/src/telemetry/scrubEvent.ts` | `beforeSend` scrubber |
-| `apps/proxy/src/routes/config.ts` | `GET /api/config/telemetry` — the browser consent endpoint |
-| `apps/proxy/src/server.ts` | `app.onError` captures unexpected route failures |
-| `apps/web/src/lib/telemetry.ts` | Browser gate, consent check and scrubber |
-| `apps/web/src/main.tsx` | Calls `initTelemetry()` before render, unawaited |
-
-### Reporting never changes app behaviour
-
-- With reporting **off**, `installCrashHandlers()` registers *nothing*. The proxy
-  has no process handlers of its own, so Node's default crash behaviour and exit
-  codes are untouched.
-- With reporting **on**, `uncaughtException` / `unhandledRejection` capture,
-  flush (bounded, 2 s, raced against a real unref'd timer — `Sentry.close()`
-  alone is not a real bound), then `process.exit(1)` — the same code Node 20
-  produces unhandled. Sentry's own `OnUncaughtException` / `OnUnhandledRejection`
-  integrations are dropped, both to avoid double-reporting and because the
-  latter defaults to mode `warn`, which would *swallow* a rejection Node exits on.
-- `SIGTERM`/`SIGINT` flush once and then **re-raise the signal** with the handler
-  already removed by `process.once`, so the process still dies of the signal and
-  the exit status is unchanged.
-- `app.onError` is a line-for-line copy of Hono's own default error handler
-  (duck-typed `'getResponse' in err` check included), plus the capture. No
-  response, status or body changes.
-
-## Not wired up yet
-
-- **Release + source map upload in CI.** `docker-publish.yml` does not pass
-  `VITE_SENTRY_DSN` / `VITE_SENTRY_RELEASE` or run `sentry sourcemaps upload`, so
-  browser stack traces would be minified. CI-Hub's `desktop-release.yml` has the
-  pattern to copy.
-- **The Sentry project itself.** See above — an org owner has to create
-  `ci-spatial-companion-webxr` and issue the DSNs. Until then no build carries
-  one, so every deployment is in the second case at the top of this document —
-  no DSN, nothing initialised — regardless of the opt-out posture above.
-- **In-app consent UI.** Reporting is an install-time toggle (marketplace form
-  field), not a setting in the app's own ⚙️ panel. That matters more now that
-  the default is on: a user who wants to opt out after installing has to change
-  the app's configuration in the Hub rather than flip a switch in the app.
-- **The catalog copy of the toggle.** The manifest in this repo is the source of
-  truth for the field; the published `CI-Marketplace` entry for
-  `ci-spatial-companion-webxr` does not carry a "Share crash reports" field at
-  all yet, so the toggle is not user-visible until that lands.
+Keep [instrument.ts](../../apps/proxy/src/instrument.ts) first in [server.ts](../../apps/proxy/src/server.ts) so SDK initialization precedes route imports. When changing the integration, check that an unconfigured proxy retains Node’s default crash behavior. In a synthetic test process with reporting enabled, check that fatal errors still exit with status 1 after a bounded flush, and that termination signals are re-raised once. Test with isolated synthetic input and a mock transport. Never trigger a crash on a running customer service.

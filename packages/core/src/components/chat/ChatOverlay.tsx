@@ -3,7 +3,6 @@ import { memo, useCallback, useState } from 'react'
 import { ChatInput } from './ChatInput'
 import { type AppConfig } from '../../app/appConfig'
 import type { AgentService } from '../../services/useAgent'
-import { shouldTriggerBargeIn } from '../../integration/emotionIntegration'
 
 interface ChatOverlayProps {
   config: AppConfig
@@ -20,15 +19,21 @@ export const ChatOverlay = memo(({
 }: ChatOverlayProps) => {
   const [currentInputMessage, setCurrentInputMessage] = useState('')
   const handleSubmit = useCallback((message: string) => {
-    if(shouldTriggerBargeIn({text: message, isUser: true, id: '', timestamp: 0})) {
-      agent.actions.triggerBargein()
+    if (!message.trim()) return
+    // On phones WebKit pans the entire scene to reveal the field. Dismiss the
+    // soft keyboard on send so the reply and the speaker are visible together.
+    const active = document.activeElement
+    if (active instanceof HTMLTextAreaElement && active.classList.contains('chat-input')
+      && window.matchMedia?.('(pointer: coarse)')?.matches) {
+      active.blur()
     }
+    // Submitting cancels the turn in progress, so a typed "stop" needs nothing more.
     agent.actions.submitMessage(message)
     setCurrentInputMessage('')
-  }, [agent.actions, shouldTriggerBargeIn])
+  }, [agent.actions])
   
   const handleKeyPress = useCallback((e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault()
       handleSubmit(currentInputMessage)
     }
@@ -45,6 +50,7 @@ export const ChatOverlay = memo(({
         onSubmit={handleSubmit}
         onKeyPress={handleKeyPress}
         isRecording={config.microphone}
+        vadListening={agent.state.vadIsListening}
         vadDetecting={agent.state.vadIsDetecting}
         sttTranscript={agent.state.currentTranscript}
         sttListening={agent.state.sttIsListening}

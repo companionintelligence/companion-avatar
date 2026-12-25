@@ -1,0 +1,42 @@
+[
+  {
+    "id": "supper",
+    "name": "Maya",
+    "role": "Kitchen companion",
+    "subject": "Dinner ideas",
+    "code": "F01",
+    "voice": "af_heart",
+    "accent": "#ffd286",
+    "hint": "What can I cook with eggs, rice and peas?"
+  },
+  {
+    "id": "wheels",
+    "name": "Theo",
+    "role": "Cycle mechanic",
+    "subject": "Sales practice",
+    "code": "M05",
+    "voice": "am_michael",
+    "accent": "#79e6d2",
+    "hint": "Why is a tune-up thirty dollars more here?"
+  },
+  {
+    "id": "moon",
+    "name": "Iris",
+    "role": "Science guide",
+    "subject": "Everyday science",
+    "code": "F02",
+    "voice": "bf_emma",
+    "accent": "#b2dbff",
+    "hint": "Why does the moon follow our car?"
+  },
+  {
+    "id": "vinyl",
+    "name": "Felix",
+    "role": "Copywriter",
+    "subject": "Launch marketing",
+    "code": "M04",
+    "voice": "bm_george",
+    "accent": "#ffae92",
+    "hint": "Help me announce my new record shop."
+  }
+]

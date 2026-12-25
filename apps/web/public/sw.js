@@ -1,4 +1,4 @@
-// Avatar Companion's service worker.
+// Companion Avatar's service worker.
 //
 // It does two things and nothing else:
 //
@@ -11,8 +11,8 @@
 // a stale build somewhere else, and because this app is too big to cache:
 //
 //   - It never caches the app. First paint alone is ~2.2 MB of script and style, the
-//     local-LLM chunk is another ~5 MB, the avatars, animations and props under /assets/
-//     are ~240 MB, and the app is no use without them or without the backend /config.json
+//     local-LLM chunk is another ~5 MB, the avatars, animations and rooms under /assets/
+//     are ~220 MB, and the app is no use without them or without the backend /config.json
 //     points at. HTML, scripts, styles, models and /config.json all go to the network
 //     exactly as they would without a worker, so a deploy is live on the next load and
 //     the HTTP cache rules in public/_headers (and nginx/default.conf) stay the only
@@ -39,7 +39,7 @@
 // the files in apps/web/public and fails with the name to paste here. The CRs are left
 // out so a CRLF checkout (git on Windows, an editor that saves CRLF) asks for the same name.
 
-const CACHE = 'ci-avatar-offline-9431baaa533c'
+const CACHE = 'ci-avatar-offline-f551aa2cbab3'
 const OFFLINE_URL = '/offline/'
 const PRECACHE = [OFFLINE_URL, '/offline/offline.css', '/offline/mark.svg']
 

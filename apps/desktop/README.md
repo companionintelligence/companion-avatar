@@ -1,4 +1,4 @@
-# Avatar Companion desktop app
+# Companion Avatar desktop app
 
 A Tauri 2 window around the web app that `apps/web` builds, for Windows, macOS and Linux. The web
 build is compiled into the binary (`frontendDist`), so the app loads no remote URL. The shell's one
@@ -18,20 +18,26 @@ pnpm --filter @ci-avatar/desktop build:debug   # debug build, quicker
 pnpm --filter @ci-avatar/desktop test:native   # config tests
 ```
 
-`build` regenerates the icons from `apps/web/public/icons/icon-512.png`, writes the third-party
-notices (`npm run notices`, below) and runs `tauri build`, whose `beforeBuildCommand` builds the web
-app first. It produces, under `src-tauri/target/release/bundle/`:
+`src-tauri/rust-toolchain.toml` pins Rust 1.99.1, and rustup installs it the first time cargo runs there.
+Rust 1.94.0 and 1.95.0 fail on macOS 27.2.1 with Xcode 27.2: the proc-macro libraries they link are rejected
+by the system loader. `RUSTUP_TOOLCHAIN=<version>` overrides the pin for one build.
+
+`build` writes the third-party notices (`npm run notices`, below) and runs `tauri build`, whose
+`beforeBuildCommand` builds the web app first. The bundle icons are the committed files in
+`src-tauri/icons`, drawn with every other app icon by `pnpm gen-icons` at the repository root (from `app-icon.png`,
+which it also writes). It produces, under
+`src-tauri/target/release/bundle/`:
 
 | OS | Bundles | Notes |
 | --- | --- | --- |
 | Windows | `nsis/*-setup.exe`, `msi/*.msi` | Not code-signed. NSIS installs for the current user; the MSI for all users. Both fetch WebView2 if it is missing. |
-| macOS | `dmg/*.dmg`, `macos/Avatar Companion.app` | Ad-hoc signed (`signingIdentity: "-"`), not notarized. Pass `--target universal-apple-darwin` for one app for Apple silicon and Intel. |
+| macOS | `dmg/*.dmg`, `macos/Companion Avatar.app` | Default build is ad-hoc signed and not notarized. The direct-download route uses Developer ID plus notarization. The Mac App Store route produces a sandboxed, signed `.pkg`; see [STORE-PREP.md](STORE-PREP.md). |
 | Linux | `deb/*.deb`, `rpm/*.rpm` | Build on Ubuntu 22.04 with `libwebkit2gtk-4.1-dev`. No AppImage: it would bundle the LGPL WebKitGTK and GTK libraries. |
 
 ## What every build carries
 
-- The web app and all of `assets/`: every avatar, animation and prop, and the studio lighting (one CC0 image,
-  so the scene needs no connection to light itself). The owner stated it has permission to redistribute the
+- The web app and all that it uses of `assets/`: every avatar, animation and room, and the studio lighting (one CC0
+  image, so the scene needs no connection to light itself). The owner stated it has permission to redistribute the
   avatars, animations and props on 2026-11-14; `NOTICE.md` credits each file.
 - `THIRD-PARTY-NOTICES.txt` and `LICENSE.txt` as bundle resources: in the install folder on Windows (both
   installers), in the app's resource folder under `/usr/lib/` in the deb and rpm, and in
@@ -68,12 +74,30 @@ script is turned off (`open_js_links_on_click(false)`): it would send `target="_
 plugin's `open_url` command, which the page is not granted, so they would do nothing. `cargo test` (in
 `src-tauri`) checks the URL rules; `tests/native-config.test.mjs` checks the wiring.
 
+## Graphics on Windows
+
+A laptop with two graphics chips runs a web view on the one that saves power, and WebView2 does not act on the page's wish
+for the other. The app then draws less finely if it has to ([AdaptivePicture](../../RENDERING.md#adaptivepicturetsx)). To put
+an installed app on the faster chip, start it from a Command Prompt that was not opened as administrator:
+
+```bat
+set WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--force-high-performance-gpu
+"%LOCALAPPDATA%\Companion Avatar\avatar-companion-desktop.exe"
+```
+
+Task Manager shows the chip in the GPU engine column of `msedgewebview2.exe` (Details). The app does not do this by itself: it
+costs battery, Microsoft [does not support such arguments](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/webview-features-flags)
+in shipped apps, and there is an open [report of pages that freeze](https://github.com/MicrosoftEdge/WebView2Feedback/issues/5788)
+with it.
+
 ## Limits
 
 - WebXR is not available in any of the system WebViews, so immersive mode stays on the web.
-- On-device models (WebLLM) do not run here: a worker imports the engine from a CDN (esm.run), and the
-  app's content security policy blocks that import (checked in Chromium with the same policy). Bundling
-  the engine with the app would fix it without loosening the policy.
+- On-device models (WebLLM) are switched off here: Check connection says they do not run in the desktop app.
+  Its worker used to import the engine from a CDN, which the app's content security policy blocks (checked
+  in Chromium with the same policy). The engine is bundled with the app now, which the policy allows, but no
+  model has been run in the desktop app yet, so the switch stays until one has
+  (`packages/core/src/services/connection/connectionHealth.ts`).
 - There is no updater: install a new release over the old one.
 - `identifier` is `computer.ci.avatar`, which v0.2.0 ships with. Changing it later moves the app's data
   folder, so users would lose their settings; the owner decides before any store or signed release
@@ -86,4 +110,5 @@ a universal ad-hoc signed macOS dmg, Linux deb and rpm) with the Android APK and
 pre-release. It starts each app for 15 seconds as a smoke test. See the root `README.md`.
 
 Store and signed distribution (Developer ID and notarization with `scripts/desktop-notarize.sh`,
-Authenticode with `scripts/desktop-build-windows.mjs`, the Mac App Store) are in `STORE-PREP.md`.
+Authenticode with `scripts/desktop-build-windows.mjs`, the Mac App Store) are in `STORE-PREP.md`. The Snap,
+Homebrew, Scoop and winget packaging is in [docs/PUBLISHING.md](../../docs/PUBLISHING.md).

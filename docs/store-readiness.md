@@ -7,6 +7,15 @@ Per-platform detail: [apps/mobile/STORE-PREP-IOS.md](../apps/mobile/STORE-PREP-I
 [apps/mobile/STORE-PREP-ANDROID.md](../apps/mobile/STORE-PREP-ANDROID.md),
 [apps/desktop/STORE-PREP.md](../apps/desktop/STORE-PREP.md).
 
+## Store review changes, 2026-12-08
+
+The apps ask before anything typed or said is sent (guideline 5.1.2(i)). Every build has a Report action
+on replies (Google Play's AI-content policy). In the apps, Settings links the privacy policy and support
+pages, and the iOS app shows its licences there. The iOS app gives its own local-network reason, and
+demo mode and the layouts the store screenshots showed are fixed. Checked with unit tests, not yet on a
+device. Details, what leaves the device and what is still open:
+[STORE-PREP-IOS.md](../apps/mobile/STORE-PREP-IOS.md). The rest of this page is the 2026-11-02 status.
+
 ## Build and test status
 
 | Check | Result |
@@ -111,7 +120,8 @@ although the skeptic refuted it as a defect.
   to Google. Device-to-device transfer on Android 12 and later is unaffected; add data-extraction
   rules if that matters.
 - **Size.** The iOS app is 257 MiB, of which the VRMs are 141.6 MB. The Play AAB is 181 MB, under the
-  200 MB cellular warning.
+  200 MB cellular warning. Both were measured on 2026-11-02. Since then twelve avatars were added, others rebuilt
+  and the props left out (`apps/mobile/STORE-PREP-IOS.md` has the sizes): measure again before a store build.
 - **Usage strings.** iOS needs an `AudioData` declaration if `VITE_STT_REMOTE=true`. It is off in this
   build.
 - **Hugging Face download.** The iOS track listed a Hugging Face model download as a blocker. I have

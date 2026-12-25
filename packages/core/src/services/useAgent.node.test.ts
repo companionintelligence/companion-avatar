@@ -32,10 +32,15 @@ vi.mock('react', () => ({
   useState: (initial: unknown) => [initial, () => {}]
 }))
 
+// The personality store's hook calls React itself, past the stub above
+vi.mock('@hexafield/simple-store/react', () => ({
+  useSimpleStore: () => [{ selected: 'friendly' }, () => {}]
+}))
+
 vi.mock('./llm/llmService', () => ({
   useLLMService: ({ onResponse }: { onResponse: (response: LLMResponse) => void }) => {
     spies.onResponse = onResponse
-    return { state: { ready: true, loading: false, thinking: false, messages: [] }, actions: {} }
+    return { state: { ready: true, loading: false, thinking: false, messages: [] }, actions: { cancel: vi.fn() } }
   }
 }))
 
@@ -79,7 +84,7 @@ vi.mock('./vad/vadService', () => ({
 }))
 
 vi.mock('./stt/sttService', () => ({
-  useSTTService: () => ({ state: { isListening: false, allowed: false, desired: false }, actions: {} })
+  useSTTService: () => ({ state: { isListening: false, allowed: false, desired: false }, actions: { discard: vi.fn() } })
 }))
 
 const chunk = (breath: string, final: boolean, interrupt: number): LLMResponse => ({

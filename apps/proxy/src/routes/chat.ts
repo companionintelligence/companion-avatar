@@ -9,6 +9,12 @@ interface ChatBody {
   messages?: ChatMessage[]
   model?: string
   stream?: boolean
+  sessionId?: unknown
+}
+
+/** The browser's conversation id, if it is one: it ends up in Companion Memory, so nothing long or odd passes. */
+function conversationId(value: unknown): string | undefined {
+  return typeof value === 'string' && /^[\w-]{1,128}$/.test(value) ? value : undefined
 }
 
 export const chatRoutes = new Hono()
@@ -46,7 +52,7 @@ chatRoutes.post('/chat', async (c) => {
 
     try {
       for await (const event of adapter.chat(
-        { messages: body.messages as ChatMessage[], model: body.model },
+        { messages: body.messages as ChatMessage[], model: body.model, sessionId: conversationId(body.sessionId) },
         controller.signal
       )) {
         await stream.writeSSE({ data: JSON.stringify(event) })

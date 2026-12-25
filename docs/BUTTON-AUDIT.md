@@ -59,6 +59,7 @@ panel (renamed from "Connection settings"), organized into sections.
   (`cloudMode`, `agentEnabled`, `directedMode`, `llmLocal`).
 - **Moved** barge-in, auto-submit, and WebGPU into the Settings panel as labeled switches
   (new **Behavior** + **Graphics** sections).
+  The WebGPU switch is gone since: the scene is drawn with WebGL whatever it said.
 - **Slimmed** the bar to Mic · XR-enter · Settings, with the XR-transform cluster gated to
   in-session.
 

@@ -1,0 +1,11 @@
+{
+  "version": "1.2.0",
+  "appleVersion": "1.2",
+  "build": 504004,
+  "tag": "v1.2.0-rc.2",
+  "stage": "preparation",
+  "releaseMode": "manual",
+  "experience": "retrofutura",
+  "publicRuntime": "tour",
+  "privateOnly": ["FlashHead", "LAM", "QA bridge", "visitor audio"]
+}

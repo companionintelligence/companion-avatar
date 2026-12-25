@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { expect, fn, userEvent, within } from 'storybook/test'
 
 import { ChatBubble } from './ChatBubble'
 
@@ -26,4 +27,17 @@ export const LongAssistant: Story = {
       isUser: false
     }
   }
+}
+
+/** A reply that can be reported. */
+export const Reportable: Story = {
+  args: { message: { id: '4', text: 'Hi! How can I help you today?', isUser: false }, onReport: fn() },
+  play: async ({ args, canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Report this reply' }))
+    await expect(args.onReport).toHaveBeenCalledTimes(1)
+  }
+}
+
+export const Reported: Story = {
+  args: { message: { id: '5', text: 'Hidden.', isUser: false, reported: true } }
 }

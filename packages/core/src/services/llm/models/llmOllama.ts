@@ -7,7 +7,8 @@
 
 import { Ollama } from 'ollama/browser'
 
-import { readLatestInterrupt } from '../llmInterrupt'
+import { askToSend, ConsentDeclinedError, consentApplies, serverDestination } from '../../consent/remoteConsent'
+import { linkSignals, readLatestInterrupt } from '../llmInterrupt'
 import type { LLMParams, LLMResult } from '../llmTypes'
 import { createBreathSplitter } from './breathSplit'
 
@@ -19,6 +20,7 @@ export async function llmOllama(params: LLMParams): Promise<LLMResult> {
     llmUrl,
     llmModel = 'llama3.2',
     latestInterrupt,
+    signal,
     responseCallback,
     updateMessages,
     setThinking
@@ -81,7 +83,24 @@ export async function llmOllama(params: LLMParams): Promise<LLMResult> {
 
   try {
     const ollama = new Ollama({
-      host: llmUrl
+      host: llmUrl,
+      // The client's own abort() reaches only a request whose headers have arrived, and a model that is still
+      // loading sends none. The turn's signal goes on the request itself.
+      fetch: async (input, init) => {
+        const requestSignal = linkSignals(init?.signal, signal)
+        // In the apps nothing is sent until the person has allowed it. `input` is the address the client
+        // really uses: it adds the scheme a bare `host:port` lacks.
+        const url = input instanceof Request ? input.url : String(input)
+        if (consentApplies() && !(await askToSend(url, 'chat', requestSignal))) {
+          if (requestSignal.aborted) throw new DOMException('aborted', 'AbortError')
+          throw new ConsentDeclinedError(serverDestination(url)?.name ?? url)
+        }
+        return fetch(input, {
+          ...init,
+          signal: requestSignal,
+          ...(consentApplies() && { redirect: 'error' as const })
+        })
+      }
     })
 
     const allMessages = [...messages, { role: 'user' as const, content: userMessage }]
@@ -129,8 +148,11 @@ export async function llmOllama(params: LLMParams): Promise<LLMResult> {
 
     return { success: true, fullResponse }
   } catch (err) {
-    console.error('LLM: Ollama reasoning error', err)
     setThinking?.(false)
+    if (signal?.aborted) {
+      return { success: false, error: new Error('interrupted') }
+    }
+    console.error('LLM: Ollama reasoning error', err)
     return { success: false, error: err as Error }
   }
 }

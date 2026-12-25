@@ -28,6 +28,8 @@ interface ControlPanelProps {
   xrStatusText?: string
   xrCanEnterAR?: boolean
   xrCanEnterVR?: boolean
+  /** No avatar stands in the scene yet. A headset entered now would leave its wearer standing in the avatar's place. */
+  avatarLoading?: boolean
   vadDetecting?: boolean
   ttsActive?: boolean
   isVisible: boolean
@@ -109,6 +111,7 @@ export const ControlPanel = memo(({
   xrStatusText,
   xrCanEnterAR = false,
   xrCanEnterVR = false,
+  avatarLoading = false,
   vadDetecting = false,
   isVisible
 }: ControlPanelProps) => {
@@ -137,6 +140,14 @@ export const ControlPanel = memo(({
   // running), and put it ABOVE the bar so it is never the thing hugging the
   // bottom edge.
   const showXrStatus = Boolean(xrStatusText) && xrStatusText !== 'XR: unavailable'
+
+  const enterTooltip = (mode: 'VR' | 'AR', supported: boolean) =>
+    !supported ? `${mode} not supported` : avatarLoading ? 'Waiting for the avatar' : `Enter ${mode} Mode`
+
+  // The mic button, plus one for every action given.
+  const actionCount =
+    1 +
+    [onEnterVRMode, onEnterARMode, onExitXR, onRecenter, onScaleDown, onScaleUp, onOpenSettings].filter(Boolean).length
 
   return (
     <div
@@ -179,7 +190,6 @@ export const ControlPanel = memo(({
       <div
         style={{
           background: 'var(--xr-glass-bg)',
-          backdropFilter: 'blur(var(--xr-glass-blur))',
           border: '0.0625rem solid var(--xr-glass-border)',
           color: 'var(--card-foreground)',
           borderRadius: 'var(--radius-xl)',
@@ -196,8 +206,9 @@ export const ControlPanel = memo(({
           // Mobile is capped to exactly four controls per row (4 x 44 px + 3 x
           // 12 px gap + 2 x 20 px padding = 15.75rem), so eight actions land as
           // a tidy 4 + 4 grid instead of a ragged 5 + 3. Two rows is 124 px
-          // tall, which is what the mobile chat input is raised to clear.
-          maxWidth: isXR ? '38rem' : isMobile ? '15.75rem' : '32rem'
+          // tall, which is what the mobile chat input is raised to clear. Six
+          // or fewer, as in the apps without XR, go three to a row.
+          maxWidth: isXR ? '38rem' : isMobile ? (actionCount > 6 ? '15.75rem' : '12.25rem') : '32rem'
         }}
       >
         <LabeledControl
@@ -223,8 +234,8 @@ export const ControlPanel = memo(({
             showLabel={showLabels}
             size={controlButtonSize}
             onClick={onEnterVRMode}
-            disabled={!xrCanEnterVR}
-            tooltipContent={xrCanEnterVR ? 'Enter VR Mode' : 'VR not supported'}
+            disabled={!xrCanEnterVR || avatarLoading}
+            tooltipContent={enterTooltip('VR', xrCanEnterVR)}
           />
         )}
 
@@ -235,8 +246,8 @@ export const ControlPanel = memo(({
             showLabel={showLabels}
             size={controlButtonSize}
             onClick={onEnterARMode}
-            disabled={!xrCanEnterAR}
-            tooltipContent={xrCanEnterAR ? 'Enter AR Mode' : 'AR not supported'}
+            disabled={!xrCanEnterAR || avatarLoading}
+            tooltipContent={enterTooltip('AR', xrCanEnterAR)}
           />
         )}
 

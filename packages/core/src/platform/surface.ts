@@ -2,7 +2,7 @@
  * Surface = which physical target the embodied companion is running on.
  *
  * Detected once at boot; all platform-specific code gates on this enum rather than
- * forking the component tree. Adapted from the ci-time-machine engine pattern so the
+ * forking the component tree. Adapted from an earlier Compass engine pattern so the
  * one WebXR/WebSpatial build can serve desktop, mobile, Quest, and Vision Pro (and,
  * via WebSpatial, the wider spatial-platform roadmap: Android XR, Pico, Horizon OS).
  */

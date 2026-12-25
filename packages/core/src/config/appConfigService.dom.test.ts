@@ -3,11 +3,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defaultLLMConfig } from '../services/llm/config/llmConfig'
 import {
   LLM_OVERRIDES_KEY,
+  TTS_OVERRIDES_KEY,
+  clearTTSLocalOverrides,
   clearLocalOverrides,
   readLocalOverrides,
+  readTTSLocalOverrides,
   resolveLLMConfig,
-  writeLocalOverrides
+  resolveTTSConfig,
+  writeLocalOverrides,
+  writeTTSLocalOverrides
 } from './appConfigService'
+import { defaultTTSConfig } from '../services/tts/ttsConfig'
 
 beforeEach(() => {
   localStorage.clear()
@@ -52,6 +58,32 @@ describe('local overrides storage', () => {
   it('falls back to {} on corrupt storage without throwing', () => {
     localStorage.setItem(LLM_OVERRIDES_KEY, '{not json')
     expect(readLocalOverrides()).toEqual({})
+  })
+})
+
+describe('speech engine preferences', () => {
+  it('uses device voice choices over runtime defaults and preserves Pocket voice settings', () => {
+    writeTTSLocalOverrides({ mode: 'browser', voice: 'com.apple.voice.samantha' })
+    writeTTSLocalOverrides({ pocketTts: { voice: 'alba', serverUrl: 'https://tts.example.test' } })
+
+    const resolved = resolveTTSConfig({ tts: { mode: 'remote', voice: 'server-default', pocketTts: { voice: 'marius' } } })
+    expect(resolved.mode).toBe('browser')
+    expect(resolved.voice).toBe('com.apple.voice.samantha')
+    expect(resolved.pocketTts).toEqual({ ...defaultTTSConfig.pocketTts, voice: 'alba', serverUrl: 'https://tts.example.test' })
+    expect(readTTSLocalOverrides()).toMatchObject({ mode: 'browser', voice: 'com.apple.voice.samantha' })
+  })
+
+  it('allows the explicit empty voice to restore the engine default and clears on reset', () => {
+    writeTTSLocalOverrides({ mode: 'remote', voice: '' })
+    expect(resolveTTSConfig({ tts: { mode: 'remote', voice: 'server-choice' } }).voice).toBe('')
+    clearTTSLocalOverrides()
+    expect(resolveTTSConfig({ tts: { mode: 'remote', voice: 'server-choice' } }).voice).toBe('server-choice')
+    expect(localStorage.getItem(TTS_OVERRIDES_KEY)).toBeNull()
+  })
+
+  it('ignores corrupt local speech settings', () => {
+    localStorage.setItem(TTS_OVERRIDES_KEY, '{not json')
+    expect(readTTSLocalOverrides()).toEqual({})
   })
 })
 

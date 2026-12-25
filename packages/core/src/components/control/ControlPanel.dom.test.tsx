@@ -41,6 +41,31 @@ describe('ControlPanel', () => {
     expect(screen.getByRole('button', { name: 'Settings' })).toBeInTheDocument()
   })
 
+  // Entered earlier, a headset left its wearer standing where the avatar stands, also once it had loaded.
+  it('lets nobody into VR or AR while the avatar is still loading', async () => {
+    const enter = vi.fn()
+    const bar = (avatarLoading: boolean) => (
+      <ControlPanel
+        {...baseProps}
+        onEnterVRMode={enter}
+        onEnterARMode={enter}
+        xrCanEnterVR
+        xrCanEnterAR
+        avatarLoading={avatarLoading}
+      />
+    )
+    const { rerender } = render(bar(true))
+    for (const name of ['Enter VR', 'Enter AR']) {
+      expect(screen.getByRole('button', { name })).toBeDisabled()
+      await userEvent.click(screen.getByRole('button', { name }))
+    }
+    expect(enter).not.toHaveBeenCalled()
+
+    rerender(bar(false))
+    for (const name of ['Enter VR', 'Enter AR']) await userEvent.click(screen.getByRole('button', { name }))
+    expect(enter).toHaveBeenCalledTimes(2)
+  })
+
   it('toggles the microphone when the mic button is clicked', async () => {
     const handleAppStateChange = vi.fn()
     render(<ControlPanel {...baseProps} handleAppStateChange={handleAppStateChange} />)

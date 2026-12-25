@@ -1,16 +1,21 @@
 {
-  "name": "Avatar Companion",
-  "short_name": "Avatar",
-  "description": "A XR AI agent with 3D avatars and conversational capabilities",
-  "version": "0.0.0",
+  "name": "Companion Avatar",
+  "short_name": "Companion Avatar",
+  "description": "Talk with a 3D avatar in a spatial window.",
+  "version": "1.2.0",
   "start_url": "/",
   "display": "standalone",
   "orientation": "any",
   "theme_color": "#000000",
   "xr_main_scene": {
+    "type": "window",
+    "worldScaling": "automatic",
+    "worldAlignment": "automatic",
+    "baseplateVisibility": "automatic",
     "default_size": {
-      "width": 1400,
-      "height": 2100
+      "width": 1280,
+      "height": 860,
+      "depth": 0
     }
   },
   "scope": "/",

@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { apiUrl } from '../../config/apiBase'
+import { LLMSettingsState } from '../../config/settingsStore'
+import { defaultLLMConfig } from '../llm/config/llmConfig'
 
 import {
   __resetTalkForTests,
@@ -177,6 +179,19 @@ describe('startTalk', () => {
     await startTalk()
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(fetchMock).toHaveBeenCalledWith(apiUrl('/api/talk/token'), expect.objectContaining({ method: 'POST' }))
+  })
+
+  it('asks the proxy typed in Settings', async () => {
+    LLMSettingsState.set({ ...defaultLLMConfig, llm_provider: 'proxy', proxy_url: 'https://typed.example/api/chat' })
+    try {
+      await startTalk()
+      expect(fetchMock).toHaveBeenCalledWith(
+        'https://typed.example/api/talk/token',
+        expect.objectContaining({ method: 'POST' })
+      )
+    } finally {
+      LLMSettingsState.set(defaultLLMConfig)
+    }
   })
 
   it('joins the room the server names, then enables the microphone', async () => {

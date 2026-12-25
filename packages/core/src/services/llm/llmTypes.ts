@@ -62,6 +62,8 @@ export interface LLMResponse {
   activationState?: ActivationState
   rcounter?: number
   bcounter?: number
+  /** The app's own words (not sent, not reachable), not a reply from the model. */
+  notice?: boolean
 }
 
 export interface LLMStatusUpdate {
@@ -84,6 +86,8 @@ export interface LLMParams {
   // Either a fixed timestamp or a live getter for the newest turn's interrupt.
   // The getter form lets an in-flight stream from an older turn self-cancel.
   latestInterrupt: LatestInterrupt
+  // Aborted when the turn is cancelled. An adapter then ends its request and returns.
+  signal?: AbortSignal
   responseCallback?: (response: LLMResponse) => void
   updateMessages?: (userMessage: string, assistantMessage: string) => void
   setThinking?: (thinking: boolean) => void
@@ -94,6 +98,8 @@ export interface LLMParams {
   llmModel?: string
   llmAuth?: string
   isFlowise?: boolean
+  /** One id per conversation, sent to the proxy so Companion Memory can keep the conversation's turns together. */
+  sessionId?: string
 }
 
 export interface LLMResult {

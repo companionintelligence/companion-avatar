@@ -4,12 +4,11 @@ Headless **HumGen3D → RPM-skeleton re-skin (Strategy D) → GLB/VRM** pipeline
 emits avatars satisfying the app's [rig contract](../docs/AVATAR-PIPELINE.md#2-the-rig-contract-what-every-avatar-must-expose).
 
 > Design docs: [`ASSET-PIPELINE.md`](../docs/ASSET-PIPELINE.md) ·
-> [`AVATAR-PIPELINE.md`](../docs/AVATAR-PIPELINE.md) ·
-> [`DRIVE-ASSETS.md`](../docs/DRIVE-ASSETS.md)
+> [`AVATAR-PIPELINE.md`](../docs/AVATAR-PIPELINE.md)
 
 ## Toolchain (local — `~/Desktop/BlenderTools/`)
 
-The installers + content packs are on disk (newer than the Drive copies), so no
+The installers + content packs are on disk (newer than the fallback copies), so no
 download is needed to install:
 
 | Tool | Version (desktop) | File |
@@ -129,9 +128,8 @@ Installed on this machine on 2026-07-04 (addon in
 | DPL collab | `DPL_HGV4_Collab_V6_01.hgpack` | `DPL_HGV4_Collection.json` |
 | 8K_Textures (2.12 GB, optional) | `8K_Textures_OPTIONAL_V4_0.hgpack` | `8K_Textures.json` |
 
-> Google Drive fallback copies (`liam@lifescope.io`, *Tools - PlugIns → Blender
-> Extensions*) are older (v4.0.27); prefer the on-disk v4.0.29 assets above. See
-> [`DRIVE-ASSETS.md`](../docs/DRIVE-ASSETS.md) for the Drive fileIds.
+> The fallback copies kept outside the repository are older (v4.0.27); prefer the
+> on-disk v4.0.29 assets above.
 
 HumGen human generation **fails without the packs + a content path set** — this is
 a hard requirement even headless. **`Base_Hair` is effectively required**: the
@@ -159,10 +157,8 @@ runs the stock `hg3d.cpackinstall` operator, which unzips each pack into the con
 (A startup `HumGenException: ... no humans found in path` is expected noise from the
 addon's on-load handler and does not affect the import.)
 
-> Optional web-atlas + rig toolchain (also owned, in Drive): Auto-Rig Pro
-> `1_2JTW6lOB7cWo9Z14A3KvWqRnxfJToqw`, SimpleBake `1jYwh9Q7EZMAcQdFOP5z237rZ7RKFDVd3`,
-> patched glTF exporter `1YcvNOWEohaB5TPdxi0NMJEnISGwU7KuW`, Better FBX
-> `1hb3h9Gbck9zuEDe3ytr7HDnWrX-_zNm1`. The scaffold uses Blender's **bundled**
+> Optional web-atlas + rig toolchain (also owned): Auto-Rig Pro, SimpleBake, a
+> patched glTF exporter and Better FBX. The scaffold uses Blender's **bundled**
 > glTF2 exporter; swap in the patched one only if you hit an export edge case.
 
 ### 3. VRM Addon for Blender
@@ -179,8 +175,8 @@ Fetch a **Blender-4.5-compatible** release of
 
 Provides the RPM T-pose armatures the re-skin binds to
 (`masculine/glb/Masculine_TPose.glb`, `feminine/glb/Feminine_TPose.glb`) — these
-are the exact RPM/Mixamo rig, verified bone-for-bone against the app's shipping
-`rpm-mixamo-t-posed.glb`.
+are the exact RPM/Mixamo rig, verified bone-for-bone against `rpm-mixamo-t-posed.glb`
+in this folder.
 
 ## Install the addons (once)
 
@@ -242,7 +238,7 @@ run it against a bundler-only three install, `node --experimental-vm-modules
 pipeline/validate_avatar.mjs …` — but the binary fallback almost always makes
 that unnecessary.
 
-Verified against the shipping reference export `25-1-3_CI_model_male_Greg.glb`
+Verified against the reference export `25-1-3_CI_model_male_Greg.glb`, before the app's copy was rebuilt
 (PASS, 15/15 visemes · 35/35 ARKit · 8/8 bones) and a bare RPM T-pose (correctly
 FAILs — bones present, morphs absent).
 
@@ -269,8 +265,8 @@ What's DONE and verified:
 - **Face morphs** (`facemorphs.py`) — ✅ `load_facial_rig()` → `prepare_for_arkit('long')`
   gives 33/35 ARKit morphs; `eyesClosed`/`mouthSmile` synthesised; all 15 `viseme_*`
   derived from ARKit blends and baked as real morph targets.
-- **Strategy D re-skin** (`skeleton.py`) — ✅ FULL re-skin. Imports the in-tree
-  `rpm-mixamo-t-posed.glb`, which carries both the RPM armature AND a real skinned
+- **Strategy D re-skin** (`skeleton.py`) — ✅ FULL re-skin. Imports
+  `rpm-mixamo-t-posed.glb` from this folder, which carries both the RPM armature AND a real skinned
   reference body (`Wolf3D_Avatar`, 82 RPM-named groups). Data Transfer
   (POLYINTERP_NEAREST VGROUP_WEIGHTS) copies those weights onto the HumGen body,
   which is then bound to the RPM armature; eyes/teeth are rebound; the HG rig is
@@ -297,12 +293,36 @@ humanoid bone, so the head stays coherent.
   --background --python pipeline/generate_vrm.py -- \
   --gender female --name humgen-aria-01 --seed 6 \
   --content-path ~/HumGen_content \
-  --out assets/avatars/humgen-aria-01.vrm
+  --out ~/humgen-aria-export.vrm
 ```
 
 Requires the **VRM addon** installed as module `io_scene_vrm` (v4.3.1 verified) —
 extract `VRM_Addon_for_Blender-*.zip`'s inner folder to
 `~/Library/Application Support/Blender/4.5/scripts/addons/io_scene_vrm/`.
+
+**That file does not ship as it is.** The export poses HumGen's armature into a
+T-pose and runs `pose.armature_apply`, which moves the skeleton and not the mesh:
+the mesh stays in the A-pose, and raised arms stretch badly. Two vertices with no
+weights also come out on a stand-in joint at the origin. Hair, brows, lashes,
+shoes and eyes lose their colours or their transparency, the lower teeth and the
+tongue do not follow the jaw, and 19 of the 52 ARKit names are missing. All of it
+is repaired on the file, after it is optimized (the shoulder correctives come from
+the unoptimized one):
+
+```bash
+node scripts/optimize-vrm.mjs ~/humgen-aria-export.vrm ~/humgen-aria-optimized.vrm
+node scripts/rebind-aria-vrm.mjs ~/humgen-aria-optimized.vrm ~/humgen-aria-02.vrm \
+  --correctives ~/humgen-aria-export.vrm
+node scripts/repair-aria-vrm.mjs ~/humgen-aria-02.vrm assets/avatars/humgen-aria-03.vrm
+```
+
+Both repair scripts have this body (`--seed 6`) written into them, so another human
+needs its own. To fix the export itself: `pipeline/lib/vrm_export.py` bakes the hair
+with linear colours taken for sRGB, does not invert the masks of the scalp, brows and
+lashes, and makes them two-sided; `pipeline/mappings.py` has only 35 ARKit names and
+adds up whole sounds; `scripts/optimize-vrm.mjs` shrinks every mask to 256 px, which
+wipes out the strands. `/assets/` is cached for a year: a changed avatar needs a new
+file name.
 
 ### Verified io_scene_vrm 4.3.1 API + the hard-won gotchas
 
@@ -373,7 +393,7 @@ the RAW bones directly):
   they map 1:1, but on HumGen's rolled rest they compose into a limb explosion — the
   legs fold up. Fix, weight-preservingly: (1) pose the deform chains into a true
   VRM-canonical **T-pose** (arms out ±X, legs straight down) and `pose.armature_apply`
-  to bake it as the new rest (Blender re-binds the mesh); (2) **spine + legs** get an
+  to bake it as the new rest (the skeleton only: see above); (2) **spine + legs** get an
   EDIT-mode reroll to a shared world-aligned frame → **identity** export node
   rotations + straight-down child offsets, matching Work Boy; (3) the **arms** get a
   weight-safe **pose-roll about their own axis + bake** (`_roll_correct_arms_via_pose`)
@@ -386,10 +406,8 @@ the RAW bones directly):
   The earlier mis-framing was a *symptom* of the leg-fold collapsing the mesh; with
   the rest pose fixed, framing is correct.
 
-> **Known residual:** raised-arm gesture clips that reach the forearm far overhead
-> (e.g. `victory_sign`, `surprise_greet` at their peak) still shear the HumGen
-> forearm/hand skin — a deep HumGen arm-skinning fragility through this
-> `Normalized_`-stripped path. Standing, idle and gentle gestures render clean.
+> The shear this left in raised-arm clips (`victory_sign`, `surprise_greet`) was the
+> A-pose mesh on the T-pose skeleton, which `scripts/rebind-aria-vrm.mjs` repairs.
 
 ### Verified visually (three-vrm + headless Chromium)
 

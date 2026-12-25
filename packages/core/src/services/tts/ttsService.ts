@@ -3,40 +3,33 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { BoundaryTimeline } from '@ci-avatar/engine'
 
+import { faceMode, FaceTrack } from '../face/neuralSpeech'
+import { openTimedStream, playTimedStream, timedPcm, type TimedStream } from './timedStream'
 import { getAudioGraph } from './audioGraph'
 import { mark as markLatency } from '../telemetry/latency'
 
+import { isIOSShell } from '../../config/nativeShell'
+import { inBay07, juneRecording } from '../llm/config/bay07'
 import { cleanText } from './textUtils'
 import { createSyntheticSpeechWav, syntheticSpeechDuration, syntheticWordTimings } from './syntheticSpeech'
-import { type TTSConfig, type WhisperData, defaultTTSConfig } from './ttsConfig'
-import { apiUrl } from '../../config/apiBase'
+import { type TTSConfig, type WhisperData, defaultTTSConfig, voiceFor } from './ttsConfig'
+import { LOCAL_TTS_SILENCE_MS, type VitsCancel, type VitsReply, type VitsRequest } from './vitsMessages'
+import { voiceRouteUrl } from '../../config/proxyRoute'
+import { askToSend, ConsentDeclinedError, consentApplies, serverDestination } from '../consent/remoteConsent'
 
-// Workerized TTS using vits-web library
-const createTTSWorker = (): Worker => {
-  const ttsWorkerString = `
-import * as tts from 'https://cdn.jsdelivr.net/npm/@diffusionstudio/vits-web@1.0.3/+esm'
-self.addEventListener('message', async (e) => {
-  const id = e.data.id
-  const text = e.data.text || 'please supply some text'
-  const voiceId = e.data.voice || 'en_GB-hfc_male-medium'
-  console.log('TTS Worker received message:', { id, text, voiceId })
-  tts.predict({text, voiceId}).then(audio => {
-    new Promise((resolve, reject) => {
-      const reader = new FileReader()
-      reader.onload = () => resolve(reader.result)
-      reader.onerror = () => reject(reader.error)
-      reader.readAsArrayBuffer(audio)
-    }).then(audio => {
-      self.postMessage({ audio, id })
-    }).catch(error => {
-      console.error('TTS Worker Error:', error)
-      self.postMessage({ error: error.message, id })
-    })
-  })
-})
-`
-  return new Worker(URL.createObjectURL(new Blob([ttsWorkerString], { type: 'text/javascript' })), { type: 'module' })
+// Local TTS (vits-web) runs in a worker. Vite bundles vits.worker.ts with vits-web, and the browser loads it
+// from the app's own origin.
+const createTTSWorker = (): Worker => new Worker(new URL('./vits.worker.ts', import.meta.url), { type: 'module' })
+
+
+/** In the apps a reply is sent to a server to be spoken only once the person has allowed it (remoteConsent.ts). */
+async function allowSpeech(url: string, signal: AbortSignal): Promise<void> {
+  if (await askToSend(url, 'speech', signal)) return
+  throw new ConsentDeclinedError(serverDestination(url)?.name ?? url)
 }
+
+/** A redirect would pass the reply on to a host the person was not asked about. */
+const noRedirects = (): RequestInit => (consentApplies() ? { redirect: 'error' } : {})
 
 declare global {
   interface Window {
@@ -58,8 +51,14 @@ interface QueuedMessage {
   id: number
   text: string
   status: 'pending' | 'generating' | 'ready' | 'playing' | 'completed' | 'error'
+  /** Aborted by a stop. It ends whatever is making this message's audio. */
+  controller: AbortController
+  /** Settles when the audio has been made, or could not be. Set once, so no message is asked for twice. */
+  generation?: Promise<void>
   audio?: ArrayBuffer
   whisperData?: WhisperData
+  stream?: TimedStream
+  motion?: FaceTrack
   /** Word/viseme timings from a timing-capable upstream (Tier A). */
   timings?: { words: string[]; wtimes: number[]; wdurations: number[]; visemes?: string[]; vtimes?: number[]; vdurations?: number[] }
   error?: string
@@ -86,19 +85,43 @@ export interface SpeechTimings {
   vtimes?: number[]
   vdurations?: number[]
   revision: number
+  motion?: FaceTrack
 }
 
 let globalId = 0
 
+type LegacyVoiceGender = 'male' | 'female'
+
+/**
+ * Older saved browser-voice settings used a gender hint instead of a device
+ * voice URI. Treat punctuation (including the underscores in Piper voice IDs)
+ * as a token boundary so "female" is never mistaken for "male".
+ */
+function legacyVoiceGenderHint(voice: string): LegacyVoiceGender | undefined {
+  const normalized = voice.toLowerCase()
+  if (/(?:^|[^a-z])female(?:$|[^a-z])/.test(normalized)) return 'female'
+  if (/(?:^|[^a-z])male(?:$|[^a-z])/.test(normalized)) return 'male'
+  return undefined
+}
+
+function voiceNameHasGender(voiceName: string, gender: LegacyVoiceGender): boolean {
+  return new RegExp(`(?:^|[^a-z])${gender}(?:$|[^a-z])`, 'i').test(voiceName)
+}
+
 export const useTTSService = (options: TTSServiceOptions = {}) => {
   const { config: configPartial = {}, onSpeechStart, onSpeechEnd } = options
   const config = useMemo(() => ({ ...defaultTTSConfig, ...configPartial }), [configPartial])
+  // The configured voice, or else the default of the engine in config.mode. A string, so the callbacks
+  // that read it keep their identity across renders.
+  const voice = voiceFor(config)
   const [revision, setRevision] = useState(0)
   const bumpRevision = useCallback(() => setRevision((value) => value + 1), [])
   const isProcessing = useRef(false)
   const messageQueue = useRef<QueuedMessage[]>([])
   const nextExpectedId = useRef(0)
   const workerRef = useRef<Worker | null>(null)
+  // The local (VITS) requests still waiting, by message id: the worker each one is in.
+  const localRequestsRef = useRef(new Map<number, Worker>())
   // Barge-in support. `activeSourceRef`/`activeContextRef` track the audio that is
   // actually playing right now so stopSpeaking can cut it off mid-utterance (H4);
   // clearing the queue alone never interrupted the current sound. `generationRef`
@@ -242,46 +265,85 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
     []
   )
 
-  // Generate audio using local worker
+  // Generate audio using local worker. Several sentences are in the worker at once (it speaks them one at a
+  // time), so each one takes only the answer with its own id. Any message from the worker shows it is still
+  // working; after LOCAL_TTS_SILENCE_MS with none, the sentence is given up so the queue can move on
+  // (vitsMessages.ts says why that can happen). A stop cancels the sentence alone: the worker stays, so the
+  // next one does not load the voice again.
   const generateLocalAudio = useCallback(
     async (message: QueuedMessage) => {
       return new Promise<void>((resolve, reject) => {
         const worker = getOrCreateWorker()
+        let silence: ReturnType<typeof setTimeout> | undefined
 
-        const handleWorkerMessage = (event: MessageEvent) => {
-          const { audio, id, error } = event.data
-          if (error) {
-            reject(new Error(error))
-            return
-          }
-          if (id === message.id) {
-            message.audio = audio
-            worker.removeEventListener('message', handleWorkerMessage)
-            worker.removeEventListener('error', handleWorkerError)
-            resolve()
-          }
-        }
-
-        const handleWorkerError = (error: ErrorEvent) => {
+        const stop = () => {
+          clearTimeout(silence)
+          localRequestsRef.current.delete(message.id)
           worker.removeEventListener('message', handleWorkerMessage)
           worker.removeEventListener('error', handleWorkerError)
-          reject(new Error(`Worker Error: ${error.message}`))
+          message.controller.signal.removeEventListener('abort', handleCancel)
+          // A worker that failed takes no new sentences (fail, below); end it once its last one is done.
+          const busy = [...localRequestsRef.current.values()].includes(worker)
+          if (worker !== workerRef.current && !busy) worker.terminate()
         }
+
+        const handleCancel = () => {
+          const cancel: VitsCancel = { cancel: message.id }
+          worker.postMessage(cancel)
+          stop()
+          reject(message.controller.signal.reason)
+        }
+
+        // A failure can leave the worker unable to speak again: onnxruntime keeps a failed start ("previous call
+        // to 'initWasm()' failed", measured with its .wasm blocked), and a predict() that never ends stays in it.
+        // So the next sentence starts a new worker, and this one finishes what else it has.
+        const fail = (error: Error) => {
+          if (workerRef.current === worker) workerRef.current = null
+          stop()
+          reject(error)
+        }
+
+        const waitForWorker = () => {
+          clearTimeout(silence)
+          silence = setTimeout(
+            () => fail(new Error(`Local TTS: the worker sent nothing for ${LOCAL_TTS_SILENCE_MS / 1000} s`)),
+            LOCAL_TTS_SILENCE_MS
+          )
+        }
+
+        const handleWorkerMessage = (event: MessageEvent<VitsReply>) => {
+          const reply = event.data
+          if (reply.id !== message.id || 'progress' in reply) {
+            // Another sentence's answer, or download progress: the worker is alive, so keep waiting.
+            waitForWorker()
+            return
+          }
+          if ('error' in reply) {
+            fail(new Error(`Local TTS: ${reply.error}`))
+            return
+          }
+          stop()
+          message.audio = reply.audio
+          resolve()
+        }
+
+        const handleWorkerError = (error: ErrorEvent) => fail(new Error(`Worker Error: ${error.message}`))
 
         worker.addEventListener('message', handleWorkerMessage)
         worker.addEventListener('error', handleWorkerError)
+        message.controller.signal.addEventListener('abort', handleCancel)
+        localRequestsRef.current.set(message.id, worker)
+        waitForWorker()
 
-        worker.postMessage({
-          id: message.id,
-          text: message.text,
-          voice: config.voice
-        })
+        // A Piper voice id. The worker swaps one vits-web does not have for its default (vitsVoice.ts).
+        const request: VitsRequest = { id: message.id, text: message.text, voice }
+        worker.postMessage(request)
       })
     },
-    [getOrCreateWorker, config.voice]
+    [getOrCreateWorker, voice]
   )
 
-  // Generate audio via the BFF (`remote` mode → same-origin POST /api/tts).
+  // Generate audio via the BFF (`remote` mode → POST /api/tts on the proxy in Settings).
   //
   // The BFF (apps/proxy) forwards this to a runtime-configured TTS upstream
   // (CosyVoice2 by default) and streams the audio back, so the browser needs no
@@ -291,20 +353,24 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
   // falls to the acoustic tier (FFT energy + letter-to-sound shapes).
   const generateRemoteAudio = useCallback(
     async (message: QueuedMessage) => {
-      // Same-origin BFF route. `config.url` may override for non-standard mounts,
-      // but the default is /api/tts, prefixed with VITE_API_BASE in a shell build.
-      const url = config.url && config.url.startsWith('/') ? apiUrl(config.url) : apiUrl('/api/tts')
+      // On the proxy Settings names, or this build's own (see voiceRouteUrl). `config.url` may
+      // override the path for non-standard mounts.
+      const url = voiceRouteUrl(config.url && config.url.startsWith('/') ? config.url : '/api/tts')
 
+      // No voice unless one is configured (voiceFor), so the proxy's own APP_TTS_VOICE decides.
       const requestBody = {
         text: message.text,
-        voice: config.voice,
+        ...(voice ? { voice } : {}),
         format: 'mp3'
       }
 
+      if (consentApplies()) await allowSpeech(url, message.controller.signal)
       const response = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(requestBody)
+        body: JSON.stringify(requestBody),
+        signal: message.controller.signal,
+        ...noRedirects()
       })
 
       if (!response.ok) {
@@ -315,11 +381,11 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
       // body; the stream still lets the first bytes leave the upstream early.
       message.audio = await response.arrayBuffer()
     },
-    [config.url, config.voice]
+    [config.url, voice]
   )
 
   /**
-   * Tier A: same-origin BFF route that returns audio AND the engine's own word +
+   * Tier A: BFF route that returns audio AND the engine's own word +
    * viseme timings (`POST /api/tts/timed`, backed by HeadTTS/Kokoro).
    *
    * This is the only path where the mouth is driven by what the synthesizer
@@ -330,10 +396,19 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
    */
   const generateTimedAudio = useCallback(
     async (message: QueuedMessage) => {
-      const response = await fetch(apiUrl('/api/tts/timed'), {
+      // The address is read once, so the person is asked about the server the reply is sent to.
+      const url = voiceRouteUrl('/api/tts/timed')
+      const mode = faceMode(globalThis.location?.search ?? '', inBay07())
+      const motion = (mode === 'neural' || mode === 'hybrid') &&
+        (url === '/api/tts/timed' || url === globalThis.location?.origin + '/api/tts/timed')
+      if (consentApplies()) await allowSpeech(url, message.controller.signal)
+      const response = await fetch(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: message.text, voice: config.voice, format: 'wav' })
+        headers: { 'Content-Type': 'application/json', Accept: timedPcm + (motion ? ';face=arkit52-v1' : '') + ', application/json' },
+        // As in remote mode: no voice unless one is configured, so the proxy's APP_TTS_VOICE decides.
+        body: JSON.stringify({ text: message.text, ...(voice ? { voice } : {}), format: 'wav' }),
+        signal: message.controller.signal,
+        ...noRedirects()
       })
 
       if (response.status === 501) {
@@ -341,6 +416,20 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
       }
       if (!response.ok) {
         throw new Error(`Timed TTS API error: ${response.status} ${response.statusText}`)
+      }
+
+      if (response.body && response.headers?.get?.('content-type')?.split(';')[0].trim() === timedPcm) {
+        message.stream = await openTimedStream(response.body, message.controller.signal)
+        message.timings = message.stream.timings
+        if (mode) {
+          const { timings, frames, rate } = message.stream
+          message.motion = new FaceTrack(mode)
+          if (motion && typeof timings.faceId === 'string') {
+            void message.motion.load(timings.faceId, frames / rate, message.controller.signal)
+          }
+        }
+        markLatency('tts-first-byte')
+        return
       }
 
       const payload = (await response.json()) as {
@@ -355,7 +444,7 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
       message.audio = bytes.buffer
       message.timings = payload.timings
     },
-    [config.voice]
+    [voice]
   )
 
   // Generate audio using Pocket TTS server
@@ -379,13 +468,19 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
         throw new Error('POCKET_TTS_UNREACHABLE')
       }
 
+      if (consentApplies()) await allowSpeech(`${serverUrl}/tts`, message.controller.signal)
+
       let response: Response
       try {
         response = await fetch(`${serverUrl}/tts`, {
           method: 'POST',
-          body: formData
+          body: formData,
+          signal: message.controller.signal,
+          ...noRedirects()
         })
-      } catch {
+      } catch (error) {
+        // A stop aborted the request, which says nothing about the server.
+        if (message.controller.signal.aborted) throw error
         // Network-level failure (server not running / wrong host). Remember it so
         // the rest of the session degrades quietly instead of erroring per message.
         pocketUnreachable.current = true
@@ -415,7 +510,24 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
         if (config.mode === 'remote') {
           await generateRemoteAudio(message)
         } else if (config.mode === 'browser') {
-          await generateBrowserAudio(message)
+          const recording = config.bayTour && juneRecording(message.text)
+          if (recording) {
+            try {
+              // Capacitor iOS serves ordinary MP3s as URLResponse. WebKit
+              // reports status 0 and no MIME header, dropping the packaged voice.
+              // An open range returns the whole file as HTTP 206 with its MIME type.
+              const res = await fetch(recording, {
+                signal: message.controller.signal,
+                ...(isIOSShell() ? { headers: { Range: 'bytes=0-' } } : {})
+              })
+              if (res.ok && res.headers.get('Content-Type')?.startsWith('audio/')) {
+                message.audio = await res.arrayBuffer()
+              }
+            } catch (error) {
+              if (message.controller.signal.aborted) throw error
+            }
+          }
+          if (!message.audio?.byteLength) await generateBrowserAudio(message)
         } else if (config.mode === 'local') {
           await generateLocalAudio(message)
         } else if (config.mode === 'pocket') {
@@ -438,16 +550,34 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
       } catch (error) {
         const errMessage = error instanceof Error ? error.message : 'Unknown error'
         // The unreachable-server case is already warned about once; don't spam
-        // the console for every queued message.
-        if (errMessage !== 'POCKET_TTS_UNREACHABLE') {
+        // the console for every queued message. A request a stop aborted is not
+        // an error either.
+        if (
+          errMessage !== 'POCKET_TTS_UNREACHABLE' &&
+          !(error instanceof ConsentDeclinedError) &&
+          !message.controller.signal.aborted
+        ) {
           console.error(`Error generating audio for message ${message.id}:`, error)
         }
         message.status = 'error'
         message.error = errMessage
       }
     },
-    [config.mode, generateRemoteAudio, generateBrowserAudio, generateLocalAudio, generatePocketAudio, generateSyntheticAudio, generateTimedAudio]
+    [config.bayTour, config.mode, generateRemoteAudio, generateBrowserAudio, generateLocalAudio, generatePocketAudio, generateSyntheticAudio, generateTimedAudio]
   )
+
+  const startGeneration = useCallback(
+    (message: QueuedMessage) => (message.generation ??= generateAudioForMessage(message)),
+    [generateAudioForMessage]
+  )
+
+  // The proxy's modes make one breath ahead: while one plays, the audio of the next is asked for. So the gap
+  // between two breaths is not the time it takes to synthesize the second.
+  const generateAhead = useCallback(() => {
+    if (config.mode !== 'remote' && config.mode !== 'headtts') return
+    const [playing, next] = messageQueue.current
+    if (playing?.status === 'playing' && next) void startGeneration(next)
+  }, [config.mode, startGeneration])
 
   // Process the queue sequentially
   const processQueue = useCallback(async () => {
@@ -471,9 +601,9 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
           break
         }
 
-        // If message is pending, generate audio
-        if (nextMessage.status === 'pending') {
-          await generateAudioForMessage(nextMessage)
+        // Make its audio, or wait for the audio that is already being made
+        if (nextMessage.status === 'pending' || nextMessage.status === 'generating') {
+          await startGeneration(nextMessage)
           // A barge-in during (possibly slow) generation invalidates this loop.
           if (generationRef.current !== myGeneration) break
         }
@@ -487,12 +617,6 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
             messageQueue.current = messageQueue.current.filter((msg) => msg.id !== nextMessage.id)
             nextExpectedId.current = nextMessage.id + 1
             continue
-          } else if (nextMessage.status === 'generating') {
-            // For local and pocket modes, wait a bit for generation to complete
-            if (config.mode === 'local' || config.mode === 'pocket') {
-              await new Promise((resolve) => setTimeout(resolve, 100))
-              continue
-            }
           }
           // For other cases, exit and let it be handled later
           break
@@ -501,23 +625,51 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
         // Play the message
         nextMessage.status = 'playing'
         console.log(`Playing message ${nextMessage.id}`)
+        generateAhead()
 
-        // Announce the utterance. Word timings start EMPTY on purpose: the old
-        // code fabricated them here from a 150-WPM guess plus `Math.random()`
-        // inter-word pauses, which drifted more than a second across a long
-        // sentence. Real timings arrive below — from the engine's own boundary
-        // events, or from a timing-capable upstream — and are published through
-        // `getSpeechTimings()` as they land.
-        speechTimingsRef.current = nextMessage.timings
-          ? { ...nextMessage.timings, revision: ++timingRevisionRef.current }
-          : null
-        if (onSpeechStart) {
-          onSpeechStart(nextMessage.text, nextMessage.timings ?? { words: [], wtimes: [], wdurations: [] })
+        const announce = () => {
+          speechTimingsRef.current = nextMessage.timings
+            ? { ...nextMessage.timings, motion: nextMessage.motion, revision: ++timingRevisionRef.current }
+            : null
+          onSpeechStart?.(nextMessage.text, nextMessage.timings ?? { words: [], wtimes: [], wdurations: [] })
         }
 
         try {
-          // Handle different TTS modes for playback
-          if (config.mode === 'browser') {
+          // Do not animate queued breaths while their first audio block is still in flight.
+          const stream = nextMessage.stream
+          if (!stream) announce()
+          if (stream) {
+            const graph = getAudioGraph()
+            if (!graph) {
+              stream.close()
+              throw new Error('Audio graph unavailable')
+            }
+            try {
+              await playTimedStream(
+                stream,
+                graph,
+                window.globalTTSVolume ?? config.volume,
+                (at) => {
+                  activeContextRef.current = graph.context
+                  analyserNodeRef.current = graph.analyser
+                  playbackStartTimeRef.current = at
+                  currentSpeechDurationRef.current = stream.frames / stream.rate
+                  currentSpeechTextRef.current = nextMessage.text
+                  markLatency('first-audio')
+                  announce()
+                  bumpRevision()
+                },
+                (seconds) => { playbackStartTimeRef.current += seconds }
+              )
+            } finally {
+              if (generationRef.current === myGeneration) {
+                analyserNodeRef.current = null
+                speechTimingsRef.current = null
+                currentSpeechTextRef.current = ''
+                bumpRevision()
+              }
+            }
+          } else if (config.mode === 'browser' && !nextMessage.audio?.byteLength) {
             await new Promise<void>((resolve, reject) => {
               const utterance = new SpeechSynthesisUtterance(nextMessage.text)
               utterance.rate = config.speed
@@ -525,38 +677,31 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
               // Use global volume if available, otherwise fall back to config volume
               utterance.volume = window.globalTTSVolume ?? config.volume
 
-              // Parse voice gender from config and select appropriate voice
+              // Prefer an exact device voice selected in Settings. Older gender hints remain a
+              // compatibility fallback for saved configurations from before voice selection.
               const voices = cachedVoicesRef.current.length > 0 ? cachedVoicesRef.current : speechSynthesis.getVoices()
-              const isMale = config.voice.toLowerCase().includes('male')
-              const isFemale = config.voice.toLowerCase().includes('female')
-
-              const findVoiceByLang = (lang: string, isMale?: boolean, name?: string) => {
-                let filtered = voices.filter(voice => voice.lang === lang)
-                if (typeof isMale === 'boolean') {
-                  filtered = filtered.filter(voice =>
-                    isMale
-                      ? voice.name.toLowerCase().includes('male')
-                      : voice.name.toLowerCase().includes('female')
-                  )
-                }
-                if (name) {
-                  filtered = filtered.filter(voice =>
-                    voice.name.toLowerCase().includes(name.toLowerCase())
-                  )
-                }
-                return filtered[0] || voices.find(voice => voice.lang === lang)
+              const exactVoice = voices.find((candidate) => candidate.voiceURI === voice || candidate.name === voice)
+              if (exactVoice) {
+                utterance.voice = exactVoice
+                console.log('TTS: Using selected voice:', exactVoice.name, exactVoice.lang)
               }
+              const genderHint = legacyVoiceGenderHint(voice)
 
               const preferredLangs = ['en-US', 'en-IN', 'en-GB'];
               let selectedVoice = undefined;
 
-              if (isMale || isFemale) {
-                const gender = isMale ? 'male' : 'female';
-                selectedVoice = preferredLangs.map(lang => findVoiceByLang(lang, isMale)).find(Boolean)
-                  || voices.find(v => v.name.toLowerCase().includes(gender));
+              if (!exactVoice && genderHint) {
+                selectedVoice = preferredLangs
+                  .map(lang => voices.find(candidate =>
+                    candidate.lang === lang && voiceNameHasGender(candidate.name, genderHint)
+                  ))
+                  .find(Boolean)
+                  || voices.find(candidate => voiceNameHasGender(candidate.name, genderHint))
+                  || (genderHint === 'female' ? voices.find(candidate => /^en[-_]/i.test(candidate.lang) &&
+                    /\b(Samantha|Victoria|Ava|Karen|Serena|Zira|Aria|Moira)\b/i.test(candidate.name)) : undefined)
                 if (selectedVoice) {
-                  utterance.voice = selectedVoice;
-                  console.log(`TTS: Using ${gender} voice:`, selectedVoice.name, selectedVoice.lang);
+                  utterance.voice = selectedVoice
+                  console.log(`TTS: Using ${genderHint} voice:`, selectedVoice.name, selectedVoice.lang)
                 }
               }
               // Tier C lip-sync. `speechSynthesis` exposes no audio graph, so
@@ -569,7 +714,9 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
 
               // `elapsedTime` units differ between engines; BoundaryTimeline
               // infers the unit for the utterance rather than guessing per event.
+              // A cancelled utterance can still report late. Its words are no longer being spoken.
               utterance.onboundary = (event: SpeechSynthesisEvent) => {
+                if (generationRef.current !== myGeneration) return
                 timeline.addBoundary(
                   event.charIndex ?? 0,
                   event.elapsedTime ?? 0,
@@ -579,8 +726,10 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
               }
 
               utterance.onend = (event) => {
-                timeline.finish(event.elapsedTime ?? 0)
-                publishTimings(timeline)
+                if (generationRef.current === myGeneration) {
+                  timeline.finish(event.elapsedTime ?? 0)
+                  publishTimings(timeline)
+                }
                 resolve()
               }
               utterance.onerror = (event) => reject(new Error(`Browser TTS Error: ${event.error}`))
@@ -595,7 +744,10 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
             await playAudioBuffer(nextMessage.audio, nextMessage.text, myGeneration)
           }
         } catch (playbackError) {
-          console.error(`Error playing message ${nextMessage.id}:`, playbackError)
+          // A stop makes the browser's voice report an error for the utterance it cancels.
+          if (generationRef.current === myGeneration) {
+            console.error(`Error playing message ${nextMessage.id}:`, playbackError)
+          }
         }
 
         // If a barge-in cut in during playback (stopSpeaking stops the active
@@ -632,11 +784,14 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
       }
     }
   }, [
-    generateAudioForMessage,
+    startGeneration,
+    generateAhead,
+    publishTimings,
     config.speed,
     config.pitch,
     config.volume,
     config.mode,
+    voice,
     onSpeechStart,
     playAudioBuffer,
     onSpeechEnd,
@@ -660,19 +815,23 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
       const queuedMessage: QueuedMessage = {
         id: messageId,
         text: cleanedText,
-        status: 'pending'
+        status: 'pending',
+        controller: new AbortController()
       }
 
       messageQueue.current.push(queuedMessage)
       console.log(`Queued message ${messageId}:`, cleanedText.substring(0, 50))
 
-      // For local and pocket modes, start generating all pending messages immediately
+      // For local and pocket modes, send every pending message now, so the next one is being made while one plays.
+      // Pocket's server gets them all at once; the local worker queues them and speaks one at a time.
       if (config.mode === 'local' || config.mode === 'pocket') {
         const allPendingMessages = messageQueue.current.filter((msg) => msg.status === 'pending')
         allPendingMessages.forEach((message) => {
-          generateAudioForMessage(message) // Don't await - let them generate in parallel
+          void startGeneration(message) // Don't await
         })
       }
+      // This message may be the one after the one now playing.
+      generateAhead()
 
       // Start processing if not already running
       if (!isProcessing.current) {
@@ -682,10 +841,12 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
 
       return messageId
     },
-    [processQueue, config.mode, generateAudioForMessage, bumpRevision]
+    [processQueue, config.mode, startGeneration, generateAhead, bumpRevision]
   )
 
   const stopSpeaking = useCallback(() => {
+    const wasSpeaking = isProcessing.current || messageQueue.current.length > 0 || activeSourceRef.current !== null
+
     // Invalidate any in-flight queue loop first: its post-await bookkeeping must not
     // run against the queue state we're about to reset (C1).
     generationRef.current++
@@ -721,11 +882,9 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
       }
     }
 
-    // Terminate worker if it exists
-    if (workerRef.current) {
-      workerRef.current.terminate()
-      workerRef.current = null
-    }
+    // Abort the requests still making audio: fetches end, and the local worker drops the sentences. The worker
+    // itself stays, with the voice it has loaded.
+    for (const message of messageQueue.current) message.controller.abort()
 
     // Clear the queue and resync the expected-id cursor to the next id that will be
     // assigned, so a fresh speak() right after a barge-in still matches and plays (C1).
@@ -734,13 +893,13 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
     isProcessing.current = false
 
     // Call speech end callback when speech is stopped
-    if (onSpeechEnd) {
+    if (wasSpeaking && onSpeechEnd) {
       onSpeechEnd()
     }
     bumpRevision()
   }, [bumpRevision, onSpeechEnd])
 
-  // Keep the voice list warm so the first utterance can honour config.voice.
+  // Keep the voice list warm so the first utterance can honour the voice.
   useEffect(() => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return
     const refresh = () => {
@@ -752,12 +911,14 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
     return () => speechSynthesis.removeEventListener?.('voiceschanged', refresh)
   }, [])
 
-  // Cleanup worker on unmount
+  // Cleanup requests and worker on unmount
   useEffect(() => {
+    const generation = generationRef
     return () => {
-      if (workerRef.current) {
-        workerRef.current.terminate()
-      }
+      generation.current++
+      for (const message of messageQueue.current) message.controller.abort()
+      workerRef.current?.terminate()
+      workerRef.current = null
     }
   }, [])
 

@@ -4,18 +4,19 @@ export interface AvatarCaptionOverlayProps {
   text?: string
   visible?: boolean
   speaker?: 'user' | 'avatar'
+  characterName?: string
   style?: CSSProperties
 }
 
 /** A readable caption surface for spoken or interim transcript text. */
-export function AvatarCaptionOverlay({ text, visible = true, speaker = 'avatar', style }: AvatarCaptionOverlayProps) {
+export function AvatarCaptionOverlay({ text, visible = true, speaker = 'avatar', characterName = 'Avatar', style }: AvatarCaptionOverlayProps) {
   if (!visible || !text?.trim()) return null
 
   return (
     <div
       role="status"
       aria-live="polite"
-      aria-label={(speaker === 'user' ? 'You' : 'Avatar') + ' caption'}
+      aria-label={(speaker === 'user' ? 'You' : characterName) + ' caption'}
       style={{
         position: 'absolute',
         left: '50%',
@@ -26,8 +27,7 @@ export function AvatarCaptionOverlay({ text, visible = true, speaker = 'avatar',
         border: '1px solid rgba(255,255,255,0.12)',
         borderRadius: 'var(--radius-lg, 5px)',
         color: '#f8fafc',
-        background: 'rgba(7,14,18,0.78)',
-        backdropFilter: 'blur(14px)',
+        background: 'rgba(7,14,18,0.86)',
         boxShadow: '0 8px 28px rgba(0,0,0,0.24)',
         textAlign: 'center',
         fontSize: '0.82rem',
@@ -38,7 +38,7 @@ export function AvatarCaptionOverlay({ text, visible = true, speaker = 'avatar',
       }}
     >
       <span style={{ color: speaker === 'user' ? '#67e8f9' : '#99f6e4', marginRight: '0.35rem', fontWeight: 700 }}>
-        {speaker === 'user' ? 'You' : 'Avatar'}
+        {speaker === 'user' ? 'You' : characterName}
       </span>
       {text}
     </div>

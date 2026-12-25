@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -24,7 +25,8 @@ import {
   parsePnpmLock,
   render,
   snapshotKey,
-  splitKey
+  splitKey,
+  titleFor
 } from './third-party-notices.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -123,6 +125,13 @@ describe('reading pnpm-lock.yaml', () => {
     expect(names.has('@capacitor/core')).toBe(true)
     expect(names.has('@capacitor/ios')).toBe(false)
     expect(names.has('@capacitor/cli')).toBe(false)
+  })
+
+  it('leaves the Android runtime out of the iOS app', () => {
+    const real = parsePnpmLock(readFileSync(path.join(ROOT, 'pnpm-lock.yaml'), 'utf8'))
+    const names = new Set([...npmClosure(real, ['apps/mobile'], { exclude: ['@capacitor/android'] }).values()].map((p) => p.name))
+    for (const name of ['@capacitor/ios', '@capacitor/core', '@capacitor/browser']) expect(names.has(name), name).toBe(true)
+    expect(names.has('@capacitor/android')).toBe(false)
   })
 })
 
@@ -242,6 +251,15 @@ describe('the asset catalogue', () => {
     expect(result.missing).toEqual(['avatars/new.vrm'])
   })
 
+  it('records the sha256 that each Rocketbox file has', () => {
+    const items = ASSET_GROUPS.flatMap((group) => group.items ?? []).filter(({ file }) => file.includes('/rocketbox/'))
+    expect(items).toHaveLength(14)
+    for (const { file, source } of items) {
+      const sha256 = createHash('sha256').update(readFileSync(path.join(ROOT, 'assets', file))).digest('hex')
+      expect(source.endsWith(`sha256 ${sha256}`), file).toBe(true)
+    }
+  })
+
   it('gives every group an author or per-file authors, a source and a licence', () => {
     for (const group of ASSET_GROUPS) {
       expect(group.source, group.title).toBeTruthy()
@@ -257,7 +275,8 @@ describe('the asset catalogue', () => {
   it('credits the Ready Player Me avatars under CC BY-NC 4.0 and ChatVRM\'s clip under MIT', () => {
     const rpm = ASSET_GROUPS.find((g) => g.title === 'Ready Player Me avatars')
     expect(rpm.license).toBe('CC BY-NC 4.0')
-    expect(rpm.files).toContain('avatars/25-1-3_CI_model_male_Greg.glb')
+    expect(rpm.files).toContain('avatars/25-1-3_CI_model_male_Greg.hd.glb')
+    expect(rpm.changes).toContain('scripts/rpm-hd.mjs') // the licence asks for a note of what was changed
     const chatvrm = ASSET_GROUPS.find((g) => g.files?.includes('animations/vrm/idle_loop.vrma'))
     expect(chatvrm.license).toBe('MIT')
     expect(chatvrm.holder).toBe('Copyright (c) 2023 pixiv Inc.')
@@ -266,6 +285,8 @@ describe('the asset catalogue', () => {
   it('records the owner\'s decision with its date', () => {
     expect(ASSET_DECISION).toContain('2026-11-14')
     expect(ASSET_DECISION).toContain('permission to redistribute')
+    // NOTICE.md and the notes disagree on which apps the decision named, and the iOS app shows this text.
+    expect(ASSET_DECISION).not.toMatch(/\b(desktop|android|native|ios|iphone)\b/i)
   })
 
   it('credits the studio HDRI to Greg Zaal at Poly Haven under CC0', () => {
@@ -299,6 +320,19 @@ describe('the rendered notices', () => {
     expect(text).toContain('Required Notice: Copyright LifeScope INC')
   })
 
+  it('preserves the source credit for the voice avatar animation code outside the npm graph', () => {
+    const credit = readFileSync(new URL('../apps/web/public/credits/react-ai-voice-avatar.txt', import.meta.url), 'utf8').trim()
+    expect(credit).toContain('Copyright (c) 2026 Tanmay (927tanmay) and contributors')
+    expect(credit).toContain('Permission is hereby granted')
+    expect(text).toContain(credit)
+    expect(text).toContain('https://github.com/927tanmay/react-ai-voice-avatar')
+  })
+
+  it('credits the Silero model inside @ricky0123/vad-web, which every build ships', () => {
+    expect(text).toMatch(/^Silero VAD model \(silero_vad_v5\.onnx\) as shipped in @ricky0123\/vad-web \d/m)
+    expect(text).toContain('Copyright (c) 2020-present Silero Team')
+  })
+
   it('names packages, never a path on the machine that built it', () => {
     const leaks = text.split('\n').filter((line) => LOCAL_PATH.test(line))
     expect(leaks).toEqual([])
@@ -308,5 +342,36 @@ describe('the rendered notices', () => {
     const ids = text.match(/^\[T\d+\] /gm) ?? []
     expect(ids.length).toBeGreaterThan(10)
     expect(new Set(ids).size).toBe(ids.length)
+  })
+})
+
+describe('the iOS notices', () => {
+  const data = merge([collect(['web', 'assets', 'ios'])])
+  const text = render(data)
+
+  it('collect with no problems, under the iOS project\'s version', () => {
+    expect(data.problems).toEqual([])
+    const pbxproj = readFileSync(path.join(ROOT, 'apps/mobile/ios/App/App.xcodeproj/project.pbxproj'), 'utf8')
+    const version = /MARKETING_VERSION = ([^;]+);/.exec(pbxproj)[1]
+    expect(text.split('\n')[0]).toBe(`THIRD-PARTY NOTICES: Companion Avatar ${version} (iOS app)`)
+  })
+
+  it('carry Capacitor\'s iOS runtime, Cordova under Apache-2.0 with its NOTICE, and the assets', () => {
+    expect(text).toMatch(/^@capacitor\/ios \d/m)
+    expect(text).toMatch(/^Apache Cordova \(Cordova\.framework\) as shipped in @capacitor\/ios \d[\s\S]{0,200}Licence: Apache-2\.0/m)
+    expect(text).toContain('Copyright 2012 The Apache Software Foundation')
+    expect(text).toContain('This product includes software developed at\nThe Apache Software Foundation')
+    expect(text).toContain('Apache License')
+    expect(text).toContain('CC BY-NC 4.0')
+    expect(text).not.toMatch(/^@capacitor\/android \d/m)
+  })
+})
+
+describe('the heading', () => {
+  it('names the apps its parts belong to', () => {
+    expect(titleFor(['web', 'assets', 'desktop', 'android'])).toBe('desktop and Android apps')
+    expect(titleFor(['web', 'assets', 'desktop'])).toBe('desktop app')
+    expect(titleFor(['web', 'assets', 'ios'])).toBe('iOS app')
+    expect(titleFor(['web', 'assets', 'desktop', 'android', 'ios'])).toBe('desktop, Android and iOS apps')
   })
 })

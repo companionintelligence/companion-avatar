@@ -10,13 +10,31 @@ const pkg = JSON.parse(await readFile(path.join(here, '../package.json'), 'utf8'
 const cargoToml = await readFile(path.join(here, '../src-tauri/Cargo.toml'), 'utf8');
 const cargoLock = await readFile(path.join(here, '../src-tauri/Cargo.lock'), 'utf8');
 const mainRs = await readFile(path.join(here, '../src-tauri/src/main.rs'), 'utf8');
+const toolchainToml = await readFile(path.join(here, '../src-tauri/rust-toolchain.toml'), 'utf8');
+const releaseWorkflow = await readFile(path.join(here, '../../../.github/workflows/native-release.yml'), 'utf8');
 
 test('Avatar desktop loads its bundled web app and not the hosted website', () => {
-  assert.equal(config.productName, 'Avatar Companion');
+  assert.equal(config.productName, 'Companion Avatar');
   assert.equal(config.identifier, 'computer.ci.avatar');
   assert.equal(config.build.devUrl, 'http://localhost:5173');
   assert.equal(path.basename(config.build.frontendDist), 'dist');
   assert.equal(config.build.serverUrl, undefined);
+});
+
+// The app was "Avatar Companion" up to 0.2.0. These keep its installers upgrading one another under the new name: the
+// MSI by the upgrade code Tauri derived from the old name (a UUID v5 of "Avatar Companion.exe.app.x64" in the DNS
+// namespace), deb and rpm by replacing the old package.
+test('a build under the new name replaces an installed Avatar Companion', () => {
+  assert.equal(config.app.windows[0].title, 'Companion Avatar');
+  assert.equal(config.bundle.windows.wix.upgradeCode, '0397ee2b-2605-507b-a936-a7e28d873cf2');
+  assert.deepEqual(config.bundle.linux.deb.conflicts, ['avatar-companion']);
+  assert.deepEqual(config.bundle.linux.deb.replaces, ['avatar-companion']);
+  assert.deepEqual(config.bundle.linux.rpm.conflicts, ['avatar-companion']);
+  assert.deepEqual(config.bundle.linux.rpm.obsoletes, ['avatar-companion']);
+});
+
+test('the desktop icons come from app-icon.png, which pnpm gen-icons draws', () => {
+  assert.equal(pkg.scripts.icons, 'tauri icon app-icon.png --output src-tauri/icons');
 });
 
 test('Avatar desktop CSP allows the WebAssembly and media required by the scene', () => {
@@ -57,16 +75,48 @@ test('links out of the app open in the system browser, and the window stays on t
   assert.deepEqual(capability.permissions, ['core:default']);
 });
 
+test('the window has the colour of the page before the page paints, except on macOS', async () => {
+  const html = await readFile(path.join(here, '../../web/index.html'), 'utf8');
+  const theme = html.match(/<meta name="theme-color" content="(#[0-9a-f]{6})"/i)?.[1];
+  assert.equal(config.app.windows[0].backgroundColor, theme);
+  // wry has only a private WebKit setting for it there.
+  assert.match(mainRs, /if cfg!\(target_os = "macos"\) \{\s*config\.background_color = None;\s*\}/);
+  // A list of windows in a per-system file would replace this one.
+  for (const system of ['windows', 'linux']) {
+    const own = JSON.parse(await readFile(path.join(here, `../src-tauri/tauri.${system}.conf.json`), 'utf8'));
+    assert.equal(own.app, undefined);
+  }
+});
+
 test('the opener plugin is tauri-plugin-opener 2.7.3 in Cargo.toml and Cargo.lock', () => {
   assert.match(cargoToml, /^tauri-plugin-opener = "2\.7\.3"$/m);
   const locked = [...cargoLock.matchAll(/^\[\[package\]\]\r?\nname = "tauri-plugin-opener"\r?\nversion = "([^"]+)"/gm)].map((m) => m[1]);
   assert.deepEqual(locked, ['2.7.3']);
 });
 
-test('desktop build generates all required platform icons', () => {
+test('desktop builds bundle the committed icons and leave them alone', () => {
   assert.deepEqual(config.bundle.icon, ['icons/32x32.png', 'icons/128x128.png', 'icons/128x128@2x.png', 'icons/icon.icns', 'icons/icon.ico']);
+  // `tauri icon` regenerates them on request only. Run inside every build, it rewrote seven
+  // tracked files with re-sampled pixels each time, and the release workflow, which calls
+  // `tauri build` directly, shipped the committed ones anyway.
   assert.match(pkg.scripts.icons, /^tauri icon /);
-  assert.match(pkg.scripts.build, /^npm run icons && npm run notices && tauri build$/);
+  assert.equal(pkg.scripts.build, 'npm run notices && tauri build');
+  assert.equal(pkg.scripts['build:debug'], 'npm run notices && tauri build --debug');
+});
+
+test('the desktop crate pins Rust 1.99.1 or later, which builds on macOS 27.2.1', () => {
+  const channel = toolchainToml.match(/^channel = "([^"]+)"$/m)?.[1];
+  assert.ok(channel, 'rust-toolchain.toml names no channel');
+  const [major, minor] = channel.split('.').map(Number);
+  // 1.94.0 and 1.95.0 build proc-macro libraries the macOS 27.2.1 loader refuses (docs/DEVICE-QA.md, finding 1).
+  assert.ok(major > 1 || (major === 1 && minor >= 99), `channel ${channel} is older than 1.99`);
+});
+
+test('the release workflow gives the pinned toolchain the macOS cross targets', () => {
+  // Targets added to stable alone are not seen by cargo in src-tauri, which uses the pinned one.
+  assert.match(releaseWorkflow, /rustup toolchain install "\$pinned"/);
+  assert.ok(releaseWorkflow.includes('read -r -a targets <<< "$RUST_TARGETS"'));
+  assert.ok(releaseWorkflow.includes('rustup target add --toolchain "$pinned" "${targets[@]}"'));
 });
 
 test('desktop bundles carry the third-party notices and the licence', () => {

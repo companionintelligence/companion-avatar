@@ -12,8 +12,9 @@
     "preview": "deno task prepreview && deno run -A npm:vite preview",
     "lint": "deno run -A npm:eslint .",
     "format": "deno run -A npm:prettier --write \"**/*.{ts,tsx}\"",
-    "run:avp": "deno run -A npm:dotenv-cli -e .env.local -- sh -c 'webspatial-builder run --base=$XR_DEV_SERVER'",
-    "build:avp": "deno run -A npm:dotenv-cli -e .env.local -- sh -c 'webspatial-builder build --base=$XR_PRE_SERVER --bundle-id=$XR_BUNDLE_ID --teamId=$XR_TEAM_ID'",
-    "publish:avp": "deno run -A npm:dotenv-cli -e .env.local -- sh -c 'webspatial-builder publish --base=$XR_PROD_SERVER --bundle-id=$XR_BUNDLE_ID --teamId=$XR_TEAM_ID --version=$XR_VERSION --u=$XR_DEV_NAME --p=$XR_DEV_PASSWORD'"
+    "run:avp": "pnpm run run:avp",
+    "build:avp": "pnpm run build:avp",
+    "check:avp": "pnpm run check:avp",
+    "build:avp:store": "pnpm run build:avp:store"
   }
 }

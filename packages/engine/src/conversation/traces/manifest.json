@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "generated_by": "agentctl spec traces 0.1.0 (CI-Agent-Sync)",
+  "spec": "conversation",
+  "spec_file": "spec/conversation/conversation.md",
+  "model": "spec/conversation/conversation.qnt",
+  "model_sha256": "0045db11a4748e311f36bbc75e384c2ab29664aec72f9db3a80b3f40327bb9cf",
+  "quint": "0.34.0",
+  "cwd": "spec/conversation",
+  "command": [
+    "quint",
+    "run",
+    "conversation.qnt",
+    "--mbt",
+    "--out-itf",
+    "trace-{seq}.itf.json",
+    "--n-traces",
+    "10",
+    "--max-samples",
+    "10",
+    "--max-steps",
+    "40",
+    "--seed",
+    "0x74cca111d973e520",
+    "--verbosity",
+    "1"
+  ],
+  "seed": "0x74cca111d973e520",
+  "n": 10,
+  "steps": 40,
+  "samples": 10,
+  "result": "[ok] No violation found",
+  "dropped_meta": [
+    "timestamp",
+    "description"
+  ],
+  "traces": [
+    {
+      "file": "trace-0.itf.json",
+      "states": 41,
+      "sha256": "93f7ba87bab1d72a72f42748165e112fc081a0908fa4dc29450e6c1365963a57"
+    },
+    {
+      "file": "trace-1.itf.json",
+      "states": 41,
+      "sha256": "12a36a36a1619e8a53b0d2be57bba042ba10d7c90d5deaa9fbd2c03ce7532ba2"
+    },
+    {
+      "file": "trace-2.itf.json",
+      "states": 41,
+      "sha256": "c455aac0fe555a70db3a73dc2958c21e9d11d9c92871f605bca63003cef7d17c"
+    },
+    {
+      "file": "trace-3.itf.json",
+      "states": 41,
+      "sha256": "606b30d6e478914a6c1eab86bfa51de7e03f69a8cacb7401dbb10ac5194fd52f"
+    },
+    {
+      "file": "trace-4.itf.json",
+      "states": 41,
+      "sha256": "9fb54ccb24df7152b07d1dcbbdba72964dc3ea5edd059d40f45a635210675c5a"
+    },
+    {
+      "file": "trace-5.itf.json",
+      "states": 41,
+      "sha256": "ce8eaf137277e76bad06c17fb41df88a51543dbb4def342ac8dd95f2b87098a7"
+    },
+    {
+      "file": "trace-6.itf.json",
+      "states": 41,
+      "sha256": "3f0d41435fcd7ef057a2c134dceaeee1d689cba2ad50bf9a9ac57743b47c2d1e"
+    },
+    {
+      "file": "trace-7.itf.json",
+      "states": 41,
+      "sha256": "08205e6a463c35db9e9f746d98b3d39b828b281ec20646196370ff79d3d7b5df"
+    },
+    {
+      "file": "trace-8.itf.json",
+      "states": 41,
+      "sha256": "19e93cc59903cc5bd44093f55e4dd12b20ef5a74607d330f6be4e0cb0a5ecab6"
+    },
+    {
+      "file": "trace-9.itf.json",
+      "states": 41,
+      "sha256": "e3f0085b2fa408da3ff1b5ebebb418f1637f2bcead87cfc5efddbe0c47e29e34"
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+import { inBay07, tourReply } from '../config/bay07'
 import { DIRECTED_RESPONSES_URL } from '../config/llmConfig'
 import { readLatestInterrupt } from '../llmInterrupt'
 import type { LLMParams, LLMResult } from '../llmTypes'
@@ -47,6 +48,12 @@ function getTriggerList(group: TriggerGroup): string[] {
   return []
 }
 
+/** Whether `trigger` occurs in `message` as words of their own: "yo" is not in "you", nor "hi" in "this". */
+function says(message: string, trigger: string): boolean {
+  const escaped = trigger.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}($|[^\\p{L}\\p{N}])`, 'u').test(message)
+}
+
 function findResponse(userMessage: string, config: DirectedConfig): DirectedResponse | null {
   const lowerMessage = userMessage.toLowerCase().trim()
 
@@ -60,10 +67,10 @@ function findResponse(userMessage: string, config: DirectedConfig): DirectedResp
     return exactMatch.responses[randomIndex]
   }
 
-  // Find partial trigger match (message contains any trigger)
+  // Find partial trigger match (message contains any trigger as whole words)
   const partialMatch = config.triggers.find((group) => {
     const triggers = getTriggerList(group).map((t) => t.toLowerCase())
-    return triggers.some((t) => lowerMessage.includes(t))
+    return triggers.some((t) => says(lowerMessage, t))
   })
   if (partialMatch) {
     const randomIndex = Math.floor(Math.random() * partialMatch.responses.length)
@@ -101,10 +108,10 @@ export async function llmDirected(params: LLMParams): Promise<LLMResult> {
 
   try {
     // Load responses
-    const config = await loadDirectedResponses()
-
-    // Find matching response
-    const directedResponse = findResponse(userMessage, config) || getDefaultResponse(config)
+    const config = inBay07() ? null : await loadDirectedResponses()
+    const directedResponse = config
+      ? findResponse(userMessage, config) || getDefaultResponse(config)
+      : { response: tourReply(userMessage) }
 
     if (!directedResponse) {
       setThinking?.(false)
@@ -122,13 +129,14 @@ export async function llmDirected(params: LLMParams): Promise<LLMResult> {
         break
       }
 
-      const sentence = sentences[i].trimEnd()
-      fullResponse += (i > 0 ? '. ' : '') + sentence
+      const sentence = sentences[i].trim()
+      fullResponse += (i > 0 ? ' ' : '') + sentence
 
       if (responseCallback) {
         responseCallback({
           text: fullResponse,
-          breath: sentence,
+          // The transcript concatenates breaths verbatim. Keep its word boundary.
+          breath: (i > 0 ? ' ' : '') + sentence,
           ready: true,
           final: i === sentences.length - 1,
           interrupt,

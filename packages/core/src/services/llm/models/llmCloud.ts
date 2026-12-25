@@ -5,7 +5,8 @@
  * Supports both standard chat completions and Flowise integration.
  */
 
-import { readLatestInterrupt } from '../llmInterrupt'
+import { askToSend, ConsentDeclinedError, consentApplies, serverDestination } from '../../consent/remoteConsent'
+import { linkSignals, readLatestInterrupt } from '../llmInterrupt'
 import type { LLMParams, LLMResult } from '../llmTypes'
 
 function defaultProcessThinkBlocks(input: string) {
@@ -29,6 +30,7 @@ export async function llmCloud(params: LLMParams): Promise<LLMResult> {
     llmAuth,
     isFlowise = false,
     latestInterrupt,
+    signal,
     responseCallback,
     updateMessages,
     processThinkBlocks = defaultProcessThinkBlocks,
@@ -40,6 +42,12 @@ export async function llmCloud(params: LLMParams): Promise<LLMResult> {
 
   if (!llmUrl) {
     return { success: false, error: new Error('LLM URL is required') }
+  }
+
+  // In the apps nothing is sent to this server until the person has allowed it (remoteConsent.ts).
+  if (consentApplies() && !(await askToSend(llmUrl, 'chat', signal))) {
+    if (signal?.aborted) return { success: false, error: new Error('interrupted') }
+    return { success: false, error: new ConsentDeclinedError(serverDestination(llmUrl)?.name ?? llmUrl) }
   }
 
   const allMessages = [...messages, { role: 'user' as const, content: userMessage }]
@@ -70,7 +78,8 @@ export async function llmCloud(params: LLMParams): Promise<LLMResult> {
       ...(llmAuth && { Authorization: `Bearer ${llmAuth}` })
     },
     body,
-    signal: controller.signal
+    signal: linkSignals(controller.signal, signal),
+    ...(consentApplies() && { redirect: 'error' as const })
   }
 
   try {
@@ -89,6 +98,7 @@ export async function llmCloud(params: LLMParams): Promise<LLMResult> {
     const rcounter = 1000
     let bcounter = 0
     const json = await response.json()
+    if (signal?.aborted) return { success: false, error: new Error('interrupted') }
 
     let sentence: string | null = null
     if (json.choices) {
@@ -113,7 +123,8 @@ export async function llmCloud(params: LLMParams): Promise<LLMResult> {
 
       updateMessages?.(userMessage, cleanedResponse)
 
-      const fragments = cleanedResponse.split(/(?<=[.!?])|(?<=,)/)
+      // Each piece ends with its mark. A lookbehind would say that too, but it throws before iOS 16.4 and the app supports 15.
+      const fragments = cleanedResponse.match(/[^.!?,]*[.!?,]|[^.!?,]+$/g) ?? []
       fragments.forEach((breath, index) => {
         if (responseCallback && breath.trim()) {
           responseCallback({
@@ -134,6 +145,7 @@ export async function llmCloud(params: LLMParams): Promise<LLMResult> {
 
     return { success: true, fullResponse: '' }
   } catch (err) {
+    if (signal?.aborted) return { success: false, error: new Error('interrupted') }
     console.error('LLM: reasoning catch error - bad remote url?', err)
     return { success: false, error: err as Error }
   } finally {

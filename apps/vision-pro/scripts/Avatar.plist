@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>ITSAppUsesNonExemptEncryption</key>
+  <false/>
+  <key>NSWorldSensingUsageDescription</key>
+  <string>When you choose to scan the room, June uses nearby floor and furniture surfaces to plan walking paths. The map stays on this device and clears when you leave the room.</string>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>When you choose voice input, Companion Avatar uses the microphone to transcribe your question. In the room, your audio goes to your configured voice service.</string>
+  <key>UIApplicationSceneManifest</key>
+  <dict>
+    <key>UIApplicationPreferredDefaultSceneSessionRole</key>
+    <string>UIWindowSceneSessionRoleApplication</string>
+    <key>UIApplicationSupportsMultipleScenes</key>
+    <true/>
+    <key>UISceneConfigurations</key>
+    <dict/>
+  </dict>
+</dict>
+</plist>

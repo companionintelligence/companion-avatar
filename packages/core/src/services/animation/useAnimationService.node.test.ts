@@ -34,14 +34,15 @@ describe('useAnimationService runs no module-scope preload (T6)', () => {
     expect(vi.mocked(useGLTF.preload)).not.toHaveBeenCalled()
   })
 
-  it('leaves the consumer loading VRMA with the Addons GLTFLoader and the VRMA plugin', () => {
-    // AvatarModel's useExternalAnimations is the only VRMA loader. Importing it would pull the whole
-    // renderer into this node run, so its source is checked for the loader it uses.
+  // The consumer loads each clip through clipFiles.ts. Its tests cover the rest of T6 on the real files: VRMA is read with
+  // the VRMA plugin, a file is fetched once, and one that failed is asked for again.
+  it('leaves the consumer loading its clips through the one cache of clip files', () => {
+    // Importing AvatarModel would pull the whole renderer into this node run, so its source is checked instead.
     const here = dirname(fileURLToPath(import.meta.url))
     const source = readFileSync(join(here, '../../components/scene/avatar/AvatarModel.tsx'), 'utf8')
-    expect(source).toMatch(/import \{[^}]*\bGLTFLoader\b[^}]*\} from 'three\/examples\/jsm\/Addons\.js'/)
-    expect(source).toMatch(/useLoader\(\s*GLTFLoader\s*,\s*clip\.path/)
-    expect(source).toMatch(/new VRMAnimationLoaderPlugin\(parser\)/)
+    expect(source).toMatch(/use\(loadClipFile\(standing\.path\)\)/)
+    expect(source).toMatch(/queueClips\(others, \{ load: loadClipFile, take: add \}\)/)
+    expect(source).not.toMatch(/useLoader(\.preload)?\([^)]*\.vrma|VRMAnimationLoaderPlugin/)
   })
 })
 

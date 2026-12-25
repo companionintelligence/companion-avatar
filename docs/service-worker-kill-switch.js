@@ -1,6 +1,6 @@
 // avatar:service-worker-kill-switch
 //
-// Avatar Companion's service worker kill switch.
+// Companion Avatar's service worker kill switch.
 //
 // To retire the worker from every browser that installed it:
 //

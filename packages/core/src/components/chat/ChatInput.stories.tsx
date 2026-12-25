@@ -58,6 +58,32 @@ const StatefulChatInput = (args: React.ComponentProps<typeof ChatInput>) => {
   )
 }
 
+/**
+ * During an utterance, the field shows the live transcript and is read-only. Typing changes
+ * neither the text nor the parent's message.
+ */
+export const IgnoresTypingWhileRecording: Story = {
+  args: { isRecording: true, sttListening: true, sttTranscript: 'remind me to' },
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement)
+    const textarea = canvas.getByRole('textbox')
+    await userEvent.type(textarea, 'hello')
+    await expect(textarea).toHaveValue('remind me to')
+    await expect(args.onMessageChange).not.toHaveBeenCalled()
+  }
+}
+
+export const ReadyBetweenUtterances: Story = {
+  args: { isRecording: true, vadListening: true },
+  render: (args) => <StatefulChatInput {...args} />,
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.type(canvas.getByPlaceholderText('Mic on · Speak or type'), 'Tape drives')
+    await userEvent.click(canvas.getByRole('button'))
+    await expect(args.onSubmit).toHaveBeenCalledWith('Tape drives')
+  }
+}
+
 export const TypeAndSubmit: Story = {
   // Rendered via a real component rather than calling useState inside `render`,
   // which is not a component and so may not call hooks.

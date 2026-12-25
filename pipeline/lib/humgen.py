@@ -26,7 +26,7 @@ def _require_humgen():
         raise RuntimeError(
             'HumGen3D not installed/enabled. Run pipeline/install_addons.py first '
             'and ensure the .hgpack content packs are installed '
-            '(see pipeline/README.md and docs/DRIVE-ASSETS.md).'
+            '(see pipeline/README.md).'
         ) from e
 
 

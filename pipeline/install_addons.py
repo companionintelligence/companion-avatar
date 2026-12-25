@@ -83,7 +83,7 @@ def _set_humgen_content_path(content_path):
     if not content_path:
         print('[install] no --content-path given; HumGen will use its default. '
               'Human generation FAILS without the .hgpack packs installed there '
-              '(see docs/DRIVE-ASSETS.md).')
+              '(see pipeline/README.md).')
         return
     content_path = os.path.expanduser(content_path)
     os.makedirs(content_path, exist_ok=True)

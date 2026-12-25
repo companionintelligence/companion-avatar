@@ -1,6 +1,9 @@
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
+  readonly VITE_XR_PACKAGE?: string
+  readonly VITE_XR_SENTRY_DSN?: string
+  readonly VITE_XR_PROXY_URL?: string
   // LLM Configuration
   readonly VITE_LLM_PROVIDER?: string
   readonly VITE_LLM_LOCAL_MODEL?: string
@@ -52,6 +55,7 @@ interface ImportMetaEnv {
   readonly VITE_DIRECTED_MODE?: string
   readonly VITE_USE_SSL?: string
   readonly VITE_TALK_ENABLED?: string
+  readonly VITE_MEMORY_HISTORY_ENABLED?: string
 }
 
 interface ImportMeta {

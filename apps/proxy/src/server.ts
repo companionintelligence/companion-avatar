@@ -11,9 +11,12 @@ import { resolveAllowedOrigin, resolveConfig, resolveTalkConfig } from './config
 import { chatRoutes } from './routes/chat.js'
 import { configRoutes } from './routes/config.js'
 import { healthRoutes } from './routes/health.js'
+import { reportRoutes } from './routes/report.js'
 import { sttRoutes } from './routes/stt.js'
 import { talkRoutes } from './routes/talk.js'
 import { ttsRoutes } from './routes/tts.js'
+import { warmTimedSpeech } from './upstreams/headtts.js'
+import { warmLocalAsr } from './upstreams/whisper.js'
 
 /**
  * Build the BFF app. Exported so tests can drive the whole pipeline in-process
@@ -70,6 +73,7 @@ export function createApp(): Hono {
   app.route('/api', ttsRoutes)
   app.route('/api', sttRoutes)
   app.route('/api', talkRoutes)
+  app.route('/api', reportRoutes)
 
   // Report unexpected route failures. The two branches below are a line-for-line
   // copy of Hono's own default error handler (`hono/dist/hono-base.js`), down to
@@ -105,8 +109,15 @@ if (isMain) {
   resolveTalkConfig()
   const app = createApp()
   const { serve } = await import('@hono/node-server')
-  serve({ fetch: app.fetch, port: cfg.port })
+  serve({ fetch: app.fetch, port: cfg.port }, () => {
+    void warmTimedSpeech(cfg)
+    void warmLocalAsr(cfg)
+  })
   console.log(`[proxy] listening on :${cfg.port} → upstream=${cfg.upstream}`)
+  // Said at startup, so a deployment that meant to have a memory can see that it has none.
+  const memoryUrl = cfg.ciServerUrl.replace(/\/\/[^/@]*@/, '//') // without a password the URL might carry
+  const noKey = cfg.ciServerApiKey ? '' : ', but APP_CI_SERVER_API_KEY is not set'
+  console.log(`[proxy] memory ${memoryUrl ? `on → ${memoryUrl}${noKey}` : 'off (APP_CISERVER_URL is not set)'}`)
   // eslint-disable-next-line no-console
   console.log(
     `[proxy] error reporting ${

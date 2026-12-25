@@ -172,14 +172,42 @@
  * uses a translucent "glass" surface derived from the canonical tokens so it
  * stays headset-legible over the 3D scene. Mode-independent: the var() refs
  * resolve per-theme at use.
+ *
+ * The glass is tinted, not frosted. The scene behind it changes in every frame, so
+ * with a backdrop-filter the browser blurs it again in every frame, once for each
+ * panel. At the size of a phone that cost as much as drawing the avatar and its room.
+ * The tint is close to the colour the frosted panels had over the machine room.
  */
 :root {
+  --xr-glass-tint: color-mix(in srgb, var(--card) 92%, var(--chart-2));
   --xr-glass-bg: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--card) 78%, transparent) 0%,
-    color-mix(in srgb, var(--accent) 40%, transparent) 100%
+    color-mix(in srgb, var(--xr-glass-tint) 94%, transparent) 0%,
+    color-mix(in srgb, var(--xr-glass-tint) 90%, transparent) 100%
   );
   --xr-glass-border: color-mix(in srgb, var(--primary) 22%, transparent);
-  --xr-glass-blur: 1.25rem;
   --xr-elevation: var(--shadow-lg);
+
+  /* The chat log, and what a sheet such as Settings puts between itself and the page */
+  --xr-rail-bg: var(--xr-glass-bg);
+  --xr-rail-filter: none;
+  --xr-scrim-bg: rgba(4, 22, 32, 0.84);
+  --xr-scrim-filter: none;
+}
+
+/*
+ * A computer can afford these two: there the chat log is a tall rail beside the avatar, where
+ * the blur shows, and a sheet is seldom open. Do not add one for anything else over the scene.
+ */
+@media (hover: hover) and (pointer: fine) {
+  :root {
+    --xr-rail-bg: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--card) 78%, transparent) 0%,
+      color-mix(in srgb, var(--accent) 40%, transparent) 100%
+    );
+    --xr-rail-filter: blur(1.25rem);
+    --xr-scrim-bg: rgba(4, 22, 32, 0.6);
+    --xr-scrim-filter: blur(6px);
+  }
 }

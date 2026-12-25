@@ -1,0 +1,86 @@
+const assert=require('node:assert/strict'), test=require('node:test')
+const root={};require('./playout.cjs')(root)
+function init(size=30, now=800,recovery=0){
+ const record={},arr=[]
+ const img=i=>{const b={index:i,closed:0,close(){assert(++this.closed===1)}};arr.push(b);return b}
+ let started=0
+ const q=new root.JunePortraitQueue({frames:size,record,recovery,created:100,now:()=>now,ready:()=>started++})
+ return {q,record,arr,img,get starts(){return started}}
+}
+test('out of order, nearest, missed deadline, recovery and stale decode',()=>{
+ const {q,record,arr,img}=init()
+ for(const i of [4,0,1,3,2,1,5])q.push(i,img(i))
+ assert.equal(q.sample(0).index,0)
+ assert.equal(q.sample(19).index,0)
+ assert.equal(q.sample(22).index,1)
+ assert.equal(q.sample(115).index,3)
+ assert.equal(q.sample(240).index,5)
+ assert.equal(q.sample(340),null)
+ assert.equal(q.sample(370),null)
+ q.push(3,img(3));q.push(6,img(6));q.push(10,img(10))
+ assert.equal(q.sample(398).index,10)
+ assert.equal(record.stalls,1)
+ assert.equal(record.drawn,5)
+ assert(record.maxLag<=85)
+ q.close();q.close();q.push(11,img(11))
+ assert(arr.every(b=>b.closed===1))
+})
+test('no premature readiness, close releases sleepers and all images',async()=>{
+ const a=init(30,120)
+ for(const i of [1,2,3,4,5,6,7])a.q.push(i,a.img(i))
+ assert(!a.q.scheduled);a.q.push(0,a.img(0))
+ assert(a.q.scheduled)
+ a.q.close();assert.equal(a.starts,1)
+ assert(a.arr.every(b=>b.closed===1))
+})
+test('ready on very short clip, no missing final frame',async()=>{
+ const a=init(1)
+ a.q.push(0,a.img(0));await new Promise(resolve=>setTimeout(resolve,5))
+ assert.equal(a.starts,1);assert.equal(a.q.sample(36).index,0)
+ a.q.close()
+})
+test('clock tolerates 8,8,16,16 burst cadence without stalls',()=>{
+ const {q,record,img}=init(48)
+ let sent=0
+ for(let t=0;t<1920;t+=16){
+  const count=t<144?8:t<600?16:t<1040?32:48
+  for(;sent<count;sent++)q.push(sent,img(sent))
+  assert(q.sample(t))
+ }
+ assert.equal(record.drawn,48);assert.equal(record.stalls,0)
+ q.close()
+})
+test('assisted portrait stays local through flashes and only resumes with contiguous coverage',()=>{
+ const {q,record,img,arr}=init(32,800,5)
+ q.push(0,img(0));q.push(1,img(1))
+ assert.equal(q.sample(0),null)
+ for(const i of [5,6,8,9])q.push(i,img(i))
+ assert.equal(q.sample(200),null)
+ q.push(7,img(7))
+ assert.equal(q.sample(205).index,5)
+ assert.equal(q.sample(365).index,9)
+ assert.equal(q.sample(450),null)
+ for(const i of [12,13,14])q.push(i,img(i))
+ assert.equal(q.sample(480),null)
+ for(const i of [15,16,17])q.push(i,img(i))
+ assert.equal(q.sample(520).index,13)
+ assert.equal(q.sample(800),null)
+ for(let i=28;i<32;i++)q.push(i,img(i))
+ assert.equal(q.sample(1120),null)
+ assert.equal(record.drawn,3)
+ q.close();assert(arr.every(b=>b.closed===1))
+ assert.throws(()=>init(32,800,9),RangeError)
+})
+test('quantized audio clock bounds interpolated frame lead and eviction',()=>{
+ const {q,img,record}=init(30)
+ for(let i=0;i<28;i++)q.push(i,img(i))
+ assert.equal(q.sample(0,180).index,0)
+ assert.equal(q.sample(42,24).index,0)
+ assert.equal(q.sample(42,43).index,1)
+ assert.equal(q.sample(59,90).index,1)
+ assert.equal(q.sample(61,90).index,2)
+ assert.equal(q.sample(230,-2000).index,5)
+ assert.equal(q.sample(958,940).index,23)
+ assert(record.maxLag<=85)
+ q.close()
+})

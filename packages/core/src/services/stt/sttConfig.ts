@@ -3,6 +3,8 @@ export interface STTConfig {
   language: string
   continuous: boolean
   remote: boolean
+  /** Paired self-hosted proxy supports 16-bit microphone uploads. Off for older and external proxies. */
+  pcm16?: boolean
   apiKey?: string
 }
 

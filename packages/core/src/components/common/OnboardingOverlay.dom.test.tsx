@@ -6,6 +6,7 @@ import { OnboardingOverlay } from './OnboardingOverlay'
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  Reflect.deleteProperty(navigator, 'mediaDevices')
 })
 
 describe('OnboardingOverlay connection truth', () => {
@@ -26,8 +27,7 @@ describe('OnboardingOverlay connection truth', () => {
     render(
       <OnboardingOverlay
         isOpen
-        onEnableMic={vi.fn()}
-        onSkip={vi.fn()}
+        onContinue={vi.fn()}
         activationState="unverified"
         llmProvider="proxy"
         onActivationStateChange={onActivationStateChange}
@@ -45,4 +45,24 @@ describe('OnboardingOverlay connection truth', () => {
       expect.objectContaining({ cache: 'no-store', headers: { accept: 'application/json' } })
     )
   })
+})
+
+describe('OnboardingOverlay buttons', () => {
+  it.each(['script', 'proxy'] as const)(
+    'ends with one neutral Continue button and never asks for the microphone (%s)',
+    async (llmProvider) => {
+      const getUserMedia = vi.fn()
+      Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia } })
+      const onContinue = vi.fn()
+      render(<OnboardingOverlay isOpen onContinue={onContinue} llmProvider={llmProvider} />)
+
+      // Besides Check connection, which a server needs, there is nothing else to choose between.
+      const names = screen.getAllByRole('button').map((button) => button.textContent)
+      expect(names.filter((name) => name !== 'Check connection')).toEqual(['Continue'])
+
+      await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
+      expect(onContinue).toHaveBeenCalledTimes(1)
+      expect(getUserMedia).not.toHaveBeenCalled()
+    }
+  )
 })

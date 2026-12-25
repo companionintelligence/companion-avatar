@@ -30,7 +30,7 @@ const MANIFEST = join(OUTPUT_DIR, 'manifest.json')
 
 const stills = [
   ['01-onboarding-unverified', 'Fresh onboarding with an unverified session'],
-  ['02-demo-ready', 'Explicit deterministic demo mode after skipping voice setup'],
+  ['02-demo-ready', 'Explicit deterministic demo mode after closing onboarding'],
   ['03-first-answer', 'First scripted companion response in the Chat Log'],
   ['04-connection-truth', 'Connection truth surface in Settings'],
   ['05-second-answer', 'Second turn after returning to the companion surface']
@@ -113,7 +113,7 @@ async function main() {
     await page.waitForTimeout(2200)
     await captureStill(page, '01-onboarding-unverified')
 
-    await page.getByRole('button', { name: 'Skip', exact: true }).click()
+    await page.getByRole('button', { name: 'Continue', exact: true }).click()
     await page.waitForTimeout(1200)
     await captureStill(page, '02-demo-ready')
 

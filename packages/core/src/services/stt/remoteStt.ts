@@ -7,7 +7,18 @@
  * captured each utterance's audio and threw it away. This joins the two ends.
  */
 
-import { apiUrl } from '../../config/apiBase'
+import { voiceRouteUrl } from '../../config/proxyRoute'
+import { askToSend, consentApplies } from '../consent/remoteConsent'
+
+function signed16(audio: ArrayBuffer): ArrayBuffer {
+  const samples = new Float32Array(audio)
+  const pcm = new DataView(new ArrayBuffer(samples.length * 2))
+  for (let i = 0; i < samples.length; i++) {
+    const sample = Number.isFinite(samples[i]) ? samples[i] : 0
+    pcm.setInt16(i * 2, Math.max(-32768, Math.min(32767, Math.round(sample * 32768))), true)
+  }
+  return pcm.buffer
+}
 
 export interface RemoteSttResult {
   text: string
@@ -16,24 +27,35 @@ export interface RemoteSttResult {
 }
 
 /**
- * POST raw float PCM to the BFF. Raw bytes rather than multipart: the caller has
- * a plain ArrayBuffer and the route is same-origin, so building a multipart body
- * in the browser for the proxy to unpick again buys nothing.
+ * POST raw float PCM to the BFF (the proxy Settings names, or this build's own).
+ * Raw bytes rather than multipart: the caller has a plain ArrayBuffer, so building
+ * a multipart body in the browser for the proxy to unpick again buys nothing.
  */
 export async function transcribeRemote(
   audio: ArrayBuffer,
   sampleRate: number,
-  options: { language?: string; signal?: AbortSignal; url?: string } = {}
+  options: { language?: string; signal?: AbortSignal; url?: string; pcm16?: boolean } = {}
 ): Promise<RemoteSttResult> {
   const params = new URLSearchParams({ sampleRate: String(Math.round(sampleRate)) })
   if (options.language) params.set('language', options.language)
 
   try {
-    const response = await fetch(`${options.url ?? apiUrl('/api/stt')}?${params.toString()}`, {
+    const url = options.url ?? voiceRouteUrl('/api/stt')
+    // In the apps no audio is sent until the person has allowed it (remoteConsent.ts).
+    if (consentApplies() && !(await askToSend(url, 'audio', options.signal))) {
+      return { ok: false, text: '', error: 'Sharing your voice with this server is not allowed' }
+    }
+    if (options.signal?.aborted) return { ok: false, text: '', error: 'cancelled' }
+    // A server typed into Settings may only understand the original float format.
+    // Never retry a microphone upload to probe capabilities.
+    const compact = options.pcm16 === true && url === '/api/stt'
+    if (compact) params.set('encoding', 's16le')
+    const response = await fetch(`${url}?${params.toString()}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/octet-stream' },
-      body: audio,
-      signal: options.signal
+      body: compact ? signed16(audio) : audio,
+      signal: options.signal,
+      ...(consentApplies() && { redirect: 'error' as const })
     })
     if (!response.ok) {
       return { ok: false, text: '', error: `STT responded ${response.status}` }

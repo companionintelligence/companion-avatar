@@ -8,11 +8,13 @@
 # SPA with no server/runtime component to migrate, so it stays nginx.
 
 # ---- build stage ----
-FROM node:22-bookworm-slim AS build
 # Official "bin" image variant, meant to be copied from — see
 # https://github.com/denoland/deno_docker. Pinned to the same Deno version
-# this migration was developed and tested against.
-COPY --from=denoland/deno:bin-2.9.5 /deno /usr/local/bin/deno
+# this migration was developed and tested against. Only browser assets pass
+# into the target's nginx image, so run both build tools on the builder CPU.
+FROM --platform=$BUILDPLATFORM denoland/deno:bin-2.9.5 AS deno-bin
+FROM --platform=$BUILDPLATFORM node:22-bookworm-slim AS build
+COPY --from=deno-bin /deno /usr/local/bin/deno
 RUN corepack enable
 WORKDIR /app
 COPY . .
@@ -25,7 +27,10 @@ ARG VITE_LLM_OLLAMA_API_URL
 ARG VITE_LLM_OLLAMA_MODEL
 ARG VITE_TTS_MODE
 ARG VITE_POCKET_TTS_URL
-# Error reporting (Sentry) — opt-out. Pass VITE_SENTRY_DSN and reporting is on
+# Optional XR code-only reporting requires local opt-in and an operator check on each attempt.
+# The public project address suppresses the legacy SDK below.
+ARG VITE_XR_SENTRY_DSN
+# Legacy error reporting (Sentry) — opt-out. Pass VITE_SENTRY_DSN and reporting is on
 # unless the user turns it off; leave it unset and the SDK is tree-shaken out of
 # the bundle entirely. There is no runtime equivalent of the DSN, because Vite
 # bakes it in. The off switch does work at runtime though: even with a DSN baked
@@ -40,6 +45,7 @@ ENV VITE_LLM_PROVIDER=${VITE_LLM_PROVIDER} \
     VITE_LLM_OLLAMA_MODEL=${VITE_LLM_OLLAMA_MODEL} \
     VITE_TTS_MODE=${VITE_TTS_MODE} \
     VITE_POCKET_TTS_URL=${VITE_POCKET_TTS_URL} \
+    VITE_XR_SENTRY_DSN=${VITE_XR_SENTRY_DSN} \
     VITE_SENTRY_DSN=${VITE_SENTRY_DSN} \
     VITE_SENTRY_ENVIRONMENT=${VITE_SENTRY_ENVIRONMENT} \
     VITE_SENTRY_RELEASE=${VITE_SENTRY_RELEASE}
@@ -51,6 +57,7 @@ RUN deno task --cwd apps/web build
 
 # ---- runtime stage ----
 FROM nginx:1.27-alpine
+COPY LICENSE NOTICE.md /usr/share/doc/companion-avatar/
 COPY nginx/default.conf /etc/nginx/conf.d/default.conf
 # Runtime /config.json generation from env: the stock nginx entrypoint runs
 # /docker-entrypoint.d/*.sh before starting, so the prebuilt image can be pointed

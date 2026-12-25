@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 
 import { ChatPanel } from './ChatPanel'
 import type { ConversationMessage } from '../../services/conversation/conversationType'
@@ -40,11 +41,63 @@ describe('ChatPanel', () => {
     // Clear of the logo overlay, which is centred at the top of the surface, and of the
     // status bar and Dynamic Island above it on an iPhone.
     expect(panel.style.top).toBe('calc(5rem + env(safe-area-inset-top))')
-    // A sheet is bounded by height, not by width — and sized by its content up
-    // to that bound, so an empty log does not park 40% of the screen over the
-    // avatar's face.
+    // The safe inset and header share the upper 34% of the frame with the
+    // sheet. Short phones retain a scrollable minimum for the second turn.
     expect(panel.style.height).toBe('auto')
-    expect(panel.style.maxHeight).toBe('40%')
+    expect(panel.style.maxHeight).toBe('max(8.75rem, calc(34% - 5rem - env(safe-area-inset-top)))')
+    expect(panel.style.display).toBe('flex')
+    expect(panel.style.flexDirection).toBe('column')
+  })
+
+  it('keeps the Bay 07 transcript below June and above the composer on compact surfaces', async () => {
+    setViewportWidth(393)
+    const { container } = render(
+      <ChatPanel messages={[message('1', 'Tape drives', true)]} startCollapsed dockAboveInput />
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Show Chat' }))
+    const panel = container.firstElementChild as HTMLElement
+    expect(panel.style.top).toBe('')
+    expect(panel.style.boxSizing).toBe('border-box')
+    expect(panel.style.bottom).toContain('--bay-composer-bottom')
+    expect(panel.style.maxHeight).toContain('47%')
+    expect(panel.style.maxHeight).toContain('--bay-composer-bottom')
+    await userEvent.click(screen.getByRole('button', { name: 'Hide Chat' }))
+    expect(panel.style.maxHeight).toBe('0px')
+  })
+
+  // Seen in the store screenshots: on an iPad the rail's collapse button covered its header.
+  it('starts the desktop rail below the status bar', () => {
+    setViewportWidth(1440)
+    const { container } = render(<ChatPanel messages={[]} />)
+    const panel = container.firstElementChild as HTMLElement
+    expect(panel.style.top).toBe('calc(1rem + env(safe-area-inset-top))')
+  })
+
+  // Collapsed to nothing, the phone sheet's border still drew a line across the screen.
+  it('draws no edge while collapsed', async () => {
+    setViewportWidth(360)
+    const { container } = render(<ChatPanel messages={[]} />)
+    const panel = container.firstElementChild as HTMLElement
+    expect(panel.style.border).toContain('solid')
+
+    await userEvent.click(screen.getByRole('button', { name: /^Hide / }))
+
+    // jsdom reads a border of none back as its default width, so the style is what is checked.
+    expect(panel.style.border).not.toContain('solid')
+    expect(panel.style.boxShadow).toBe('none')
+  })
+
+  // The history's percentage max-height did not resolve against the auto-height sheet, so new
+  // messages were cut off below its edge and could not be scrolled to.
+  it('lets the phone sheet\'s history shrink and scroll inside the sheet', () => {
+    setViewportWidth(360)
+    const { container } = render(<ChatPanel messages={[message('1', 'Hello', true)]} />)
+    const panel = container.firstElementChild as HTMLElement
+    expect(panel.style.display).toBe('flex')
+    expect(panel.style.flexDirection).toBe('column')
+    const history = screen.getByRole('region', { name: 'Chat log' })
+    expect(history.style.minHeight).toBe('0px')
+    expect(history.style.overflowY).toBe('auto')
   })
 
   // An empty glass panel labelled "Chat Log" reads as a failed load, not as a
@@ -56,9 +109,35 @@ describe('ChatPanel', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Session: Chat-only')
   })
 
+  // Scripted replies must not pass for a model's, and App Review reads "demo" as a beta build (2.2).
+  it('says the replies are scripted before the first turn, without calling it a demo', () => {
+    setViewportWidth(1440)
+    const { container } = render(<ChatPanel messages={[]} activationState="demo-only" />)
+    expect(screen.getByText(/^Replies are scripted, with no AI model or server\./)).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Session: Scripted')
+    expect(container.textContent).not.toMatch(/demo/i)
+  })
+
+  // The browser's speech recognition sends audio to the browser vendor, so the panel cannot promise otherwise.
+  it('does not claim that the conversation stays on this machine', () => {
+    setViewportWidth(1440)
+    render(<ChatPanel messages={[]} />)
+    expect(screen.queryByText(/stays on this machine/i)).toBeNull()
+  })
+
   it('drops the empty state as soon as there is a turn to show', () => {
     setViewportWidth(1440)
     render(<ChatPanel messages={[message('1', 'Where do my messages go?', true)]} />)
     expect(screen.queryByText(/Nothing here yet/i)).toBeNull()
+  })
+
+  it('marks who said each line, which is how the e2e suite reads a conversation', () => {
+    setViewportWidth(1440)
+    const { container } = render(
+      <ChatPanel messages={[message('1', 'Hello', true), message('2', 'Hi! How can I help?', false)]} />
+    )
+    const bubbles = [...container.querySelectorAll<HTMLElement>('[data-chat-message]')]
+    expect(bubbles.map((b) => b.dataset.chatMessage)).toEqual(['user', 'assistant'])
+    expect(bubbles[1].querySelector('[data-chat-text]')).toHaveTextContent('Hi! How can I help?')
   })
 })

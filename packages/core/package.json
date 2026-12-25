@@ -17,7 +17,10 @@
     "lint": "eslint ."
   },
   "dependencies": {
+    "@capacitor/browser": "^8.0.0",
+    "@capacitor/core": "^8.0.0",
     "@ci-avatar/engine": "workspace:*",
+    "@diffusionstudio/vits-web": "1.0.3",
     "@hexafield/simple-store": "^1.0.1",
     "@mlc-ai/web-llm": "^0.2.79",
     "@pixiv/three-vrm": "^3.5.4",
@@ -44,7 +47,7 @@
     "eslint": "^9.39.2",
     "typescript": "^5.8.3",
     "vite": "^7.3.7",
-    "vitest": "^4.1.9"
+    "vitest": "^4.1.12"
   },
   "peerDependencies": {
     "react": "^19.0.0",

@@ -769,10 +769,10 @@ def _roll_correct_arms_via_pose(context, armature):
     the lower-arm/hand skin (its twist weighting is tied to the old roll axis). So
     instead we correct the roll as a POSE rotation about each bone's OWN length
     axis — which does NOT move the child joints (they lie on that axis) — and then
-    ``armature_apply`` bakes it into the rest AND re-binds the mesh, keeping the
-    skin intact. Target: each arm bone's local +Z (roll axis) faces world front
-    (−Y), matching the identity-frame legs/spine so the shared VRMA arm tracks map
-    cleanly.
+    ``armature_apply`` bakes it into the rest. The mesh does not move, which is
+    right here because the joints do not either. Target: each arm bone's local +Z
+    (roll axis) faces world front (−Y), matching the identity-frame legs/spine so
+    the shared VRMA arm tracks map cleanly.
     """
     import mathutils
     arm_bones = ['shoulder.L', 'upper_arm.L', 'forearm.L', 'hand.L',
@@ -806,7 +806,7 @@ def _roll_correct_arms_via_pose(context, armature):
         pb.rotation_quaternion = pb.rotation_quaternion @ mathutils.Quaternion((0, 1, 0), angle)
         context.view_layer.update()
         corrected += 1
-    # bake the roll pose into rest (re-binds the mesh, so no shearing)
+    # bake the roll pose into rest (neither the joints nor the mesh move)
     bpy.ops.pose.select_all(action='SELECT')
     bpy.ops.pose.armature_apply(selected=False)
     context.view_layer.update()
@@ -880,8 +880,12 @@ def canonicalize_humanoid_rest(armature):
     the head (VERIFIED: reproduced in a three-vrm harness matching the app's exact
     path — the same idle clip stands Work Boy up but folds Aria's legs).
 
-    Fix, in three steps (weight-preserving — Blender re-binds the mesh on the pose
-    bake, and rest pose applies no deformation so appearance is unchanged):
+    KNOWN DEFECT: step 2 moves the skeleton only. ``pose.armature_apply`` does not
+    move the mesh, so the vertices stay in HumGen's A-pose under a T-pose skeleton
+    and raised arms stretch badly. The exported file has to go through
+    ``scripts/rebind-aria-vrm.mjs`` (see pipeline/README.md).
+
+    Fix, in three steps:
       1. pose the deform chains into a true T-pose (arms out ±X, legs straight
          down) — children follow their rotated parents, so joint POSITIONS become
          canonical;
@@ -902,7 +906,7 @@ def canonicalize_humanoid_rest(armature):
     # 1. pose to canonical T-pose (positions)
     _pose_to_canonical_tpose(context, armature)
 
-    # 2. bake pose -> rest (Blender preserves mesh appearance by re-binding)
+    # 2. bake pose -> rest. The skeleton moves, the mesh does not (see the docstring).
     bpy.ops.object.mode_set(mode='POSE')
     bpy.ops.pose.select_all(action='SELECT')
     bpy.ops.pose.armature_apply(selected=False)
@@ -910,8 +914,8 @@ def canonicalize_humanoid_rest(armature):
 
     # 2b. weight-safely fix the ARM bones' roll (pose about own axis + bake). Arms
     # get this instead of the edit-mode reroll: editing the arm rest orientation
-    # detaches the forearm/hand skin, whereas a pose-roll + bake re-binds the mesh so
-    # the arms animate cleanly for standing/idle and gentle gestures.
+    # detaches the forearm/hand skin, whereas a pose-roll + bake leaves the joints and
+    # the mesh where they are.
     _roll_correct_arms_via_pose(context, armature)
 
     # 3. world-align spine + leg bones' local axes (edit-mode reroll — clean for the

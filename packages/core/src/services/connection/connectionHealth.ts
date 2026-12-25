@@ -1,6 +1,7 @@
 import type { ActivationState, LLMConfig, LLMProvider } from '../llm/config/llmConfig'
 import { apiUrl } from '../../config/apiBase'
-import { isDesktopShell } from '../../config/nativeShell'
+import { isDesktopShell, isNativeShell } from '../../config/nativeShell'
+import { proxyRouteUrl } from '../../config/proxyRoute'
 
 export type { ActivationState }
 
@@ -33,16 +34,9 @@ export function connectionTargetFor(config: Partial<LLMConfig>): ConnectionTarge
   }
 }
 
-/**
- * The BFF's health route beside the chat URL the user entered: `…/api/chat` becomes
- * `…/api/health`, an absolute URL with any other path gets `/api/health` on its origin, and no
- * URL (or a relative one) means this build's own BFF.
- */
+/** The BFF's health route beside the chat URL the user entered (see proxyRouteUrl). */
 export function bffHealthUrl(chatUrl?: string): string {
-  const url = (chatUrl ?? '').trim().replace(/\/+$/, '')
-  if (/\/api\/chat$/.test(url)) return url.replace(/\/api\/chat$/, '/api/health')
-  if (/^https?:\/\//i.test(url)) return new URL('/api/health', url).toString()
-  return apiUrl('/api/health')
+  return proxyRouteUrl('/api/health', chatUrl)
 }
 
 /** Ollama's model list, under the server URL the user entered. */
@@ -86,9 +80,10 @@ async function fetchOllamaHealth(target: ConnectionTarget): Promise<ConnectionHe
 
 /** On-device models (WebLLM) need no server, only a WebGPU adapter. */
 async function checkOnDevice(target: ConnectionTarget): Promise<ConnectionHealth> {
-  // The engine runs in a worker that imports it from a CDN (esm.run, in llmService.ts), and the
-  // desktop app's content security policy blocks that import. Say so instead of passing a check
-  // that the first message would then fail.
+  // The engine's worker used to import it from a CDN, which the desktop app's content security policy
+  // blocked. It is bundled with the app now (llm/webllm.worker.ts), which that policy allows, but no
+  // model has been run in the desktop app since, so this keeps saying it does not run there until one
+  // has, instead of passing a check that the first message might then fail.
   if (isDesktopShell()) {
     return {
       status: 'degraded',
@@ -155,10 +150,23 @@ export async function fetchConnectionHealth(
   }
   if (provider === 'ollama') return fetchOllamaHealth(target)
 
-  const response = await fetch(provider === 'proxy' ? bffHealthUrl(target.url) : apiUrl('/api/health'), {
-    cache: 'no-store',
-    headers: { accept: 'application/json' }
-  })
+  // An app has no server of its own: a bare path would reach its bundled files, not a server.
+  const nativeProxy = provider === 'proxy' && isNativeShell()
+  if (nativeProxy && !/^https?:\/\//i.test((target.url ?? '').trim())) {
+    throw new Error('Enter your server’s chat address, such as https://example.com/api/chat')
+  }
+  const url = provider === 'proxy' ? bffHealthUrl(target.url) : apiUrl('/api/health')
+  let response: Response
+  try {
+    response = await fetch(url, { cache: 'no-store', headers: { accept: 'application/json' } })
+  } catch (error) {
+    if (!nativeProxy) throw error
+    // A web view says only "Load failed" for a refused connection, a bad certificate and CORS alike.
+    throw new Error(
+      `Could not reach ${new URL(url).host}. Check the address and that the server is running. It needs https, ` +
+        `and must allow this app: add ${window.location.origin} to the proxy’s APP_ALLOWED_ORIGINS.`
+    )
+  }
   if (!response.ok) {
     throw new Error(`Health check failed (${response.status})`)
   }
@@ -189,7 +197,7 @@ export function deriveActivationState(health: ConnectionHealth, provider?: LLMPr
 export function activationStateLabel(state: ActivationState): string {
   switch (state) {
     case 'demo-only':
-      return 'Demo-only'
+      return 'Scripted'
     case 'chat-only':
       return 'Chat-only'
     case 'memory-ready':

@@ -83,6 +83,18 @@ describe('native release notes', () => {
     expect(desktopOnly).not.toContain('Android 7.0')
   })
 
+  it('says which desktop files were signed, and how to open them', () => {
+    const signed = releaseNotes({ ...base, files: DESKTOP, desktop: { macos: 'developer-id', windows: 'azure' } })
+    expect(signed).toContain('the Windows installers are code-signed, and the macOS app is signed with a Developer ID and notarized')
+    expect(signed).toContain('notarized by Apple')
+    expect(signed).not.toContain('**Open Anyway**')
+    expect(signed).not.toContain('are not code-signed')
+
+    const windowsOnly = releaseNotes({ ...base, files: DESKTOP, desktop: { macos: 'adhoc', windows: 'azure' } })
+    expect(windowsOnly).toContain('the Windows installers are code-signed; the macOS app is ad-hoc signed')
+    expect(windowsOnly).toContain('**Open Anyway**')
+  })
+
   it('reads the signing file the Android job writes', () => {
     expect(parseSigning('mode=keystore\ncert=AA:BB\n')).toEqual({ mode: 'keystore', cert: 'AA:BB' })
   })

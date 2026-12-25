@@ -24,17 +24,42 @@ export interface HeadLocateOptions {
   cameraTargetDrop: number
 }
 
-export interface HeadLocation {
-  /** The head's world position, after any VRM 0.x offset. */
-  headWorldPosition: THREE.Vector3
+/** What the camera looks at and where it stands. */
+export interface HeadView {
   cameraTarget: [number, number, number]
   cameraPosition: [number, number, number]
 }
+
+export interface HeadLocation extends HeadView {
+  /** The head's world position, after any VRM 0.x offset. */
+  headWorldPosition: THREE.Vector3
+}
+
+/** Metres from the floor to the head of most avatars, to within ten centimetres. */
+const USUAL_HEAD_HEIGHT = 1.6
+
+/**
+ * Where the camera should look and stand for an avatar that is still loading, going by where most heads are. The room is
+ * seen from there until locateAvatarHead has found the head, or it would jump when the avatar arrives.
+ */
+export const guessAvatarHead = ({ isVRM, cameraDistance, cameraTargetDrop }: HeadLocateOptions): HeadView => {
+  const x = isVRM ? VRM0_HEAD_OFFSET_X : 0
+  return {
+    cameraTarget: [x, USUAL_HEAD_HEIGHT - cameraTargetDrop, 0],
+    cameraPosition: [x, USUAL_HEAD_HEIGHT, cameraDistance]
+  }
+}
+
+/** The front of each avatar by its head, as `facingFromEyes` found it. */
+const fronts = new WeakMap<THREE.Object3D, THREE.Vector3>()
 
 /**
  * Which way the face looks: from the head toward the midpoint of its eye bones, flattened onto
  * the avatar's own XZ plane, which is level for the avatar. Undefined when the head has no eye
  * bones, or they sit level with the head so there is no horizontal direction to read.
+ *
+ * Read once, when the avatar is new. Later its head may be turned to a visitor at its side, and the
+ * page would keep looking at it from there after a session, or after a phone was turned.
  *
  * The plane must be the avatar's, not the head's parent's. The Ready Player Me and Mixamo rigs rest
  * with the neck leaning forward about 23 degrees, so the neck's XZ plane slopes down toward the
@@ -45,6 +70,10 @@ const facingFromEyes = (
   head: THREE.Object3D,
   headWorldPosition: THREE.Vector3
 ): THREE.Vector3 | undefined => {
+  const avatarWorldQuat = avatar.getWorldQuaternion(new THREE.Quaternion())
+  const known = fronts.get(head)
+  if (known) return known.clone().applyQuaternion(avatarWorldQuat)
+
   const eyes = namedEyeNodes(head)
   if (eyes.length === 0) return undefined
 
@@ -52,11 +81,11 @@ const facingFromEyes = (
   for (const eye of eyes) eyeMidpoint.add(eye.getWorldPosition(new THREE.Vector3()))
   eyeMidpoint.divideScalar(eyes.length)
 
-  const avatarWorldQuat = avatar.getWorldQuaternion(new THREE.Quaternion())
   const horizontal = eyeMidpoint.sub(headWorldPosition).applyQuaternion(avatarWorldQuat.clone().invert())
   horizontal.y = 0
   if (horizontal.lengthSq() < 1e-10) return undefined
-  return horizontal.normalize().applyQuaternion(avatarWorldQuat)
+  fronts.set(head, horizontal.normalize().clone())
+  return horizontal.applyQuaternion(avatarWorldQuat)
 }
 
 /**

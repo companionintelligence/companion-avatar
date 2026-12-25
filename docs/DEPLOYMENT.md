@@ -17,8 +17,45 @@ pnpm dev:web          # Vite dev server; /api is proxied to :8787 (see vite.conf
 
 The proxy reads its upstream from env at runtime: `APP_UPSTREAM` (`ollama` | `openai` |
 `ci-server` | `aiavatarkit`), `APP_OLLAMA_URL` (default `http://host.docker.internal:11434`), `APP_OLLAMA_MODEL`,
+`APP_OLLAMA_NUM_CTX` (the context window each chat asks Ollama for, as `options.num_ctx`; unset leaves the server's
+`OLLAMA_CONTEXT_LENGTH`, and 4096 keeps a small model from crowding others off a shared GPU),
 `APP_OPENAI_URL` / `APP_OPENAI_API_KEY` / `APP_OPENAI_MODEL`, `APP_AIAVATARKIT_URL` / `APP_AIAVATARKIT_TOKEN`,
 `PORT` (8787). The AIAvatarKit and CC0 avatar notes are in [integrations.md](integrations.md).
+
+### Companion Memory
+
+With `APP_CISERVER_URL` set, the proxy puts [Companion Memory](https://github.com/companionintelligence/Companion-Memory)
+around whatever `APP_UPSTREAM` generates: it adds what Memory knows to each prompt and saves each finished turn, one
+conversation under one id. Unset or empty, there is no memory. Each saved line carries its own `messageId`; a Memory
+that does not read it yet stores a line only once per conversation, however often it is said.
+
+| Where Memory is | `APP_CISERVER_URL` |
+| --- | --- |
+| Behind its gateway (an appliance, port 8642) | `http://<host>:8642/api` |
+| Another app on the same Companion Hub, once connected to it | `http://ci-memory:8642/api` |
+| The API itself, as in Memory's development stack | `http://localhost:3030`, or `http://host.docker.internal:3030` from a container |
+
+`APP_CI_SERVER_API_KEY` is a Memory API key with the `memory` scope and write access. `APP_MEMORY_MAX_RESULTS`
+(default 6) caps what each turn recalls.
+
+Behind a gateway the URL must end in `/api`: every other path is Memory's web app, so nothing would be saved. The
+proxy logs each memory call that fails (`[proxy] memory: …`, the route and status, never what was said), and
+`/api/health` reports Memory apart from chat: `memory.reachable` means the URL reaches the API and the key is
+accepted. The check writes nothing, so a read-only key shows only in the log, at the first refused save. With
+`APP_UPSTREAM=aiavatarkit`, turns are saved but that server ignores what the proxy recalls.
+
+**Anyone who can reach the proxy can read that memory through the conversation, and add to it.** The proxy has no
+authentication, so with memory on, keep it on a private network or behind a sign-in.
+
+`APP_UPSTREAM=ci-server` still works: it needs `APP_CISERVER_URL`, and `APP_MEMORY_GENERATION_UPSTREAM`
+(`ollama` by default, or `openai` or `aiavatarkit`) picks what generates.
+
+Speech for the `remote` and `headtts` modes goes to `APP_TTS_UPSTREAM` (`cosyvoice`, any server with an
+OpenAI-style `/v1/audio/speech`, or `headtts`) at `APP_TTS_URL`, with `APP_TTS_MODEL` and `APP_TTS_VOICE`. The
+browser names a voice only when one is configured for it, so `APP_TTS_VOICE` on the proxy picks the voice. If that
+is unset too, `headtts` asks HeadTTS for none, which then uses its own default voice, and `cosyvoice` sends
+`default`, which a server may not have: Speaches (Kokoro) answers 422 to it. Set `APP_TTS_VOICE` to one of your
+server's voices.
 
 `APP_ALLOWED_ORIGINS` (comma-separated) allows browser origins to call the proxy
 **cross-origin**. Leave it unset for the container and dev-server deployments, which are
@@ -45,6 +82,14 @@ internet as it is.
 (`ghcr.io/companionintelligence/ci-spatial-companion-proxy`). nginx reverse-proxies `/api/` →
 `proxy:8787` with buffering off (see `nginx/default.conf`). See `marketplace/` for the
 runtipi manifest wiring both.
+
+### Reported replies
+
+`POST /api/report` takes `{ reason, reply, note? }` when someone reports a reply from inside the app, and
+answers `{ "received": true }`. Set `APP_REPORT_FILE` to append each report to that file as one JSON
+line; unset, the proxy writes it to standard output (not through `console`, which error reporting
+records). Nothing forwards reports anywhere else: whoever runs the proxy reads them. It keeps at most
+60 reports in ten minutes and answers 429 beyond that.
 
 ## Runtime configuration (no rebuild)
 
@@ -147,6 +192,9 @@ APP_ALLOWED_ORIGINS="https://avatar.ci.computer,https://avatars-zbe.pages.dev" \
 cloudflared tunnel run --url http://localhost:8787 avatar-api
 ```
 
+This hostname is public and the proxy has no sign-in, so leave `APP_CISERVER_URL` unset here: otherwise every
+visitor could read that [Companion Memory](#companion-memory).
+
 Then point the Pages build at it with these **repository variables** (Settings → Secrets
 and variables → Actions → Variables). They are variables, not secrets: they are written
 into `config.json`, which every visitor can read.
@@ -242,12 +290,15 @@ it. It sets:
 
 - `Permissions-Policy` granting `xr-spatial-tracking` — a headset refuses `immersive-vr`
   without it, and Cloudflare's default policy does not include it.
-- immutable caching for `/assets/*`, which is content-addressed and ~240 MB of media.
+- immutable caching for `/assets/*`, which is content-addressed and ~220 MB of media.
 - `no-store` for `/config.json`, so a returning visitor is not pinned to an old backend URL.
 - `no-cache` for `/sw.js` (the service worker, see below), so an intermediary cannot hold a stale one.
 
 **There is deliberately no `_redirects` file.** Pages already routes an unmatched path to
-the SPA by itself, because the build ships no top-level `404.html`. Adding the usual
+the SPA by itself, because the build ships no top-level `404.html`. Under `/assets/` it does
+not: `apps/web/public/assets/404.html` is the closest `404.html` there, so a file that did not
+ship answers 404 instead of `index.html` with status 200 (checked with `wrangler pages dev`;
+nginx already answered 404 there). Adding the usual
 `/* /index.html 200` SPA rule would actively break the site: Pages applies `_redirects`
 *"regardless of whether or not an asset matches the incoming request"*, so a catch-all
 rewrite serves `index.html` in place of every hashed JS chunk and every avatar file.
@@ -265,6 +316,16 @@ cache-control: public, max-age=31536000, immutable   # asset served, not shadowe
 $ curl -sI <preview>/                       # _headers applied
 permissions-policy: xr-spatial-tracking=(self), camera=(self), ...
 ```
+
+### Voice-input files
+
+The voice-activity detector (`@ricky0123/vad-web`) fetches an audio worklet, the Silero model, and onnxruntime's
+`.mjs` loader and `.wasm` when someone turns the microphone on. `scripts/vite-vad-assets.mjs`, a plugin in both apps'
+Vite configs, copies them from the installed packages into `assets/vad/<fingerprint>/` (about 15 MB, with their
+licences and ONNX Runtime's third-party notices beside them), serves the same URLs from the dev server, and writes `vad-assets.json` listing them. Every
+build carries them: Pages, the container image, the desktop app and the phone shells. The folder name changes with the
+files, because `/assets/*` is cached for a year. The container's nginx names the type of the `.mjs`, which its stock
+`mime.types` lacks; a browser will not import a module without a JavaScript type.
 
 ### Nothing secret in the build output
 
@@ -288,6 +349,45 @@ A finding names the file, the rule and, for a value, the variable. It never prin
 (`VITE_SENTRY_DSN`) is not a finding. Binary assets, source maps and `node_modules` are not read. To run it by hand after
 a build: `node scripts/check-dist-secrets.mjs [dist dir] [env dir ...]`.
 
+### After a deploy: the page asks no other host for anything
+
+On 2026-11-24 the site went blank because the scene took its studio light from raw.githack.com and that host failed.
+The app now serves everything it runs itself: the light (`assets/environments/`), and the two local engines, whose
+workers Vite bundles (`packages/core/src/services/llm/webllm.worker.ts`, `.../tts/vits.worker.ts`) where they used to
+import their libraries from esm.run and cdn.jsdelivr.net. A test (`StudioEnvironment.dom.test.tsx`) fails when shipped
+source names a package CDN. `scripts/smoke-live.mjs` checks a deploy from a browser: it loads the page in headless
+Chromium, waits for the app to mount (a canvas in `#root`), watches until no request has started for 5 s, checks the
+app is still mounted, and fails if any request, its workers' included, went to an origin other than the page's own.
+It also reads `vad-assets.json` and sends a `HEAD` request for every voice-input file, and fails if one is missing,
+comes back as `text/html`, or is a script or `.wasm` with the wrong type: until the builds shipped these files, the
+live site answered each with `index.html`, so voice input could not start.
+
+```bash
+pnpm smoke:live                                          # https://avatar.ci.computer
+pnpm smoke:live https://<branch>.avatars-zbe.pages.dev   # a preview
+pnpm smoke:live http://127.0.0.1:4173/                   # after `vite preview` of a production build
+gh workflow run smoke-live.yml [-f url=<url>] [-f allow=<origins>]   # the same, on a runner
+```
+
+It only loads the page and presses nothing, so features someone has to switch on are not exercised (that voice input
+starts is `tests/vad-assets.spec.ts`, which turns the microphone on). If one is (or a
+test page needs one), `--allow <origin>` (repeatable; `SMOKE_ALLOW` or the workflow's `allow` input takes a
+comma-separated list) lets that origin through; `https://*.example.com` takes the subdomains too. The list is empty by
+default. What those features still fetch from other hosts:
+
+| Feature | Fetches |
+| --- | --- |
+| On-device model (WebLLM) | weights from `huggingface.co` (served from `*.hf.co`); the model's compiled WebGPU library, a 5–6 MB `.wasm`, from `raw.githubusercontent.com` |
+| Local text-to-speech (`tts.mode: 'local'`) | the voice from `huggingface.co`; onnxruntime's `.wasm` from `cdnjs.cloudflare.com`; the phonemizer (espeak-ng, GPL-3.0) from `cdn.jsdelivr.net`. vits-web fixes those addresses in its code |
+| CC0 avatars | `arweave.net`, which sends each file on to a subdomain (`--allow 'https://*.arweave.net'`) |
+| An avatar by URL | whatever host the URL names (Ready Player Me: `models.readyplayer.me`) |
+| WebXR with controllers | the controller profiles and models from `cdn.jsdelivr.net` (`@pmndrs/xr`'s default) |
+
+On 2026-11-26 the check found one request on `avatar.ci.computer` that the build does not make:
+`static.cloudflareinsights.com/beacon.min.js`, Cloudflare Web Analytics' script, which the edge adds to the HTML it
+serves there. Until Web Analytics stops adding it, or someone decides it may stay, the check fails on production;
+`-f allow=https://static.cloudflareinsights.com` runs the rest of it.
+
 ### Installing it as an app (PWA)
 
 `avatar.ci.computer` can be installed from the browser, with no store review. The files below make it
@@ -298,7 +398,7 @@ serves the manifest as `application/manifest+json`, which stock nginx has no typ
 | File | What it is |
 | --- | --- |
 | `apps/web/public/manifest.webmanifest` | Name, `display: standalone`, the canon dark `#041620` for theme and background, 192 and 512 icons plus a maskable one |
-| `apps/web/public/icons/` | The visionOS app icon set from `apps/vision-pro/public/icons`: 192 and 512 copied as they are, the 512 maskable and the 180 apple-touch-icon are `sips -z` resizes of `icon1024maskable.png` and `icon512.png` |
+| `apps/web/public/icons/` | Drawn by `pnpm gen-icons`: the plain mark for the browser tab (`icon-192.png`, `icon-512.png`, `avatar-icon.svg`), and the installed app's "Avatar Web" icons with the WEB badge (`icon-web-*.png`, the maskable 512 and the 180 apple-touch-icon) |
 | `apps/web/public/sw.js` | The service worker. Its cache is named after a fingerprint of the files it precaches (below) |
 | `apps/web/public/offline/` | The page the worker shows when a page load cannot reach the network |
 | `apps/web/src/lib/registerServiceWorker.ts` | Registers the worker from the bundle, in production builds only. It catches its own errors, so the registration can no longer be what stops the app from starting |
@@ -308,8 +408,8 @@ serves the manifest as `application/manifest+json`, which stock nginx has no typ
 The worker is deliberately tiny. It caches three files (the offline page, its stylesheet and the mark) at
 install and never writes to a cache again. A page load goes to the network, and only a failed one gets the
 offline page. Every other request, including `/assets/*`, `/config.json`, the proxy and anything cross-origin,
-is left to the browser: first paint is ~2.2 MB of script and style, `/assets/` carries ~240 MB of avatars,
-animations and props, and the app is no use without them or the backend `config.json` names, so a cached shell
+is left to the browser: first paint is ~2.2 MB of script and style, `/assets/` carries ~220 MB of avatars,
+animations and rooms, and the app is no use without them or the backend `config.json` names, so a cached shell
 would open to a scene with nothing in it and could strand visitors on an old build. Do not add a runtime cache
 without a size budget and an eviction policy.
 

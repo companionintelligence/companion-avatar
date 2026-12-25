@@ -175,12 +175,12 @@ function loadWorker({ network = {}, offline = false }: LoadOptions = {}) {
 }
 
 const SITE: Record<string, string> = {
-  '/offline/': '<h1>Avatar Companion is offline</h1>',
+  '/offline/': '<h1>Companion Avatar is offline</h1>',
   '/offline/offline.css': 'body{}',
   '/offline/mark.svg': '<svg/>',
   '/': '<div id="root"></div>',
   '/config.json': '{"llm":{"proxy_url":"https://proxy.example.com"}}',
-  '/assets/avatars/humgen-aria-01.vrm': 'vrm-bytes'
+  '/assets/avatars/humgen-aria-03.vrm': 'vrm-bytes'
 }
 
 const PRECACHED = ['/offline/', '/offline/offline.css', '/offline/mark.svg']
@@ -292,10 +292,10 @@ describe.skipIf(RETIRED)('public/sw.js: everything else is left to the browser',
     ['an entry chunk', '/assets/main-AbCd1234.js'],
     ['a lazy chunk', '/assets/lazy-engine-EfGh5678.js'],
     ['a vendor chunk', '/assets/vendor-three-IjKl9012.js'],
-    ['an avatar model', '/assets/avatars/humgen-aria-01.vrm'],
+    ['an avatar model', '/assets/avatars/humgen-aria-03.vrm'],
     ['an animation clip', '/assets/animations/Waving.glb'],
     ['a VRM animation', '/assets/animations/idle.vrma'],
-    ['a scene prop', '/assets/props/chair.glb'],
+    ['the room', '/assets/environments/machine-room-01.glb'],
     ['the studio lighting', '/assets/environments/studio_small_03_1k.hdr'],
     ['the directed-responses data', '/assets/directed-responses.json'],
     ['the runtime config that points at the backend', '/config.json'],
@@ -329,7 +329,7 @@ describe.skipIf(RETIRED)('public/sw.js: everything else is left to the browser',
 
     const navigations = ['/', '/?token=abc123&memory=https://memory.example.com', '/#/chat']
     for (const path of navigations) await worker.dispatch(path, { mode: 'navigate' })
-    for (const path of ['/assets/main-AbCd1234.js', '/assets/avatars/humgen-aria-01.vrm', '/config.json', '/api/chat']) {
+    for (const path of ['/assets/main-AbCd1234.js', '/assets/avatars/humgen-aria-03.vrm', '/config.json', '/api/chat']) {
       await worker.dispatch(path)
     }
     await worker.dispatch('/offline/offline.css')

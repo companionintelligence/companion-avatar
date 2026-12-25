@@ -55,9 +55,10 @@ export default defineConfig({
         }
       },
       {
-        // Component + browser-API logic — jsdom.
+        // Component + browser-API logic — jsdom. three is not deduped here: a deduped package resolves
+        // from the repo root, which does not depend on three, so a test could not import it at all.
         plugins: [react()],
-        resolve: { dedupe: ['react', 'react-dom', 'three'] },
+        resolve: { dedupe: ['react', 'react-dom'] },
         test: {
           name: 'core-dom',
           environment: 'jsdom',
@@ -83,6 +84,28 @@ export default defineConfig({
           environment: 'node',
           globals: true,
           include: ['apps/web/src/**/*.node.test.ts']
+        }
+      },
+      {
+        // The web app itself, as a visitor meets it: App with its real agent, in jsdom.
+        plugins: [react()],
+        resolve: { dedupe: ['react', 'react-dom'] },
+        test: {
+          name: 'web-dom',
+          environment: 'jsdom',
+          globals: true,
+          setupFiles: ['./vitest.setup.ts'],
+          include: ['apps/web/src/**/*.dom.test.{ts,tsx}']
+        }
+      },
+      {
+        // The vanilla client's DOM-free modules (apps/vanilla-client), plain JS: the client for
+        // the shared detection service.
+        test: {
+          name: 'vanilla-node',
+          environment: 'node',
+          globals: true,
+          include: ['apps/vanilla-client/src/**/*.node.test.js']
         }
       },
       {

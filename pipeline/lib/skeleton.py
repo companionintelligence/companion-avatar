@@ -10,7 +10,7 @@ Strategy D (full re-skin):
 
   1. Import the RPM T-pose GLB — it carries both the RPM armature AND a real
      skinned reference body (``Wolf3D_Avatar``: 7415 verts, 82 RPM-named vertex
-     groups). VERIFIED against the in-tree ``rpm-mixamo-t-posed.glb`` (Anselm).
+     groups). VERIFIED against ``pipeline/rpm-mixamo-t-posed.glb``.
   2. Align the HumGen body to the RPM armature (both are ~1.8 m, metres, standing
      at the origin; a height/hip match refines it).
   3. Transfer skin weights from the RPM reference mesh onto the HumGen body with a
@@ -36,14 +36,12 @@ except ImportError:  # allow import outside Blender (docs/lint)
 from mappings import RPM_BONES, RPM_CONTRACT_BONES  # noqa: E402
 
 
-# The in-tree RPM T-pose reference rig (Anselm) — carries the exact RPM armature
+# The in-tree RPM T-pose reference rig — carries the exact RPM armature
 # AND a real skinned reference mesh to transfer weights from. This is the rig the
 # app's shared GLB animation clips target.
 _REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
-RPM_REFERENCE_GLB = os.path.join(
-    _REPO_ROOT, 'apps', 'web', 'public', 'assets', 'avatars',
-    'rpm-mixamo-t-posed.glb',
-)
+# The app's own copy, rpm-mixamo-t-posed.hd.glb, has more points, and is packed in a way Blender cannot read.
+RPM_REFERENCE_GLB = os.path.join(_REPO_ROOT, 'pipeline', 'rpm-mixamo-t-posed.glb')
 
 # Fallback: the animation-library T-poses (armature only — their mesh is a
 # placeholder Icosphere, so they can't be a weight-transfer source; kept for the

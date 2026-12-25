@@ -8,15 +8,19 @@ import {
   ThemeProvider,
   detectSurfaceSync,
   loadRuntimeConfig,
+  requireConsent,
   resolveLLMConfig,
   resolveSTTConfig,
-  resolveTTSConfig
+  resolveTTSConfig,
+  xrDiagnostics
 } from '@ci-avatar/core'
 
 // Canonical CI design tokens first, then app-specific Tailwind layer.
 import '@ci-avatar/core/styles/globals.css'
 import './index.css'
 import { App } from './App'
+
+xrDiagnostics?.start()
 
 // WebSpatial scene bootstrap — only on the actual Vision Pro / WebSpatial container
 // (UA carries `visionOS|WebSpatial`). Dynamic-imported + guarded so the plain-browser
@@ -78,5 +82,8 @@ async function bootstrap() {
     </React.StrictMode>
   )
 }
+
+// The visionOS build asks before anything leaves for a server, as the native shells do (remoteConsent.ts).
+requireConsent()
 
 void bootstrap()

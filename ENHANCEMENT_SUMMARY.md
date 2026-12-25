@@ -1,4 +1,4 @@
-# CI-XR-Web Rendering Enhancement Summary
+# companion-avatar Rendering Enhancement Summary
 
 ## ✅ Completed Work
 

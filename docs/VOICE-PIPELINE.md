@@ -9,18 +9,69 @@
 mic → VAD (@ricky0123/vad-web) → STT (Web Speech API) → LLM (breath-chunked, via BFF /api/chat)
     → TTS (queued per breath) → audio playback
                               ↘ WhisperData (word timings) → visemes → avatar mouth (lip-sync)
-barge-in: new speech while TTS is playing interrupts it (bargeInEnabled)
+barge-in: a new message or utterance, Stop, or triggerBargein() cancels the turn in progress
 ```
 
 Orchestrated in `services/useAgent.ts`; the LLM breath-chunking that paces TTS lives in the
 `llm*` models (`llmProxy.ts` / `llmOllama.ts`).
 
+Cancelling a turn (`cancelTurn` in `useAgent.ts`) aborts the model request and the speech requests, empties
+the audio queue, drops the cues not yet fired and resets the face. Nothing more of that turn is spoken. What
+had been said of it stays in the history. A voice utterance cancels once it has been transcribed, not when
+the voice activity detector first hears it.
+
+### June on the web and visionOS
+
+Serve either the web build or the Vision Pro browser preview from the same authenticated HTTPS origin as the guide. Open `/?env=retrofutura`. For a desktop WebGPU trial append `&renderer=webgpu`. Check the active canvas with `document.querySelector('canvas[data-renderer]').dataset.renderer`. Keep immersive AR and VR on WebGL2. See [renderer tests](../packages/core/src/components/scene/rendering/guideRenderer.node.test.ts).
+
+Return this public runtime configuration from `GET /config.json`. Keep credentials on the bridge.
+
+```json
+{
+  "llm": { "llm_provider": "proxy", "proxy_url": "/api/chat", "proxy_model": "qwen4:35b-a3b" },
+  "stt": { "remote": true },
+  "tts": { "mode": "headtts", "voice": "bf_emma" }
+}
+```
+
+The [connection test](../packages/core/src/services/connection/useRememberedConnection.dom.test.tsx) covers the first-visit health check. Return JSON with `reachable: true` from `GET /api/health` only when chat is ready. A user-saved proxy at another address still needs a manual check.
+
+Tap **Talk to June**, grant any requested permission, speak, and tap **Send voice**. The [microphone tests](../packages/core/src/services/stt/useJuneTalk.dom.test.tsx) cover permission refusal, background cancellation, late responses and 16 kHz mono capture. The [XR entry tests](../packages/core/src/components/control/ControlOverlay.dom.test.tsx) verify that AR and VR entry leave the mic closed for the guide. In a headset, select the same label in the scene. Check controller or gaze selection, microphone permission and session exit on the device.
+
+The [browser check](../scripts/check-june-browser.mjs) exercises capture, raw Float32 transcription, streamed chat, timed WAV playback and first-viseme telemetry. It intercepts requests and uses a synthetic microphone and tone. Run it against an existing build with Chrome installed. WebGPU mode requires a working adapter. The [IWER check](../scripts/check-june-xr.mjs) simulates a Quest 3, substitutes a minimal controller profile and drives the trigger in both immersive modes. It verifies the scene scale after recentering and checks that session entry leaves the microphone closed.
+
+```sh
+JUNE_CHROME=1 node scripts/check-june-browser.mjs apps/web/dist webgl2
+JUNE_CHROME=1 node scripts/check-june-browser.mjs apps/web/dist webgpu
+JUNE_CHROME=1 node scripts/check-june-browser.mjs apps/web/dist xr
+JUNE_CHROME=1 node scripts/check-june-browser.mjs apps/vision-pro/dist webgl2
+```
+
+For a live latency measurement, begin at **Send voice** and time through audible output. The [lip-sync tests](../packages/core/src/services/face/lipsyncTiers.node.test.ts) cover millisecond `vtimes` and `vdurations`, explicit pauses and shape-only tracks with empty word arrays.
+
 ## 2. Current components
 
-- **STT** (`services/stt/`) — browser **Web Speech API** (`SpeechRecognition`), `en-US`, continuous.
-  Optional `remote` flag exists but no remote STT is wired.
-- **VAD** (`services/vad/`) — `@ricky0123/vad-web`, gates STT so it only listens when you're speaking;
-  also the barge-in trigger.
+- **STT** (`services/stt/`) — by default the browser **Web Speech API** (`SpeechRecognition`), `en-US`,
+  continuous. It is not on-device on Chromium, which sends the audio to the browser vendor. In the
+  native apps it is not started until the person has allowed its audio (`services/consent/`), nor is
+  audio sent to a server transcription. On iOS the system's own alert asks about the recognizer, with the
+  app's `NSSpeechRecognitionUsageDescription`, and the app shows no sheet for it. With `remote`
+  on, the recognizer is never started; each utterance goes to the proxy's `/api/stt` (`remoteStt.ts`), which
+  calls the Whisper server at `APP_STT_URL`. Utterances are sent in the order they were spoken: one that is
+  transcribed first waits for those before it, and a request still unanswered 15 s after a later one answered
+  is aborted. A typed message, Stop or turning the mic off drops the ones still pending.
+- **VAD** (`services/vad/`) — `@ricky0123/vad-web`, runs in the browser. It gates the recognizer so it only
+  listens when you're speaking, and in remote mode it captures the audio that is transcribed. Speech too
+  short to be an utterance ends detection without one. Its worklet, model and onnxruntime files ship with
+  the app (`scripts/vite-vad-assets.mjs`; `services/vad/vadAssets.ts` gives MicVAD their folder).
+  `services/vad/micVadController.ts` owns the one detector and its microphone tracks: the mic opens only if
+  it is still wanted when the load ends, turning it off stops the tracks at once, and a detector that fails
+  to start or resume is replaced the next time the mic is asked for. `useVADService` hands events to the
+  current render's callbacks, and none once the mic is off. Stop turns the mic setting off. Turning the
+  setting off, by Stop or the Mic button, also drops what was heard and is not a turn yet (a pending
+  transcription, or the recognizer's unfinished result). If the mic is wanted and cannot be opened (refused,
+  or the detector fails to load or start), `useAgent` calls `onMicUnavailable` and both apps turn the setting
+  off.
 - **TTS** (`services/tts/`) — four selectable modes (`TTSConfig.mode`):
   - `browser` — `speechSynthesis`.
   - `local` — a Web Worker running **vits-web** (Piper VITS models) loaded from a CDN.
@@ -31,7 +82,9 @@ Orchestrated in `services/useAgent.ts`; the LLM breath-chunking that paces TTS l
   (`words` + `wtimes` + `wdurations`). Because the local TTS engines don't emit timings,
   `tts/whisperDataGenerator.approximateWhisperDataFromText()` synthesizes approximate word timings
   from the text; `Xenova/whisper-tiny` is available for real alignment.
-- **Barge-in** — `bargeInEnabled` (Settings › Behavior); interrupts in-flight TTS when the user speaks.
+- **Barge-in** — `bargeInEnabled` (Settings › Behavior). On, the app listens while the avatar speaks, so a
+  new utterance can cancel the reply. Off, speech heard while the avatar is speaking is ignored.
+- **Lookahead** — `remote` and `headtts` modes ask for the next breath's audio while one plays.
 
 **Gaps:** no **voice cloning** (fixed Piper/Pocket voices); no per-avatar voice identity; viseme
 timing is approximate; TTS runs client-side or against an ad-hoc Pocket server, not through the BFF.

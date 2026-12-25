@@ -21,7 +21,7 @@ concurrency:
 jobs:
   test:
     name: lint + vitest + storybook + typecheck
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 
@@ -58,10 +58,18 @@ jobs:
         run: |
           if grep -rlE "captureException|ingest\.sentry\.io" apps/web/dist --include="*.js"; then
             echo "::error::VITE_SENTRY_DSN is unset but the Sentry SDK is still in the bundle."
-            echo "Check the module-scope 'const DSN = import.meta.env.VITE_SENTRY_DSN' shape in apps/web/src/lib/telemetry.ts (no optional chaining)."
+            echo "Check the module-scope legacy and XR address selection in apps/web/src/lib/telemetry.ts (no optional chaining)."
             exit 1
           fi
           echo "OK — no Sentry SDK in the DSN-less bundle"
 
       - name: Build Storybook (smoke)
         run: pnpm build-storybook
+
+      - name: Summarize web verification
+        run: |
+          {
+            printf '### Avatar web evidence\n\n'
+            printf -- '- Commit %s\n' "$(git rev-parse HEAD)"
+            printf -- '- Lint, unit and component tests, web build, telemetry bundle gate, and Storybook build passed\n'
+          } >> "$GITHUB_STEP_SUMMARY"
