@@ -93,7 +93,7 @@ test('turning the microphone off leaves no track live, also after taps while the
   const mic = page.getByRole('button', { name: /^(Mic|Mic on|Listening)$/ })
   const listening = page.locator('[role="status"][aria-label="Listening"]')
 
-  // Each tap is waited for: a busy page (the avatar still loading) can miss one, which would turn "off" into "on".
+  // Each tap is waited for, so the next one starts from a known state.
   const tapTo = async (on: boolean) => {
     await mic.click()
     await expect(mic).toHaveAttribute('aria-pressed', String(on), { timeout: 15_000 })
@@ -137,6 +137,31 @@ test('turning the microphone off leaves no track live, also after taps while the
   expect(speechStarts, 'speech events with the mic off').toBe(0)
   expect(await page.evaluate(() => (window as unknown as MicWindow).__recognitionStarts), 'speech recognition starts with the mic off').toBe(after)
   expect(modelRequests).toBe(1)
+})
+
+/** The rest of the page does not wait for the avatar, which takes a while on a slow device or connection. */
+test('a tap on Mic while the avatar is still loading turns the microphone on, and the next one turns it off', async ({ page }) => {
+  await page.addInitScript(recordMicrophone)
+  await page.addInitScript(() => localStorage.setItem('ci_avatar_onboarded', 'true'))
+  // The avatar's file is asked for and never arrives.
+  let avatarRequests = 0
+  await page.route('**/assets/avatars/**', () => {
+    avatarRequests += 1
+  })
+  const liveTracks = () =>
+    page.evaluate(() => (window as unknown as MicWindow).__micTracks.filter((t) => t.readyState === 'live').length)
+  const mic = page.getByRole('button', { name: /^(Mic|Mic on|Listening)$/ })
+
+  await page.goto('/')
+  await expect.poll(() => avatarRequests, { timeout: 45_000 }).toBeGreaterThan(0)
+  await mic.click()
+  await expect(mic).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('[role="status"][aria-label="Listening"]')).toBeAttached({ timeout: 45_000 })
+  expect(await liveTracks()).toBe(1)
+
+  await mic.click()
+  await expect(mic).toHaveAttribute('aria-pressed', 'false')
+  await expect.poll(liveTracks).toBe(0)
 })
 
 /** The status pill's Stop and its tap turn the same setting as the Mic button (apps/web/src/App.tsx). */

@@ -22,6 +22,7 @@ import {
   useResponsiveLayout,
   AppConfigState,
   type AppConfig,
+  useAppConfig,
   defaultVadConfig,
   defaultSTTConfig,
   defaultLLMConfig,
@@ -74,7 +75,7 @@ export const App = () => {
 
   const tour = activeSceneConfig.environment === 'retrofutura'
   const xrStore = useRef<XRStore | null>(null)
-  const [appState, setAppState] = useSimpleStore(AppConfigState)
+  const appState = useAppConfig()
   // Phones start with the controls collapsed, so the voice status pill has room beside the Controls toggle. The
   // open control bar covers that corner at every width, so the pill hides while the bar is open. Once the user
   // toggles the bar, their choice wins over the default.
@@ -163,8 +164,8 @@ export const App = () => {
       withVoiceConsent(() => AppConfigState.set((prev) => ({ ...prev, microphone: true })))
       return
     }
-    setAppState(newAppState)
-  }, [appState.microphone, setAppState, withVoiceConsent])
+    AppConfigState.set(newAppState)
+  }, [appState.microphone, withVoiceConsent])
 
   // The reply being reported. It stops being spoken while the sheet is open.
   const [reportingId, setReportingId] = useState<string | null>(null)

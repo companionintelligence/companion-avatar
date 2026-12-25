@@ -2,7 +2,7 @@ import { Bay07 } from './environment/Bay07'
 import { OrbitControls } from '@react-three/drei'
 import { Canvas, useThree } from '@react-three/fiber'
 import { createXRStore, XR, XROrigin, type XRStore } from '@react-three/xr'
-import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import type { SceneConfig } from './sceneTypes'
 import type { useAnimationService } from '../../services/animation/useAnimationService'
@@ -354,22 +354,26 @@ const Scene3DComponent = ({ sceneConfig, visemeService, emoteService, animationS
           max: 1,
         }}
       >
-        <SceneContent
-          sceneConfig={sceneConfig}
-          visemeService={visemeService}
-          emoteService={emoteService}
-          animationService={animationService}
-          ttsService={ttsService}
-          store={store}
-          webGPUEnabled={webGPUEnabled}
-          quality={quality}
-          capabilities={capabilities}
-          worldGroupRef={worldGroupRef}
-          worldScale={worldScale}
-          setRecenterHandler={(fn) => {
-            recenterSceneRef.current = fn
-          }}
-        />
+        {/* The scene waits for its files here. Left to the Canvas, the wait would suspend the page around it too, and
+            a tap there, such as on Mic, could be lost until the avatar had loaded. */}
+        <Suspense fallback={null}>
+          <SceneContent
+            sceneConfig={sceneConfig}
+            visemeService={visemeService}
+            emoteService={emoteService}
+            animationService={animationService}
+            ttsService={ttsService}
+            store={store}
+            webGPUEnabled={webGPUEnabled}
+            quality={quality}
+            capabilities={capabilities}
+            worldGroupRef={worldGroupRef}
+            worldScale={worldScale}
+            setRecenterHandler={(fn) => {
+              recenterSceneRef.current = fn
+            }}
+          />
+        </Suspense>
       </Canvas>
     </div>
   )
