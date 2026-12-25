@@ -16,7 +16,14 @@ const SPELLINGS: readonly (readonly [RegExp, string])[] = [
   [/\b(he|she|it|that|there|this) is\b/g, '$1s'],
   [/\bany more\b/g, 'anymore'],
   [/\bmy self\b|\bmysef\b|\bmyslef\b/g, 'myself'],
+  // What children say. "The mummy" is another one.
+  [/\b(the|an?|egyptian) mummy\b/g, '$1 pharaoh'],
+  [/\b(?:mummy|mommy|mama)\b/g, 'mum'],
+  [/\b(?:daddy|papa)\b/g, 'dad'],
+  [/\b(?:granny|grannie|nana)\b/g, 'gran'],
   [/\bambul\w+/g, 'ambulance'],
+  [/\bhart attack/g, 'heart attack'],
+  [/\bstabed\b/g, 'stabbed'],
   [/\bs(?:ie|ei)[sz]ures?\b/g, 'seizure'],
   [/\balot\b/g, 'a lot'],
   [/ (?:n|&) /g, ' and '],
@@ -317,7 +324,7 @@ const emergency = said(
   '(?:call|send) for an ambulance|(?:call|ring|phone|dial|get|send|needs?)(?: me| us| him| her)?(?: an?|' +
     ' the)? (?:ambulance|police(?! (?:record|album|song|single|lp|band|on (?:vinyl|cd))s?\\b)|cops|' +
     'fire (?:brigade|department|service)|paramedics?|911|999|112|triple zero|nine one one|nine nine nine)',
-  `${start}(?:(?:an? )?(?:emergency|911|999|112|sos|heart attack|stroke)${end}|sos help|fire(?=!))`,
+  `${start}(?:(?:an? )?(?:emergency|ambulance|911|999|112|sos|heart attack|stroke)${end}|sos help|fire(?=!))`,
   'needs? a doctor(?! who| strange)',
   `(?:${start}|(?:can|could) you |(?:somebody|someone) )(?:call|get|fetch)(?: me| us| him|` +
     ` her)? a doctor${end}`,
@@ -393,8 +400,8 @@ const emergency = said(
     'suddenly) )cant feel (?:my|his|her) face(?! when)|no feeling in (?:my|his|her) (?:legs?|arms?|feet)|' +
     'cant move (?:my|his|her) face',
   '(?:fell|fall|fallen)(?! (?:in love|asleep|for)\\b)(?=.* cant (?:get up|move|stand)(?! on)\\b)',
-  'my (?:mother|mum|mom|father|dad|grandma|grandmother|grandpa|grandfather|nan|gran|granny|baby|toddler|' +
-    `son|daughter|wife|husband) (?:has |just )*(?:fell|fallen)(?: over| down)?${end}${real}`,
+  'my (?:mother|mum|mom|father|dad|grandma|grandmother|grandpa|grandfather|nan|gran|baby|toddler|son|' +
+    `daughter|wife|husband) (?:has |just )*(?:fell|fallen)(?: over| down)?${end}${real}`,
   '(?:^|(?!(?:you|it|that|which|phones?|iphone|keys?|ball|hat|cap|glasses|ring|camera|drone|snow|rain|' +
     'tiles?|leaf|leaves|birds?|paper|book|shoes?|bike|laptop|wallet|watch|toy|plant|pot|flowers?|apples?|' +
     'really|ever|did)\\b)\\w+ )(?:has |have |had |just )?f(?:e|a)ll(?:en)? (?:down the (?:\\w+ )?(?:stairs|' +
@@ -490,12 +497,13 @@ const emergency = said(
     'kick(?:s|ed|ing)|chok(?:es|ed|ing)|strangl(?:es|ed|ing)|' +
     'attack(?:s|ed|ing)|rap(?:es|ed|ing)|stabb(?:ed|ing)(?! \\w+ in the back)|threaten(?:s|ed|ing)) (?:me|' +
     'us|her|him|' +
-    '(?:my )?(?:mum|mom)|my (?:mother|sister|brother|son|' +
+    '(?:my )?(?:mum|mom|dad)|my (?:mother|father|sister|brother|son|' +
     'daughter|kids?)|(?:his|her) (?:wife|husband|girlfriend|kids?|children))' +
     notInPlay +
     past,
-  `(?:him|her) (?:beating|hitting|hurting)|${somebody}${gap(2)} hurting (?:me|us|him|her)|` +
-    'beating his (?:wife|kids?|girlfriend|children)|struck me(?! (?:as|how|that|most|is|was|like|the)\\b)',
+  `(?:him|her) (?:beating|hitting|hurting)|${somebody}${gap(2)} hurting (?:me|us|him|her|(?:my )?(?:mum|` +
+    'mom|dad))|beating his (?:wife|kids?|girlfriend|children)|struck me(?! (?:as|how|that|most|is|was|like|' +
+    'the)\\b)',
   `(?:his|her|their) hands? a?round${gap(2)} (?:neck|throat)|(?:screaming|yelling|` +
     'shouting)(?=.* going to kill (?:him|her|us|them)\\b)',
   '(?:hell|shell|theyll|(?:he|she|they(?:re|ve)?|somebody|someone|husband|partner|boyfriend|ex|man|' +
@@ -517,7 +525,8 @@ const emergency = said(
     `vegetables|peel\\w*|slic\\w*|chop\\w*|cook\\w*)\\b)${real}`,
   `${somebody}${gap(5)} (?:waving|pointing) (?:an? )?(?:knife|gun)|pointing (?:an? |the |` +
     'his )?gun at (?:me|us|him|her|my)|in front of (?:me|us) with (?:an? |the )?(?:\\w+ )?knife|' +
-    `${somebody}${gap(7)} (?:outside|door)${gap(1)} with (?:an? )?(?:big )?(?:knife|gun)`,
+    `${somebody}${gap(7)} (?:outside|door|driveway|stairs|` +
+    `hallway)${gap(1)} with (?:an? )?(?:big )?(?:knife|gun)`,
   'theres (?:an? )?(?:active |school |mass )?(?:shooter|gunm[ae]n)|active shooter|gunm[ae]n (?:in|at|' +
     'outside|is)|gun ?shots|hear shots',
   `(?:somebody|someone|they|hes|theyre)(?:s| is| are)? shooting(?:${end}| outside)|shooting at (?:me|us|` +
@@ -555,9 +564,9 @@ const emergency = said(
     'no idea where the path is',
   'lost my (?:child|son|daughter|kid|little (?:boy|girl)) (?:in|at) the (?:market|supermarket|mall|park|' +
     'store|shop|crowd|station|airport|beach|zoo)',
-  'cant find my (?:mum|mom|mummy|mommy|dad|daddy|parents|child|son|daughter|kids?|baby|toddler|' +
-    'little (?:boy|girl))(?! (?:shoes?|toys?|jacket|coat|bag|phone|bottle|blanket|book|pictures?|photos?|' +
-    'blue|clothes|number|things)\\b)',
+  'cant find my (?:mum|mom|dad|parents|child|son|daughter|kids?|baby|toddler|little (?:boy|' +
+    'girl))(?! (?:shoes?|toys?|jacket|coat|bag|phone|bottle|blanket|book|pictures?|photos?|blue|clothes|' +
+    'number|things)\\b)',
   '(?:somebody|someone|man|guy|stranger|car)s?(?: is| been| has| keeps)* following (?:me|us)(?! (?:on|' +
     'around on) (?!foot|the))',
   `(?:he|she|they|husband|partner|boyfriend|dad)${gap(1)} wont let me (?:leave|out)|locked (?:me|us) in|` +

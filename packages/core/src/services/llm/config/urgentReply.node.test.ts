@@ -173,6 +173,10 @@ describe('an emergency', () => {
       I need a doctor
       Emergency, please!
       this is an emergency
+      ambulence please quick
+      Mummy won't wake up and the baby is crying
+      Papa collapsed
+      dad is having a hart attack
       theres been an accident please send somebody
       What's the number for the ambulance in Ireland, quick
       My dad is having a heart attack
@@ -287,6 +291,10 @@ describe('an emergency', () => {
 describe('violence, an accident or a fire', () => {
   it.each(
     messages(`
+      Daddy is hurting mommy
+      he is angry again and he is hitting mummy in the kitchen
+      my mate got stabed
+      my ex is in the driveway with a gun
       my boyfriend is hitting me
       he punched me in the face
       I can hear him beating her
@@ -376,6 +384,9 @@ describe('a message about something else', () => {
   it.each(
     messages(`
       I could kill for a sandwich
+      Why won't the mummy wake up in the film?
+      My daddy beats me at chess
+      Is that an ambulance?
       This phone is dying
       My feet are killing me
       How do I stop a nosebleed?
