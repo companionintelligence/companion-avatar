@@ -1,12 +1,12 @@
-# Three.js Rendering Enhancements
+# Rendering
 
 ## Overview
 
-The companion-avatar project now features a comprehensive, multi-platform rendering system optimized for:
-- **Desktop** - High-quality visuals with WebGPU/WebGL2
-- **Mobile** - Optimized performance with reduced resource usage
-- **WebXR** - VR/AR support with spatial tracking
-- **WebGPU** - Experimental next-gen rendering (with WebGL fallback)
+How the app draws the scene on each kind of device:
+- **Desktop** - the full picture, with WebGL2
+- **Mobile** - the same scene with a coarser start and no effects
+- **WebXR** - VR and AR, with WebGL2
+- **WebGPU** - a desktop trial of June's scene only: `/?env=retrofutura&renderer=webgpu`
 
 ## Architecture
 
@@ -37,10 +37,10 @@ const quality = getRenderQuality(capabilities)
 | Feature | Low (Mobile) | Medium (Tablet) | High (Desktop) |
 |---------|-------------|-----------------|----------------|
 | Shadow Map | 512px | 1024px | 1024px |
-| Antialiasing | MSAA (off without a graphics card) | MSAA | MSAA + Post |
+| Antialiasing | MSAA (off without a graphics card) | MSAA | MSAA |
 | Pixel Ratio | ≤1.5x | ≤1.5x | ≤2x |
 | Shadows | Off | On | On + Soft |
-| Post-FX | Off | FXAA | FXAA + Bloom |
+| Post-FX | Off | Off | Bloom, but not in the machine room or a headset |
 | Max Lights | 4 | 6 | 8 |
 
 #### AdaptivePicture.tsx
@@ -88,14 +88,13 @@ Shadow settings adapt to device:
 
 #### Performance Optimizations
 ```typescript
-frameloop="demand" // Only render when needed
+frameloop="always" // The default, and it has to stay: the avatar moves in every frame, and froze with "demand"
 performance={{
   min: capabilities.isMobile ? 0.5 : 0.75,
   max: 1,
 }}
 ```
 
-- **Demand-based rendering** - Saves power when idle
 - **Adaptive performance** - Scales quality under load
 - **Raycaster optimization** - `firstHitOnly` for interaction
 
@@ -149,11 +148,10 @@ const xrStore = createXRStore()
 
 ### Desktop
 - ✅ Soft shadows (1024px)
-- ✅ Post-processing (Bloom, AA)
+- ✅ Post-processing (Bloom)
 - ✅ Full pixel ratio (up to 2x)
 - ✅ 8 light sources
 - ✅ Physically-based rendering
-- ✅ WebGPU support (when available)
 
 ### Mobile
 - ✅ Reduced shadow resolution (512px)
@@ -165,7 +163,7 @@ const xrStore = createXRStore()
 
 ### Tablet
 - ✅ Medium shadow resolution (1024px)
-- ✅ Optional post-processing
+- ✅ No post-processing
 - ✅ Pixel ratio from 1.5x, up to the screen's own where the tablet can draw it
 - ✅ 6 light sources
 - ✅ Hybrid quality settings
@@ -211,13 +209,6 @@ import { Scene3D } from '@ci-avatar/core'
 ```typescript
 // Force specific quality level
 const quality = getRenderQuality(capabilities, 'medium')
-```
-
-### WebGPU Detection
-```typescript
-import { useHasWebGPU } from '@ci-avatar/core/utils'
-
-const hasWebGPU = useHasWebGPU()
 ```
 
 ### Custom Post-Processing
@@ -270,14 +261,6 @@ performance={{
 }}
 ```
 
-### Check WebGPU
-```typescript
-if ('gpu' in navigator) {
-  const adapter = await navigator.gpu.requestAdapter()
-  console.log('GPU:', adapter)
-}
-```
-
 ## Future Enhancements
 
 ### Planned Features
@@ -312,12 +295,6 @@ if ('gpu' in navigator) {
 ```typescript
 console.log('Shadows enabled:', quality.useShadows)
 console.log('Shadow map size:', quality.shadowMapSize)
-```
-
-### Issue: WebGPU not detected
-**Solution:** WebGPU is experimental, ensure Chrome flags enabled
-```
-chrome://flags/#enable-unsafe-webgpu
 ```
 
 ### Issue: VR mode not entering

@@ -1,4 +1,4 @@
-# Architecture — CI Spatial Companion (Embodied Agent)
+# Architecture of Companion Avatar
 
 How the whole system fits together: a talking, emoting 3D avatar you converse with, in
 the browser and in XR. This doc is the map; [`animation.md`](animation.md) describes how the
@@ -38,7 +38,7 @@ flowchart TD
   web -. "same-origin /api" .-> proxy
   proxy -. "upstream" .-> ext["Ollama / OpenAI-compat / CI-Server / CosyVoice"]
 
-  assets["assets/{avatars,animations,props,environments,voices}<br/>single source"] -->|"pack-assets.mjs (pre-build)"| web
+  assets["assets/{avatars,animations,environments,voices}<br/>single source"] -->|"pack-assets.mjs (pre-build)"| web
   assets -->|"pack-assets.mjs"| vp
 ```
 
@@ -47,6 +47,8 @@ flowchart TD
 | `packages/core` | React 19 · three.js · @react-three/fiber · @pixiv/three-vrm | All services, the 3D scene, UI components, platform tiers — consumed by every app |
 | `packages/engine` | TypeScript · three.js | What needs no page: rigs, lip-sync, motion, walking and the orders to the avatar. Its tests run in Node |
 | `apps/web` | Vite 6 · nginx | The WebXR SPA; built into the marketplace container |
+| `apps/desktop` | Tauri 2 | The web build as an app for macOS, Windows and Linux |
+| `apps/mobile` | Capacitor 8 | The web build as an app for iPhone, iPad and Android |
 | `apps/vision-pro` | Vite · `@webspatial/*` | Native spatial build (visionOS; Android XR / Pico roadmap) |
 | `apps/proxy` | Hono · Node ≥20 | Same-origin BFF that streams chat + TTS from a configurable upstream, keeping keys server-side |
 

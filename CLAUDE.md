@@ -44,7 +44,7 @@ pnpm test:stories
 pnpm check:stories
 ```
 
-`pnpm test` runs Vitest across six projects (see `vitest.config.ts`); Playwright e2e is
+`pnpm test` runs Vitest across ten projects (see `vitest.config.ts`); Playwright e2e is
 separate (`pnpm test:e2e`). `predev`/`prebuild` run `scripts/pack-assets.mjs`, which packs
 the shared media from `/assets` into `apps/*/public` — those copies are gitignored.
 
@@ -64,10 +64,11 @@ Playwright not to re-download browsers.
 
 ## Deployment
 
-- **Static SPA** → Cloudflare Pages, project `avatars`, at <https://avatar.ci.computer>.
-  That origin serves files only: there is no `/api` on it, so the browser is pointed at a
+- **Static SPA** → Cloudflare Pages, project `avatars`, at <https://opencompanion.org> (the main
+  address) and at the older <https://avatar.ci.computer>, which serves the same build.
+  These origins serve files only: there is no `/api` on them, so the browser is pointed at a
   backend by `dist/config.json` (written at build time by `scripts/pages-config.mjs`), and
-  the backend must allow the origin via `APP_ALLOWED_ORIGINS`.
+  the backend must allow both origins via `APP_ALLOWED_ORIGINS`.
 - **Container** → two GHCR images (nginx-served SPA + proxy); nginx reverse-proxies
   `/api/` so that path is same-origin and needs no CORS.
 
