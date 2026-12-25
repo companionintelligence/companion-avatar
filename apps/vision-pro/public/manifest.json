@@ -2,7 +2,7 @@
   "name": "Companion Avatar",
   "short_name": "Companion Avatar",
   "description": "Talk with a 3D avatar in a spatial window.",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "start_url": "/",
   "display": "standalone",
   "orientation": "any",

@@ -47,7 +47,7 @@ const env = { XR_TEAM_ID: 'ABCDE12345', XR_BUNDLE_ID: 'com.example.vision',
 
 test('visionOS uses the Apple marketing version and a separate build number', () => {
   const target = plan(env, true)
-  assert.match(target.settings, /MARKETING_VERSION = 1\.2\nCURRENT_PROJECT_VERSION = 504004\n/)
+  assert.match(target.settings, /MARKETING_VERSION = 1\.3\nCURRENT_PROJECT_VERSION = 504006\n/)
   assert.equal(target.args[0], 'build')
   assert.equal(target.args[target.args.indexOf('--version') + 1], String(candidate.build))
   const info = { CFBundleIdentifier: env.XR_BUNDLE_ID, CFBundleVersion: String(candidate.build),

@@ -29,8 +29,8 @@ android {
         applicationId "com.companionintelligence.avatar"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 504004
-        versionName "1.2.0"
+        versionCode 504006
+        versionName "1.3.0"
         // Google Play takes each versionCode once and Android installs only upwards, so a store build
         // (.github/workflows/mobile-release.yml) checks AVATAR_VERSION_CODE against the release candidate.
         // Without it the number above applies, as in the GitHub pre-release APK.
