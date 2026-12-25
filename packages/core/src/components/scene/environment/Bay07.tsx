@@ -4,7 +4,7 @@ import { Suspense, useMemo } from 'react'
 import { EnvironmentBoundary } from './StudioEnvironment'
 
 function TapeRoom() {
-  const { scene } = useGLTF('/assets/environments/bay07.glb')
+  const { scene } = useGLTF('/assets/environments/bay07-01.glb')
   const room = useMemo(() => scene.clone(true), [scene])
   const reels = useMemo(
     () => room.children.map((mount) => mount.children[0]).filter((node) => node?.name.startsWith('Rotor')),
@@ -18,7 +18,7 @@ function TapeRoom() {
       reel.rotation.z -= Math.min(dt, 0.08) * (1.7 + 0.25 * (i % 2)) * Math.max(0, Math.sin(phase))
     })
   })
-  return <primitive object={room} dispose={null} />
+  return <primitive object={room} rotation-y={-0.185} dispose={null} />
 }
 
 export function Bay07() {

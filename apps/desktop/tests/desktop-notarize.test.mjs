@@ -25,7 +25,7 @@ function rig({ identity = true } = {}) {
     chmodSync(file, 0o755);
   };
   stub('uname', 'echo Darwin');
-  stub('security', identity ? 'echo \'  1) 0000 "Developer ID Application: Test (TEAM000000)"\'' : ':');
+  stub('security', identity ? 'echo \'  1) 0000000000000000000000000000000000000000 "Developer ID Application: Test (TEAM000000)"\'' : ':');
   stub('codesign', `for a in "$@"; do case "$a" in --extract-certificates=*) cp "${dir}/cert.der" "\${a#*=}0" ;; esac; done`);
   stub('xcrun', 'case "$*" in "notarytool submit"*) echo \'{"status": "Accepted"}\' ;; esac');
   stub('spctl', ':');
@@ -51,6 +51,7 @@ test('signs, notarizes and staples the app with the hardened runtime', { skip },
     assert.match(result.stdout, /issuer: CN=Developer ID Certification Authority, OU=Apple Certification Authority/);
     assert.match(result.stdout, /warning: .*2027-02-01/);
     assert.match(calls(), /codesign --force --options runtime --timestamp --entitlements .*Entitlements\.plist/);
+    assert.match(calls(), /--sign 0{40} /);
     assert.match(calls(), /xcrun notarytool submit .*Companion Avatar\.zip --key /);
     assert.match(calls(), /xcrun stapler staple .*Companion Avatar\.app/);
     assert.match(calls(), /spctl --assess --type execute/);

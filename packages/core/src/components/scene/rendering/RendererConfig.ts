@@ -62,7 +62,8 @@ export interface RenderQuality {
  * Detect device capabilities.
  *
  * Nothing here waits, because the scene has no canvas before this answers. WebGPU is left out for that reason: the scene
- * draws with WebGL, and to look for a WebGPU adapter keeps the graphics process busy just when the scene needs it.
+ * draws with WebGL, and to look for a WebGPU adapter keeps the graphics process busy just when the scene needs it. Only a
+ * WebGPU trial looks for one (guideRenderer.ts).
  */
 export const detectCapabilities = (): DeviceCapabilities => {
   // iPadOS sends a Mac user agent (Safari and WKWebView both browse as a desktop by default), so
@@ -161,8 +162,8 @@ export const getRenderQuality = (capabilities: DeviceCapabilities, forceQuality?
       outputColorSpace: THREE.SRGBColorSpace,
       maxLights: 4,
       useShadows: false,
-      // A tall phone at this pixel ratio, with the camera at its closest (1 m, 50 degrees). Twice as fine, they looked the same
-      // even at pixel ratio 3.
+      // A tall phone at this pixel ratio, with the 50 degree camera 1 m away. Twice as fine, they looked the same even at pixel
+      // ratio 3.
       avatarPixelsPerMetre: 1400,
       drawnDetail: capabilities.isSoftwareRenderer ? 0.15 : 0.35,
       useFXAA: false,

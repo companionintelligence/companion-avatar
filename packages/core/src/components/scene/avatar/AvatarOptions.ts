@@ -49,6 +49,9 @@ export const AvatarOptions = {
   'Rocketbox Male 13': '/assets/avatars/rocketbox/Male_Adult_13.hd.glb'
 }
 
+/** June, who shows visitors round Bay 07. Her gestures and the mouth movements of her voice are made for this head and body. */
+export const JUNE = AvatarOptions['Rocketbox Female 07']
+
 /** Whether an avatar source is one of the Microsoft Rocketbox avatars, which have a Biped skeleton and their own clips. */
 export const isRocketboxAvatar = (source: string): boolean => source.includes('/rocketbox/')
 

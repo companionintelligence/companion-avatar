@@ -1,12 +1,14 @@
 # The Machine Room
 
 The companion stands in a mainframe hall of the 1970s: tape drives along the back wall, processors and disk drives down the
-sides, a desk with a terminal, and tape reels on the shelves. It is the scene the app opens on. The idea comes from the
+sides, a desk with a terminal, and tape reels on the shelves. It is the scene the web app opens on. The idea comes from the
 Metahermit GDD (`ci-metahermit/Docs/GDD.md`, §2 "The Set"): the room of a mind that grew up among these machines.
 
 ## Using it
 
 - It is the default: `sceneConfig` in `packages/core/src/components/scene/sceneTypes.ts` has `environment: 'datacenter-1970s'`.
+  The phone, desktop and Vision Pro apps open with June in Bay 07 instead, until somebody has chosen another character
+  (`inBay07` in `packages/core/src/services/llm/config/bay07.ts`).
 - `?env=none` opens the web app on the plain studio, and `?env=retrofutura` on Bay 07.
 - In code, pass a `sceneConfig` with the `environment` you want to `Viewport3D` or `Scene3D`. `<DatacenterDiorama />` alone
   draws the room in any React Three Fiber scene. `MachineRoomLight` lights a figure in it.

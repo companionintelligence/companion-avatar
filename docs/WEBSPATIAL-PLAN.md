@@ -12,7 +12,7 @@ wired that the reference monorepo (an earlier Compass codebase, now archived) ha
 | | this repo `apps/vision-pro` | reference `apps/vision-pro` |
 |---|---|---|
 | `@webspatial/react-sdk` + `vite-plugin` + `builder` | ✅ wired (`vite.config.ts`) | ❌ placeholder shell |
-| `dev:avp` / `build:avp` / `publish:avp` | ✅ | ❌ |
+| `dev:avp` / `build:avp` / `build:avp:store` | ✅ | ❌ |
 | App Store publishing doc | ✅ `APP_STORE_PUBLISHING.md` | ❌ |
 | Surface/preset abstraction | ✅ **added here** (`packages/core/src/platform`) | ✅ `packages/engine` (the pattern we borrowed) |
 | Shares avatar + services from one core lib | ✅ `@ci-avatar/core` | partial (stubs) |
@@ -76,13 +76,13 @@ just `apps/web`. Wire a `build:avp` smoke into CI (dry-run; device/simulator sta
 ### Phase 5 — Platform fan-out (2026 roadmap)
 - **Android XR / Pico / Horizon OS**: WebSpatial's export targets + the same
   `detectSurfaceSync` seam. Add surfaces + presets as SDKs land.
-- **Publish**: `publish:avp` → App Store Connect (visionOS); parallel store paths for
-  Pico/Horizon as WebSpatial adds them.
+- **Publishing** uses a verified local IPA from `build:avp:store`. Upload separately with
+  Transporter or Xcode as described in the [visionOS guide](../apps/vision-pro/APP_STORE_PUBLISHING.md).
 - **Enterprise**: on-prem agent backend via the existing BFF (`apps/proxy`) so spatial
   clients talk to a private CI-Server, not a public API.
 
 ## Open items / risks
-- **`build:avp` / `publish:avp`** need macOS + Xcode + visionOS SDK — not runnable in
+- **`build:avp` / `build:avp:store`** need macOS + Xcode + visionOS SDK — not runnable in
   headless CI; keep as a manual/device gate (Phase 4 adds a build-only dry-run).
 - **`initScene` runtime behavior** is verified to compile + stay out of the web build;
   its on-device effect needs a Vision Pro / simulator pass (Phase 2).

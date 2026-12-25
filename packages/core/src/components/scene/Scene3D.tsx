@@ -1,9 +1,11 @@
+import { XRVoiceButton } from './XRVoiceButton'
 import { Bay07 } from './environment/Bay07'
 import { OrbitControls } from '@react-three/drei'
 import { Canvas, useThree } from '@react-three/fiber'
 import { createXRStore, IfInSessionMode, XR, XROrigin, type XRStore } from '@react-three/xr'
 import { memo, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
+import type { JuneTalk } from '../../services/stt/useJuneTalk'
 import type { SceneConfig } from './sceneTypes'
 import type { useAnimationService } from '../../services/animation/useAnimationService'
 import type { useEmoteService } from '../../services/emote/useEmoteService'
@@ -28,6 +30,7 @@ import { AdaptivePicture } from './rendering/AdaptivePicture'
 import { useRendererConfig } from './rendering/useRendererConfig'
 import { configureRenderer, createWebGLContext } from './rendering/RendererConfig'
 import type { DeviceCapabilities, RenderQuality } from './rendering/RendererConfig'
+import { desktopCamera, desktopRenderer, requestsWebGPU } from './rendering/guideRenderer'
 import { PostProcessing } from './rendering/PostProcessing'
 import { XREnhancements } from './rendering/XREnhancements'
 import { installSoftShadows } from './rendering/softShadows'
@@ -60,16 +63,17 @@ interface EnvironmentLook {
 
 const ENVIRONMENT_LOOK: Record<NonNullable<SceneConfig['environment']>, EnvironmentLook> = {
   retrofutura: {
-    cameraDistance: 2.09,
+    cameraDistance: 2.27,
     portraitCameraDistance: 2.85,
-    cameraTargetDrop: 0.17,
+    cameraTargetDrop: 0.195,
     portraitCameraTargetDrop: 0.12,
     iblIntensity: 0.36,
     rigScale: 0.63
   },
   none: {
     cameraDistance: 0.5,
-    portraitCameraDistance: 0.5,
+    // Leave room for idle head motion and for the chat log above the eyes.
+    portraitCameraDistance: 1.46,
     cameraTargetDrop: 0,
     portraitCameraTargetDrop: 0,
     iblIntensity: 1,
@@ -89,6 +93,7 @@ const ENVIRONMENT_LOOK: Record<NonNullable<SceneConfig['environment']>, Environm
 }
 
 interface Scene3DProps {
+  talk?: JuneTalk
   sceneConfig: SceneConfig
   visemeService?: ReturnType<typeof useVisemeService>
   emoteService?: ReturnType<typeof useEmoteService>
@@ -106,6 +111,7 @@ export interface SceneActions {
 
 const SceneContent = ({
   sceneConfig,
+  talk,
   visemeService,
   emoteService,
   animationService,
@@ -122,15 +128,19 @@ const SceneContent = ({
   const { camera, gl, size: viewportSize } = useThree()
   const contextReturns = useContextReturns()
   const inXR = camera === gl.xr?.getCamera()
+  const drawsWithWebGPU = 'isWebGPURenderer' in gl
   const look = ENVIRONMENT_LOOK[sceneConfig.environment ?? 'none']
+  const bay = sceneConfig.environment === 'retrofutura'
   // Portrait is decided by the drawing buffer, not by a user-agent guess: the capture films
   // 1280x720 and 360x640 through the same browser build, so a UA check would call both
   // desktop and stage the 9:16 cut as a cropped 16:9.
   const isPortrait = viewportSize.height > viewportSize.width
-  // On a phone lying on its side the logo covers a quarter of the picture, and the face has to stay below it.
-  const isShort = !isPortrait && viewportSize.height < 500
+  // On a phone lying on its side the logo covers a quarter of the picture, and the face has to stay below it. June's tour
+  // shows no logo.
+  const isShort = !isPortrait && !bay && viewportSize.height < 500
   const cameraDistance = isPortrait ? look.portraitCameraDistance : look.cameraDistance
   const cameraTargetDrop = isPortrait ? look.portraitCameraTargetDrop : look.cameraTargetDrop * (isShort ? 0.3 : 1)
+  const shift = !isPortrait && bay ? -0.24 : 0
 
   // The room is already drawn while the avatar is loading
   const standIn = useMemo(() => {
@@ -138,7 +148,7 @@ const SceneContent = ({
     return guessAvatarHead({ isVRM, cameraDistance, cameraTargetDrop })
   }, [cameraDistance, cameraTargetDrop])
   const { target: camTarget, frameHead, recenter, origin } = useCameraFraming(
-    inXR ? null : camera, controlsRef, worldGroupRef, standIn
+    inXR ? null : camera, controlsRef, worldGroupRef, standIn, sceneConfig, shift
   )
 
   const inMachineRoom = sceneConfig.environment === 'datacenter-1970s'
@@ -188,17 +198,22 @@ const SceneContent = ({
 
   return (
     <XR store={store}>
-      {startQuality && <AdaptivePicture quality={startQuality} avatar={avatarRef} animation={animationService?.state} />}
+      {/* It reads the state of a WebGL context. A WebGPU trial keeps the picture that it started with. */}
+      {startQuality && !drawsWithWebGPU && (
+        <AdaptivePicture quality={startQuality} avatar={avatarRef} animation={animationService?.state} />
+      )}
       <XROrigin {...origin} />
+      {talk && <XRVoiceButton talk={talk} />}
       {inXR && <VoiceListener />}
       {!inXR && (
         <OrbitControls
           ref={controlsRef}
-          target={camTarget}
+          // Bay transitions update the live orbit target alongside the camera every frame.
+          {...(bay ? {} : { target: camTarget })}
           enablePan={true}
           enableZoom={true}
           enableRotate={true}
-          minDistance={1}
+          minDistance={bay ? 0.5 : 1}
           maxDistance={10}
           {...look.orbit}
         />
@@ -254,7 +269,7 @@ const SceneContent = ({
           the figure stops floating. Skipped when shadows are off — a mesh that
           can never darken is just an extra draw call. */}
       {useShadows && (
-        // 4 mm above the machine room's own floor. At the same height the two would tear the shadow into stripes.
+        // 4 mm above the floor of a room. At the same height the two would tear the shadow into stripes.
         <mesh receiveShadow rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.004, 0]}>
           <planeGeometry args={[8, 8]} />
           <shadowMaterial transparent opacity={0.32} />
@@ -277,13 +292,15 @@ const SceneContent = ({
             ttsService={ttsService}
             onHeadLocated={frameHead}
             onToonShaded={setIsToon}
+            presenter={bay}
             cameraDistance={cameraDistance}
             cameraTargetDrop={cameraTargetDrop}
             // Only a headset puts the person in the room with the voice. On a screen
             // HRTF just makes a centred figure sound off-axis.
             spatialAudio={inXR}
             selfShadows={quality.avatarSelfShadows}
-            pixelsPerMetre={quality.avatarPixelsPerMetre}
+            // Bay 07 has a close-up from 0.7 m. A phone, whose picture is smaller, has enough for that already.
+            pixelsPerMetre={quality.avatarPixelsPerMetre / (bay && (capabilities.isDesktop || capabilities.isTablet) ? 0.7 : 1)}
             drawnDetail={quality.drawnDetail}
             inRoom={(sceneConfig.environment ?? 'none') !== 'none'}
           />
@@ -291,10 +308,11 @@ const SceneContent = ({
       </group>
 
       {/* Post-processing effects for enhanced visuals */}
-      <PostProcessing 
-        // Not in the machine room: the composer draws into its own buffers, where three applies no tone curve, so everything
-        // brighter than 1 on a face is cut off to white. The room's glow is painted in already.
-        enabled={!inMachineRoom}
+      <PostProcessing
+        // Not in a headset, and not with WebGPU, which the composer cannot use. Not in the machine room either: the composer
+        // draws into its own buffers, where three applies no tone curve, so everything brighter than 1 on a face is cut off
+        // to white. The room's glow is painted in already.
+        enabled={!inXR && !drawsWithWebGPU && !inMachineRoom}
         quality={effectsQuality.useShadows ? 'high' : effectsQuality.useFXAA ? 'medium' : 'low'}
         isMobile={capabilities ? !capabilities.isDesktop : false}
       />
@@ -302,17 +320,19 @@ const SceneContent = ({
   )
 }
 
-const Scene3DComponent = ({ sceneConfig, visemeService, emoteService, animationService, ttsService, setXRStore, onSceneActionsReady }: Scene3DProps) => {
+const Scene3DComponent = ({ talk, sceneConfig, visemeService, emoteService, animationService, ttsService, setXRStore, onSceneActionsReady }: Scene3DProps) => {
   // The XR store is an external state container. Recreating it on every render
   // makes the parent callback fire again, which recreates the store and can
   // spiral into a maximum-update-depth loop in the canonical app.
   // The emulator starts on any page served from localhost, and every native shell is. Left on, it
   // rewrites the user agent and the layout inside the app. A shell has no WebXR to emulate anyway.
-  const store = useMemo(() => createXRStore(isNativeShell() ? { emulate: false } : undefined), [])
+  // In a WebGPU trial it would pass for a headset, and those stay with WebGL (see guideRenderer).
+  const store = useMemo(() => createXRStore(isNativeShell() || requestsWebGPU() ? { emulate: false } : undefined), [])
   const { capabilities, quality, startQuality } = useRendererConfig()
   const worldGroupRef = useRef<THREE.Group>(null)
   const recenterSceneRef = useRef<(() => void) | undefined>(undefined)
   const [worldScale, setWorldScale] = useState(1)
+  const [trialCamera] = useState(desktopCamera)
 
   useEffect(() => {
     if (setXRStore) {
@@ -341,33 +361,30 @@ const Scene3DComponent = ({ sceneConfig, visemeService, emoteService, animationS
     onSceneActionsReady(actions)
   }, [onSceneActionsReady])
 
-  // The device could not be read
-  if (!capabilities || !quality) {
-    return (
-      <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'transparent' }}>
-        <GraphicsFallback />
-      </div>
-    )
-  }
+  if (!capabilities || !quality || !capabilities.hasWebGL2) return <GraphicsFallback />
 
   // Create context based on capabilities
   const glConfig = createWebGLContext(capabilities, quality)
+  const desktopGPU = capabilities.isDesktop && sceneConfig.environment === 'retrofutura' && requestsWebGPU()
 
   return (
     <div style={{ width: '100%', height: '100%', position: 'relative' }}>
       <Canvas        
-        camera={{ position: [0, 1.6, 3], fov: 50 }}
+        camera={desktopGPU ? trialCamera : { position: [0, 1.6, 3], fov: 50 }}
         style={{ background: 'transparent' }}
         // By name: for `true` the canvas asks three for a kind of shadow it no longer has, and gets hard, jagged edges. Also
         // while they are off, because the shaders are made for one kind, and would all be made again.
         shadows={{ enabled: quality.useShadows, type: THREE.PCFShadowMap }}
         dpr={quality.pixelRatio}
-        gl={glConfig}
+        gl={desktopGPU ? desktopRenderer(glConfig) : glConfig}
         onCreated={(state) => {
+          state.gl.domElement.dataset.renderer ??= 'webgl2'
           // `firstHitOnly` is a three-mesh-bvh extension, not part of three's Raycaster type.
           ;(state.raycaster as THREE.Raycaster & { firstHitOnly?: boolean }).firstHitOnly = true
         }}
-        fallback={<GraphicsFallback />}
+        // WebKit exposes canvas children to VoiceOver even while rendering.
+        // The capability gate above handles actual WebGL failures.
+        fallback={<span>3D avatar scene</span>}
         // NOTE: frameloop must stay "always" (the default). The avatar pipeline animates every
         // frame — mixer, blink, gaze, lip-sync, spring bones — none of which call invalidate().
         // Under frameloop="demand" the whole avatar froze at rest and only ticked while the
@@ -381,6 +398,7 @@ const Scene3DComponent = ({ sceneConfig, visemeService, emoteService, animationS
             wait would suspend the page around it too, and a tap there, such as on Mic, could be lost. */}
         <Suspense fallback={null}>
           <SceneContent
+            talk={talk}
             sceneConfig={sceneConfig}
             visemeService={visemeService}
             emoteService={emoteService}

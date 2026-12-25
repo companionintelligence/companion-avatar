@@ -1,8 +1,8 @@
 name: avatar-companion
 title: Companion Avatar
 base: core24
-# Keep in step with apps/desktop/src-tauri/tauri.conf.json: scripts/snap-config.test.mjs fails when they differ.
-version: '0.3.0'
+# Keep in step with apps/desktop/src-tauri/tauri.conf.json: scripts/distribution-config.test.mjs fails when they differ.
+version: '1.2.0'
 summary: Embodied AI companion with a 3D avatar, voice and chat
 description: |
   Companion Avatar is a 3D avatar you talk to. It starts in demo mode, with a scripted avatar, and
@@ -46,6 +46,8 @@ parts:
   avatar-companion:
     plugin: nil
     source: .
+    build-environment:
+      - VITE_XR_PACKAGE: desktop
     build-snaps:
       - node/22/stable
       - rustup/latest/stable
@@ -63,18 +65,29 @@ parts:
       - libayatana-appindicator3-1
       - libwebkit2gtk-4.1-0
     override-build: |
-      set -eux
+      set -eu
       rustup default stable
       # The desktop build runs cargo in apps/desktop/src-tauri, which pins its Rust in rust-toolchain.toml.
       rustup toolchain install "$(sed -n 's/^channel = "\(.*\)"$/\1/p' apps/desktop/src-tauri/rust-toolchain.toml)" --profile minimal
       # The node snap's global folder is read-only, so pnpm runs through npx, at the version
-      # package.json pins (scripts/snap-config.test.mjs keeps the two in step).
+      # package.json pins (scripts/distribution-config.test.mjs keeps the two in step).
       pnpm() { npx --yes pnpm@10.28.2 "$@"; }
+      node apps/mobile/scripts/check-release.mjs
       pnpm install --frozen-lockfile
       pnpm --filter @ci-avatar/web build
       cd apps/desktop
-      pnpm run notices
+      AVATAR_NOTICES_STRICT=1 pnpm run notices
+      node scripts/store-payload.mjs
       # The web app is already built above, so the Tauri build skips its own beforeBuildCommand,
       # as native-release.yml does.
       pnpm exec tauri build --ci --bundles deb --config '{"build":{"beforeBuildCommand":""}}'
-      dpkg -x src-tauri/target/release/bundle/deb/*.deb "$CRAFT_PART_INSTALL"
+      set -- src-tauri/target/release/bundle/deb/*.deb
+      [ "$#" -eq 1 ] && [ -f "$1" ] || { echo "Expected one Tauri DEB" >&2; exit 1; }
+      test "$(dpkg-deb -f "$1" Architecture)" = amd64
+      test "$(dpkg-deb -f "$1" Version)" = "$(node -p "require('./package.json').version")"
+      dpkg-deb -x "$1" "$CRAFT_PART_INSTALL"
+      test -x "$CRAFT_PART_INSTALL/usr/bin/avatar-companion-desktop"
+      for credit in react-ai-voice-avatar Rocketbox Kokoro-82M; do
+        find "$CRAFT_PART_INSTALL/usr" -name THIRD-PARTY-NOTICES.txt -exec grep -lF "$credit" {} \; | grep -q .
+      done
+      find "$CRAFT_PART_INSTALL/usr" -name LICENSE.txt -exec grep -lF PolyForm {} \; | grep -q .

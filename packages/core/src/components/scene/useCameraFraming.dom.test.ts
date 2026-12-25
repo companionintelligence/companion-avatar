@@ -144,7 +144,26 @@ it('keeps XR at floor height on recenter and restores portrait framing when leav
   expect(camera.position.toArray()).toEqual([0, 1.7, -0.5])
 })
 
-it('follows a phone that is turned while the avatar is loading, and leaves the view alone once it is there', () => {
+it('drops the landscape composition offset in portrait and keeps the headset centred', () => {
+  const camera = new THREE.PerspectiveCamera(50)
+  const controls = { current: null }
+  const world = { current: new THREE.Group() }
+  const { result, rerender } = renderHook(
+    ({ shift, xr }) => useCameraFraming(xr ? null : camera, controls, world, standIn, {}, shift),
+    { initialProps: { shift: -0.24, xr: false } }
+  )
+  act(() => result.current.frameHead([0, 1.4, 0], [0, 1.6, 2.27]))
+  act(() => result.current.recenter())
+  expect(result.current.target[0]).toBe(-0.24)
+  expect(result.current.origin.position[0]).toBe(0)
+  rerender({ shift: 0, xr: false })
+  expect(result.current.target[0]).toBe(0)
+  rerender({ shift: -0.24, xr: true })
+  expect(result.current.target[0]).toBe(0)
+  expect(result.current.origin.rotation[1]).toBe(0)
+})
+
+it('follows a phone that is turned while the avatar is loading, and only the avatar once it is there', () => {
   const camera = new THREE.PerspectiveCamera()
   const [controls, world] = [{ current: null }, { current: new THREE.Group() }]
   const { result, rerender } = renderHook(({ view }) => useCameraFraming(camera, controls, world, view), {

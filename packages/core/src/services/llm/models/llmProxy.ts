@@ -13,7 +13,7 @@
 import { askToSend, ConsentDeclinedError, consentApplies, serverDestination } from '../../consent/remoteConsent'
 import { linkSignals, readLatestInterrupt } from '../llmInterrupt'
 import type { LLMParams, LLMResult } from '../llmTypes'
-import { createBreathSplitter } from './breathSplit'
+import { createBreathSplitter, MIN_BREATH_LENGTH } from './breathSplit'
 
 export async function llmProxy(params: LLMParams): Promise<LLMResult> {
   const {
@@ -42,6 +42,7 @@ export async function llmProxy(params: LLMParams): Promise<LLMResult> {
     return { success: false, error: new ConsentDeclinedError(serverDestination(llmUrl)?.name ?? llmUrl) }
   }
 
+  if (requestSignal.aborted || latest() > interrupt) return { success: false, error: new Error('interrupted') }
   setThinking?.(true)
 
   const rcounter = 1000
@@ -68,7 +69,11 @@ export async function llmProxy(params: LLMParams): Promise<LLMResult> {
     }
 
     if (fragment) {
-      const breath = splitter.push(fragment)
+      let breath = splitter.push(fragment)
+      // A server may emit the entire opening sentence as a single SSE event.
+      // Do not wait for a second punctuation mark or a remote stream close.
+      if (breath === null && fragmentCounter === 0 && fullResponse.length >= MIN_BREATH_LENGTH &&
+          /[.!?。！？]\s*$/u.test(fragment)) breath = splitter.finish()
       if (breath !== null) emitBreath(breath)
     }
 
@@ -113,57 +118,58 @@ export async function llmProxy(params: LLMParams): Promise<LLMResult> {
     const reader = response.body.getReader()
     const decoder = new TextDecoder()
     let buffer = ''
-    let aborted = false
+    const stop = () => { void reader.cancel().catch(() => {}) }
+    requestSignal.addEventListener('abort', stop, { once: true })
+    try {
+      readStream: while (!requestSignal.aborted && latest() <= interrupt) {
+        const { done, value } = await reader.read()
+        if (done || requestSignal.aborted || latest() > interrupt) break
+        buffer += decoder.decode(value, { stream: true })
+        // Accept LF and CRLF even when the delimiter spans reads.
+        let sep: RegExpExecArray | null
+        while ((sep = /\r?\n\r?\n/.exec(buffer))) {
+          const frame = buffer.slice(0, sep.index)
+          buffer = buffer.slice(sep.index + sep[0].length)
+          for (const line of frame.split('\n')) {
+            const trimmed = line.trim()
+            if (!trimmed.startsWith('data:')) continue
+            const data = trimmed.slice(5).trim()
+            if (!data) continue
 
-    while (true) {
-      if (latest() > interrupt) {
-        controller.abort()
-        aborted = true
-        break
-      }
+            let event: { type?: string; content?: string; message?: string }
+            try {
+              event = JSON.parse(data)
+            } catch {
+              continue
+            }
 
-      const { done, value } = await reader.read()
-      if (done) break
-
-      buffer += decoder.decode(value, { stream: true })
-
-      // SSE frames are separated by a blank line; each frame has `data:` lines.
-      let sep: number
-      while ((sep = buffer.indexOf('\n\n')) >= 0) {
-        const frame = buffer.slice(0, sep)
-        buffer = buffer.slice(sep + 2)
-
-        for (const line of frame.split('\n')) {
-          const trimmed = line.trim()
-          if (!trimmed.startsWith('data:')) continue
-          const data = trimmed.slice(5).trim()
-          if (!data) continue
-
-          let event: { type?: string; content?: string; message?: string }
-          try {
-            event = JSON.parse(data)
-          } catch {
-            continue
-          }
-
-          if (event.type === 'chunk' && event.content) {
-            fullResponse += event.content
-            breathHelper(event.content, false)
-          } else if (event.type === 'error') {
-            setThinking?.(false)
-            return { success: false, error: new Error(event.message || 'proxy error') }
-          } else if (event.type === 'done') {
-            aborted = false
+            if (requestSignal.aborted || latest() > interrupt) break readStream
+            if (event.type === 'chunk' && typeof event.content === 'string' && event.content) {
+              fullResponse += event.content
+              breathHelper(event.content, false)
+            } else if (event.type === 'error') {
+              setThinking?.(false)
+              return { success: false, error: new Error(event.message || 'proxy error') }
+            } else if (event.type === 'done') {
+              break readStream
+            }
           }
         }
       }
+    } finally {
+      requestSignal.removeEventListener('abort', stop)
+      stop()
     }
 
+    if (requestSignal.aborted || latest() > interrupt) {
+      controller.abort()
+      setThinking?.(false)
+      return { success: false, error: new Error('interrupted') }
+    }
     updateMessages?.(userMessage, fullResponse)
     setThinking?.(false)
     breathHelper(null, true)
 
-    if (aborted) return { success: false, error: new Error('interrupted') }
     return { success: true, fullResponse }
   } catch (err) {
     setThinking?.(false)

@@ -12,6 +12,7 @@ import { isRememberedConnection, verifiedConnectionKey } from './verifiedConnect
  * - A server the user has checked before (see `verifiedConnections`) is checked again, quietly,
  *   with the same check the button runs. Only a passing check changes the state; a failure leaves
  *   it Unverified, and the user can run Check connection as before.
+ * - The guide can request that same check for its own /api/chat route on first launch.
  * - Anything else stays Unverified until the user checks it. When the saved settings move to such a
  *   server, the state drops to Unverified: what a check or the demo established was about another.
  *
@@ -20,7 +21,8 @@ import { isRememberedConnection, verifiedConnectionKey } from './verifiedConnect
  */
 export function useRememberedConnection(
   settings: LLMConfig,
-  onActivationStateChange?: (state: ActivationState) => void
+  onActivationStateChange?: (state: ActivationState) => void,
+  checkLocalGuide = false
 ): void {
   const provider = settings.llm_provider
   const target = connectionTargetFor(settings)
@@ -43,7 +45,11 @@ export function useRememberedConnection(
       return
     }
     const checked = { url: targetUrl, model: targetModel }
-    if (!isRememberedConnection(provider, checked)) {
+    // The hosted guide and its authenticated bridge share an origin. Only probe
+    // that fixed relative URL on first visit. Never probe a user-entered host.
+    const localGuide = checkLocalGuide && provider === 'proxy' && targetUrl === '/api/chat'
+    if (localGuide && moved) onActivationStateChange?.('unverified')
+    if (!localGuide && !isRememberedConnection(provider, checked)) {
       if (moved) onActivationStateChange?.('unverified')
       return
     }
@@ -61,5 +67,5 @@ export function useRememberedConnection(
     return () => {
       cancelled = true
     }
-  }, [provider, targetUrl, targetModel, onActivationStateChange])
+  }, [provider, targetUrl, targetModel, onActivationStateChange, checkLocalGuide])
 }

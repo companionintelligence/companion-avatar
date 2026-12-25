@@ -1,5 +1,5 @@
 """
-Builds the machine room the companion stands in: the 1970s mainframe hall that the app opens on.
+Builds the machine room the companion stands in: the 1970s mainframe hall that the web app opens on.
 
     blender --background --python-exit-code 1 --python scripts/machine-room.py -- <out folder> [look|draft|final]
 

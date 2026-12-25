@@ -21,6 +21,12 @@
         self.GPUShaderStage = { VERTEX: 1, FRAGMENT: 2, COMPUTE: 4 };
       }
     </script>
+    <!-- The page carries the machine room and no other. A native app would open on June's room. -->
+    <script>
+      const address = new URL(location.href);
+      address.searchParams.set('env', 'datacenter-1970s');
+      history.replaceState(null, '', address);
+    </script>
     <script type="module" src="/src/bench.tsx"></script>
   </body>
 </html>

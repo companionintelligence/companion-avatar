@@ -58,7 +58,7 @@ name: Native release
 #   AZURE_SIGNING_ACCOUNT, AZURE_CERTIFICATE_PROFILE (the names Companion-Hub uses)
 #
 # The repository is public and anyone can unpack these binaries, so the builds are keyless: no
-# VITE_* or APP_* build variable at all, so no API key, no Sentry DSN and no server address. The
+# credentials or inference server. The optional public XR address allows opt-in error codes. The
 # apps start in demo mode, and a user points them at their own server in Settings.
 
 on:
@@ -131,6 +131,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Match the candidate across native platforms
+        run: node apps/mobile/scripts/check-release.mjs
       - name: Check the tag and the app versions
         id: check
         env:
@@ -217,22 +219,24 @@ jobs:
           pnpm --filter @ci-avatar/desktop test:native
           pnpm --filter @ci-avatar/mobile test:native
 
-      # Built once, here, and handed to every app job, so every app carries the same bundle.
+      # Keep the mobile store worker and diagnostics channel separate from the desktop payload.
       - name: Build the web app
+        env:
+          VITE_XR_SENTRY_DSN: ${{ vars.XR_SENTRY_DSN }}
+          VITE_XR_PACKAGE: desktop
         run: pnpm --filter @ci-avatar/web build
 
-      - name: Check the web app carries no key, DSN or server address
+      - name: Verify the selected public project and bundled assets
+        env:
+          VITE_XR_SENTRY_DSN: ${{ vars.XR_SENTRY_DSN }}
+          VITE_XR_PACKAGE: desktop
         run: |
           set -euo pipefail
           dist=apps/web/dist
+          node apps/desktop/scripts/store-payload.mjs --assets
           test -f "$dist/index.html"
           if [ -e "$dist/config.json" ]; then
             echo "::error::dist/config.json would fix a server address into the apps."
-            exit 1
-          fi
-          # Same check as test.yml: with no DSN the Sentry SDK must fold out of the bundle.
-          if grep -rlE "captureException|ingest\.sentry\.io" "$dist" --include='*.js'; then
-            echo "::error::The Sentry SDK is in the bundle."
             exit 1
           fi
           for file in avatars/25-1-3_CI_model_male_Greg.hd.glb avatars/humgen-aria-03.vrm avatars/vrm/yuki.vrm \
@@ -271,6 +275,24 @@ jobs:
           name: notices
           path: notices
           if-no-files-found: error
+          retention-days: 3
+
+      - name: Build Android-specific web payload
+        if: inputs.android_signing != 'skip'
+        env:
+          VITE_XR_SENTRY_DSN: ${{ vars.XR_SENTRY_DSN }}
+          VITE_XR_PACKAGE: mobile
+        run: |
+          set -euo pipefail
+          pnpm --filter @ci-avatar/mobile build:web:store
+          node apps/desktop/scripts/store-payload.mjs --assets
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: inputs.android_signing != 'skip'
+        with:
+          name: android-web-dist
+          path: apps/web/dist
+          if-no-files-found: error
+          compression-level: 1
           retention-days: 3
 
   desktop:
@@ -346,7 +368,10 @@ jobs:
           # cargo there, so install that toolchain and give it the cross targets, not just stable.
           pinned="$(sed -n 's/^channel = "\(.*\)"$/\1/p' "$TAURI_DIR/rust-toolchain.toml")"
           rustup toolchain install "$pinned" --profile minimal
-          if [ -n "$RUST_TARGETS" ]; then rustup target add --toolchain "$pinned" $RUST_TARGETS; fi
+          if [ -n "$RUST_TARGETS" ]; then
+            read -r -a targets <<< "$RUST_TARGETS"
+            rustup target add --toolchain "$pinned" "${targets[@]}"
+          fi
           rustc +"$pinned" --version
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -368,7 +393,8 @@ jobs:
           printf '%s' '{"build":{"beforeBuildCommand":""}}' > "$RUNNER_TEMP/prebuilt-web.json"
           cd apps/desktop
           pnpm run icons
-          pnpm exec tauri build --ci --config "$RUNNER_TEMP/prebuilt-web.json" $BUILD_ARGS
+          read -r -a args <<< "$BUILD_ARGS"
+          pnpm exec tauri build --ci --config "$RUNNER_TEMP/prebuilt-web.json" "${args[@]}"
 
       - name: Check the macOS app
         if: runner.os == 'macOS'
@@ -506,7 +532,7 @@ jobs:
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: web-dist
+          name: android-web-dist
           path: apps/web/dist
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -655,6 +681,7 @@ jobs:
             grep -Fq "   $file" "$RUNNER_TEMP/apk.txt" || { echo "::error::$file is not in the APK."; exit 1; }
           done
           node apps/mobile/scripts/check-16kb.mjs "$apk"
+          python3 -B apps/mobile/scripts/check_payload.py apps/web/dist "$apk"
 
       - name: Collect the APK
         env:

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Companion Avatar
+Comment=Talk to a 3D companion using voice or text
+Exec=avatar-companion-desktop
+Icon=computer.ci.avatar
+Terminal=false
+Categories=Utility;
+StartupWMClass=avatar-companion-desktop

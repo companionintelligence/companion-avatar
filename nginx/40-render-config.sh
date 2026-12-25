@@ -58,6 +58,10 @@ tts_mode="$(json_string "${APP_TTS_MODE:-browser}")"
 tts_voice="$(json_string "${APP_TTS_VOICE:-}")"
 stt_remote="$(json_bool "${APP_STT_REMOTE:-false}")"
 
+# Only deployments paired with a PCM16-capable /api/stt should opt in.
+stt_extra=''
+if [ "$(json_bool "${APP_STT_PCM16:-false}")" = true ]; then stt_extra=', "pcm16": true'; fi
+
 cat > "$RENDER_CONFIG_OUT" <<EOF
 {
   "llm": {
@@ -72,7 +76,7 @@ cat > "$RENDER_CONFIG_OUT" <<EOF
     "voice": "${tts_voice}"
   },
   "stt": {
-    "remote": ${stt_remote}
+    "remote": ${stt_remote}${stt_extra}
   }
 }
 EOF

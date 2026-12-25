@@ -3,10 +3,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { BoundaryTimeline } from '@ci-avatar/engine'
 
+import { faceMode, FaceTrack } from '../face/neuralSpeech'
+import { openTimedStream, playTimedStream, timedPcm, type TimedStream } from './timedStream'
 import { getAudioGraph } from './audioGraph'
 import { mark as markLatency } from '../telemetry/latency'
 
-import { juneRecording } from '../llm/config/bay07'
+import { isIOSShell } from '../../config/nativeShell'
+import { inBay07, juneRecording } from '../llm/config/bay07'
 import { cleanText } from './textUtils'
 import { createSyntheticSpeechWav, syntheticSpeechDuration, syntheticWordTimings } from './syntheticSpeech'
 import { type TTSConfig, type WhisperData, defaultTTSConfig, voiceFor } from './ttsConfig'
@@ -54,6 +57,8 @@ interface QueuedMessage {
   generation?: Promise<void>
   audio?: ArrayBuffer
   whisperData?: WhisperData
+  stream?: TimedStream
+  motion?: FaceTrack
   /** Word/viseme timings from a timing-capable upstream (Tier A). */
   timings?: { words: string[]; wtimes: number[]; wdurations: number[]; visemes?: string[]; vtimes?: number[]; vdurations?: number[] }
   error?: string
@@ -80,6 +85,7 @@ export interface SpeechTimings {
   vtimes?: number[]
   vdurations?: number[]
   revision: number
+  motion?: FaceTrack
 }
 
 let globalId = 0
@@ -392,10 +398,13 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
     async (message: QueuedMessage) => {
       // The address is read once, so the person is asked about the server the reply is sent to.
       const url = voiceRouteUrl('/api/tts/timed')
+      const mode = faceMode(globalThis.location?.search ?? '', inBay07())
+      const motion = (mode === 'neural' || mode === 'hybrid') &&
+        (url === '/api/tts/timed' || url === globalThis.location?.origin + '/api/tts/timed')
       if (consentApplies()) await allowSpeech(url, message.controller.signal)
       const response = await fetch(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Accept: timedPcm + (motion ? ';face=arkit52-v1' : '') + ', application/json' },
         // As in remote mode: no voice unless one is configured, so the proxy's APP_TTS_VOICE decides.
         body: JSON.stringify({ text: message.text, ...(voice ? { voice } : {}), format: 'wav' }),
         signal: message.controller.signal,
@@ -407,6 +416,20 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
       }
       if (!response.ok) {
         throw new Error(`Timed TTS API error: ${response.status} ${response.statusText}`)
+      }
+
+      if (response.body && response.headers?.get?.('content-type')?.split(';')[0].trim() === timedPcm) {
+        message.stream = await openTimedStream(response.body, message.controller.signal)
+        message.timings = message.stream.timings
+        if (mode) {
+          const { timings, frames, rate } = message.stream
+          message.motion = new FaceTrack(mode)
+          if (motion && typeof timings.faceId === 'string') {
+            void message.motion.load(timings.faceId, frames / rate, message.controller.signal)
+          }
+        }
+        markLatency('tts-first-byte')
+        return
       }
 
       const payload = (await response.json()) as {
@@ -490,7 +513,13 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
           const recording = config.bayTour && juneRecording(message.text)
           if (recording) {
             try {
-              const res = await fetch(recording, { signal: message.controller.signal })
+              // Capacitor iOS serves ordinary MP3s as URLResponse. WebKit
+              // reports status 0 and no MIME header, dropping the packaged voice.
+              // An open range returns the whole file as HTTP 206 with its MIME type.
+              const res = await fetch(recording, {
+                signal: message.controller.signal,
+                ...(isIOSShell() ? { headers: { Range: 'bytes=0-' } } : {})
+              })
               if (res.ok && res.headers.get('Content-Type')?.startsWith('audio/')) {
                 message.audio = await res.arrayBuffer()
               }
@@ -598,22 +627,49 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
         console.log(`Playing message ${nextMessage.id}`)
         generateAhead()
 
-        // Announce the utterance. Word timings start EMPTY on purpose: the old
-        // code fabricated them here from a 150-WPM guess plus `Math.random()`
-        // inter-word pauses, which drifted more than a second across a long
-        // sentence. Real timings arrive below — from the engine's own boundary
-        // events, or from a timing-capable upstream — and are published through
-        // `getSpeechTimings()` as they land.
-        speechTimingsRef.current = nextMessage.timings
-          ? { ...nextMessage.timings, revision: ++timingRevisionRef.current }
-          : null
-        if (onSpeechStart) {
-          onSpeechStart(nextMessage.text, nextMessage.timings ?? { words: [], wtimes: [], wdurations: [] })
+        const announce = () => {
+          speechTimingsRef.current = nextMessage.timings
+            ? { ...nextMessage.timings, motion: nextMessage.motion, revision: ++timingRevisionRef.current }
+            : null
+          onSpeechStart?.(nextMessage.text, nextMessage.timings ?? { words: [], wtimes: [], wdurations: [] })
         }
 
         try {
-          // Handle different TTS modes for playback
-          if (config.mode === 'browser' && !nextMessage.audio?.byteLength) {
+          // Do not animate queued breaths while their first audio block is still in flight.
+          const stream = nextMessage.stream
+          if (!stream) announce()
+          if (stream) {
+            const graph = getAudioGraph()
+            if (!graph) {
+              stream.close()
+              throw new Error('Audio graph unavailable')
+            }
+            try {
+              await playTimedStream(
+                stream,
+                graph,
+                window.globalTTSVolume ?? config.volume,
+                (at) => {
+                  activeContextRef.current = graph.context
+                  analyserNodeRef.current = graph.analyser
+                  playbackStartTimeRef.current = at
+                  currentSpeechDurationRef.current = stream.frames / stream.rate
+                  currentSpeechTextRef.current = nextMessage.text
+                  markLatency('first-audio')
+                  announce()
+                  bumpRevision()
+                },
+                (seconds) => { playbackStartTimeRef.current += seconds }
+              )
+            } finally {
+              if (generationRef.current === myGeneration) {
+                analyserNodeRef.current = null
+                speechTimingsRef.current = null
+                currentSpeechTextRef.current = ''
+                bumpRevision()
+              }
+            }
+          } else if (config.mode === 'browser' && !nextMessage.audio?.byteLength) {
             await new Promise<void>((resolve, reject) => {
               const utterance = new SpeechSynthesisUtterance(nextMessage.text)
               utterance.rate = config.speed
@@ -730,6 +786,7 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
   }, [
     startGeneration,
     generateAhead,
+    publishTimings,
     config.speed,
     config.pitch,
     config.volume,
@@ -856,7 +913,9 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
 
   // Cleanup requests and worker on unmount
   useEffect(() => {
+    const generation = generationRef
     return () => {
+      generation.current++
       for (const message of messageQueue.current) message.controller.abort()
       workerRef.current?.terminate()
       workerRef.current = null

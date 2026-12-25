@@ -131,6 +131,7 @@ exported=("$WORK"/export/*.ipa)
 [[ -f "${exported[0]}" ]] || die "the export produced no IPA"
 IPA="$WORK/avatar-companion-ios-$APP_VERSION-$IOS_BUILD_NUMBER.ipa"
 cp "${exported[0]}" "$IPA"
+python3 -B "$MOBILE_DIR/scripts/check_payload.py" "$REPO_ROOT/apps/web/dist" "$IPA"
 
 mkdir -p "$WORK/ipa"
 unzip -q "$IPA" -d "$WORK/ipa"

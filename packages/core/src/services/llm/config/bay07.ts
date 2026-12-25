@@ -1,6 +1,17 @@
-/** An explicit scene deep link. It never chooses a server or stores a character preference. */
-export const inBay07 = () =>
-  typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('env') === 'retrofutura'
+import { isNativeShell } from '../../../config/nativeShell'
+
+/** Explicit room links always win. Returning visitors keep their chosen character. */
+export function inBay07(): boolean {
+  if (typeof window === 'undefined') return false
+  const room = new URLSearchParams(window.location.search).get('env')
+  if (room !== null) return room === 'retrofutura'
+  if (!isNativeShell() && import.meta.env.VITE_JUNE_STORE !== 'true' && import.meta.env.VITE_MOBILE_STORE_BUILD !== 'true') return false
+  try {
+    return !window.localStorage.getItem('ci_avatar_selected_model')?.trim()
+  } catch {
+    return true
+  }
+}
 
 export const operatorPrompt =
   'You play June, the woman operating Bay 07, a fictional 1976 computer room. You are an AI guide. Give a warm, precise reply in one or two short spoken sentences. The visitor can see six twin-reel tape drives, an amber status panel and two green monitors. Explain one tangible detail at a time. Never claim to have accessed real records or controlled hardware.'

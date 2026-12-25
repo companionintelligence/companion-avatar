@@ -115,7 +115,8 @@ test('the desktop crate pins Rust 1.99.1 or later, which builds on macOS 27.2.1'
 test('the release workflow gives the pinned toolchain the macOS cross targets', () => {
   // Targets added to stable alone are not seen by cargo in src-tauri, which uses the pinned one.
   assert.match(releaseWorkflow, /rustup toolchain install "\$pinned"/);
-  assert.match(releaseWorkflow, /rustup target add --toolchain "\$pinned" \$RUST_TARGETS/);
+  assert.ok(releaseWorkflow.includes('read -r -a targets <<< "$RUST_TARGETS"'));
+  assert.ok(releaseWorkflow.includes('rustup target add --toolchain "$pinned" "${targets[@]}"'));
 });
 
 test('desktop bundles carry the third-party notices and the licence', () => {

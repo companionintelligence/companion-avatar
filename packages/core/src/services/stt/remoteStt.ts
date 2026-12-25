@@ -10,6 +10,16 @@
 import { voiceRouteUrl } from '../../config/proxyRoute'
 import { askToSend, consentApplies } from '../consent/remoteConsent'
 
+function signed16(audio: ArrayBuffer): ArrayBuffer {
+  const samples = new Float32Array(audio)
+  const pcm = new DataView(new ArrayBuffer(samples.length * 2))
+  for (let i = 0; i < samples.length; i++) {
+    const sample = Number.isFinite(samples[i]) ? samples[i] : 0
+    pcm.setInt16(i * 2, Math.max(-32768, Math.min(32767, Math.round(sample * 32768))), true)
+  }
+  return pcm.buffer
+}
+
 export interface RemoteSttResult {
   text: string
   ok: boolean
@@ -24,7 +34,7 @@ export interface RemoteSttResult {
 export async function transcribeRemote(
   audio: ArrayBuffer,
   sampleRate: number,
-  options: { language?: string; signal?: AbortSignal; url?: string } = {}
+  options: { language?: string; signal?: AbortSignal; url?: string; pcm16?: boolean } = {}
 ): Promise<RemoteSttResult> {
   const params = new URLSearchParams({ sampleRate: String(Math.round(sampleRate)) })
   if (options.language) params.set('language', options.language)
@@ -35,10 +45,15 @@ export async function transcribeRemote(
     if (consentApplies() && !(await askToSend(url, 'audio', options.signal))) {
       return { ok: false, text: '', error: 'Sharing your voice with this server is not allowed' }
     }
+    if (options.signal?.aborted) return { ok: false, text: '', error: 'cancelled' }
+    // A server typed into Settings may only understand the original float format.
+    // Never retry a microphone upload to probe capabilities.
+    const compact = options.pcm16 === true && url === '/api/stt'
+    if (compact) params.set('encoding', 's16le')
     const response = await fetch(`${url}?${params.toString()}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/octet-stream' },
-      body: audio,
+      body: compact ? signed16(audio) : audio,
       signal: options.signal,
       ...(consentApplies() && { redirect: 'error' as const })
     })

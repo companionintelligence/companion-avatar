@@ -20,6 +20,35 @@ the audio queue, drops the cues not yet fired and resets the face. Nothing more 
 had been said of it stays in the history. A voice utterance cancels once it has been transcribed, not when
 the voice activity detector first hears it.
 
+### June on the web and visionOS
+
+Serve either the web build or the Vision Pro browser preview from the same authenticated HTTPS origin as the guide. Open `/?env=retrofutura`. For a desktop WebGPU trial append `&renderer=webgpu`. Check the active canvas with `document.querySelector('canvas[data-renderer]').dataset.renderer`. Keep immersive AR and VR on WebGL2. See [renderer tests](../packages/core/src/components/scene/rendering/guideRenderer.node.test.ts).
+
+Return this public runtime configuration from `GET /config.json`. Keep credentials on the bridge.
+
+```json
+{
+  "llm": { "llm_provider": "proxy", "proxy_url": "/api/chat", "proxy_model": "qwen4:35b-a3b" },
+  "stt": { "remote": true },
+  "tts": { "mode": "headtts", "voice": "bf_emma" }
+}
+```
+
+The [connection test](../packages/core/src/services/connection/useRememberedConnection.dom.test.tsx) covers the first-visit health check. Return JSON with `reachable: true` from `GET /api/health` only when chat is ready. A user-saved proxy at another address still needs a manual check.
+
+Tap **Talk to June**, grant any requested permission, speak, and tap **Send voice**. The [microphone tests](../packages/core/src/services/stt/useJuneTalk.dom.test.tsx) cover permission refusal, background cancellation, late responses and 16 kHz mono capture. The [XR entry tests](../packages/core/src/components/control/ControlOverlay.dom.test.tsx) verify that AR and VR entry leave the mic closed for the guide. In a headset, select the same label in the scene. Check controller or gaze selection, microphone permission and session exit on the device.
+
+The [browser check](../scripts/check-june-browser.mjs) exercises capture, raw Float32 transcription, streamed chat, timed WAV playback and first-viseme telemetry. It intercepts requests and uses a synthetic microphone and tone. Run it against an existing build with Chrome installed. WebGPU mode requires a working adapter. The [IWER check](../scripts/check-june-xr.mjs) simulates a Quest 3, substitutes a minimal controller profile and drives the trigger in both immersive modes. It verifies the scene scale after recentering and checks that session entry leaves the microphone closed.
+
+```sh
+JUNE_CHROME=1 node scripts/check-june-browser.mjs apps/web/dist webgl2
+JUNE_CHROME=1 node scripts/check-june-browser.mjs apps/web/dist webgpu
+JUNE_CHROME=1 node scripts/check-june-browser.mjs apps/web/dist xr
+JUNE_CHROME=1 node scripts/check-june-browser.mjs apps/vision-pro/dist webgl2
+```
+
+For a live latency measurement, begin at **Send voice** and time through audible output. The [lip-sync tests](../packages/core/src/services/face/lipsyncTiers.node.test.ts) cover millisecond `vtimes` and `vdurations`, explicit pauses and shape-only tracks with empty word arrays.
+
 ## 2. Current components
 
 - **STT** (`services/stt/`) — by default the browser **Web Speech API** (`SpeechRecognition`), `en-US`,

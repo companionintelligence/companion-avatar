@@ -130,3 +130,30 @@ describe('useRememberedConnection', () => {
     expect(onActivationStateChange).toHaveBeenLastCalledWith('unverified')
   })
 })
+
+describe('same-origin guide startup', () => {
+  it('uses the health check and enables chat only after a successful response', async () => {
+    const request = vi.fn().mockResolvedValue(healthResponse({ reachable: true }))
+    vi.stubGlobal('fetch', request)
+    const change = vi.fn()
+    renderHook(() => useRememberedConnection({ ...PROXY, proxy_url: '/api/chat' }, change, true))
+    expect(change).not.toHaveBeenCalled()
+    await waitFor(() => expect(change).toHaveBeenCalledWith('chat-only'))
+    expect(request).toHaveBeenCalledWith('/api/health', expect.objectContaining({ cache: 'no-store' }))
+  })
+
+  it('never opts a user-entered host into an automatic check', () => {
+    const request = vi.fn()
+    vi.stubGlobal('fetch', request)
+    renderHook(() => useRememberedConnection(PROXY, vi.fn(), true))
+    expect(request).not.toHaveBeenCalled()
+  })
+
+  it('never activates an unavailable bridge', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(healthResponse({ reachable: false })))
+    const change = vi.fn()
+    renderHook(() => useRememberedConnection({ ...PROXY, proxy_url: '/api/chat' }, change, true))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(change).not.toHaveBeenCalled()
+  })
+})

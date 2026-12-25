@@ -1,5 +1,5 @@
 /**
- * DatacenterDiorama: the 1970s mainframe hall the companion stands in, and the scene the app opens on.
+ * DatacenterDiorama: the 1970s mainframe hall the companion stands in, and the scene the web app opens on.
  *
  * Its light is painted into one picture (scripts/machine-room.py, docs/DIORAMA.md), so the room needs no lamps while it
  * runs: a phone draws the same room as a desktop, in one go. What moves is drawn on top: the tape reels turn and the

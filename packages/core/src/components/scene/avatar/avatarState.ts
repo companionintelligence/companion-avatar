@@ -2,7 +2,7 @@ import { createSimpleStore } from '@hexafield/simple-store'
 import { useSyncExternalStore } from 'react'
 
 import { inBay07 } from '../../../services/llm/config/bay07'
-import { AvatarOptions, isRocketboxAvatar } from './AvatarOptions'
+import { AvatarOptions, isRocketboxAvatar, JUNE } from './AvatarOptions'
 
 export const AVATAR_SELECTION_STORAGE_KEY = 'ci_avatar_selected_model'
 
@@ -39,7 +39,7 @@ function readSelectedModel(): string {
  */
 export const AvatarState = createSimpleStore({
   /** A catalog path or any user-supplied GLB/VRM URL. See resolveAvatarSource. */
-  selectedModel: (inBay07() ? AvatarOptions['Rocketbox Female 07'] : readSelectedModel()) as string,
+  selectedModel: (inBay07() ? JUNE : readSelectedModel()) as string,
   /** The model that could not be loaded last, until another is chosen. The default is shown instead. */
   failedModel: null as string | null,
   visemesEnabled: true,

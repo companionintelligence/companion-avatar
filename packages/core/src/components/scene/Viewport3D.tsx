@@ -1,6 +1,7 @@
 import type { XRStore } from '@react-three/xr'
 import { memo } from 'react'
 
+import type { JuneTalk } from '../../services/stt/useJuneTalk'
 import type { SceneConfig } from './sceneTypes'
 import type { useAnimationService } from '../../services/animation/useAnimationService'
 import type { useEmoteService } from '../../services/emote/useEmoteService'
@@ -9,6 +10,7 @@ import type { useTTSService } from '../../services/tts/ttsService'
 import { Scene3D, type SceneActions } from './Scene3D'
 
 interface viewport3DProps {
+  talk?: JuneTalk
   sceneConfig: SceneConfig
   visemeService?: ReturnType<typeof useVisemeService>
   emoteService?: ReturnType<typeof useEmoteService>
@@ -20,6 +22,7 @@ interface viewport3DProps {
 
 const viewport3DComponent = ({
   sceneConfig,
+  talk,
   visemeService,
   emoteService,
   animationService,
@@ -51,6 +54,7 @@ const viewport3DComponent = ({
         }}
       >
         <Scene3D
+          talk={talk}
           sceneConfig={sceneConfig}
           visemeService={visemeService}
           emoteService={emoteService}

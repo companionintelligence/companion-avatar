@@ -153,3 +153,47 @@ describe('llmProxy breath output', () => {
     ])
   })
 })
+
+describe('proxy speech before socket close', () => {
+  function open() {
+    const cancel = vi.fn()
+    let send!: (line: string) => void
+    const body = new ReadableStream({
+      start(controller) { send = line => controller.enqueue(new TextEncoder().encode(line)) },
+      cancel
+    })
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(body)))
+    const turn = new AbortController()
+    const responseCallback = vi.fn()
+    const updateMessages = vi.fn()
+    const pending = llmProxy({
+      userMessage: 'hi', interrupt: 100, messages: [], latestInterrupt: () => 100,
+      signal: turn.signal, responseCallback, updateMessages
+    })
+    return { pending, turn, send, cancel, responseCallback, updateMessages, body }
+  }
+
+  it('speaks a complete opening sentence before the next event and flushes the tail on done', async () => {
+    const { send, pending, responseCallback, updateMessages, cancel } = open()
+    send('data: {"type":"chunk","content":"Start with a shared list."}\r\n\r')
+    send('\n')
+    await vi.waitFor(() => expect(responseCallback).toHaveBeenCalledTimes(1))
+    expect(responseCallback.mock.calls[0][0]).toMatchObject({ breath: 'Start with a shared list.', final: false })
+    send('data: {"type":"chunk","content":" Then edit it."}\n\ndata: {"type":"done"}\n\ndata: {"type":"chunk","content":"stale"}\n\n')
+    await expect(pending).resolves.toMatchObject({ success: true, fullResponse: 'Start with a shared list. Then edit it.' })
+    expect(responseCallback.mock.calls.map(([event]) => event.breath)).toEqual(['Start with a shared list.', ' Then edit it.', ''])
+    expect(updateMessages).toHaveBeenCalledOnce()
+    expect(cancel).toHaveBeenCalledOnce()
+  })
+
+  it('drops queued text when interrupted while waiting for the next proxy chunk', async () => {
+    const { send, turn, pending, cancel, body, updateMessages, responseCallback } = open()
+    send('data: {"type":"chunk","content":"Pending"}\n\n')
+    await vi.waitFor(() => expect(body.locked).toBe(true))
+    turn.abort()
+    await expect(pending).resolves.toMatchObject({ success: false })
+    expect(cancel).toHaveBeenCalledOnce()
+    expect(responseCallback).not.toHaveBeenCalled()
+    expect(updateMessages).not.toHaveBeenCalled()
+  })
+})

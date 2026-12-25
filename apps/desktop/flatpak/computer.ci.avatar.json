@@ -1,0 +1,32 @@
+{
+  "id": "computer.ci.avatar",
+  "runtime": "org.gnome.Platform",
+  "runtime-version": "51",
+  "sdk": "org.gnome.Sdk",
+  "command": "avatar-companion-desktop",
+  "finish-args": [
+    "--socket=wayland",
+    "--socket=fallback-x11",
+    "--share=ipc",
+    "--device=dri",
+    "--share=network",
+    "--socket=pulseaudio"
+  ],
+  "modules": [
+    {
+      "name": "companion-avatar",
+      "buildsystem": "simple",
+      "only-arches": ["x86_64"],
+      "build-commands": [
+        "install -Dm755 avatar-companion-desktop /app/bin/avatar-companion-desktop",
+        "install -Dm644 computer.ci.avatar.desktop /app/share/applications/computer.ci.avatar.desktop",
+        "install -Dm644 computer.ci.avatar.metainfo.xml /app/share/metainfo/computer.ci.avatar.metainfo.xml",
+        "install -Dm644 icon.png /app/share/icons/hicolor/256x256/apps/computer.ci.avatar.png",
+        "install -Dm644 LICENSE.txt /app/share/licenses/computer.ci.avatar/LICENSE.txt",
+        "install -Dm644 THIRD-PARTY-NOTICES.txt /app/share/licenses/computer.ci.avatar/THIRD-PARTY-NOTICES.txt",
+        "ldd /app/bin/avatar-companion-desktop > dependencies.txt && ! grep 'not found' dependencies.txt"
+      ],
+      "sources": [{"type": "dir", "path": "payload"}]
+    }
+  ]
+}

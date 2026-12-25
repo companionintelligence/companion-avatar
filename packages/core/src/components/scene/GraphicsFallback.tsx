@@ -43,7 +43,7 @@ export const GraphicsFallback = memo(() => {
           marginBottom: '8px',
           color: '#f5f5f5'
         }}>
-          Graphics Unavailable
+          WebGL unavailable
         </h2>
         <p style={{
           fontSize: '14px',
@@ -51,17 +51,12 @@ export const GraphicsFallback = memo(() => {
           marginBottom: '16px',
           lineHeight: '1.5'
         }}>
-          Your browser does not support WebGPU/WebGL or hardware acceleration is disabled.
+          The 3D view could not start. You can still use text chat.
         </p>
-        <div style={{
-          fontSize: '12px',
-          color: '#a3a3a3',
-          lineHeight: '1.6'
-        }}>
-          <p style={{ margin: '4px 0' }}>• Enable hardware acceleration in your browser settings</p>
-          <p style={{ margin: '4px 0' }}>• Update to the latest browser version</p>
-          <p style={{ margin: '4px 0' }}>• Try a different browser or device</p>
-        </div>
+        <button type="button" style={{ minHeight: 44, padding: '0 16px', cursor: 'pointer' }}
+          onClick={() => window.location.reload()}>
+          Reload app
+        </button>
       </div>
     </div>
   )

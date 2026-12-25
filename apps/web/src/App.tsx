@@ -6,6 +6,9 @@ import { ConversationMachine, toDisplayStatus } from '@ci-avatar/engine'
 
 import {
   Viewport3D,
+  inBay07,
+  tourPlayback,
+  useJuneTalk,
   AvatarCaptionOverlay,
   AvatarStatusPill,
   ChatOverlay,
@@ -31,9 +34,10 @@ import {
   STTSettingsState,
   TTSSettingsState,
   sceneConfig,
+  sceneInAddress,
   useScreenAwake,
   type SceneActions,
-  type EnvironmentPreset,
+  type SceneConfig,
   type ActivationState,
   setConversationStatus,
   AT_REST,
@@ -59,25 +63,25 @@ const config = {
   llm: defaultLLMConfig
 }
 
-// The scene in the address, if it names one: ?env=none is the plain studio, ?env=retrofutura is Bay 07. Without it the
-// app opens in the 1970s mainframe hall (sceneConfig).
-function resolveEnvironmentOverride(): EnvironmentPreset | undefined {
-  const raw = new URLSearchParams(location.search).get('env')
-  if (raw === 'datacenter-1970s' || raw === 'datacenter1970s') return 'datacenter-1970s'
-  if (raw === 'retrofutura') return 'retrofutura'
-  if (raw === 'none') return 'none'
-  return undefined
-}
-
 export const App = () => {
   const { isMobile } = useResponsiveLayout()
 
-  const activeSceneConfig = useMemo(() => {
-    const environment = resolveEnvironmentOverride()
-    return environment ? { ...sceneConfig, environment } : sceneConfig
+  const [transcriptOpen, setTranscriptOpen] = useState(false)
+  const [portraitHeight, setPortraitHeight] = useState(() => window.innerHeight >= 640)
+  useEffect(() => {
+    const resize = () => setPortraitHeight(window.innerHeight >= 640)
+    window.addEventListener('resize', resize)
+    return () => window.removeEventListener('resize', resize)
   }, [])
 
-  const tour = activeSceneConfig.environment === 'retrofutura'
+  // Bay 07 at ?env=retrofutura. The phone and desktop apps open there too, until the person has chosen another character.
+  const [tour] = useState(inBay07)
+  const [framing, setFraming] = useState<NonNullable<SceneConfig['bayFraming']>>('room')
+  const activeSceneConfig = useMemo(
+    () => (tour ? { ...sceneConfig, environment: 'retrofutura' as const, bayFraming: framing } : sceneInAddress()),
+    [tour, framing]
+  )
+  const dockTranscript = tour && isMobile && portraitHeight
   const xrStore = useRef<XRStore | null>(null)
   const appState = useAppConfig()
   // Phones start with the controls collapsed, so the voice status pill has room beside the Controls toggle. The
@@ -95,7 +99,8 @@ export const App = () => {
   const [activationState, setActivationState] = useState<ActivationState>('unverified')
   // A relaunch no longer needs Check connection: the demo starts Demo-only, and a server checked
   // here before is checked again quietly (see useRememberedConnection).
-  useRememberedConnection(llmSettings, setActivationState)
+  const localGuide = tour && llmSettings.llm_provider === 'proxy' && llmSettings.proxy_url === '/api/chat' && sttSettings.remote
+  useRememberedConnection(llmSettings, setActivationState, localGuide)
   const setXRStore = useCallback((store: XRStore) => {
     xrStore.current = store
   }, [])
@@ -146,6 +151,16 @@ export const App = () => {
   // In the apps the microphone turns on only once the person has allowed where its audio goes: their
   // server's transcription, or the system's speech recognition. iOS asks about its own recognizer with
   // its alert, so there the Mic turns on at once, with no sheet of ours first.
+  const talk = useJuneTalk(
+    localGuide && !appState.microphone && !showOnboarding && (activationState === 'chat-only' || activationState === 'memory-ready'),
+    agent,
+    sttSettings.pcm16 === true
+  )
+  const cancelTalk = talk?.cancel
+  useEffect(() => {
+    // Opening settings hides the tour controls. Never leave their microphone running.
+    if (controlsOpen) cancelTalk?.()
+  }, [controlsOpen, cancelTalk])
   const voiceBlocked = useVoiceBlocked(sttSettings.remote)
   const withVoiceConsent = useCallback(
     (turnOn: () => void) => {
@@ -213,7 +228,7 @@ export const App = () => {
       // Edges, not levels: the machine wants "audio started", not "audio is on".
       const machine = machineRef.current
       const sensed = {
-        listening: agent.state.vadIsListening || agent.state.sttIsListening,
+        listening: talk?.stage === 'recording' || agent.state.vadIsListening || agent.state.sttIsListening,
         thinking: agent.state.llmThinking,
         speaking: isSpeaking,
         queued: agent.services.tts.actions.getQueueStatus().isProcessing,
@@ -243,7 +258,8 @@ export const App = () => {
     agent.state.llmLoading,
     agent.state.llmThinking,
     agent.state.sttIsListening,
-    agent.state.vadIsListening
+    agent.state.vadIsListening,
+    talk?.stage
   ])
 
   useEffect(() => {
@@ -257,6 +273,7 @@ export const App = () => {
     : null
   // In the tour the last reply stays on screen until there are new words to show.
   const keptReply = tour && !controlsOpen && lastReply && !lastReply.isUser && !lastReply.reported ? lastReply.text : ''
+  const visitorSpeaks = voiceStatus === 'listening' && Boolean(voiceCaption)
   const handleContinue = useCallback(() => {
     setShowOnboarding(false)
     // Closing the card must not undo a check: onboarding has its own Check connection button, and a
@@ -269,8 +286,11 @@ export const App = () => {
 
   return (
     <div className="app-container">
-      <div className="viewport-container">
+      <div className={dockTranscript && transcriptOpen && !controlsOpen
+        ? 'viewport-container bay-transcript-open'
+        : 'viewport-container'}>
         <Viewport3D
+          talk={talk}
           sceneConfig={activeSceneConfig}
           visemeService={agent.services.visemes}
           emoteService={agent.services.emotes}
@@ -295,6 +315,7 @@ export const App = () => {
             })
           }
           onStopClick={() => {
+            talk?.cancel()
             AppConfigState.set((prev) => ({ ...prev, microphone: false }))
             agent.actions.stopSpeaking()
             agent.actions.stopVADListening()
@@ -303,12 +324,14 @@ export const App = () => {
         />
         <AvatarCaptionOverlay
           characterName={tour ? 'June' : undefined}
+          // The docked transcript of the tour shows what June says, so there the caption is the visitor's alone.
+          visible={visitorSpeaks || !(dockTranscript && transcriptOpen)}
           text={voiceCaption || keptReply}
-          speaker={voiceCaption && voiceStatus === 'listening' ? 'user' : 'avatar'}
-          // The open control bar covers the caption's usual place, so it moves above the chat input. Up there
-          // a wide caption would run under the chat rail, so it keeps the rail's width clear on both sides.
+          speaker={visitorSpeaks ? 'user' : 'avatar'}
+          // Night Shift keeps the chat field visible even when the control bar is closed.
+          // Reserve the field's height for longer replies as well as single lines.
           style={
-            controlsOpen
+            controlsOpen || tour
               ? {
                   bottom: `calc(${isMobile ? '14.25rem' : '11.25rem'} + env(safe-area-inset-bottom))`,
                   ...(isMobile ? {} : { width: 'clamp(16rem, calc(100% - 37rem), 42rem)' })
@@ -316,7 +339,16 @@ export const App = () => {
               : undefined
           }
         />
-        {tour ? !controlsOpen && <BayControls scripted={llmSettings.llm_provider === 'script'} talking={voiceStatus === 'speaking'}
+        {tour ? !controlsOpen && <BayControls
+          framing={framing}
+          onFramingChange={setFraming}
+          talk={talk}
+          scripted={llmSettings.llm_provider === 'script'}
+          talking={voiceStatus === 'speaking'}
+          playback={tourPlayback(agent, lastReply,
+            llmSettings.llm_provider === 'script' && agentConfig.tts.mode === 'browser' &&
+            agentConfig.tts.bayTour === true && !appState.microphone && !showOnboarding && !reportingId
+          )}
           ask={(question) => {
             agent.actions.submitMessage(question)
             agent.actions.setEmotion(question.includes('tape') ? 'happy' : 'alert')
@@ -336,6 +368,8 @@ export const App = () => {
         <ChatPanel
           characterName={tour ? 'June' : undefined}
           startCollapsed={tour}
+          dockAboveInput={dockTranscript}
+          onVisibilityChange={setTranscriptOpen}
           messages={agent.state.messages.map((id) => 
             agent.services.conversation.actions.getMessagebyId(id)
           )}

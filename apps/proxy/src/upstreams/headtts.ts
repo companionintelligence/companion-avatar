@@ -87,24 +87,54 @@ export function parseHeadTtsTimings(payload: unknown): TtsTimings {
   }
 }
 
+function synthesisBody(req: TtsRequest, cfg: ResolvedConfig): string {
+  // With no configured voice, let HeadTTS use its own (it has no voice called 'default').
+  const voice = req.voice || cfg.ttsVoice
+  return JSON.stringify({
+    input: req.text,
+    ...(voice ? { voice } : {}),
+    language: 'en-us',
+    audioEncoding: 'wav'
+  })
+}
+
+// A cold model can dominate the first turn. Only the process entry point calls
+// this, once, after binding. No caller text, microphone data or account tokens.
+const localSidecars = new Set(['localhost', '127.0.0.1', '[::1]', 'host.docker.internal', 'headtts', 'ci-headtts'])
+
+export async function warmTimedSpeech(cfg: ResolvedConfig): Promise<void> {
+  if (process.env.APP_WARM_TIMED_SPEECH !== 'true' || cfg.ttsUpstream !== 'headtts') return
+  try {
+    const url = new URL(cfg.ttsUrl)
+    if (
+      !['http:', 'https:'].includes(url.protocol) || !localSidecars.has(url.hostname) ||
+      url.username || url.password || url.search || url.hash
+    ) return
+    const limit = cfg.requestTimeoutMs
+    if (!Number.isSafeInteger(limit) || limit <= 0) return
+    const response = await fetch(cfg.ttsUrl + '/v1/synthesize', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: synthesisBody({ text: 'Ready.' }, cfg),
+      redirect: 'error',
+      signal: AbortSignal.timeout(Math.min(limit, 15000))
+    })
+    // HeadTTS has synthesized the phrase by the time it sends response headers.
+    await response.body?.cancel()
+  } catch {
+    // Readiness is optional. A sidecar still starting up must not take down the proxy.
+  }
+}
+
 export function createHeadTtsAdapter(cfg: ResolvedConfig): TimedTtsAdapter {
   const base = cfg.ttsUrl
 
   const synthesize = async (req: TtsRequest, signal: AbortSignal): Promise<Response> => {
-    // With no voice from the browser or APP_TTS_VOICE, ask for none: HeadTTS then speaks with its own default
-    // (`tts.defaults.voice`, af_bella as shipped). It loads each voice from a file, so a name it has no file for,
-    // such as the 'default' this used to send, gets a 422 and no audio.
-    const voice = req.voice || cfg.ttsVoice
     try {
       return await fetch(`${base}/v1/synthesize`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          input: req.text,
-          ...(voice ? { voice } : {}),
-          language: 'en-us',
-          audioEncoding: req.format === 'wav' ? 'wav' : 'wav'
-        }),
+        body: synthesisBody(req, cfg),
         signal
       })
     } catch (err) {

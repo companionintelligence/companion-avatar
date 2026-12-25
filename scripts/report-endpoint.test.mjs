@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { checkReportEndpoint } from './report-endpoint.mjs'
 
 // A release build must not ship without a usable report address. These tests keep the vite build (XR_ENV=avp) and
-// the build:avp and publish:avp commands to that.
+// the build:avp and build:avp:store commands to that.
 const cli = path.join(path.dirname(fileURLToPath(import.meta.url)), 'report-endpoint.mjs')
 const runCli = (REPORT_ENDPOINT) =>
   spawnSync(process.execPath, [cli], { env: { ...process.env, REPORT_ENDPOINT }, encoding: 'utf8' })

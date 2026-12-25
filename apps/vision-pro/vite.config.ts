@@ -8,7 +8,7 @@ import { vadAssets } from '../../scripts/vite-vad-assets.mjs'
 import { checkReportEndpoint } from '../../scripts/report-endpoint.mjs'
 
 // `XR_ENV=avp` marks a build destined for the WebSpatial/visionOS container.
-// The dev:avp, build:avp and publish:avp scripts all set it; a plain `build` or
+// The dev:avp, build:avp and build:avp:store scripts all set it; a plain `build` or
 // `preview` does not, and gets a self-contained browser bundle.
 const isSpatialBuild = process.env.XR_ENV === 'avp'
 
@@ -24,6 +24,7 @@ function reportEndpointFor(mode: string, command: string): string {
 // https://vite.dev/config/
 export default defineConfig(({ command, mode }) => ({
   define: {
+    'import.meta.env.VITE_JUNE_STORE': JSON.stringify(isSpatialBuild ? 'true' : 'false'),
     __REPORT_ENDPOINT__: JSON.stringify(reportEndpointFor(mode, command))
   },
   plugins: [

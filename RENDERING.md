@@ -58,8 +58,9 @@ The presets say where a device starts. From there the pixel ratio and the shadow
   each of these.
 - The level that worked is kept in `localStorage` (`ci_avatar_picture`) for the next visit.
 
-It leaves the picture alone in VR and AR, while it is filmed (`captureMode.ts`), without a graphics card, and when the address
-names a preset: `?quality=low`, `medium` or `high`. Each change is logged as `Picture: pixel ratio 2, without shadows`.
+It leaves the picture alone in VR and AR, while it is filmed (`captureMode.ts`), without a graphics card, in a WebGPU trial
+(`guideRenderer.ts`), and when the address names a preset: `?quality=low`, `medium` or `high`. Each change is logged as
+`Picture: pixel ratio 2, without shadows`.
 
 #### useRendererConfig.ts
 React hook for automatic configuration:
@@ -331,7 +332,8 @@ if ('xr' in navigator) {
 ## API Reference
 
 ### detectCapabilities()
-Returns device capabilities at once. WebGPU is not among them, since the scene draws with WebGL.
+Returns device capabilities at once. WebGPU is not among them, since the scene draws with WebGL. A WebGPU trial looks for its
+adapter itself (`guideRenderer.ts`).
 
 ### getRenderQuality(capabilities, forceQuality?)
 Returns quality settings based on capabilities.

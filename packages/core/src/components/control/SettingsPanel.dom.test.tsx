@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { SettingsPanel } from './SettingsPanel'
 import { AvatarState, AVATAR_SELECTION_STORAGE_KEY } from '../scene/avatar/avatarState'
 import { LLMSettingsState, TTSSettingsState } from '../../config/settingsStore'
-import { TTS_OVERRIDES_KEY } from '../../config/appConfigService'
+import { readLocalOverrides, TTS_OVERRIDES_KEY, writeLocalOverrides } from '../../config/appConfigService'
 import { reportDestination } from '../../services/report/reportReply'
 import { PersonalitySettingsState } from '../../services/animation/personalityState'
 import { PERSONALITY_STORAGE_KEY } from '../../services/animation/personalityState'
@@ -439,6 +439,50 @@ describe('SettingsPanel in the apps', () => {
     render(<SettingsPanel isOpen onClose={vi.fn()} />)
 
     expect(screen.getByLabelText('LLM provider')).toHaveValue('openai')
+    expect(providers()).not.toContain('mlc')
+  })
+
+  it('lets a user return to the saved option before committing a provider change', async () => {
+    inApp()
+    LLMSettingsState.set({ ...saved, llm_provider: 'openai' })
+    render(<SettingsPanel isOpen onClose={vi.fn()} />)
+    const select = screen.getByLabelText('LLM provider')
+    await userEvent.selectOptions(select, 'script')
+    await userEvent.selectOptions(select, 'openai')
+    expect(select).toHaveValue('openai')
+    expect(providers()).not.toContain('mlc')
+  })
+
+  it('restores the same desktop model after saving a stop on the scripted tour', async () => {
+    vi.stubGlobal('__TAURI_INTERNALS__', {})
+    LLMSettingsState.set({ ...saved, llm_provider: 'mlc', mlc_model: 'saved-local-model' })
+    const view = render(<SettingsPanel isOpen onClose={vi.fn()} />)
+    await userEvent.selectOptions(screen.getByLabelText('LLM provider'), 'script')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(readLocalOverrides()).toMatchObject({ llm_provider: 'script', mlc_model: 'saved-local-model' })
+    view.unmount()
+    render(<SettingsPanel isOpen onClose={vi.fn()} />)
+    expect(screen.getByLabelText('LLM provider')).toHaveValue('script')
+    await userEvent.selectOptions(screen.getByLabelText('LLM provider'), 'mlc')
+    expect(screen.getByText(/Save and restart/)).toBeVisible()
+    expect(screen.getByDisplayValue('saved-local-model')).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(readLocalOverrides()).toMatchObject({ llm_provider: 'mlc', mlc_model: 'saved-local-model' })
+  })
+
+  it('keeps a new desktop install free of unsupported choices', () => {
+    vi.stubGlobal('__TAURI_INTERNALS__', {})
+    LLMSettingsState.set({ ...saved, llm_provider: 'script' })
+    render(<SettingsPanel isOpen onClose={vi.fn()} />)
+    expect(providers()).not.toContain('mlc')
+    expect(providers()).not.toContain('openai')
+  })
+
+  it('does not enable a dormant WebLLM model in the mobile shell', () => {
+    inApp()
+    writeLocalOverrides({ mlc_model: 'saved-local-model' })
+    LLMSettingsState.set({ ...saved, llm_provider: 'script' })
+    render(<SettingsPanel isOpen onClose={vi.fn()} />)
     expect(providers()).not.toContain('mlc')
   })
 

@@ -1,5 +1,9 @@
 # Android store prep: Companion Avatar
 
+> For June 1.2 use the [current version checks](README.md#versions). The older build records below are historical evidence. Confirm the selected build in the store before any submission.
+
+## Earlier checks
+
 Checked 2026-11-02 on branch `feat/native-shells-face-to-voice` in the native-shells worktree. Nothing was uploaded or submitted. No Play Console account, upload key or certificate was created. Signing was tested with a throwaway keystore in the scratchpad, which was deleted afterwards.
 
 The mobile store build now omits Local neural voice: it hides the choice in Settings, falls back to Device voice for any saved or runtime-selected local mode, and replaces the CDN-loaded VITS worker and catalog in the bundled web app. Build it with `pnpm --filter @ci-avatar/mobile build:web:store` before syncing Android. Web and desktop builds keep the option. The refreshed Play build still needs a physical-device run.
