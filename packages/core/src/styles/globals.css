@@ -1496,6 +1496,12 @@
     display: none;
   }
 }
+/* On the smallest phones on their side the chat reaches as far as the logo. */
+@media (max-height: 500px) and (max-width: 700px) and (orientation: landscape) {
+  .viewport-container:has(.chat-panel[data-open='true']) > .logo-overlay {
+    visibility: hidden;
+  }
+}
 /*
  * A page that is low and narrow at once: a computer's at 300 % zoom, or a small phone's while its keyboard is up. The
  * chat and the gallery have all the width there.
@@ -1503,9 +1509,6 @@
 @media (max-height: 500px) and (max-width: 560px) and (orientation: landscape) {
   .viewport-container {
     --chat-width: 100%;
-  }
-  .viewport-container:has(.chat-panel[data-open='true']) > .logo-overlay {
-    visibility: hidden;
   }
   /* The strip of moves takes its place. */
   .viewport-container:has(> .move-panel) > .composer {
@@ -1550,10 +1553,13 @@
 [data-keyboard='message'] .viewport-container > .composer {
   display: block;
 }
-/* A phone on its side has room for the avatar or for the captions there. */
+/* A phone on its side has room for the avatar there, but not for the captions or the logo as well. */
 @media (max-height: 500px) and (min-width: 561px) and (orientation: landscape) {
   [data-keyboard='message'] .captions {
     display: none;
+  }
+  [data-keyboard='message'] .logo-overlay {
+    visibility: hidden;
   }
 }
 /* Over a phone's camera the page has the whole screen. */

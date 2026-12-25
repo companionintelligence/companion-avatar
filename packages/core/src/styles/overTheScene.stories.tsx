@@ -10,6 +10,7 @@ import { AvatarStatusPill } from '../components/avatar/AvatarStatusPill'
 import { ChatOverlay } from '../components/chat/ChatOverlay'
 import { ChatPanel } from '../components/chat/ChatPanel'
 import { CrisisHelp } from '../components/common/CrisisHelp'
+import { LogoOverlay } from '../components/common/LogoOverlay'
 import { MicrophoneNotice } from '../components/common/MicrophoneNotice'
 import { ControlOverlay } from '../components/control/ControlOverlay'
 import { MovePanel } from '../components/control/MovePanel'
@@ -40,7 +41,7 @@ const messages: ConversationMessage[] = Array.from({ length: 6 }, (_, turn) => (
 interface PageProps {
   /** Below 1001 px one thing at a time has the bottom of the page. */
   narrow: boolean
-  /** The chat stands on the message box, as it does on a phone in a scene with a host. */
+  /** The chat stands on the message box, as it does on a phone in a scene with a host. The other scenes have the logo. */
   docked: boolean
   /** The microphone could not be used, and a notice says so. */
   warned?: boolean
@@ -76,6 +77,7 @@ function Scene({ narrow, docked, warned }: PageProps) {
       className={controls ? 'viewport-container controls-open' : 'viewport-container'}
       style={{ position: 'relative', flex: 1 }}
     >
+      {!docked && <LogoOverlay />}
       <div className="transcript">
         <ChatPanel
           characterName="June"
@@ -150,6 +152,7 @@ const parts = {
   chat: '.chat-panel',
   'Chat button': '[data-corner="right"]',
   gallery: '.gallery',
+  logo: '.logo-overlay > *',
   notice: '[role="alert"]'
 }
 
@@ -429,6 +432,21 @@ const besideTheGallery: Pick<Story, 'play'> = {
       await walkingOrNot(canvasElement)
     }
     await mouthFree(canvasElement)
+    await userEvent.click(page.getByRole('button', { name: 'Close the gallery' }))
+  }
+}
+
+/** Here a chat that is opened beside the gallery has most of what is left of the page. */
+export const PhoneOnItsSideWithTheGallery: Story = {
+  ...PhoneOnItsSide,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement)
+    await userEvent.click(page.getByRole('button', { name: 'Open the gallery' }))
+    await page.findByRole('tab', { name: 'Moves' })
+    for (const name of ['Show Chat', 'Hide Chat', 'Show moves', 'Show Controls']) {
+      await userEvent.click(page.getByRole('button', { name }))
+      await inOrder(canvasElement, /^face and chat$/)
+    }
     await userEvent.click(page.getByRole('button', { name: 'Close the gallery' }))
   }
 }
