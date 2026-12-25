@@ -7,7 +7,7 @@
  *   pnpm gen-icons --unity <file.png>    # also the Unity builds' icon, for companion-unity's Assets/Build/Icons/avatar.png
  *
  * The sources are apps/mobile/icon/background.svg (the teal gradient) and mark.svg (the head and shoulders with two
- * orbit rings). The phone and desktop apps ("Companion Avatar") and Vision Pro ("Avatar") wear the mark alone. Each
+ * orbit rings). The phone, desktop and Vision Pro apps ("Companion Avatar") wear the mark alone. Each
  * other build adds a badge (scripts/icon-source/badges.mjs), so builds on one device can be told apart: the installed
  * web app is "Avatar Web" and the Unity builds are "Avatar Unity". README.md, "Builds", names each of them.
  *
@@ -97,7 +97,7 @@ const TARGETS = [
   // Google Play's listing icon: 512 px, opaque. Play rounds the corners.
   square('apps/mobile/icon/play-store-512.png', 512),
 
-  // "Avatar" on Vision Pro. visionOS masks the icon to a circle.
+  // "Companion Avatar" on Vision Pro. visionOS masks the icon to a circle.
   square(`${VISION}/icon192.png`, 192),
   square(`${VISION}/icon512.png`, 512),
   square(`${VISION}/icon1024.png`, 1024),

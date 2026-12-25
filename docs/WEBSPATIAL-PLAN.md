@@ -16,9 +16,9 @@ wired that the reference monorepo (an earlier Compass codebase, now archived) ha
 | App Store publishing doc | ✅ `APP_STORE_PUBLISHING.md` | ❌ |
 | Surface/preset abstraction | ✅ **added here** (`packages/core/src/platform`) | ✅ `packages/engine` (the pattern we borrowed) |
 | Shares avatar + services from one core lib | ✅ `@ci-avatar/core` | partial (stubs) |
-| 24-avatar catalog flows into the build | ✅ via `scripts/pack-assets.mjs vision-pro` | n/a |
+| avatar catalog flows into the build | ✅ via `scripts/pack-assets.mjs vision-pro` | n/a |
 
-So the new avatar work (24-avatar catalog, HumGen **Aria**, animation library) **already
+So the new avatar work (avatar catalog, HumGen **Aria**, animation library) **already
 reaches the WebSpatial build for free** — `pack-assets.mjs` gates + syncs `assets/` into
 `apps/vision-pro/public` on every `predev:avp`/`prebuild`, and `apps/vision-pro/src/App.tsx`
 renders the same `Viewport3D`/`AvatarModel`/services from `@ci-avatar/core` as the web app.

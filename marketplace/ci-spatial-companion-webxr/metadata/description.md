@@ -3,9 +3,10 @@
 An immersive **WebXR** companion: a lip-synced 3D avatar you talk to by voice, in
 AR/VR on Meta Quest and Apple Vision Pro — or in any WebGPU/WebGL browser and iPad.
 
-It runs against models on **your** device. A built-in backend proxy brokers chat to
-your host's **Ollama** (or any OpenAI-compatible endpoint), so the browser never needs
-CORS exceptions or a public tunnel, and no conversation leaves your network.
+By default it runs against the models on **your** device. A built-in backend proxy brokers
+chat to your host's **Ollama** (or any OpenAI-compatible endpoint), so the browser never
+needs CORS exceptions or a public tunnel. As long as the address you enter is in your own
+network, no conversation leaves it.
 
 ## Getting started
 
