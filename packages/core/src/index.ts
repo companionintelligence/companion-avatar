@@ -77,7 +77,7 @@ export { ConsentSheet } from './components/common/ConsentSheet'
 
 // Where to find help, when the person says that they may kill or hurt themselves
 export { CrisisHelp } from './components/common/CrisisHelp'
-export { closeCrisisHelp, crisisHelpOpen, offerCrisisHelp } from './services/crisis/crisisHelp'
+export { closeCrisisHelp, crisisHelpOpen, offerCrisisHelp, useCrisisHelp } from './services/crisis/crisisHelp'
 
 // Services - Reporting a reply
 export {

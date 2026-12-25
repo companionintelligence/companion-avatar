@@ -1,3 +1,4 @@
+import { HelpLayer } from './HelpLayer'
 import { SpatialGuide } from './SpatialGuide'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSimpleStore } from '@hexafield/simple-store/react'
@@ -315,9 +316,7 @@ export const App = () => {
         {!tour && <div {...spatial(PANEL_DEPTH.logo)}><LogoOverlay /></div>}
         <ChatOverlay config={appState} agent={agent} />
         {/* In front of the sheets: a question about where the chat may go must not hide it. */}
-        <div {...spatial(PANEL_DEPTH.help)}>
-          <CrisisHelp />
-        </div>
+        {isSpatial && !tour ? <HelpLayer depth={PANEL_DEPTH.help} /> : <CrisisHelp />}
         <div {...spatial(PANEL_DEPTH.controls)}>
           <ControlOverlay
             config={appState}
