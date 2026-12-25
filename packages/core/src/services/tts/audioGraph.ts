@@ -13,6 +13,8 @@
  * playing the audio is a category error that happens to look like drift.
  */
 
+type Vec3 = [number, number, number]
+
 let context: AudioContext | null = null
 let analyser: AnalyserNode | null = null
 let panner: PannerNode | null = null
@@ -68,7 +70,9 @@ export function getAudioGraph(): SharedAudioGraph | null {
  * desktop viewport, where the avatar is a bust on screen rather than a body in
  * the room, and HRTF just makes it sound off-centre.
  */
-export function setVoicePosition(position: [number, number, number] | null): void {
+export function setVoicePosition(position: Vec3 | null): void {
+  // Every avatar says this as it appears. Without a panner there is nothing to undo, and building the graph takes a while.
+  if (!position && !panner) return
   const graph = getAudioGraph()
   if (!graph) return
   const { context: ctx, analyser: node } = graph
@@ -117,6 +121,24 @@ export function setVoicePosition(position: [number, number, number] | null): voi
   } else {
     // Safari still ships the deprecated setter.
     ;(panner as unknown as { setPosition(x: number, y: number, z: number): void }).setPosition(x, y, z)
+  }
+}
+
+/**
+ * Put the listener's ears at `position`, facing along `forward`. A headset has to say so in every frame: otherwise they stay
+ * at the world's origin, on the floor under the avatar, and its voice comes from overhead.
+ */
+export function setListenerPose(position: Vec3, forward: Vec3, up: Vec3): void {
+  const listener = panner && context?.listener
+  if (!listener) return
+  if (listener.positionX) {
+    ;[listener.positionX.value, listener.positionY.value, listener.positionZ.value] = position
+    ;[listener.forwardX.value, listener.forwardY.value, listener.forwardZ.value] = forward
+    ;[listener.upX.value, listener.upY.value, listener.upZ.value] = up
+  } else {
+    // Firefox and older Safari have only the deprecated setters.
+    listener.setPosition(...position)
+    listener.setOrientation(...forward, ...up)
   }
 }
 

@@ -325,7 +325,8 @@ again. The 2026-11-24 run of all four targets this way, with its findings, is in
 
 The web app also ships as a desktop app for Windows, macOS and Linux ([`apps/desktop`](apps/desktop/README.md), Tauri 2)
 and as iPhone and Android apps ([`apps/mobile`](apps/mobile/README.md), Capacitor 8). Each carries its own copy of the web
-build, every avatar, animation and prop in `assets/`, `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`. None loads the website.
+build, all that it uses of `assets/` (every avatar, the animations and the rooms), `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`.
+None loads the website.
 
 **Download** a pre-release from [Releases](https://github.com/companionintelligence/Companion-Avatar/releases),
 starting with v0.2.0:
@@ -350,9 +351,9 @@ uninstalled first. `SHA256SUMS.txt` comes with every release.
 - text chat with the built-in demo responder: scripted answers, not a language model (the session says Scripted);
 - spoken replies with the system voice, where the app's WebView offers speech synthesis.
 
-They start with no connection: the scene's studio lighting is a file that ships with each app, not something
-fetched from a CDN (and if that file ever fails to load, the scene is lit by generated lighting of about the same
-brightness instead of going blank). No API key, server address or analytics ID is built into them.
+They start with no connection: the scene and its lighting ship with each app, and nothing is fetched from a CDN (if the
+plain studio's lighting file ever fails to load, that scene is lit by generated lighting of about the same brightness
+instead of going blank). No API key, server address or analytics ID is built into them.
 
 **With a server**: open Settings, pick **Proxy** and enter your BFF's chat URL (`https://<host>/api/chat`), or
 **Ollama** and your Ollama server's address, then press **Check connection**. The check goes to the server you
@@ -374,8 +375,7 @@ goes and what is sent, and sends nothing until you allow it; Settings withdraws 
 and live talk (a build switches them on with `VITE_STT_REMOTE` and `VITE_TALK_ENABLED`, and the release builds set
 neither); on-device models and the OpenAI-compatible provider (Settings does not offer them in the apps: the WebLLM
 engine ships with the desktop app, but no model has been run in a desktop or mobile app yet, and there is no field for
-an API key); and a switch to the 1970s datacenter diorama, whose props are bundled but which only the website's
-`?env=datacenter-1970s` opens. Server voices work with the proxy in Settings.
+an API key). Server voices work with the proxy in Settings.
 
 **Build them yourself:** see [Build targets](#build-targets). iOS has no download: build it with Xcode, as described there.
 

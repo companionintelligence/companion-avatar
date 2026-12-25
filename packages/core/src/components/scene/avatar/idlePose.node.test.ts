@@ -8,7 +8,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { describe, expect, it } from 'vitest'
 
-import { AvatarOptions, isRocketboxAvatar } from './AvatarOptions'
+import { AvatarOptions, isFeminineAvatar, isRocketboxAvatar } from './AvatarOptions'
 import { bindAnimationClipToModel, bipedBodyTracks } from './animationTrackBinding'
 import { addBoneOffsets, removeBoneOffsets, type AddedOffsets, type BoneOffsets } from './boneOffsets'
 import { bindTracksToRawBones, captureBoneRests } from './vrmaRetarget'
@@ -86,7 +86,7 @@ const parse = (path: string) => {
 const loadAtIdle = async (url: string) => {
   const { gltf, scene, nodes } = loadSkeleton(url)
   const isVRM = url.endsWith('.vrm')
-  const idle = getIdleClip(getAvatarCatalog(isVRM, /female|woman/i.test(url), isRocketboxAvatar(url)))
+  const idle = getIdleClip(getAvatarCatalog(isVRM, isFeminineAvatar(url), isRocketboxAvatar(url)))
   const source = await parse(idle.path)
 
   let clip: THREE.AnimationClip

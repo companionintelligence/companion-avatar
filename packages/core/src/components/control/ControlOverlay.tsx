@@ -203,7 +203,6 @@ export const ControlOverlay = memo(({
               fontSize: '0.8125rem',
               fontWeight: 600,
               background: 'var(--xr-glass-bg)',
-              backdropFilter: 'blur(var(--xr-glass-blur))',
               border: '0.0625rem solid var(--xr-glass-border)',
               color: 'var(--card-foreground)'
             }}

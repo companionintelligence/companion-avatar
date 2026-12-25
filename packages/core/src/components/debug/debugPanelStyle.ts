@@ -11,7 +11,6 @@ export const debugPanelStyle: CSSProperties = {
   padding: '1rem',
   borderRadius: 'var(--radius-lg)',
   background: 'var(--xr-glass-bg)',
-  backdropFilter: 'blur(var(--xr-glass-blur))',
   border: '0.0625rem solid var(--xr-glass-border)',
   color: 'var(--card-foreground)',
   fontFamily: "var(--font-sans, 'Manrope', system-ui, sans-serif)"

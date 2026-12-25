@@ -19,7 +19,7 @@ with tempfile.TemporaryDirectory() as tmp:
     stage=Path(tmp)
     def convert(operation, src, dest):
         subprocess.run(['gltf-transform', operation, str(src), str(stage/dest)], check=True)
-    convert('png', root/'avatars/rocketbox/Female_Adult_07.mid.glb','plain.glb')
+    convert('png', root/'avatars/rocketbox/Female_Adult_07.hd.glb','plain.glb')
     convert('dequantize',stage/'plain.glb','rig.glb')
     convert('dequantize',root/'animations/rocketbox/rocketbox-anims-female.glb','idle.glb')
     rig, binary = read(stage/'rig.glb')

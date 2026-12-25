@@ -157,7 +157,7 @@ const applyGazeBehavior = (
     switch (visibilityState) {
       case 'focused':
         // In central/paracentral vision: Eyes follow directly, neck stays neutral
-        updateEyeGaze(state, target, delta, config, face)
+        updateEyeGaze(state, target, delta, face)
         returnNeckToNeutral(state, delta , config)
         break
       case 'peripheral':
@@ -169,7 +169,7 @@ const applyGazeBehavior = (
   } else {
     // Not visible: Return neck and eyes to neutral position
     returnNeckToNeutral(state, delta, config)
-    updateEyeGaze(state, neutralGazeTarget(state, face, neutralTarget), delta, config, face)
+    updateEyeGaze(state, neutralGazeTarget(state, face, neutralTarget), delta, face)
   }
 }
 
@@ -217,6 +217,11 @@ function smoothVector(current: Vector3, target: Vector3, delta: number, factor: 
 // rest of a larger turn. These are the eyes' own limits, separate from the neck's.
 const EYE_YAW_LIMIT = 35
 const EYE_PITCH_LIMIT = 25
+
+// How fast an eye turns to its aim, per second. The point it looks at is smoothed already, so this only has to
+// keep the eye on it: smoothed at that same slow rate a second time, the eyes trailed the head by half a second
+// and looked about 2 degrees past the viewer whenever an idle animation moved it.
+const EYE_FOLLOW_RATE = 30
 
 // Clamp a yaw/pitch aim to a range given in degrees: yaw is limited by maxYawDeg, and pitch is
 // limited by maxPitchDeg, decayed as the yaw turns to the side. The result is left in aimOut.
@@ -273,14 +278,14 @@ function neckRestFor(state: EmoteState): [number, number, number, number] | null
 const eyeRestQuaternions = new WeakMap<Object3D, Quaternion>()
 
 // Apply eye-only gaze. VRM avatars use their lookAt; other rigs drive their eye bones.
-function updateEyeGaze(state: EmoteState, target: Vector3, delta: number, config: EmoteConfig, face: FaceFrame) {
+function updateEyeGaze(state: EmoteState, target: Vector3, delta: number, face: FaceFrame) {
   if (state.vrm) {
     // Blend between forward and target for subtlety
     state.vrm.lookAt?.lookAt(target)
     return
   }
-  if (state.bones?.leftEye) aimEyeBone(state.bones.leftEye, target, delta, config, state, face)
-  if (state.bones?.rightEye) aimEyeBone(state.bones.rightEye, target, delta, config, state, face)
+  if (state.bones?.leftEye) aimEyeBone(state.bones.leftEye, target, delta, state, face)
+  if (state.bones?.rightEye) aimEyeBone(state.bones.rightEye, target, delta, state, face)
 }
 
 // Aim one eye bone's forward axis at the target, within the eye's own yaw and pitch limits. The
@@ -291,7 +296,7 @@ function updateEyeGaze(state: EmoteState, target: Vector3, delta: number, config
 // faceFrame.ts), so the same maths aims an eye that sits behind the head bone at -z (VRM 0.x) and one
 // in front of it at +z (Ready Player Me, Mixamo, VRM 1.0). Yaw turns the face about up, pitch about the
 // axis that raises it, and both are applied on the eye's rest orientation.
-function aimEyeBone(eye: Object3D, target: Vector3, delta: number, config: EmoteConfig, state: EmoteState, face: FaceFrame): void {
+function aimEyeBone(eye: Object3D, target: Vector3, delta: number, state: EmoteState, face: FaceFrame): void {
   let rest = eyeRestQuaternions.get(eye)
   if (!rest) {
     rest = eye.quaternion.clone()
@@ -322,7 +327,7 @@ function aimEyeBone(eye: Object3D, target: Vector3, delta: number, config: Emote
     .setFromAxisAngle(scratchFaceUp, aimOut.yaw)
     .multiply(scratchPitchQuat.setFromAxisAngle(scratchEyePitchAxis.crossVectors(scratchFaceFront, scratchFaceUp), aimOut.pitch))
   scratchEyeGoal.copy(rest).multiply(scratchEyeOffset)
-  eye.quaternion.slerp(scratchEyeGoal, 1 - Math.exp(-delta * config.gaze.interpolationFactor))
+  eye.quaternion.slerp(scratchEyeGoal, 1 - Math.exp(-delta * EYE_FOLLOW_RATE))
 }
 
 // Apply neck rotation toward target (yaw about up, pitch about the lateral axis; eyes follow)
@@ -385,7 +390,7 @@ function updateNeckGaze(state: EmoteState, target: Vector3, delta: number , conf
   state.bones.neck.quaternion.slerp(constrainedQuat, 1 - Math.exp(-delta * config.gaze.interpolationFactor))
 
   // Eyes follow neck movement with slight delay for natural look
-  updateEyeGaze(state, target, delta, config, face)
+  updateEyeGaze(state, target, delta, face)
 }
 
 function returnNeckToNeutral(state: EmoteState, delta: number , config: EmoteConfig) {

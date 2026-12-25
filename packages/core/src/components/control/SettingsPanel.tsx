@@ -99,14 +99,12 @@ const aboutRowStyle: React.CSSProperties = {
   cursor: 'pointer'
 }
 
-// The VRM0 files below declare preset names without binding the presets to any mesh.
+// The VRM0 files below declare preset names without binding them. Erik's mesh has a few face shapes, which vrmPrepare.ts binds
+// and which move little. The other two have none that fit.
 const faceLimitations: Readonly<Record<string, string>> = {
   Scout: 'body motion only',
-  Erik: 'body motion only',
   Maya: 'body motion only',
-  Brit: 'basic mouth motion',
-  Liam: 'basic mouth motion',
-  'Liam CES': 'basic mouth motion'
+  Erik: 'basic mouth motion'
 }
 
 const PICKER_MODEL_AVATARS: Readonly<Record<string, string>> = AvatarOptions
@@ -453,8 +451,8 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        background: 'rgba(4, 22, 32, 0.6)',
-        backdropFilter: 'blur(6px)'
+        background: 'var(--xr-scrim-bg)',
+        backdropFilter: 'var(--xr-scrim-filter)'
       }}
       onClick={onClose}
     >
@@ -486,9 +484,10 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
           overflow: 'hidden',
           padding: isXR ? '1.75rem' : '1.4rem',
           borderRadius: 'var(--radius-xl)',
-          background: 'var(--xr-glass-bg)',
+          // Opaque: without a blur the page would show through the fields.
+          background:
+            'linear-gradient(180deg, color-mix(in srgb, var(--card) 78%, var(--background)) 0%, color-mix(in srgb, var(--accent) 40%, var(--background)) 100%)',
           border: '0.0625rem solid var(--xr-glass-border)',
-          backdropFilter: 'blur(var(--xr-glass-blur))',
           boxShadow: 'var(--xr-elevation)',
           color: 'var(--card-foreground)'
         }}

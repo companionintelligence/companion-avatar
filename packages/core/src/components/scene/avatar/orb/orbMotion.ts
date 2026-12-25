@@ -42,6 +42,12 @@ export interface OrbFrame {
   voice: number
   /** Extra glitter from the voice's high band, 0..1. */
   sparkle: number
+  /** How far the conversation is in each state, 0..1. They cross-fade, and all are 0 at rest. */
+  listen: number
+  think: number
+  speak: number
+  /** 1 when the visitor touches the avatar, then back to 0. */
+  poke: number
   /** Filament flow phase. The shaders animate on phases, not on time, so a change of speed never jumps. */
   flow: number
   /** Mote orbit phase. */
@@ -145,6 +151,10 @@ export class OrbMotion {
     churn: ORB_MOODS.idle.churn,
     voice: 0,
     sparkle: 0,
+    listen: 0,
+    think: 0,
+    speak: 0,
+    poke: 0,
     flow: 0,
     orbit: 0,
     lift: 0,
@@ -166,7 +176,8 @@ export class OrbMotion {
     this.sparkle = follow(this.sparkle, high, high > this.sparkle ? VOICE_ATTACK : VOICE_RELEASE, h)
 
     // The conversation state, eased so a change of state is a change of mood rather than a cut.
-    const target = ORB_MOODS[input.speaking ? 'speaking' : input.status] ?? ORB_MOODS.idle
+    const state = input.speaking ? 'speaking' : input.status
+    const target = ORB_MOODS[state] ?? ORB_MOODS.idle
     const ease = 1 - Math.exp(-h / MOOD_EASE)
     const mood = this.mood
     mood.glow += (target.glow - mood.glow) * ease
@@ -199,6 +210,10 @@ export class OrbMotion {
     frame.churn = mood.churn + 0.6 * this.voice + 0.4 * this.sparkle
     frame.voice = this.voice
     frame.sparkle = this.sparkle
+    frame.listen += ((state === 'listening' ? 1 : 0) - frame.listen) * ease
+    frame.think += ((state === 'thinking' ? 1 : 0) - frame.think) * ease
+    frame.speak += ((state === 'speaking' ? 1 : 0) - frame.speak) * ease
+    frame.poke = this.flash / POKE_FLASH
     frame.flow = this.flow
     frame.orbit = this.orbit
     frame.lift = input.reducedMotion ? 0 : FLOAT_HEIGHT * Math.sin(this.float)

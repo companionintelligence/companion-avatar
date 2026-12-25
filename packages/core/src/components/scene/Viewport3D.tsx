@@ -36,7 +36,6 @@ const viewport3DComponent = ({
         display: 'flex',
         flexDirection: 'column',
         background: 'linear-gradient(180deg, var(--background) 0%, var(--card) 100%)',
-        backdropFilter: 'blur(16px)',
         border: '1px solid rgba(255,255,255,0.10)',
         borderRadius: '16px',
         overflow: 'hidden',

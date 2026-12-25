@@ -1,5 +1,7 @@
 import * as THREE from 'three'
 
+import { fitArms } from './armFit'
+
 /** Remove common Mixamo namespace spellings so animation joints can bind to a model's own bone names. */
 export const normalizeAnimationNodeName = (name: string): string =>
   name
@@ -74,7 +76,8 @@ const reframeTrack = (track: THREE.KeyframeTrack, property: string, frame: THREE
  *
  * Only the motion carries over: the rotation of each joint and the path of the hips. Bone
  * offsets and scales describe the rig the clip was made on, so the avatar keeps its own.
- * A joint's rotation is relative to the joint above it, and the rigs agree on those axes.
+ * A joint's rotation is relative to the joint above it, and the rigs agree on those axes
+ * along the spine and the legs; the arms are fitted (see fitArms).
  * The hips are different: they sit in whatever space the clip's file hangs them in, which
  * for some clips is a Z-up `Armature` in centimetres, so their tracks are converted from
  * `sourceRoot` (the clip file's scene) into the avatar's space.
@@ -94,10 +97,12 @@ export const bindAnimationClipToModel = (
   })
 
   // A clip file has no skin, so GLTFLoader gives its joints as plain objects rather than bones
-  let sourceHips: THREE.Object3D | undefined
+  const sourceJoints = new Map<string, THREE.Object3D>()
   options.sourceRoot.traverse((node) => {
-    if (!sourceHips && normalizeAnimationNodeName(node.name) === 'hips') sourceHips = node
+    const key = normalizeAnimationNodeName(node.name)
+    if (!sourceJoints.has(key)) sourceJoints.set(key, node)
   })
+  const sourceHips = sourceJoints.get('hips')
   const targetHips = bones.get('hips')
   const hipsFrame =
     sourceHips && targetHips
@@ -137,5 +142,6 @@ export const bindAnimationClipToModel = (
   }
 
   clip.tracks = boundTracks
+  fitArms(clip, root, bones, sourceJoints)
   return clip
 }

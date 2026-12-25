@@ -4,7 +4,8 @@ import { resolveAvatarSource } from '@ci-avatar/engine'
 
 import { AvatarOptions } from '../AvatarOptions'
 import { CC0_AVATAR_SOURCES } from '../cc0Avatars'
-import { GREEN_ORB_PALETTE, ORB_AVATAR_OPTIONS, isOrbAvatarSource, orbPaletteFor } from './orbCatalog'
+import { ORB_BODIES } from './orbBodies'
+import { GREEN_ORB_PALETTE, ORB_AVATAR_OPTIONS, isOrbAvatarSource, orbDesignFor } from './orbCatalog'
 
 describe('drawn avatars', () => {
   it('offer the Green Orb, which shadows no model or CC0 name', () => {
@@ -14,6 +15,13 @@ describe('drawn avatars', () => {
       expect(Object.keys(AvatarOptions)).not.toContain(name)
       expect(Object.keys(CC0_AVATAR_SOURCES)).not.toContain(name)
     }
+  })
+
+  it('come in five designs, each with a body of its own', () => {
+    expect(Object.keys(ORB_AVATAR_OPTIONS)).toEqual(['Green Orb', 'Companion Mark', 'Hologram', 'Swarm', 'Liquid Metal'])
+    const bodies = Object.values(ORB_AVATAR_OPTIONS).map((source) => orbDesignFor(source).body)
+    expect(new Set(bodies).size).toBe(5)
+    for (const body of bodies) expect(ORB_BODIES[body]).toBeDefined()
   })
 
   it('resolve by name through the catalog the Settings avatar box uses', () => {
@@ -36,8 +44,9 @@ describe('drawn avatars', () => {
 
   it('draw in CI phthalo, and an unknown colour draws the green orb rather than nothing', () => {
     expect(GREEN_ORB_PALETTE.deep).toBe('#0a6358')
-    expect(orbPaletteFor('orb:green')).toBe(GREEN_ORB_PALETTE)
-    expect(orbPaletteFor('orb:mauve')).toBe(GREEN_ORB_PALETTE)
+    expect(orbDesignFor('orb:green').palette).toBe(GREEN_ORB_PALETTE)
+    expect(orbDesignFor('orb:mauve')).toBe(orbDesignFor('orb:green'))
+    expect(orbDesignFor('orb:toString')).toBe(orbDesignFor('orb:green'))
     for (const tone of Object.values(GREEN_ORB_PALETTE)) expect(tone).toMatch(/^#[0-9a-f]{6}$/)
   })
 })

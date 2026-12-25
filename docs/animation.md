@@ -100,7 +100,7 @@ Durations are read from the real clip at load; `∞` = looping (`loopCount: Infi
 
 ### Feminine motion set (7) — `FEMININE_CLIPS`
 
-Female GLB avatars (detected from the model filename: `female`/`woman`) get **female-actor
+Female GLB avatars (`isFeminineAvatar` in `AvatarOptions.ts`) get **female-actor
 mocap** for the motion-defining categories — masculine and feminine avatars move differently.
 Clips come from the RPM animation library (same Mixamo skeleton, no retargeting; head/neck
 tracks are dropped at load so the gaze service owns the head, mirroring the VRMA path).
@@ -179,7 +179,7 @@ Omit `immediate` to queue; the mixer drains the queue when the current transitio
 ### 3. Startup & interaction defaults
 
 - **On load:** a greet clip (`getGreetClip`) plays, then crossfades to the looping idle.
-- **Avatar click:** a random `action`-category clip + a happy emote.
+- **Avatar click:** a random `action`-category clip, or a gesture if the set has no action (Rocketbox), + a happy emote.
 - **Barge-in:** a user "stop/wait" (`shouldTriggerBargeIn`) aborts the LLM stream and relaxes the performance.
 
 ## QA — the visual gallery
@@ -197,7 +197,6 @@ Yuki/Kenji), [eye movement](visual-tests/eyes.md) (2 — deterministic gaze + bl
 > Two clips are intentionally **excluded** from the fixed-camera gallery: `idle-stable` (the default
 > idle's motion is below the WebP-lossy threshold — `basic-idle` is shown instead) and `walking`
 > (root motion walks the avatar out of frame). VRM **facial** expressiveness is per-avatar: anime/VRoid
-> VRMs (Yuki, Kenji) express fully; realistic imports (Erik) have empty expression binds and appear in
-> the body pages only. See [`avatar.md`](avatar.md).
+> VRMs (Yuki, Kenji) express fully; the gallery shows the realistic imports, such as Erik, on the body pages only. See [`avatar.md`](avatar.md).
 
 Regenerate with `node e2e/capture/gen-webp.mjs`. See [`TESTING-PIPELINE.md`](TESTING-PIPELINE.md) (layer L3).

@@ -2,13 +2,17 @@
 /**
  * pack-assets.mjs — package the shared avatar/environment media into an app's public dir.
  *
- * Single source of truth: /assets/{avatars,animations,props,environments} at the repo root.
+ * Single source of truth: /assets/{avatars,animations,environments} at the repo root.
  * Each app (apps/web, apps/vision-pro) keeps NO committed copy — its public/assets/{avatars,
- * animations,props,environments} are gitignored and regenerated here on `predev` /
+ * animations,environments} are gitignored and regenerated here on `predev` /
  * `prebuild`, so the marketplace container build (`pnpm --filter @ci-avatar/web build`)
  * always ships the full, current media set with zero duplication or drift across apps.
  *
- * It is also the packaging GATE: every file referenced by AvatarOptions.ts, DioramaProps.ts
+ * /assets/props is not packed. It holds the machine models that scripts/machine-room.py builds the
+ * machine room from; the apps carry the finished room, in environments. The clips that no avatar plays
+ * stay behind too (unplayed-clips.mjs).
+ *
+ * It is also the packaging GATE: every file referenced by AvatarOptions.ts, DatacenterDiorama.tsx
  * or StudioEnvironment.tsx must resolve to a real file under /assets/<subtree>, or the build
  * fails here (before Vite) rather than shipping an image whose catalog 404s at runtime. For
  * StudioEnvironment that file is the studio's HDRI: without it every scene would start on
@@ -21,13 +25,16 @@ import { existsSync, rmSync, cpSync, readFileSync, readdirSync, statSync } from 
 import { fileURLToPath } from 'node:url'
 import { dirname, join, resolve, relative } from 'node:path'
 
+import { UNPLAYED } from './unplayed-clips.mjs'
+
 const scriptDir = dirname(fileURLToPath(import.meta.url))
 const repoRoot = resolve(scriptDir, '..')
 const canonical = join(repoRoot, 'assets')
 
 // Media subtrees that live in the shared source and get packed into each app.
-const MEDIA = ['avatars', 'animations', 'props', 'environments']
-// URL-path prefix -> canonical subdir (AvatarOptions/DioramaProps paths are absolute URLs).
+const MEDIA = ['avatars', 'animations', 'environments']
+const leftOut = new Set(UNPLAYED.map((file) => join(canonical, 'animations', file)))
+// URL-path prefix -> canonical subdir (the catalogs' paths are absolute URLs).
 const URL_PREFIX = '/assets/'
 
 // Catalogs gated against a media subtree: every URL a catalog references must resolve to
@@ -39,16 +46,22 @@ const CATALOGS = [
     label: 'AvatarOptions'
   },
   {
-    subtree: 'props',
-    path: 'packages/core/src/components/scene/environment/DioramaProps.ts',
-    label: 'DioramaProps'
-  },
-  {
     subtree: 'environments',
     path: 'packages/core/src/components/scene/environment/StudioEnvironment.tsx',
     label: 'StudioEnvironment'
   }
 ]
+
+// Other source files that name media of a subtree.
+const ALSO = {
+  avatars: ['packages/core/src/components/scene/avatar/orb/bodies/HologramBody.tsx'],
+  environments: [
+    'packages/core/src/components/scene/environment/DatacenterDiorama.tsx',
+    'packages/core/src/components/scene/environment/Bay07.tsx',
+    'apps/web/src/BayControls.tsx',
+    'packages/core/src/services/llm/config/bay07.ts'
+  ]
+}
 
 // App public dirs. Accept app names on argv; default to every app with a public/.
 const APP_DIRS = { web: 'apps/web', 'vision-pro': 'apps/vision-pro' }
@@ -68,7 +81,7 @@ for (const m of MEDIA) {
   if (!existsSync(join(canonical, m))) fail(`missing canonical source: assets/${m}/`)
 }
 
-// --- 1. GATE: every catalog (AvatarOptions, DioramaProps, ...) entry must exist on disk ---
+// --- 1. GATE: every catalog (AvatarOptions, StudioEnvironment, ...) entry must exist on disk ---
 // --- 2. orphan report (present in source but never referenced) — warn only ---
 function listFiles(dir, subtree, base = dir) {
   const out = []
@@ -84,9 +97,7 @@ let totalCatalogRefs = 0
 for (const { subtree, path, label } of CATALOGS) {
   if (!existsSync(join(canonical, subtree))) continue // gated separately below (step 0)
   const catalogPath = join(repoRoot, path)
-  const files = subtree === 'environments'
-    ? [catalogPath, join(repoRoot,'packages/core/src/components/scene/environment/Bay07.tsx'),join(repoRoot,'apps/web/src/BayControls.tsx'),join(repoRoot,'packages/core/src/services/llm/config/bay07.ts')]
-    : [catalogPath]
+  const files = [catalogPath, ...(ALSO[subtree] ?? []).map((path) => join(repoRoot, path))]
   const src = files.map(file => readFileSync(file,'utf8')).join('\n')
   const prefix = `/assets/${subtree}/`
   const referenced = [...src.matchAll(new RegExp(`['"](${prefix.replace(/\//g, '\\/')}[^'"]+)['"]`, 'g'))].map(
@@ -123,7 +134,7 @@ function listFilesRaw(dir) {
   for (const e of readdirSync(dir, { withFileTypes: true })) {
     const p = join(dir, e.name)
     if (e.isDirectory()) out.push(...listFilesRaw(p))
-    else out.push(p)
+    else if (!leftOut.has(p)) out.push(p)
   }
   return out
 }
@@ -134,13 +145,15 @@ for (const app of apps) {
     const from = join(canonical, m)
     const to = join(app.publicAssets, m)
     rmSync(to, { recursive: true, force: true })
-    cpSync(from, to, { recursive: true })
+    cpSync(from, to, { recursive: true, filter: (file) => !leftOut.has(file) })
   }
+  // A folder that was packed before the apps carried the finished room would still end up in a build.
+  rmSync(join(app.publicAssets, 'props'), { recursive: true, force: true })
 }
 bytes = perApp
 
 const mb = (bytes / 1024 / 1024).toFixed(0)
 console.log(
-  `[pack-assets] packed ${totalCatalogRefs} catalog entries (avatars, props and the studio HDRI, + animations) into ` +
+  `[pack-assets] packed ${totalCatalogRefs} catalog entries (avatars, rooms and the studio HDRI, + animations) into ` +
     `${apps.map((a) => a.name).join(', ')} — ${mb} MB/app, single source: assets/`
 )
