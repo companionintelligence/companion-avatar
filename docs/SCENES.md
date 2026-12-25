@@ -102,6 +102,7 @@ three needs a renderer: they work from words, times and places alone.
 | A stop takes effect in the same moment, wherever the walk had got to | [`director.node.test.ts`](../packages/engine/src/walk/director.node.test.ts) |
 | On a screen the camera keeps the avatar and what it shows in one picture | [`onlooker.node.test.ts`](../packages/core/src/components/scene/stage/onlooker.node.test.ts) |
 | It backs away only until there is a wall behind it | [`clearance.node.test.ts`](../packages/core/src/components/scene/stage/clearance.node.test.ts) |
+| In the machine room a visitor's own view stays over the floor, however far they turn it | [`tether.node.test.ts`](../packages/core/src/components/scene/stage/tether.node.test.ts), [`view.spec.ts`](../tests/view.spec.ts) |
 | An orb says that it has no arms and no face | [`stageReplies.node.test.ts`](../packages/core/src/services/stage/stageReplies.node.test.ts) |
 | The avatar never walks through furniture, or up to a person in a headset or behind a phone nearer than 0.84 m (0.55 m while it is steered by hand or sits down) | [`director.fuzz.node.test.ts`](../packages/engine/src/walk/director.fuzz.node.test.ts) |
 | Every thing and seat in every scene can be reached | [`scenes.node.test.ts`](../packages/core/src/components/scene/environment/scenes/scenes.node.test.ts) |

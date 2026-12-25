@@ -228,7 +228,8 @@ pnpm exec playwright test tests/ai-notice.spec.ts --project chromium
 # The page beside a phone's keyboard (no LLM server needed)
 pnpm exec playwright test tests/phone-keyboard.spec.ts --project chromium
 
-# A visitor cannot take the view out of a room through its ceiling (no LLM server needed)
+# A visitor cannot take the view out of a room through its ceiling, or out of the machine room through a wall (no LLM
+# server needed)
 pnpm exec playwright test tests/view.spec.ts --project chromium
 
 # After a deploy: load the live site (or any URL) headless; fails if it does not mount,

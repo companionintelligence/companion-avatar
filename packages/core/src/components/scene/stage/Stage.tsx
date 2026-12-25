@@ -32,7 +32,7 @@ import { isOrbAvatarSource } from '../avatar/orb/orbCatalog'
 import { avatarName, type SceneSpec } from '../environment/scenes'
 import { handTurn, hands, hold } from '../xr/link'
 import { stageAnchors } from './anchors'
-import { farthest, headroom, retreat } from './clearance'
+import { farthest, headroom, overFloor, retreat } from './clearance'
 import { onGrasp } from './grasp'
 import type { Onlooker, Place } from './onlooker'
 import { FootShadow, GoalMark, StudioFloor } from './StageMarks'
@@ -46,6 +46,7 @@ interface ViewControls {
   /** How far up and down round the avatar the visitor can take the view, radians from straight above, and how far off. */
   minPolarAngle: number
   maxPolarAngle: number
+  minDistance: number
   maxDistance: number
   domElement?: HTMLElement | null
 }
@@ -124,7 +125,7 @@ export function Stage({
   // A new scene, a new character and a new kind of visitor each start from the scene's own mark, or in the
   // visitor's room from where the last one was put. This is a layout effect because the avatar measures its
   // head, for the camera, in an ordinary one.
-  const { stage } = scene
+  const { look, stage } = scene
   useLayoutEffect(() => {
     const here = real ? director.stage : stage
     enterStage(here)
@@ -164,6 +165,14 @@ export function Stage({
   const room = useCallback(
     (from: Place, way: Point) => retreat(world.current, from, { ...way, y: 0 }, longest),
     [world]
+  )
+  /** In a room that is only finished on the inside: how far there is floor from a place in a direction. */
+  const indoors = useMemo(
+    () =>
+      look.indoors &&
+      ((from: Point, way: Point) =>
+        Math.min(...stage.floor.bounds.map((outline) => overFloor(outline, from, way)))),
+    [look, stage]
   )
   useEffect(
     () =>
@@ -316,6 +325,7 @@ export function Stage({
         right: scratch.free.right,
         near: away * scale,
         far: Math.max(4.2, away * 1.45) * scale,
+        floor: indoors || undefined,
         jump: less
       }
     )
@@ -332,6 +342,13 @@ export function Stage({
     // view or the avatar came closer, is not pulled in.
     if (glance) scratch.far = off + retreat(world.current, camera.position, back, farthest - off)
     view.maxDistance = Math.max(scratch.far, off)
+    view.minDistance = look.closest ?? 1
+    // Where the view has to stay over the floor, that decides.
+    const { held } = onlooker
+    if (held) {
+      view.minDistance = Math.min(view.minDistance, held.near)
+      view.maxDistance = Math.min(farthest, held.far)
+    }
     const doing = director.steering ? 'steer' : current
     if (order.current !== doing) {
       order.current = doing

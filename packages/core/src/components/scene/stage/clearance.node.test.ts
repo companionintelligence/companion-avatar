@@ -1,7 +1,7 @@
 import { BoxGeometry, Group, Mesh, MeshBasicMaterial } from 'three'
 import { expect, it } from 'vitest'
 import { roomName } from '../environment/scenes'
-import { clearance, headroom, retreat } from './clearance'
+import { clearance, headroom, overFloor, retreat } from './clearance'
 
 /** A room with walls three metres from the middle, and a ceiling as high as is asked for. */
 function world(ceiling: number) {
@@ -40,6 +40,25 @@ it('lets a camera back away until there is a wall behind it', () => {
   expect(retreat(world(2.6), { ...eyes, z: 0 }, { x: 0, y: 1, z: 0 }, 5)).toBeCloseTo(0.65)
   // In a doorway, a little way into the wall, it stays.
   expect(retreat(world(2.6), { ...eyes, z: -3.1 }, back, 5)).toBe(0)
+})
+
+it('keeps to the floor as far as its first edge', () => {
+  // An L: a nook on the right, past a corner.
+  const floor = [
+    { x: -3, z: -3 },
+    { x: 3, z: -3 },
+    { x: 3, z: 0 },
+    { x: 0, z: 0 },
+    { x: 0, z: 3 },
+    { x: -3, z: 3 }
+  ]
+  const from = { x: -1, z: 1 }
+  expect(overFloor(floor, from, { x: -5, z: 0 }, 10)).toBeCloseTo(2, 2)
+  expect(overFloor(floor, from, { x: 0, z: 1 }, 1.5)).toBe(1.5)
+  // The way leads out of the floor and onto it again.
+  expect(overFloor(floor, from, { x: 3, z: -1.2 }, 10)).toBeCloseTo(Math.hypot(1, 0.4), 2)
+  expect(overFloor(floor, { x: 2, z: 2 }, { x: -1, z: 0 }, 10)).toBe(0)
+  expect(overFloor(floor, from, { x: 0, z: 0 }, 10)).toBe(10)
 })
 
 it('lets an avatar grow until its hair is a beam’s depth below the ceiling, and no smaller than life', () => {

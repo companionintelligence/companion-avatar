@@ -50,7 +50,7 @@ which scripts rebuilt the avatars that are here.
 
 ## Changing the machine room
 
-`environments/machine-room-01.glb` and its small version for phones are built from the models in `props/`, in Blender.
+`environments/machine-room-02.glb` and its small version for phones are built from the models in `props/`, in Blender.
 [`docs/DIORAMA.md`](../docs/DIORAMA.md) has the commands, the rules for the set and the list of machines.
 
 ## The studio lighting

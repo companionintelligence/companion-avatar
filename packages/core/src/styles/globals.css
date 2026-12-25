@@ -676,7 +676,8 @@
     --caption-width: min(42rem, 100% - 2rem);
   }
 }
-@media (min-width: 1001px) and (max-width: 77rem), (max-height: 500px) and (orientation: landscape) {
+/* Wherever it is a column, a chat that is opened beside it takes the room of these. */
+@media (min-width: 900px) and (max-width: 77rem), (max-width: 77rem) and (orientation: landscape) {
   .with-gallery .viewport-container:has(.chat-panel[data-open='true']) > :is(.captions, .logo-overlay, .bay-console) {
     visibility: hidden;
   }

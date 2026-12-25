@@ -16,8 +16,8 @@ const load = (file: string) => {
 }
 
 describe.each([
-  ['machine-room-01.glb', 1.2],
-  ['machine-room-01.small.glb', 0.7]
+  ['machine-room-02.glb', 1.2],
+  ['machine-room-02.small.glb', 0.7]
 ])('%s', (file, megabytes) => {
   it('has the parts that DatacenterDiorama moves, and is small enough for a first visit', async () => {
     expect(readFileSync(FOLDER + file).length / 1e6).toBeLessThan(megabytes)

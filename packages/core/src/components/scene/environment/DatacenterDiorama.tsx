@@ -16,8 +16,8 @@ import { isCaptureMode } from '../../../services/capture/captureMode'
 import { EnvironmentBoundary } from './StudioEnvironment'
 
 /** The room with its picture at 4096 px, and at 2048 px for phones and tablets. */
-const ROOM = '/assets/environments/machine-room-01.glb'
-const SMALL_ROOM = '/assets/environments/machine-room-01.small.glb'
+const ROOM = '/assets/environments/machine-room-02.glb'
+const SMALL_ROOM = '/assets/environments/machine-room-02.small.glb'
 
 const FADE_SECONDS = 0.8
 /** Seconds a drive takes to wind, stop and rewind. */

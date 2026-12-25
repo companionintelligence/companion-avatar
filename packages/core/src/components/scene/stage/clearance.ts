@@ -1,3 +1,4 @@
+import { crosses, inside, type Point } from '@ci-avatar/engine/walk'
 import { Raycaster, Vector3, type Object3D } from 'three'
 import { roomName } from '../environment/scenes'
 import type { Place } from './onlooker'
@@ -25,6 +26,23 @@ export function retreat(world: Object3D | null, from: Place, way: Place, far: nu
   const step = elbow / Math.hypot(way.x, way.y, way.z)
   const start = { x: from.x - way.x * step, y: from.y - way.y * step, z: from.z - way.z * step }
   return Math.max(0, clearance(world, start, way, far + elbow * 2) - elbow * 2)
+}
+
+/** How far one can go over a floor from a place before its edge, up to `far`. From off the floor, none of the way. */
+export function overFloor(outline: readonly Point[], from: Point, way: Point, far = farthest): number {
+  if (!inside(from, outline)) return 0
+  const length = Math.hypot(way.x, way.z)
+  if (!length) return far
+  const at = (off: number) => ({ x: from.x + (way.x / length) * off, z: from.z + (way.z / length) * off })
+  if (!crosses(from, at(far), outline)) return far
+  // The first edge on the way, found by halves: to a millimetre in ten metres.
+  let [on, off] = [0, far]
+  while (off - on > 1e-3) {
+    const half = (on + off) / 2
+    if (crosses(from, at(half), outline)) off = half
+    else on = half
+  }
+  return on
 }
 
 /** Beams hang about this much lower than the rest of a ceiling, metres. */

@@ -26,8 +26,8 @@ const LOGO = 'assets/2024_CI__Logo_Banner_Color.svg'
 
 /** The files of /assets that the page asks for. The other avatars and rooms stay out. */
 const MEDIA = [
-  '/assets/environments/machine-room-01.glb',
-  '/assets/environments/machine-room-01.small.glb',
+  '/assets/environments/machine-room-02.glb',
+  '/assets/environments/machine-room-02.small.glb',
   '/assets/avatars/drawn/hologram-01.bin',
   ...BENCH_AVATARS.map(({ source }) => source)
     .filter((source) => source.startsWith('/'))

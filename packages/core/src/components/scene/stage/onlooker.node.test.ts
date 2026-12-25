@@ -428,6 +428,63 @@ describe('the flat-screen camera', () => {
     expect(picture.camera.y - picture.target.y).toBeCloseTo(0.2)
   })
 
+  describe('over a floor that it has to stay over', () => {
+    // It ends a step behind the avatar, and goes on for a long way before it.
+    const edge = 0.7
+    const floor = (from: Point, way: Point) => (way.z < 0 ? (from.z + edge) / (-way.z / Math.hypot(way.x, way.z)) : 9)
+    const indoors = { ...lens, floor }
+    /** The visitor turns the view round the avatar, as a drag does. */
+    const turn = ({ camera, target }: View, angle: number) => {
+      const off = Math.hypot(camera.x - target.x, camera.z - target.z)
+      camera.x = target.x + Math.sin(angle) * off
+      camera.z = target.z + Math.cos(angle) * off
+    }
+
+    it('comes in to the face behind the avatar, and goes back out', () => {
+      const eye = new Onlooker()
+      const picture = { camera: { x: 0, y: 1.5, z: 3 }, target: { x: 0, y: 1, z: 0 } }
+      const before = structuredClone(picture)
+      run(eye, picture, 1, standing, indoors)
+      expect(picture).toEqual(before)
+
+      turn(picture, Math.PI)
+      run(eye, picture, 1, standing, indoors)
+      expect(picture.camera.z).toBeCloseTo(-edge)
+      expect(picture.target.y).toBeCloseTo(standing.head)
+      expect(picture.camera.y).toBeGreaterThan(standing.head)
+      expect(eye.held?.near).toBeLessThan(1)
+
+      turn(picture, 0)
+      run(eye, picture, 1, standing, indoors)
+      expect(picture.camera.z).toBeCloseTo(3)
+      expect(picture.target.y).toBeCloseTo(1)
+    })
+
+    it('sets off from there without a jump when there is something to watch', () => {
+      const eye = new Onlooker()
+      const picture = { camera: { x: 0, y: 1.5, z: 3 }, target: { x: 0, y: 1, z: 0 } }
+      run(eye, picture, 1, standing, indoors)
+      turn(picture, Math.PI)
+      run(eye, picture, 1, standing, indoors)
+      const { camera, target } = structuredClone(picture)
+      hear(eye, picture, go)
+      run(eye, picture, 1 / 60, { ...standing, active: true }, indoors)
+      expect(Math.abs(picture.camera.y - camera.y)).toBeLessThan(0.02)
+      expect(Math.abs(picture.target.y - target.y)).toBeLessThan(0.02)
+      expect(eye.held).toBeUndefined()
+    })
+
+    it('does not look past the end of it when the view is pushed along', () => {
+      const eye = new Onlooker()
+      const picture = { camera: { x: 0, y: 1.5, z: 3 }, target: { x: 0, y: 1, z: 0 } }
+      run(eye, picture, 1, standing, indoors)
+      picture.camera.z -= 2
+      picture.target.z -= 2
+      run(eye, picture, 1, standing, indoors)
+      expect(picture.target.z).toBeCloseTo(-edge)
+    })
+  })
+
   it('takes up where it is after a minute in another tab', () => {
     const picture = view()
     picture.camera.z = 0.73

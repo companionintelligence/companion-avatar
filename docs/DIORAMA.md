@@ -22,9 +22,9 @@ desktop.
 
 | | Desktop | Phone and tablet |
 |---|---|---|
-| File | `machine-room-01.glb`, 1.1 MB | `machine-room-01.small.glb`, 0.6 MB |
+| File | `machine-room-02.glb`, 1.1 MB | `machine-room-02.small.glb`, 0.6 MB |
 | Picture | 4096 px | 2048 px |
-| Triangles | 36,000 | 36,000 |
+| Triangles | 41,000 | 41,000 |
 
 What moves is drawn on top: the twelve tape reels turn, and 260 indicator lamps blink. With reduced motion, and while
 the product film is captured, they stand still.
@@ -54,6 +54,8 @@ new number, and use it in `DatacenterDiorama.tsx`: `/assets/` is cached for a ye
   doors, and mint only for a lamp that means "live".
 - No invented logos, labels or model numbers on the machines. The only sign on the wall is Companion's own mark.
 - Nothing stands between the opening camera and the companion, who stands at the origin and is 1.5 to 1.9 m tall.
+- The machines have every side that can be seen from over the floor, and none besides. `FLOOR` in the script is that floor. It
+  is the same as `bounds` in `machineRoom.ts`, and `indoors` there keeps a visitor's view over it. Change them together.
 
 ## The machines
 

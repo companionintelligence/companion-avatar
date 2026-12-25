@@ -479,7 +479,7 @@ export const ASSET_GROUPS = [
       ...MACHINES.map(([title, author, page]) => `Machine: ${title}, by ${author}, CC BY 4.0, ${page}`),
       'The machines depict historical, trademarked hardware; the names belong to their owners.'
     ],
-    files: ['environments/machine-room-01.glb', 'environments/machine-room-01.small.glb']
+    files: ['environments/machine-room-02.glb', 'environments/machine-room-02.small.glb']
   },
   {
     title: 'Night Shift room and ambience',

@@ -207,8 +207,8 @@ The machine models in `assets/props/` are Sketchfab models under
 rescaled and centred (`ibm-1401-mainframe.glb` also lost its backdrop). The
 apps do not carry these files. They carry the machine room that
 [`scripts/machine-room.py`](scripts/machine-room.py) builds from seven of them
-(marked with *), `assets/environments/machine-room-01.glb` and
-`machine-room-01.small.glb`: there the machines are cut down to the sides one
+(marked with *), `assets/environments/machine-room-02.glb` and
+`machine-room-02.small.glb`: there the machines are cut down to the sides one
 can see, the IBM 1401, 2401 and 3350 are painted anew, and the light of the room
 is part of one picture that covers everything. The
 repository recorded only each model's source name (`docs/DIORAMA.md`); the
