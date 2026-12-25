@@ -161,11 +161,12 @@ detects the **surface** and has a render preset for each, which no app reads yet
 | quest | `OculusBrowser` | 1.2 · none · off · 1.0 · no · 72 |
 | vision-pro | `visionOS\|WebSpatial` | 1.0 · none · medium · 0.5 · yes · 90 |
 
-The web app, also inside the native shells, and the Vision Pro app render with WebGL. One address tries a WebGPU
-renderer, in Bay 07 on a desktop: `/?env=retrofutura&renderer=webgpu`
-([test](../packages/core/src/components/scene/rendering/guideRenderer.node.test.ts)). Nothing else looks for a WebGPU
+The web app, also inside the native shells, and the Vision Pro app render with WebGL, and neither looks for a WebGPU
 adapter before the scene is drawn ([test](../packages/core/src/components/scene/rendering/RendererConfig.node.test.ts)).
-XR uses WebXR in the browser and WebSpatial in the native builds. What a visitor sees and does in a
+A trial is the one exception: on a desktop, `/?env=retrofutura&renderer=webgpu` waits for an adapter for up to 1.5 seconds
+and draws Bay 07 with WebGPU if there is one
+([test](../packages/core/src/components/scene/rendering/guideRenderer.node.test.ts)). The avatar has a material for that
+(`MToonNodeMaterial`). XR uses WebXR in the browser and WebSpatial in the native builds. What a visitor sees and does in a
 headset, or through a phone's camera, is in [HEADSET.md](HEADSET.md).
 
 On a flat screen the camera stands in for the visitor and has a place of its own in the room. It turns to keep the avatar

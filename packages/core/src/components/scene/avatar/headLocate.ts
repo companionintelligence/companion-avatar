@@ -48,9 +48,6 @@ export interface HeadView {
   cameraPosition: [number, number, number]
 }
 
-/** The front of each avatar by its head, as `facingFromEyes` found it. */
-const fronts = new WeakMap<THREE.Object3D, THREE.Vector3>()
-
 export interface HeadLocation extends HeadView {
   /** The head's world position, after any VRM 0.x offset. */
   headWorldPosition: THREE.Vector3
@@ -70,6 +67,9 @@ export const guessAvatarHead = ({ isVRM, cameraDistance, cameraTargetDrop }: Hea
     cameraPosition: [x, USUAL_HEAD_HEIGHT, cameraDistance]
   }
 }
+
+/** The front of each avatar by its head, as `facingFromEyes` found it. */
+const fronts = new WeakMap<THREE.Object3D, THREE.Vector3>()
 
 /**
  * Which way the face looks: from the head toward the midpoint of its eye bones, flattened onto

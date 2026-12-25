@@ -41,6 +41,7 @@ import {
   useResponsiveLayout,
   AppConfigState,
   type AppConfig,
+  useAppConfig,
   defaultVadConfig,
   defaultSTTConfig,
   defaultLLMConfig,
@@ -53,8 +54,9 @@ import {
   type SceneConfig,
   type ActivationState,
   setConversationStatus,
-  tellMachine,
-  ConversationStatusState,
+  AT_REST,
+  turnEvents,
+  wakeAudioOnFirstGesture,
   type AvatarConversationStatus,
   askConsent,
   consentApplies,
@@ -69,6 +71,7 @@ import {
 
 import { chatHidesFace } from './lib/chatHidesFace'
 import { rememberOnboarded, wasOnboarded } from './lib/onboardingFlag'
+import { moveXREmulatorButton } from './moveXREmulatorButton'
 
 /** Whether an open chat would lie across the avatar's face, as it does beside a phone's keyboard. */
 const isLow = () => {
@@ -139,7 +142,7 @@ export const App = () => {
   // A host's console has the top of the page, so on a phone the chat stands on the message box.
   const dockTranscript = tour && isMobile && portrait && !galleryOpen
   const xrStore = useRef<XRStore | null>(null)
-  const [appState, setAppState] = useSimpleStore(AppConfigState)
+  const appState = useAppConfig()
   // Phones start with the controls collapsed, so the voice status pill has room beside the Controls toggle. The
   // open control bar covers that corner at every width, so the pill hides while the bar is open. Once the user
   // toggles the bar, their choice wins over the default.
@@ -174,6 +177,10 @@ export const App = () => {
   const setXRStore = useCallback((store: XRStore) => {
     xrStore.current = store
   }, [])
+  useEffect(wakeAudioOnFirstGesture, [])
+  // The WebXR emulator that comes with localhost puts its button over the logo. June's tour has no logo there, and its own
+  // controls where the button would go.
+  useEffect(() => (tour ? undefined : moveXREmulatorButton()), [tour])
 
   // The demo is the demo whatever the last check said: a check run on a server that was then not
   // saved must not relabel scripted replies.
@@ -253,8 +260,8 @@ export const App = () => {
       withVoiceConsent(() => AppConfigState.set((prev) => ({ ...prev, microphone: true })))
       return
     }
-    setAppState(newAppState)
-  }, [appState.microphone, setAppState, withVoiceConsent])
+    AppConfigState.set(newAppState)
+  }, [appState.microphone, withVoiceConsent])
 
   /** Silences the avatar. On a tour it stops the tour too, or the next thing would bring the next words. */
   const stopAvatar = useCallback(() => {
@@ -276,15 +283,12 @@ export const App = () => {
   const [voiceStatus, setVoiceStatus] = useState<AvatarConversationStatus>('idle')
   const [voiceCaption, setVoiceCaption] = useState('')
   const [voiceAnalyser, setVoiceAnalyser] = useState<AnalyserNode | undefined>(undefined)
-  // Not `voiceStatus`: it stays at 'thinking' after a reply that no voice could speak, as in Android's web view, and it reads
-  // 'idle' after a pause in a slow reply, while the avatar talks on. The microphone counts for as long as it is on, also when
-  // nobody speaks, since a phone that locks itself stops listening.
+  // The microphone counts for as long as it is on, also when nobody speaks, since a phone that locks itself stops listening.
   useScreenAwake(appState.microphone || isAtWork(agent.state))
 
   const lastReply = agent.state.messages.length
     ? agent.services.conversation.actions.getMessagebyId(agent.state.messages[agent.state.messages.length - 1])
     : null
-  const unanswered = Boolean(lastReply?.isUser)
   // Its words go from the picture when another avatar takes over. The chat still has them.
   const standing = tour && lastReply && !lastReply.isUser && !lastReply.reported && lastReply.by === avatarName ? lastReply.text : ''
 
@@ -292,51 +296,53 @@ export const App = () => {
    * The conversation's declared state machine.
    *
    * The polling below is a SENSOR — it reads whether TTS is producing audio,
-   * whether the LLM is in flight, whether a mic is open. `tellMachine` makes
+   * whether the LLM is in flight, whether a mic is open. `turnEvents` makes
    * EVENTS of that and the machine decides.
    */
   const machineRef = useRef(new ConversationMachine())
-  const wasThinking = useRef(false)
+  const sensedRef = useRef(AT_REST)
 
   // TTS uses refs for frame-rate-sensitive state, so poll the small presentation
   // surface instead of forcing the render loop to become React stateful.
   useEffect(() => {
     const updateVoiceSurface = () => {
       const speechInfo = agent.services.tts.actions.getCurrentSpeechInfo()
-      const queue = agent.services.tts.actions.getQueueStatus()
-      const isSpeaking = Boolean(speechInfo.text)
-      const isThinking = agent.state.llmThinking
-      tellMachine(machineRef.current, {
-        speaking: isSpeaking,
-        asked: isThinking && (unanswered || !wasThinking.current),
-        coming: isThinking || queue.isProcessing || queue.queueLength > 0,
-        listening: talk?.stage === 'recording' || agent.state.vadIsListening || agent.state.sttIsListening
-      })
-      wasThinking.current = isThinking
+
+      // Edges, not levels: the machine wants "audio started", not "audio is on".
+      const machine = machineRef.current
+      const sensed = {
+        listening: talk?.stage === 'recording' || agent.state.vadIsListening || agent.state.sttIsListening,
+        thinking: agent.state.llmThinking,
+        speaking: Boolean(speechInfo.text),
+        queued: agent.services.tts.actions.getQueueStatus().isProcessing,
+        turn: agent.services.llm.state._latest_interrupt
+      }
+      for (const event of turnEvents(sensedRef.current, sensed)) machine.send(event)
+      sensedRef.current = sensed
 
       // `loading` is a model-download concern, not a conversational state, so it
       // sits outside the machine and simply outranks it in presentation.
-      setConversationStatus(agent.state.llmLoading ? 'loading' : toDisplayStatus(machineRef.current.current))
-      // The avatar and the page say the same: a short silence before the rest of a reply still counts as speaking.
-      const { status } = ConversationStatusState.get()
+      const status = agent.state.llmLoading ? 'loading' : toDisplayStatus(machine.current)
       setVoiceStatus(status)
+      setConversationStatus(status)
       setVoiceAnalyser(agent.services.tts.actions.getAnalyser())
+      // In a silence between two sentences the last one stays.
       setVoiceCaption((shown) =>
-        isSpeaking ? speechInfo.text : status === 'speaking' ? shown : agent.state.currentTranscript
+        status === 'speaking' ? speechInfo.text || shown : status === 'listening' ? agent.state.currentTranscript : ''
       )
     }
     updateVoiceSurface()
     const timer = window.setInterval(updateVoiceSurface, 100)
     return () => window.clearInterval(timer)
   }, [
+    agent.services.llm.state._latest_interrupt,
     agent.services.tts.actions,
     agent.state.currentTranscript,
     agent.state.llmLoading,
     agent.state.llmThinking,
     agent.state.sttIsListening,
     agent.state.vadIsListening,
-    talk?.stage,
-    unanswered
+    talk?.stage
   ])
 
   useEffect(() => {
@@ -345,6 +351,7 @@ export const App = () => {
     }
   }, [])
 
+  const visitorSpeaks = voiceStatus === 'listening' && Boolean(voiceCaption)
   const handleContinue = useCallback(() => {
     setShowOnboarding(false)
     // Closing the card must not undo a check: onboarding has its own Check connection button, and a
@@ -426,9 +433,9 @@ export const App = () => {
           showWaveform={!isMobile}
           style={controlsOpen ? { display: 'none' } : {
             left: 'var(--pill-left)',
+            right: 'var(--pill-right)',
             bottom: 'var(--pill-bottom)',
-            maxWidth: 'var(--pill-width)',
-            boxSizing: 'border-box'
+            maxWidth: 'var(--pill-width)'
           }}
           // The pill and its Stop turn the same setting as the Mic button, so the button never reads
           // off while the microphone is open, or on after Stop.
@@ -450,10 +457,10 @@ export const App = () => {
         <div className="captions" aria-hidden>
           <AvatarCaptionOverlay
             characterName={avatarName}
-            // A phone has room for the chat or the caption, and both say the same.
-            visible={voiceStatus === 'listening' || (!(isMobile && transcriptOpen && !galleryOpen) && (voiceStatus === 'speaking' || Boolean(standing && !controlsOpen)))}
-            text={voiceStatus === 'listening' || voiceStatus === 'speaking' ? voiceCaption : standing}
-            speaker={voiceStatus === 'listening' ? 'user' : 'avatar'}
+            // A phone has room for the chat or the caption, and both say the same. What the visitor is just saying is only here.
+            visible={visitorSpeaks || !(isMobile && transcriptOpen && !galleryOpen)}
+            text={voiceCaption || (controlsOpen ? '' : standing)}
+            speaker={visitorSpeaks ? 'user' : 'avatar'}
             style={{ bottom: 'var(--caption-bottom)', width: 'var(--caption-width)', boxSizing: 'border-box' }}
           />
         </div>

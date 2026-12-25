@@ -495,7 +495,7 @@ export function split(mesh, middleOf, { splits = () => true, weightUnit = 255, r
  * Rounds and splits some meshes where one can see their corners. An edge gets a new vertex in its middle if the rounding would
  * move that by more than `within` metres, or if it would leave the line between the ends by more than `bend` metres when a
  * joint turns by a right angle: a whole edge spans the fold of an elbow like a web. The others stay whole. 0.3 mm is under a
- * pixel on a 4K screen with the camera as close as it comes, a metre. The halves of an edge are not split again, although
+ * pixel on a 4K screen with the camera a metre away. The halves of an edge are not split again, although
  * they can still be a little off the curve: where parts lie close together, or beside an edge that is kept straight, a second
  * round opens slits and leaves teeth in the outline. `splits` can refuse an edge, and the other options are those of roundEdges.
  */

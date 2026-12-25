@@ -10,7 +10,7 @@
  *
  * /assets/props is not packed. It holds the machine models that scripts/machine-room.py builds the
  * machine room from; the apps carry the finished room, in environments. The clips that no avatar plays
- * stay behind too (unplayed-clips.mjs).
+ * and the helper scripts next to them stay behind too (unplayed-clips.mjs).
  *
  * It is also the packaging GATE: every file referenced by AvatarOptions.ts, a scene,
  * StudioEnvironment.tsx or the tables of recorded lines must resolve to a real file under

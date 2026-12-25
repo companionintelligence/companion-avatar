@@ -90,7 +90,7 @@ describe('device tier', () => {
     expect(getRenderQuality(capabilities).shadowMapSize).toBe(512)
   })
 
-  // 1 / (2 tan 25°) = 1.07: the share of a metre that the 50 degree camera sees at its closest, 1 m away.
+  // 1 / (2 tan 25°) = 1.07: the share of a metre that the 50 degree camera sees from 1 m away.
   it.each([
     ['a phone', IPHONE_UA, 5, 393, 852 * 1.5],
     ['a tablet', ANDROID_TABLET_UA, 5, 1280, 1366 * 1.5],

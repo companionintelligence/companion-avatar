@@ -4,7 +4,6 @@ import type { Feeling } from '@ci-avatar/engine/walk'
 
 import { useAnimationService } from './animation/useAnimationService'
 import { useConversationService } from './conversation/useConversationService'
-import { expectMoreSpeech } from './conversation/conversationStatus'
 import type { ConversationId, ConversationMessage } from './conversation/conversationType'
 import type { EmotionType } from './emote/emoteTypes'
 import { useEmoteService } from './emote/useEmoteService'
@@ -526,7 +525,6 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
 
       conversation.actions.streamMessage(breath, response.final, response.notice)
       reply.streaming = !response.final
-      expectMoreSpeech(reply.streaming)
       if (response.final && heldLineRef.current) {
         sayLine(heldLineRef.current)
         heldLineRef.current = ''
@@ -571,7 +569,6 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
     // The chat: end the unfinished message, or the next reply would be added to it.
     if (replyRef.current.streaming) conversation.actions.streamMessage('', true)
     replyRef.current = { interrupt: -1, text: '', streaming: false }
-    expectMoreSpeech(false)
     heldLineRef.current = ''
     assentRef.current = ''
     refusalRef.current.at = 0

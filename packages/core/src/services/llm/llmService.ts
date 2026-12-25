@@ -308,6 +308,8 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
       turnRef.current = turn
       const { signal } = turn.controller
       latestInterruptRef.current = request.interrupt
+      // Tells the page that something new is being answered (turnEvents), also when the last answer was still coming.
+      setState((prev) => ({ ...prev, _latest_interrupt: request.interrupt }))
 
       const activationState = config.activation_state
       // The reply as far as it has been handed on to be spoken, and whether more of it is to come.
@@ -400,8 +402,6 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
           })
         }
 
-        setState((prev) => ({ ...prev, _latest_interrupt: request.interrupt }))
-
         const baseParams = {
           userMessage: text,
           interrupt: request.interrupt,
@@ -470,8 +470,6 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
         if (!signal.aborted) notSent(serverDestination(serverUrl)?.name ?? serverUrl)
         return
       }
-
-      setState((prev) => ({ ...prev, _latest_interrupt: request.interrupt }))
 
       const news = told && told !== remindedOfRef.current ? reminder(told.line) : ''
       const baseParams = {

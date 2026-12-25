@@ -21,17 +21,8 @@ export const ConversationStatusState = createSimpleStore<{ status: ConversationS
   status: 'idle'
 })
 
-/** How long a reply that is still being written may keep the avatar waiting for its next piece. */
-const PAUSE_MS = 20_000
-let moreUntil = 0
-
-/** Called with each piece of a reply: whether there is more to come. A silence before the rest is only a pause. */
-export function expectMoreSpeech(more: boolean): void {
-  moreUntil = more ? Date.now() + PAUSE_MS : 0
-}
-
 export function setConversationStatus(status: ConversationStatus): void {
-  const before = ConversationStatusState.get().status
-  const pause = before === 'speaking' && status === 'idle' && Date.now() < moreUntil
-  if (status !== before && !pause) ConversationStatusState.set({ status })
+  if (ConversationStatusState.get().status !== status) {
+    ConversationStatusState.set({ status })
+  }
 }

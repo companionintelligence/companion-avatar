@@ -197,7 +197,7 @@ describe('guessAvatarHead', () => {
   it.each([
     [1.25, 0.2],
     [1.35, -0.07],
-    [2.09, 0.17],
+    [2.27, 0.195],
     [2.85, 0.12]
   ])('has the room seen from where the camera will stand, %d m in front of the head', (cameraDistance, cameraTargetDrop) => {
     for (const isVRM of [false, true]) {

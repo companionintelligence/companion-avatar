@@ -73,7 +73,7 @@ export function useCameraFraming(
   const angle = useRef<number>(undefined)
   const anchors = useCallback(() => stageAnchors(worldGroupRef.current), [worldGroupRef])
 
-  // Before the next frame, or the controls would turn a camera that is still in its old place.
+  // Before the next frame, or the controls would turn a camera that is still in its old place towards the new target.
   useLayoutEffect(() => {
     // Never position the runtime-owned headset camera. Reapply the flat view on exit.
     const prior = previous.current

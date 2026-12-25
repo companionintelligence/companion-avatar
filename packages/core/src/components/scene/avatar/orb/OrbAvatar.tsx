@@ -16,6 +16,7 @@ import { talkAnalyser } from '../../../../services/talk/talkService'
 import { setVoicePosition } from '../../../../services/tts/audioGraph'
 import type { useTTSService } from '../../../../services/tts/ttsService'
 import { AudioLipSync } from '../../../../services/visemes/audioLipSync'
+import { standInScene } from '../avatarInScene'
 
 /** Height of the avatar's centre, metres: a little under a standing eye line, where a companion would float. */
 export const ORB_CENTRE_HEIGHT = 1.45
@@ -159,6 +160,7 @@ export function OrbAvatar({
       position.toArray() as [number, number, number]
     )
     setVoicePosition(spatialAudio ? (centre.toArray() as [number, number, number]) : null)
+    return standInScene()
   }, [cameraDistance, cameraTargetDrop, spatialAudio])
 
   useFrame((state, delta) => {

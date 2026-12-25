@@ -34,8 +34,7 @@ import { AdaptivePicture } from './rendering/AdaptivePicture'
 import { useRendererConfig } from './rendering/useRendererConfig'
 import { configureRenderer, createWebGLContext } from './rendering/RendererConfig'
 import type { DeviceCapabilities, RenderQuality } from './rendering/RendererConfig'
-import { requestsWebGPU } from '../../utils/useHasWebGPU'
-import { desktopRenderer } from './rendering/guideRenderer'
+import { desktopCamera, desktopRenderer, requestsWebGPU } from './rendering/guideRenderer'
 import { PostProcessing } from './rendering/PostProcessing'
 import { XREnhancements } from './rendering/XREnhancements'
 import { installSoftShadows } from './rendering/softShadows'
@@ -94,9 +93,10 @@ const SceneContent = ({
   // 1280x720 and 360x640 through the same browser build, so a UA check would call both
   // desktop and stage the 9:16 cut as a cropped 16:9.
   const isPortrait = viewportSize.height > viewportSize.width
-  // On a phone lying on its side the logo covers a quarter of the picture, and the face has to stay below it.
-  const isShort = !isPortrait && viewportSize.height < 500
   const scene = sceneFor(sceneConfig.environment)
+  // On a phone lying on its side the logo covers a quarter of the picture, and the face has to stay below it. A scene
+  // with a console shows no logo.
+  const isShort = !isPortrait && !scene.guide && viewportSize.height < 500
   const { look } = scene
   const { start } = scene.stage
   const cameraDistance = isPortrait ? look.portraitCameraDistance : look.cameraDistance
@@ -179,6 +179,7 @@ const SceneContent = ({
 
   return (
     <XR store={store}>
+      {/* It reads the state of a WebGL context. A WebGPU trial keeps the picture that it started with. */}
       {startQuality && !webGPU && (
         <AdaptivePicture quality={startQuality} avatar={avatarRef} animation={animationService?.state} />
       )}
@@ -295,7 +296,11 @@ const SceneContent = ({
                 // HRTF just makes a centred figure sound off-axis.
                 spatialAudio={scene.room || inXR}
                 selfShadows={quality.avatarSelfShadows}
-                pixelsPerMetre={quality.avatarPixelsPerMetre}
+                // A scene with a console has a close-up from 0.7 m. A phone, whose picture is smaller, has enough for
+                // that already.
+                pixelsPerMetre={
+                  quality.avatarPixelsPerMetre / (scene.guide && (capabilities.isDesktop || capabilities.isTablet) ? 0.7 : 1)
+                }
                 drawnDetail={quality.drawnDetail}
                 inRoom={scene.room}
               />
@@ -306,8 +311,9 @@ const SceneContent = ({
 
       {/* Post-processing effects for enhanced visuals */}
       <PostProcessing
-        // Not in the machine room: the composer draws into its own buffers, where three applies no tone curve, so everything
-        // brighter than 1 on a face is cut off to white. The room's glow is painted in already.
+        // Not in a headset, and not with WebGPU, which the composer cannot use. Not in the machine room either: the composer
+        // draws into its own buffers, where three applies no tone curve, so everything brighter than 1 on a face is cut off
+        // to white. The room's glow is painted in already.
         enabled={!inXR && !webGPU && !inMachineRoom}
         quality={effectsQuality.useShadows ? 'high' : effectsQuality.useFXAA ? 'medium' : 'low'}
         isMobile={capabilities ? !capabilities.isDesktop : false}
@@ -327,6 +333,7 @@ const Scene3DComponent = ({ talk, sceneConfig, visemeService, emoteService, anim
   const worldGroupRef = useRef<THREE.Group>(null)
   const recenterSceneRef = useRef<(() => void) | undefined>(undefined)
   const [lost, setLost] = useState(false)
+  const [trialCamera] = useState(desktopCamera)
   const selectedModel = useSelectedModel()
 
   useEffect(() => {
@@ -353,8 +360,7 @@ const Scene3DComponent = ({ talk, sceneConfig, visemeService, emoteService, anim
 
   // Create context based on capabilities
   const glConfig = createWebGLContext(capabilities, quality)
-  const desktopGPU =
-    sceneConfig.environment === 'retrofutura' && requestsWebGPU() && capabilities.isDesktop && 'gpu' in navigator
+  const desktopGPU = capabilities.isDesktop && sceneConfig.environment === 'retrofutura' && requestsWebGPU()
 
   return (
     <div style={{ width: '100%', height: '100%', position: 'relative' }}>
@@ -362,7 +368,7 @@ const Scene3DComponent = ({ talk, sceneConfig, visemeService, emoteService, anim
         // One picture to a screen reader, which can do all that a tap in it does with the strip of moves.
         role="img"
         aria-label={`${characterName(selectedModel) ?? 'The avatar'} in 3D: ${sceneFor(sceneConfig.environment).label}`}
-        camera={{ position: [0, 1.6, 3], fov: 50 }}
+        camera={desktopGPU ? trialCamera : { position: [0, 1.6, 3], fov: 50 }}
         // Out of sight while the graphics chip has let go of it, when a browser may paint it white.
         style={{ background: 'transparent', opacity: lost ? 0 : 1 }}
         // By name: for `true` the canvas asks three for a kind of shadow it no longer has, and gets hard, jagged edges. Also

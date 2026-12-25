@@ -966,22 +966,17 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
   useEffect(() => offerVoice(sayNow), [sayNow])
 
   // Safari lets sound out only during a tap, and an avatar often speaks a moment after one: when it has walked
-  // somewhere, or when a model has answered. So every tap opens the way for what may follow it.
+  // somewhere, or when a model has answered. wakeAudioOnFirstGesture sees to the first tap. A phone call can take the
+  // sound away again, so every later tap opens the way for what may follow it.
   const plays = config.mode !== 'browser' || Boolean(config.recordings)
-  const onDevice = config.mode === 'browser'
-  const primed = useRef(false)
   useEffect(() => {
     const open = () => {
       if (plays || hasAudioGraph()) void resumeAudioGraph()
-      if (!onDevice || !('speechSynthesis' in window)) return
       deviceSilent.current = false
-      // The device's own voice wants a sentence for this. An empty one will do, and only the first time.
-      if (!primed.current) speechSynthesis.speak(new SpeechSynthesisUtterance(''))
-      primed.current = true
     }
     window.addEventListener('click', open, true)
     return () => window.removeEventListener('click', open, true)
-  }, [plays, onDevice])
+  }, [plays])
 
   // Keep the voice list warm so the first utterance can honour the voice.
   useEffect(() => {

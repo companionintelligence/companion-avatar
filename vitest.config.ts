@@ -87,6 +87,18 @@ export default defineConfig({
         }
       },
       {
+        // The web app itself, as a visitor meets it: App with its real agent, in jsdom.
+        plugins: [react()],
+        resolve: { dedupe: ['react', 'react-dom'] },
+        test: {
+          name: 'web-dom',
+          environment: 'jsdom',
+          globals: true,
+          setupFiles: ['./vitest.setup.ts'],
+          include: ['apps/web/src/**/*.dom.test.{ts,tsx}']
+        }
+      },
+      {
         // The vanilla client's DOM-free modules (apps/vanilla-client), plain JS: the client for
         // the shared detection service.
         test: {

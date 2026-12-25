@@ -12,9 +12,10 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 
 
 import { mixSpeech } from '../../../services/face/neuralSpeech'
-import { AvatarOptions, isFeminineAvatar, isRocketboxAvatar } from './AvatarOptions'
+import { AvatarOptions, isFeminineAvatar, isRocketboxAvatar, JUNE } from './AvatarOptions'
 import { AvatarState, useNobodyHere, useSelectedModel } from './avatarState'
 import { AvatarBoundary } from './AvatarBoundary'
+import { standInScene } from './avatarInScene'
 import { VRM0_HEAD_OFFSET_X, locateAvatarHead, turnToFront } from './headLocate'
 import { OrbAvatar } from './orb/OrbAvatar'
 import { HOLOGRAM_URL, isOrbAvatarSource } from './orb/orbCatalog'
@@ -88,7 +89,7 @@ import { ScheduledSpeechSource, selectSpeechSource } from '../../../services/fac
 import { mark as markLatency } from '../../../services/telemetry/latency'
 import { setVoicePosition } from '../../../services/tts/audioGraph'
 import { begin } from '../../../services/stage'
-import { requestsWebGPU } from '../../../utils/useHasWebGPU'
+import { requestsWebGPU } from '../rendering/guideRenderer'
 
 // Default to a fully-rigged RPM pro model (visemes + ARKit morphs) so the default
 // companion lip-syncs and shows facial emotion.
@@ -368,9 +369,17 @@ const AvatarModelComponent = ({
     if (isVRM && vrm?.humanoid) VRMUtils.rotateVRM0(vrm)
   }, [isVRM, vrm])
 
-  // Reframe on a change of aspect class as well as a new avatar.
+  // Read when the avatar is framed. A window that only gets lower changes it too, and has to leave the view as the visitor
+  // turned it.
+  const targetDrop = useRef(cameraTargetDrop)
+  useLayoutEffect(() => {
+    targetDrop.current = cameraTargetDrop
+  }, [cameraTargetDrop])
+  const hangsRight = useRef<VRM | null>(null)
+
+  // Frame a new avatar, and frame it again once the window changes between wide and upright.
   useEffect(() => {
-    if (!avatarRef.current || !viewerCamera) return
+    if (!avatarRef.current) return
     let head: THREE.Object3D | null = null
 
     if (isVRM && vrm?.humanoid) {
@@ -395,18 +404,20 @@ const AvatarModelComponent = ({
       const { headWorldPosition, cameraTarget, cameraPosition } = locateAvatarHead(avatarRef.current, head, {
         isVRM,
         cameraDistance,
-        cameraTargetDrop
+        cameraTargetDrop: targetDrop.current
       })
 
       onHeadLocated?.(cameraTarget, cameraPosition)
-      // The hair still hangs the way it did before the avatar was turned round and moved
-      if (vrm) {
+      // The hair of a new avatar still hangs the way it did before it was turned round and moved
+      if (vrm && hangsRight.current !== vrm) {
         vrm.scene.updateMatrixWorld(true)
         vrm.springBoneManager?.reset()
+        hangsRight.current = vrm
       }
       headAt.current = headWorldPosition.toArray()
     }
-  }, [avatarScene, body, cameraDistance, cameraTargetDrop, isVRM, onHeadLocated, staged, viewerCamera, vrm])
+    return standInScene()
+  }, [avatarScene, body, cameraDistance, isVRM, onHeadLocated, staged, vrm])
 
   useLayoutEffect(() => {
     if (!avatarScene || rendererIsNodeBased) return
@@ -449,9 +460,9 @@ const AvatarModelComponent = ({
       else raf = requestAnimationFrame(revealWhenAnimating)
     }
     const view = { renderer, camera: viewerCamera, scene, intoBuffer: internal.priority > 0, signal: gone.signal }
-    // A WebGPU renderer builds its programs by itself
-    if (rendererIsNodeBased) revealWhenAnimating()
-    else void sendToGraphicsCard(avatarScene, view).then(revealWhenAnimating, revealWhenAnimating)
+    // Only WebGL can be asked whether its programs are ready
+    const ready = rendererIsNodeBased ? Promise.resolve() : sendToGraphicsCard(avatarScene, view)
+    void ready.then(revealWhenAnimating, revealWhenAnimating)
 
     return () => {
       gone.abort()
@@ -878,7 +889,7 @@ const AvatarModelComponent = ({
     })
     // June has both native visemes and ARKit targets. Keep other rigs and the
     // default URL on their existing path. The current utterance owns its track.
-    const motion = selectedModel === AvatarOptions['Rocketbox Female 07'] ? timings?.motion : undefined
+    const motion = selectedModel === JUNE ? timings?.motion : undefined
     const sample = motion && isSpeaking ? motion.sample(spokenElapsed) : null
     const hasMotion = sample && sample.blend > 0 && !scheduledSpeechRef.current.silentAt(spokenElapsed)
     if (motion && scheduleLoaded && isSpeaking && (speech.kind === 'scheduled' || hasMotion)) {

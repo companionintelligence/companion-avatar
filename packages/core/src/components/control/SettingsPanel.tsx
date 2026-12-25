@@ -134,13 +134,11 @@ function ToggleRow({
   label,
   hint,
   checked,
-  disabled,
   onChange
 }: {
   label: string
   hint: string
   checked: boolean
-  disabled?: boolean
   onChange: (next: boolean) => void
 }) {
   const id = useId()
@@ -152,7 +150,6 @@ function ToggleRow({
       aria-checked={checked}
       aria-labelledby={`${id}-name`}
       aria-describedby={`${id}-hint`}
-      disabled={disabled}
       onClick={() => onChange(!checked)}
     >
       <span>

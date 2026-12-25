@@ -103,7 +103,7 @@ export { CAST, castVoice, characterFor, characterName, type Character } from './
 export { tourPlayback, type TourPlayback } from './services/tts/tourPlayback'
 export { useJuneTalk, type JuneTalk } from './services/stt/useJuneTalk'
 export { Viewport3D } from './components/scene/Viewport3D'
-export { sceneConfig } from './components/scene/sceneTypes'
+export { sceneConfig, sceneInAddress } from './components/scene/sceneTypes'
 export type { SceneConfig } from './components/scene/sceneTypes'
 export { AvatarModel } from './components/scene/avatar/AvatarModel'
 export { AvatarState, nobodyHere } from './components/scene/avatar/avatarState'
@@ -121,6 +121,7 @@ export {
   willTrim,
   type BudgetedMessage
 } from './services/conversation/historyBudget'
+export { AT_REST, turnEvents, type TurnReading } from './services/conversation/turnEvents'
 export {
   ConversationStatusState,
   setConversationStatus,
@@ -218,9 +219,8 @@ export { ThemeProvider, useTheme } from './theme/ThemeProvider'
 export type { Theme } from './theme/ThemeProvider'
 
 // App utilities
-export { AppConfigState, initialAppConfig } from './app/appConfig'
+export { AppConfigState, initialAppConfig, useAppConfig } from './app/appConfig'
 export type { AppConfig } from './app/appConfig'
-export { tellMachine } from './app/conversationSensor'
 export { useResponsiveLayout } from './app/layoutService'
 
 // Runtime configuration
@@ -229,7 +229,7 @@ export { apiUrl } from './config/apiBase'
 export { xrDiagnostics } from './services/telemetry/xrDiagnostics'
 export { resolveSTTConfig, resolveTTSConfig } from './config/appConfigService'
 export { transcribeRemote } from './services/stt/remoteStt'
-export { getAudioGraph, resumeAudioGraph, setVoicePosition } from './services/tts/audioGraph'
+export { getAudioGraph, resumeAudioGraph, setVoicePosition, wakeAudioOnFirstGesture } from './services/tts/audioGraph'
 export { STTSettingsState, TTSSettingsState } from './config/settingsStore'
 export { PersonalitySettingsState, setPersonalityPreference } from './services/animation/personalityState'
 export { PERSONALITY_OPTIONS } from './services/animation/config/personalityConfig'
@@ -247,7 +247,6 @@ export { SettingsPanel } from './components/control/SettingsPanel'
 // Utils
 export { keepPageVisible } from './utils/keepPageVisible'
 export { pinched } from './utils/pinched'
-export { useHasWebGPU } from './utils/useHasWebGPU'
 export { useScreenAwake } from './utils/useScreenAwake'
 export { useXRLayout } from './utils/useXRLayout'
 

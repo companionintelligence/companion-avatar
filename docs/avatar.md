@@ -217,7 +217,7 @@ The 24 `.hd.glb` files and Aria are rebuilt, with the skeletons they had. The Re
 
 The first two round the mesh where one would see its corners: an edge whose middle is more than 0.3 mm off the curve that the
 normals at its ends describe gets a new point on that curve (`refine` in `scripts/avatar-mesh.mjs`, checked by
-`scripts/avatar-mesh.test.mjs`). With the camera as close as it comes, a metre, 0.3 mm is 0.7 of a pixel on a 4K screen and
+`scripts/avatar-mesh.test.mjs`). With the camera a metre away, 0.3 mm is 0.7 of a pixel on a 4K screen and
 0.4 on a phone. So does an edge across a joint, or it would span the fold of an elbow like a web. Hems and other sharp edges
 stay straight, and so does an edge that another part touches. One pass is enough: a second one would make the outline a little
 rounder, but it opens slits between parts and leaves teeth beside the straight edges. The other edges stay whole, which keeps a
@@ -243,8 +243,9 @@ Every device loads the same file. What it keeps of it depends on the screen:
 
 - **Pictures.** `avatarTextures.ts` halves each picture as it loads, for as long as the skin or cloth it covers still gets
   `RenderQuality.avatarPixelsPerMetre` (1,400 on phones, 2,300 elsewhere) and never keeps more than 2,048 px. That is as
-  much as a screen can show at the closest the camera gets. One 4,096 px picture takes 85 MiB of graphics memory against
-  21, and on Mira, the one avatar that has them, the two could not be told apart on a 4K screen. Twice as many pixels
+  much as a screen can show at a metre, which is as close as the camera gets. Only in a scene with a host it comes closer,
+  0.7 m for the close-up, so there everything larger than a phone keeps more. One 4,096 px picture takes 85 MiB of graphics
+  memory against 21, and on Mira, the one avatar that has them, the two could not be told apart on a 4K screen. Twice as many pixels
   per metre made no difference to Greg either, on a phone that draws at pixel ratio 3.
 - **Meshes.** There is no simpler model for a distance. The avatars have 12,000 to 60,000 triangles, Aria 98,000, and there is
   one of them on the screen.

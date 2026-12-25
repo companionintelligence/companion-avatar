@@ -12,7 +12,7 @@
   max-width: calc(100% - 2rem);
   padding: 0.65rem;
   border: 1px solid #effafa29;
-  border-radius: 18px;
+  border-radius: var(--radius-lg);
   background: var(--bay-panel);
   box-shadow: 0 6px 24px #02131b33;
   color: var(--bay-face);
@@ -70,7 +70,7 @@
   min-height: 44px;
   padding: 0 1.55rem 0 1.85rem;
   border: 1px solid var(--bay-lamp);
-  border-radius: 11px;
+  border-radius: var(--radius-sm);
   background: #111c1b;
   color: var(--bay-face);
   color-scheme: dark;
@@ -87,7 +87,7 @@
   min-height: 44px;
   padding: 0.4rem 0.6rem;
   border: 0;
-  border-radius: 11px;
+  border-radius: var(--radius-sm);
   background: #1b3542;
   color: var(--bay-face);
   font: inherit;
