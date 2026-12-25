@@ -37,6 +37,7 @@ it('lets a camera back away until there is a wall behind it', () => {
   expect(retreat(world(2.6), eyes, { ...back, z: 2 }, 5)).toBeCloseTo(5)
   // Upwards as well.
   expect(retreat(world(2.6), { ...eyes, z: 0 }, { x: 0, y: 1, z: 1 }, 5)).toBeCloseTo(Math.SQRT2 - 0.35)
+  expect(retreat(world(2.6), { ...eyes, z: 0 }, { x: 0, y: 1, z: 0 }, 5)).toBeCloseTo(0.65)
   // In a doorway, a little way into the wall, it stays.
   expect(retreat(world(2.6), { ...eyes, z: -3.1 }, back, 5)).toBe(0)
 })

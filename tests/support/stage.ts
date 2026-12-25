@@ -1,5 +1,7 @@
 import type { Page } from '@playwright/test'
 
+import { roomName } from '../../packages/core/src/components/scene/environment/scenes'
+
 /**
  * Eyes on the 3D scene, for a test that has to know where the avatar is. three.js announces every scene to its
  * devtools, and the one that React draws leads to its camera, so the app needs nothing of its own for this.
@@ -33,7 +35,8 @@ interface Node3D {
 }
 interface Drawn {
   scene: Node3D
-  camera: unknown
+  camera: { position: Vector }
+  raycaster: { far: number; set(from: Vector, way: Vector): void; intersectObject(node: Node3D): { distance: number }[] }
   gl: { domElement: HTMLCanvasElement }
 }
 declare global {
@@ -76,6 +79,16 @@ export const onPage = (page: Page, spot: Spot): Promise<{ x: number; y: number }
     const { left, top, width, height } = gl.domElement.getBoundingClientRect()
     return { x: left + ((at.x + 1) / 2) * width, y: top + ((1 - at.y) / 2) * height }
   }, spot)
+
+/** How far above the camera the room goes on, metres. Nothing where it is out in the open, or the room is not there yet. */
+export const roomAbove = (page: Page): Promise<number | undefined> =>
+  page.evaluate((name) => {
+    const { scene, camera, raycaster } = window.drawn()!
+    const room = scene.getObjectByName(name)
+    raycaster.far = Infinity
+    raycaster.set(camera.position.clone(), camera.position.clone().set(0, 1, 0))
+    return room && raycaster.intersectObject(room)[0]?.distance
+  }, roomName)
 
 /** Which body is on screen, or nothing while there is none. Another avatar has another body. */
 export const bodyOnScreen = (page: Page): Promise<string | undefined> =>
