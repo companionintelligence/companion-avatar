@@ -7,8 +7,8 @@ Metahermit GDD (`ci-metahermit/Docs/GDD.md`, §2 "The Set"): the room of a mind 
 ## Using it
 
 - It is the default: `sceneConfig` in `packages/core/src/components/scene/sceneTypes.ts` has `environment: 'datacenter-1970s'`.
-  The phone, desktop and Vision Pro apps from the stores open with June in Bay 07 instead, until somebody has chosen another
-  character (`inBay07` in `packages/core/src/services/llm/config/bay07.ts`).
+  The phone, desktop and Vision Pro apps open with June in Bay 07 instead, until somebody has chosen another character
+  (`inBay07` in `packages/core/src/services/llm/config/bay07.ts`).
 - `?env=none` opens the web app on the plain studio, and `?env=retrofutura` on Bay 07.
 - In code, pass a `sceneConfig` with the `environment` you want to `Viewport3D` or `Scene3D`. `<DatacenterDiorama />` alone
   draws the room in any React Three Fiber scene. `MachineRoomLight` lights a figure in it.

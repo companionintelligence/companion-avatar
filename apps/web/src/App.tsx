@@ -197,8 +197,8 @@ export const App = () => {
   const [voiceStatus, setVoiceStatus] = useState<AvatarConversationStatus>('idle')
   const [voiceCaption, setVoiceCaption] = useState('')
   const [voiceAnalyser, setVoiceAnalyser] = useState<AnalyserNode | undefined>(undefined)
-  // Not `voiceStatus`: it reads 'idle' after a pause in a slow reply, while the avatar talks on. The microphone counts for as
-  // long as it is on, also when nobody speaks, since a phone that locks itself stops listening.
+  // Not `voiceStatus`: it reads 'idle' during a pause in a slow reply, while the rest is still on its way. The microphone
+  // counts for as long as it is on, also when nobody speaks, since a phone that locks itself stops listening.
   useScreenAwake(appState.microphone || isAtWork(agent.state))
 
   /**

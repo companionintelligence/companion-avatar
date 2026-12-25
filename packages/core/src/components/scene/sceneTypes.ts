@@ -35,7 +35,7 @@ export interface LightConfig {
   position?: [number, number, number]
 }
 
-/** What the web app opens on: the mainframe hall. The phone and desktop apps show June in Bay 07 first (`inBay07`). */
+/** What the web app opens on: the mainframe hall. The native apps show June in Bay 07 first (`inBay07`). */
 export const sceneConfig: SceneConfig = {
   near: 0.1,
   far: 100,
