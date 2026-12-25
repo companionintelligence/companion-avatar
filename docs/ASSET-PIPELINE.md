@@ -25,7 +25,7 @@ central mismatch. Two resolutions:
   armature (`Masculine_TPose.glb`/`Feminine_TPose.glb` — already the exact rig), transfer the HumGen
   body weights to it, reparent, delete HumGen's rig. **Result: all 238 RPM clips + the app's existing
   GLB clips play natively with zero per-clip retargeting**, and the output matches
-  `rpm-mixamo-t-posed.glb` bone-for-bone — exactly what the GLB path, head-bone finder, and gaze
+  `pipeline/rpm-mixamo-t-posed.glb` bone-for-bone — exactly what the GLB path, head-bone finder, and gaze
   service expect. One-time rigging complexity, then trivial per avatar.
 - **Strategy R — retarget clips onto the HumGen rig** (Auto-Rig Pro Remap or Rokoko). More per-clip
   work and you'd still hand-author the head/neck/eye bones the app looks up.

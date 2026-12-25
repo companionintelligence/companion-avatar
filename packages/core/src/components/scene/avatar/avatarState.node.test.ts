@@ -10,11 +10,46 @@ const startingSelection = async (stored: string | null): Promise<string> => {
   return AvatarState.get().selectedModel
 }
 
+/** What the catalogue named before scripts/rpm-hd.mjs and scripts/rocketbox-hd.mjs rebuilt the files. */
+const FILES_BEFORE_THE_REBUILD = {
+  Ash: '25-1-3_CI_model_female_Ash.glb',
+  Cara: '25-1-3_CI_model_female_Cara.glb',
+  Greg: '25-1-3_CI_model_male_Greg.glb',
+  Brit: '25-1-3_CI_model_female_Brit.glb',
+  Jack: '25-1-3_CI_model_male_Jack.glb',
+  Courtney: '25-1-3_CI_model_female_Courtney.glb',
+  Liam: 'LiamCES2.glb',
+  'Glasses Short Hair': '25-1-3_CI_model_female_glasses_short_hair.glb',
+  'Liam CES': 'LiamCES.glb',
+  Shanee: '25-1-3_CI_model_female_Shanee.glb',
+  'RPM Mixamo T-Pose': 'rpm-mixamo-t-posed.glb',
+  Brad: '25-1-3_CI_model_male_Brad.glb',
+  'Unbranded Woman Short Hair': 'unbranded-woman-short-hair.glb',
+  'Rocketbox Female 01': 'rocketbox/Female_Adult_01.mid.glb',
+  'Rocketbox Female 02': 'rocketbox/Female_Adult_02.mid.glb',
+  'Rocketbox Female 04': 'rocketbox/Female_Adult_04.mid.glb',
+  'Rocketbox Female 07': 'rocketbox/Female_Adult_07.mid.glb',
+  'Rocketbox Female 09': 'rocketbox/Female_Adult_09.mid.glb',
+  'Rocketbox Female 13': 'rocketbox/Female_Adult_13.mid.glb',
+  'Rocketbox Male 01': 'rocketbox/Male_Adult_01.mid.glb',
+  'Rocketbox Male 05': 'rocketbox/Male_Adult_05.mid.glb',
+  'Rocketbox Male 04': 'rocketbox/Male_Adult_04.mid.glb',
+  'Rocketbox Male 07': 'rocketbox/Male_Adult_07.mid.glb',
+  'Rocketbox Male 09': 'rocketbox/Male_Adult_09.mid.glb',
+  'Rocketbox Male 13': 'rocketbox/Male_Adult_13.mid.glb'
+}
+
 describe('avatarState: the stored avatar selection', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it('loads the new file for one that was replaced', async () => {
-    expect(await startingSelection('/assets/avatars/humgen-aria-01.vrm')).toBe(AvatarOptions.Aria)
+  it.each(['humgen-aria-01.vrm', 'humgen-aria-02.vrm'])('loads the present Aria for %s', async (file) => {
+    expect(await startingSelection(`/assets/avatars/${file}`)).toBe(AvatarOptions.Aria)
+  })
+
+  it.each(Object.entries(FILES_BEFORE_THE_REBUILD))('loads the rebuilt %s for the old file', async (name, file) => {
+    const rebuilt = AvatarOptions[name as keyof typeof AvatarOptions]
+    expect(rebuilt).toMatch(/\.hd\.glb$/)
+    expect(await startingSelection(`/assets/avatars/${file}`)).toBe(rebuilt)
   })
 
   it('keeps any other selection', async () => {

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * prop-glb.mjs — measure and repair the diorama prop GLBs in /assets/props.
+ * prop-glb.mjs — measure and repair the machine models in /assets/props, which scripts/machine-room.py builds the room from.
  *
  *   node scripts/prop-glb.mjs                 # measure every prop
  *   node scripts/prop-glb.mjs --nodes <file>  # per-mesh-node breakdown of one prop
@@ -9,7 +9,7 @@
  * ── Why this exists ──────────────────────────────────────────────────────────
  * docs/DIORAMA.md promises every prop arrives "floor-aligned at its own origin,
  * centered in X/Y, and scaled so its largest dimension equals the real machine's,
- * so placements in DatacenterDiorama.tsx need no per-prop correction." Three of
+ * so placements in scripts/machine-room.py need no per-prop correction." Three of
  * the twelve did not, and the reason is NOT a missing scale step — it is per-file
  * and needs a per-file answer. Measured with the routine below (full TRS chain,
  * eight transformed corners per accessor box):
@@ -28,13 +28,13 @@
  *       what stretches the measured box to 55 units in Y. Dropping them still
  *       leaves an asset whose aspect (2.6 : 2 : 1) does not match a real KENBAK-1
  *       (2.6 : 1 : 1.5), so there is more wrong with it than a stray node.
- *       NOT REPAIRED — see DioramaProps.ts PROP_NEEDS_REEXPORT.
+ *       NOT REPAIRED — the room does not use it (docs/DIORAMA.md).
  *
  *   ibm-3178-terminal.glb   3 mesh nodes: `ibm_3178` at 0.27 x 0.25 x 0.30 m
  *       (real-world scale) plus `ibm_3178_col` at 29 x 22 x 40 units and
  *       `display` at 18 x 13 x 2 units. Two scales of the same terminal in one
  *       file; which is authoritative is a question for whoever has the source.
- *       NOT REPAIRED — see DioramaProps.ts PROP_NEEDS_REEXPORT.
+ *       NOT REPAIRED — the room does not use it (docs/DIORAMA.md).
  *
  * ── What a repair here is and is not ─────────────────────────────────────────
  * Pruning a scene graph is a rigid, verifiable edit: the JSON chunk's scene node
@@ -191,19 +191,6 @@ export function measureGltf(gltf) {
 
 export function measureGlbFile(file) {
   return measureGltf(readGlb(file).gltf)
-}
-
-/**
- * The parsed JSON chunk of a GLB — materials, images, meshes.
- *
- * Exported because a bounding box cannot see a material, and the second class of broken export
- * in this asset set is invisible to every measurement above it: four props measure perfectly
- * and still ship with `images` empty, so sixteen instanced cabinets render as blank grey. See
- * PROP_TEXTURES_LOST in DioramaProps.ts; DioramaProps.node.test.ts reads this to pin the
- * texture inventory the same way it pins the geometry.
- */
-export function readGlbJson(file) {
-  return readGlb(file).gltf
 }
 
 // ── CLI ───────────────────────────────────────────────────────────────────────

@@ -164,4 +164,24 @@ describe('OrbMotion', () => {
     expect(calmTouched.rings).toHaveLength(0)
     expect(calmTouched.glow).toBeGreaterThan(rest + 0.4)
   })
+
+  it('cross-fades from one conversation state to the next, and to none at rest', () => {
+    const motion = new OrbMotion()
+    const weights = ({ listen, think, speak }: OrbFrame) => [listen, think, speak].map((weight) => Math.round(weight * 100) / 100)
+    expect(weights(settled(motion, 'listening'))).toEqual([1, 0, 0])
+    const halfway = run(motion, 0.25, () => silent('thinking')).at(-1)!
+    expect(halfway.listen).toBeGreaterThan(0.2)
+    expect(halfway.think).toBeGreaterThan(0.2)
+    expect(halfway.listen + halfway.think).toBeCloseTo(1, 1)
+    expect(weights(run(motion, 3, () => voice(0.6)).at(-1)!)).toEqual([0, 0, 1])
+    expect(weights(settled(motion, 'idle'))).toEqual([0, 0, 0])
+  })
+
+  it('reports a touch as 1, fading to 0 within a second', () => {
+    const motion = new OrbMotion()
+    motion.poke()
+    const frames = run(motion, 1, () => silent())
+    expect(frames[0].poke).toBeGreaterThan(0.9)
+    expect(frames.at(-1)!.poke).toBe(0)
+  })
 })

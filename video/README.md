@@ -35,6 +35,10 @@ is the authority on that; when it reports a shot missing, `build` substitutes a 
 pending" slate, `check` fails on it unless you pass `--allow-slates`, and the render is a cut of
 slates. Re-shoot before you render anything you intend to show anyone.
 
+The committed shots were taken before the machine room became the default scene and its camera moved closer. Before the next
+capture, rework `datacenter-diorama` and `datacenter-quiet` with their narration in `storyboard.json` (the whole body is no
+longer in the picture), and add `?env=none` to the shots of `/` to keep the plain studio.
+
 Spatial Companion has no scripted stage in the cross-product runner, so its `--capture` falls back
 to render-only. Re-shooting is the in-repo path: `video/make.sh` stands the app up and drives the
 capture in one command (see [Re-shooting and iterating](#re-shooting-and-iterating)).
@@ -52,8 +56,8 @@ pnpm install --frozen-lockfile
 PORT=5178 pnpm --filter @ci-avatar/web dev
 ```
 
-`predev` runs `scripts/pack-assets.mjs` first, which copies **~210 MB** of avatars,
-animations and props into `apps/web/public/assets` (gitignored). First boot is slow;
+`predev` runs `scripts/pack-assets.mjs` first, which copies **~220 MB** of avatars,
+animations and rooms into `apps/web/public/assets` (gitignored). First boot is slow;
 capturing before it finishes gives you an empty scene and 404s on every GLB.
 
 The app needs no backend for any of these shots: with no `/config.json` and no

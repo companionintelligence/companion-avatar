@@ -75,6 +75,19 @@ test('links out of the app open in the system browser, and the window stays on t
   assert.deepEqual(capability.permissions, ['core:default']);
 });
 
+test('the window has the colour of the page before the page paints, except on macOS', async () => {
+  const html = await readFile(path.join(here, '../../web/index.html'), 'utf8');
+  const theme = html.match(/<meta name="theme-color" content="(#[0-9a-f]{6})"/i)?.[1];
+  assert.equal(config.app.windows[0].backgroundColor, theme);
+  // wry has only a private WebKit setting for it there.
+  assert.match(mainRs, /if cfg!\(target_os = "macos"\) \{\s*config\.background_color = None;\s*\}/);
+  // A list of windows in a per-system file would replace this one.
+  for (const system of ['windows', 'linux']) {
+    const own = JSON.parse(await readFile(path.join(here, `../src-tauri/tauri.${system}.conf.json`), 'utf8'));
+    assert.equal(own.app, undefined);
+  }
+});
+
 test('the opener plugin is tauri-plugin-opener 2.7.3 in Cargo.toml and Cargo.lock', () => {
   assert.match(cargoToml, /^tauri-plugin-opener = "2\.7\.3"$/m);
   const locked = [...cargoLock.matchAll(/^\[\[package\]\]\r?\nname = "tauri-plugin-opener"\r?\nversion = "([^"]+)"/gm)].map((m) => m[1]);

@@ -36,8 +36,8 @@ which it also writes). It produces, under
 
 ## What every build carries
 
-- The web app and all of `assets/`: every avatar, animation and prop, and the studio lighting (one CC0 image,
-  so the scene needs no connection to light itself). The owner stated it has permission to redistribute the
+- The web app and all that it uses of `assets/`: every avatar, animation and room, and the studio lighting (one CC0
+  image, so the scene needs no connection to light itself). The owner stated it has permission to redistribute the
   avatars, animations and props on 2026-11-14; `NOTICE.md` credits each file.
 - `THIRD-PARTY-NOTICES.txt` and `LICENSE.txt` as bundle resources: in the install folder on Windows (both
   installers), in the app's resource folder under `/usr/lib/` in the deb and rpm, and in
@@ -73,6 +73,22 @@ to `tauri-plugin-opener` and cancel it, and no second app window ever opens. The
 script is turned off (`open_js_links_on_click(false)`): it would send `target="_blank"` links to the
 plugin's `open_url` command, which the page is not granted, so they would do nothing. `cargo test` (in
 `src-tauri`) checks the URL rules; `tests/native-config.test.mjs` checks the wiring.
+
+## Graphics on Windows
+
+A laptop with two graphics chips runs a web view on the one that saves power, and WebView2 does not act on the page's wish
+for the other. The app then draws less finely if it has to ([AdaptivePicture](../../RENDERING.md#adaptivepicturetsx)). To put
+an installed app on the faster chip, start it from a Command Prompt that was not opened as administrator:
+
+```bat
+set WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--force-high-performance-gpu
+"%LOCALAPPDATA%\Companion Avatar\avatar-companion-desktop.exe"
+```
+
+Task Manager shows the chip in the GPU engine column of `msedgewebview2.exe` (Details). The app does not do this by itself: it
+costs battery, Microsoft [does not support such arguments](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/webview-features-flags)
+in shipped apps, and there is an open [report of pages that freeze](https://github.com/MicrosoftEdge/WebView2Feedback/issues/5788)
+with it.
 
 ## Limits
 

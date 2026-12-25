@@ -199,6 +199,13 @@ export interface AgentService {
 }
 
 /**
+ * Whether the agent is at work: a model is loading, or a turn is under way, from the message to the last word of the reply. A
+ * pause of a slow server is part of the turn. A reply that no voice can speak ends it as well.
+ */
+export const isAtWork = ({ llmLoading, llmThinking, ttsIsSpeaking }: AgentService['state']) =>
+  llmLoading || llmThinking || ttsIsSpeaking
+
+/**
  * Sample rate the VAD emits. `@ricky0123/vad-web` resamples to 16 kHz for Silero
  * regardless of the device's own rate, and the transcript is garbage if the
  * server is told the wrong one.

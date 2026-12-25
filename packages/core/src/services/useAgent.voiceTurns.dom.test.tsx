@@ -173,6 +173,8 @@ interface TTSCall {
   text: string
   signal: AbortSignal | undefined
   respond: () => Promise<void>
+  /** The proxy answers that its voice server is not running. */
+  fail: () => Promise<void>
 }
 interface STTCall {
   signal: AbortSignal | undefined
@@ -254,6 +256,10 @@ const fakeFetch = vi.fn((input: RequestInfo | URL, init?: RequestInit): Promise<
         respond: async () => {
           answer(new Response(new ArrayBuffer(8)))
           await flush()
+        },
+        fail: async () => {
+          answer(new Response(null, { status: 502 }))
+          await flush()
         }
       })
     })
@@ -277,6 +283,7 @@ const fakeFetch = vi.fn((input: RequestInfo | URL, init?: RequestInit): Promise<
 // ---- The agent --------------------------------------------------------------
 
 let useAgent: typeof import('./useAgent').useAgent
+let isAtWork: typeof import('./useAgent').isAtWork
 
 const config = (over: Partial<AgentConfig> = {}): AgentConfig => ({
   llm: { llm_provider: 'proxy', activation_state: 'chat-only', proxy_url: '/api/chat' },
@@ -405,7 +412,7 @@ beforeEach(async () => {
 
   // A fresh module graph: the TTS queue's id counter and the shared audio graph are module state.
   vi.resetModules()
-  ;({ useAgent } = await import('./useAgent'))
+  ;({ useAgent, isAtWork } = await import('./useAgent'))
 })
 
 afterEach(() => {
@@ -620,6 +627,58 @@ describe('one way to cancel a turn', () => {
       { role: 'assistant', content: `${FIRST}. ${SECOND}.` },
       { role: 'user', content: 'go on' }
     ])
+  })
+})
+
+// A phone's screen is kept on for as long as this says so.
+describe('the agent is at work', () => {
+  it('from the message to the last word, also while a slow server lets the voice wait', async () => {
+    const mounted = await mountAgent()
+    const state = () => mounted.agent().state
+    const endSpeech = async (index: number) => {
+      await act(async () => FakeSource.started[index].onended?.())
+      await flush()
+    }
+    expect(isAtWork(state())).toBe(false)
+
+    await type(mounted, 'tell me a story')
+    expect(isAtWork(state())).toBe(true)
+    await chats[0].breath(FIRST)
+    await speeches[0].respond()
+    await endSpeech(0)
+    expect(state().ttsIsSpeaking, 'all there is of the reply has been said').toBe(false)
+    expect(isAtWork(state())).toBe(true)
+
+    await chats[0].breath(SECOND)
+    await chats[0].done()
+    await speeches[1].respond()
+    expect(state().llmThinking, 'the server is done').toBe(false)
+    expect(isAtWork(state())).toBe(true)
+
+    await endSpeech(1)
+    expect(isAtWork(state())).toBe(false)
+  })
+
+  it.each([
+    ['the browser has no voice', { mode: 'browser' }, async () => {}],
+    ['the voice server is not running', { mode: 'remote' }, () => speeches[0].fail()]
+  ] as const)('no longer after a reply that is not spoken because %s', async (_reason, tts, answer) => {
+    const mounted = await mountAgent(config({ tts }))
+    await type(mounted, 'tell me a story')
+    await chats[0].breath(FIRST)
+    await chats[0].done()
+    await answer()
+
+    expect(FakeSource.started).toHaveLength(0)
+    expect(isAtWork(mounted.agent().state)).toBe(false)
+  })
+
+  it('no longer after Stop, before any of the reply has come', async () => {
+    const mounted = await mountAgent()
+    await type(mounted, 'tell me a story')
+    await pressStop(mounted)
+
+    expect(isAtWork(mounted.agent().state)).toBe(false)
   })
 })
 

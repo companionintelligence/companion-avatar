@@ -3,9 +3,12 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { describe, expect, it } from 'vitest'
 
-import { locateAvatarHead } from './avatar/headLocate'
-import { sceneConfig } from './sceneTypes'
+import { guessAvatarHead, locateAvatarHead } from './avatar/headLocate'
 import { useCameraFraming } from './useCameraFraming'
+
+/** Where the hall is seen from while an avatar is loading, in a wide window and on an upright phone. */
+const standIn = guessAvatarHead({ isVRM: false, cameraDistance: 1.25, cameraTargetDrop: 0.2 })
+const upright = guessAvatarHead({ isVRM: false, cameraDistance: 1.35, cameraTargetDrop: -0.07 })
 
 /** An avatar with its head 1.6 m up and its eyes on the side it faces: +z for a GLB, -z for a VRM. */
 const avatarFacing = (facing: 1 | -1) => {
@@ -36,7 +39,7 @@ const scene = () => {
   const world = new THREE.Group()
   const controlsRef = { current: controls }
   const worldRef = { current: world }
-  const { result } = renderHook(() => useCameraFraming(camera, controlsRef, worldRef, sceneConfig))
+  const { result } = renderHook(() => useCameraFraming(camera, controlsRef, worldRef, standIn))
 
   /** Head found, as AvatarModel reports it for the avatar standing in the world group. */
   const open = ({ avatar, head, isVRM }: ReturnType<typeof avatarFacing>) => {
@@ -98,14 +101,28 @@ describe('camera framing', () => {
     expect(enlarged.view()).toEqual(atScaleOne.view())
   })
 
-  it('goes back to the configured view while no head has been found', () => {
+  it('goes back to the view it opened on while no head has been found', () => {
     const { flick, recenter, view } = scene()
     const opened = view()
     flick()
     recenter()
     expect(view()).toEqual(opened)
-    expect(opened).toEqual([...sceneConfig.cameraPosition, ...sceneConfig.cameraTarget])
+    expect(opened).toEqual([0, 1.6, 1.25, 0, 1.4, 0])
   })
+})
+
+it('does not move the room when an avatar of ordinary height appears in an upright window', () => {
+  const camera = new THREE.PerspectiveCamera()
+  const { result } = renderHook(() =>
+    useCameraFraming(camera, { current: null }, { current: new THREE.Group() }, upright)
+  )
+  const before = [camera.position.toArray(), camera.quaternion.toArray()]
+  act(() => result.current.recenter())
+  expect([camera.position.toArray(), camera.quaternion.toArray()]).toEqual(before)
+  // As the machine room films a head at 1.6 m on a phone: from 1.35 m away, looking 0.07 m above it
+  act(() => result.current.frameHead([0, 1.67, 0], [0, 1.6, 1.35]))
+  expect(camera.position.toArray()).toEqual(before[0])
+  camera.quaternion.toArray().forEach((value, at) => expect(value).toBeCloseTo(before[1][at], 9))
 })
 
 it('keeps XR at floor height on recenter and restores portrait framing when leaving XR', () => {
@@ -113,7 +130,7 @@ it('keeps XR at floor height on recenter and restores portrait framing when leav
   const controls = { current: null }
   const world = { current: new THREE.Group() }
   const { result, rerender } = renderHook(
-    ({ immersive }) => useCameraFraming(immersive ? null : camera, controls, world, sceneConfig),
+    ({ immersive }) => useCameraFraming(immersive ? null : camera, controls, world, standIn),
     { initialProps: { immersive: false } }
   )
   act(() => result.current.frameHead([0, 1.6, 0], [0, 1.6, 0.5]))
@@ -125,4 +142,19 @@ it('keeps XR at floor height on recenter and restores portrait framing when leav
   expect(result.current.origin.position[2]).toBeCloseTo(-1.8)
   rerender({ immersive: false })
   expect(camera.position.toArray()).toEqual([0, 1.7, -0.5])
+})
+
+it('follows a phone that is turned while the avatar is loading, and leaves the view alone once it is there', () => {
+  const camera = new THREE.PerspectiveCamera()
+  const [controls, world] = [{ current: null }, { current: new THREE.Group() }]
+  const { result, rerender } = renderHook(({ view }) => useCameraFraming(camera, controls, world, view), {
+    initialProps: { view: standIn }
+  })
+  rerender({ view: upright })
+  expect(camera.position.toArray()).toEqual(upright.cameraPosition)
+  expect(result.current.target).toEqual(upright.cameraTarget)
+
+  act(() => result.current.frameHead([0, 1.5, 0], [0, 1.5, 1.35]))
+  rerender({ view: standIn })
+  expect(camera.position.toArray()).toEqual([0, 1.5, 1.35])
 })
