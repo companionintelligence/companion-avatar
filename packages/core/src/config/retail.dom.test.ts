@@ -42,10 +42,12 @@ describe('Store startup', () => {
     vi.stubGlobal('fetch', vi.fn((_url, { signal }) => new Promise((_resolve, reject) => {
       signal.addEventListener('abort', () => reject(new Error('aborted')))
     })))
+    // Other modules may set timers meanwhile, as the walk does to compile its patterns, so only this one counts.
+    const [set, cleared] = [vi.spyOn(globalThis, 'setTimeout'), vi.spyOn(globalThis, 'clearTimeout')]
     const load = loadRuntimeConfig()
     await vi.advanceTimersByTimeAsync(3500)
     expect(await load).toEqual({})
-    expect(vi.getTimerCount()).toBe(0)
+    expect(cleared).toHaveBeenCalledWith(set.mock.results[0].value)
   })
 
   it('honors the server when it responds promptly', async () => {
