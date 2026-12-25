@@ -1,4 +1,5 @@
 import { WebGLRenderer } from 'three'
+import type { WebGPURenderer } from 'three/webgpu'
 
 /** Select WebGPU explicitly for the desktop guide. Keep immersive sessions on the XR-compatible GL path. */
 export function requestsWebGPU() {
@@ -35,25 +36,33 @@ export async function canUseDesktopGPU(xr?: Pick<XRSystem, 'isSessionSupported'>
   }
 }
 
-export function desktopRenderer(config: WebGLContextAttributes) {
-  return async ({ canvas }: { canvas: EventTarget }) => {
-    const element = canvas as HTMLCanvasElement
-    if (await findsAdapter() && await canUseDesktopGPU(navigator.xr)) {
-      try {
-        const { WebGPURenderer } = await import('three/webgpu')
-        const renderer = new WebGPURenderer({
-          canvas: element,
-          antialias: config.antialias,
-          alpha: config.alpha
-        })
-        await renderer.init()
-        // Three may have selected its WebGL backend internally after an adapter failure.
-        element.dataset.renderer = 'isWebGPUBackend' in renderer.backend ? 'webgpu' : 'webgl2'
-        return renderer
-      } catch (error) {
-        console.warn('[scene] WebGPU initialization failed, using WebGL2', error)
-      }
+async function makeRenderer(canvas: HTMLCanvasElement, config: WebGLContextAttributes) {
+  if (await findsAdapter() && await canUseDesktopGPU(navigator.xr)) {
+    try {
+      const { WebGPURenderer } = await import('three/webgpu')
+      const renderer = new WebGPURenderer({ canvas, antialias: config.antialias, alpha: config.alpha })
+      await renderer.init()
+      // Three may have selected its WebGL backend internally after an adapter failure.
+      canvas.dataset.renderer = 'isWebGPUBackend' in renderer.backend ? 'webgpu' : 'webgl2'
+      return renderer
+    } catch (error) {
+      console.warn('[scene] WebGPU initialization failed, using WebGL2', error)
     }
-    return new WebGLRenderer({ ...config, canvas: element })
+  }
+  return new WebGLRenderer({ ...config, canvas })
+}
+
+const renderers = new WeakMap<EventTarget, Promise<WebGLRenderer | WebGPURenderer>>()
+
+/**
+ * The `gl` of the canvas in a WebGPU trial. React Three Fiber asks for a renderer each time the canvas renders until it has one,
+ * and this one takes a while. It has to be the same one each time: of two on a canvas only the first is told its size, and the
+ * last is the one that draws.
+ */
+export function desktopRenderer(config: WebGLContextAttributes) {
+  return ({ canvas }: { canvas: EventTarget }) => {
+    const renderer = renderers.get(canvas) ?? makeRenderer(canvas as HTMLCanvasElement, config)
+    renderers.set(canvas, renderer)
+    return renderer
   }
 }

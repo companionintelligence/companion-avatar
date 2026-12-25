@@ -104,7 +104,8 @@ try {
   page.on('console', (event) => {
     if (process.env.JUNE_DEBUG && ['error', 'warning'].includes(event.type()))
       console.log(event.type(), event.text().slice(0, 360))
-    if (event.text().includes('visemesSequence: Empty words array')) errors.push(event.text())
+    // WebGPU refuses a wrong frame with a warning, and the canvas stays empty.
+    if (/visemesSequence: Empty words array|Invalid CommandBuffer/.test(event.text())) errors.push(event.text())
   })
   await page.addInitScript(() => localStorage.setItem('ci_avatar_onboarded', 'true'))
   await page.route('**/*', async (route) => {

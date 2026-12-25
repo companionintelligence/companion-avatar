@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { canUseDesktopGPU, findsAdapter, requestsWebGPU } from './guideRenderer'
+import { canUseDesktopGPU, desktopRenderer, findsAdapter, requestsWebGPU } from './guideRenderer'
+
+vi.mock('three/webgpu', () => ({
+  WebGPURenderer: class {
+    backend = { isWebGPUBackend: true }
+    init = async () => {}
+  }
+}))
 
 afterEach(() => {
   vi.useRealTimers()
@@ -11,6 +18,16 @@ describe('desktop guide renderer', () => {
     expect(requestsWebGPU()).toBe(false)
     vi.stubGlobal('location', { search: '?env=retrofutura&renderer=webgpu' })
     expect(requestsWebGPU()).toBe(true)
+  })
+
+  // The canvas renders several times before the first of them is ready.
+  it('gives a canvas one renderer, however often it is asked for one', async () => {
+    vi.stubGlobal('navigator', { gpu: { requestAdapter: async () => ({}) } })
+    const [canvas, another] = [{ dataset: {} }, { dataset: {} }] as unknown as HTMLCanvasElement[]
+    const [first, second] = await Promise.all([desktopRenderer({})({ canvas }), desktopRenderer({})({ canvas })])
+    expect(second).toBe(first)
+    expect(await desktopRenderer({})({ canvas: another })).not.toBe(first)
+    expect(canvas.dataset.renderer).toBe('webgpu')
   })
 
   it('needs an adapter', async () => {
