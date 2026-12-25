@@ -19,7 +19,7 @@ Provides platform detection and quality presets:
 
 ```typescript
 // Automatically detect device capabilities
-const capabilities = await detectCapabilities()
+const capabilities = detectCapabilities()
 
 // Get optimized quality settings
 const quality = getRenderQuality(capabilities)
@@ -27,7 +27,6 @@ const quality = getRenderQuality(capabilities)
 
 **Capabilities Detected:**
 - Device type (mobile/tablet/desktop)
-- WebGPU availability
 - WebGL2 support
 - GPU vendor information
 - Maximum texture size
@@ -37,19 +36,40 @@ const quality = getRenderQuality(capabilities)
 
 | Feature | Low (Mobile) | Medium (Tablet) | High (Desktop) |
 |---------|-------------|-----------------|----------------|
-| Shadow Map | 512px | 1024px | 2048px |
-| Antialiasing | Off | MSAA | MSAA + Post |
+| Shadow Map | 512px | 1024px | 1024px |
+| Antialiasing | MSAA (off without a graphics card) | MSAA | MSAA + Post |
 | Pixel Ratio | ≤1.5x | ≤1.5x | ≤2x |
 | Shadows | Off | On | On + Soft |
 | Post-FX | Off | FXAA | FXAA + Bloom |
 | Max Lights | 4 | 6 | 8 |
 
+#### AdaptivePicture.tsx
+The presets say where a device starts. From there the pixel ratio and the shadows follow what it can draw:
+
+- `pictureLevels.ts` lists the levels for a screen, from the lightest to the best. An iPhone has pixel ratio 1, 1.5
+  and 2, though its screen has 3: that would cost memory and heat and hardly shows. Desktops and tablets keep their shadows
+  down to the pixel ratio of their preset, and lose them before they go below it. No level has more than 3840 x 2400 pixels.
+- `pictureGovernor.ts` chooses one from the time between frames. The goal is 60 a second, or the screen's own rate if that is
+  lower. It goes up a level after three seconds in time, and down after more than one second late. A step up that is too much
+  is taken back within a second and tried again after a minute, then after two, four and so on. If a coarser picture does not
+  help, as in Low Power Mode, it goes back to the one before. If it does help, the finer one gets one more try after five
+  seconds, because a second or two of other work looks the same as too much to draw. Pauses do not count, nor does the time
+  in which an avatar and its clips load. `pictureGovernor.node.test.ts` and `AdaptivePicture.dom.test.tsx` have a test for
+  each of these.
+- The level that worked is kept in `localStorage` (`ci_avatar_picture`) for the next visit.
+
+It leaves the picture alone in VR and AR, while it is filmed (`captureMode.ts`), without a graphics card, in a WebGPU trial
+(`guideRenderer.ts`), and when the address names a preset: `?quality=low`, `medium` or `high`. Each change is logged as
+`Picture: pixel ratio 2, without shadows`.
+
 #### useRendererConfig.ts
 React hook for automatic configuration:
 
 ```typescript
-const { capabilities, quality, isLoading } = useRendererConfig()
+const { capabilities, quality, startQuality } = useRendererConfig()
 ```
+
+`quality` follows the device while the app runs. `startQuality` is the preset it began with, and null where nothing changes it.
 
 ### 2. Enhanced Scene3D Component
 
@@ -63,8 +83,8 @@ The main `Scene3D.tsx` now includes:
 - **Ambient** - Base illumination (0.5 intensity)
 
 Shadow settings adapt to device:
-- Desktop: filtered (PCF) shadows at 2048px
-- Mobile: Basic Shadows at 512px or disabled
+- Desktop: PCF Soft Shadows at 1024px (2048px in the plain studio)
+- Mobile: off at the start; soft shadows at 512px on Android phones that can draw them in time, none on iPhones
 
 #### Performance Optimizations
 ```typescript
@@ -91,7 +111,7 @@ Desktop-only visual enhancements:
 - Mipmap blur for performance
 
 **Multisampling:**
-- High quality: 8x MSAA
+- High quality: 4x MSAA
 - Medium quality: 4x MSAA
 - Automatically disabled on mobile
 
@@ -128,7 +148,7 @@ const xrStore = createXRStore()
 ## Platform-Specific Optimizations
 
 ### Desktop
-- ✅ High-resolution shadows (2048px)
+- ✅ Soft shadows (1024px)
 - ✅ Post-processing (Bloom, AA)
 - ✅ Full pixel ratio (up to 2x)
 - ✅ 8 light sources
@@ -138,7 +158,7 @@ const xrStore = createXRStore()
 ### Mobile
 - ✅ Reduced shadow resolution (512px)
 - ✅ No post-processing
-- ✅ Capped pixel ratio (1.5x)
+- ✅ Pixel ratio 1.5x at the start, then between 1x and 2x, as the phone can draw it
 - ✅ 4 light sources
 - ✅ Simplified rendering
 - ✅ Lower memory usage
@@ -146,7 +166,7 @@ const xrStore = createXRStore()
 ### Tablet
 - ✅ Medium shadow resolution (1024px)
 - ✅ Optional post-processing
-- ✅ Balanced pixel ratio (1.5x)
+- ✅ Pixel ratio from 1.5x, up to the screen's own where the tablet can draw it
 - ✅ 6 light sources
 - ✅ Hybrid quality settings
 
@@ -184,7 +204,6 @@ import { Scene3D } from '@ci-avatar/core'
   emoteService={emotes}
   animationService={animations}
   setXRStore={setXRStore}
-  webGPUEnabled={true}
 />
 ```
 
@@ -210,25 +229,23 @@ const hasWebGPU = useHasWebGPU()
 />
 ```
 
-## Performance Metrics
+## Measuring a Device
 
-### Desktop (M1 Mac, Chrome)
-- 60 FPS @ 2560x1440 (Retina)
-- ~150ms load time
-- ~45MB memory
-- WebGPU: ✅ Available
+How well a phone draws the app cannot be told from a computer. The device test is the app with a measurement around it. In
+about 90 seconds it shows one avatar of each kind, sharper and sharper and with and without shadows, and says which settings
+the device draws in time. It sends nothing anywhere, and the app's own build does not include it.
 
-### Mobile (iPhone 14 Pro)
-- 60 FPS @ 1179x2556 (capped to 1.5x)
-- ~300ms load time
-- ~35MB memory
-- WebGPU: ❌ Fallback to WebGL2
+```bash
+pnpm --filter @ci-avatar/web build:bench   # writes apps/web/bench/dist
+```
 
-### Quest 3 (VR)
-- 90 FPS @ 2064x2208 per eye
-- ~400ms load time
-- ~60MB memory
-- Hand tracking: ✅ Enabled
+Serve that folder over HTTPS, or let a native app hold it in place of the app's own web files. A page cannot see how much
+memory it takes. Read that in Xcode's or Android Studio's profiler: iOS closes a page that takes about 1.5 GB, pictures on the
+graphics chip included ([WebKit bug 277848](https://bugs.webkit.org/show_bug.cgi?id=277848)).
+
+On Linux with an AMD card, WebKit stalls for more than half a second at an avatar's first words. That is Mesa's driver, which
+then builds a second version of the shader for the face, and not the app: started with `radeonsi_inline_uniforms=false`, it
+does not.
 
 ## Debugging
 
@@ -272,7 +289,7 @@ if ('gpu' in navigator) {
 - [ ] SSAO (Screen-Space Ambient Occlusion)
 - [ ] SSR (Screen-Space Reflections)
 - [ ] Temporal anti-aliasing (TAA)
-- [ ] Dynamic resolution scaling
+- [x] Dynamic resolution scaling
 - [ ] GPU particle systems
 
 ### Experimental
@@ -315,7 +332,8 @@ if ('xr' in navigator) {
 ## API Reference
 
 ### detectCapabilities()
-Returns device capabilities asynchronously.
+Returns device capabilities at once. WebGPU is not among them, since the scene draws with WebGL. A WebGPU trial looks for its
+adapter itself (`guideRenderer.ts`).
 
 ### getRenderQuality(capabilities, forceQuality?)
 Returns quality settings based on capabilities.

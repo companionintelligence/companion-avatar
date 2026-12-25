@@ -31,6 +31,8 @@ interface ControlPanelProps {
   xrStatusText?: string
   xrCanEnterAR?: boolean
   xrCanEnterVR?: boolean
+  /** No avatar stands in the scene yet. A headset entered now would leave its wearer standing in the avatar's place. */
+  avatarLoading?: boolean
   vadDetecting?: boolean
   ttsActive?: boolean
   isVisible: boolean
@@ -94,6 +96,7 @@ export const ControlPanel = memo(({
   xrStatusText,
   xrCanEnterAR = false,
   xrCanEnterVR = false,
+  avatarLoading = false,
   vadDetecting = false,
   isVisible
 }: ControlPanelProps) => {
@@ -114,6 +117,9 @@ export const ControlPanel = memo(({
   ) : (
     <Mic size={iconSize} aria-hidden />
   )
+
+  const enterTooltip = (mode: 'VR' | 'AR', supported: boolean, what: string) =>
+    !supported ? `No ${mode} on this device` : avatarLoading ? 'Waiting for the avatar' : what
 
   return (
     <div ref={bar} className="control-bar" data-open={isVisible} data-xr={isXR || undefined}>
@@ -137,8 +143,8 @@ export const ControlPanel = memo(({
             showLabel={showLabels}
             size={controlButtonSize}
             onClick={onEnterVRMode}
-            disabled={!xrCanEnterVR}
-            tooltipContent={xrCanEnterVR ? 'Stand in the scene' : 'No VR on this device'}
+            disabled={!xrCanEnterVR || avatarLoading}
+            tooltipContent={enterTooltip('VR', xrCanEnterVR, 'Stand in the scene')}
           />
         )}
 
@@ -149,8 +155,8 @@ export const ControlPanel = memo(({
             showLabel={showLabels}
             size={controlButtonSize}
             onClick={onEnterARMode}
-            disabled={!xrCanEnterAR}
-            tooltipContent={xrCanEnterAR ? 'See the avatar in your room' : 'No AR on this device'}
+            disabled={!xrCanEnterAR || avatarLoading}
+            tooltipContent={enterTooltip('AR', xrCanEnterAR, 'See the avatar in your room')}
           />
         )}
 

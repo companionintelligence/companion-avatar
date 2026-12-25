@@ -30,7 +30,7 @@ Camera framing finds the head bone (VRM: `humanoid.getRawBone('head')`; GLB: fir
 
 ## 2. The rig contract (what every avatar MUST expose)
 
-Verified from the service code **and** from a shipping asset (`25-1-3_CI_model_male_Greg.glb`). This
+Verified from the service code **and** from a shipping asset (`25-1-3_CI_model_male_Greg.hd.glb`). This
 is the **Ready Player Me export profile** — reproduce it or the avatar breaks. The Rocketbox avatars
 have the same shapes and bones under other names, which the app reads as these
 ([how](avatar.md#rocketbox-and-one-morph-files)).
@@ -58,7 +58,7 @@ Spine1, Spine2, Neck, Head, LeftArm, LeftForeArm, LeftHand, …`).
 ## 3. Avatar catalog (`AvatarOptions.ts`)
 
 [avatar.md](avatar.md#the-avatar-catalog) lists the avatars and what each face can do. The default is
-`Greg` (`25-1-3_CI_model_male_Greg.glb`).
+`Greg` (`25-1-3_CI_model_male_Greg.hd.glb`).
 
 ## 4. Animation split
 

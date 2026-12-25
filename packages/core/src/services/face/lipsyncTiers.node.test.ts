@@ -158,7 +158,7 @@ describe('tier selection', () => {
 })
 
 describe('timed speech on a head that only has mouthOpen and mouthSmile', () => {
-  // Brit, Liam and Liam CES ship these two morphs and no `viseme_*`. The timed tiers publish
+  // Brit, Liam and Liam CES had these two morphs and no `viseme_*`. The timed tiers publish
   // only `viseme:` keys, which used to reach no morph on such a head: the tier claimed the
   // mouth and the mouth stayed shut.
   const FRAME = 1 / 60

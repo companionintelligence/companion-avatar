@@ -16,7 +16,9 @@ describe('the cast', () => {
     expect(new Set(names).size).toBe(names.length)
     for (const { name } of CAST) {
       expect(name).toMatch(/^[A-Z][a-z]+$/)
-      expect(names.filter((other) => other.startsWith(name.toLowerCase()))).toEqual([name.toLowerCase()])
+      // "Companion Mark" is called by both its words, or not at all.
+      const alike = names.filter((other) => !other.includes(' ') && other.startsWith(name.toLowerCase()))
+      expect(alike).toEqual([name.toLowerCase()])
     }
   })
 

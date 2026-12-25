@@ -6,8 +6,8 @@ import { ORB_AVATAR_OPTIONS } from '../../components/scene/avatar/orb/orbCatalog
  * The people the avatars play: a name to answer to, a job, and a voice. An avatar with no entry here still walks
  * and talks, under the name it has in the settings.
  *
- * Names are said out loud: each has one common spelling, and none is the beginning of another. A job goes with the
- * clothes.
+ * Names are said out loud: each is one word with one common spelling, and no other such name begins with it. A job goes
+ * with the clothes.
  *
  * Nothing here may import three.js: the settings and the voice service read it.
  */
@@ -60,8 +60,8 @@ export const CAST: readonly Character[] = [
     about: 'a home cook who wastes nothing and never rushes anyone',
     voice: { kokoro: 'af_heart', gender: 'female', accent: 'en-US' },
     outfits: [
-      { source: AvatarOptions['Rocketbox Female 01'], name: 'Pink shirt' },
-      { source: AvatarOptions['Rocketbox Female 01 Green'], name: 'Green shirt' }
+      { source: AvatarOptions['Rocketbox Female 01'], name: 'Teal shirt' },
+      { source: AvatarOptions['Rocketbox Female 01 Rust'], name: 'Rust shirt' }
     ]
   },
   {
@@ -104,7 +104,7 @@ export const CAST: readonly Character[] = [
     about: 'a librarian who can find the right book from half a title',
     voice: { kokoro: 'bf_isabella', gender: 'female', accent: 'en-GB' },
     outfits: [
-      { source: AvatarOptions['Rocketbox Female 09'], name: 'Beige cardigan' },
+      { source: AvatarOptions['Rocketbox Female 09'], name: 'Teal cardigan' },
       { source: AvatarOptions['Rocketbox Female 09 Plum'], name: 'Plum cardigan' }
     ]
   },
@@ -153,7 +153,7 @@ export const CAST: readonly Character[] = [
     voice: { kokoro: 'bm_lewis', gender: 'male', accent: 'en-GB' },
     outfits: [
       { source: AvatarOptions['Rocketbox Male 13'], name: 'Grey cardigan' },
-      { source: AvatarOptions['Rocketbox Male 13 Red'], name: 'Red cardigan' }
+      { source: AvatarOptions['Rocketbox Male 13 Blue'], name: 'Blue cardigan' }
     ]
   },
   {

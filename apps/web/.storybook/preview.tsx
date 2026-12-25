@@ -5,6 +5,9 @@ import '@fontsource/manrope/600.css'
 import '@fontsource/manrope/700.css'
 import '@ci-avatar/core/styles/globals.css'
 
+// As in the app’s index.html. What globals.css declares on :root, such as the tint of the chat, reads the tokens there.
+document.documentElement.classList.add('dark')
+
 /**
  * The overlays are dark-glassmorphism and mostly `position: absolute`, so every
  * story renders inside a relative, dark (canonical `.dark` tokens), sized stage.

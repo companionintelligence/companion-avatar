@@ -27,7 +27,8 @@
   --font-sans: "Manrope", system-ui, sans-serif;
   --font-display: "Archivo Black", "Manrope", system-ui, sans-serif;
 
-  --radius: 0.625rem;
+  /* The website's corners: 5px on panels and pictures, 3px on controls and tags. */
+  --radius: 5px;
 
   /* Light theme (default) */
   --background: oklch(97.901% 0.0084 168.758); /* #f3faf7 */
@@ -79,11 +80,11 @@
   --aqua-light: #72ddd4;
   --teal-accent: #2c676d;
   --teal-mid: #409b9b;
-  --radius-sm: calc(var(--radius, 0.625rem) - 4px);
-  --radius-md: calc(var(--radius, 0.625rem) - 2px);
-  --radius-lg: var(--radius, 0.625rem);
-  --radius-xl: calc(var(--radius, 0.625rem) + 4px);
-  --radius-2xl: calc(var(--radius, 0.625rem) + 10px);
+  --radius-sm: 3px;
+  --radius-md: 3px;
+  --radius-lg: 5px;
+  --radius-xl: 5px;
+  --radius-2xl: 5px;
 
   /* enriched — semantic status + gradients + elevation (light) */
   --success: #0f5132;
@@ -172,16 +173,40 @@
  * stays headset-legible over the 3D scene, also over a lit ceiling or a sunny
  * floor: any thinner, and small words on it do not reach a contrast of 4.5.
  * Mode-independent: the var() refs resolve per-theme at use.
+ *
+ * The glass is tinted, not frosted. The scene behind it changes in every frame, so
+ * with a backdrop-filter the browser blurs it again in every frame, once for each
+ * panel. At the size of a phone that cost as much as drawing the avatar and its room.
+ * The tint is close to the colour the frosted panels had over the machine room.
  */
 :root {
+  --xr-glass-tint: color-mix(in srgb, var(--card) 92%, var(--chart-2));
   --xr-glass-bg: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--card) 82%, transparent) 0%,
-    color-mix(in srgb, var(--accent) 74%, transparent) 100%
+    color-mix(in srgb, var(--xr-glass-tint) 94%, transparent) 0%,
+    color-mix(in srgb, var(--xr-glass-tint) 90%, transparent) 100%
   );
   --xr-glass-border: color-mix(in srgb, var(--primary) 22%, transparent);
-  --xr-glass-blur: 1.25rem;
   --xr-elevation: var(--shadow-lg);
+
+  /* The chat log, and what a sheet such as Settings puts between itself and the page */
+  --xr-rail-bg: var(--xr-glass-bg);
+  --xr-rail-filter: none;
+  --xr-scrim-bg: rgba(4, 22, 32, 0.84);
+  --xr-scrim-filter: none;
+}
+
+/*
+ * A computer can afford these two: there the chat log is a tall rail beside the avatar, where
+ * the blur shows, and a sheet is seldom open. Do not add one for anything else over the scene.
+ */
+@media (hover: hover) and (pointer: fine) {
+  :root {
+    --xr-rail-bg: color-mix(in srgb, var(--background) 86%, transparent);
+    --xr-rail-filter: blur(1.25rem);
+    --xr-scrim-bg: rgba(4, 22, 32, 0.6);
+    --xr-scrim-filter: blur(6px);
+  }
 }
 /* A system's own colours, for high contrast, leave out gradients and shades. */
 @media (forced-colors: active) {
@@ -195,14 +220,16 @@
 }
 
 /*
- * What stands over the scene. From the bottom of the page up: a row with Controls, the status pill, Move and the
- * gallery; the strip of moves or the control bar; the message box; and what is being said. Each height is given here
- * once, so that nothing has to know how high its neighbours are. Three parts measure themselves: the strip of moves and
- * the control bar, which have more rows at some times than at others, and the message box, which grows with a long
- * message.
+ * What stands over the scene. From the bottom of the page up, with half a rem between them: a row with Controls, the
+ * status pill, Move and the gallery; the strip of moves or the control bar; the message box; and what is being said. On a
+ * wide page the message box is in the row too. Each height is given here once, so that nothing has to know how high its
+ * neighbours are. Three parts measure themselves: the strip of moves and the control bar, which have more rows at some
+ * times than at others, and the message box, which grows with a long message.
  */
 .viewport-container {
-  --composer-bottom: 7.5rem;
+  /* All in the row are 3rem high. */
+  --row-top: 4.75rem;
+  --composer-bottom: var(--row-top);
   --caption-bottom: calc(
     var(--composer-bottom) + var(--composer-lift, 0rem) + var(--composer-height, 3rem) + 0.5rem +
       env(safe-area-inset-bottom)
@@ -211,14 +238,15 @@
   --caption-width: clamp(16rem, 100% - 37rem, 42rem);
   /* Between Controls and Move. */
   --pill-left: calc(10rem + env(safe-area-inset-left));
+  --pill-right: auto;
   --pill-bottom: calc(1.25rem + env(safe-area-inset-bottom));
   --pill-width: calc(100% - 19rem - env(safe-area-inset-left) - env(safe-area-inset-right));
 }
 .viewport-container:has(> .move-panel) {
-  --composer-bottom: max(7.5rem, 5rem + var(--strip-height, 3rem));
+  --composer-bottom: calc(var(--row-top) + var(--strip-height, 3rem) + 0.5rem);
 }
 .viewport-container.controls-open {
-  --composer-bottom: max(7.5rem, 1.875rem + var(--bar-height, 5.5rem));
+  --composer-bottom: calc(1.75rem + var(--bar-height, 5.5rem));
 }
 /* In a headset's browser everything is larger, the control bar too. */
 .viewport-container:has([data-xr]),
@@ -230,25 +258,24 @@
     --caption-width: clamp(16rem, 100% - 45rem, 42rem);
   }
 }
+/* In the row, the pill stands beside the message box, and grows away from it. The strip makes room for a long message. */
+@media (min-width: 1240px) {
+  :not(.with-gallery) > .viewport-container:not(.controls-open, :has([data-xr])) {
+    --row-top: max(4.75rem, 1.75rem + var(--composer-height, 3rem));
+    --composer-bottom: 1.25rem;
+    --pill-left: auto;
+    --pill-right: calc(50% + 13rem);
+    --pill-width: calc(50% - 23.5rem);
+  }
+  :not(.with-gallery) > .viewport-container:has(> .move-panel):not(:has([data-xr])) {
+    --caption-bottom: calc(var(--row-top) + var(--strip-height, 3rem) + 0.5rem + env(safe-area-inset-bottom));
+  }
+}
 @media (max-width: 1000px) {
   .viewport-container {
     --caption-width: min(42rem, 100% - 2rem);
     --pill-left: calc(8.25rem + env(safe-area-inset-left));
     --pill-width: calc(100% - 12.75rem - env(safe-area-inset-left) - env(safe-area-inset-right));
-  }
-}
-@media (max-width: 768px) {
-  .viewport-container {
-    --composer-bottom: 6.5rem;
-  }
-  .viewport-container:has(> .move-panel) {
-    --composer-bottom: calc(5rem + var(--strip-height, 6.75rem));
-  }
-}
-@media (max-width: 560px) {
-  /* The gallery's button stands on top of Move. */
-  .viewport-container {
-    --composer-bottom: 7.25rem;
   }
 }
 @media (max-width: 374px) {
@@ -261,26 +288,32 @@
 /* On a very small phone the strip takes the place of the message box, or the avatar would not be seen. */
 @media (max-height: 639px) and (orientation: portrait) {
   .viewport-container:has(> .move-panel) {
-    --caption-bottom: calc(5rem + var(--strip-height, 6.75rem) + env(safe-area-inset-bottom));
+    --caption-bottom: calc(var(--row-top) + var(--strip-height, 6.75rem) + 0.5rem + env(safe-area-inset-bottom));
   }
   .viewport-container:has(> .move-panel) > .composer {
     display: none;
   }
 }
-/* A phone on its side has no height to spare, so the message box is in the row at the bottom. */
-@media (max-height: 500px) and (orientation: landscape) {
+/* A phone on its side has no height to spare, so the message box is in the row there as well. */
+@media (max-height: 500px) and (min-width: 561px) and (orientation: landscape) {
   .viewport-container,
   .viewport-container:has(> .move-panel) {
-    --composer-bottom: 1.125rem;
-    --caption-bottom: calc(6.25rem + env(safe-area-inset-bottom));
-    --pill-width: 10rem;
+    --row-top: max(4.75rem, 1.75rem + var(--composer-height, 3rem));
+    --composer-left: calc(18.5rem + env(safe-area-inset-left));
+    --composer-bottom: 1.25rem;
+    --caption-bottom: calc(var(--row-top) + env(safe-area-inset-bottom));
+    --pill-left: auto;
+    --pill-right: calc(100% - var(--composer-left) + 0.375rem);
+    --pill-width: 9.875rem;
   }
+}
+@media (max-height: 500px) and (orientation: landscape) {
   .viewport-container:has(> .move-panel) {
-    --caption-bottom: calc(6.75rem + var(--strip-height, 3.75rem) + env(safe-area-inset-bottom));
+    --caption-bottom: calc(var(--row-top) + var(--strip-height, 3.75rem) + 0.5rem + env(safe-area-inset-bottom));
   }
   /* The control bar takes the whole of the bottom. */
   .viewport-container.controls-open {
-    --caption-bottom: calc(1.875rem + var(--bar-height, 5.5rem) + env(safe-area-inset-bottom));
+    --caption-bottom: calc(1.75rem + var(--bar-height, 5.5rem) + env(safe-area-inset-bottom));
   }
   .controls-open > .composer {
     display: none;
@@ -291,7 +324,7 @@
 .chat-composer {
   position: absolute;
   right: 0;
-  bottom: calc(var(--composer-bottom, 7.5rem) + var(--composer-lift, 0rem) + env(safe-area-inset-bottom));
+  bottom: calc(var(--composer-bottom, 1.25rem) + var(--composer-lift, 0rem) + env(safe-area-inset-bottom));
   left: 0;
   z-index: 1000;
   width: 25rem;
@@ -300,8 +333,16 @@
 }
 @media (max-width: 768px) {
   .chat-composer {
-    bottom: calc(var(--composer-bottom, 10.75rem) + var(--composer-lift, 0rem) + env(safe-area-inset-bottom));
     width: 18.75rem;
+  }
+}
+/* On a narrow page the gallery's button is above Move, so that the row has room for the pill. The box is beside it. */
+@media (max-width: 560px) {
+  .viewport-container:not(.controls-open, :has(> .move-panel)) .chat-composer {
+    right: calc(4.5rem + env(safe-area-inset-right));
+    left: calc(1.25rem + env(safe-area-inset-left));
+    width: auto;
+    max-width: none;
   }
 }
 .chat-composer[data-xr] {
@@ -317,9 +358,8 @@
   padding: 0.75rem 3.6rem 0.75rem 1.25rem;
   overflow: auto;
   border: 0;
-  border-radius: 1.8rem;
+  border-radius: var(--radius-lg);
   background: #102325f0;
-  backdrop-filter: blur(1.25rem);
   color: #fff;
   font: inherit;
   font-size: 1rem;
@@ -331,6 +371,11 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+@media (max-width: 374px) {
+  .chat-input::placeholder {
+    font-size: 0.8125rem;
+  }
 }
 .chat-composer[data-xr] .chat-input {
   max-height: calc(3lh + 1.8rem);
@@ -350,12 +395,12 @@
   display: flex;
   align-items: center;
   gap: 0.375rem;
-  max-width: calc(100% - 1.25rem);
+  max-width: 100%;
   min-height: 1.5rem;
-  margin: 0 0 0.25rem 0.625rem;
+  margin: 0 0 0.25rem;
   padding: 0 0.625rem;
   border: 0;
-  border-radius: 0.75rem;
+  border-radius: var(--radius-sm);
   background: #102325f0;
   color: #d7e9e9;
   font: inherit;
@@ -400,7 +445,7 @@
   height: 2.75rem;
   padding: 0;
   border: 0;
-  border-radius: 50%;
+  border-radius: var(--radius-sm);
   background: var(--primary);
   color: var(--primary-foreground);
   cursor: pointer;
@@ -408,14 +453,16 @@
 .chat-box button:hover {
   background: var(--ring);
 }
-@media (max-height: 500px) and (orientation: landscape) {
+@media (max-height: 500px) and (min-width: 561px) and (orientation: landscape) {
   .viewport-container .chat-composer {
     right: calc(7.75rem + env(safe-area-inset-right));
     bottom: calc(var(--composer-bottom) + env(safe-area-inset-bottom));
-    left: calc(var(--pill-left) + 10.25rem);
+    left: var(--composer-left);
     width: auto;
-    margin: 0;
+    max-width: none;
   }
+}
+@media (max-height: 500px) and (orientation: landscape) {
   .viewport-container .chat-input {
     max-height: 3rem;
   }
@@ -444,8 +491,8 @@
   padding: 3.75rem 1.25rem 1.25rem;
   border: 0.0625rem solid var(--xr-glass-border);
   border-radius: var(--radius-lg) 0 0 var(--radius-lg);
-  background: color-mix(in srgb, var(--background) 86%, transparent);
-  backdrop-filter: blur(var(--xr-glass-blur));
+  background: var(--xr-rail-bg);
+  backdrop-filter: var(--xr-rail-filter);
   color: var(--foreground);
   font-size: 0.875rem;
 }
@@ -591,7 +638,7 @@
 /* A shorter rail, which neither the strip of moves nor, on a narrower page, the message box lies across. */
 @media (min-width: 1001px) {
   .viewport-container:has(> .move-panel) .chat-panel {
-    bottom: calc(5rem + var(--strip-height, 3rem) + env(safe-area-inset-bottom));
+    bottom: calc(var(--row-top) + var(--strip-height, 3rem) + 0.5rem + env(safe-area-inset-bottom));
     height: auto;
   }
 }
@@ -675,7 +722,6 @@
   border: 0.0625rem solid var(--xr-glass-border);
   border-radius: var(--radius-md);
   background: var(--xr-glass-bg);
-  backdrop-filter: blur(var(--xr-glass-blur));
   color: var(--card-foreground);
   font-family: inherit;
   font-size: 0.8125rem;
@@ -697,6 +743,11 @@
 .panel-toggle {
   position: absolute;
   z-index: 1000;
+}
+.panel-toggle[data-corner='bottom-left'],
+.move-bar button,
+.gallery-bar button {
+  height: 3rem;
 }
 .panel-toggle[data-corner='bottom-left'] {
   bottom: calc(1.25rem + env(safe-area-inset-bottom));
@@ -762,7 +813,6 @@
   border: 0.0625rem solid var(--xr-glass-border);
   border-radius: var(--radius-xl);
   background: var(--xr-glass-bg);
-  backdrop-filter: blur(var(--xr-glass-blur));
   box-shadow: var(--xr-elevation);
   color: var(--card-foreground);
 }
@@ -866,7 +916,7 @@
   justify-content: center;
   padding: 0;
   border: 0.0625rem solid var(--xr-glass-border);
-  border-radius: 50%;
+  border-radius: var(--radius-sm);
   background: var(--xr-glass-bg);
   color: var(--card-foreground);
   cursor: pointer;
@@ -952,7 +1002,7 @@
 .move-panel {
   position: absolute;
   right: calc(1.25rem + env(safe-area-inset-right));
-  bottom: calc(4.5rem + env(safe-area-inset-bottom));
+  bottom: calc(var(--row-top, 4.75rem) + env(safe-area-inset-bottom));
   left: calc(1.25rem + env(safe-area-inset-left));
   z-index: 1001;
   display: grid;
@@ -1058,12 +1108,6 @@
 @media (max-width: 768px) and (min-height: 640px) {
   .viewport-container:not(:has([data-docked][data-open='true'])) .move-commands {
     max-height: 7.75rem;
-  }
-}
-/* On a phone on its side the message box is in the row below, with its label on it. */
-@media (max-height: 500px) and (min-width: 561px) and (orientation: landscape) {
-  .move-panel {
-    bottom: calc(6.25rem + env(safe-area-inset-bottom));
   }
 }
 /* The status pill or the message box needs the rest of the row, so there is room for one button: Stop, while the avatar is moving. */
@@ -1302,7 +1346,6 @@
   width: 2.75rem;
   height: 2.75rem;
   padding: 0;
-  border-radius: 50%;
 }
 .gallery li > a {
   display: block;
@@ -1342,7 +1385,7 @@
 @media (max-width: 560px) {
   /* The status pill needs the rest of the row, so the button goes above Move, where the strip of moves opens. */
   .gallery-bar {
-    bottom: calc(4.25rem + env(safe-area-inset-bottom));
+    bottom: calc(var(--row-top, 4.75rem) + env(safe-area-inset-bottom));
   }
   .viewport-container:has(> .gallery-bar) .move-bar {
     right: calc(1.25rem + env(safe-area-inset-right));
@@ -1356,6 +1399,8 @@
     --gallery-sheet: 54vh;
   }
   .with-gallery > .viewport-container {
+    /* Controls is not there. */
+    --pill-left: calc(1.25rem + env(safe-area-inset-left));
     --pill-bottom: calc(var(--gallery-sheet) + 0.75rem);
     --caption-bottom: calc(var(--gallery-sheet) + 4.25rem);
     box-sizing: border-box;
@@ -1420,17 +1465,11 @@
 }
 /*
  * A page that is low and narrow at once: a computer's at 300 % zoom, or a small phone's while its keyboard is up. The
- * message box has a row of its own there, beside the gallery's button, and the chat and the gallery have all the width.
+ * chat and the gallery have all the width there.
  */
 @media (max-height: 500px) and (max-width: 560px) and (orientation: landscape) {
   .viewport-container {
-    --composer-bottom: 4.5rem;
-    --caption-bottom: calc(9.75rem + env(safe-area-inset-bottom));
     --chat-width: 100%;
-  }
-  .viewport-container .chat-composer {
-    right: calc(4.5rem + env(safe-area-inset-right));
-    left: calc(1rem + env(safe-area-inset-left));
   }
   .viewport-container:has(.chat-panel[data-open='true']) > .logo-overlay {
     visibility: hidden;
@@ -1463,6 +1502,12 @@
 [data-keyboard='message'] .viewport-container {
   --composer-bottom: calc(0.75rem - env(safe-area-inset-bottom));
   --caption-bottom: calc(1.25rem + var(--composer-height, 3rem));
+}
+[data-keyboard='message'] .viewport-container .chat-composer {
+  right: calc(1.25rem + env(safe-area-inset-right));
+  left: calc(1.25rem + env(safe-area-inset-left));
+  width: auto;
+  max-width: 40rem;
 }
 [data-keyboard='message'] .viewport-container > :is(.controls, .status-pill, .move-bar, .move-panel, .gallery-bar) {
   visibility: hidden;
@@ -1506,10 +1551,6 @@
   color: var(--muted-foreground);
   font-size: 0.75rem;
 }
-.switch-row:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
 .switch {
   flex: none;
   box-sizing: border-box;
@@ -1517,7 +1558,7 @@
   height: 1.5rem;
   padding: 0.125rem;
   border: 0.0625rem solid var(--muted-foreground);
-  border-radius: 0.75rem;
+  border-radius: var(--radius-sm);
   background: var(--muted);
 }
 .switch::after {
@@ -1528,7 +1569,7 @@
   height: 1.125rem;
   /* Where the system chooses the colours, only edges are drawn. */
   border: 0.0625rem solid transparent;
-  border-radius: 50%;
+  border-radius: 2px;
   background: var(--card-foreground);
 }
 [aria-checked='true'] > .switch {
@@ -1768,7 +1809,7 @@
   top: 0.25rem;
   right: 0.25rem;
   padding: 0.125rem;
-  border-radius: 50%;
+  border-radius: var(--radius-sm);
   background: var(--primary);
   color: var(--primary-foreground);
 }
@@ -1818,7 +1859,6 @@
 [data-over-camera],
 [data-over-camera] :has(canvas[data-renderer]) {
   background: transparent !important;
-  backdrop-filter: none !important;
 }
 [data-over-camera]
   :is(canvas[data-renderer], .bay-console, .gallery, .gallery-bar, .transcript, .logo-overlay) {
@@ -1955,6 +1995,10 @@
     bottom: calc(0.5rem + env(safe-area-inset-bottom));
     max-height: calc(100% - 1rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   }
+}
+/* It covers the middle of the caption. The chat has the words. */
+.viewport-container:has(> .help-card) > .captions {
+  visibility: hidden;
 }
 .help-card h2 {
   margin: 0 0 0.5rem;

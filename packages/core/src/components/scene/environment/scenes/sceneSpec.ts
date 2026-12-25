@@ -13,9 +13,8 @@ export interface SceneLook {
   /**
    * How far in front of the head the camera parks, metres. `sceneConfig.cameraPosition` is not where it ends
    * up: AvatarModel finds the head on load and calls onHeadLocated, and useCameraFraming puts the camera and
-   * its target there. So this is the only real framing control. Measured at 0.5 m in the research lab (fov 50,
-   * aspect 1.78): none of its 11 machines and none of its walls had a corner in the frame. 2.4 m brings the
-   * back wall, both side walls and the terminal row into shot and keeps the avatar a mid-shot.
+   * its target there. So this is the only real framing control. At 0.5 m only the face is in the picture, and
+   * nothing of a room. From about 2 m the walls and the furniture come into it, and the avatar is a mid-shot.
    */
   cameraDistance: number
   /**
@@ -37,8 +36,7 @@ export interface SceneLook {
   closest?: number
   /**
    * How much of the studio's HDRI reaches the scene, as scene.environmentIntensity. It is a bright white
-   * lightbox: right for a bust on a dark page at less than half its strength, overwhelming in a room. Measured
-   * at 1 in the research lab, the cabinets clipped to white and a #0a1418 floor rendered at (169,182,195).
+   * lightbox: right for a bust on a dark page at less than half its strength, overwhelming in a room.
    * material.envMapIntensity does nothing here: at 0 on every material the floor did not change.
    */
   iblIntensity: number

@@ -290,6 +290,17 @@ describe('mobile-release.yml: the input check', () => {
   })
 })
 
+it.each(['mobile-release.yml', 'native-release.yml'])('%s looks in the finished apps for files that they carry', (file) => {
+  const packer = readFileSync(path.join(root, 'scripts/pack-assets.mjs'), 'utf8')
+  const packed = /^const MEDIA = \[(.*)\]$/m.exec(packer)[1].match(/\w+/g)
+  const media = read(file).match(/\b(avatars|animations|props|environments)\/[\w./-]+\.\w+/g)
+  expect(media).toContain('environments/machine-room-01.glb')
+  for (const name of media) {
+    expect(packed, name).toContain(name.split('/')[0])
+    expect(existsSync(path.join(root, 'assets', name)), name).toBe(true)
+  }
+})
+
 it('checks the release APK against the current Android launcher label', () => {
   const strings = readFileSync(path.join(root, 'apps/mobile/android/app/src/main/res/values/strings.xml'), 'utf8')
   const label = /<string name="app_name">([^<]+)<\/string>/.exec(strings)?.[1]

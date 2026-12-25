@@ -6,7 +6,6 @@ import {
   DoorOpen,
   ExternalLink,
   Info,
-  MonitorCog,
   Server,
   Settings as SettingsIcon,
   ShieldCheck,
@@ -51,7 +50,6 @@ import {
 } from '../../config/appConfigService'
 import { loadRuntimeConfig } from '../../config/runtimeConfig'
 import { AppConfigState, initialAppConfig, keepSwitches } from '../../app/appConfig'
-import { requestsWebGPU, useHasWebGPU } from '../../utils/useHasWebGPU'
 import { useXRLayout } from '../../utils/useXRLayout'
 import { useVisibleViewportInsets } from '../../utils/useVisibleViewportInsets'
 import { AvatarOptions } from '../scene/avatar/AvatarOptions'
@@ -137,13 +135,11 @@ function ToggleRow({
   label,
   hint,
   checked,
-  disabled,
   onChange
 }: {
   label: string
   hint: string
   checked: boolean
-  disabled?: boolean
   onChange: (next: boolean) => void
 }) {
   const id = useId()
@@ -155,7 +151,6 @@ function ToggleRow({
       aria-checked={checked}
       aria-labelledby={`${id}-name`}
       aria-describedby={`${id}-hint`}
-      disabled={disabled}
       onClick={() => onChange(!checked)}
     >
       <span>
@@ -378,7 +373,6 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
     }
   }, [isOpen, ttsSettings.mode])
 
-  const hasWebGPU = useHasWebGPU()
   const { grants } = useConsentState()
   const [sttSettings] = useSimpleStore(STTSettingsState)
   // Voice that goes to Apple is not in the list below: iOS asks about it and keeps the answer.
@@ -505,8 +499,8 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        background: 'rgba(4, 22, 32, 0.6)',
-        backdropFilter: 'blur(6px)'
+        background: 'var(--xr-scrim-bg)',
+        backdropFilter: 'var(--xr-scrim-filter)'
       }}
       {...pressBeside}
     >
@@ -539,9 +533,10 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
           // Tighter on a low page, so that more than a line of the fields is in view at 300 % zoom.
           padding: isXR ? '1.75rem' : 'min(1.4rem, 4vh)',
           borderRadius: 'var(--radius-xl)',
-          background: 'var(--xr-glass-bg)',
+          // Opaque: without a blur the page would show through the fields.
+          background:
+            'linear-gradient(180deg, color-mix(in srgb, var(--card) 78%, var(--background)) 0%, color-mix(in srgb, var(--accent) 40%, var(--background)) 100%)',
           border: '0.0625rem solid var(--xr-glass-border)',
-          backdropFilter: 'blur(var(--xr-glass-blur))',
           boxShadow: 'var(--xr-elevation)',
           color: 'var(--card-foreground)'
         }}
@@ -859,19 +854,6 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
           hear={hearVoice}
           isXR={isXR}
         />
-
-        {requestsWebGPU() && (
-          <>
-            <SectionHeader icon={<MonitorCog size={13} aria-hidden />}>Graphics</SectionHeader>
-            <ToggleRow
-              label="Faster graphics (WebGPU)"
-              hint={hasWebGPU ? 'Turn it off if anything looks wrong' : 'Not supported on this device'}
-              checked={appConfig.webGPUEnabled}
-              disabled={!hasWebGPU}
-              onChange={(v) => AppConfigState.set((prev) => ({ ...prev, webGPUEnabled: v }))}
-            />
-          </>
-        )}
 
         </div>
 

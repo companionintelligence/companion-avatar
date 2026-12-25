@@ -1,9 +1,10 @@
 import type { XRStore } from '@react-three/xr'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppConfigState, initialAppConfig } from '../../app/appConfig'
 import type { AgentService } from '../../services/useAgent'
+import { standInScene } from '../scene/avatar/avatarInScene'
 import { AvatarState } from '../scene/avatar/avatarState'
 import { ControlOverlay } from './ControlOverlay'
 
@@ -67,6 +68,44 @@ it('has no buttons for an avatar that cannot be shown', () => {
 })
 
 describe('VR and AR', () => {
+  let leave = () => {}
+  beforeEach(() => {
+    leave = standInScene()
+  })
+  afterEach(() => act(() => leave()))
+
+  it('open once the avatar stands in the scene, and close when it goes', async () => {
+    act(() => leave())
+    browserWith('immersive-vr', 'immersive-ar')
+    render(overlay(fakeXR().store))
+    const enter = () => ['Enter VR', 'Enter AR'].map((name) => screen.getByRole('button', { name }))
+
+    // A headset shows no tooltips, so the line above the bar says what it is waiting for.
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Waiting for the avatar'))
+    for (const button of enter()) {
+      expect(button).toBeDisabled()
+      expect(button).toHaveAccessibleDescription('Waiting for the avatar')
+    }
+
+    act(() => void (leave = standInScene()))
+    expect(screen.getByRole('status')).toHaveTextContent('VR and AR ready')
+    for (const button of enter()) expect(button).toBeEnabled()
+
+    act(() => leave())
+    for (const button of enter()) expect(button).toBeDisabled()
+  })
+
+  it('are open where nobody can be shown, as there is still a room to see', async () => {
+    act(() => leave())
+    const before = AvatarState.get()
+    act(() => AvatarState.set((now) => ({ ...now, failedModel: now.selectedModel })))
+    browserWith('immersive-vr')
+    render(overlay(fakeXR().store))
+    expect(await screen.findByText('VR ready')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Enter VR' })).toBeEnabled()
+    act(() => AvatarState.set(before))
+  })
+
   it('says on a computer that has none why they cannot be pressed', async () => {
     render(overlay(null))
     for (const mode of ['VR', 'AR']) {
@@ -129,9 +168,7 @@ describe('VR and AR', () => {
     expect(screen.queryByRole('button', { name: 'Exit XR' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Enter AR' })).toBeEnabled()
   })
-})
 
-describe('immersive voice activation', () => {
   it.each(['VR', 'AR'])('lets any scene enter %s without opening a continuous microphone', async (mode) => {
     browserWith('immersive-vr', 'immersive-ar')
     const actions = { startVADListening: vi.fn(), setSTTDesired: vi.fn() }

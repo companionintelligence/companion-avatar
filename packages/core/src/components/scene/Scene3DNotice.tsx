@@ -96,7 +96,7 @@ export function Scene3DNotice({ lost }: { lost: boolean }) {
   return loading ? (
     <p
       role="status"
-      style={{ ...box, width: 'max-content', padding: '0.25rem 0.9rem', borderRadius: '99rem' }}
+      style={{ ...box, width: 'max-content', padding: '0.25rem 0.9rem', borderRadius: 'var(--radius-sm, 3px)' }}
     >
       Loading the scene…
     </p>

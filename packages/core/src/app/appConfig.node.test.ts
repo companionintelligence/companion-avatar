@@ -18,7 +18,7 @@ describe('appConfig: the switches from one visit to the next', () => {
   it('are as they were left, and the microphone is off', async () => {
     const browser = remembering()
     const before = await visit(browser)
-    const left = { bargeInEnabled: false, autoSubmitEnabled: true, webGPUEnabled: false }
+    const left = { bargeInEnabled: false, autoSubmitEnabled: true }
     before.AppConfigState.set({ ...left, microphone: true })
     before.keepSwitches()
 

@@ -6,7 +6,7 @@
  *
  * Only the picture of the clothes changes, and only where it has the garment's own colour, so skin, hair and eyes stay
  * as they are. An outfit's file holds that one picture and takes everything else from the person's own file beside it,
- * which makes it 200 KB instead of 1.2 MB, and quick to change into.
+ * which makes it 600 KB instead of 4 MB, and quick to change into.
  */
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -25,22 +25,28 @@ const people = fileURLToPath(new URL('../../assets/avatars/rocketbox/', import.m
  * of its sides, and `under` leaves out what is lighter.
  */
 const OUTFITS = [
-  { file: 'Female_Adult_01.green-01.glb', cloth: ['#c06277', '#47101c'], dye: '#3c6b50', reach: 0.13 },
   {
-    file: 'Female_Adult_09.plum-01.glb',
-    cloth: ['#6b5c4a'],
-    dye: '#4c2439',
-    reach: 0.05,
-    under: 0.62,
+    file: 'Female_Adult_01.rust-01.glb',
+    cloth: ['#168a88', '#073d3c'],
+    dye: '#a4472c',
+    reach: 0.09,
     within: [
-      [0.3, 0, 0.7, 0.93],
-      [0, 0.2, 0.1, 0.53],
-      [0.9, 0.2, 1, 0.53],
-      [0, 0.28, 1, 0.53]
+      [0.3, 0, 0.7, 1],
+      [0, 0.2, 1, 0.56]
     ]
   },
   {
-    file: 'Male_Adult_07.navy-01.glb',
+    file: 'Female_Adult_09.plum-02.glb',
+    cloth: ['#22606c', '#0b3a44'],
+    dye: '#5a2c45',
+    reach: 0.075,
+    within: [
+      [0.3, 0, 0.7, 1],
+      [0, 0.2, 1, 0.56]
+    ]
+  },
+  {
+    file: 'Male_Adult_07.navy-02.glb',
     cloth: ['#4b4b46'],
     dye: '#1d2840',
     reach: 0.07,
@@ -52,13 +58,13 @@ const OUTFITS = [
     ]
   },
   {
-    file: 'Male_Adult_13.red-01.glb',
+    file: 'Male_Adult_13.blue-01.glb',
     cloth: ['#6c6c6c'],
-    dye: '#662022',
+    dye: '#2a4b74',
     reach: 0.06,
     under: 0.72,
     within: [
-      [0.31, 0, 0.69, 0.95],
+      [0.31, 0, 0.69, 0.98],
       [0, 0.44, 0.31, 0.87],
       [0.69, 0.44, 1, 0.87]
     ]
@@ -142,7 +148,7 @@ function repaint(webp, outfit) {
 }
 
 for (const outfit of OUTFITS) {
-  const base = readGlb(join(people, `${outfit.file.split('.')[0]}.mid.glb`))
+  const base = readGlb(join(people, `${outfit.file.split('.')[0]}.hd.glb`))
   const view = base.gltf.images.find(({ name }) => /_body_color$/.test(name)).bufferView
   const { byteOffset, byteLength } = base.gltf.bufferViews[view]
   const bytes = repaint(base.bin.subarray(byteOffset, byteOffset + byteLength), outfit)

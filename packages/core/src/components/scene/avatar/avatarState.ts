@@ -1,7 +1,8 @@
 import { createSimpleStore } from '@hexafield/simple-store'
+import { useSyncExternalStore } from 'react'
 
 import { forgetScene, openScene } from '../environment/scenes/openScene'
-import { AvatarOptions } from './AvatarOptions'
+import { AvatarOptions, isRocketboxAvatar } from './AvatarOptions'
 
 export const AVATAR_SELECTION_STORAGE_KEY = 'ci_avatar_selected_model'
 
@@ -9,10 +10,15 @@ export const AVATAR_SELECTION_STORAGE_KEY = 'ci_avatar_selected_model'
  * Catalog files that were replaced under a new name (/assets/ is cached for a year, so a changed file
  * needs one), or that were the same model twice. A selection stored under the old path loads the one that is left.
  */
-const REPLACED_MODELS = new Map([
+const REPLACED_MODELS = new Map<string, string>([
   ['/assets/avatars/humgen-aria-01.vrm', AvatarOptions.Aria],
   ['/assets/avatars/humgen-aria-02.vrm', AvatarOptions.Aria],
-  ['/assets/avatars/25-1-3_CI_model_male_Jack.glb', AvatarOptions.Noor]
+  ['/assets/avatars/25-1-3_CI_model_male_Jack.glb', AvatarOptions.Noor],
+  ['/assets/avatars/25-1-3_CI_model_male_Jack.hd.glb', AvatarOptions.Noor],
+  // A rebuilt avatar has the name of the file it replaced, with `.hd` in it.
+  ...Object.values(AvatarOptions)
+    .filter((path) => path.endsWith('.hd.glb'))
+    .map((path): [string, string] => [path.replace('.hd.glb', isRocketboxAvatar(path) ? '.mid.glb' : '.glb'), path])
 ])
 
 function readSelectedModel(): string {
@@ -62,6 +68,16 @@ export function keepStandIn(): void {
     // Nothing could have been stored.
   }
 }
+const chosenModel = () => AvatarState.get().selectedModel
+
+/**
+ * The chosen avatar, for the component that shows it. `useSimpleStore` listens only once it is mounted, and does not look
+ * whether anything changed before that. An avatar can fail to load that early, and the default one would never come.
+ */
+export const useSelectedModel = (): string => useSyncExternalStore(AvatarState.subscribe, chosenModel)
+
+/** Whether nobody can be shown, for the same component. */
+export const useNobodyHere = (): boolean => useSyncExternalStore(AvatarState.subscribe, () => nobodyHere())
 
 /** Applies and remembers a catalog selection or a validated custom avatar source. Choosing one clears a failure. */
 export function setSelectedAvatarModel(selectedModel: string): void {

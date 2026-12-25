@@ -10,8 +10,8 @@ export const sheetOverlayStyle = (zIndex: number): CSSProperties => ({
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
-  background: 'rgba(4, 22, 32, 0.6)',
-  backdropFilter: 'blur(6px)'
+  background: 'var(--xr-scrim-bg)',
+  backdropFilter: 'var(--xr-scrim-filter)'
 })
 
 export const sheetCardStyle: CSSProperties = {

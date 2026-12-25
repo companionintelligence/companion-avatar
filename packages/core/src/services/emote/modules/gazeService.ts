@@ -158,7 +158,7 @@ const applyGazeBehavior = (
     switch (visibilityState) {
       case 'focused':
         // In central/paracentral vision: Eyes follow directly, neck stays neutral
-        updateEyeGaze(state, target, share(delta, config), face)
+        updateEyeGaze(state, target, follow(delta), face)
         returnNeckToNeutral(state, delta , config)
         break
       case 'peripheral':
@@ -170,7 +170,7 @@ const applyGazeBehavior = (
   } else {
     // Not visible: Return neck and eyes to neutral position
     returnNeckToNeutral(state, delta, config)
-    updateEyeGaze(state, neutralGazeTarget(state, face, neutralTarget), share(delta, config), face)
+    updateEyeGaze(state, neutralGazeTarget(state, face, neutralTarget), follow(delta), face)
   }
 }
 
@@ -219,6 +219,13 @@ function smoothVector(current: Vector3, target: Vector3, delta: number, factor: 
 // rest of a larger turn. These are the eyes' own limits, separate from the neck's.
 const EYE_YAW_LIMIT = 35
 const EYE_PITCH_LIMIT = 25
+
+// How fast an eye turns to its aim, per second. The point it looks at is smoothed already, so this only has to
+// keep the eye on it: smoothed at that same slow rate a second time, the eyes trailed the head by half a second
+// and looked about 2 degrees past the viewer whenever an idle animation moved it.
+const EYE_FOLLOW_RATE = 30
+/** How much of what is left to turn an eye turns in this frame. */
+const follow = (delta: number) => 1 - Math.exp(-delta * EYE_FOLLOW_RATE)
 
 // What is left of the pitch range when so much of the yaw range (0 to 1) is taken. A neck loses it sharply from the
 // centre to the side. An eye can look anywhere in an oval.
@@ -412,7 +419,7 @@ function updateNeckGaze(state: EmoteState, target: Vector3, delta: number , conf
   state.bones.neck.quaternion.slerp(constrainedQuat, share(delta, config))
 
   // Eyes follow neck movement with slight delay for natural look
-  updateEyeGaze(state, target, share(delta, config), face)
+  updateEyeGaze(state, target, follow(delta), face)
 }
 
 function returnNeckToNeutral(state: EmoteState, delta: number , config: EmoteConfig) {

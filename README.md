@@ -38,11 +38,11 @@ Where configured, **Settings → Share error codes** lets you opt in to sending 
 
 ## Scenes and the gallery
 
-June's computer room is one of seven scenes. Maya has a kitchen, Theo a bicycle workshop, Iris an observatory and Felix a record shop, each with things to be shown, to start and to sit on. The studio is a plain backdrop with room to walk, and the research lab has computers from 1956 to 1982. Ask the avatar to walk with you, show you round, sit down or give you a high five. [docs/SCENES.md](docs/SCENES.md) lists the scenes and what you can say in them. A [test](packages/core/src/services/stage/scenesDoc.node.test.ts) compares that list with the code.
+June's computer room is one of seven scenes. Maya has a kitchen, Theo a bicycle workshop, Iris an observatory and Felix a record shop, each with things to be shown, to start and to sit on. The machine room has computers from 1956 to 1982, and the studio is a plain backdrop with room to walk. Ask the avatar to walk with you, show you round, sit down or give you a high five. [docs/SCENES.md](docs/SCENES.md) lists the scenes and what you can say in them. A [test](packages/core/src/services/stage/scenesDoc.node.test.ts) compares that list with the code.
 
 **Gallery**, in the corner of the page and in Settings, has a page each for the people, their moves, their voices, the scenes and things to say ([tests](packages/core/src/components/gallery/Gallery.dom.test.tsx)). An address opens it too: `?gallery`, or `?gallery=people`, `moves`, `voices`, `scenes` or `say`.
 
-The phone and desktop apps open in June's room the first time, and later in the scene they were left in, unless you have chosen another character since. A web page opens the scene that its address names, or else the studio ([tests](packages/core/src/components/scene/environment/scenes/openScene.dom.test.ts)).
+The phone and desktop apps open in June's room the first time, and later in the scene they were left in, unless you have chosen another character since. A web page opens the scene that its address names, or else the machine room ([tests](packages/core/src/components/scene/environment/scenes/openScene.dom.test.ts)).
 
 ## Walk with a companion
 
@@ -372,7 +372,8 @@ again. The 2026-11-24 run of all four targets this way, with its findings, is in
 
 The web app also ships as a desktop app for Windows, macOS and Linux ([`apps/desktop`](apps/desktop/README.md), Tauri 2)
 and as iPhone, iPad and Android apps ([`apps/mobile`](apps/mobile/README.md), Capacitor 8). Each carries its own copy of the web
-build, [packaged tour assets](apps/desktop/scripts/store-payload.mjs), `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`. None loads the website.
+build, all that it uses of `assets/` (every avatar, the animations, the rooms and the recorded voices, which
+[a script checks](apps/desktop/scripts/store-payload.mjs)), `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`. None loads the website.
 
 **Download** a pre-release from [Releases](https://github.com/companionintelligence/Companion-Avatar/releases),
 starting with v0.2.0:
@@ -582,7 +583,7 @@ the user's machine and must allow the app's origin via CORS (for Ollama set
 - **LLM Integration**: Local (WebLLM, Ollama) and cloud backends
 - **Voice Pipeline**: STT → LLM → TTS with viseme lip sync
 - **WebXR Support**: AR/VR experiences via @react-three/xr
-- **WebGPU Rendering**: Optional high-performance rendering
+- **WebGPU Rendering**: In the vanilla client; the web and Vision Pro apps draw with WebGL
 
 
 ## How it fits together

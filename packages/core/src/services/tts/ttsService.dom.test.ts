@@ -391,8 +391,8 @@ describe('the voice of the device', () => {
     onerror?: (event: unknown) => void
   }
 
-  /** A device that says nothing of what it was given until the test does. `takes` decides whether it even listens. */
-  function silentDevice(takes: () => boolean = () => true) {
+  /** A device that says nothing of what it was given until the test does. */
+  function silentDevice() {
     const said: Said[] = []
     vi.stubGlobal(
       'SpeechSynthesisUtterance',
@@ -403,7 +403,6 @@ describe('the voice of the device', () => {
     const device = {
       speaking: false,
       speak(utterance: Said) {
-        if (!takes()) return
         said.push(utterance)
         device.speaking = utterance.text !== ''
       },
@@ -503,19 +502,6 @@ describe('the voice of the device', () => {
     act(() => actions.stopSpeaking())
     await pass(1000)
     expect(texts(said)).toEqual(['one', 'two'])
-  })
-
-  it('is let out on a phone by any tap, though the sentence comes a moment later', async () => {
-    // Safari on a phone drops every sentence, without a word, until one is given to it during a tap.
-    let tapping = false
-    let free = false
-    const said = silentDevice(() => (free ||= tapping))
-    const { say } = onDevice()
-    tapping = true
-    act(() => document.body.click())
-    tapping = false
-    await say('hello there')
-    expect(texts(said)).toEqual(['hello there'])
   })
 
   it.each([

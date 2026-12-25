@@ -11,7 +11,7 @@ import {
   startPerformance,
   updateAnimation
 } from './animationService'
-import type { AnimationClip, AnimationPerformanceData, AnimationState } from './animationTypes'
+import type { AnimationClip, AnimationPerformanceData, AnimationState, ComingClips } from './animationTypes'
 
 export const useAnimationService = () => {
   const animationStateRef = useRef<AnimationState>(initializeAnimationState())
@@ -26,8 +26,13 @@ export const useAnimationService = () => {
   }, [])
 
   const setup = useCallback(
-    (actions: Record<string, THREE.AnimationAction>, mixer: THREE.AnimationMixer, idle: AnimationClip) => {
-      setupAnimationState(animationStateRef.current, actions, mixer, idle)
+    (
+      actions: Record<string, THREE.AnimationAction>,
+      mixer: THREE.AnimationMixer,
+      idle: AnimationClip,
+      coming?: ComingClips
+    ) => {
+      setupAnimationState(animationStateRef.current, actions, mixer, idle, coming)
       initializeDefaultAnimation(animationStateRef.current, idle)
     },
     []

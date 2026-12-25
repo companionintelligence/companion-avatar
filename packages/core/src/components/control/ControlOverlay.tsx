@@ -9,6 +9,7 @@ import type { ActivationState } from '../../services/llm/config/llmConfig'
 import { ControlPanel } from './ControlPanel'
 import { SettingsPanel } from './SettingsPanel'
 import type { SceneActions } from '../scene/Scene3D'
+import { AvatarInScene } from '../scene/avatar/avatarInScene'
 import { AvatarState, nobodyHere } from '../scene/avatar/avatarState'
 import { isNativeShell } from '../../config/nativeShell'
 import { describeTalkReason } from '../../services/talk/talkService'
@@ -66,6 +67,8 @@ export const ControlOverlay = memo(({
   const [xrProblem, setXrProblem] = useState('')
   const talk = useTalkService()
   const nobody = nobodyHere(useSimpleStore(AvatarState)[0])
+  // Where nobody can be shown there is nobody to wait for, and the room can still be looked at.
+  const avatarLoading = !useSimpleStore(AvatarInScene)[0] && !nobody
 
   // Changing the display mode must never change microphone permission or voice intent.
   const handleEnterARMode = useCallback(() => {
@@ -138,8 +141,10 @@ export const ControlOverlay = memo(({
     if (xrSessionActive) return xrMode === 'immersive-vr' ? 'VR is on' : 'AR is on'
     if (xrProblem) return xrProblem
     const ready = [xrSupport.vr && 'VR', xrSupport.ar && 'AR'].filter(Boolean)
+    // A headset shows no tooltips, so this line says what the buttons wait for.
+    if (ready.length && avatarLoading) return 'Waiting for the avatar'
     return ready.length ? `${ready.join(' and ')} ready` : ''
-  }, [xrSessionActive, xrMode, xrSupport, xrProblem])
+  }, [xrSessionActive, xrMode, xrSupport, xrProblem, avatarLoading])
   return (
     <>
       <ToggleButton
@@ -162,6 +167,7 @@ export const ControlOverlay = memo(({
         xrStatusText={xrStatusText}
         xrCanEnterAR={xrSupport.ar}
         xrCanEnterVR={xrSupport.vr}
+        avatarLoading={avatarLoading}
         vadDetecting={agent.state.vadIsDetecting}
         ttsActive={agent.state.ttsIsSpeaking}
         isVisible={isButtonsVisible}
@@ -192,12 +198,11 @@ export const ControlOverlay = memo(({
             onClick={talk.state === 'live' || talk.state === 'connecting' ? talk.stop : talk.start}
             style={{
               padding: '0.5rem 0.875rem',
-              borderRadius: '9999px',
+              borderRadius: 'var(--radius-sm, 3px)',
               cursor: 'pointer',
               fontSize: '0.8125rem',
               fontWeight: 600,
               background: 'var(--xr-glass-bg)',
-              backdropFilter: 'blur(var(--xr-glass-blur))',
               border: '0.0625rem solid var(--xr-glass-border)',
               color: 'var(--card-foreground)'
             }}

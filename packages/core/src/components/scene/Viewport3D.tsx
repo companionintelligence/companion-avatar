@@ -18,7 +18,6 @@ interface viewport3DProps {
   ttsService?: ReturnType<typeof useTTSService>
   setXRStore?: (store: XRStore) => void
   onSceneActionsReady?: (actions: SceneActions) => void
-  webGPUEnabled: boolean
 }
 
 const viewport3DComponent = ({
@@ -29,8 +28,7 @@ const viewport3DComponent = ({
   animationService,
   ttsService,
   setXRStore,
-  onSceneActionsReady,
-  webGPUEnabled
+  onSceneActionsReady
 }: viewport3DProps) => {
   console.log('viewport rerender')
   return (
@@ -42,7 +40,7 @@ const viewport3DComponent = ({
         flexDirection: 'column',
         background: 'linear-gradient(180deg, var(--background) 0%, var(--card) 100%)',
         border: '1px solid rgba(255,255,255,0.10)',
-        borderRadius: '16px',
+        borderRadius: 'var(--radius-lg, 5px)',
         overflow: 'hidden',
         boxShadow: '0 2px 4px rgba(0,0,0,0.07)'
       }}
@@ -64,7 +62,6 @@ const viewport3DComponent = ({
           ttsService={ttsService}
           setXRStore={setXRStore}
           onSceneActionsReady={onSceneActionsReady}
-          webGPUEnabled={webGPUEnabled}
         />
       </div>
     </div>

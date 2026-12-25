@@ -17,4 +17,3 @@ export const useResponsiveLayout = (breakpoint: number = 1000) => {
 
   return { isMobile }
 }
-

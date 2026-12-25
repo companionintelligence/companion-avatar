@@ -111,4 +111,19 @@ describe('a voice with a place in the room', () => {
     setEars({ x: 0, y: 1.6, z: 1.8 }, ahead, up)
     expect(panners[0].refDistance).toBe(1.5)
   })
+
+  // Every avatar on a page without a room says so as it appears, and the audio system takes a while to start.
+  it('does not start the audio system for a voice that has no place in the room', () => {
+    setVoicePosition(null)
+    expect(contexts).toEqual([])
+  })
+
+  it('moves the ears through the old setters where a browser has no others', () => {
+    setVoicePosition([0, 1.6, 0])
+    const old = { setPosition: vi.fn(), setOrientation: vi.fn() }
+    Object.assign(contexts[0], { listener: old })
+    setEars({ x: 1, y: 2, z: 3 }, ahead, up)
+    expect(old.setPosition).toHaveBeenCalledWith(1, 2, 3)
+    expect(old.setOrientation).toHaveBeenCalledWith(0, 0, -1, 0, 1, 0)
+  })
 })

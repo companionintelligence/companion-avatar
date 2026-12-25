@@ -4,12 +4,15 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { StageState, director, enterStage, leaveStage, setStageStatus, sight } from '../../services/stage'
-import { locateAvatarHead } from './avatar/headLocate'
+import { guessAvatarHead, locateAvatarHead } from './avatar/headLocate'
 import type { Framing } from './bayFraming'
 import { roomName } from './environment/scenes'
-import { sceneConfig } from './sceneTypes'
 import { Onlooker } from './stage/onlooker'
 import { useCameraFraming } from './useCameraFraming'
+
+/** Where the hall is seen from while an avatar is loading, in a wide window and on an upright phone. */
+const standIn = guessAvatarHead({ isVRM: false, cameraDistance: 1.25, cameraTargetDrop: 0.2 })
+const upright = guessAvatarHead({ isVRM: false, cameraDistance: 1.35, cameraTargetDrop: -0.07 })
 
 /** An avatar with its head 1.6 m up and its eyes on the side it faces: +z for a GLB, -z for a VRM. */
 const avatarFacing = (facing: 1 | -1) => {
@@ -40,7 +43,7 @@ const scene = () => {
   const world = new THREE.Group()
   const controlsRef = { current: controls }
   const worldRef = { current: world }
-  const { result } = renderHook(() => useCameraFraming(camera, controlsRef, worldRef, sceneConfig))
+  const { result } = renderHook(() => useCameraFraming(camera, controlsRef, worldRef, standIn))
 
   /** Head found, as AvatarModel reports it for the avatar standing in the world group. */
   const open = ({ avatar, head, isVRM }: ReturnType<typeof avatarFacing>) => {
@@ -88,14 +91,28 @@ describe('camera framing', () => {
     }
   })
 
-  it('goes back to the configured view while no head has been found', () => {
+  it('goes back to the view it opened on while no head has been found', () => {
     const { flick, recenter, view } = scene()
     const opened = view()
     flick()
     recenter()
     expect(view()).toEqual(opened)
-    expect(opened).toEqual([...sceneConfig.cameraPosition, ...sceneConfig.cameraTarget])
+    expect(opened).toEqual([0, 1.6, 1.25, 0, 1.4, 0])
   })
+})
+
+it('does not move the room when an avatar of ordinary height appears in an upright window', () => {
+  const camera = new THREE.PerspectiveCamera()
+  const { result } = renderHook(() =>
+    useCameraFraming(camera, { current: null }, { current: new THREE.Group() }, upright)
+  )
+  const before = [camera.position.toArray(), camera.quaternion.toArray()]
+  act(() => result.current.recenter())
+  expect([camera.position.toArray(), camera.quaternion.toArray()]).toEqual(before)
+  // As the machine room films a head at 1.6 m on a phone: from 1.35 m away, looking 0.07 m above it
+  act(() => result.current.frameHead([0, 1.67, 0], [0, 1.6, 1.35]))
+  expect(camera.position.toArray()).toEqual(before[0])
+  camera.quaternion.toArray().forEach((value, at) => expect(value).toBeCloseTo(before[1][at], 9))
 })
 
 it('leaves the camera alone in XR and restores portrait framing when leaving it', () => {
@@ -103,7 +120,7 @@ it('leaves the camera alone in XR and restores portrait framing when leaving it'
   const controls = { current: null }
   const world = { current: new THREE.Group() }
   const { result, rerender } = renderHook(
-    ({ immersive }) => useCameraFraming(immersive ? null : camera, controls, world, sceneConfig),
+    ({ immersive }) => useCameraFraming(immersive ? null : camera, controls, world, standIn),
     { initialProps: { immersive: false } }
   )
   act(() => result.current.frameHead([0, 1.6, 0], [0, 1.6, 0.5]))
@@ -115,12 +132,27 @@ it('leaves the camera alone in XR and restores portrait framing when leaving it'
   expect(camera.position.toArray()).toEqual([0, 1.7, -0.5])
 })
 
+it('follows a phone that is turned while the avatar is loading, and leaves the view alone once it is there', () => {
+  const camera = new THREE.PerspectiveCamera()
+  const [controls, world] = [{ current: null }, { current: new THREE.Group() }]
+  const { result, rerender } = renderHook(({ view }) => useCameraFraming(camera, controls, world, view), {
+    initialProps: { view: standIn }
+  })
+  rerender({ view: upright })
+  expect(camera.position.toArray()).toEqual(upright.cameraPosition)
+  expect(result.current.target).toEqual(upright.cameraTarget)
+
+  act(() => result.current.frameHead([0, 1.5, 0], [0, 1.5, 1.35]))
+  rerender({ view: standIn })
+  expect(camera.position.toArray()).toEqual([0, 1.5, 1.35])
+})
+
 it('drops the landscape composition offset in portrait and keeps the headset centred', () => {
   const camera = new THREE.PerspectiveCamera(50)
   const controls = { current: null }
   const world = { current: new THREE.Group() }
   const { result, rerender } = renderHook(
-    ({ shift, xr }) => useCameraFraming(xr ? null : camera, controls, world, sceneConfig, shift),
+    ({ shift, xr }) => useCameraFraming(xr ? null : camera, controls, world, standIn, 'room', shift),
     { initialProps: { shift: -0.24, xr: false } }
   )
   act(() => result.current.frameHead([0, 1.4, 0], [0, 1.6, 2.27]))
@@ -136,7 +168,7 @@ it('gives the page its own angle of view back when a headset has left its wide o
   const camera = new THREE.PerspectiveCamera(50)
   const refs = [{ current: null }, { current: new THREE.Group() }] as const
   const { rerender } = renderHook(
-    ({ view }: { view: THREE.Camera | null }) => useCameraFraming(view, ...refs, sceneConfig),
+    ({ view }: { view: THREE.Camera | null }) => useCameraFraming(view, ...refs, standIn),
     { initialProps: { view: camera as THREE.Camera | null } }
   )
   rerender({ view: null })
@@ -177,7 +209,7 @@ describe('a view of an avatar that has gone somewhere', () => {
     const onlooker = new Onlooker()
     const { result, rerender } = renderHook(
       ({ shot }: { shot: Framing }) =>
-        useCameraFraming(camera, controls, world, { ...sceneConfig, bayFraming: shot }, 0, onlooker),
+        useCameraFraming(camera, controls, world, standIn, shot, 0, onlooker),
       { initialProps: { shot: 'room' as Framing } }
     )
     act(() => result.current.frameHead([0, 1.4, 0], [0, 1.6, 2.4]))

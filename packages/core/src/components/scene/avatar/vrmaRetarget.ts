@@ -133,3 +133,18 @@ export const bindTracksToRawBones = (
     bound.name = track.name.slice(NORMALIZED_PREFIX.length)
     return bound
   })
+
+/**
+ * Moves the middle of a looping clip's hips path over the avatar's own place, in x and z, and keeps its sway.
+ * `idle_loop.vrma` stands 16 cm to one side, which puts every VRM avatar off the camera's axis.
+ */
+export const centreHips = (tracks: readonly KeyframeTrack[], humanoid: RestSource['humanoid']): void => {
+  const rest = humanoid.rawRestPose.hips?.position
+  const values = tracks.find((track) => track.name === `${humanoid.getRawBoneNode('hips')?.name}.position`)?.values
+  if (!rest || !values) return
+  for (const axis of [0, 2]) {
+    let mean = 0
+    for (let i = axis; i < values.length; i += 3) mean += values[i] / (values.length / 3)
+    for (let i = axis; i < values.length; i += 3) values[i] += rest[axis] - mean
+  }
+}

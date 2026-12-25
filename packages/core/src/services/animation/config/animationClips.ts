@@ -28,7 +28,7 @@ export const VRMA_CLIPS = {
     blendTime: 600,
     category: 'action',
     loopCount: 1,
-    speed: 0.8
+    speed: 2
   },
   surprise_greet: {
     name: 'surprise_greet',
@@ -223,16 +223,14 @@ export function getAvatarCatalog(isVRM: boolean, feminine = false, rocketbox = f
   return feminine ? FEMININE_GLB_CLIPS : GLB_CLIPS
 }
 
-/** The looping idle clip for a catalog (the base state): the first one it lists, of those that have come. */
-export const getIdleClip = (
-  catalog: Record<string, AnimationClip>,
-  come: readonly { name: string }[] = Object.values(catalog)
-): AnimationClip | undefined =>
-  Object.values(catalog).find((clip) => clip.category === 'idle' && come.some(({ name }) => name === clip.name))
+/** The looping idle clip for a catalog (the base state): the first one it lists. */
+export const getIdleClip = (catalog: Record<string, AnimationClip>): AnimationClip =>
+  Object.values(catalog).find(({ category }) => category === 'idle')!
 
 /** The startup greeting clip for a catalog. */
 export function getGreetClip(catalog: Record<string, AnimationClip>): AnimationClip {
-  if (catalog === VRMA_CLIPS) return VRMA_CLIPS.surprise_greet
+  // surprise_greet starts from a crouch, out of the picture
+  if (catalog === VRMA_CLIPS) return VRMA_CLIPS.victory_sign
   if (catalog === ROCKETBOX_FEMALE_CLIPS) return ROCKETBOX_FEMALE_CLIPS['rocketbox-female-wave']
   if (catalog === ROCKETBOX_MALE_CLIPS) return ROCKETBOX_MALE_CLIPS['rocketbox-male-wave']
   return GLB_CLIPS['Waving']
@@ -272,3 +270,9 @@ export const getRandomClip = (
   )
   return clips[Math.floor(Math.random() * clips.length)]
 }
+
+/**
+ * What an avatar does when it is tapped: an action, or a gesture if its set has none that may be left to chance.
+ */
+export const getClipForTap = (catalog: Record<string, AnimationClip>): AnimationClip | undefined =>
+  getRandomClip('action', catalog) ?? getRandomClip('gesture', catalog)

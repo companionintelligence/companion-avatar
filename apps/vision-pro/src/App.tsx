@@ -37,16 +37,16 @@ import {
   TTSSettingsState,
   STTSettingsState,
   setConversationStatus,
-  tellMachine,
+  AT_REST,
+  turnEvents,
+  wakeAudioOnFirstGesture,
   type AppConfig,
   defaultVadConfig,
   defaultTTSConfig,
   defaultSTTConfig,
   defaultLLMConfig,
-  sceneConfig,
-  useHasWebGPU,
+  sceneInAddress,
   detectSurfaceSync,
-  presetFor,
   type SceneActions,
   type XRStore,
   type ActivationState,
@@ -57,12 +57,10 @@ import {
   type ConversationMessage
 } from '@ci-avatar/core'
 
-// Surface-aware render budget: on the WebSpatial Vision Pro container the UA matches
-// `visionOS|WebSpatial`, so this resolves to the vision-pro preset (DPR 1, foveation).
-// The same build falls back to desktop/mobile presets elsewhere.
-const surface = detectSurfaceSync()
-const renderPreset = presetFor(surface)
-const isSpatial = surface === 'vision-pro'
+// The WebSpatial Vision Pro container says `visionOS|WebSpatial` in its user agent. The same build runs in other browsers too.
+const isSpatial = detectSurfaceSync() === 'vision-pro'
+
+const sceneConfig = sceneInAddress()
 
 // Module-local: only `App` is imported from this file (see main.tsx).
 const config = {
@@ -135,6 +133,7 @@ export const App = () => {
     [scene, framing]
   )
   useResponsiveLayout()
+  useEffect(wakeAudioOnFirstGesture, [])
 
   const xrStore = useRef<XRStore | null>(null)
   const [appState, setAppState] = useSimpleStore(AppConfigState) as [AppConfig, (value: AppConfig) => void]
@@ -236,15 +235,9 @@ export const App = () => {
   // The demo's lines are written in advance. Only a model's replies are generated, so only those can be reported.
   const repliesAreGenerated = llmSettings.llm_provider !== 'script'
 
-  const hasWebGPU = useHasWebGPU()
-  // Honor the platform preset: some surfaces (e.g. Quest browser) have immature WebGPU,
-  // so preferWebGPU gates the user toggle rather than forcing it everywhere.
-  const webGPUEnabled = appState.webGPUEnabled && hasWebGPU && renderPreset.preferWebGPU
-
   const lastReply = agent.state.messages.length
     ? agent.services.conversation.actions.getMessagebyId(agent.state.messages[agent.state.messages.length - 1])
     : null
-  const unanswered = Boolean(lastReply?.isUser)
 
   /**
    * The conversation's declared state machine — see apps/web for the rationale.
@@ -253,19 +246,20 @@ export const App = () => {
    * the thinking gaze aversion) sat inert on the surface where presence matters most.
    */
   const machineRef = useRef(new ConversationMachine())
-  const wasThinking = useRef(false)
+  const sensedRef = useRef(AT_REST)
 
   useEffect(() => {
     const tick = () => {
-      const isThinking = agent.state.llmThinking
-      const queue = agent.services.tts.actions.getQueueStatus()
-      tellMachine(machineRef.current, {
+      const machine = machineRef.current
+      const sensed = {
+        listening: talk?.stage === 'recording' || agent.state.vadIsListening || agent.state.sttIsListening,
+        thinking: agent.state.llmThinking,
         speaking: Boolean(agent.services.tts.actions.getCurrentSpeechInfo().text),
-        asked: isThinking && (unanswered || !wasThinking.current),
-        coming: isThinking || queue.isProcessing || queue.queueLength > 0,
-        listening: talk?.stage === 'recording' || agent.state.vadIsListening || agent.state.sttIsListening
-      })
-      wasThinking.current = isThinking
+        queued: agent.services.tts.actions.getQueueStatus().isProcessing,
+        turn: agent.services.llm.state._latest_interrupt
+      }
+      for (const event of turnEvents(sensedRef.current, sensed)) machine.send(event)
+      sensedRef.current = sensed
 
       const status: ConversationStatus = agent.state.llmLoading
         ? 'loading'
@@ -276,13 +270,13 @@ export const App = () => {
     const timer = window.setInterval(tick, 100)
     return () => window.clearInterval(timer)
   }, [
+    agent.services.llm.state._latest_interrupt,
     agent.services.tts.actions,
     agent.state.llmLoading,
     agent.state.llmThinking,
     agent.state.sttIsListening,
     agent.state.vadIsListening,
-    talk?.stage,
-    unanswered
+    talk?.stage
   ])
 
   useEffect(() => {
@@ -320,7 +314,6 @@ export const App = () => {
           ttsService={agent.services.tts}
           setXRStore={setXRStore}
           onSceneActionsReady={setSceneActions}
-          webGPUEnabled={webGPUEnabled}
         />
         {scene && guideVisible && <SpatialGuide
           scene={scene}

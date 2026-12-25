@@ -36,7 +36,7 @@ export interface RigData {
 // Ready Player Me, as the default avatar and its siblings ship: the neck leans forward 19 degrees in the
 // avatar's frame and the head bone is level to within half a degree.
 export const GREG: RigData = {
-  source: '25-1-3_CI_model_male_Greg.glb',
+  source: '25-1-3_CI_model_male_Greg.hd.glb',
   facing: 1,
   vrm0: false,
   chain: [
@@ -58,7 +58,7 @@ export const GREG: RigData = {
 // The older Ready Player Me rig (Ash, Brit, Cara, Courtney, Shanee, the Mixamo T-pose): its head bone rests
 // pitched 8 degrees nose down, and each eye bone is turned back by the same angle so that the eyes are level.
 export const ASH: RigData = {
-  source: '25-1-3_CI_model_female_Ash.glb',
+  source: '25-1-3_CI_model_female_Ash.hd.glb',
   facing: 1,
   vrm0: false,
   chain: [

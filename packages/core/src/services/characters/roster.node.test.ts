@@ -21,8 +21,8 @@ describe('the avatars to choose from', () => {
   })
 
   it('have a picture each, and no picture is left of one that is gone', () => {
-    const folder = fileURLToPath(new URL('../../../../../assets/avatars/portraits-01/', import.meta.url))
-    const pictures = own.map((source) => portraitOf(source)?.replace('/assets/avatars/portraits-01/', ''))
+    const folder = fileURLToPath(new URL('../../../../../assets/avatars/portraits-02/', import.meta.url))
+    const pictures = own.map((source) => portraitOf(source)?.replace('/assets/avatars/portraits-02/', ''))
     expect(pictures.sort()).toEqual(readdirSync(folder).sort())
   })
 

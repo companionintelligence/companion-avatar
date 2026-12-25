@@ -16,11 +16,11 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { describe, expect, it } from 'vitest'
 
-import { AvatarOptions, isRocketboxAvatar } from './AvatarOptions'
+import { AvatarOptions, isFeminineAvatar, isRocketboxAvatar } from './AvatarOptions'
 import { bipedBodyTracks } from './animationTrackBinding'
 import { addBoneOffsets, removeBoneOffsets, type AddedOffsets, type BoneOffsets } from './boneOffsets'
 import { turnToFront } from './headLocate'
-import { bindClip, isFeminine, rigOf } from './motionLibrary'
+import { bindClip, rigOf } from './motionLibrary'
 import { bindTracksToRawBones, captureBoneRests } from './vrmaRetarget'
 import { getAvatarCatalog, getIdleClip } from '../../../services/animation/config/animationClips'
 import { AvatarDynamicsEngine, type ConversationState } from '../../../services/emote/avatarDynamics'
@@ -96,7 +96,7 @@ const parse = (path: string) => {
 const loadAtIdle = async (url: string) => {
   const { gltf, scene, nodes } = loadSkeleton(url)
   const isVRM = url.endsWith('.vrm')
-  const idle = getIdleClip(getAvatarCatalog(isVRM, isFeminine(url), isRocketboxAvatar(url)))
+  const idle = getIdleClip(getAvatarCatalog(isVRM, isFeminineAvatar(url), isRocketboxAvatar(url)))
   const source = await parse(idle.path)
 
   let clip: THREE.AnimationClip
@@ -290,10 +290,25 @@ describe('every shipped avatar told what to do', async () => {
     const loaded = await loadAtIdle(url)
     const { scene, humanoid, pose } = loaded
     const rig = rigOf(scene, humanoid && ({ humanoid } as VRM))!
-    const body = new BodyMotion(rig, isFeminine(url) ? female : male, new Shape(rig, scene))
+    const body = new BodyMotion(rig, isFeminineAvatar(url) ? female : male, new Shape(rig, scene))
     pose(0)
     return { ...loaded, body }
   }
+
+  // Beside it, a face would be off the middle of a phone. The clips rest on one leg, up to 7 cm from between the feet.
+  it.each(AVATARS)('%s: has its head over its own spot', async (url) => {
+    const { scene, mixer, bones, body } = await loadBody(url)
+    const seconds = 20
+    let across = 0
+    for (let i = 0; i < seconds * 10; i++) {
+      body.restore()
+      mixer.update(1 / 10)
+      body.update(1 / 10, still)
+      scene.updateMatrixWorld(true)
+      across += bones.head.getWorldPosition(new THREE.Vector3()).x / (seconds * 10)
+    }
+    expect(Math.abs(across)).toBeLessThan(0.02)
+  })
 
   // The walk comes in over the idle within a few frames. If the two had an arm rolled about its length differently,
   // it would swing out and back on the way from one to the other.

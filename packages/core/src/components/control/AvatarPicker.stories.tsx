@@ -44,7 +44,7 @@ export const OtherClothes: Story = {
     const clothes = within(within(canvasElement).getByRole('radiogroup', { name: 'Clothes' }))
     await userEvent.click(clothes.getByRole('radio', { name: 'Violet hoodie' }))
     await expect(clothes.getByRole('radio', { name: 'Violet hoodie' })).toBeChecked()
-    await expect(within(canvasElement).getByRole('radio', { name: /^Companion/ })).toBeChecked()
+    await expect(within(canvasElement).getByRole('radio', { name: /^Companion Everyday/ })).toBeChecked()
   }
 }
 
@@ -63,7 +63,7 @@ export const YourOwnModel: Story = { args: { current: 'https://example.com/model
 export const EverySection: Story = {
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement)
-    for (const title of ['Companion and orbs', 'More people', 'Illustrated'])
+    for (const title of ['Companion and shapes', 'More people', 'Illustrated'])
       await userEvent.click(canvas.getByText(title))
     canvas.getByRole('radio', { name: /^Ruby/ }).focus()
     await userEvent.keyboard('{ArrowRight}')

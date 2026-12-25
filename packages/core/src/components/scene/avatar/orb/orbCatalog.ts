@@ -30,35 +30,62 @@ export const GREEN_ORB_PALETTE: OrbPalette = Object.freeze({
   hot: '#dcfff0'
 })
 
+/** The colours of the logo's three rings, petrol, teal and aqua, with a near-white for the brightest light. */
+export const COMPANION_PALETTE: OrbPalette = Object.freeze({
+  deep: '#066c80',
+  mid: '#00a9a7',
+  bright: '#72ddd4',
+  hot: '#eafff8'
+})
+
 export const ORB_SOURCE_PREFIX = 'orb:'
 
-/** Each climbs from a dark tone to a nearly white one, as the green does: that is what makes it glow. */
-const ORB_PALETTES: Readonly<Record<string, OrbPalette>> = Object.freeze({
-  green: GREEN_ORB_PALETTE,
-  blue: { deep: '#123f86', mid: '#2872d8', bright: '#62bcff', hot: '#e2f4ff' },
-  violet: { deep: '#40237f', mid: '#7d4bd2', bright: '#c597ff', hot: '#f4ebff' },
-  coral: { deep: '#7f2430', mid: '#dc5350', bright: '#ff9d86', hot: '#ffeae2' },
-  amber: { deep: '#7a4206', mid: '#d08414', bright: '#ffc850', hot: '#fff5d9' },
-  pearl: { deep: '#4a5761', mid: '#8fa3ad', bright: '#dbe8ed', hot: '#ffffff' }
-})
+/** The points the Hologram is made of. The other drawn avatars need no file. */
+export const HOLOGRAM_URL = '/assets/avatars/drawn/hologram-01.bin'
 
-/** The drawn avatars, keyed by the name the pickers show. */
-export const ORB_AVATAR_OPTIONS: Readonly<Record<string, string>> = Object.freeze({
-  'Green Orb': `${ORB_SOURCE_PREFIX}green`,
-  'Blue Orb': `${ORB_SOURCE_PREFIX}blue`,
-  'Violet Orb': `${ORB_SOURCE_PREFIX}violet`,
-  'Coral Orb': `${ORB_SOURCE_PREFIX}coral`,
-  'Amber Orb': `${ORB_SOURCE_PREFIX}amber`,
-  'Pearl Orb': `${ORB_SOURCE_PREFIX}pearl`
-})
+export type OrbBodyName = 'ball' | 'hologram' | 'liquid' | 'mark' | 'swarm'
 
-/** True when an avatar source names a drawn orb rather than a model file. */
+interface OrbDesign {
+  /** The name the pickers show. */
+  readonly label: string
+  readonly body: OrbBodyName
+  readonly palette: OrbPalette
+  /** How large it is drawn, 1 if left out. */
+  readonly size?: number
+  /** How much it darkens a room behind it, 0..1, so that its light shows. */
+  readonly shade?: number
+}
+
+const tones = (deep: string, mid: string, bright: string, hot: string): OrbPalette => ({ deep, mid, bright, hot })
+
+/** Keyed by the word after `orb:` in the source. */
+const ORB_DESIGNS = {
+  green: { label: 'Green Orb', body: 'ball', palette: GREEN_ORB_PALETTE, shade: 0.7 },
+  // The other balls climb from a dark tone to a nearly white one, as the green does: that is what makes them glow.
+  blue: { label: 'Blue Orb', body: 'ball', palette: tones('#123f86', '#2872d8', '#62bcff', '#e2f4ff'), shade: 0.7 },
+  violet: { label: 'Violet Orb', body: 'ball', palette: tones('#40237f', '#7d4bd2', '#c597ff', '#f4ebff'), shade: 0.7 },
+  coral: { label: 'Coral Orb', body: 'ball', palette: tones('#7f2430', '#dc5350', '#ff9d86', '#ffeae2'), shade: 0.7 },
+  amber: { label: 'Amber Orb', body: 'ball', palette: tones('#7a4206', '#d08414', '#ffc850', '#fff5d9'), shade: 0.7 },
+  pearl: { label: 'Pearl Orb', body: 'ball', palette: tones('#4a5761', '#8fa3ad', '#dbe8ed', '#ffffff'), shade: 0.7 },
+  // The mint is the canon's colour for what is live: here, the light inside the mark.
+  companion: { label: 'Companion Mark', body: 'mark', palette: { ...COMPANION_PALETTE, hot: '#58ebbf' } },
+  hologram: { label: 'Hologram', body: 'hologram', palette: { ...COMPANION_PALETTE, deep: '#0a4a58' }, shade: 0.45 },
+  swarm: { label: 'Swarm', body: 'swarm', palette: COMPANION_PALETTE, size: 1.4, shade: 0.8 },
+  liquid: { label: 'Liquid Metal', body: 'liquid', palette: COMPANION_PALETTE }
+} as const satisfies Record<string, OrbDesign>
+
+/** The drawn avatars' sources, keyed by the name the pickers show. */
+export const ORB_AVATAR_OPTIONS: Readonly<Record<string, string>> = Object.freeze(
+  Object.fromEntries(Object.entries(ORB_DESIGNS).map(([word, { label }]) => [label, ORB_SOURCE_PREFIX + word]))
+)
+
+/** True when an avatar source names a drawn avatar rather than a model file. */
 export function isOrbAvatarSource(source: string | null | undefined): source is string {
   return typeof source === 'string' && source.startsWith(ORB_SOURCE_PREFIX)
 }
 
-/** The palette an `orb:` source names. An unknown colour draws the green orb rather than nothing. */
-export function orbPaletteFor(source: string): OrbPalette {
-  const name = isOrbAvatarSource(source) ? source.slice(ORB_SOURCE_PREFIX.length) : ''
-  return ORB_PALETTES[name] ?? GREEN_ORB_PALETTE
+/** The design an `orb:` source names. An unknown one draws the green orb rather than nothing. */
+export function orbDesignFor(source: string): OrbDesign {
+  const word = isOrbAvatarSource(source) ? source.slice(ORB_SOURCE_PREFIX.length) : ''
+  return Object.hasOwn(ORB_DESIGNS, word) ? ORB_DESIGNS[word as keyof typeof ORB_DESIGNS] : ORB_DESIGNS.green
 }

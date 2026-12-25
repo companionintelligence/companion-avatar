@@ -9,6 +9,7 @@
     "dev": "vite",
     "prebuild": "node ../../scripts/pack-assets.mjs web",
     "build": "tsc -b && vite build",
+    "build:bench": "vite build --config vite.bench.config.ts",
     "prepreview": "node ../../scripts/pack-assets.mjs web",
     "preview": "vite preview",
     "lint": "eslint .",

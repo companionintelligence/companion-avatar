@@ -82,22 +82,26 @@ Measured 2026-11-02 from `apps/web/dist` (read-only):
   figure. In decimal units it is about 270 MB.
 - 82 model files (`.glb`, `.vrm`, `.gltf`, `.bin`) total 244.9 MB (233.5 MiB).
 
-Measured 2026-12-23 in `assets/`, which every web build packs, in decimal units. The build itself
-was not measured again:
+Measured 2026-12-24 in what `scripts/pack-assets.mjs` copies from `assets/` into every web build, in
+decimal units. The build itself was not measured again:
 
-- All of it is 301.3 MB: avatars 203.5, props 34.3, animations 30.3, rooms and their sounds 25.5,
-  recorded voices 7.6.
+- All of it is 254.8 MB: avatars 200.6, rooms and their sounds 27.2, animations 16.1, recorded
+  voices 10.8. The machine models in `assets/props/` and the clips that no avatar plays stay out.
 - The 10 VRM files under `assets/avatars/vrm/` total 119.0 MB. `NOTICE.md` records their embedded
   terms: redistribution prohibited, author only, or no commercial use. Two are VRoid Hub terms.
-- `assets/avatars/humgen-aria-03.vrm` (21.8 MB) is Companion Intelligence's own avatar, made with
+- `assets/avatars/humgen-aria-03.vrm` (10.5 MB) is Companion Intelligence's own avatar, made with
   Human Generator 3D. The four Companion avatars (0.7 MB) are Companion Intelligence's own as well.
-- The 12 Ready Player Me avatars total 46.2 MB. They are Avatar Creator output, published under
-  CC BY-NC 4.0. Eleven carry the glTF copyright "Ready Player Me". `rpm-mixamo-t-posed.glb`, which
-  was exported again from Blender, does not.
-- The 16 Rocketbox files total 15.6 MB and are under the MIT licence.
+- The 12 Ready Player Me avatars total 22.1 MB. They are Avatar Creator output, published under
+  CC BY-NC 4.0. Eleven carry the glTF copyright "Ready Player Me". `rpm-mixamo-t-posed.hd.glb`,
+  whose original was exported again from Blender, does not.
+- The 16 Rocketbox files total 47.7 MB and are under the MIT licence.
 
 Every desktop build copies all of `apps/web/dist` into the binary, so every build carries these
 files.
+
+On 2026-12-24 `assets/` had changed (sizes of the files; no desktop build was measured): 199.0 MB of avatars, of
+which the VRMs are 129.5, the twelve Rocketbox avatars 45.1 and the thirteen Ready Player Me avatars
+24.1. The 34.3 MB of props are no longer packed. `apps/web/dist` is 261.6 MB, or 180.7 MB zipped.
 
 **Decided 2026-11-14: ship them.** The owner stated on 2026-11-14 that Companion Intelligence
 has permission to redistribute the bundled avatars, animations and props, and decided that the

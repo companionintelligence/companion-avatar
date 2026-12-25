@@ -7,13 +7,10 @@ import type { EnvironmentPreset } from "./environment/environmentTypes"
 export interface SceneConfig {
   near: number
   far: number
-  cameraPosition: [number, number, number]
-  cameraTarget: [number, number, number]
   background?: number
   enableAxes?: boolean
   roomLighting?: boolean
-  /** Which built environment (if any) surrounds the avatar. Defaults to 'none' — the
-   *  plain studio viewport — so existing callers are unaffected. */
+  /** Which built environment surrounds the avatar. Left out, it is 'none': the plain studio. */
   environment?: EnvironmentPreset
   /** Flat-screen Bay 07 composition. Immersive cameras always track the viewer. */
   bayFraming?: 'room' | 'full' | 'mid' | 'upper' | 'head'
@@ -38,14 +35,18 @@ export interface LightConfig {
   position?: [number, number, number]
 }
 
+/** What the web app opens on: the mainframe hall. The native apps show June in Bay 07 first (`inBay07`). */
 export const sceneConfig: SceneConfig = {
   near: 0.1,
   far: 100,
-  cameraPosition: [0, 1.8, -2],
-  cameraTarget: [0, 1.5, 0],
   background: 0x1a1a1a,
-  roomLighting: true
+  roomLighting: true,
+  environment: 'datacenter-1970s'
 }
+
+/** The scene outside June's Bay 07 (`inBay07`): the mainframe hall, or the plain studio where the address says ?env=none. */
+export const sceneInAddress = (): SceneConfig =>
+  new URLSearchParams(location.search).get('env') === 'none' ? { ...sceneConfig, environment: 'none' } : sceneConfig
 
 export const defaultAvatarConfig: AvatarConfig = {
   uuid: 'alexandria',

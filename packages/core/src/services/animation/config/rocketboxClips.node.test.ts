@@ -9,7 +9,9 @@ import {
   GLB_CLIPS,
   ROCKETBOX_FEMALE_CLIPS,
   ROCKETBOX_MALE_CLIPS,
+  VRMA_CLIPS,
   getAvatarCatalog,
+  getClipForTap,
   getGreetClip,
   getIdleClip,
   updateAnimationDurations
@@ -58,6 +60,13 @@ describe('Rocketbox clip catalogues', () => {
     expect(getGreetClip(ROCKETBOX_MALE_CLIPS).name).toBe('rocketbox-male-wave')
   })
 
+  it('waves when it is tapped, because the set has no other gesture. The others answer with one of theirs', () => {
+    expect(getClipForTap(ROCKETBOX_FEMALE_CLIPS)?.name).toBe('rocketbox-female-wave')
+    expect(getClipForTap(ROCKETBOX_MALE_CLIPS)?.name).toBe('rocketbox-male-wave')
+    expect(getClipForTap(VRMA_CLIPS)?.category).toBe('action')
+    for (const catalog of [GLB_CLIPS, FEMININE_GLB_CLIPS]) expect(getClipForTap(catalog)?.category).toBe('gesture')
+  })
+
   it('takes the durations of the Rocketbox clips from the loaded animations', () => {
     const idle = new THREE.AnimationClip('rocketbox-female-idle', 15.5)
     updateAnimationDurations([idle])
@@ -74,6 +83,6 @@ describe('Rocketbox picker entries', () => {
 
   it('are told apart from the built-in avatars', () => {
     expect(isRocketboxAvatar(AvatarOptions.Greg)).toBe(false)
-    expect(isRocketboxAvatar('/assets/avatars/rocketbox/Female_Adult_01.mid.glb')).toBe(true)
+    expect(isRocketboxAvatar('/assets/avatars/rocketbox/Female_Adult_01.hd.glb')).toBe(true)
   })
 })

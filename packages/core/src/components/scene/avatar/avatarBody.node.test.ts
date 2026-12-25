@@ -19,7 +19,8 @@ import { MANNERS, PERSONALITY_OPTIONS, mannerOf } from '../../../services/animat
 import { sight } from '../../../services/stage'
 import { avatarName } from '../environment/scenes'
 import { AvatarBody, type Moment } from './avatarBody'
-import { isFeminine, takeFor } from './motionLibrary'
+import { isFeminineAvatar } from './AvatarOptions'
+import { takeFor } from './motionLibrary'
 
 vi.mock('./motionLibrary', async (original) => ({
   ...(await original<typeof import('./motionLibrary')>()),
@@ -347,15 +348,17 @@ describe('the six personalities', () => {
   })
 })
 
-describe('isFeminine', () => {
+describe('isFeminineAvatar', () => {
   it.each([
-    ['/assets/avatars/rocketbox/Female_Adult_01.mid.glb', true],
-    ['/assets/avatars/25-1-3_CI_model_female_Ash.glb', true],
+    ['/assets/avatars/rocketbox/Female_Adult_01.hd.glb', true],
+    ['/assets/avatars/25-1-3_CI_model_female_Ash.hd.glb', true],
     ['/assets/avatars/humgen-aria-03.vrm', true],
-    ['/assets/avatars/rpm-mixamo-t-posed.glb', true],
-    ['/assets/avatars/rocketbox/Male_Adult_05.mid.glb', false],
-    ['/assets/avatars/25-1-3_CI_model_male_Greg.glb', false],
+    ['/assets/avatars/rpm-mixamo-t-posed.hd.glb', true],
+    ['/assets/avatars/rocketbox/Male_Adult_05.hd.glb', false],
+    ['/assets/avatars/25-1-3_CI_model_male_Greg.hd.glb', false],
+    // Reads as either, and moves as in the men's set.
+    ['/assets/avatars/25-1-3_CI_model_female_glasses_short_hair.hd.glb', false],
     ['/assets/avatars/vrm/kenji.vrm', false],
     ['/assets/avatars/ci-companion-teal-01.glb', false]
-  ])('%s: %s', (source, feminine) => expect(isFeminine(source)).toBe(feminine))
+  ])('%s: %s', (source, feminine) => expect(isFeminineAvatar(source)).toBe(feminine))
 })

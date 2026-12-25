@@ -57,7 +57,7 @@ Use a fresh directory for each generation. From this app directory, point MOTION
 
 ```bash
 python "$MOTION/adapter/kimodo_glb.py" bake \
-  --glb ../../assets/avatars/rocketbox/Female_Adult_07.mid.glb \
+  --glb ../../assets/avatars/rocketbox/Female_Adult_07.hd.glb \
   --clip "$MOTION/greet.npz" --clip "$MOTION/present.npz" \
   --bone-map room/soma-map.json --anims-only --out "$MOTION/kimodo.glb"
 node scripts/bake-room.mjs "$MOTION/preview" "$MOTION/kimodo.glb"

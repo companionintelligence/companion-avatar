@@ -1,7 +1,10 @@
 import * as THREE from 'three'
 
 import { ANIMATION_CLIPS } from './config/animationClips'
-import type { AnimationClip, AnimationPerformanceData, AnimationState } from './animationTypes'
+import type { AnimationClip, AnimationPerformanceData, AnimationState, ComingClips, QueuedClip } from './animationTypes'
+
+/** How long a clip that has not arrived yet is waited for once it should play. A gesture that comes later is out of place. */
+const PATIENCE_MS = 3000
 
 /**
  * Animation service.
@@ -36,7 +39,8 @@ export function setupAnimationState(
   state: AnimationState,
   actions: Record<string, THREE.AnimationAction>,
   mixer: THREE.AnimationMixer,
-  idle?: AnimationClip
+  idle?: AnimationClip,
+  coming?: ComingClips
 ) {
   // The queue, current clip and transition belong to the previous actions and mixer. They are
   // dropped only when either changes identity. A re-setup of the same actions (animations switched
@@ -53,6 +57,7 @@ export function setupAnimationState(
   state.actions = actions
   state.mixer = mixer
   if (idle) state.idle = idle
+  state.coming = coming
 
   const listener: THREE.EventListener<THREE.AnimationMixerEventMap['finished'], 'finished', THREE.AnimationMixer> = (
     event
@@ -112,9 +117,18 @@ export function startPerformance(state: AnimationState, performanceData: Animati
 
   const blendMs = performanceData.blendTime ?? configuredClip.blendTime
 
+  const isComing = isOnItsWay(state, runtimeClip)
+  if (isComing) state.coming?.hurry(runtimeClip.name)
+
   // Immediate performances play now — crossFadeTo cleanly interrupts an in-flight
   // transition, so gating on !isTransitioning only made gestures queue-and-stall.
   if (performanceData.immediate) {
+    // The newest one counts: it would have interrupted an earlier one that is still being waited for.
+    state.queue = (state.queue ?? []).filter((queued) => !queued.immediate || performanceData.givesWay)
+    if (isComing) {
+      state.queue.unshift({ clip: runtimeClip, blendTime: blendMs, immediate: true })
+      return
+    }
     playClip(state, runtimeClip, blendMs)
   } else {
     if (!state.queue) state.queue = []
@@ -126,8 +140,8 @@ export function startPerformance(state: AnimationState, performanceData: Animati
 export function updateAnimation(state: AnimationState, delta: number) {
   if (!state.enabled || !state.mixer) return
 
-  // NOTE: do NOT call state.mixer.update(delta) here. drei's useAnimations (which created this
-  // mixer) already ticks it in its own useFrame, so calling it again double-advanced mixer time
+  // NOTE: do NOT call state.mixer.update(delta) here. The avatar that made this mixer
+  // (AvatarModel) already ticks it in its own useFrame, so calling it again double-advanced mixer time
   // and every clip played at 2x speed with crossfades completing in half their blendTime.
   // (Review: docs/ANIMATION-SYSTEM-REVIEW.md, H12/H13.) This function only runs the
   // service-level transition/queue bookkeeping below.
@@ -155,10 +169,37 @@ export function updateAnimation(state: AnimationState, delta: number) {
   // transition settles. Finite gestures must remain the active clip until the
   // mixer emits `finished`; draining them here would cut a wave/dance short at
   // the end of its blend window instead of letting the authored motion finish.
+  // One that was to play at once and has just arrived does not wait for either.
   const currentClipIsInfinite = !Number.isFinite(state.currentClip.loopCount ?? Infinity)
-  if (currentClipIsInfinite && !state.isTransitioning && state.queue && state.queue.length > 0) {
-    advanceToNext(state)
+  const isFree = currentClipIsInfinite && !state.isTransitioning
+  if (state.queue?.[0]?.immediate || isFree) {
+    const next = takeFromQueue(state, isFree)
+    if (next) playClip(state, next.clip, next.blendTime)
   }
+}
+
+/** Whether a clip has not arrived yet but will. */
+const isOnItsWay = (state: AnimationState, { name }: AnimationClip): boolean =>
+  !state.actions?.[name] && Boolean(state.coming?.awaits(name))
+
+/**
+ * Takes the next clip off the queue if it can play. One that is still on its way keeps its place, and the avatar stands
+ * until it is there. One that never comes, or takes too long, is left out. While the avatar is not free, only a clip that
+ * is to interrupt it can play.
+ */
+function takeFromQueue(state: AnimationState, isFree = true): QueuedClip | undefined {
+  while (state.queue?.length) {
+    const [next] = state.queue
+    if (!isFree && !next.immediate) return undefined
+    if (isOnItsWay(state, next.clip)) {
+      const now = performance.now()
+      next.until ??= now + PATIENCE_MS
+      if (now < next.until) return undefined
+    }
+    state.queue.shift()
+    if (state.actions?.[next.clip.name]) return next
+  }
+  return undefined
 }
 
 /**
@@ -168,7 +209,7 @@ export function updateAnimation(state: AnimationState, delta: number) {
 function advanceToNext(state: AnimationState) {
   if (!state.actions) return
 
-  const next = state.queue?.shift()
+  const next = takeFromQueue(state)
   if (next) {
     playClip(state, next.clip, next.blendTime)
     return

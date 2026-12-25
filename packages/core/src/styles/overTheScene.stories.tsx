@@ -17,6 +17,7 @@ import { Gallery, GalleryButton } from '../components/gallery/Gallery'
 // The gallery fetches it when it opens. On a busy machine that takes longer than a story waits.
 import '../components/gallery/GalleryPanel'
 import { GalleryState } from '../components/gallery/galleryState'
+import { standInScene } from '../components/scene/avatar/avatarInScene'
 import { sceneFor } from '../components/scene/environment/scenes'
 import type { ConversationMessage } from '../services/conversation/conversationType'
 import { StageState } from '../services/stage'
@@ -105,9 +106,9 @@ function Scene({ narrow, docked, warned, written }: PageProps) {
           showWaveform={!narrow}
           style={{
             left: 'var(--pill-left)',
+            right: 'var(--pill-right)',
             bottom: 'var(--pill-bottom)',
-            maxWidth: 'var(--pill-width)',
-            boxSizing: 'border-box'
+            maxWidth: 'var(--pill-width)'
           }}
         />
       )}
@@ -192,6 +193,20 @@ const inOrder = async (page: Element, but = /^$/) => {
   await waitFor(() => expect(tangles(page).filter((pair) => !but.test(pair))).toEqual([]))
 }
 
+/**
+ * With nothing open the message box is in the bottom row, as high as the pill, where the page is wide enough or has no
+ * height to spare. Elsewhere it is above the row. The label is on the box, and the caption above both.
+ */
+const boxInTheRow = async (page: Element) => {
+  const [box, composer, pill, caption] = ['.chat-box', parts['message box'], parts.pill, parts.caption].map((part) =>
+    page.querySelector(part)!.getBoundingClientRect()
+  )
+  const [width, height] = [window.innerWidth, window.innerHeight]
+  if (width >= 1240 || (height <= 500 && width > 560)) await expect([box.top, box.bottom]).toEqual([pill.top, pill.bottom])
+  else await expect(box.bottom).toBeLessThan(pill.top)
+  await expect(caption.bottom).toBeLessThan(composer.top)
+}
+
 /** With and without the Stop button that is there while she walks. */
 const walkingOrNot = async (page: Element) => {
   for (const busy of [true, false]) {
@@ -231,7 +246,9 @@ const meta = {
   beforeEach: () => {
     const [stage, gallery] = [StageState.get(), GalleryState.get()]
     StageState.set((prev) => ({ ...prev, ready: true, seated: false, following: false, away: false }))
+    const leave = standInScene()
     return () => {
+      leave()
       StageState.set(stage)
       GalleryState.set(gallery)
     }
@@ -243,6 +260,7 @@ const meta = {
       await walkingOrNot(canvasElement)
     }
     await walkingOrNot(canvasElement)
+    await boxInTheRow(canvasElement)
     await press('button', 'Show Chat')
     await press('button', 'Show moves')
     await press('tab', 'Show me')

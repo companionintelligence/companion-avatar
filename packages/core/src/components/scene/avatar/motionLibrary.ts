@@ -100,9 +100,6 @@ export function bodyClips(feminine: boolean): Promise<BodyClips | undefined> {
   return body
 }
 
-/** The women among the avatars. Three VRM files and the T-posed one do not say so in their names. */
-export const isFeminine = (source: string) => /female|woman|humgen-aria|maya|yuki|rpm-mixamo/i.test(source)
-
 const made = new WeakMap<MotionRig, Map<Cut, Promise<Take>>>()
 
 /** A piece of a clip made over for one avatar's skeleton, once. */

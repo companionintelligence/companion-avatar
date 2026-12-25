@@ -16,7 +16,7 @@ that a script makes, change the script and run it again.
 | Recording of a host's line | [`scripts/voices/record.mjs`](../scripts/voices/record.mjs) ([how](VOICE-PIPELINE.md#recorded-lines)) | `voices/<character>/<hash>.mp3` |
 | Avatar | any tool that keeps to the [rig contract](AVATAR-PIPELINE.md#2-the-rig-contract-what-every-avatar-must-expose) ([all the steps](avatar.md#adding-an-avatar)) | `avatars/<file>` |
 | Other clothes and colours | [`outfits.mjs`](../scripts/avatars/outfits.mjs) and [`companion.mjs`](../scripts/avatars/companion.mjs) | beside the avatar's own file |
-| Portrait of an avatar | [`scripts/avatars/portraits.mjs`](../scripts/avatars/portraits.mjs) | `avatars/portraits-01/<file>.webp` |
+| Portrait of an avatar | [`scripts/avatars/portraits.mjs`](../scripts/avatars/portraits.mjs) | `avatars/portraits-02/<file>.webp` |
 
 Each new file also needs three things:
 
@@ -94,7 +94,7 @@ central mismatch. Two resolutions:
   armature (`Masculine_TPose.glb`/`Feminine_TPose.glb` — already the exact rig), transfer the HumGen
   body weights to it, reparent, delete HumGen's rig. **Result: all 238 RPM clips + the app's existing
   GLB clips play natively with zero per-clip retargeting**, and the output matches
-  `rpm-mixamo-t-posed.glb` bone-for-bone — exactly what the GLB path, head-bone finder, and gaze
+  `pipeline/rpm-mixamo-t-posed.glb` bone-for-bone — exactly what the GLB path, head-bone finder, and gaze
   service expect. One-time rigging complexity, then trivial per avatar.
 - **Strategy R — retarget clips onto the HumGen rig** (Auto-Rig Pro Remap or Rokoko). More per-clip
   work and you'd still hand-author the head/neck/eye bones the app looks up.

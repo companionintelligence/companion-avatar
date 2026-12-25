@@ -8,13 +8,13 @@
 ## 1. Overview
 
 ```
-motion asset (GLB / VRMA)  →  load + retarget + rename  →  drei useAnimations (mixer + actions)
+motion asset (GLB / VRMA)  →  load + retarget + rename  →  one mixer + its actions
     →  animationService (state machine: crossfade, queue, cycling, personality)
     →  triggers (startup · avatar click · chat/LLM breath)  →  avatar
 ```
 
-Everything lives in `packages/core/src`. The default avatar is hardcoded to
-`AvatarOptions.Liam` → `/assets/avatars/LiamCES2.glb` (`AvatarModel.tsx:21`).
+Everything lives in `packages/core/src`. The default avatar is `AvatarOptions.Greg`
+(`components/scene/avatar/avatarState.ts`).
 
 ## 2. Two skeleton families (the key mental model)
 
@@ -22,13 +22,17 @@ Clips are only interchangeable **within** a skeleton family without a retarget s
 
 | Family | Avatars | Clips | Retarget |
 |---|---|---|---|
-| **RPM / Mixamo GLB** | all CI GLB models (`LiamCES2`, `25-1-3_CI_model_*`, `rpm-mixamo-*`, `unbranded-*`) | the 39 bundled GLB clips **+ the 240 RPM library clips** | **none** — identical bone names (`Hips`, `Spine`, `LeftArm`, `Head`, … under `Armature`) |
+| **RPM / Mixamo GLB** | all CI GLB models (`LiamCES2`, `25-1-3_CI_model_*`, `rpm-mixamo-*`, `unbranded-*`) | the 39 bundled GLB clips **+ the 240 RPM library clips** | identical bone names (`Hips`, `Spine`, `LeftArm`, `Head`, … under `Armature`), but the arms are fitted (§3) |
 | **VRM humanoid** | `Takeshi`, `Savi` (`.vrm`) | the 9 VRMA clips | per-VRM via `createVRMAnimationClip(anim, vrm)` at load |
 
 **Verified:** the CI GLB avatars, the 39 bundled GLB clips, and the RPM animation library
 all share the identical RPM/Mixamo bone set —
-so the **RPM 240-clip library is drop-in for every GLB avatar with zero retargeting.** GLB
+so the **RPM 240-clip library plays on every GLB avatar without a retargeting tool.** GLB
 (Mixamo-named) clips are *not* directly compatible with the VRM humanoid.
+
+The names are the same, but the rigs are not. The clips were made on three rigs, and each of them rolls its arm joints and
+rests its collar bones differently from the avatars. Played as they are, they slumped the men's shoulders by about 15°,
+squared the women's by about 5°, and wrung the sleeves by up to 30°.
 
 ## 3. Load path (`AvatarModel.tsx` → `useExternalAnimations`)
 
@@ -37,12 +41,22 @@ so the **RPM 240-clip library is drop-in for every GLB avatar with zero retarget
   prefix stripped, and **neck/head tracks dropped** (so body motion doesn't fight gaze/visemes).
 - **GLB:** bundled GLB clips carry an internal name `Armature|mixamo.com|Layer0`; the code renames
   each to its config key so `actions[clipName]` resolves.
+- **Arms:** `fitArms` (`avatar/armFit.ts`) fits each clip to the avatar as it is bound. It rolls the upper arm until the clip's
+  elbow bends the way the avatar's was built to, takes the forearm, hand and fingers along, and puts the collar bones where
+  the avatar's rest while the arms hang. The arms and fingers still point where the clip points them. An avatar built with
+  straight arms keeps the clip's own rotations. `animationTrackBinding.node.test.ts` checks this on the shipped files.
+- **Which clips:** `isFeminineAvatar` (`avatar/AvatarOptions.ts`) says who plays the women's clips. Noor does not,
+  although the file's name says so: until version 1.3 the same file was also here as Jack.
 - **Duration scaling:** `updateAnimationDurations` overwrites each clip duration with
   `real_seconds × 0.6 × 1000` ms — an unexplained global shortening factor feeding blend/relax math.
-- `useExternalAnimations` gives the clips that came. A file that does not come is left out with a warning in the console,
-  and the avatar stands in the first resting motion that did. Actions and mixer are built from the clips by drei
-  `useAnimations(animations, avatarRef)`, then handed to the service via
-  `animationService.actions.setup(actions, mixer, idleClip)`.
+- **Order:** the avatar is shown as soon as it has the one clip it stands with. The others load after that, a few at a time
+  and each read, then bound, in a frame of its own (`services/animation/clipQueue.ts`): the greeting first, then gestures, talking and
+  expressions, and the dances last. `clipFiles.ts` loads each file once.
+- **A clip that is asked for early** is loaded at once and plays when it has arrived. The avatar stands until then. After
+  three seconds, or if the file fails, it is left out (`animationService.early.node.test.ts`).
+- The mixer and its `actions` are made once per avatar and handed to the service via
+  `animationService.actions.setup(actions, mixer, idle, coming)`. `actions` holds the clips that have
+  arrived, `coming` knows those that have not.
 
 ## 4. The animation service state machine (`animationService.ts`)
 
@@ -54,8 +68,9 @@ scaffolding (present but unused). Public API: `setup`, `performAction`, `update`
 
 ## 5. Triggers
 
-1. **Startup** — plays `surprise_greet` then queues `idle_loop` + a happy emote.
-2. **Avatar click** — plays a random `action` clip, then re-queues `idle_loop`.
+1. **Startup** — plays the greeting of the avatar's clips (`getGreetClip`), then queues `idle_loop` + a happy emote.
+   A VRM greets with `victory_sign`: `surprise_greet` starts from a crouch, with the face below the picture.
+2. **Avatar click** — plays a random `action` clip, or a gesture if the set has none (Rocketbox), then re-queues `idle_loop`.
 3. **Chat / LLM** — on each LLM breath, `createReactionFromMessage()` applies a facial emote and,
    if it returns an animation, plays it.
 

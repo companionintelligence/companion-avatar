@@ -4,7 +4,6 @@ import type { Feeling } from '@ci-avatar/engine/walk'
 
 import { useAnimationService } from './animation/useAnimationService'
 import { useConversationService } from './conversation/useConversationService'
-import { expectMoreSpeech } from './conversation/conversationStatus'
 import type { ConversationId, ConversationMessage } from './conversation/conversationType'
 import type { EmotionType } from './emote/emoteTypes'
 import { useEmoteService } from './emote/useEmoteService'
@@ -196,6 +195,13 @@ export interface AgentService {
     animations: ReturnType<typeof useAnimationService>
   }
 }
+
+/**
+ * Whether the agent is at work: a model is loading, or a turn is under way, from the message to the last word of the reply. A
+ * pause of a slow server is part of the turn. A reply that no voice can speak ends it as well.
+ */
+export const isAtWork = ({ llmLoading, llmThinking, ttsIsSpeaking }: AgentService['state']) =>
+  llmLoading || llmThinking || ttsIsSpeaking
 
 /**
  * Sample rate the VAD emits. `@ricky0123/vad-web` resamples to 16 kHz for Silero
@@ -519,7 +525,6 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
 
       conversation.actions.streamMessage(breath, response.final, response.notice)
       reply.streaming = !response.final
-      expectMoreSpeech(reply.streaming)
       if (response.final && heldLineRef.current) {
         sayLine(heldLineRef.current)
         heldLineRef.current = ''
@@ -564,7 +569,6 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
     // The chat: end the unfinished message, or the next reply would be added to it.
     if (replyRef.current.streaming) conversation.actions.streamMessage('', true)
     replyRef.current = { interrupt: -1, text: '', streaming: false }
-    expectMoreSpeech(false)
     heldLineRef.current = ''
     assentRef.current = ''
     refusalRef.current.at = 0

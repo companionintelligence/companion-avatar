@@ -57,6 +57,11 @@ describe('device tier', () => {
     expect(quality).toMatchObject({ useShadows: true, avatarSelfShadows: false })
   })
 
+  it('does not let an avatar shade itself on an iPhone either, should shadows be on there', async () => {
+    asDevice(IPHONE_UA, 5, 390)
+    expect(getRenderQuality(await detectCapabilities())).toMatchObject({ useShadows: false, avatarSelfShadows: false })
+  })
+
   it.each([
     ['a desktop', MAC_UA, 0, false],
     ['an Android tablet', ANDROID_TABLET_UA, 5, false],
@@ -85,13 +90,25 @@ describe('device tier', () => {
     expect(getRenderQuality(capabilities).shadowMapSize).toBe(512)
   })
 
-  // three draws 'soft' and 'basic' alike, with edges like stairs.
+  // 1 / (2 tan 25°) = 1.07: the share of a metre that the 50 degree camera sees from 1 m away.
   it.each([
-    ['filters the edges of shadows on a desktop', MAC_UA, 0, 'percentage'],
-    ['spares the chip of a tablet that', IPAD_UA, 5, 'basic']
-  ])('%s', async (_label, userAgent, touchPoints, edges) => {
-    asDevice(userAgent, touchPoints, 1280)
-    expect(getRenderQuality(await detectCapabilities())).toMatchObject({ useShadows: true, shadowEdges: edges })
+    ['a phone', IPHONE_UA, 5, 393, 852 * 1.5],
+    ['a tablet', ANDROID_TABLET_UA, 5, 1280, 1366 * 1.5],
+    ['a desktop with a 4K screen', MAC_UA, 0, 1920, 2160]
+  ])('gives %s as much picture detail as its screen can show', async (_label, userAgent, touchPoints, width, screenPixels) => {
+    asDevice(userAgent, touchPoints, width)
+    const { avatarPixelsPerMetre } = getRenderQuality(await detectCapabilities())
+    expect(avatarPixelsPerMetre / (screenPixels * 1.0723)).toBeGreaterThan(0.99)
+    expect(avatarPixelsPerMetre / (screenPixels * 1.0723)).toBeLessThan(1.1)
+  })
+
+  // The scene has no canvas before the answer, and a WebGPU adapter can take the browser a while to find.
+  it('answers at once and does not look for a WebGPU adapter', () => {
+    asDevice(MAC_UA, 0, 1440)
+    const requestAdapter = vi.fn()
+    vi.stubGlobal('navigator', { ...navigator, gpu: { requestAdapter } })
+    expect(detectCapabilities()).toMatchObject({ isDesktop: true, hasWebGL2: true })
+    expect(requestAdapter).not.toHaveBeenCalled()
   })
 
   it('keeps an Android tablet on the tablet tier', async () => {
@@ -100,17 +117,4 @@ describe('device tier', () => {
     expect(capabilities).toMatchObject({ isTablet: true, isDesktop: false })
     expect(getRenderQuality(capabilities).shadowMapSize).toBe(1024)
   })
-})
-
-it('keeps WebGL available if the optional WebGPU probe never resolves', async () => {
-  vi.useFakeTimers()
-  try {
-    asDevice(IPHONE_UA, 5, 428)
-    Object.defineProperty(navigator, 'gpu', { value: { requestAdapter: () => new Promise(() => {}) } })
-    const caps = detectCapabilities()
-    await vi.advanceTimersByTimeAsync(1500)
-    expect(await caps).toMatchObject({ hasWebGL2: true, hasWebGPU: false })
-  } finally {
-    vi.useRealTimers()
-  }
 })
