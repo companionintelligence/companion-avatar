@@ -34,10 +34,10 @@ import {
   STTSettingsState,
   TTSSettingsState,
   sceneConfig,
+  sceneInAddress,
   useScreenAwake,
   type SceneActions,
   type SceneConfig,
-  type EnvironmentPreset,
   type ActivationState,
   setConversationStatus,
   type AvatarConversationStatus,
@@ -60,17 +60,6 @@ const config = {
   llm: defaultLLMConfig
 }
 
-// The scene in the address, if it names one: ?env=none is the plain studio, ?env=retrofutura is Bay 07. Without it the
-// phone and desktop apps open with June in Bay 07, until the person has chosen another character (inBay07), and everything
-// else opens in the 1970s mainframe hall (sceneConfig).
-function resolveEnvironmentOverride(): EnvironmentPreset | undefined {
-  const raw = new URLSearchParams(location.search).get('env')
-  if (raw === 'datacenter-1970s' || raw === 'datacenter1970s') return 'datacenter-1970s'
-  if (inBay07()) return 'retrofutura'
-  if (raw === 'none') return 'none'
-  return undefined
-}
-
 export const App = () => {
   const { isMobile } = useResponsiveLayout()
 
@@ -82,14 +71,13 @@ export const App = () => {
     return () => window.removeEventListener('resize', resize)
   }, [])
 
-  const [environment] = useState(resolveEnvironmentOverride)
+  // Bay 07 at ?env=retrofutura. The phone and desktop apps open there too, until the person has chosen another character.
+  const [tour] = useState(inBay07)
   const [framing, setFraming] = useState<NonNullable<SceneConfig['bayFraming']>>('room')
-  const activeSceneConfig = useMemo(() => {
-    if (environment === 'retrofutura') return { ...sceneConfig, environment, bayFraming: framing }
-    return environment ? { ...sceneConfig, environment } : sceneConfig
-  }, [environment, framing])
-
-  const tour = activeSceneConfig.environment === 'retrofutura'
+  const activeSceneConfig = useMemo(
+    () => (tour ? { ...sceneConfig, environment: 'retrofutura' as const, bayFraming: framing } : sceneInAddress()),
+    [tour, framing]
+  )
   const dockTranscript = tour && isMobile && portraitHeight
   const xrStore = useRef<XRStore | null>(null)
   const appState = useAppConfig()
@@ -209,9 +197,8 @@ export const App = () => {
   const [voiceStatus, setVoiceStatus] = useState<AvatarConversationStatus>('idle')
   const [voiceCaption, setVoiceCaption] = useState('')
   const [voiceAnalyser, setVoiceAnalyser] = useState<AnalyserNode | undefined>(undefined)
-  // Not `voiceStatus`: it stays at 'thinking' after a reply that no voice could speak, as in Android's web view, and it reads
-  // 'idle' after a pause in a slow reply, while the avatar talks on. The microphone counts for as long as it is on, also when
-  // nobody speaks, since a phone that locks itself stops listening.
+  // Not `voiceStatus`: it reads 'idle' after a pause in a slow reply, while the avatar talks on. The microphone counts for as
+  // long as it is on, also when nobody speaks, since a phone that locks itself stops listening.
   useScreenAwake(appState.microphone || isAtWork(agent.state))
 
   /**

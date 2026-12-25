@@ -30,7 +30,7 @@ import {
   defaultTTSConfig,
   defaultSTTConfig,
   defaultLLMConfig,
-  sceneConfig,
+  sceneInAddress,
   detectSurfaceSync,
   type SceneActions,
   type XRStore,
@@ -44,6 +44,8 @@ import {
 
 // The WebSpatial Vision Pro container says `visionOS|WebSpatial` in its user agent. The same build runs in other browsers too.
 const isSpatial = detectSurfaceSync() === 'vision-pro'
+
+const sceneConfig = sceneInAddress()
 
 // Module-local: only `App` is imported from this file (see main.tsx).
 const config = {

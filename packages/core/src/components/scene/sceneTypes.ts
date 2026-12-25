@@ -35,7 +35,7 @@ export interface LightConfig {
   position?: [number, number, number]
 }
 
-/** What the apps open on: the mainframe hall. */
+/** What the web app opens on: the mainframe hall. The phone and desktop apps show June in Bay 07 first (`inBay07`). */
 export const sceneConfig: SceneConfig = {
   near: 0.1,
   far: 100,
@@ -43,6 +43,10 @@ export const sceneConfig: SceneConfig = {
   roomLighting: true,
   environment: 'datacenter-1970s'
 }
+
+/** The scene outside June's Bay 07 (`inBay07`): the mainframe hall, or the plain studio where the address says ?env=none. */
+export const sceneInAddress = (): SceneConfig =>
+  new URLSearchParams(location.search).get('env') === 'none' ? { ...sceneConfig, environment: 'none' } : sceneConfig
 
 export const defaultAvatarConfig: AvatarConfig = {
   uuid: 'alexandria',
