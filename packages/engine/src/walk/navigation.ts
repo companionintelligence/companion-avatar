@@ -1,5 +1,5 @@
 import { findAStarWalkPaths, type WalkPoint } from './grid'
-import { VisitorWalk } from './visitorWalk'
+import { sway, VisitorWalk } from './visitorWalk'
 
 export type Point = WalkPoint
 export type Area = {
@@ -18,6 +18,8 @@ const brisk = 1.6
 const wide = 0.95
 /** How far to a side of somebody it goes past them, metres. */
 const pass = 1.05
+/** One that is so near to a visitor who stands has no need to come nearer, metres. */
+const within = 1.86
 /** One that walks along makes for a point so much ahead of its place, which keeps its way straight, metres. */
 const lead = 0.8
 
@@ -33,9 +35,10 @@ interface Place {
  * view goes. How far off that is in radians and in metres, and how far ahead and to a side.
  */
 function inSight(view: number) {
-  const off = Math.min(0.84, Math.max(0.3, view - 0.12))
+  // The narrower the picture, the more of somebody at its edge is out of it.
+  const off = Math.min(0.84, Math.max(view * 0.6, view - 0.12))
   const far = 1.42 + (0.84 - off) * 0.5
-  return { off, far, ahead: far * Math.cos(off), aside: far * Math.sin(off) }
+  return { view, off, far, ahead: far * Math.cos(off), aside: far * Math.sin(off) }
 }
 export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z)
 export const delta = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a))
@@ -246,6 +249,10 @@ export class Walker {
   private sure = false
   /** Whether the visitor has walked, or has only just asked it along, so that it may stand in the wrong place. */
   private unplaced = false
+  /** Where the visitor was when it last stood in the right one. */
+  private placed?: Point
+  /** So near to a visitor who stands it is beside them. Further off where they see it only from there, metres. */
+  private near = within
   /** Whether it is getting out of the way of a visitor who walks at it. */
   private yielding = false
   /** Where this visitor sees it as they walk. */
@@ -268,7 +275,8 @@ export class Walker {
     this.crowded = 0
     this.looks = 0
     this.sure = this.unplaced = this.yielding = false
-    this.keeps = undefined
+    this.keeps = this.placed = undefined
+    this.near = within
   }
   command(mode: Motion, target?: Point, backward = false) {
     this.stop()
@@ -374,12 +382,15 @@ export class Walker {
       // Once, when they have asked it along or have stopped. Who only looks round has not lost it.
       if (this.solid && this.unplaced && !walking && this.visitor.still > 0.6) {
         const off = Math.abs(delta(look, heading(viewer, this.position)))
-        const seen = d < 2.2 && off < this.seen.off + 0.3 && !(asked && off < this.seen.off * 0.6)
+        // Asked along by somebody who has it close beside them it stays there.
+        const edge = this.seen.view * (asked ? 1.2 : 1)
+        const seen = d < Math.max(2.2, this.near) && off < edge && !(asked && off < this.seen.off * 0.6)
         const way = seen && !walled(this.position) ? [] : this.intoView(area, viewer, look)
         // From far off it comes to them first.
-        this.unplaced = !way.length && d > 1.86
+        this.unplaced = !way.length && d > within
         if (way.length) {
           this.path = way.slice(1)
+          this.near = Math.max(within, distance(viewer, way[way.length - 1]) + 0.1)
           this.sure = true
           this.status = 'Following'
           this.anchor = { ...viewer }
@@ -387,7 +398,9 @@ export class Walker {
           return
         }
       }
-      if ((d <= 1.26 || (d < (walking ? 1.5 : 1.86) && !this.path.length)) && !walled(this.position)) {
+      // On a flat page it is the view that moves, and nobody walks.
+      const beside = this.solid && walking ? 1.5 : this.near
+      if ((d <= 1.26 || (d < beside && !this.path.length)) && !walled(this.position)) {
         this.path = []
         this.status = 'Beside you'
         this.anchor = { ...viewer }
@@ -398,6 +411,7 @@ export class Walker {
       const still = this.anchor && distance(this.anchor, viewer) < 0.32
       if (still && (this.path.length || this.looks++ % 3)) return
       this.anchor = { ...viewer }
+      this.near = within
       // Aim alongside the wearer. If one shoulder is blocked, try the other or trail behind.
       const toward = heading(viewer, this.position)
       this.side = Math.sin(toward - look) > 0 ? 1 : -1
@@ -560,9 +574,24 @@ export class Walker {
     } else {
       this.status = 'Giving you space'
       this.speed = 0
+      // It may have come here backwards, or along with them. Where it cannot get away it at least faces them.
+      this.turnTo(this.outlook(viewer), dt)
       if ((this.crowded += dt) > 3 && this.mode === 'Walk') this.stop('No clear route')
     }
     return true
+  }
+  /** Which way it looks as it stands: where it was told to, or at the visitor. */
+  private outlook(viewer: Point) {
+    const face = this.facing ?? viewer
+    if (typeof face === 'number') return face
+    return distance(this.position, face) > 0.05 ? heading(this.position, face) : this.yaw
+  }
+  /** Standing, let the head make small turns, then bring the feet all the way round. Says how far it still had to turn. */
+  private turnTo(wanted: number, dt: number, going = false) {
+    const turn = delta(this.yaw, wanted)
+    this.turning = going || Math.abs(turn) > (this.turning ? 0.04 : this.ease)
+    if (this.turning) this.yaw += Math.sign(turn) * Math.min(Math.abs(turn), dt * (going ? 3.7 : 2.15))
+    return turn
   }
   /** Something stands where the avatar does: a marked obstacle, a passer-by, a stray depth reading. */
   private sidestep(dt: number, area: Area, viewer: Point) {
@@ -620,10 +649,20 @@ export class Walker {
     if (this.mode === 'Stay' && this.status === 'Giving you space') this.status = 'Staying here'
     const { walking, way, speed } = this.visitor
     if (this.keeps && walking) this.path = this.path.map((p) => step(p, way, speed * dt))
-    else this.keeps = undefined
+    else if (this.keeps) {
+      // They have stopped, and so does it where they see it. Its way leads on past there.
+      if (d < this.seen.far + 0.5 && Math.abs(delta(look, heading(viewer, this.position))) < view) {
+        this.path = []
+        this.near = Math.max(within, d + 0.2)
+      }
+      this.keeps = undefined
+    }
     // The visitor sets off: where it was about to stand is of no use any more.
-    if (walking && !this.unplaced) this.sure = false
+    if (walking) this.sure = false
     this.unplaced ||= walking
+    // Who goes a step at a time does not count as walking, and has gone on all the same.
+    if (this.unplaced || !this.placed) this.placed = { ...viewer }
+    else if (distance(this.placed, viewer) > sway) this.unplaced = true
     if (!this.path.length) this.sure = false
     if (
       this.mode === 'Follow' &&
@@ -642,18 +681,8 @@ export class Walker {
       this.cooldown = this.path.length && !this.looks ? 0.34 : 0.85
     }
     const target = this.path[0]
-    const face = this.facing ?? viewer
-    const wanted = target
-      ? heading(this.position, target) + (this.reverse ? Math.PI : 0)
-      : typeof face === 'number'
-        ? face
-        : distance(this.position, face) > 0.05
-          ? heading(this.position, face)
-          : this.yaw
-    const turn = delta(this.yaw, wanted)
-    // Standing, let the head make small turns, then bring the feet all the way round.
-    this.turning = !!target || Math.abs(turn) > (this.turning ? 0.04 : this.ease)
-    if (this.turning) this.yaw += Math.sign(turn) * Math.min(Math.abs(turn), dt * (target ? 3.7 : 2.15))
+    const along = target && heading(this.position, target) + (this.reverse ? Math.PI : 0)
+    const turn = this.turnTo(along ?? this.outlook(viewer), dt, !!target)
     if (!target || (this.mode === 'Follow' && Math.abs(turn) > 1)) {
       this.rollOut(dt, map)
       return
@@ -702,7 +731,7 @@ export class Walker {
         else if (this.mode === 'Explore') {
           this.pause = 2.5
           this.status = 'Taking a look'
-        } else if (d < 1.86) this.status = 'Beside you'
+        } else if (d < this.near) this.status = 'Beside you'
       }
     }
   }

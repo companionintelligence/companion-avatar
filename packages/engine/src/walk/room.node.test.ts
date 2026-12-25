@@ -267,7 +267,7 @@ test('following survives somebody walking past between the two', () => {
       expect(walker.mode).toBe('Follow')
     }
     expect(saw).toBeGreaterThan(60)
-    expect(distance(walker.position, visitor)).toBeLessThan(1.9)
+    expect(distance(walker.position, visitor)).toBeLessThan(2)
   }
   expect(waited).toBeGreaterThan(20)
 })

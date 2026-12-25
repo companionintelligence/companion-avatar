@@ -1909,7 +1909,8 @@ describe('checkStage', () => {
 test.each([
   ['a headset', undefined, 0.83],
   ['slim glasses', 0.6, 0.48],
-  ['a phone held upright', 0.38, 0.3]
+  ['a phone held upright', 0.38, 0.26],
+  ['one that shows less', 0.28, 0.17]
 ])('comes along where %s shows it', (_, view, off) => {
   const start = { x: 0, z: -1.6, yaw: 0 }
   const { director, ask, see, run } = on({ ...emptyStage, start }, { solid: true })

@@ -6,6 +6,7 @@ import {
   distance,
   free,
   heading,
+  personalSpace,
   route,
   step,
   type Area,
@@ -136,8 +137,8 @@ describe('walking together', () => {
     expect(distance(walker.position, visitor)).toBeLessThan(1.87)
   })
 
-  /** The view of a headset, of slim glasses and of a phone held upright: how far each shows to a side, radians. */
-  const views = { headset: 0.95, glasses: 0.6, phone: 0.38 }
+  /** The view of a headset, of slim glasses and of two phones held upright: how far each shows to a side, radians. */
+  const views = { headset: 0.95, glasses: 0.6, 'wide phone': 0.38, phone: 0.28 }
   const open: Area = { bounds: [box(0, 20, 60, 100)], objects: [], circles: [] }
   /** A place so far before the avatar's feet. */
   const ahead = ({ position, yaw }: Walker, far: number): [number, number] => {
@@ -269,6 +270,108 @@ describe('walking together', () => {
       expect(across).toBeLessThan(4)
     }
   )
+
+  /** Somebody who goes straight on, with the swing of their steps. */
+  const swinging = (gone: number, t: number) => ({
+    x: 0.025 * Math.sin(3.5 * t),
+    z: gone + 0.012 * Math.sin(7 * t)
+  })
+
+  test.each(
+    Object.entries(views).flatMap(([device, view]) => [0.2, 0.3].map((pace) => [device, pace, view] as const))
+  )('stays where a %s shows it beside somebody who goes slowly: %f m a second', (_, pace, view) => {
+    const walker = follower()
+    walker.position = { x: 1, z: 1.2 }
+    let shown = 0
+    let frames = 0
+    let stops = 0
+    for (let t = 0; t < 30; t += 1 / 60) {
+      const visitor = swinging(pace * t, t)
+      const { speed } = walker
+      walker.tick(1 / 60, open, visitor, 0, view)
+      if (t < 5) continue
+      frames++
+      if (off(walker, visitor, 0) < view) shown++
+      if (speed > 0.02 && walker.speed <= 0.02) stops++
+    }
+    expect(shown / frames).toBeGreaterThan(0.95)
+    expect(stops).toBeLessThan(3)
+  })
+
+  test.each(
+    Object.entries(views).flatMap(([device, view]) =>
+      [0.5, 1, 1.3].map((pace) => [device, pace, view] as const)
+    )
+  )('stops where a %s shows it when somebody does who walks %f m a second', (_, pace, view) => {
+    const walker = follower()
+    walker.position = { x: 1, z: 1.2 }
+    let visitor = swinging(0, 0)
+    for (let t = 0; t < 9; t += 1 / 60) walker.tick(1 / 60, open, (visitor = swinging(pace * t, t)), 0, view)
+    const { travelled } = walker
+    for (let t = 0; t < 8; t += 1 / 60) {
+      walker.tick(1 / 60, open, visitor, 0, view)
+      expect(off(walker, visitor, 0)).toBeLessThan(view)
+    }
+    // It does not walk on, and back again.
+    expect(walker.travelled - travelled).toBeLessThan(0.6)
+    expect(walker.status).toBe('Beside you')
+  })
+
+  test.each(Object.entries(views))(
+    'comes to where a %s shows it from just outside the picture',
+    (_, view) => {
+      const walker = follower()
+      walker.position = step({ x: 0, z: 0 }, view + 0.1, 1.5)
+      for (let t = 0; t < 4; t += 1 / 60) walker.tick(1 / 60, open, { x: 0, z: 0 }, 0, view)
+      expect(off(walker, { x: 0, z: 0 }, 0)).toBeLessThan(view)
+    }
+  )
+
+  test.each(Object.entries(views))('is where a %s shows it after a step at a time', (_, view) => {
+    const walker = follower()
+    walker.position = { x: 1, z: 1.2 }
+    const visitor = { x: 0, z: 0 }
+    for (let i = 0; i < 13; i++) {
+      const to = visitor.z + 0.3
+      for (let t = 0; t < 2; t += 1 / 60) {
+        visitor.z = Math.min(to, visitor.z + 0.6 / 60)
+        walker.tick(1 / 60, open, visitor, 0, view)
+      }
+      expect(off(walker, visitor, 0)).toBeLessThan(view + 0.4)
+    }
+  })
+
+  test.each(Object.entries(views))('stays where a %s shows it across a table', (_, view) => {
+    const visitor = { x: 0, z: 0 }
+    for (const before of [0.35, 0.55, 0.8])
+      for (const from of [
+        { x: 0.3, z: -1.6 },
+        { x: -1.4, z: -0.6 }
+      ]) {
+        const walker = follower()
+        walker.position = from
+        const table: Area = { ...open, objects: [box(0, before + 0.35, 1.2, 0.7)] }
+        let came = false
+        for (let t = 0; t < 16; t += 1 / 60) {
+          walker.tick(1 / 60, table, visitor, 0, view)
+          if (came) expect(off(walker, visitor, 0)).toBeLessThan(view)
+          came ||= walker.speed === 0 && off(walker, visitor, 0) < view
+        }
+        expect(came).toBe(true)
+      }
+  })
+
+  test('faces a visitor who has it before a wall, where it cannot get away from them', () => {
+    const hall: Area = { bounds: [box(0, 0, 1.4, 8)], objects: [], circles: [] }
+    const walker = follower()
+    walker.position = { x: 0.2, z: -0.9 }
+    const visitor = { x: 0, z: -2.4 }
+    run(walker, 3, hall, () => visitor)
+    // On down the hall together, until the visitor stops a little before its end.
+    run(walker, 12, hall, () => ({ x: 0, z: (visitor.z = Math.min(3.2, visitor.z + 1 / 60)) }))
+    expect(distance(walker.position, visitor)).toBeLessThan(personalSpace)
+    expect(Math.abs(delta(walker.yaw, heading(walker.position, visitor)))).toBeLessThan(0.1)
+  })
 
   test('does not stop dead when the visitor turns round, nor turn on its heel', () => {
     for (const pace of [0.8, 1.3]) {
@@ -446,6 +549,16 @@ describe('walking together', () => {
     walker.position = { x: 0, z: 1.5 }
     run(walker, 4, open, () => ({ x: 0, z: 0 }))
     expect(walker.position).toEqual({ x: 0, z: 1.5 })
+  })
+
+  test('on a flat screen it stands still while the view is dragged round it', () => {
+    const walker = follower()
+    walker.solid = false
+    for (let t = 0; t < 9; t += 1 / 60) {
+      const camera = step({ x: 0, z: 0 }, Math.min(t, 4) * 0.8, 1.7)
+      walker.tick(1 / 60, open, camera, heading(camera, walker.position))
+      expect(walker.position).toEqual({ x: 0, z: 0 })
+    }
   })
 
   test('is still wanted after somebody has stood in the way for a while', () => {
