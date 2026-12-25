@@ -22,7 +22,7 @@ export const bay07: SceneSpec = {
     topics: [
       {
         id: 'sound',
-        words: ['noise', 'noisy', 'loud', 'sound', 'hear', 'listening to', 'hum', 'fan', 'fans'],
+        words: ['noise', 'noisy', 'loud', 'sound', 'hear', 'what are you listening to', 'hum', 'fan', 'fans'],
         line: 'That low hum is the cooling system. Listen for the higher whir when a tape drive starts to spin.'
       }
     ],

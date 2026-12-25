@@ -50,6 +50,18 @@ describe('a question to a host', () => {
     expect(ask(bay, 'Who are you?', 'Theo')).toContain('I’m Theo,')
   })
 
+  it('is about what somebody listens to only when that is the question', () => {
+    expect(ask(bay, 'What are you listening to?')).toBe(lineOf(bay, 'sound'))
+    expect(ask(shop, 'So what are you listening to today?')).toBe(lineOf(shop, 'pick'))
+    for (const scene of [bay, shop])
+      for (const said of [
+        'Thanks for listening to me',
+        'Are you listening to our conversation?',
+        'Is Google listening to me?'
+      ])
+        expect([lineOf(bay, 'sound'), lineOf(shop, 'pick')], said).not.toContain(ask(scene, said))
+  })
+
   it('is about the things alone in a scene without a host', () => {
     expect(ask(lab, 'What is the mouse made of?')).toBe(lineOf(lab, 'mouse'))
     expect(ask(lab, 'Who are you?')).toBeUndefined()
