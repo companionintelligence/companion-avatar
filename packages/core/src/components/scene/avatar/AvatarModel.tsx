@@ -345,9 +345,17 @@ const AvatarModelComponent = ({
     if (isVRM && vrm?.humanoid) VRMUtils.rotateVRM0(vrm)
   }, [isVRM, vrm])
 
-  // Reframe on a change of aspect class as well as a new avatar.
+  // Read when the avatar is framed. A window that only gets lower changes it too, and has to leave the view as the visitor
+  // turned it.
+  const targetDrop = useRef(cameraTargetDrop)
+  useLayoutEffect(() => {
+    targetDrop.current = cameraTargetDrop
+  }, [cameraTargetDrop])
+  const hangsRight = useRef<VRM | null>(null)
+
+  // Frame a new avatar, and frame it again once the window changes between wide and upright.
   useEffect(() => {
-    if (!avatarRef.current || !viewerCamera) return
+    if (!avatarRef.current) return
     let head: THREE.Object3D | null = null
 
     if (isVRM && vrm?.humanoid) {
@@ -370,19 +378,20 @@ const AvatarModelComponent = ({
       const { headWorldPosition, cameraTarget, cameraPosition } = locateAvatarHead(avatarRef.current, head, {
         isVRM,
         cameraDistance,
-        cameraTargetDrop
+        cameraTargetDrop: targetDrop.current
       })
 
       onHeadLocated?.(cameraTarget, cameraPosition)
-      // The hair still hangs the way it did before the avatar was turned round and moved
-      if (vrm) {
+      // The hair of a new avatar still hangs the way it did before it was turned round and moved
+      if (vrm && hangsRight.current !== vrm) {
         vrm.scene.updateMatrixWorld(true)
         vrm.springBoneManager?.reset()
+        hangsRight.current = vrm
       }
       headAt.current = headWorldPosition.toArray()
     }
     return standInScene()
-  }, [avatarScene, cameraDistance, cameraTargetDrop, isVRM, onHeadLocated, viewerCamera, vrm])
+  }, [avatarScene, cameraDistance, isVRM, onHeadLocated, vrm])
 
   useLayoutEffect(() => {
     if (!avatarScene || rendererIsNodeBased) return

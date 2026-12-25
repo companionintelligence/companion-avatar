@@ -135,6 +135,19 @@ describe('locateAvatarHead', () => {
     expect(location.cameraPosition[2]).toBeCloseTo(-0.5)
   })
 
+  it('keeps the front it found first, wherever the head is turned by then', () => {
+    const { avatar, head } = rig(0)
+    addEyes(head, EYE_Z)
+    const options = { isVRM: false, cameraDistance: 0.5, cameraTargetDrop: 0.1 }
+    const { cameraPosition } = locateAvatarHead(avatar, head, options)
+    head.rotation.y = 0.6
+    expect(locateAvatarHead(avatar, head, options).cameraPosition).toEqual(cameraPosition)
+
+    // The whole avatar turned round is another matter.
+    avatar.rotation.y = Math.PI
+    expect(locateAvatarHead(avatar, head, options).cameraPosition[2]).toBeCloseTo(-0.5, 5)
+  })
+
   it('reads the facing from the eyes on a non-VRM rig too', () => {
     const { avatar, head } = rig(0)
     addEyes(head, -EYE_Z)
@@ -184,7 +197,7 @@ describe('guessAvatarHead', () => {
   it.each([
     [1.25, 0.2],
     [1.35, -0.07],
-    [2.09, 0.17],
+    [2.27, 0.195],
     [2.85, 0.12]
   ])('has the room seen from where the camera will stand, %d m in front of the head', (cameraDistance, cameraTargetDrop) => {
     for (const isVRM of [false, true]) {

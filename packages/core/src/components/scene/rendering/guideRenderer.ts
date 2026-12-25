@@ -1,4 +1,4 @@
-import { WebGLRenderer } from 'three'
+import { PerspectiveCamera, WebGLRenderer } from 'three'
 import type { WebGPURenderer } from 'three/webgpu'
 
 /** Select WebGPU explicitly for the desktop guide. Keep immersive sessions on the XR-compatible GL path. */
@@ -65,4 +65,14 @@ export function desktopRenderer(config: WebGLContextAttributes) {
     renderers.set(canvas, renderer)
     return renderer
   }
+}
+
+/**
+ * The camera of the canvas in a WebGPU trial, made once for the same reason. Given only its settings, a canvas that renders
+ * again before the renderer is there makes a second camera, which is never told the shape of the window and shows nothing.
+ */
+export function desktopCamera() {
+  const camera = new PerspectiveCamera(50, 1, 0.1, 1000)
+  camera.position.set(0, 1.6, 3)
+  return camera
 }
