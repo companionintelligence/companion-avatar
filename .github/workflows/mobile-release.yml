@@ -240,9 +240,9 @@ jobs:
             echo "::error::dist/config.json would override the apps' settings."
             exit 1
           fi
-          for file in avatars/25-1-3_CI_model_male_Greg.glb avatars/humgen-aria-02.vrm avatars/vrm/yuki.vrm \
-            animations/Waving.glb animations/vrm/idle_loop.vrma props/xerox-alto.glb \
-            environments/studio_small_03_1k.hdr; do
+          for file in avatars/25-1-3_CI_model_male_Greg.hd.glb avatars/humgen-aria-03.vrm avatars/vrm/yuki.vrm \
+            animations/Waving.glb animations/vrm/idle_loop.vrma environments/machine-room-01.glb \
+            environments/machine-room-01.small.glb environments/studio_small_03_1k.hdr; do
             test -f "$dist/assets/$file" || { echo "::error::assets/$file is not in the bundle."; exit 1; }
           done
           if [ -n "$API_BASE" ]; then

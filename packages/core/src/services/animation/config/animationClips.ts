@@ -36,7 +36,7 @@ export const VRMA_CLIPS = {
     priority: 3,
     loopCount: 1,
     blendCurve: 'easeOut',
-    speed: 0.8
+    speed: 2
   },
   surprise_greet: {
     name: 'surprise_greet',
@@ -253,7 +253,8 @@ export function getIdleClip(catalog: Record<string, AnimationClip>): AnimationCl
 
 /** The startup greeting clip for a catalog. */
 export function getGreetClip(catalog: Record<string, AnimationClip>): AnimationClip {
-  if (catalog === VRMA_CLIPS) return VRMA_CLIPS.surprise_greet
+  // surprise_greet starts from a crouch, out of the picture
+  if (catalog === VRMA_CLIPS) return VRMA_CLIPS.victory_sign
   if (catalog === ROCKETBOX_FEMALE_CLIPS) return ROCKETBOX_FEMALE_CLIPS['rocketbox-female-wave']
   if (catalog === ROCKETBOX_MALE_CLIPS) return ROCKETBOX_MALE_CLIPS['rocketbox-male-wave']
   return GLB_CLIPS['Waving']
@@ -289,10 +290,14 @@ export const getClipsByCategory = (
 export const getRandomClip = (
   category?: AnimationClip['category'],
   catalog: Record<string, AnimationClip> = VRMA_CLIPS
-): AnimationClip => {
+): AnimationClip | undefined => {
   const clips = category ? getClipsByCategory(category, catalog) : Object.values(catalog)
   return clips[Math.floor(Math.random() * clips.length)]
 }
+
+/** What an avatar does when it is tapped: an action, or a gesture if its set has none, as the Rocketbox ones. */
+export const getClipForTap = (catalog: Record<string, AnimationClip>): AnimationClip | undefined =>
+  getRandomClip('action', catalog) ?? getRandomClip('gesture', catalog)
 
 export type AnimationKey = keyof typeof VRMA_CLIPS
 export const getAnimationByKey = (key: AnimationKey): AnimationClip => VRMA_CLIPS[key]

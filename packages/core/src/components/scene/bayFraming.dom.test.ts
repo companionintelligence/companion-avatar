@@ -2,9 +2,12 @@ import { act, renderHook } from '@testing-library/react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { afterEach, expect, it, vi } from 'vitest'
+import { guessAvatarHead } from './avatar/headLocate'
 import type { Framing } from './bayFraming'
-import { sceneConfig } from './sceneTypes'
 import { useCameraFraming } from './useCameraFraming'
+
+/** Where Bay 07 is seen from while June is loading, in a wide window. */
+const standIn = guessAvatarHead({ isVRM: false, cameraDistance: 2.27, cameraTargetDrop: 0.195 })
 
 afterEach(() => {
   vi.useRealTimers()
@@ -21,8 +24,8 @@ function mount() {
   const world = { current: new THREE.Group() }
   const { result, rerender, unmount } = renderHook(
     ({ shot, xr }: { shot: Framing; xr: boolean }) => useCameraFraming(
-      xr ? null : camera, controls, world,
-      { ...sceneConfig, environment: 'retrofutura', bayFraming: shot }, -0.24
+      xr ? null : camera, controls, world, standIn,
+      { environment: 'retrofutura', bayFraming: shot }, -0.24
     ),
     { initialProps: { shot: 'room' as Framing, xr: false } }
   )

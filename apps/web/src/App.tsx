@@ -20,6 +20,7 @@ import {
   microphoneProblem,
   type MicrophoneProblem,
   connectionTargetFor,
+  isAtWork,
   useAgent,
   useRememberedConnection,
   useResponsiveLayout,
@@ -32,7 +33,7 @@ import {
   STTSettingsState,
   TTSSettingsState,
   sceneConfig,
-  useHasWebGPU,
+  useScreenAwake,
   type SceneActions,
   type SceneConfig,
   type EnvironmentPreset,
@@ -58,8 +59,9 @@ const config = {
   llm: defaultLLMConfig
 }
 
-// ?env=datacenter-1970s opts into the 1970s research-datacenter environment around the
-// avatar (see @ci-avatar/core's DatacenterDiorama). The store shell uses June on a fresh installation.
+// The scene in the address, if it names one: ?env=none is the plain studio, ?env=retrofutura is Bay 07. Without it the
+// phone and desktop apps open with June in Bay 07, until the person has chosen another character (inBay07), and everything
+// else opens in the 1970s mainframe hall (sceneConfig).
 function resolveEnvironmentOverride(): EnvironmentPreset | undefined {
   const raw = new URLSearchParams(location.search).get('env')
   if (raw === 'datacenter-1970s' || raw === 'datacenter1970s') return 'datacenter-1970s'
@@ -203,11 +205,13 @@ export const App = () => {
     [agent.actions]
   )
 
-  const hasWebGPU = useHasWebGPU()
-  const webGPUEnabled = appState.webGPUEnabled && hasWebGPU
   const [voiceStatus, setVoiceStatus] = useState<AvatarConversationStatus>('idle')
   const [voiceCaption, setVoiceCaption] = useState('')
   const [voiceAnalyser, setVoiceAnalyser] = useState<AnalyserNode | undefined>(undefined)
+  // Not `voiceStatus`: it stays at 'thinking' after a reply that no voice could speak, as in Android's web view, and it reads
+  // 'idle' after a pause in a slow reply, while the avatar talks on. The microphone counts for as long as it is on, also when
+  // nobody speaks, since a phone that locks itself stops listening.
+  useScreenAwake(appState.microphone || isAtWork(agent.state))
 
   /**
    * The conversation's declared state machine.
@@ -308,7 +312,6 @@ export const App = () => {
           ttsService={agent.services.tts}
           setXRStore={setXRStore}
           onSceneActionsReady={setSceneActions}
-          webGPUEnabled={webGPUEnabled}
         />
         <AvatarStatusPill
           status={voiceStatus}

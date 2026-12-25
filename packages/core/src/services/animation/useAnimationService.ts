@@ -16,7 +16,7 @@ import {
   startPerformance,
   updateAnimation
 } from './animationService'
-import type { AnimationClip, AnimationPerformanceData, AnimationState } from './animationTypes'
+import type { AnimationClip, AnimationPerformanceData, AnimationState, ComingClips } from './animationTypes'
 
 export const useAnimationService = () => {
   const animationStateRef = useRef<AnimationState>(initializeAnimationState())
@@ -64,9 +64,10 @@ export const useAnimationService = () => {
       mixer: THREE.AnimationMixer,
       avatar?: THREE.Object3D,
       animation?: AnimationClip,
-      catalog?: Record<string, AnimationClip>
+      catalog?: Record<string, AnimationClip>,
+      coming?: ComingClips
     ) => {
-      setupAnimationState(animationStateRef.current, actions, mixer, avatar, catalog)
+      setupAnimationState(animationStateRef.current, actions, mixer, avatar, catalog, coming)
 
       // Initialize with a default animation
       const personality = animationStateRef.current.currentPersonality

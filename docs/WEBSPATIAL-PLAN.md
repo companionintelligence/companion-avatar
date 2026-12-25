@@ -37,8 +37,8 @@ The reusable gem from the reference monorepo was its **surface abstraction**, no
   post-processing, WebXR foveation, `preferWebGPU`, target FPS).
 
 Wired in:
-- `apps/vision-pro/src/App.tsx` resolves `presetFor(detectSurfaceSync())` and gates
-  WebGPU by `preferWebGPU` (Quest's browser WebGPU is immature → stays off there).
+- `apps/vision-pro/src/App.tsx` places its panels in space when `detectSurfaceSync()` says
+  `vision-pro`. It draws with WebGL. No app reads `presetFor` yet (phase 3).
 - `apps/vision-pro/src/main.tsx` calls the **real** `initScene()` from
   `@webspatial/react-sdk` (v1.1.0) — dynamic-imported and guarded to the vision-pro
   surface, so the plain-browser build never loads or runs the spatial-OS init.

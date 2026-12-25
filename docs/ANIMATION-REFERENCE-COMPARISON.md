@@ -27,7 +27,9 @@ named head targets. Sizes are the file lengths in bytes.
 
 Retain the current files and map shape names at the rig boundary. The browser
 checks in `tests/rocketbox-load.spec.ts` exercise those bindings. Size alone
-does not establish visual quality, decoded memory or frame time.
+does not establish visual quality, decoded memory or frame time. The women,
+Female 07 among them, were later rebuilt from the same source at 2048 px (see
+[the catalog](avatar.md#the-avatar-catalog)).
 
 The most useful motion experiment is [phrase-driven gestures](https://github.com/927tanmay/react-ai-voice-avatar/blob/fc1398c2f8ba600c3676a5277684ed4f3e2731d7/src/lib/gestures.ts).
 Test a small speech accent only when a clip does not already own the arms.

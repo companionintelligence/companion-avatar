@@ -184,7 +184,6 @@ export const ControlPanel = memo(({
       <div
         style={{
           background: 'var(--xr-glass-bg)',
-          backdropFilter: 'blur(var(--xr-glass-blur))',
           border: '0.0625rem solid var(--xr-glass-border)',
           color: 'var(--card-foreground)',
           borderRadius: 'var(--radius-xl)',

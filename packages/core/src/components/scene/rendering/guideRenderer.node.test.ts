@@ -1,15 +1,35 @@
-import { describe, expect, it, vi } from 'vitest'
-import { canUseDesktopGPU, requestsWebGPU } from './guideRenderer'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { canUseDesktopGPU, findsAdapter, requestsWebGPU } from './guideRenderer'
+
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
 
 describe('desktop guide renderer', () => {
   it('requires a deliberate request', () => {
     expect(requestsWebGPU()).toBe(false)
     vi.stubGlobal('location', { search: '?env=retrofutura&renderer=webgpu' })
-    try {
-      expect(requestsWebGPU()).toBe(true)
-    } finally {
-      vi.unstubAllGlobals()
+    expect(requestsWebGPU()).toBe(true)
+  })
+
+  it('needs an adapter', async () => {
+    vi.stubGlobal('navigator', {})
+    expect(await findsAdapter()).toBe(false)
+    for (const [answer, found] of [[{}, true], [null, false]] as const) {
+      vi.stubGlobal('navigator', { gpu: { requestAdapter: async () => answer } })
+      expect(await findsAdapter()).toBe(found)
     }
+    vi.stubGlobal('navigator', { gpu: { requestAdapter: async () => { throw new Error('Blocked') } } })
+    expect(await findsAdapter()).toBe(false)
+  })
+
+  it('keeps WebGL available if the optional WebGPU probe never resolves', async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal('navigator', { gpu: { requestAdapter: () => new Promise(() => {}) } })
+    const found = findsAdapter()
+    await vi.advanceTimersByTimeAsync(1500)
+    expect(await found).toBe(false)
   })
 
   it('can use WebGPU when there is no immersive session option', async () => {

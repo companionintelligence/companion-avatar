@@ -341,7 +341,8 @@ again. The 2026-11-24 run of all four targets this way, with its findings, is in
 
 The web app also ships as a desktop app for Windows, macOS and Linux ([`apps/desktop`](apps/desktop/README.md), Tauri 2)
 and as iPhone, iPad and Android apps ([`apps/mobile`](apps/mobile/README.md), Capacitor 8). Each carries its own copy of the web
-build, [packaged tour assets](apps/desktop/scripts/store-payload.mjs), `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`. None loads the website.
+build, all that it uses of `assets/` (every avatar, the animations and the rooms, with the [tour's own
+files](apps/desktop/scripts/store-payload.mjs)), `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`. None loads the website.
 
 **Download** a pre-release from [Releases](https://github.com/companionintelligence/Companion-Avatar/releases),
 starting with v0.2.0:

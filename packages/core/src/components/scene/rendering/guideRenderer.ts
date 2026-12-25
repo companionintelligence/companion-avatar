@@ -5,6 +5,25 @@ export function requestsWebGPU() {
   return typeof location !== 'undefined' && new URLSearchParams(location.search).get('renderer') === 'webgpu'
 }
 
+/**
+ * Whether there is a graphics card to use through WebGPU. Asked only for a trial, because the browser sets up a second
+ * graphics device for it. An answer that never comes must not hold up the scene.
+ */
+export async function findsAdapter() {
+  if (!('gpu' in navigator)) return false
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    return Boolean(await Promise.race([
+      navigator.gpu.requestAdapter(),
+      new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), 1500) })
+    ]))
+  } catch {
+    return false
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 export async function canUseDesktopGPU(xr?: Pick<XRSystem, 'isSessionSupported'>) {
   if (!xr) return true
   try {
@@ -19,7 +38,7 @@ export async function canUseDesktopGPU(xr?: Pick<XRSystem, 'isSessionSupported'>
 export function desktopRenderer(config: WebGLContextAttributes) {
   return async ({ canvas }: { canvas: EventTarget }) => {
     const element = canvas as HTMLCanvasElement
-    if (await canUseDesktopGPU(navigator.xr)) {
+    if (await findsAdapter() && await canUseDesktopGPU(navigator.xr)) {
       try {
         const { WebGPURenderer } = await import('three/webgpu')
         const renderer = new WebGPURenderer({

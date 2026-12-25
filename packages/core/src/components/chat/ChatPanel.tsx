@@ -108,8 +108,8 @@ export const ChatPanel = ({ messages, characterName, startCollapsed = false, doc
           position: 'absolute',
           ...sheetStyle,
           zIndex: 999,
-          background: 'var(--xr-glass-bg)',
-          backdropFilter: 'blur(var(--xr-glass-blur))',
+          background: 'var(--xr-rail-bg)',
+          backdropFilter: 'var(--xr-rail-filter)',
           // Collapsed to nothing, the border would still draw a line across the screen.
           border: isVisible ? '0.0625rem solid var(--xr-glass-border)' : 'none',
           overflow: 'hidden',

@@ -74,7 +74,8 @@ export class FaceCompositor {
   /** The rig this compositor is driving: the last one `applyTo` wrote to or `reset` closed. */
   private lastRig: FaceRig | null = null
 
-  private lastTrace: CompositorTrace = { regions: [], written: {}, releasing: [] }
+  /** What the last frame came to, for `trace`. */
+  private lastFrame = { regions: new Map<FaceRegion, RegionOwnership>(), written: new Map<string, number>() }
 
   constructor(layers: readonly LayerSpec[], options: FaceCompositorOptions = {}) {
     this.releaseTau = options.releaseTau ?? DEFAULT_RELEASE_TAU
@@ -207,11 +208,7 @@ export class FaceCompositor {
 
     for (const [key, value] of resolved) this.current.set(key, value)
 
-    this.lastTrace = {
-      regions: [...regionWinners.values()],
-      written: Object.fromEntries(resolved),
-      releasing: [...this.releasing.keys()]
-    }
+    this.lastFrame = { regions: regionWinners, written: resolved }
 
     return resolved
   }
@@ -270,12 +267,17 @@ export class FaceCompositor {
     this.releasing.clear()
     this.frame.clear()
     this.claims.clear()
-    this.lastTrace = { regions: [], written: {}, releasing: [] }
+    this.lastFrame = { regions: new Map(), written: new Map() }
   }
 
-  /** Last frame's arbitration, for the harness and for debugging. */
+  /** Last frame's arbitration, for the harness and for debugging. Put together only when asked for: no user ever needs it. */
   trace(): CompositorTrace {
-    return this.lastTrace
+    const { regions, written } = this.lastFrame
+    return {
+      regions: [...regions.values()],
+      written: Object.fromEntries(written),
+      releasing: [...this.releasing.keys()]
+    }
   }
 
   private requireLayer(layerId: string): LayerSpec {

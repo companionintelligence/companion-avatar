@@ -1,53 +1,68 @@
-import { useState, useEffect } from 'react'
-import { detectCapabilities, getRenderQuality, type DeviceCapabilities, type RenderQuality } from './RendererConfig'
+import { useSimpleStore } from '@hexafield/simple-store/react'
+import { useEffect, useMemo, useState } from 'react'
+
+import { isCaptureMode } from '../../../services/capture/captureMode'
+import { PictureState, pictureLevels, placeOf, rememberedPicture } from './pictureLevels'
+import { detectCapabilities, getRenderQuality, type RenderQuality } from './RendererConfig'
+
+/** The quality in the address, if it names one: ?quality=low, medium or high. It then stays that way. */
+const forcedQuality = () => (['low', 'medium', 'high'] as const).find((name) => name === new URLSearchParams(location.search).get('quality'))
 
 /**
- * Hook to detect and configure renderer based on device capabilities
+ * What the picture starts with: the level that worked on this device the last time, or that of its kind. Less than the latter
+ * only if more was too much. It may also have been the best for another screen.
+ */
+const firstPicture = (quality: RenderQuality) => {
+  const levels = pictureLevels(quality, window.devicePixelRatio || 1, window.innerWidth, window.innerHeight)
+  const own = placeOf({ pixelRatio: quality.pixelRatio, shadows: quality.useShadows }, levels)
+  const last = rememberedPicture()
+  const place = last ? placeOf(last, levels) : own
+  return levels[last?.full ? place : Math.max(place, own)]
+}
+
+/** Null when the device cannot be read. The scene then shows its fallback instead of taking the page down. */
+const readDevice = () => {
+  try {
+    const capabilities = detectCapabilities()
+    const forced = forcedQuality()
+    const ownQuality = getRenderQuality(capabilities, forced)
+    PictureState.set(forced || capabilities.isSoftwareRenderer || isCaptureMode() ? null : firstPicture(ownQuality))
+    return { capabilities, ownQuality }
+  } catch (error) {
+    console.error('Failed to detect capabilities:', error)
+    return { capabilities: null, ownQuality: null }
+  }
+}
+
+/**
+ * Hook to detect and configure renderer based on device capabilities. It answers on the first render, so the canvas is part
+ * of the first picture and nothing stands in for it.
+ *
+ * `quality` follows the device while the app runs. `startQuality` is where it began, for AdaptivePicture, and null where the
+ * quality is not to change: for a picture that is filmed, without a graphics card, or when the address names a quality.
  */
 export const useRendererConfig = () => {
-  const [capabilities, setCapabilities] = useState<DeviceCapabilities | null>(null)
-  const [quality, setQuality] = useState<RenderQuality | null>(null)
-  const [isLoading, setIsLoading] = useState(true)
+  // This also sets the picture, so it comes before the line that reads it.
+  const [{ capabilities, ownQuality }] = useState(readDevice)
+  const [picture] = useSimpleStore(PictureState)
 
   useEffect(() => {
-    let mounted = true
+    if (!capabilities) return
+    // Log capabilities for debugging
+    console.log('Device Capabilities:', {
+      // A tablet is also flagged mobile, so ask about the tablet first.
+      type: capabilities.isTablet ? 'Tablet' : capabilities.isMobile ? 'Mobile' : 'Desktop',
+      webGL2: capabilities.hasWebGL2,
+      dpr: capabilities.devicePixelRatio,
+      maxTexture: capabilities.maxTextureSize,
+      vendor: capabilities.vendorInfo
+    })
+  }, [capabilities])
 
-    const initialize = async () => {
-      try {
-        const caps = await detectCapabilities()
-        if (!mounted) return
+  const quality = useMemo(
+    () => ownQuality && picture ? { ...ownQuality, pixelRatio: picture.pixelRatio, useShadows: picture.shadows } : ownQuality,
+    [ownQuality, picture]
+  )
 
-        setCapabilities(caps)
-        const qualitySettings = getRenderQuality(caps)
-        setQuality(qualitySettings)
-        setIsLoading(false)
-
-        // Log capabilities for debugging
-        console.log('Device Capabilities:', {
-          // A tablet is also flagged mobile, so ask about the tablet first.
-          type: caps.isTablet ? 'Tablet' : caps.isMobile ? 'Mobile' : 'Desktop',
-          webGPU: caps.hasWebGPU,
-          webGL2: caps.hasWebGL2,
-          dpr: caps.devicePixelRatio,
-          maxTexture: caps.maxTextureSize,
-          vendor: caps.vendorInfo
-        })
-      } catch (error) {
-        console.error('Failed to detect capabilities:', error)
-        setIsLoading(false)
-      }
-    }
-
-    initialize()
-
-    return () => {
-      mounted = false
-    }
-  }, [])
-
-  return {
-    capabilities,
-    quality,
-    isLoading
-  }
+  return { capabilities, quality, startQuality: picture && ownQuality }
 }

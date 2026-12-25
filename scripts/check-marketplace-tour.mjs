@@ -38,7 +38,7 @@ try {
   await tap('Continue')
   await page.getByText('June · Scripted tour').waitFor()
   await page.locator('canvas[data-renderer]').first().waitFor()
-  await page.waitForFunction(()=>performance.getEntriesByType('resource').some(r=>r.name.endsWith('/Female_Adult_07.mid.glb')))
+  await page.waitForFunction(()=>performance.getEntriesByType('resource').some(r=>r.name.endsWith('/Female_Adult_07.hd.glb')))
   await page.waitForTimeout(4000)
   assert(assets.has('/assets/environments/bay07.glb'))
   const capture = async file=>{

@@ -47,7 +47,7 @@ test('desktop assets include every June clip, legal files and no private QA brid
   write('assets/environments/bay07.glb')
   write('assets/environments/bay07.wav')
   write('credits/react-ai-voice-avatar.txt')
-  write('assets/avatars/rocketbox/Female_Adult_07.mid.glb')
+  write('assets/avatars/rocketbox/Female_Adult_07.hd.glb')
   write('assets/animations/rocketbox/rocketbox-anims-female.glb')
   for (let i = 0; i < 11; i++) write('assets/environments/bay07/june-' + String(i).padStart(2,'0') + '.mp3')
   write('THIRD-PARTY-NOTICES.txt', 'react-ai-voice-avatar Rocketbox Kokoro-82M')

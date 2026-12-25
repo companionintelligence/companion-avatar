@@ -1,9 +1,10 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import type * as THREE from 'three'
 
+import type { HeadView } from './avatar/headLocate'
 import { canDolly, composeView, type CameraView, type Framing } from './bayFraming'
-import { xrFraming } from './xrFraming'
 import type { SceneConfig } from './sceneTypes'
+import { xrFraming } from './xrFraming'
 
 type Vec3 = [number, number, number]
 
@@ -29,18 +30,22 @@ const atScaleOne = ({ target, position }: CameraView, scale: number): CameraView
 }
 
 /**
- * Owns the scene camera. It starts on the config's view, moves in front of the avatar's head once that
- * is found, which is the view the app opens on, and `recenter` brings it back there. The config's
- * camera only stands in until then: it is behind a GLB avatar.
+ * Owns the scene camera. It moves in front of the avatar's head once that is found, which is the view
+ * the app opens on, and `recenter` brings it back there. The view given here only stands in until then,
+ * and may change with the shape of the window. In Bay 07 the camera then glides between the shots the
+ * visitor chooses, and `flatShiftX` moves what it looks at aside. A headset has neither.
  */
 export function useCameraFraming(
   camera: THREE.Camera | null,
   controlsRef: RefObject<FramingControls | null>,
   worldGroupRef: RefObject<THREE.Group | null>,
-  { cameraTarget, cameraPosition, environment, bayFraming = 'room' }: SceneConfig,
+  { cameraTarget, cameraPosition }: HeadView,
+  { environment, bayFraming = 'room' }: Pick<SceneConfig, 'environment' | 'bayFraming'> = {},
   flatShiftX = 0
 ) {
-  const [view, setView] = useState<CameraView>({ target: cameraTarget, position: cameraPosition })
+  const standIn = useMemo(() => ({ target: cameraTarget, position: cameraPosition }), [cameraTarget, cameraPosition])
+  const [headView, setView] = useState<CameraView | null>(null)
+  const view = headView ?? standIn
   const headViewRef = useRef<CameraView | null>(null)
 
   // Keep composition outside the saved view so recentering, changing aspect
@@ -50,6 +55,8 @@ export function useCameraFraming(
   const { position, target } = useMemo(() => composeView(view, shot, shift), [view, shot, shift])
   const previous = useRef<{ camera: THREE.Camera; shot: Framing; view: CameraView } | null>(null)
 
+  // Before the next frame. The controls may have been handed the new target already, and would turn a camera that is still
+  // in its old place towards it.
   useLayoutEffect(() => {
     // Never position the runtime-owned headset camera. Reapply the flat view on exit.
     const prior = previous.current
@@ -114,8 +121,8 @@ export function useCameraFraming(
 
   const recenter = useCallback(() => {
     // A new object each time: the camera has to move again even when the view held here has not changed.
-    setView({ ...(headViewRef.current ?? { target: cameraTarget, position: cameraPosition }) })
-  }, [cameraTarget, cameraPosition])
+    setView({ ...(headViewRef.current ?? standIn) })
+  }, [standIn])
 
   const origin = headViewRef.current
     ? xrFraming(view.target, view.position)

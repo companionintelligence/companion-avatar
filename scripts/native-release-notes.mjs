@@ -119,7 +119,6 @@ export function releaseNotes({ files, tag, version, commit, repo, server = 'http
   )
   line('- Voice input depends on the WebView\'s speech recognition, which the app WebViews may not offer. Text chat always works.')
   line('- No WebXR or immersive mode: it is not available in the apps\' WebViews. Use the website on a headset.')
-  line('- The 1970s datacenter diorama is in the apps, but nothing in them switches to it yet (on the web it is `?env=datacenter-1970s`).')
   line()
   line(
     'Your settings, including the server you pick, stay on the device, and chat goes only to the server you pick. ' +
