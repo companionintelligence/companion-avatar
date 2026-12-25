@@ -3,7 +3,7 @@ export { useLLMService } from './services/llm/llmService'
 export * from './services/llm/llmTypes'
 export { defaultLLMConfig, SYSTEM_PROMPT, AVAILABLE_LOCAL_MODELS } from './services/llm/config/llmConfig'
 export type { ActivationState, LLMConfig, LLMProvider } from './services/llm/config/llmConfig'
-export { useModelAnswers } from './services/llm/useModelAnswers'
+export { MODEL_NOTICE, useModelAnswers } from './services/llm/useModelAnswers'
 
 // Services - TTS (WhisperData is also in visemes, use tts version as canonical)
 export { useTTSService } from './services/tts/ttsService'
@@ -77,6 +77,7 @@ export { ConsentSheet } from './components/common/ConsentSheet'
 
 // Where to find help, when the person says that they may kill or hurt themselves
 export { CrisisHelp } from './components/common/CrisisHelp'
+export { closeCrisisHelp, crisisHelpOpen, offerCrisisHelp } from './services/crisis/crisisHelp'
 
 // Services - Reporting a reply
 export {
@@ -108,6 +109,13 @@ export { useJuneTalk, type JuneTalk } from './services/stt/useJuneTalk'
 export { Viewport3D } from './components/scene/Viewport3D'
 export { sceneConfig, sceneInAddress } from './components/scene/sceneTypes'
 export type { SceneConfig } from './components/scene/sceneTypes'
+export {
+  CRISIS_SIGN,
+  noticeSign,
+  paintSign,
+  SIGN_PIXELS_PER_METRE,
+  type Paragraph
+} from './components/scene/signs'
 export { AvatarModel } from './components/scene/avatar/AvatarModel'
 export { AvatarState } from './components/scene/avatar/avatarState'
 export {

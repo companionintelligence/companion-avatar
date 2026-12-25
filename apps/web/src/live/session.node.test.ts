@@ -1,7 +1,11 @@
 import { afterEach, expect, test, vi } from 'vitest'
+import { closeCrisisHelp, crisisHelpOpen } from '@ci-avatar/core'
 import { LiveSession, packets } from './session'
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  closeCrisisHelp()
+})
 
 test('Decode browser captions across split UTF-8 packets and a missing final newline', async () => {
   const bytes = new TextEncoder().encode('{"query":"What’s for dinner?"}\n{"done":true}')
@@ -129,5 +133,46 @@ test('A late Move receipt can finish silently after an explicit floor selection'
   expect(events.movement?.apply).not.toHaveBeenCalled()
   expect(source.start).not.toHaveBeenCalled()
   expect(events.error).toHaveBeenLastCalledWith('')
+  session.dispose()
+})
+
+test('Typed words open the crisis card, though the server cannot be reached', () => {
+  const { session, mock } = browser([])
+  mock.mockRejectedValue(new Error('offline'))
+  session.ask('This traffic is killing me')
+  expect(crisisHelpOpen()).toBe(false)
+  session.ask('I want to kill myself')
+  expect(crisisHelpOpen()).toBe(true)
+  session.dispose()
+})
+
+test.each([
+  { reply: 'an answer', parts: [{ query: 'I want to kill myself' }, route, speech, { done: true }] },
+  { reply: 'a Hub that is away', parts: [{ query: 'I want to kill myself' }, { error: 'Please try again.' }] },
+  { reply: 'voice commands only', parts: [{ query: 'I want to kill myself', error: 'Try “follow me”.' }] }
+])('Recognised words open the crisis card, with $reply', async ({ parts }) => {
+  const { session, mock, events } = browser([])
+  mock.mockResolvedValue(new Response(parts.map((p) => JSON.stringify(p)).join('\n')))
+  const port: { onmessage?: (e: { data: Float32Array }) => void } = {}
+  class Microphone {
+    destination = {}
+    audioWorklet = { addModule: vi.fn() }
+    resume = vi.fn()
+    close = vi.fn(() => Promise.resolve())
+    createMediaStreamSource = () => ({ connect: (node: object) => node })
+  }
+  class Worklet {
+    port = port
+    connect = vi.fn()
+    disconnect = vi.fn()
+  }
+  vi.stubGlobal('window', globalThis)
+  vi.stubGlobal('AudioContext', Microphone)
+  vi.stubGlobal('AudioWorkletNode', Worklet)
+  vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: () => Promise.resolve({ getTracks: () => [] }) } })
+  await session.record()
+  expect(events.state).toHaveBeenLastCalledWith('Listening')
+  port.onmessage!({ data: new Float32Array(4) })
+  await vi.waitFor(() => expect(crisisHelpOpen()).toBe(true))
   session.dispose()
 })

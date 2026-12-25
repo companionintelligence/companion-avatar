@@ -25,9 +25,10 @@ export function useModelAnswers(): boolean {
   return useSyncExternalStore(subscribe, snapshot, snapshot)
 }
 
+/** Said wherever an AI model answers. */
+export const MODEL_NOTICE = 'You are talking to an AI, not a person. It can be wrong.'
+
 /** Who answers, in words for the person. Keep it in sight wherever they can talk or type. */
 export function useAnswerNotice(): string {
-  return useModelAnswers()
-    ? 'You are talking to an AI, not a person. It can be wrong.'
-    : 'The replies here are scripted. No AI or person is answering.'
+  return useModelAnswers() ? MODEL_NOTICE : 'The replies here are scripted. No AI or person is answering.'
 }

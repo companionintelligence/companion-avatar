@@ -145,6 +145,12 @@
   overflow: auto;
   overflow-wrap: anywhere;
 }
+.live-notice {
+  margin: 0 0 10px;
+  font-size: 13px;
+  text-align: center;
+  text-wrap: balance;
+}
 .live-foot form > div {
   background: #02121dbf;
   border: 1px solid #d0ebe448;
@@ -234,6 +240,9 @@
   .live-cue p {
     font-size: 17px;
     margin-top: 3px;
+  }
+  .live-notice {
+    margin-bottom: 6px;
   }
 }
 

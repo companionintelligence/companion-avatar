@@ -30,9 +30,11 @@ export function closeCrisisHelp(): void {
 }
 
 const subscribe = (listener: () => void) => CrisisHelpStore.subscribe(listener)
-const snapshot = () => CrisisHelpStore.get()
 
 /** Whether the card is open. */
+export const crisisHelpOpen = (): boolean => CrisisHelpStore.get()
+
+/** Whether the card is open, for a component. */
 export function useCrisisHelp(): boolean {
-  return useSyncExternalStore(subscribe, snapshot, snapshot)
+  return useSyncExternalStore(subscribe, crisisHelpOpen, crisisHelpOpen)
 }
