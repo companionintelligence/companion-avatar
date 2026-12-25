@@ -10,7 +10,7 @@
     "dev:web": "pnpm --filter @ci-avatar/web dev",
     "dev:vision": "pnpm --filter @ci-avatar/vision-pro dev",
     "dev:vanilla": "pnpm --filter @ci-avatar/vanilla-client dev",
-    "ollama:serve": "sh -c 'OLLAMA_ORIGINS=\"${OLLAMA_ORIGINS:-https://avatar.ci.computer}\" ollama serve'",
+    "ollama:serve": "sh -c 'OLLAMA_ORIGINS=\"${OLLAMA_ORIGINS:-https://opencompanion.org,https://avatar.ci.computer}\" ollama serve'",
     "ollama:tunnel": "sh -c 'cloudflared tunnel --url \"${OLLAMA_HOST_URL:-http://localhost:11434}\" --http-host-header=\"localhost:11434\"'",
     "build": "pnpm -r build",
     "lint": "pnpm -r lint",

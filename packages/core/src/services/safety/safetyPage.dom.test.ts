@@ -24,7 +24,7 @@ const listed = (heading: string) =>
     return { places: row.querySelector('span')?.textContent, ...(call && { call }), ...(text && { text }) }
   })
 
-/** avatar.ci.computer/safety/ is a file of its own, so that anybody can read it without the app. */
+/** opencompanion.org/safety/ is a file of its own, so that anybody can read it without the app. */
 describe('the page about safety on the web', () => {
   it('has the numbers that the app shows', () => {
     expect(listed('crisis')).toEqual([...CRISIS_LINES, { places: 'Other countries' }])
@@ -40,7 +40,7 @@ describe('the page about safety on the web', () => {
   })
 
   it('can be found', () => {
-    const address = 'https://avatar.ci.computer/safety/'
+    const address = 'https://opencompanion.org/safety/'
     expect(page.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe(address)
     expect(publicFile('sitemap.xml')).toContain(`<loc>${address}</loc>`)
     expect(publicFile('llms.txt')).toContain(`](${address})`)

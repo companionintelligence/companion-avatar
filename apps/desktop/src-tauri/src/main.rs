@@ -150,6 +150,7 @@ mod tests {
             "tel:988",
             "sms:988",
             // The hosted web app is a website like any other: the app shows its bundled copy.
+            "https://opencompanion.org/",
             "https://avatar.ci.computer/",
         ] {
             let link = url(link);

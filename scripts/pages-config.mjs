@@ -12,7 +12,7 @@
  * same `APP_*` variable names as the nginx entrypoint so one set of env vars describes a
  * deployment however it is served.
  *
- * Why it matters for avatar.ci.computer: the Pages origin serves only static files, so
+ * Why it matters for opencompanion.org: the Pages origin serves only static files, so
  * there is no `/api/chat` there. The backend is self-hosted and exposed over a Cloudflare
  * tunnel, which means `proxy_url` must be an ABSOLUTE URL to that tunnel — and the only
  * way to set it without editing source is this file.

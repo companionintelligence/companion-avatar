@@ -15,7 +15,7 @@
   "tipi_version": 1,
   "version": "0.1.0",
   "source": "https://github.com/companionintelligence/companion-avatar",
-  "website": "https://avatar.ci.computer",
+  "website": "https://opencompanion.org",
   "exposable": true,
   "supported_architectures": [
     "arm64",

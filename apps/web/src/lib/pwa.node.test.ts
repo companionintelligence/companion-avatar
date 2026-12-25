@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 
 import { isKillSwitch, precacheFingerprint, publicFileFor, serviceWorkerFiles } from '../../../../scripts/check-pwa.mjs'
 
-// What makes avatar.ci.computer installable, checked against the files that ship: the web
+// What makes opencompanion.org installable, checked against the files that ship: the web
 // manifest, the head that points at it, the icons it names, the worker's precache list and
 // the response headers. Chrome offers to install an app only when all of that holds, and says
 // nothing when it does not, so an edit that quietly breaks it would otherwise go unnoticed.

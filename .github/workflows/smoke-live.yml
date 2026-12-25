@@ -14,7 +14,7 @@ on:
       url:
         description: The page to load
         required: false
-        default: https://avatar.ci.computer
+        default: https://opencompanion.org
       allow:
         description: Other origins the page may contact, comma-separated (for opt-in features; empty by default)
         required: false

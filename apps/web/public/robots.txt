@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://avatar.ci.computer/sitemap.xml
+Sitemap: https://opencompanion.org/sitemap.xml

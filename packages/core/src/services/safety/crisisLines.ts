@@ -21,7 +21,7 @@ export const CRISIS_LINES: readonly Helpline[] = [
 export const OTHER_LINES_URL = 'https://findahelpline.com'
 
 /** What SafetySheet says, in more words and for everybody (apps/web/public/safety/index.html). */
-export const SAFETY_PAGE_URL = 'https://avatar.ci.computer/safety/'
+export const SAFETY_PAGE_URL = 'https://opencompanion.org/safety/'
 
 export const EMERGENCY_NUMBERS: readonly Helpline[] = [
   { places: 'United States, Canada', call: '911' },
