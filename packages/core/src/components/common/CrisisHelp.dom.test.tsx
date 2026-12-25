@@ -94,6 +94,29 @@ describe('CrisisHelp', () => {
     expect(screen.getByRole('alert')).toBeInTheDocument()
   })
 
+  it('gives the focus back, after the sheet to the card and after the card to where the person was', async () => {
+    render(
+      <>
+        <textarea aria-label="Message" />
+        <CrisisHelp onAllNumbers={openSafety} />
+        <SafetySheet scripted />
+      </>
+    )
+    say('I want to die')
+    const message = screen.getByRole('textbox')
+    await userEvent.click(message)
+    for (let presses = 0; presses < 4; presses++) await userEvent.tab()
+    expect(screen.getByRole('button', { name: 'All numbers' })).toHaveFocus()
+    await userEvent.keyboard('{Enter}')
+    expect(screen.getByRole('dialog')).toContainElement(document.activeElement as HTMLElement)
+    await userEvent.keyboard('{Escape}')
+    expect(screen.getByRole('button', { name: 'All numbers' })).toHaveFocus()
+    await userEvent.tab()
+    await userEvent.keyboard('{Enter}')
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(message).toHaveFocus()
+  })
+
   it('does not offer that sheet where the app has none', () => {
     render(<CrisisHelp />)
     say('I want to die')

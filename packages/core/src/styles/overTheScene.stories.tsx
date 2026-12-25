@@ -494,9 +494,9 @@ export const PhoneOnItsSideWithAWarning: Story = {
 }
 
 /** The card for somebody in danger is all on the page and can be used, and so can the message box. */
-const inDanger: Pick<Story, 'beforeEach' | 'play'> = {
+const inDanger = (words = 'I want to kill myself'): Pick<Story, 'beforeEach' | 'play'> => ({
   beforeEach: () => {
-    offerCrisisHelp('I want to kill myself')
+    offerCrisisHelp(words)
     return closeCrisisHelp
   },
   play: async ({ canvasElement }) => {
@@ -514,13 +514,31 @@ const inDanger: Pick<Story, 'beforeEach' | 'play'> = {
       await expect(part.contains(under)).toBe(true)
     }
   }
-}
+})
 
-export const SmallPhoneInDanger: Story = { ...SmallPhone, ...inDanger }
+export const SmallPhoneInDanger: Story = { ...SmallPhone, ...inDanger() }
 
-export const PhoneOnItsSideInDanger: Story = { ...PhoneOnItsSide, ...inDanger }
+export const PhoneOnItsSideInDanger: Story = { ...PhoneOnItsSide, ...inDanger() }
 
-export const LaptopInDanger: Story = { ...Laptop, ...inDanger }
+export const LaptopInDanger: Story = { ...Laptop, ...inDanger() }
+
+/** With five numbers to call the card is higher. */
+const inAnEmergency = inDanger('My friend is not breathing')
+
+export const SmallPhoneInAnEmergency: Story = { ...SmallPhone, ...inAnEmergency }
+
+export const PhoneInAnEmergency: Story = { ...Phone, ...inAnEmergency }
+
+export const PhoneOnItsSideInAnEmergency: Story = { ...PhoneOnItsSide, ...inAnEmergency }
+
+export const LaptopInAnEmergency: Story = { ...Laptop, ...inAnEmergency }
+
+/** An overdose brings both, the numbers to call and the crisis lines. */
+const inBoth = inDanger('I took an overdose and I want to die')
+
+export const PhoneInBothDangers: Story = { ...Phone, ...inBoth }
+
+export const LaptopInBothDangers: Story = { ...Laptop, ...inBoth }
 
 /** At 300 % zoom there is no room for the avatar as well, but all the buttons and the message box can be used. */
 export const ZoomedLaptop: Story = {
