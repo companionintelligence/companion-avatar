@@ -2,11 +2,11 @@
 /**
  * cloudflare-domain.mjs — attach a custom hostname to the Cloudflare Pages project.
  *
- * Two things have to be true for https://avatar.ci.computer to serve this app, and the
+ * Two things have to be true for https://opencompanion.org to serve this app, and the
  * Pages dashboard does them as two separate clicks:
  *
  *   1. the Pages project must list the hostname as a custom domain, and
- *   2. the ci.computer zone must have a proxied CNAME for it pointing at <project>.pages.dev.
+ *   2. its zone must have a proxied CNAME for it pointing at <project>.pages.dev.
  *
  * This script ensures both, idempotently, so the deploy is reproducible and a rebuilt
  * project or a fresh zone does not need someone to remember the clicks. Run it as often
@@ -14,14 +14,14 @@
  *
  * Usage:
  *   CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... \
- *   node scripts/cloudflare-domain.mjs --project avatars --domain avatar.ci.computer
+ *   node scripts/cloudflare-domain.mjs --project avatars --domain opencompanion.org
  *
  *   --dry-run   report what would change without writing anything
  *
  * The API token needs three permissions, all scoped as narrowly as you like:
  *   Account → Cloudflare Pages → Edit      (read the project, add the custom domain)
  *   Zone    → DNS              → Edit      (create/update the CNAME)
- *   Zone    → Zone             → Read      (resolve ci.computer to its zone id)
+ *   Zone    → Zone             → Read      (resolve the hostname's zone to its id)
  *
  * Exit codes: 0 = ensured (or already correct), 1 = failed. Never partially "succeeds"
  * silently — a step that cannot complete is reported and exits non-zero.
@@ -48,8 +48,8 @@ export function parseArgs(argv) {
 
 /**
  * The zone is the registrable domain — the last two labels of the hostname
- * (avatar.ci.computer → ci.computer). Good enough for the *.ci.computer scheme this
- * repo deploys under; a multi-label public suffix would need the real PSL.
+ * (avatar.ci.computer → ci.computer, opencompanion.org → itself). Good enough for the two
+ * zones this repo deploys under; a multi-label public suffix would need the real PSL.
  */
 export function zoneNameFor(domain) {
   const labels = domain.split('.')
@@ -58,6 +58,29 @@ export function zoneNameFor(domain) {
     return domain
   }
   return labels.slice(-2).join('.')
+}
+
+/** The records that a CNAME cannot share its name with, so a new one has to take their place. */
+const ADDRESS_TYPES = ['A', 'AAAA', 'CNAME']
+
+/**
+ * What the DNS needs, given every record at the hostname: 'keep', 'create' or 'update' one record.
+ *
+ * At the top of a zone (opencompanion.org) the name also holds the zone's mail and verification
+ * records (MX, TXT, CAA), which Cloudflare lets stand beside a CNAME. They are nobody's address, so
+ * they are left out of this. Two or more address records are an error: a CNAME can replace one,
+ * and which of the others may go is not for a script to decide.
+ */
+export function planRecord(records, target) {
+  const addresses = (records ?? []).filter((record) => ADDRESS_TYPES.includes(record.type))
+  if (addresses.length > 1) {
+    const found = addresses.map((record) => `${record.type} ${record.content}`).join(', ')
+    throw new Error(`${addresses.length} address records hold ${addresses[0].name} (${found}). Remove the ones that are not wanted, then run this again.`)
+  }
+  const [record] = addresses
+  if (!record) return { action: 'create' }
+  const right = record.type === 'CNAME' && record.content === target && record.proxied === true
+  return { action: right ? 'keep' : 'update', record }
 }
 
 /**
@@ -106,7 +129,7 @@ async function main() {
     console.error(`[cf-domain] missing required input: ${missing.join(', ')}`)
     console.error(
       '[cf-domain] usage: CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... ' +
-        'node scripts/cloudflare-domain.mjs --project avatars --domain avatar.ci.computer'
+        'node scripts/cloudflare-domain.mjs --project avatars --domain opencompanion.org'
     )
     process.exit(1)
   }
@@ -154,9 +177,9 @@ async function main() {
   }
 
   const records = await cf(token, `/zones/${zone.id}/dns_records?name=${encodeURIComponent(domain)}`)
-  const existing = (records ?? [])[0]
+  const { action, record: existing } = planRecord(records, target)
 
-  if (!existing) {
+  if (action === 'create') {
     if (dryRun) {
       console.log(`${label} would create CNAME ${domain} → ${target} (proxied)`)
     } else {
@@ -166,7 +189,7 @@ async function main() {
       })
       console.log(`${label} created CNAME ${domain} → ${target} (proxied)`)
     }
-  } else if (existing.type === 'CNAME' && existing.content === target && existing.proxied === true) {
+  } else if (action === 'keep') {
     console.log(`${label} CNAME already correct (${domain} → ${target}, proxied)`)
   } else {
     // Something else holds the name. Repoint it rather than adding a second record,
