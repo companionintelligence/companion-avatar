@@ -91,6 +91,7 @@ export const recordShop: SceneSpec = {
           'favorites',
           'best',
           'what should i listen to',
+          'listening to',
           'kind of music',
           'something new',
           'something good',

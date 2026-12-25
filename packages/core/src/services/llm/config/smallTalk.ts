@@ -21,7 +21,7 @@ const phrases = {
     are you scripted, is this scripted, are you recorded, is this recorded, is this a recording,
     is that your real voice, how do you work, who made you, who made this, who built you, who created you,
     who programmed you, who wrote this, who taught you …, how did you …, how long have you …, can you hear me,
-    can you see me, can you understand me, are you listening, do you know me, do you remember …, can you remember …,
+    can you see me, can you understand me, ^are you listening, do you know me, do you remember …, can you remember …,
     will you remember …, have we met, have we met before, how old are you, when were you born, where are you from,
     where do you come from, where do you live, do you live here, are you married, do you have a family,
     do you have children, do you have kids, do you have friends, do you have feelings, do you sleep, do you dream`,

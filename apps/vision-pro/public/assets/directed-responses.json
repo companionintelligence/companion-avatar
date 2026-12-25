@@ -342,7 +342,7 @@
     {
       "triggers": [
         "can i talk to you", "can i speak to you", "can i use my voice", "can you hear me",
-        "do you hear me", "are you listening", "how do i talk", "how do i speak to you", "how do i use my voice",
+        "do you hear me", "^are you listening", "how do i talk", "how do i speak to you", "how do i use my voice",
         "how do i turn the microphone on", "turn on the microphone", "turn on the mic",
         "turn off the microphone", "why can not you hear me", "voice input", "is the microphone on",
         "is the mic on", "microphone", "mic"

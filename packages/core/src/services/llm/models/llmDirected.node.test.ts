@@ -152,6 +152,8 @@ describe('a reply without a model', () => {
       for (const question of [
         'Who can see Jupiter tonight?',
         'Do you keep bees?',
+        'What do you keep in there?',
+        'What are you listening to?',
         'What do you know about steel?',
         'How do I get out of a bad mood?'
       ])

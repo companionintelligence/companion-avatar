@@ -106,8 +106,8 @@ const greetings = 'bye cheers goodbye goodnight hello hey hi hiya howdy sorry th
 /** Words that open and close a message. They matter only in one that says nothing else. */
 const courtesies = new Set([...greetings, ...'ah er hmm no oh okay right sure uh um well yes'.split(' ')])
 
-/** Words that lead into the next one and give it another sense: "I can see you", "did you have a nice day?" */
-const leading = new Set('a can could did do i if me must should they to us we when who you'.split(' '))
+/** Words that lead into the next one and give it another sense: "I can see you", "What are you listening to?" */
+const leading = new Set('a can could did do i if me must should they to us we what when who you'.split(' '))
 
 /** What a message says, one thing after the other. A greeting is one, even with no full stop after it. */
 export const sayings = (message: string): string[] =>

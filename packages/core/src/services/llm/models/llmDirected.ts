@@ -103,6 +103,9 @@ const alike = new RegExp(
   'i'
 )
 
+/** "What do you keep in there?" is about a cupboard, and not about what the app keeps of somebody. */
+const ofTheRoom = /\b(?:keep|store|save) (?:in|on|under|behind) (?:here|there|it|this|that)\b/i
+
 /**
  * Whether somebody asks what is seen, heard or kept of them, how to be heard, or how to leave. In a scene the question
  * must be nothing else, or "Who can see Jupiter?" would be one. In the visitor's own room the camera is on, and more may
@@ -110,7 +113,7 @@ const alike = new RegExp(
  */
 async function isForAnyHost(message: string, name?: string): Promise<boolean> {
   const here = inRealRoom()
-  if (!here && !alike.test(message)) return false
+  if (!here && (!alike.test(message) || ofTheRoom.test(message))) return false
   // Without the shared answers a host still has a script.
   const shared = await loadDirectedResponses().catch(() => undefined)
   const group = shared && findGroup(message, shared, name?.toLowerCase(), here ? 1 : 0)
