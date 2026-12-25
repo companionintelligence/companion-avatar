@@ -31,6 +31,8 @@ export function initTelemetry() {
     release: import.meta.env.VITE_SENTRY_RELEASE || undefined,
     // Interaction timings name the element that was clicked. A click on the card that says where to find help stays private.
     integrations: [Sentry.browserTracingIntegration({ enableInp: false })],
+    // So does the list of what was clicked. beforeSend takes it off errors, but page timings do not pass through there.
+    maxBreadcrumbs: 0,
     tracesSampleRate: Number(import.meta.env.VITE_SENTRY_TRACES_SAMPLE_RATE ?? 0.1),
     enableMetrics: import.meta.env.VITE_SENTRY_ENABLE_METRICS !== 'false',
     enableLogs: import.meta.env.VITE_SENTRY_ENABLE_LOGS !== 'false',
