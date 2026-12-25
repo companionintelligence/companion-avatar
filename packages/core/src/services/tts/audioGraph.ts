@@ -13,6 +13,8 @@
  * playing the audio is a category error that happens to look like drift.
  */
 
+type Vec3 = [number, number, number]
+
 let context: AudioContext | null = null
 let analyser: AnalyserNode | null = null
 let panner: PannerNode | null = null
@@ -86,7 +88,9 @@ const near = (a: Place, b: Place, within: number) => Math.hypot(a.x - b.x, a.y -
  *
  * A walking avatar calls this every frame. `within` skips moves too small to hear, metres.
  */
-export function setVoicePosition(position: [number, number, number] | null, within = 0): void {
+export function setVoicePosition(position: Vec3 | null, within = 0): void {
+  // Every avatar says this as it appears. Without a panner there is nothing to undo, and building the graph takes a while.
+  if (!position && !panner) return
   if (position && panner && within && near({ x: position[0], y: position[1], z: position[2] }, voiceAt, within)) return
   const graph = getAudioGraph()
   if (!graph) return

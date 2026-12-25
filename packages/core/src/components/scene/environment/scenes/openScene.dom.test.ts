@@ -2,7 +2,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { inBay07 } from '../../../../services/llm/config/bay07'
 import { setSelectedAvatarModel } from '../../avatar/avatarState'
+import { sceneConfig } from '../../sceneTypes'
 import { keepScene, openScene } from './openScene'
+
+const usual = sceneConfig.environment
 
 const visit = (address: string) => window.history.replaceState({}, '', address)
 const app = () => vi.stubGlobal('Capacitor', { isNativePlatform: () => true })
@@ -19,7 +22,7 @@ describe('an app', () => {
   it('opens in the room it was left in, although a character was chosen before', () => {
     app()
     setSelectedAvatarModel('/assets/avatars/saved.glb')
-    expect(openScene()).toBeUndefined()
+    expect(openScene()?.id).toBe(usual)
     visit('/?env=kitchen')
     keepScene('kitchen')
     relaunch()
@@ -38,7 +41,7 @@ describe('an app', () => {
     // This page is still the kitchen.
     expect(openScene()?.id).toBe('kitchen')
     relaunch()
-    expect(openScene()).toBeUndefined()
+    expect(openScene()?.id).toBe(usual)
   })
 
   it('stays in the first room when a character is chosen in it', () => {
@@ -60,17 +63,17 @@ describe('an app', () => {
   it('is not lost when a room was renamed or removed since', () => {
     app()
     window.localStorage.setItem('ci_avatar_scene', 'cellar')
-    expect(openScene()).toBeUndefined()
+    expect(openScene()?.id).toBe(usual)
   })
 })
 
 describe('a web page', () => {
-  it('opens only what its address names', () => {
+  it('opens what its address names, or else the usual scene and never the last one', () => {
     visit('/?env=kitchen')
     keepScene('kitchen')
     expect(openScene()?.id).toBe('kitchen')
     visit('/')
-    expect(openScene()).toBeUndefined()
+    expect(openScene()?.id).toBe(usual)
     expect(window.localStorage.getItem('ci_avatar_scene')).toBeNull()
   })
 })

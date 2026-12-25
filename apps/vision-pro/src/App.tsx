@@ -42,9 +42,7 @@ import {
   defaultSTTConfig,
   defaultLLMConfig,
   sceneConfig,
-  useHasWebGPU,
   detectSurfaceSync,
-  presetFor,
   type SceneActions,
   type XRStore,
   type ActivationState,
@@ -55,12 +53,8 @@ import {
   type ConversationMessage
 } from '@ci-avatar/core'
 
-// Surface-aware render budget: on the WebSpatial Vision Pro container the UA matches
-// `visionOS|WebSpatial`, so this resolves to the vision-pro preset (DPR 1, foveation).
-// The same build falls back to desktop/mobile presets elsewhere.
-const surface = detectSurfaceSync()
-const renderPreset = presetFor(surface)
-const isSpatial = surface === 'vision-pro'
+// The WebSpatial Vision Pro container says `visionOS|WebSpatial` in its user agent. The same build runs in other browsers too.
+const isSpatial = detectSurfaceSync() === 'vision-pro'
 
 // Module-local: only `App` is imported from this file (see main.tsx).
 const config = {
@@ -234,11 +228,6 @@ export const App = () => {
   // The demo's lines are written in advance. Only a model's replies are generated, so only those can be reported.
   const repliesAreGenerated = llmSettings.llm_provider !== 'script'
 
-  const hasWebGPU = useHasWebGPU()
-  // Honor the platform preset: some surfaces (e.g. Quest browser) have immature WebGPU,
-  // so preferWebGPU gates the user toggle rather than forcing it everywhere.
-  const webGPUEnabled = appState.webGPUEnabled && hasWebGPU && renderPreset.preferWebGPU
-
   const lastReply = agent.state.messages.length
     ? agent.services.conversation.actions.getMessagebyId(agent.state.messages[agent.state.messages.length - 1])
     : null
@@ -318,7 +307,6 @@ export const App = () => {
           ttsService={agent.services.tts}
           setXRStore={setXRStore}
           onSceneActionsReady={setSceneActions}
-          webGPUEnabled={webGPUEnabled}
         />
         {scene && guideVisible && <SpatialGuide
           scene={scene}

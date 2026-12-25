@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { VRM_HUMAN_BONES, resolveBones } from '@ci-avatar/engine'
 import type { BoneSlot, NodeLike } from '@ci-avatar/engine'
 import { AvatarOptions } from '../../../components/scene/avatar/AvatarOptions'
+import { NAMED_SHAPES } from '../../../components/scene/avatar/vrmPrepare'
 import { ROSTER, characterName } from '../../characters'
 import { defaultEmoteConfig } from '../configs/emoteConfig'
 import { initializeEmoteState } from '../emoteService'
@@ -41,12 +42,17 @@ interface GltfNode {
   scale?: number[]
 }
 
+/** A mesh or a part of one, with the names of its face shapes. */
+interface Named {
+  extras?: { targetNames?: string[] }
+}
+
 interface GltfJson {
   nodes?: GltfNode[]
   scene?: number
   scenes?: Array<{ nodes?: number[] }>
   skins?: Array<{ joints: number[] }>
-  meshes?: Array<{ extras?: { targetNames?: string[] } }>
+  meshes?: Array<Named & { primitives: Named[] }>
   buffers?: Array<{ uri?: string; byteLength: number }>
   extensions?: {
     VRM?: {
@@ -153,10 +159,15 @@ describe('the avatar catalog', () => {
     const notes = new Map(ROSTER.flatMap(({ avatars }) => avatars.map(({ source, note }) => [source, note] as const)))
     for (const file of files) {
       const { meshes = [], extensions } = readGltfJson(`${AVATARS}${file}`)
-      const shapes = new Set(meshes.flatMap(({ extras }) => extras?.targetNames ?? []))
+      const shapes = new Set(
+        meshes.flatMap(({ extras, primitives }) => [extras, ...primitives.map((part) => part.extras)].flatMap((names) => names?.targetNames ?? []))
+      )
       const expressions = extensions?.VRM?.blendShapeMaster?.blendShapeGroups
+      const found = [...shapes].some((shape) => NAMED_SHAPES.has(shape))
       const less = expressions?.every(({ binds }) => !binds?.length)
-        ? 'Body motion only'
+        ? found
+          ? 'Basic mouth motion'
+          : 'Body motion only'
         : !extensions?.VRM && shapes.size < 5
           ? 'Basic mouth motion'
           : undefined

@@ -16,14 +16,14 @@ export interface Shelf {
   avatars: readonly Choice[]
 }
 
-/** Avatars with less in their faces than the rest. The VRM files name expressions and bind them to nothing. */
+/**
+ * Avatars with less in their faces than the rest. Their files name expressions and bind them to nothing; vrmPrepare.ts
+ * binds Erik's to the few shapes that he has.
+ */
 const limits: Readonly<Record<string, string>> = {
   [AvatarOptions.Scout]: 'Body motion only',
-  [AvatarOptions.Erik]: 'Body motion only',
-  [AvatarOptions.Mira]: 'Body motion only',
-  [AvatarOptions.Brit]: 'Basic mouth motion',
-  [AvatarOptions.Liam]: 'Basic mouth motion',
-  [AvatarOptions['Liam in silver']]: 'Basic mouth motion'
+  [AvatarOptions.Erik]: 'Basic mouth motion',
+  [AvatarOptions.Mira]: 'Body motion only'
 }
 
 const choices = (avatars: Readonly<Record<string, string>>, note?: string): Choice[] =>
@@ -42,7 +42,7 @@ const isDrawn = ({ source }: Choice) => source.endsWith('.vrm') && source !== Av
 /** Every avatar there is to choose, each once, in the groups the settings show them in. */
 export const ROSTER: readonly Shelf[] = [
   { title: 'People', avatars: cast.filter((avatar) => !isCompanion(avatar)) },
-  { title: 'Companion and orbs', avatars: [...cast.filter(isCompanion), ...choices(ORB_AVATAR_OPTIONS)] },
+  { title: 'Companion and shapes', avatars: [...cast.filter(isCompanion), ...choices(ORB_AVATAR_OPTIONS)] },
   { title: 'More people', avatars: others.filter((avatar) => !isDrawn(avatar)) },
   {
     title: 'Illustrated',
@@ -56,5 +56,5 @@ export const ROSTER: readonly Shelf[] = [
  */
 export const portraitOf = (source: string): string | undefined =>
   characterName(source) && !source.startsWith('https:')
-    ? `/assets/avatars/portraits-01/${source.replace(/^.*\/|\.(glb|vrm)$/g, '').replace(':', '-')}.webp`
+    ? `/assets/avatars/portraits-02/${source.replace(/^.*\/|\.(glb|vrm)$/g, '').replace(':', '-')}.webp`
     : undefined

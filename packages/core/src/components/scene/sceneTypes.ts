@@ -7,13 +7,10 @@ import type { EnvironmentPreset } from "./environment/environmentTypes"
 export interface SceneConfig {
   near: number
   far: number
-  cameraPosition: [number, number, number]
-  cameraTarget: [number, number, number]
   background?: number
   enableAxes?: boolean
   roomLighting?: boolean
-  /** Which built environment (if any) surrounds the avatar. Defaults to 'none' — the
-   *  plain studio viewport — so existing callers are unaffected. */
+  /** Which built environment surrounds the avatar. Left out, it is 'none': the plain studio. */
   environment?: EnvironmentPreset
   /** Flat-screen Bay 07 composition. Immersive cameras always track the viewer. */
   bayFraming?: 'room' | 'full' | 'mid' | 'upper' | 'head'
@@ -38,13 +35,13 @@ export interface LightConfig {
   position?: [number, number, number]
 }
 
+/** What the apps open on: the mainframe hall. */
 export const sceneConfig: SceneConfig = {
   near: 0.1,
   far: 100,
-  cameraPosition: [0, 1.8, -2],
-  cameraTarget: [0, 1.5, 0],
   background: 0x1a1a1a,
-  roomLighting: true
+  roomLighting: true,
+  environment: 'datacenter-1970s'
 }
 
 export const defaultAvatarConfig: AvatarConfig = {

@@ -25,11 +25,11 @@ import { loadBody, loadClips } from './testing'
 // rest with bent elbows, a VRM 0.x model is authored facing the other way, Mira has hips twice as broad as
 // her shoulders, and the Companion has Mixamo's joints with axes of its own.
 const AVATARS = [
-  'avatars/rocketbox/Female_Adult_07.mid.glb',
-  'avatars/rocketbox/Male_Adult_07.mid.glb',
-  'avatars/25-1-3_CI_model_male_Greg.glb',
-  'avatars/25-1-3_CI_model_female_Ash.glb',
-  'avatars/rpm-mixamo-t-posed.glb',
+  'avatars/rocketbox/Female_Adult_07.hd.glb',
+  'avatars/rocketbox/Male_Adult_07.hd.glb',
+  'avatars/25-1-3_CI_model_male_Greg.hd.glb',
+  'avatars/25-1-3_CI_model_female_Ash.hd.glb',
+  'avatars/rpm-mixamo-t-posed.hd.glb',
   'avatars/vrm/workboy.vrm',
   'avatars/vrm/casualman.vrm',
   'avatars/vrm/kenji.vrm',
@@ -541,7 +541,7 @@ describe('a skeleton with a limb missing', () => {
 
 describe('a gesture coming in', { timeout: 30_000 }, () => {
   it('brings an arm round the way it set out, even once the other way is shorter', async () => {
-    const { rig, at, play } = await stage('avatars/25-1-3_CI_model_male_Greg.glb')
+    const { rig, at, play } = await stage('avatars/25-1-3_CI_model_male_Greg.hd.glb')
     const { quaternion: hanging, name } = rig.nodes.leftArm!
     const along = rig.joints.leftForeArm!.from.clone().normalize()
     const rolled = (angle: number) =>
@@ -557,7 +557,7 @@ describe('a gesture coming in', { timeout: 30_000 }, () => {
 
 describe('a hand that is all at once inside the body', { timeout: 30_000 }, () => {
   it('comes out quickly, and without a leap', async () => {
-    const { shape, at, play } = await stage('avatars/25-1-3_CI_model_male_Greg.glb')
+    const { shape, at, play } = await stage('avatars/25-1-3_CI_model_male_Greg.hd.glb')
     // As at a chin, which a finger can be just under in one frame and well inside in the next.
     let skin = -Infinity
     shape.push = (_figure, point) => {
@@ -578,7 +578,7 @@ describe('a hand that is all at once inside the body', { timeout: 30_000 }, () =
 
 describe('a leg that comes out of straight', { timeout: 30_000 }, () => {
   it('bends its knee little by little', async () => {
-    const { rig } = await loadBody('avatars/25-1-3_CI_model_male_Greg.glb')
+    const { rig } = await loadBody('avatars/25-1-3_CI_model_male_Greg.hd.glb')
     // The feet come up a millimetre at a time, from out of reach to well within it.
     const knees = Array.from({ length: 60 }, (_, i) => {
       const figure = new Figure(rig)
@@ -598,7 +598,7 @@ describe('a leg that comes out of straight', { timeout: 30_000 }, () => {
 
 describe('Shape', { timeout: 30_000 }, () => {
   it('lets a hand out of the body at the front, on its own side', async () => {
-    const { root, rig } = await loadBody('avatars/rocketbox/Female_Adult_07.mid.glb')
+    const { root, rig } = await loadBody('avatars/rocketbox/Female_Adult_07.hd.glb')
     const shape = new Shape(rig, root)
     const figure = new Figure(rig)
     for (const joint of rig.order) figure.set(joint, rig.joints[joint]!.world)
@@ -703,7 +703,7 @@ describe('gestures from another skeleton', { timeout: 30_000 }, () => {
 
   it('leaves a clip as it is on the skeleton it was made for', async () => {
     const source = await loadClips('animations/rocketbox/rocketbox-anims-female.glb')
-    const { rig } = await loadBody('avatars/rocketbox/Female_Adult_02.mid.glb')
+    const { rig } = await loadBody('avatars/rocketbox/Female_Adult_02.hd.glb')
     const animation = source.animations.find(({ name }) => name === 'wave')!
     const take = takeOf(animation, female.rig)
     const clip = new Retarget(female.rig, rig).clip(take, 'wave')

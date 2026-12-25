@@ -12,6 +12,17 @@
  * The noise is written here rather than copied: a sin hash, unit gradients and a quintic fade.
  */
 
+import { ORB_MAX_RINGS } from './orbMotion'
+
+/** The size in pixels of a point `metres` across, at `depth` metres from the camera. For vertex shaders. */
+export const ORB_POINT_SIZE = /* glsl */ `
+uniform float uHalfHeight;
+
+float orbPointSize(float metres, float depth) {
+  return metres * uHalfHeight * projectionMatrix[1][1] / depth;
+}
+`
+
 /** Ridged-noise building blocks shared by the ball's fragment shader. */
 const NOISE = /* glsl */ `
 float orbHash(vec3 p) {
@@ -51,7 +62,7 @@ vec3 orbTwist(vec3 p, float angle) {
 `
 
 /** Output chunks: tone mapping and the output colour space, which three resolves per render target. */
-const OUTPUT = /* glsl */ `
+export const ORB_OUTPUT = /* glsl */ `
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 `
@@ -110,7 +121,8 @@ void main() {
   // The core: a hot point at the centre that swells and whitens with the voice.
   float coreSize = 0.24 + 0.08 * uVoice;
   float core = exp(-(edge * edge) / (coreSize * coreSize));
-  vec3 coreLight = mix(uBright, uHot, 0.45 + 0.3 * uVoice) * core * (0.5 + 0.9 * uVoice);
+  // Never darker than the 0.6 it covers up below, or the middle turns brown.
+  vec3 coreLight = mix(uBright, uHot, 0.45 + 0.3 * uVoice) * core * (0.8 + 0.6 * uVoice);
 
   // Filaments: ridged noise over direction from the centre, so each ridge is a sheet through the middle and reads as a
   // tendril reaching out from the core. Sampled at three depths along the ray, so they sit inside the ball.
@@ -134,7 +146,7 @@ void main() {
   float alpha = clamp(shellAlpha + 0.6 * core + 0.4 * filaments, 0.0, 1.0);
 
   gl_FragColor = vec4(colour * uOpacity, alpha * uOpacity);
-  ${OUTPUT}
+  ${ORB_OUTPUT}
 }
 `
 
@@ -167,15 +179,25 @@ void main() {
   vec3 colour = (uBright * inner * 0.7 + uMid * outer * 0.45 + uDeep * outer * 0.25) * uGlow;
   float alpha = (inner * 0.3 + outer * 0.1) * min(uGlow, 1.5);
   gl_FragColor = vec4(colour * uOpacity, alpha * uOpacity);
-  ${OUTPUT}
+  ${ORB_OUTPUT}
 }
 `
 
-/** Matches ORB_MAX_RINGS in orbMotion.ts; the ring uniform array is this long. */
-export const ORB_RING_SLOTS = 6
+/** A soft dark patch, darkest in the middle: what a glowing avatar needs behind it in a bright room. */
+export const ORB_SHADE_FRAGMENT = /* glsl */ `
+uniform float uShade;
+uniform float uOpacity;
+varying vec2 vUv;
+
+void main() {
+  vec2 p = 2.0 * vUv - 1.0;
+  float inside = max(0.0, 1.0 - dot(p, p));
+  gl_FragColor = vec4(0.0, 0.0, 0.0, uShade * uOpacity * inside * inside);
+}
+`
 
 export const ORB_RINGS_FRAGMENT = /* glsl */ `
-uniform vec2 uRings[${ORB_RING_SLOTS}];
+uniform vec2 uRings[${ORB_MAX_RINGS}];
 uniform float uOpacity;
 uniform vec3 uBright;
 uniform vec3 uHot;
@@ -186,7 +208,7 @@ void main() {
   float d = length(vUv - 0.5) * 2.0;
   if (d >= 1.0) discard;
   float light = 0.0;
-  for (int i = 0; i < ${ORB_RING_SLOTS}; i++) {
+  for (int i = 0; i < ${ORB_MAX_RINGS}; i++) {
     vec2 ring = uRings[i];
     if (ring.y <= 0.0) continue;
     float age = ring.x;
@@ -199,7 +221,7 @@ void main() {
   }
   vec3 colour = mix(uBright, uHot, 0.2) * light;
   gl_FragColor = vec4(colour * uOpacity, clamp(light * 0.25, 0.0, 1.0) * uOpacity);
-  ${OUTPUT}
+  ${ORB_OUTPUT}
 }
 `
 
@@ -209,7 +231,7 @@ attribute vec4 aSeed; // x: phase, y: speed, z: radius, w: tilt; all 0..1
 uniform float uOrbit;
 uniform float uFlow;
 uniform float uVoice;
-uniform float uPointScale;
+${ORB_POINT_SIZE}
 
 varying float vLight;
 
@@ -229,7 +251,7 @@ void main() {
   float twinkle = 0.5 + 0.5 * sin(uFlow * (3.0 + 4.0 * aSeed.y) + aSeed.x * 47.0);
   vLight = twinkle * (1.0 - smoothstep(1.6, 2.4, r));
   float worldSize = length(modelMatrix[0].xyz) * (0.05 + 0.05 * aSeed.z);
-  gl_PointSize = max(1.0, worldSize * uPointScale / -view.z);
+  gl_PointSize = max(1.0, orbPointSize(worldSize, -view.z));
 }
 `
 
@@ -248,6 +270,6 @@ void main() {
   float a = (1.0 - d) * (1.0 - d) * vLight;
   vec3 colour = mix(uBright, uHot, 0.3 + 0.5 * uSparkle) * a * (0.6 + 0.6 * uGlow);
   gl_FragColor = vec4(colour * uOpacity, a * 0.3 * uOpacity);
-  ${OUTPUT}
+  ${ORB_OUTPUT}
 }
 `

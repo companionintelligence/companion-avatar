@@ -6,7 +6,9 @@ import { act, render, screen } from '@testing-library/react'
 import ts from 'typescript'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { MachineRoomLight } from './MachineRoomLight'
 import { EnvironmentBoundary, STUDIO_HDRI_URL, StudioEnvironment } from './StudioEnvironment'
+import { angleCounts } from '../avatar/drawnLight'
 
 // The studio's HDRI used to come from a CDN when the scene mounted, and when that fetch failed the loader
 // threw. Nothing caught it, so the whole page went blank (avatar.ci.computer, 2026-11-24). Now the file ships
@@ -55,6 +57,37 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks()
+})
+
+// drei records a generated environment again whenever its children are new ones, and the scene renders with every piece of
+// a reply that arrives. That took three times as long as a picture without it, so the companion stuttered as it spoke.
+describe('A generated environment is given the same children, however often the scene renders', () => {
+  const given = () => new Set(drei.calls.filter((props) => !props.files).map((props) => props.children))
+
+  it('in the machine room', () => {
+    const { rerender } = render(<MachineRoomLight castShadow mapSize={1024} figure={1} toon={false} />)
+    rerender(<MachineRoomLight castShadow={false} mapSize={512} figure={1} toon={false} />)
+    expect(drei.calls).toHaveLength(2)
+    expect(given().size).toBe(1)
+  })
+
+  it('in the studio, when its file is missing', () => {
+    drei.fileFails = true
+    const { rerender } = render(<StudioEnvironment intensity={0.5} />)
+    drei.calls.length = 0
+    rerender(<StudioEnvironment intensity={0.5} />)
+    rerender(<StudioEnvironment intensity={0.5} />)
+    expect(drei.calls.length).toBeGreaterThan(1)
+    expect(given().size).toBe(1)
+  })
+})
+
+it('shows a drawn avatar in its own colours for as long as it is in the machine room', () => {
+  expect(angleCounts.value).toBe(1)
+  const { unmount } = render(<MachineRoomLight castShadow={false} mapSize={512} figure={1} toon />)
+  expect(angleCounts.value).toBe(0)
+  unmount()
+  expect(angleCounts.value).toBe(1)
 })
 
 describe('EnvironmentBoundary', () => {

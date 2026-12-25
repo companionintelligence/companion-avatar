@@ -16,7 +16,7 @@ import {
 } from 'three'
 import { describe, expect, it } from 'vitest'
 
-import { NORMALIZED_PREFIX, bindTracksToRawBones, captureBoneRests, isRestIdentity } from './vrmaRetarget'
+import { NORMALIZED_PREFIX, bindTracksToRawBones, captureBoneRests, centreHips, isRestIdentity } from './vrmaRetarget'
 
 // three-vrm carries a normalized pose onto the real bones in VRMHumanoid.update(). The app drives the real
 // bones with a mixer instead, so vrmaRetarget does that carrying when it builds a clip. These tests hold it
@@ -274,6 +274,31 @@ describe('vrmaRetarget: tracks that are not rotations of a bone', () => {
 
   it('reads no rests for bones that do not hang from the scene', () => {
     expect(captureBoneRests({ scene: new Object3D(), humanoid }).size).toBe(0)
+  })
+})
+
+describe('centreHips', () => {
+  const { humanoid } = loadVrm(`${AVATARS}vrm/workboy.vrm`)
+  const hips = humanoid.getRawBoneNode('hips')!.name
+  const [restX, , restZ] = humanoid.rawRestPose.hips!.position!
+  const pathOf = (track: VectorKeyframeTrack, axis: number) => Array.from(track.values).filter((_, i) => i % 3 === axis)
+  const middle = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length
+
+  it('puts the middle of the path over the avatar and keeps the sway and the height', () => {
+    const sway = [-0.02, 0.01, 0.03, -0.02]
+    const values = sway.flatMap((s, i) => [0.16 + s, 0.9 + 0.01 * i, 0.03 - s])
+    const track = new VectorKeyframeTrack(`${hips}.position`, [0, 1, 2, 3], values)
+    centreHips([track], humanoid)
+    expect(middle(pathOf(track, 0))).toBeCloseTo(restX, 5)
+    expect(middle(pathOf(track, 2))).toBeCloseTo(restZ, 5)
+    pathOf(track, 0).forEach((x, i) => expect(x - restX).toBeCloseTo(sway[i], 5))
+    pathOf(track, 1).forEach((y, i) => expect(y).toBeCloseTo(0.9 + 0.01 * i, 5))
+  })
+
+  it('leaves the other tracks of a clip alone, and a clip without a hips path', () => {
+    const chest = new VectorKeyframeTrack('Chest.position', [0, 1], [1, 2, 3, 4, 5, 6])
+    centreHips([chest], humanoid)
+    expect(Array.from(chest.values)).toEqual([1, 2, 3, 4, 5, 6])
   })
 })
 

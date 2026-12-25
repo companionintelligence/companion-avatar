@@ -4,7 +4,8 @@ import { resolveAvatarSource } from '@ci-avatar/engine'
 
 import { AvatarOptions } from '../AvatarOptions'
 import { CC0_AVATAR_SOURCES } from '../cc0Avatars'
-import { GREEN_ORB_PALETTE, ORB_AVATAR_OPTIONS, isOrbAvatarSource, orbPaletteFor } from './orbCatalog'
+import { ORB_BODIES } from './orbBodies'
+import { GREEN_ORB_PALETTE, ORB_AVATAR_OPTIONS, isOrbAvatarSource, orbDesignFor } from './orbCatalog'
 
 /** How light a tone is, from 0 for black to 1 for white (WCAG relative luminance). */
 const lightness = (tone: string) => {
@@ -24,6 +25,12 @@ describe('drawn avatars', () => {
       expect(Object.keys(AvatarOptions)).not.toContain(name)
       expect(Object.keys(CC0_AVATAR_SOURCES)).not.toContain(name)
     }
+  })
+
+  it('come in five designs, each with a body that is there', () => {
+    const bodies = Object.values(ORB_AVATAR_OPTIONS).map((source) => orbDesignFor(source).body)
+    expect(new Set(bodies)).toEqual(new Set(Object.keys(ORB_BODIES)))
+    for (const body of bodies) expect(ORB_BODIES[body]).toBeDefined()
   })
 
   it('resolve by name through the catalog the Settings avatar box uses', () => {
@@ -46,14 +53,17 @@ describe('drawn avatars', () => {
 
   it('draw in CI phthalo, and an unknown colour draws the green orb rather than nothing', () => {
     expect(GREEN_ORB_PALETTE.deep).toBe('#0a6358')
-    expect(orbPaletteFor('orb:green')).toBe(GREEN_ORB_PALETTE)
-    expect(orbPaletteFor('orb:mauve')).toBe(GREEN_ORB_PALETTE)
+    expect(orbDesignFor('orb:green').palette).toBe(GREEN_ORB_PALETTE)
+    expect(orbDesignFor('orb:mauve')).toBe(orbDesignFor('orb:green'))
+    expect(orbDesignFor('orb:toString')).toBe(orbDesignFor('orb:green'))
   })
 
-  it('climb from a dark tone to a nearly white one, each in colours of its own', () => {
-    const palettes = Object.values(ORB_AVATAR_OPTIONS).map(orbPaletteFor)
-    expect(new Set(palettes).size).toBe(palettes.length)
-    for (const { deep, mid, bright, hot } of palettes) {
+  it('climb from a dark tone to a nearly white one if they are orbs, each in colours of its own', () => {
+    const orbs = Object.values(ORB_AVATAR_OPTIONS).map(orbDesignFor).filter(({ body }) => body === 'ball')
+    expect(orbs.length).toBe(6)
+    expect(new Set(orbs.map(({ palette }) => palette.mid)).size).toBe(orbs.length)
+    for (const { palette } of orbs) {
+      const { deep, mid, bright, hot } = palette
       const light = [deep, mid, bright, hot].map(lightness)
       expect(light, deep).toEqual([...light].sort((a, b) => a - b))
       expect(light[0], deep).toBeLessThan(0.15)

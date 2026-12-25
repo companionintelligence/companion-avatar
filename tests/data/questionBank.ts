@@ -90,7 +90,7 @@ export const sceneOrders: Record<string, Record<string, readonly string[]>> = {
   },
   'datacenter-1970s': {
     'show alto': ['Show me the Xerox Alto'],
-    'show mouse': ['let me see the wooden mouse'],
+    'show ramac': ['let me see the first hard drive'],
     'go plugboard': ['Walk over to the plugboard']
   }
 }

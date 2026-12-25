@@ -169,7 +169,7 @@ Fetch a **Blender-4.5-compatible** release of
 
 ### 4. RPM reference body
 
-Nothing to install: the re-skin reads `assets/avatars/rpm-mixamo-t-posed.glb`, which has
+Nothing to install: the re-skin reads `rpm-mixamo-t-posed.glb` in this folder, which has
 the RPM/Mixamo rig and a body skinned to it. The T-poses of the RPM animation library
 (`masculine/glb/Masculine_TPose.glb`, `feminine/glb/Feminine_TPose.glb`) have the same
 rig, bone for bone.
@@ -234,7 +234,7 @@ run it against a bundler-only three install, `node --experimental-vm-modules
 pipeline/validate_avatar.mjs …` — but the binary fallback almost always makes
 that unnecessary.
 
-Verified against the shipping reference export `25-1-3_CI_model_male_Greg.glb`
+Verified against the reference export `25-1-3_CI_model_male_Greg.glb`, before the app's copy was rebuilt
 (PASS, 15/15 visemes · 35/35 ARKit · 8/8 bones) and a bare RPM T-pose (correctly
 FAILs — bones present, morphs absent).
 
@@ -261,8 +261,8 @@ What's DONE and verified:
 - **Face morphs** (`facemorphs.py`) — ✅ `load_facial_rig()` → `prepare_for_arkit('long')`
   gives 33/35 ARKit morphs; `eyesClosed`/`mouthSmile` synthesised; all 15 `viseme_*`
   derived from ARKit blends and baked as real morph targets.
-- **Strategy D re-skin** (`skeleton.py`) — ✅ FULL re-skin. Imports the in-tree
-  `rpm-mixamo-t-posed.glb`, which carries both the RPM armature AND a real skinned
+- **Strategy D re-skin** (`skeleton.py`) — ✅ FULL re-skin. Imports
+  `rpm-mixamo-t-posed.glb` from this folder, which carries both the RPM armature AND a real skinned
   reference body (`Wolf3D_Avatar`, 82 RPM-named groups). Data Transfer
   (POLYINTERP_NEAREST VGROUP_WEIGHTS) copies those weights onto the HumGen body,
   which is then bound to the RPM armature; eyes/teeth are rebound; the HG rig is
@@ -297,21 +297,26 @@ extract `VRM_Addon_for_Blender-*.zip`'s inner folder to
 **That file does not ship as it is.** The export poses HumGen's armature into a
 T-pose and runs `pose.armature_apply`, which moves the skeleton and not the mesh:
 the mesh stays in the A-pose, and raised arms stretch badly. Two vertices with no
-weights also come out on a stand-in joint at the origin. Both are repaired on the
-file, after it is optimized (the shoulder correctives come from the unoptimized
-one):
+weights also come out on a stand-in joint at the origin. Hair, brows, lashes,
+shoes and eyes lose their colours or their transparency, the lower teeth and the
+tongue do not follow the jaw, and 19 of the 52 ARKit names are missing. All of it
+is repaired on the file, after it is optimized (the shoulder correctives come from
+the unoptimized one):
 
 ```bash
 node scripts/optimize-vrm.mjs ~/humgen-aria-export.vrm ~/humgen-aria-optimized.vrm
-node scripts/rebind-aria-vrm.mjs ~/humgen-aria-optimized.vrm ~/humgen-aria-rebound.vrm \
+node scripts/rebind-aria-vrm.mjs ~/humgen-aria-optimized.vrm ~/humgen-aria-02.vrm \
   --correctives ~/humgen-aria-export.vrm
-node scripts/avatars/aria.mjs ~/humgen-aria-rebound.vrm assets/avatars/humgen-aria-03.vrm
+node scripts/repair-aria-vrm.mjs ~/humgen-aria-02.vrm assets/avatars/humgen-aria-03.vrm
 ```
 
-The last step repairs how she looks: hair, brows and lashes, the mouth shapes, the
-neckline and the materials. Both repair scripts have this body (`--seed 6`) written
-into them, so another human needs its own. `/assets/` is cached for a year: a changed
-avatar needs a new file name.
+Both repair scripts have this body (`--seed 6`) written into them, so another human
+needs its own. To fix the export itself: `pipeline/lib/vrm_export.py` bakes the hair
+with linear colours taken for sRGB, does not invert the masks of the scalp, brows and
+lashes, and makes them two-sided; `pipeline/mappings.py` has only 35 ARKit names and
+adds up whole sounds; `scripts/optimize-vrm.mjs` shrinks every mask to 256 px, which
+wipes out the strands. `/assets/` is cached for a year: a changed avatar needs a new
+file name.
 
 ### Verified io_scene_vrm 4.3.1 API + the hard-won gotchas
 

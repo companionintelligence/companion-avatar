@@ -49,7 +49,7 @@ describe('a tap past a desk', () => {
     expect(stopped(group, eyes, past)).toBe(true)
     // Over the desk and onto the floor behind it.
     const bare = furnished({ ...lab, things: [] })
-    expect(stopped(bare, eyes, place(lab, 'ramac'))).toBe(true)
+    expect(stopped(bare, eyes, place(lab, 'tape'))).toBe(true)
   })
 
   it('is stopped by nothing that the eyes are inside', () => {

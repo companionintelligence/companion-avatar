@@ -158,6 +158,29 @@ describe.each([
     }
   })
 
+  it('keeps its eyes on the lens while an idle animation moves the head', () => {
+    const rig = buildRig(data)
+    const faceOf = trackFace(rig)
+    placeCamera(rig, 0, 0)
+    step(rig.state, 600)
+
+    const rest = rig.head.quaternion.clone()
+    const sway = new Quaternion()
+    let worst = 0
+    // Six degrees to each side in four seconds, which is what the idle clips do
+    for (let frame = 1; frame <= 240; frame++) {
+      sway.setFromEuler(new Euler(0, MathUtils.DEG2RAD * 6 * Math.sin((frame / 240) * Math.PI * 2), 0))
+      rig.head.quaternion.copy(rest).multiply(sway)
+      rig.root.updateMatrixWorld(true)
+      step(rig.state)
+      rig.root.updateMatrixWorld(true)
+      for (const eye of [rig.leftEye, rig.rightEye]) {
+        worst = Math.max(worst, toDegrees * faceOf(eye).angleTo(towardCamera(rig, eye)))
+      }
+    }
+    expect(worst).toBeLessThan(1)
+  })
+
   it.each([60, -60])('turns the neck and the eyes toward a camera %i degrees to the side, and not past it', (azimuth) => {
     const rig = buildRig(data)
     const faceOf = trackFace(rig)

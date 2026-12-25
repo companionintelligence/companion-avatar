@@ -77,9 +77,9 @@ describe('AvatarPicker', () => {
 
   it('lets somebody change clothes, and they stay who they are', async () => {
     const onChoose = show(maya.source)
-    await userEvent.click(group('Clothes').getByRole('radio', { name: 'Green shirt' }))
-    expect(onChoose).toHaveBeenLastCalledWith(AvatarOptions['Rocketbox Female 01 Green'])
-    expect(chosen()).toEqual(['Green shirt ', 'Maya Kitchen companion'])
+    await userEvent.click(group('Clothes').getByRole('radio', { name: 'Rust shirt' }))
+    expect(onChoose).toHaveBeenLastCalledWith(AvatarOptions['Rocketbox Female 01 Rust'])
+    expect(chosen()).toEqual(['Rust shirt ', 'Maya Kitchen companion'])
 
     await userEvent.click(screen.getByRole('radio', { name: /^June/ }))
     expect(screen.queryByRole('radiogroup', { name: 'Clothes' })).toBeNull()
@@ -93,7 +93,7 @@ describe('AvatarPicker', () => {
 
     // Nobody in the next section is chosen. If the sections were one set, Tab would pass it by.
     await userEvent.tab()
-    expect(group('Companion and orbs').getAllByRole('radio')).toContain(document.activeElement)
+    expect(group('Companion and shapes').getAllByRole('radio')).toContain(document.activeElement)
   })
 
   it('says whose scene it is, where it is somebody’s', () => {

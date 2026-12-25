@@ -3,8 +3,8 @@ import type * as THREE from 'three'
 import { delta, distance, heading } from '@ci-avatar/engine/walk'
 
 import { StageState, director } from '../../services/stage'
+import type { HeadView } from './avatar/headLocate'
 import { canDolly, composeView, type CameraView, type Framing } from './bayFraming'
-import type { SceneConfig } from './sceneTypes'
 import { stageAnchors, type Anchors } from './stage/anchors'
 import { clearance, farthest } from './stage/clearance'
 import { carry, type Onlooker } from './stage/onlooker'
@@ -42,9 +42,9 @@ const sideOf = (camera: THREE.Vector3, view: Vec3, { start, now }: Anchors, worl
 }
 
 /**
- * Owns the scene camera. It starts on the config's view, moves in front of the avatar's head once that
- * is found, which is the view the app opens on, and `recenter` brings it back there. The config's
- * camera only stands in until then: it is behind a GLB avatar.
+ * Owns the scene camera. It moves in front of the avatar's head once that is found, which is the view
+ * the app opens on, and `recenter` brings it back there. The view given here only stands in until then,
+ * and may change with the shape of the window.
  *
  * The avatar may have walked off, turned, sat down or grown since. Views are kept as they are from its
  * place at the start of the scene, and are moved to wherever it is when they are used.
@@ -53,11 +53,14 @@ export function useCameraFraming(
   camera: THREE.Camera | null,
   controlsRef: RefObject<FramingControls | null>,
   worldGroupRef: RefObject<THREE.Group | null>,
-  { cameraTarget, cameraPosition, bayFraming = 'room' }: SceneConfig,
+  { cameraTarget, cameraPosition }: HeadView,
+  bayFraming: Framing = 'room',
   flatShiftX = 0,
   onlooker?: Onlooker
 ) {
-  const [view, setView] = useState<CameraView & { glide?: boolean }>({ target: cameraTarget, position: cameraPosition })
+  const standIn = useMemo(() => ({ target: cameraTarget, position: cameraPosition }), [cameraTarget, cameraPosition])
+  const [headView, setView] = useState<(CameraView & { glide?: boolean }) | null>(null)
+  const view: CameraView & { glide?: boolean } = headView ?? standIn
   const headViewRef = useRef<CameraView | null>(null)
 
   // Keep composition outside the saved view so recentering, changing aspect
@@ -70,6 +73,7 @@ export function useCameraFraming(
   const angle = useRef<number>(undefined)
   const anchors = useCallback(() => stageAnchors(worldGroupRef.current), [worldGroupRef])
 
+  // Before the next frame, or the controls would turn a camera that is still in its old place.
   useLayoutEffect(() => {
     // Never position the runtime-owned headset camera. Reapply the flat view on exit.
     const prior = previous.current
@@ -177,17 +181,17 @@ export function useCameraFraming(
   const recenter = useCallback(
     (glide = false) => {
       // A new object each time: the camera has to move again even when the view held here has not changed.
-      setView({ ...(headViewRef.current ?? { target: cameraTarget, position: cameraPosition }), glide })
+      setView({ ...(headViewRef.current ?? standIn), glide })
     },
-    [cameraTarget, cameraPosition]
+    [standIn]
   )
 
   /** Height of the avatar's head as it stands now, or sits, in the drawn world. */
   const headHeight = useCallback(() => {
     const { now } = anchors()
-    const head = headViewRef.current?.position[1] ?? cameraTarget[1]
+    const [, head] = (headViewRef.current ?? standIn).position
     return head * now.size + now.y
-  }, [anchors, cameraTarget])
+  }, [anchors, standIn])
 
   return { target, frameHead, recenter, headHeight }
 }

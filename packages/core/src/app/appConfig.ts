@@ -4,20 +4,18 @@ export interface AppConfig {
   microphone: boolean
   bargeInEnabled: boolean
   autoSubmitEnabled: boolean
-  webGPUEnabled: boolean
 }
 
 export const initialAppConfig: AppConfig = {
   microphone: false,
   bargeInEnabled: true,
-  autoSubmitEnabled: true,
-  webGPUEnabled: import.meta.env.VITE_WEBGPU_ENABLED !== 'false'
+  autoSubmitEnabled: true
 }
 
 export const SWITCHES_STORAGE_KEY = 'ci_avatar_switches'
 
 /** The settings that are kept. The microphone is not one of them: every visit starts with it off. */
-const switches = ['bargeInEnabled', 'autoSubmitEnabled', 'webGPUEnabled'] as const
+const switches = ['bargeInEnabled', 'autoSubmitEnabled'] as const
 
 function readSwitches(): Partial<AppConfig> {
   try {

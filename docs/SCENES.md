@@ -13,8 +13,8 @@ phone and desktop apps open in the scene they were left in, unless you have chos
 | Theo’s workshop | `workshop` | Theo | Bicycle, Wheel, Work lamp, Tool wall, Window | Turn the pedals, Spin the wheel, Light the lamp | Stool, Bench |
 | Iris’s observatory | `observatory` | Iris | Telescope, Orrery, Moon globe, Night sky, Star lantern | Start the drive, Start the planets, Light the lantern | Desk chair, Bench |
 | Felix’s record shop | `record-shop` | Felix | Bins, Turntable, Neon sign, Sleeves, Loudspeakers | Play a record, Light the sign | Armchair |
+| Machine room | `datacenter-1970s` | | RAMAC 305, Disk storage, Tape unit, Xerox Alto, CP-500, Plugboard, IBM 1401 | | |
 | Studio | `none` | | | | |
-| Research lab | `datacenter-1970s` | | RAMAC 305, Disk storage, Tape unit, Xerox Alto, CP-500, Wooden mouse, Plugboard, IBM 1401, Commodore PET boxes | | |
 
 <!-- /scenes -->
 

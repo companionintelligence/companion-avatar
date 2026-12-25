@@ -63,7 +63,7 @@ describe('a question to a host', () => {
   })
 
   it('is about the things alone in a scene without a host', () => {
-    expect(ask(lab, 'What is the mouse made of?')).toBe(lineOf(lab, 'mouse'))
+    expect(ask(lab, 'What is the plugboard for?')).toBe(lineOf(lab, 'plugboard'))
     expect(ask(lab, 'Who are you?')).toBeUndefined()
     expect(ask(sceneFor('none'), 'hello')).toBeUndefined()
   })

@@ -123,7 +123,8 @@ export async function llmCloud(params: LLMParams): Promise<LLMResult> {
 
       updateMessages?.(userMessage, cleanedResponse)
 
-      // A breath goes up to the next mark. The last one is final, so there must be words in it.
+      // A breath goes up to the next mark. The last one is final, so there must be words in it. A lookbehind would say
+      // that too, but it throws before iOS 16.4 and the app supports 15.
       const fragments = cleanedResponse.trimEnd().match(/[^.,!?]*[.,!?]|[^.,!?]+$/g) ?? []
       fragments.forEach((breath, index) => {
         if (responseCallback && breath.trim()) {

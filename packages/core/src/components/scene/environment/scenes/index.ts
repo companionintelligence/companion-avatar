@@ -1,9 +1,9 @@
 import type { EnvironmentPreset } from '../environmentTypes'
 import { bay07 } from './bay07'
 import { kitchen } from './kitchen'
+import { machineRoom } from './machineRoom'
 import { observatory } from './observatory'
 import { recordShop } from './recordShop'
-import { researchLab } from './researchLab'
 import type { SceneSpec } from './sceneSpec'
 import { studio } from './studio'
 import { workshop } from './workshop'
@@ -17,8 +17,8 @@ export const SCENES: readonly SceneSpec[] = [
   workshop,
   observatory,
   recordShop,
-  studio,
-  researchLab
+  machineRoom,
+  studio
 ]
 
 const byId = new Map(SCENES.map((scene) => [scene.id, scene]))

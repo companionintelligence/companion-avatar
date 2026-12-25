@@ -35,6 +35,7 @@ import {
   microphoneProblem,
   type MicrophoneProblem,
   connectionTargetFor,
+  isAtWork,
   useAgent,
   useRememberedConnection,
   useResponsiveLayout,
@@ -47,7 +48,7 @@ import {
   STTSettingsState,
   TTSSettingsState,
   sceneConfig,
-  useHasWebGPU,
+  useScreenAwake,
   type SceneActions,
   type SceneConfig,
   type ActivationState,
@@ -114,8 +115,9 @@ export const App = () => {
   useEffect(() => {
     if (scene) keepScene(scene.id)
   }, [scene])
-  // What the tab, a bookmark and a screen reader call the page.
-  const pageName = scene && scene.id !== 'none' ? `${scene.label} · Companion Avatar` : 'Companion Avatar'
+  // What the tab, a bookmark and a screen reader call the page. The usual scene goes by the name of the app.
+  const named = scene && ![sceneConfig.environment, 'none'].includes(scene.id)
+  const pageName = named ? `${scene.label} · Companion Avatar` : 'Companion Avatar'
   useEffect(() => {
     document.title = pageName
   }, [pageName])
@@ -271,11 +273,13 @@ export const App = () => {
     [stopAvatar]
   )
 
-  const hasWebGPU = useHasWebGPU()
-  const webGPUEnabled = appState.webGPUEnabled && hasWebGPU
   const [voiceStatus, setVoiceStatus] = useState<AvatarConversationStatus>('idle')
   const [voiceCaption, setVoiceCaption] = useState('')
   const [voiceAnalyser, setVoiceAnalyser] = useState<AnalyserNode | undefined>(undefined)
+  // Not `voiceStatus`: it stays at 'thinking' after a reply that no voice could speak, as in Android's web view, and it reads
+  // 'idle' after a pause in a slow reply, while the avatar talks on. The microphone counts for as long as it is on, also when
+  // nobody speaks, since a phone that locks itself stops listening.
+  useScreenAwake(appState.microphone || isAtWork(agent.state))
 
   const lastReply = agent.state.messages.length
     ? agent.services.conversation.actions.getMessagebyId(agent.state.messages[agent.state.messages.length - 1])
@@ -367,7 +371,6 @@ export const App = () => {
           ttsService={agent.services.tts}
           setXRStore={setXRStore}
           onSceneActionsReady={setSceneActions}
-          webGPUEnabled={webGPUEnabled}
         />
         {scene && tour ? !controlsOpen && <SceneConsole
           scene={scene}

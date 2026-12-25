@@ -42,15 +42,34 @@ export interface HeadLocateOptions {
   cameraTargetDrop: number
 }
 
-export interface HeadLocation {
-  /** The head's world position, after any VRM 0.x offset. */
-  headWorldPosition: THREE.Vector3
+/** What the camera looks at and where it stands. */
+export interface HeadView {
   cameraTarget: [number, number, number]
   cameraPosition: [number, number, number]
 }
 
 /** The front of each avatar by its head, as `facingFromEyes` found it. */
 const fronts = new WeakMap<THREE.Object3D, THREE.Vector3>()
+
+export interface HeadLocation extends HeadView {
+  /** The head's world position, after any VRM 0.x offset. */
+  headWorldPosition: THREE.Vector3
+}
+
+/** Metres from the floor to the head of most avatars, to within ten centimetres. */
+const USUAL_HEAD_HEIGHT = 1.6
+
+/**
+ * Where the camera should look and stand for an avatar that is still loading, going by where most heads are. The room is
+ * seen from there until locateAvatarHead has found the head, or it would jump when the avatar arrives.
+ */
+export const guessAvatarHead = ({ isVRM, cameraDistance, cameraTargetDrop }: HeadLocateOptions): HeadView => {
+  const x = isVRM ? VRM0_HEAD_OFFSET_X : 0
+  return {
+    cameraTarget: [x, USUAL_HEAD_HEIGHT - cameraTargetDrop, 0],
+    cameraPosition: [x, USUAL_HEAD_HEIGHT, cameraDistance]
+  }
+}
 
 /**
  * Which way the face looks: from the head toward the midpoint of its eye bones, flattened onto

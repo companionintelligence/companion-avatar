@@ -20,8 +20,7 @@ export const LogoOverlay = ({ logoSrc = '/assets/2024_CI__Logo_Banner_Color.svg'
     >
       <div
         style={{
-          background: 'linear-gradient(180deg, rgba(16,25,30,0.3) 0%, rgba(17,43,48,0.0) 100%)',
-          backdropFilter: 'blur(0.5rem)',
+          background: 'linear-gradient(180deg, rgba(16,25,30,0.5) 0%, rgba(17,43,48,0.3) 100%)',
           border: '0.0625rem solid rgba(255,255,255,0.08)',
           borderRadius: 'clamp(8px, 1.5vw, 12px)',
           padding: 'clamp(8px, 1.5vw, 12px) clamp(16px, 3vw, 24px)',

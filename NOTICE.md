@@ -44,7 +44,10 @@ the [Companion avatars](#companion-avatars), which are our own.
 **Distribution decision, 2026-11-14.** The owner, LifeScope Inc. (DBA Companion
 Intelligence), stated on 2026-11-14 that it has permission to redistribute
 these files, and decided that the desktop and Android apps ship all of
-`assets/` as it is. That permission is the owner's: it does not let anyone else
+`assets/` as it is. Files that were changed since then are marked below. The
+apps no longer carry the clips that no avatar plays, nor the machine models in
+`assets/props/`, which they show as part of the machine room. That permission is
+the owner's: it does not let anyone else
 extract or reuse the files outside this repository's own builds. For that, ask
 their authors.
 
@@ -59,10 +62,17 @@ Avatars made with Ready Player Me. Copyright Ready Player Me. Licensed under the
 Creative Commons Attribution-NonCommercial 4.0 International licence
 ([CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/)).
 
-`assets/avatars/25-1-3_CI_model_*.glb`, `LiamCES.glb`, `LiamCES2.glb`,
-`unbranded-woman-short-hair.glb` and `rpm-mixamo-t-posed.glb`. All but the last
-carry the glTF copyright "Ready Player Me". The last was re-exported with
-Blender with a Mixamo animation track added.
+`assets/avatars/25-1-3_CI_model_*.hd.glb` (eight files), `LiamCES.hd.glb`,
+`LiamCES2.hd.glb`, `unbranded-woman-short-hair.hd.glb` and
+`rpm-mixamo-t-posed.hd.glb`. All twelve are changed:
+[`scripts/rpm-materials.mjs`](scripts/rpm-materials.mjs) and
+[`scripts/rpm-hd.mjs`](scripts/rpm-hd.mjs) rebuilt them from the Avatar
+Creator's exports, and [`scripts/third-party/assets.mjs`](scripts/third-party/assets.mjs)
+says what it changed. All but the last carry the glTF copyright "Ready Player Me".
+
+`pipeline/rpm-mixamo-t-posed.glb`, which the Blender pipeline reads and no app
+ships, is one of those exports, re-exported with Blender with a Mixamo
+animation track added.
 
 ### VRM avatars
 
@@ -81,16 +91,23 @@ Blender with a Mixamo animation track added.
 
 `assets/avatars/humgen-aria-03.vrm` is Companion Intelligence's own avatar
 (authors: Companion Intelligence), made with Human Generator 3D under the Human
-Generator Asset License. Its embedded VRM 1.0 terms: author only, personal
+Generator Asset License, and repaired by Companion Intelligence with
+[`scripts/repair-aria-vrm.mjs`](scripts/repair-aria-vrm.mjs). Its embedded VRM 1.0 terms: author only, personal
 non-profit use, credit required, no redistribution, no modification.
 
 ### Microsoft Rocketbox avatars and clips
 
 The Rocketbox avatars and animation clips come from the Microsoft Rocketbox library, copyright (c) 2020 Microsoft, and are licensed under the MIT licence. The licence text is reproduced below, as the library's `LICENSE-ROCKETBOX.md` gives it. The owner's decision of 2026-11-14 above does not apply to these files: their MIT licence is what permits their use.
 
-`assets/avatars/rocketbox/` holds twelve avatars at the `mid` level (`Female_Adult_01`, `Female_Adult_02`, `Female_Adult_04`, `Female_Adult_07`, `Female_Adult_09`, `Female_Adult_13`, `Male_Adult_01`, `Male_Adult_05`, `Male_Adult_04`, `Male_Adult_07`, `Male_Adult_09` and `Male_Adult_13`), and `assets/animations/rocketbox/` holds the female and male clip sets, `rocketbox-anims-female.glb` and `rocketbox-anims-male.glb`. The files are unchanged from release v0.1.3 of [ch-bas/rocketbox-threejs](https://github.com/ch-bas/rocketbox-threejs) (tag commit `2ab4d4908ca0ec177dc9ff1c1b867de57c997c6f`), which converted the library to glTF. The library is [microsoft/Microsoft-Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) at commit `0943055db6ec570bcef9f2c8b41c9e5467c808f9`. The sha256 of each file is in [`scripts/third-party/assets.mjs`](scripts/third-party/assets.mjs). The conversion pipeline and loader of rocketbox-threejs are MIT licensed too; this app ships none of their code.
+`assets/avatars/rocketbox/` holds twelve avatars, and `assets/animations/rocketbox/` holds the female and male clip sets, `rocketbox-anims-female.glb` and `rocketbox-anims-male.glb`. All come from release v0.1.3 of [ch-bas/rocketbox-threejs](https://github.com/ch-bas/rocketbox-threejs) (tag commit `2ab4d4908ca0ec177dc9ff1c1b867de57c997c6f`), which converted the library to glTF. The library is [microsoft/Microsoft-Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) at commit `0943055db6ec570bcef9f2c8b41c9e5467c808f9`.
 
-Four of these avatars have a second file in the same folder, in other clothes: `Female_Adult_01.green-01.glb`, `Female_Adult_09.plum-01.glb`, `Male_Adult_07.navy-01.glb` and `Male_Adult_13.red-01.glb`. [`scripts/avatars/outfits.mjs`](scripts/avatars/outfits.mjs) changed the colour of one garment in each, and nothing else. They are under the same MIT licence.
+- The clip sets are unchanged release files.
+- The twelve avatars are changed. [`scripts/rocketbox-hd.mjs`](scripts/rocketbox-hd.mjs) rebuilt them from the release's `high` and `mid` levels, with a smoother mesh, the `high` level's textures (2048 px, but 1024 px for the hair of `Female_Adult_02`) and no reflection inside the mouth. [`scripts/companion-clothes.mjs`](scripts/companion-clothes.mjs) painted their clothes in Companion Intelligence's colours and put its mark or logo on four of them.
+- The Hologram avatar, `assets/avatars/drawn/hologram-01.bin`, is made of points of light taken from the rebuilt `Female_Adult_07` ([`scripts/hologram-points.mjs`](scripts/hologram-points.mjs)). The other drawn avatars are Companion Intelligence's own code and carry no third-party file.
+
+The sha256 of each file in the two `rocketbox/` folders is in [`scripts/third-party/assets.mjs`](scripts/third-party/assets.mjs). The conversion pipeline and loader of rocketbox-threejs are MIT licensed too; this app ships none of their code.
+
+Four of these avatars have a second file in the same folder, in other clothes: `Female_Adult_01.rust-01.glb`, `Female_Adult_09.plum-02.glb`, `Male_Adult_07.navy-02.glb` and `Male_Adult_13.blue-01.glb`. [`scripts/avatars/outfits.mjs`](scripts/avatars/outfits.mjs) changed the colour of one garment in each, and nothing else. They are under the same MIT licence.
 
 This project is not affiliated with or endorsed by Microsoft. The original authors ask researchers who use the avatars to consider citing: Gonzalez-Franco M, et al. (2020). *The Rocketbox Library and the Utility of Freely Available Rigged Avatars.* Frontiers in Virtual Reality 1:561558. doi:10.3389/frvir.2020.561558
 
@@ -122,7 +139,7 @@ where a script generates every vertex, bone and blend shape of it.
 
 ### Pictures of the avatars
 
-`assets/avatars/portraits-01/` holds one picture of each avatar and orb,
+`assets/avatars/portraits-02/` holds one picture of each avatar and orb,
 photographed in the app by
 [`scripts/avatars/portraits.mjs`](scripts/avatars/portraits.mjs). A picture is
 under the terms of the avatar that it shows. Those of the orbs are our own.
@@ -131,7 +148,8 @@ under the terms of the avatar that it shows. Those of the orbs are our own.
 
 - **Mixamo**: the 39 clips `assets/animations/*.glb` are Adobe Mixamo
   animations (each holds the track `Armature|mixamo.com|Layer0`), used under the
-  Adobe Mixamo terms.
+  Adobe Mixamo terms. `throw.glb` is changed: the body it was exported with is
+  taken out.
 - **Ready Player Me Animation Library**: the 7 clips in
   `assets/animations/rpm/feminine/`. Copyright (c) 2023 Ready Player Me OÜ,
   [Ready Player Me Animation Library License](https://github.com/readyplayerme/animation-library/blob/master/LICENSE.md).
@@ -184,25 +202,31 @@ SOFTWARE.
 
 ### Diorama props
 
-The 1970s-datacenter props in `assets/props/` are Sketchfab models under
+The machine models in `assets/props/` are Sketchfab models under
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), converted to GLB,
 rescaled and centred (`ibm-1401-mainframe.glb` also lost its backdrop). The
+apps do not carry these files. They carry the machine room that
+[`scripts/machine-room.py`](scripts/machine-room.py) builds from seven of them
+(marked with *), `assets/environments/machine-room-01.glb` and
+`machine-room-01.small.glb`: there the machines are cut down to the sides one
+can see, the IBM 1401, 2401 and 3350 are painted anew, and the light of the room
+is part of one picture that covers everything. The
 repository recorded only each model's source name (`docs/DIORAMA.md`); the
 authors were found by matching those names on Sketchfab on 2026-11-14.
 
 | File | Sketchfab model | Author |
 | --- | --- | --- |
-| `ibm-ramac-305.glb` | [IBM RAMAC 305 - FIRST HARD DRIVE - 1956](https://sketchfab.com/3d-models/ibm-ramac-305-first-hard-drive-1956-03f81005695944cca90ab1aecc11975a) | museudocomputador |
+| `ibm-ramac-305.glb` * | [IBM RAMAC 305 - FIRST HARD DRIVE - 1956](https://sketchfab.com/3d-models/ibm-ramac-305-first-hard-drive-1956-03f81005695944cca90ab1aecc11975a) | museudocomputador |
 | `ibm-1401-mainframe.glb` | [IBM 1401 - MAINFRAME - Date: 1959](https://sketchfab.com/3d-models/ibm-1401-mainframe-date-1959-0d5ead7d38c84a5c916b214c50ca0a77) | museudocomputador |
-| `ibm-1401-cpu.glb` | [IBM 1401 Central Processing Unit](https://sketchfab.com/3d-models/ibm-1401-central-processing-unit-62a34be60e0548bf938b52989f86136d) | maxdragon |
+| `ibm-1401-cpu.glb` * | [IBM 1401 Central Processing Unit](https://sketchfab.com/3d-models/ibm-1401-central-processing-unit-62a34be60e0548bf938b52989f86136d) | maxdragon |
 | `engelbart-mouse.glb` | [First Mouse - Douglas Engelbart - Date:1963](https://sketchfab.com/3d-models/first-mouse-douglas-engelbart-date1963-8f4a2b1d7fb6420191a77042bb275d15) | museudocomputador |
-| `plugboard.glb` | [Plugboard - "Ancient" Coding](https://sketchfab.com/3d-models/plugboard-ancient-coding-b483e91712804a7bb387969c6d054870) | museudocomputador |
+| `plugboard.glb` * | [Plugboard - "Ancient" Coding](https://sketchfab.com/3d-models/plugboard-ancient-coding-b483e91712804a7bb387969c6d054870) | museudocomputador |
 | `kenbak-1.glb` | [Kenbak-1 // First Personal Computer](https://sketchfab.com/3d-models/kenbak-1-first-personal-computer-bd931bcaf2094846a7708a5106ffd294) | museudocomputador |
-| `xerox-alto.glb` | [Xerox Alto - Son of Douglas Engelbart - 1973](https://sketchfab.com/3d-models/xerox-alto-son-of-douglas-engelbart-1973-fc49263ee9b94ea98caa11c65e663a90) | museudocomputador |
-| `ibm-3350-disk.glb` | [IBM 3350 "Madrid"](https://sketchfab.com/3d-models/ibm-3350-madrid-6d1b6c37642a44388c06992e0923f990) | maxdragon |
-| `ibm-2401-tape.glb` | [IBM 2401](https://sketchfab.com/3d-models/ibm-2401-61f8ce78c76b46dfade5ccc7ad020a1b) | maxdragon |
+| `xerox-alto.glb` * | [Xerox Alto - Son of Douglas Engelbart - 1973](https://sketchfab.com/3d-models/xerox-alto-son-of-douglas-engelbart-1973-fc49263ee9b94ea98caa11c65e663a90) | museudocomputador |
+| `ibm-3350-disk.glb` * | [IBM 3350 "Madrid"](https://sketchfab.com/3d-models/ibm-3350-madrid-6d1b6c37642a44388c06992e0923f990) | maxdragon |
+| `ibm-2401-tape.glb` * | [IBM 2401](https://sketchfab.com/3d-models/ibm-2401-61f8ce78c76b46dfade5ccc7ad020a1b) | maxdragon |
 | `ibm-3178-terminal.glb` | [IBM 3178](https://sketchfab.com/3d-models/ibm-3178-891ae8149d8547a5971381237d13e2e6) | probably maxdragon; mixlabshadow also has a model of that name (also CC BY 4.0) |
-| `prologica-cp500.glb` | [CP-500 - Prologica - TRS 80 Model III Clone](https://sketchfab.com/3d-models/cp-500-prologica-trs-80-model-iii-clone-63ac1d69330b4d0a9629b62b30a14c9b) | probably museudocomputador; a later upload of the same name by another account is under Sketchfab's Standard licence |
+| `prologica-cp500.glb` * | [CP-500 - Prologica - TRS 80 Model III Clone](https://sketchfab.com/3d-models/cp-500-prologica-trs-80-model-iii-clone-63ac1d69330b4d0a9629b62b30a14c9b) | probably museudocomputador; a later upload of the same name by another account is under Sketchfab's Standard licence |
 | `commodore-pet.glb` | Commodore PET | unknown: several Sketchfab models share the name, so the author and licence are not known |
 
 The props depict historical, trademarked hardware; the names belong to their
@@ -211,7 +235,8 @@ owners.
 ### Studio lighting
 
 One image, `assets/environments/studio_small_03_1k.hdr`, lights the studio and,
-more weakly, the other scenes: "Studio Small 03" by Greg Zaal, from
+more weakly, the other scenes, except the machine room:
+"Studio Small 03" by Greg Zaal, from
 [Poly Haven](https://polyhaven.com/a/studio_small_03), under
 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) (Poly Haven
 licenses all of its assets that way,

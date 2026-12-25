@@ -11,7 +11,7 @@ const app = fileURLToPath(new URL('../', import.meta.url))
 const out = resolve(process.argv[2])
 mkdirSync(out, { recursive: true })
 const assets = join(app, '../../assets')
-const bytes = readFileSync(join(assets, 'avatars/rocketbox/Female_Adult_07.mid.glb'))
+const bytes = readFileSync(join(assets, 'avatars/rocketbox/Female_Adult_07.hd.glb'))
 const data = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)).toString())
 const bin = 28 + bytes.readUInt32LE(12)
 const parse = async (b) =>

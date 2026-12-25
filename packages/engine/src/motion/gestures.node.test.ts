@@ -12,9 +12,9 @@ import { loadBody, loadClips } from './testing'
 // One avatar of every kind of skeleton in the app, and three of unusual build, because a clip that is made over well
 // for one can be broken on the next.
 const AVATARS = {
-  Rocketbox: 'avatars/rocketbox/Female_Adult_01.mid.glb',
-  Mixamo: 'avatars/25-1-3_CI_model_male_Greg.glb',
-  'Ready Player Me': 'avatars/rpm-mixamo-t-posed.glb',
+  Rocketbox: 'avatars/rocketbox/Female_Adult_01.hd.glb',
+  Mixamo: 'avatars/25-1-3_CI_model_male_Greg.hd.glb',
+  'Ready Player Me': 'avatars/rpm-mixamo-t-posed.hd.glb',
   'VRM 0': 'avatars/vrm/kenji.vrm',
   'VRM 1': 'avatars/humgen-aria-03.vrm',
   Companion: 'avatars/ci-companion-teal-01.glb',

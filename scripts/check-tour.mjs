@@ -75,7 +75,7 @@ try {
       await page.waitForFunction(() =>
         performance
           .getEntriesByType("resource")
-          .some((r) => r.name.endsWith("Female_Adult_07.mid.glb")),
+          .some((r) => r.name.endsWith("Female_Adult_07.hd.glb")),
       );
       await page.getByLabel("Camera framing").selectOption("room");
       await page.getByLabel("Camera framing").selectOption("upper");

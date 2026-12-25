@@ -33,7 +33,7 @@ try {
       await page.getByRole('button', { name: 'Continue', exact: true }).click()
       await picker.waitFor()
       await page.evaluate(async () => { await document.fonts.ready })
-      await page.waitForFunction(() => performance.getEntriesByType('resource').some(r => r.name.endsWith('Female_Adult_07.mid.glb')))
+      await page.waitForFunction(() => performance.getEntriesByType('resource').some(r => r.name.endsWith('Female_Adult_07.hd.glb')))
       const canvas = page.locator('canvas[data-renderer]').first()
       await canvas.waitFor()
       assert.equal(await canvas.locator('button, h2').count(), 0, 'Do not announce a failed renderer from a working canvas')

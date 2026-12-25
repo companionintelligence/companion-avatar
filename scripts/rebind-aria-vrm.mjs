@@ -31,8 +31,8 @@
  * which HumGen drives by this much when an arm is lifted to level (in that export only the dress has
  * values for it). Optional; base vertices must match.
  *
- * humgen-aria-02.vrm, which scripts/avatars/aria.mjs makes the shipped file out of, was built from the file it
- * replaces and the first export:
+ * humgen-aria-02.vrm, from which scripts/repair-aria-vrm.mjs builds the file that ships, was built from the one before
+ * it and the first export:
  *
  *   git show 09cbd26:assets/avatars/humgen-aria-01.vrm > in.vrm
  *   git show 716cbcd:assets/avatars/humgen-aria-01.vrm > unoptimized.vrm

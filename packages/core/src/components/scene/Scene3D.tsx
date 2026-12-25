@@ -1,8 +1,7 @@
-import { useSimpleStore } from '@hexafield/simple-store/react'
 import { OrbitControls } from '@react-three/drei'
 import { Canvas, useThree } from '@react-three/fiber'
 import { XR, type XRStore } from '@react-three/xr'
-import { memo, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { memo, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import * as THREE from 'three'
 import type { JuneTalk } from '../../services/stt/useJuneTalk'
 import type { SceneConfig } from './sceneTypes'
@@ -11,12 +10,16 @@ import type { useEmoteService } from '../../services/emote/useEmoteService'
 import type { useVisemeService } from '../../services/visemes/useVisemeService'
 import type { useTTSService } from '../../services/tts/ttsService'
 import { AvatarModel } from './avatar/AvatarModel'
-import { AvatarState, nobodyHere } from './avatar/avatarState'
+import { setAvatarShadows } from './avatar/avatarShadows'
+import { AvatarState, useNobodyHere, useSelectedModel } from './avatar/avatarState'
+import { guessAvatarHead, type HeadView } from './avatar/headLocate'
+import { isOrbAvatarSource } from './avatar/orb/orbCatalog'
 import { AvatarLightingRig } from '../avatar/AvatarLightingRig'
 import { isNativeShell } from '../../config/nativeShell'
 import { resolveAvatarScale } from '../avatar/avatarSizing'
 import { characterName } from '../../services/characters'
-import { awaitAvatar, direct, enterStage, leaveStage } from '../../services/stage'
+import { StageState, awaitAvatar, direct, enterStage, leaveStage } from '../../services/stage'
+import { MachineRoomLight } from './environment/MachineRoomLight'
 import { sceneFor } from './environment/scenes'
 import { Room } from './environment/scenes/rooms'
 import { EnvironmentBoundary, StudioEnvironment } from './environment/StudioEnvironment'
@@ -24,9 +27,10 @@ import { GraphicsFallback } from './GraphicsFallback'
 import { Scene3DNotice } from './Scene3DNotice'
 import { WebGLGate } from './WebGLGate'
 import { farthest } from './stage/clearance'
-import { Onlooker } from './stage/onlooker'
+import { Onlooker, carry, type Triple } from './stage/onlooker'
 import { Stage } from './stage/Stage'
 import { useCameraFraming } from './useCameraFraming'
+import { AdaptivePicture } from './rendering/AdaptivePicture'
 import { useRendererConfig } from './rendering/useRendererConfig'
 import { configureRenderer, createWebGLContext } from './rendering/RendererConfig'
 import type { DeviceCapabilities, RenderQuality } from './rendering/RendererConfig'
@@ -34,10 +38,16 @@ import { requestsWebGPU } from '../../utils/useHasWebGPU'
 import { desktopRenderer } from './rendering/guideRenderer'
 import { PostProcessing } from './rendering/PostProcessing'
 import { XREnhancements } from './rendering/XREnhancements'
+import { installSoftShadows } from './rendering/softShadows'
+import { installToneCurve } from './rendering/toneCurve'
+import { useContextReturns } from './rendering/useContextReturns'
 import { Headset } from './xr/Headset'
 import { PhoneBar } from './xr/PhoneBar'
 import { headset } from './xr/link'
 import { createHeadsetStore, useHeadset } from './xr/headsetStore'
+
+installToneCurve()
+installSoftShadows()
 
 interface Scene3DProps {
   talk?: JuneTalk
@@ -48,7 +58,6 @@ interface Scene3DProps {
   ttsService?: ReturnType<typeof useTTSService>
   setXRStore?: (store: XRStore) => void
   onSceneActionsReady?: (actions: SceneActions) => void
-  webGPUEnabled: boolean
 }
 
 export interface SceneActions {
@@ -57,11 +66,9 @@ export interface SceneActions {
   resize: (size: 'bigger' | 'smaller') => void
 }
 
-/** Says that what is beside it has loaded, or has failed to. */
-const Arrived = ({ then }: { then: (arrived: true) => void }) => {
-  useEffect(() => then(true), [then])
-  return null
-}
+/** Where an avatar stands in its own file. */
+const middle = { x: 0, y: 0, z: 0, yaw: 0, size: 1 }
+const stageSize = () => StageState.get().size
 
 const SceneContent = ({
   sceneConfig,
@@ -71,28 +78,46 @@ const SceneContent = ({
   animationService,
   ttsService,
   store,
-  webGPUEnabled,
   quality,
+  startQuality,
   capabilities,
   worldGroupRef,
-  setRecenterHandler,
-  onArrived
-}: Scene3DProps & { store: XRStore; quality: RenderQuality; capabilities: DeviceCapabilities; worldGroupRef: React.RefObject<THREE.Group | null>; setRecenterHandler?: (fn: () => void) => void; onArrived: (arrived: true) => void }) => {
+  setRecenterHandler
+}: Scene3DProps & { store: XRStore; quality: RenderQuality; startQuality: RenderQuality | null; capabilities: DeviceCapabilities; worldGroupRef: React.RefObject<THREE.Group | null>; setRecenterHandler?: (fn: () => void) => void }) => {
   const controlsRef = useRef<React.ComponentRef<typeof OrbitControls> | null>(null)
   const { camera, gl, size: viewportSize } = useThree()
+  const contextReturns = useContextReturns()
   const inXR = camera === gl.xr?.getCamera()
   const real = useHeadset(store, ({ mode }) => mode === 'immersive-ar')
+  const webGPU = 'isWebGPURenderer' in gl
+  // Portrait is decided by the drawing buffer, not by a user-agent guess: the capture films
+  // 1280x720 and 360x640 through the same browser build, so a UA check would call both
+  // desktop and stage the 9:16 cut as a cropped 16:9.
   const isPortrait = viewportSize.height > viewportSize.width
+  // On a phone lying on its side the logo covers a quarter of the picture, and the face has to stay below it.
+  const isShort = !isPortrait && viewportSize.height < 500
   const scene = sceneFor(sceneConfig.environment)
   const { look } = scene
-  // The scene's own light would be wrong in the visitor's room, which nothing here can match. Plain light,
-  // a little below a studio's, is right most often.
+  const { start } = scene.stage
+  const cameraDistance = isPortrait ? look.portraitCameraDistance : look.cameraDistance
+  const cameraTargetDrop = isPortrait ? look.portraitCameraTargetDrop : look.cameraTargetDrop * (isShort ? 0.3 : 1)
+  // A scene's own light would be wrong in the visitor's room, which nothing here can match. Plain light, a little
+  // below a studio's, is right most often.
+  const inMachineRoom = scene.id === 'datacenter-1970s' && !real
   const [rigScale, iblIntensity] = real ? [0.7, 0.32] : [look.rigScale, look.iblIntensity]
   const lightRef = useRef<THREE.DirectionalLight>(null)
   const shadowRef = useRef<THREE.Mesh>(null)
   const onlooker = useMemo(() => new Onlooker(), [])
+
+  // The room is already drawn while the avatar is loading, from where most heads would be seen.
+  const standIn = useMemo((): HeadView => {
+    const { cameraTarget, cameraPosition } = guessAvatarHead({ isVRM: false, cameraDistance, cameraTargetDrop })
+    const there = (place: Triple) => carry(place, middle, { ...start, y: 0, size: 1 })
+    return { cameraTarget: there(cameraTarget), cameraPosition: there(cameraPosition) }
+  }, [cameraDistance, cameraTargetDrop, start])
   const { frameHead, recenter, headHeight } = useCameraFraming(
-    inXR ? null : camera, controlsRef, worldGroupRef, sceneConfig, isPortrait ? 0 : (look.shift ?? 0), onlooker
+    inXR ? null : camera, controlsRef, worldGroupRef, standIn, sceneConfig.bayFraming,
+    isPortrait ? 0 : (look.shift ?? 0), onlooker
   )
 
   // Configure renderer on mount with quality settings.
@@ -105,9 +130,13 @@ const SceneContent = ({
   // carries isSoftwareRenderer.
   useEffect(() => {
     if (gl && quality) {
-      configureRenderer(gl as THREE.WebGLRenderer, { ...capabilities, hasWebGPU: webGPUEnabled }, quality)
+      configureRenderer(
+        gl as THREE.WebGLRenderer,
+        capabilities,
+        inMachineRoom ? { ...quality, toneMapping: THREE.CustomToneMapping } : quality
+      )
     }
-  }, [gl, quality, webGPUEnabled, capabilities])
+  }, [gl, quality, capabilities, inMachineRoom])
 
   useEffect(() => {
     if (!setRecenterHandler) return
@@ -126,7 +155,7 @@ const SceneContent = ({
     enterStage(scene.stage)
     return leaveStage
   }, [scene.stage])
-  const nobody = nobodyHere(useSimpleStore(AvatarState)[0])
+  const nobody = useNobodyHere()
   useLayoutEffect(() => {
     awaitAvatar(!nobody)
     return () => awaitAvatar(false)
@@ -135,9 +164,24 @@ const SceneContent = ({
   // Determine shadow settings based on quality
   const shadowMapSize = quality?.shadowMapSize || 1024
   const useShadows = quality?.useShadows !== false
+  // Not the quality of the moment: the glow would change its strength each time the shadows come or go.
+  const effectsQuality = startQuality ?? quality
+  const life = resolveAvatarScale(sceneConfig.avatarSize)
+  const figure = life * useSyncExternalStore(StageState.subscribe, stageSize)
+  const [isToon, setIsToon] = useState(false)
+
+  // An avatar that came before the shadows were on takes part from now on. One that comes later does so by itself.
+  const avatarRef = useRef<THREE.Group>(null)
+  useEffect(() => {
+    const drawnInCode = isOrbAvatarSource(AvatarState.get().selectedModel)
+    if (useShadows && avatarRef.current && !drawnInCode) setAvatarShadows(avatarRef.current, quality.avatarSelfShadows)
+  }, [useShadows, quality.avatarSelfShadows])
 
   return (
     <XR store={store}>
+      {startQuality && !webGPU && (
+        <AdaptivePicture quality={startQuality} avatar={avatarRef} animation={animationService?.state} />
+      )}
       <Headset talk={talk} stage={scene.stage} headHeight={headHeight} />
       {!inXR && (
         // What it looks at is not a prop: it moves with the avatar, and useCameraFraming sets it. The stage sets how
@@ -154,6 +198,15 @@ const SceneContent = ({
 
       {sceneConfig.lightingPreset ? (
         <AvatarLightingRig preset={sceneConfig.lightingPreset} />
+      ) : inMachineRoom ? (
+        <MachineRoomLight
+          key={contextReturns}
+          keyLight={lightRef}
+          castShadow={useShadows}
+          mapSize={shadowMapSize}
+          figure={figure}
+          toon={isToon}
+        />
       ) : (
         <>
           {/* Enhanced lighting setup with quality-based shadows.
@@ -167,20 +220,22 @@ const SceneContent = ({
             color={0xffffff}
             castShadow={useShadows}
             shadow-mapSize={[shadowMapSize, shadowMapSize]}
-            shadow-bias={-0.0001}
-            // Without this a round face throws dotted rings of shadow on itself.
-            shadow-normalBias={0.02}
+            shadow-bias={-0.0002}
+            shadow-normalBias={0.01}
             shadow-camera-near={0.5}
             shadow-camera-far={15}
-            shadow-camera-left={-5}
-            shadow-camera-right={5}
-            shadow-camera-top={5}
-            shadow-camera-bottom={-5}
+            // As wide as the avatar, which it goes along with: over a wider area the shadow map is so coarse that faces
+            // and clothes shade themselves in stripes.
+            shadow-camera-left={-1.4 * figure}
+            shadow-camera-right={1.4 * figure}
+            shadow-camera-top={2.2 * figure}
+            shadow-camera-bottom={-0.8 * figure}
+            onUpdate={(light) => light.shadow.camera.updateProjectionMatrix()}
           />
           <directionalLight position={[-3, 3, 2]} intensity={0.6 * rigScale} color={0xeeeeff} />
           <directionalLight position={[0, 3, -5]} intensity={0.4 * rigScale} color={0xffeedd} />
           <directionalLight position={[0, -2, 2]} intensity={0.3 * rigScale} color={0xffffff} />
-          <StudioEnvironment intensity={iblIntensity} />
+          <StudioEnvironment key={contextReturns} intensity={iblIntensity} />
         </>
       )}
 
@@ -192,15 +247,11 @@ const SceneContent = ({
           shadow), so the studio viewport keeps its transparent background while
           the figure stops floating. Skipped when shadows are off — a mesh that
           can never darken is just an extra draw call. It goes along under a
-          walking avatar, just above any floor the room has. A real room has light
-          of its own, and a soft spot under the feet suits any of it. */}
+          walking avatar, 4 mm above any floor the room has: at the same height
+          the two would tear the shadow into stripes. A real room has light of
+          its own, and a soft spot under the feet suits any of it. */}
       {useShadows && !scene.softShadow && !real && (
-        <mesh
-          ref={shadowRef}
-          receiveShadow
-          rotation={[-Math.PI / 2, 0, 0]}
-          position={[0, scene.room ? 0.002 : 0, 0]}
-        >
+        <mesh ref={shadowRef} receiveShadow rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.004, 0]}>
           <planeGeometry args={[8, 8]} />
           <shadowMaterial transparent opacity={0.32} />
         </mesh>
@@ -211,13 +262,13 @@ const SceneContent = ({
             another avatar is on its way the room stays, as somebody in a headset is standing in it. */}
         <EnvironmentBoundary fallback={null}>
           <Suspense fallback={null}>
-            <Room id={scene.id} />
+            <Room id={scene.id} small={!quality.useSSAO} />
           </Suspense>
         </EnvironmentBoundary>
         <Suspense fallback={null}>
           <Stage
             scene={scene}
-            life={resolveAvatarScale(sceneConfig.avatarSize)}
+            life={life}
             inXR={inXR}
             portrait={isPortrait}
             world={worldGroupRef}
@@ -228,54 +279,55 @@ const SceneContent = ({
             light={lightRef}
             shadow={shadowRef}
           >
-            <AvatarModel
-              staged
-              visemeService={visemeService}
-              emoteService={emoteService}
-              animationService={animationService}
-              ttsService={ttsService}
-              onHeadLocated={frameHead}
-              cameraDistance={isPortrait ? look.portraitCameraDistance : look.cameraDistance}
-              cameraTargetDrop={isPortrait ? look.portraitCameraTargetDrop : look.cameraTargetDrop}
-              // NOTE: webGPUEnabled is deliberately NOT passed. It reports device
-              // capability, not what is rendering, and using it to pick a node
-              // material broke every VRM on any WebGPU-capable machine. The avatar
-              // asks the live renderer instead.
-              // Spatialise the voice only in a room, or for somebody in a headset.
-              // On the flat studio bust there is nowhere for it to come from, and
-              // HRTF just makes a centred figure sound off-axis.
-              spatialAudio={scene.room || inXR}
-              selfShadows={quality.avatarSelfShadows}
-            />
+            <group ref={avatarRef}>
+              <AvatarModel
+                staged
+                visemeService={visemeService}
+                emoteService={emoteService}
+                animationService={animationService}
+                ttsService={ttsService}
+                onHeadLocated={frameHead}
+                onToonShaded={setIsToon}
+                cameraDistance={cameraDistance}
+                cameraTargetDrop={cameraTargetDrop}
+                // Spatialise the voice only in a room, or for somebody in a headset.
+                // On the flat studio bust there is nowhere for it to come from, and
+                // HRTF just makes a centred figure sound off-axis.
+                spatialAudio={scene.room || inXR}
+                selfShadows={quality.avatarSelfShadows}
+                pixelsPerMetre={quality.avatarPixelsPerMetre}
+                drawnDetail={quality.drawnDetail}
+                inRoom={scene.room}
+              />
+            </group>
           </Stage>
-          <Arrived then={onArrived} />
         </Suspense>
       </group>
 
       {/* Post-processing effects for enhanced visuals */}
       <PostProcessing
-        enabled={!inXR && !('isWebGPURenderer' in gl)}
-        quality={quality?.useShadows ? 'high' : quality?.useFXAA ? 'medium' : 'low'}
+        // Not in the machine room: the composer draws into its own buffers, where three applies no tone curve, so everything
+        // brighter than 1 on a face is cut off to white. The room's glow is painted in already.
+        enabled={!inXR && !webGPU && !inMachineRoom}
+        quality={effectsQuality.useShadows ? 'high' : effectsQuality.useFXAA ? 'medium' : 'low'}
         isMobile={capabilities ? !capabilities.isDesktop : false}
       />
     </XR>
   )
 }
 
-const Scene3DComponent = ({ talk, sceneConfig, visemeService, emoteService, animationService, ttsService, setXRStore, onSceneActionsReady, webGPUEnabled }: Scene3DProps) => {
+const Scene3DComponent = ({ talk, sceneConfig, visemeService, emoteService, animationService, ttsService, setXRStore, onSceneActionsReady }: Scene3DProps) => {
   // The XR store is an external state container. Recreating it on every render
   // makes the parent callback fire again, which recreates the store and can
   // spiral into a maximum-update-depth loop in the canonical app.
   // The emulator starts on any page served from localhost, and every native shell is. Left on, it
   // rewrites the user agent and the layout inside the app. A shell has no WebXR to emulate anyway.
-  const desktopGPU = sceneConfig.environment === 'retrofutura' && webGPUEnabled && requestsWebGPU()
   const store = useMemo(() => createHeadsetStore(!isNativeShell() && !requestsWebGPU()), [])
-  const { capabilities, quality, isLoading } = useRendererConfig()
+  const { capabilities, quality, startQuality } = useRendererConfig()
   const worldGroupRef = useRef<THREE.Group>(null)
   const recenterSceneRef = useRef<(() => void) | undefined>(undefined)
   const [lost, setLost] = useState(false)
-  const [opened, setOpened] = useState(false)
-  const [{ selectedModel }] = useSimpleStore(AvatarState)
+  const selectedModel = useSelectedModel()
 
   useEffect(() => {
     if (setXRStore) {
@@ -296,18 +348,13 @@ const Scene3DComponent = ({ talk, sceneConfig, visemeService, emoteService, anim
     })
   }, [onSceneActionsReady, store])
 
-  if (isLoading) {
-    return (
-      <div role="status" style={{ height: '100%', display: 'grid', placeItems: 'center' }}>
-        Preparing the 3D view…
-      </div>
-    )
-  }
-
+  // The device could not be read, or cannot draw the scene.
   if (!capabilities || !quality || !capabilities.hasWebGL2) return <GraphicsFallback />
 
   // Create context based on capabilities
   const glConfig = createWebGLContext(capabilities, quality)
+  const desktopGPU =
+    sceneConfig.environment === 'retrofutura' && requestsWebGPU() && capabilities.isDesktop && 'gpu' in navigator
 
   return (
     <div style={{ width: '100%', height: '100%', position: 'relative' }}>
@@ -316,22 +363,19 @@ const Scene3DComponent = ({ talk, sceneConfig, visemeService, emoteService, anim
         role="img"
         aria-label={`${characterName(selectedModel) ?? 'The avatar'} in 3D: ${sceneFor(sceneConfig.environment).label}`}
         camera={{ position: [0, 1.6, 3], fov: 50 }}
-        // Out of sight until the first avatar is there, as only its head tells the camera where to stand, and
-        // while the graphics chip has let go of it, when a browser may paint it white.
-        style={{ background: 'transparent', opacity: opened && !lost ? 1 : 0 }}
-        shadows={quality.useShadows && quality.shadowEdges}
+        // Out of sight while the graphics chip has let go of it, when a browser may paint it white.
+        style={{ background: 'transparent', opacity: lost ? 0 : 1 }}
+        // By name: for `true` the canvas asks three for a kind of shadow it no longer has, and gets hard, jagged edges. Also
+        // while they are off, because the shaders are made for one kind, and would all be made again.
+        shadows={{ enabled: quality.useShadows, type: THREE.PCFShadowMap }}
         dpr={quality.pixelRatio}
-        gl={desktopGPU && capabilities.isDesktop && capabilities.hasWebGPU ? desktopRenderer(glConfig) : glConfig}
+        gl={desktopGPU ? desktopRenderer(glConfig) : glConfig}
         onCreated={(state) => {
           state.gl.domElement.dataset.renderer ??= 'webgl2'
           state.gl.domElement.addEventListener('webglcontextlost', () => setLost(true))
           state.gl.domElement.addEventListener('webglcontextrestored', () => setLost(false))
           // `firstHitOnly` is a three-mesh-bvh extension, not part of three's Raycaster type.
           ;(state.raycaster as THREE.Raycaster & { firstHitOnly?: boolean }).firstHitOnly = true
-          // Additional optimizations for mobile
-          if (capabilities.isMobile) {
-            state.gl.setPixelRatio(Math.min(window.devicePixelRatio, 1.5))
-          }
         }}
         // WebKit exposes canvas children to VoiceOver even while rendering.
         // The capability gate above handles actual WebGL failures.
@@ -356,14 +400,13 @@ const Scene3DComponent = ({ talk, sceneConfig, visemeService, emoteService, anim
             animationService={animationService}
             ttsService={ttsService}
             store={store}
-            webGPUEnabled={webGPUEnabled}
             quality={quality}
+            startQuality={startQuality}
             capabilities={capabilities}
             worldGroupRef={worldGroupRef}
             setRecenterHandler={(fn) => {
               recenterSceneRef.current = fn
             }}
-            onArrived={setOpened}
           />
         </Suspense>
       </Canvas>

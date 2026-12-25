@@ -19,6 +19,23 @@ export interface AnimationClip {
   fileAnimation?: string
 }
 
+/** The clips of the active avatar that are still on their way. It is shown as soon as it can stand; see clipQueue.ts. */
+export interface ComingClips {
+  /** Whether the clip of that name is still to come. One that failed to load, or that is another avatar's, is not. */
+  awaits: (name: string) => boolean
+  /** Loads it before all others. */
+  hurry: (name: string) => void
+}
+
+export interface QueuedClip {
+  clip: AnimationClip
+  blendTime: number
+  /** It was to play at once but had not arrived. It interrupts what plays when it does. */
+  immediate?: boolean
+  /** When to give up on a clip that has not arrived, set once it is its turn. */
+  until?: number
+}
+
 export interface AnimationState {
   enabled: boolean
   // Active animation clip
@@ -30,14 +47,17 @@ export interface AnimationState {
   isTransitioning: boolean
 
   // Pending animations queue
-  queue?: { clip: AnimationClip; blendTime: number }[]
+  queue?: QueuedClip[]
 
   // Core Three.js integration
   mixer?: THREE.AnimationMixer
+  // Only the clips that have arrived. It grows while the others load.
   actions?: Record<string, THREE.AnimationAction>
 
   // What the active avatar rests in, and goes back to after a clip that ends.
   idle?: AnimationClip
+  // Those of its clips that are still loading. Absent: `actions` has all there will be.
+  coming?: ComingClips
 
   // Name of the action currently fading out during a native crossfade, so its
   // 'finished' event is ignored and it can be stopped once the fade completes.
@@ -50,6 +70,8 @@ export interface AnimationState {
 export interface AnimationPerformanceData {
   clip: AnimationClip
   immediate?: boolean
+  /** An immediate one drops those that are still being waited for. With this they stay in line, and interrupt it on arrival. */
+  givesWay?: boolean
   loopCount?: number
   blendTime?: number
   speed?: number

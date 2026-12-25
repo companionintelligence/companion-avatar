@@ -172,16 +172,40 @@
  * stays headset-legible over the 3D scene, also over a lit ceiling or a sunny
  * floor: any thinner, and small words on it do not reach a contrast of 4.5.
  * Mode-independent: the var() refs resolve per-theme at use.
+ *
+ * The glass is tinted, not frosted. The scene behind it changes in every frame, so
+ * with a backdrop-filter the browser blurs it again in every frame, once for each
+ * panel. At the size of a phone that cost as much as drawing the avatar and its room.
+ * The tint is close to the colour the frosted panels had over the machine room.
  */
 :root {
+  --xr-glass-tint: color-mix(in srgb, var(--card) 92%, var(--chart-2));
   --xr-glass-bg: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--card) 82%, transparent) 0%,
-    color-mix(in srgb, var(--accent) 74%, transparent) 100%
+    color-mix(in srgb, var(--xr-glass-tint) 94%, transparent) 0%,
+    color-mix(in srgb, var(--xr-glass-tint) 90%, transparent) 100%
   );
   --xr-glass-border: color-mix(in srgb, var(--primary) 22%, transparent);
-  --xr-glass-blur: 1.25rem;
   --xr-elevation: var(--shadow-lg);
+
+  /* The chat log, and what a sheet such as Settings puts between itself and the page */
+  --xr-rail-bg: var(--xr-glass-bg);
+  --xr-rail-filter: none;
+  --xr-scrim-bg: rgba(4, 22, 32, 0.84);
+  --xr-scrim-filter: none;
+}
+
+/*
+ * A computer can afford these two: there the chat log is a tall rail beside the avatar, where
+ * the blur shows, and a sheet is seldom open. Do not add one for anything else over the scene.
+ */
+@media (hover: hover) and (pointer: fine) {
+  :root {
+    --xr-rail-bg: color-mix(in srgb, var(--background) 86%, transparent);
+    --xr-rail-filter: blur(1.25rem);
+    --xr-scrim-bg: rgba(4, 22, 32, 0.6);
+    --xr-scrim-filter: blur(6px);
+  }
 }
 /* A system's own colours, for high contrast, leave out gradients and shades. */
 @media (forced-colors: active) {
@@ -319,7 +343,6 @@
   border: 0;
   border-radius: 1.8rem;
   background: #102325f0;
-  backdrop-filter: blur(1.25rem);
   color: #fff;
   font: inherit;
   font-size: 1rem;
@@ -398,8 +421,8 @@
   padding: 3.75rem 1.25rem 1.25rem;
   border: 0.0625rem solid var(--xr-glass-border);
   border-radius: var(--radius-lg) 0 0 var(--radius-lg);
-  background: color-mix(in srgb, var(--background) 86%, transparent);
-  backdrop-filter: blur(var(--xr-glass-blur));
+  background: var(--xr-rail-bg);
+  backdrop-filter: var(--xr-rail-filter);
   color: var(--foreground);
   font-size: 0.875rem;
 }
@@ -629,7 +652,6 @@
   border: 0.0625rem solid var(--xr-glass-border);
   border-radius: var(--radius-md);
   background: var(--xr-glass-bg);
-  backdrop-filter: blur(var(--xr-glass-blur));
   color: var(--card-foreground);
   font-family: inherit;
   font-size: 0.8125rem;
@@ -716,7 +738,6 @@
   border: 0.0625rem solid var(--xr-glass-border);
   border-radius: var(--radius-xl);
   background: var(--xr-glass-bg);
-  backdrop-filter: blur(var(--xr-glass-blur));
   box-shadow: var(--xr-elevation);
   color: var(--card-foreground);
 }
@@ -1766,7 +1787,6 @@
 [data-over-camera],
 [data-over-camera] :has(canvas[data-renderer]) {
   background: transparent !important;
-  backdrop-filter: none !important;
 }
 [data-over-camera]
   :is(canvas[data-renderer], .bay-console, .gallery, .gallery-bar, .transcript, .logo-overlay) {

@@ -1,4 +1,5 @@
 import { isNativeShell } from '../../../../config/nativeShell'
+import { sceneConfig } from '../../sceneTypes'
 import type { EnvironmentPreset } from '../environmentTypes'
 import { sceneFor, sceneInUrl, type SceneSpec } from '.'
 
@@ -24,13 +25,13 @@ function lastScene(): EnvironmentPreset | undefined {
 }
 
 /**
- * The scene this page is open on: the one its address names, or in an app the last one. Undefined leaves the choice
- * to the page. Changing scene loads the page again.
+ * The scene this page is open on: the one its address names, or in an app the last one, or else the usual one. Undefined
+ * is where there is no page. Changing scene loads the page again.
  */
 export function openScene(): SceneSpec | undefined {
   if (typeof window === 'undefined') return undefined
   const id = sceneInUrl(window.location?.search ?? '') ?? (isApp() ? lastScene() : undefined)
-  return id && sceneFor(id)
+  return sceneFor(id ?? sceneConfig.environment)
 }
 
 /**

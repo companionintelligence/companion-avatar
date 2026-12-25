@@ -546,15 +546,16 @@ export class BodyMotion {
     this.written = true
   }
 
-  /** The idle of the VRM avatars stands a step beside its spot. Bring the body back over its own. */
+  /**
+   * Bring a body whose clip stands beside its spot back over it. The hips count, not the feet: somebody who rests on one
+   * leg has the head over that one, and the head is what a narrow screen shows. Slowly, or it would take the sway out.
+   */
   private centre(dt: number) {
-    const { figure, rig } = this
-    figure.trace()
-    const off = new Vector3()
-    for (const side of sides) off.add(figure.at(`${side}Foot`, placed)).sub(rig.joints[`${side}Foot`]!.at)
-    this.beside.lerp(off.multiplyScalar(0.5).setY(0), this.placed ? 1 - Math.exp(-dt * 1.6) : 1)
+    const { hips } = this.figure.pose
+    const off = placed.copy(hips).sub(this.rig.joints.hips!.at).setY(0)
+    this.beside.lerp(off, this.placed ? 1 - Math.exp(-dt * 0.4) : 1)
     this.placed = true
-    figure.pose.hips.sub(this.beside)
+    hips.sub(this.beside)
   }
 
   private write() {

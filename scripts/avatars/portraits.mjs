@@ -33,6 +33,10 @@ await page.addInitScript(() => {
   window.__THREE_DEVTOOLS__ = new EventTarget()
   window.__THREE_DEVTOOLS__.addEventListener('observe', ({ detail }) => detail.isScene && scenes.push(detail))
   window.stage = () => scenes.map((scene) => scene.__r3f?.root).find(Boolean)
+  // An avatar that has arrived stays out of sight until the graphics card has all of it, and the body of a drawn one
+  // comes later than the shape that takes a tap, which nobody sees.
+  const inSight = (node) => node.visible && (node.material?.colorWrite || node.children.some(inSight))
+  window.canSeeAvatar = () => window.__avatarLoaded && inSight(window.stage().getState().scene)
 })
 
 /** Lets some time pass in the scene, then takes its picture: the eyes always in the same place, a head always as big. */
@@ -41,7 +45,7 @@ async function pose({ namedEyes, studioScene, seconds }) {
   const { studio } = await import(studioScene)
   // They greet when they arrive, some for ten seconds. Here they only stand.
   const { captureClip, listClips } = window.__harness
-  captureClip(listClips().find((clip) => /idle/i.test(clip)))
+  await captureClip(listClips().find((clip) => /idle/i.test(clip)))
   const { setFrameloop, clock } = window.stage().getState()
   setFrameloop('never')
   for (let now = clock.elapsedTime, end = now + seconds; now < end; now += 1 / 30)
@@ -106,7 +110,7 @@ try {
       window.__harness.setMorph({ eyeBlinkLeft: 0, eyeBlinkRight: 0 })
       window.__harness.selectAvatar(avatar)
     }, avatar)
-    await page.waitForFunction(() => window.__avatarLoaded)
+    await page.waitForFunction(() => window.canSeeAvatar())
     // Long enough for hair and clothes to hang still.
     await page.evaluate(pose, {
       namedEyes: `${source}services/emote/modules/faceFrame.ts`,
