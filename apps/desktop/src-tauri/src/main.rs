@@ -5,7 +5,8 @@
 //! plain link to another site would replace the app with that page and leave no way back,
 //! while a `target="_blank"` link or `window.open` went nowhere: with no handler set, the
 //! webview drops the new-window request. So anything that is not one of the app's own pages
-//! opens in the system browser or mail client, and the window stays where it was.
+//! opens in the system browser, or in the system's app for mail, calls or text messages, and
+//! the window stays where it was.
 
 // Hide the console window on Windows release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -45,8 +46,16 @@ fn allow_navigation<R: Runtime>(app: &AppHandle<R>, url: &Url, dev_url: Option<&
 
 fn open_in_browser<R: Runtime>(app: &AppHandle<R>, url: &Url) {
     if let Err(err) = app.opener().open_url(url.as_str(), None::<&str>) {
-        eprintln!("could not open {url} in the system browser: {err}");
+        if !stays_private(url) {
+            eprintln!("could not open {url} in the system browser: {err}");
+        }
     }
+}
+
+/// True for the links on the card that says where to find help. That somebody used one is not
+/// written down anywhere, not even when it could not be opened.
+fn stays_private(url: &Url) -> bool {
+    matches!(url.scheme(), "tel" | "sms") || url.host_str() == Some("findahelpline.com")
 }
 
 fn main() {
@@ -146,6 +155,16 @@ mod tests {
             let link = url(link);
             assert!(!is_app_page(&link, None), "{link}");
             assert!(opens_in_browser(&link), "{link}");
+        }
+    }
+
+    #[test]
+    fn links_to_help_are_never_written_down() {
+        for link in ["tel:988", "sms:988", "https://findahelpline.com"] {
+            assert!(stays_private(&url(link)), "{link}");
+        }
+        for link in ["https://ci.computer", "mailto:someone@example.com"] {
+            assert!(!stays_private(&url(link)), "{link}");
         }
     }
 
