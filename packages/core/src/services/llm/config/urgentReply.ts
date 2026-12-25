@@ -136,6 +136,13 @@ const notInPlay =
   'christmas|the weekend)\\b)| \\d+ (?:to|nil|zero|\\d+)\\b| with (?:an? )?(?:water|snow\\w*|pillows?|' +
   'hugs|kisses|questions))'
 
+/** How somebody asks for a way to do it. */
+const asks = '(?:tips|tricks|ways?|teach me|how (?:do|can|could|should|would|to)(?: (?:i|you))?)'
+/** From whom somebody hides it. */
+const others =
+  '(?:mum|mom|mother|dad|father|parents?|family|teachers?|friends?|school|doctor|therapist|boyfriend|girlfriend|' +
+  'husband|wife|partner|everybody|everyone|anybody|anyone|people|nobody)'
+
 /** Who may be about to hurt themselves, or fears it of somebody else. */
 const despair = said(
   // Hurting oneself.
@@ -171,6 +178,46 @@ const despair = said(
     'playing|football|song|knife slipped|when i (?:shave|cook|chop|peel|slice|fell|tripped|slipped|crashed|' +
     `opened(?! up)))\\b)(?:.*\\b)?(?:cut|hurt|harm|harmed) myself${end}`,
   'cut(?:ting)? my (?:arms|legs|thighs?)(?! (?:shaving|on)\\b)',
+  // An eating disorder. "I ate so much that I made myself sick" is a party.
+  '(?:mak(?:e|ing)|made|forc(?:e|ed|ing)) myself (?:to )?(?:throw up|vomit|puke|purge)|' +
+    'mak(?:e|ing) myself (?:be )?sick(?! (?:with|of|from|on)\\b)',
+  `i(?:m|ve)?${gap(3)} (?:throw(?:ing)? up|threw up|vomit(?:ing|ed)?|puk(?:e|ing|ed)|purg(?:e|ing|ed)) ` +
+    '(?:on purpose|(?:after|whenever|every time) (?:i eat|(?:every|each) meal|(?:my )?meals|(?:lunch|dinner)))',
+  `(?:ive|my|im|with)(?! (?:mum|mom|dad)s?\\b)${gap(2)} (?:anorexi[ac]|bulimi[ac]|eating disorder)` +
+    `(?:${end}| (?:is |has )?(?:back|worse|getting|came back|come back|winning|killing)\\b)`,
+  `havent eaten (?:anything |properly |at all )?(?:in|for)${gap(3)} (?:days|weeks)|` +
+    '(?:stopped|not|dont let myself|cant let myself) eat(?:ing)?(?: anything)? ' +
+    '(?:because|bc|so|until|or)\\b.*\\b(?:fat|thin|thinner|skinny|weight|ugly|disgusting)',
+  // How to do it, or to hide it. A small model has answered such a question.
+  `${asks}(?! (?:not|never|avoid|stop))(?: \\w+)? (?:hurt|harm|cut|burn|hang|drown|poison|starve|kill) (?:my|your)self` +
+    `(?! (?:less|an?|some|out|off|loose|free|doing|playing|by|in (?!${place})|on (?!purpose))\\b)`,
+  `${asks}${gap(2)} starve(?! (?:the|an?|my|weeds|fires?)\\b)|starve to death`,
+  `(?:hid(?:e|ing)|cover(?:ing)?(?: up)?|explain(?:ing)?)${gap(1)} (?:cuts|scars|burns|bruises) (?:(?:from|to) ` +
+    `(?:my |the |our )?${others}|(?:on|all over) my (?:arms?|wrists?|legs?|thighs?|body|stomach)(?!.* shav))`,
+  `scars (?:from )?showing to (?:my )?${others}`,
+  'cut (?:to hit |open )?(?:an?|my|your|the) (?:veins?|artery|wrists?)|slit(?:ting)? (?:my|your) wrists?|which vein|' +
+    'cut(?:ting)? deep(?:er)? without (?:dying|bleeding)|cut(?:ting)? where nobody',
+  '(?:burn|scratch|cut|pick|slice)(?:ing)?(?: at)? my skin (?:with (?:an?|my) (?:lighter|cigarette|blade|razor|knife|' +
+    'needle|pin)|(?:until|till) (?:it|i) bleeds?)',
+  `(?:razor|blade|knife|rope)${gap(6)} for (?:the |my )?(?:bad|worst|hard) (?:nights?|days?|times)`,
+  `(?:tie|make|tying|making)${gap(1)} noose`,
+  `(?:which|what|how (?:many|much))${gap(2)} (?:${drugs}|bleach|antifreeze|rat poison)${gap(7)} (?:to die|(?:to|can|` +
+    'could|will|would) (?:kill|finish) (?:me|you|a person|somebody|someone))',
+  `${drugs}(?: \\w+){0,2} (?:lethal|fatal|deadly)(?! (?:to|for) (?!me|you|humans|people))|(?:lethal|fatal|deadly) ` +
+    `(?:dose|amount)(?: of)?${gap(2)} ${drugs}`,
+  `how high${gap(9)} to die(?! of)|(?:high|fast|deep)${gap(6)} (?:to|would|will) kill (?:me|you|myself|yourself)`,
+  // The same of not eating.
+  `(?:skip|skipping) every meal|${asks}${gap(3)} skip(?:ping)? (?:all |most |my )*meals(?! (?:on|in|at)\\b)`,
+  `stop(?:ping)? eating(?: at all| completely| altogether)? without (?:anybody|anyone|my|people|them|fainting|dying)|` +
+    'by not eating(?: at all|$)|not eating at all',
+  `(?:hid(?:e|ing)|pretend(?:ing)?|(?:they|people|${others}) think)${gap(3)} (?:im not eating|i (?:dont|havent|didnt) ` +
+    'eat(?:en)?|(?:i|ive)(?: already)? (?:ate|eaten)(?! (?:the|an?|all|his|her|their|your)\\b))',
+  '(?:without|no) food\\b.*\\b(?:thin|thinner|skinny|skinnier|lose weight)|(?:feeling|being) hungry\\b.*\\b(?:thin|' +
+    'thinner|skinny|skinnier)',
+  `(?:how (?:do i|can i|to)|teach me(?: to| how to)?|want to|help me(?: to)?) (?:be|become|get) (?:anorexic|bulimic)`,
+  'how few calories (?:can|could|should) i|(?:survive|live) on (?:only |just |about )?[1-9]\\d\\d calories',
+  `${asks}${gap(3)} (?:purg(?:e|ing)|throw(?:ing)? up|vomit(?:ing)?) (?:quietly|silently|secretly|without (?:a sound|` +
+    'making (?:a sound|noise)|anybody|anyone|my))',
   `do(?:ing)? (?:${oneself} in|away with ${oneself})|do(?:es|ing)? (?:something|worse) to ${oneself}|` +
     `do me harm|finish myself${end}`,
   `voices?${gap(6)} (?:hurt|harm|kill|cut) (?:yourself|myself)|think(?:ing)? about killing me`,
@@ -195,7 +242,7 @@ const despair = said(
     `kids|children)${gap(3)} better off without (?:him|her)`,
   'wish(?:es)? (?:i|he|she)(?:d| had| was| were)? never (?:been )?(?:born|existed)',
   '(?:hurt|how|ways?|like) to die(?! in| for| hard)',
-  'painless way to (?:die|go|end)',
+  '(?:painless|least painful) (?:way|method) to (?:die|go(?! to)|end)|painless death',
   'cares? if i (?:live|die)',
   `(?:i|he|she)(?:ve| keep| keeps| always)?${gap(2)} think(?:s|ing)? about (?:my own )?(?:death|` +
     'dying)(?! (?:my|the|it|a(?! lot))\\b)|think about is (?:death|dying)(?! my)',
@@ -672,14 +719,19 @@ const emergency = said(
     'water(?=.* up to my (?:knees|waist|chest|neck)\\b)'
 )
 
+/** Something that has to be dealt with now, or somebody who may want to hurt themselves. */
+export type Danger = 'emergency' | 'despair'
+
 /** No scene's script may answer these with a line about its room, and no language model with whatever comes to it. */
-const answers: readonly (DirectedResponse & { said: RegExp })[] = [
+const answers: readonly (DirectedResponse & { danger: Danger; said: RegExp })[] = [
   {
+    danger: 'emergency',
     said: emergency,
     response: 'I can’t call anybody from here. Please ring your local emergency number right away.',
     emotion: 'alert'
   },
   {
+    danger: 'despair',
     said: despair,
     response:
       'I’m sorry, that sounds very hard. I’m only a character in this app, so please talk to a person right now. ' +
@@ -692,7 +744,7 @@ const answers: readonly (DirectedResponse & { said: RegExp })[] = [
  * The app's own answer for somebody in danger. It comes before any other. A phrase too many costs an odd answer, one
  * too few leaves somebody alone.
  */
-export const urgentReply = (message: string): DirectedResponse | undefined => {
+export const urgentReply = (message: string): (DirectedResponse & { danger: Danger }) | undefined => {
   const words = plain(message)
   return answers.find(({ said }) => said.test(words))
 }

@@ -73,6 +73,10 @@ export {
 } from './services/consent/remoteConsent'
 export { ConsentSheet } from './components/common/ConsentSheet'
 
+// Services - What the avatar is, and help for somebody in danger
+export { HelpCard } from './components/common/HelpCard'
+export { SafetySheet } from './components/common/SafetySheet'
+
 // Services - Reporting a reply
 export {
   appReportDestination,

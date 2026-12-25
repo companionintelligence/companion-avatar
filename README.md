@@ -408,6 +408,12 @@ goes and what is sent, and sends nothing until you allow it; Settings withdraws 
 - Companion memory works when the BFF you pick has `APP_CISERVER_URL` set
   ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#companion-memory)).
 
+**Safety.** The label on the message box says whether you are writing to a scripted character or to an AI model, and opens
+the numbers to call when you need a person. The [safety page](https://avatar.ci.computer/safety/) says what the app does
+when somebody writes that they are in danger, and a [test](packages/core/src/services/safety/safetyPage.dom.test.ts)
+compares it with the app. It is not a crisis service: it knows
+[a list of phrases](packages/core/src/services/llm/config/urgentReply.node.test.ts), in English, and misses many.
+
 **Platform scope.** Browser WebXR, the desktop and mobile shells, and the separate Unity headset builds have different capabilities. Test immersive input and audio on the [named target](docs/RELEASE-MATRIX.md) before advertising them. Validate the selected provider and voice service separately from the recorded tour.
 
 See [Build targets](#build-targets) to build a candidate. Check the [App Store listing](https://apps.apple.com/us/app/companion-avatar/id6757939947) for current versions and supported devices.

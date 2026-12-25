@@ -408,6 +408,8 @@ beforeEach(async () => {
   // A fresh module graph: the TTS queue's id counter and the shared audio graph are module state.
   vi.resetModules()
   ;({ useAgent } = await import('./useAgent'))
+  // The avatar has said that it is an AI, as it does before the first answer.
+  ;(await import('./safety/aiNotice')).aiNoticeTold()
 })
 
 afterEach(() => {

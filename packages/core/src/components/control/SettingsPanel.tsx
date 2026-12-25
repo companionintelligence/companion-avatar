@@ -33,6 +33,7 @@ import {
 } from '../../services/consent/remoteConsent'
 import { isDesktopShell, isIOSShell, isNativeShell } from '../../config/nativeShell'
 import { SUPPORT_URL } from '../../config/links'
+import { openSafety } from '../../services/safety/aiNotice'
 import { ConnectionStatusPanel } from '../common/ConnectionStatusPanel'
 import { LicencesSheet } from '../common/LicencesSheet'
 import { RocketboxCredits } from '../common/RocketboxCredits'
@@ -577,28 +578,34 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
           <ErrorSharing />
           <MemoryHistorySection isXR={isXR} />
           {/* Near the account, whose sign-in the privacy policy covers too. */}
-          {isNativeShell() && (
-            <section aria-label="About" style={{ marginBottom: '1rem' }}>
-              <SectionHeader plain icon={<Info size={13} aria-hidden />}>
-                About
-              </SectionHeader>
-              <a href={PRIVACY_POLICY_URL} target="_blank" rel="noopener noreferrer" style={aboutRowStyle}>
-                Privacy Policy
-                <ExternalLink size={15} aria-hidden />
-              </a>
-              <a href={SUPPORT_URL} target="_blank" rel="noopener noreferrer" style={aboutRowStyle}>
-                Support
-                <ExternalLink size={15} aria-hidden />
-              </a>
-              {/* Only the iOS build writes these files into the app (apps/mobile sync:ios). */}
-              {isIOSShell() && (
-                <button type="button" onClick={() => setShowLicences(true)} style={aboutRowStyle}>
-                  Licences and notices
-                  <ChevronRight size={15} aria-hidden />
-                </button>
-              )}
-            </section>
-          )}
+          <section aria-label="About" style={{ marginBottom: '1rem' }}>
+            <SectionHeader plain icon={<Info size={13} aria-hidden />}>
+              About
+            </SectionHeader>
+            <button type="button" onClick={openSafety} style={aboutRowStyle}>
+              AI and your safety
+              <ChevronRight size={15} aria-hidden />
+            </button>
+            {isNativeShell() && (
+              <>
+                <a href={PRIVACY_POLICY_URL} target="_blank" rel="noopener noreferrer" style={aboutRowStyle}>
+                  Privacy Policy
+                  <ExternalLink size={15} aria-hidden />
+                </a>
+                <a href={SUPPORT_URL} target="_blank" rel="noopener noreferrer" style={aboutRowStyle}>
+                  Support
+                  <ExternalLink size={15} aria-hidden />
+                </a>
+              </>
+            )}
+            {/* Only the iOS build writes these files into the app (apps/mobile sync:ios). */}
+            {isIOSShell() && (
+              <button type="button" onClick={() => setShowLicences(true)} style={aboutRowStyle}>
+                Licences and notices
+                <ChevronRight size={15} aria-hidden />
+              </button>
+            )}
+          </section>
         <SectionHeader plain icon={<Server size={13} aria-hidden />}>
           Connection
         </SectionHeader>

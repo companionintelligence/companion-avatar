@@ -43,6 +43,7 @@ import { llmProxy } from './models/llmProxy'
 import { askToSend, ConsentDeclinedError, consentApplies, serverDestination } from '../consent/remoteConsent'
 import { createCueParser } from '../cues/inlineCues'
 import { RealRoomState } from '../stage/realRoom'
+import { AI_NOTICE, aiNoticeDue, aiNoticeTold } from '../safety/aiNotice'
 import { AvatarState, nobodyHere } from '../../components/scene/avatar/avatarState'
 import { characterName } from '../characters'
 import { defaultLLMConfig, type LLMConfig, AVAILABLE_LOCAL_MODELS } from './config/llmConfig'
@@ -447,6 +448,7 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
         config.llm_provider !== 'script' &&
         honestReply(text, characterName(AvatarState.get().selectedModel))
       if (honest) {
+        aiNoticeTold()
         responseCallback({
           text: honest,
           breath: honest,
@@ -469,6 +471,14 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
       if (serverUrl && consentApplies() && !(await askToSend(serverUrl, 'chat', signal))) {
         if (!signal.aborted) notSent(serverDestination(serverUrl)?.name ?? serverUrl)
         return
+      }
+
+      // From here on a model answers, so the avatar says first what it is: at the start, and again after an hour. In a
+      // headset there is no page to read it on. It is no part of what the model said.
+      if (config.llm_provider !== 'script' && aiNoticeDue()) {
+        aiNoticeTold()
+        conclude(AI_NOTICE)
+        said = ''
       }
 
       setState((prev) => ({ ...prev, _latest_interrupt: request.interrupt }))

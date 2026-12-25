@@ -198,5 +198,8 @@ user, and neither has been run.
 - **Reports.** Report sends to the proxy the app chats with, so a report reaches Companion Intelligence
   only from a store build with a server of its own. Google Play asks for in-app flags that reach the
   developer.
+- **Rules for AI companions.** What the app says of itself, and to somebody in danger, is on its
+  [safety page](https://avatar.ci.computer/safety/). Which laws apply where, and whether a store build needs an age
+  check, is a question for counsel.
 - **Snap confinement.** Strict, as written, needs the microphone connected by hand until the store grants
   auto-connection for `audio-record`.

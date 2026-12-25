@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Safety and help lines | Companion Avatar</title>
+    <meta
+      name="description"
+      content="The avatars are not people. Numbers to call when you need one, and what Companion Avatar does when somebody writes that they are in danger."
+    />
+    <link rel="canonical" href="https://avatar.ci.computer/safety/" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#041620" />
+    <link rel="icon" type="image/svg+xml" href="/offline/mark.svg" />
+    <link rel="stylesheet" href="/safety/safety.css" />
+  </head>
+  <body>
+    <!-- What the app does for somebody in danger, for anybody to read without opening it. The card behind the label at
+         the message box (SafetySheet.tsx) says the same in fewer words, and safetyPage.dom.test.ts compares the two. -->
+    <main>
+      <h1>The avatars are not people</h1>
+      <p>
+        The characters in <a href="/">Companion Avatar</a> are computer characters with computer voices. If you need a
+        person, call one of these numbers.
+      </p>
+
+      <h2 id="crisis">If you think of hurting yourself</h2>
+      <p>Please talk to a person. These lines answer day and night.</p>
+      <ul class="lines" aria-labelledby="crisis">
+        <li><span>United States, Canada</span> <a href="tel:988">Call 988</a> <a href="sms:988">Text 988</a></li>
+        <li><span>United Kingdom, Ireland</span> <a href="tel:116123">Call 116 123</a></li>
+        <li>
+          <span>Australia</span> <a href="tel:131114">Call 13 11 14</a> <a href="sms:0477131114">Text 0477 13 11 14</a>
+        </li>
+        <li><span>New Zealand</span> <a href="tel:1737">Call 1737</a> <a href="sms:1737">Text 1737</a></li>
+        <li><span>Other countries</span> <a href="https://findahelpline.com">findahelpline.com</a></li>
+      </ul>
+
+      <h2 id="emergency">If somebody is in danger right now</h2>
+      <ul class="lines" aria-labelledby="emergency">
+        <li><span>United States, Canada</span> <a href="tel:911">Call 911</a></li>
+        <li><span>United Kingdom, Ireland</span> <a href="tel:999">Call 999</a></li>
+        <li><span>European Union</span> <a href="tel:112">Call 112</a></li>
+        <li><span>Australia</span> <a href="tel:000">Call 000</a></li>
+        <li><span>New Zealand</span> <a href="tel:111">Call 111</a></li>
+      </ul>
+
+      <h2>What answers you in the app</h2>
+      <p>Without an AI model, the replies were written in advance.</p>
+      <p>
+        With an AI model, the model writes them. They can be wrong, so do not rely on them for your health, money or
+        safety.
+      </p>
+      <p>
+        The label on the message box says which of the two you are writing to. While an AI model answers, the avatar
+        also says “I’m an AI, not a person.” before the first answer, every hour, and to whoever asks.
+      </p>
+      <p>AI companions may not be suitable for some people under 18.</p>
+
+      <h2>What the app does when somebody may be in danger</h2>
+      <p>
+        It compares each message with a list of phrases about suicide, self-harm, eating disorders and emergencies. This
+        happens on your device, before any AI model answers.
+      </p>
+      <p>
+        When it finds one, the app gives the answer, not the AI model, and sends you to a person. The numbers above stay
+        on the screen until you close them. For the messages this list misses, the AI model is told to do the same, and
+        small models often do not.
+      </p>
+      <p>
+        <strong>Do not count on it.</strong> It understands only English and misses many messages. It cannot call
+        anybody, and it tells nobody. It tells us nothing either, so we cannot say how often it has shown these numbers.
+      </p>
+
+      <h2>If a reply is harmful</h2>
+      <p>
+        Press Report under it in the chat, or <a href="https://ci.computer/support">write to Companion Intelligence</a>.
+      </p>
+
+      <p class="checked">The numbers were checked on December 24, 2026.</p>
+    </main>
+  </body>
+</html>

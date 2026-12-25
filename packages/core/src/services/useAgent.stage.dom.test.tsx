@@ -62,6 +62,8 @@ let release = () => {}
 let broken: 'error' | 'cut' | undefined
 /** What the model answers. */
 let reply = ['Bread wants time', '.']
+/** The avatar has said that it is an AI, as it does before the first answer. */
+let told = true
 
 const fakeFetch = vi.fn((input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
   const url = String(input)
@@ -135,7 +137,12 @@ const config: AgentConfig = {
 const wait = (ms: number) => act(() => new Promise<void>((resolve) => setTimeout(resolve, ms)))
 
 async function mount(place = kitchen) {
-  const [{ useAgent }, stage] = await Promise.all([import('./useAgent'), import('./stage')])
+  const [{ useAgent }, stage, { aiNoticeTold }] = await Promise.all([
+    import('./useAgent'),
+    import('./stage'),
+    import('./safety/aiNotice')
+  ])
+  if (told) aiNoticeTold()
   stage.enterStage(place)
   stage.setStageStatus({ ready: true })
   const hook = renderHook(() => useAgent(config))
@@ -170,6 +177,7 @@ beforeEach(() => {
   hold = false
   broken = undefined
   reply = ['Bread wants time', '.']
+  told = true
   vi.spyOn(console, 'log').mockImplementation(() => {})
   vi.spyOn(console, 'warn').mockImplementation(() => {})
   vi.stubGlobal('fetch', fakeFetch)
@@ -200,6 +208,14 @@ it('moves and still answers the rest of the sentence', async () => {
   expect(asked[0]).toMatch(/tell me about bread/i)
   expect(asked[0]).not.toMatch(/closer/i)
   expect(spoken).toEqual(['Bread wants time.'])
+})
+
+it('says that it is an AI before its first answer, aloud and in the chat, and apart from the answer', async () => {
+  told = false
+  const { say, chat } = await mount()
+  await say('Tell me about bread')
+  expect(spoken).toEqual(['I’m an AI, not a person.', 'Bread wants time.'])
+  expect(chat()).toEqual(['You: Tell me about bread', 'Avatar: I’m an AI, not a person.', 'Avatar: Bread wants time.'])
 })
 
 it('leaves conversation that only sounds like an order to the model', async () => {

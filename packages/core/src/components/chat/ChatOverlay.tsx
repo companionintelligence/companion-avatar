@@ -7,12 +7,17 @@ import type { AgentService } from '../../services/useAgent'
 interface ChatOverlayProps {
   config: AppConfig
   agent: AgentService
+  characterName?: string
+  /** The replies were written in advance: no model is connected. */
+  scripted?: boolean
 }
 
 
 export const ChatOverlay = memo(({
   config,
   agent,
+  characterName,
+  scripted
 }: ChatOverlayProps) => {
   const [currentInputMessage, setCurrentInputMessage] = useState('')
   const { dictated } = agent.state
@@ -42,6 +47,8 @@ export const ChatOverlay = memo(({
 
   return (
     <ChatInput
+      characterName={characterName}
+      scripted={scripted}
       message={currentInputMessage}
       onMessageChange={setCurrentInputMessage}
       onSubmit={handleSubmit}

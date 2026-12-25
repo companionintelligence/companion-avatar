@@ -477,8 +477,8 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
     onStatus: handleLLMStatus,
     onResponse: (response: LLMResponse) => {
       // First token of the reply — the number that decides whether the companion
-      // feels responsive or sluggish.
-      markLatency('llm-first-token')
+      // feels responsive or sluggish. The app's own words are no reply.
+      if (!response.notice) markLatency('llm-first-token')
 
       // Cue tags are taken out of the stream before anything reads it. What is left is spoken,
       // shown and judged for emotion, and each cue is timed against the word after it.

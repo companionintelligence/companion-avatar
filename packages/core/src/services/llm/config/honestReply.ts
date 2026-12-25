@@ -1,3 +1,4 @@
+import { AI_NOTICE } from '../../safety/aiNotice'
 import { plain } from './scriptedReply'
 
 const really = '(?: (?:really|actually|even|just|also|maybe))*'
@@ -41,5 +42,5 @@ export const honestReply = (message: string, name = ''): string | undefined => {
   const [is, called] = name ? [` is ${plain(name)} `, ` ${plain(name)} `] : [/^$/, /^$/]
   const words = ` ${plain(message)} `.replace(is, ' are you ').replace(called, ' ').trim()
   const question = asked.test(words) || (/\?\W*$/.test(message) && supposed.test(words))
-  return question ? 'I’m an AI, not a person.' : undefined
+  return question ? AI_NOTICE : undefined
 }

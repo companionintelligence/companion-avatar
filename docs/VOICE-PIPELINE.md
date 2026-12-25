@@ -128,7 +128,8 @@ what they can do in augmented reality, what every visitor may need to know, to s
 "Hear it" uses ([`linesToRecord.ts`](../packages/core/src/services/tts/linesToRecord.ts)). Each sentence is an MP3
 in `assets/voices/<character>/`, named by a hash of its words and the voice. A table for each character in
 `packages/core/src/services/tts/recorded/` has the times of its words and mouth shapes. June's first eleven lines are
-the released files in `assets/environments/bay07/`: they have a place in her table and are never written again.
+the released files in `assets/environments/bay07/`: they have a place in her table and are never written again. The notice
+that the avatar is an AI is not recorded. It comes before a model's answer, and the same live voice speaks both.
 
 After any change to what a host can say, or to their voice, run
 

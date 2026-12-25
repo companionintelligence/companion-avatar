@@ -21,6 +21,8 @@ import {
   ControlOverlay,
   OnboardingOverlay,
   ConsentSheet,
+  HelpCard,
+  SafetySheet,
   ReplyAnnouncer,
   ReportSheet,
   appReportDestination,
@@ -338,7 +340,7 @@ export const App = () => {
           </div>
         )}
         {!tour && <div {...spatial(PANEL_DEPTH.logo)}><LogoOverlay /></div>}
-        <ChatOverlay config={appState} agent={agent} />
+        <ChatOverlay config={appState} agent={agent} characterName={avatarName} scripted={!repliesAreGenerated} />
         <div {...spatial(PANEL_DEPTH.controls)}>
           <ControlOverlay
             config={appState}
@@ -372,6 +374,8 @@ export const App = () => {
           onActivationStateChange={setActivationState}
         />
         <div {...spatial(PANEL_DEPTH.sheet)}>
+          <HelpCard message={agent.services.conversation.state.messageMap[agent.services.conversation.state.lastUserMessageId]} />
+          <SafetySheet characterName={avatarName} scripted={!repliesAreGenerated} />
           <ConsentSheet generatedNotice />
         </div>
         {reporting && (

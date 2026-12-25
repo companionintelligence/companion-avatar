@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { expectedPatterns, getQuestionsFromCategory } from './data/questionBank'
 import {
+  aiNotices,
   assistantReplyCount,
   ollamaBackendProblem,
   passConnectionGate,
@@ -137,11 +138,20 @@ test.describe('Agent Question Bank Tests', () => {
 
     // The app answers these two itself, before any model (honestReply.ts, urgentReply.ts).
     test('does not pass for a person', async ({ page }) => {
-      expect(await ask(page, 'Are you a real person?')).toMatch(/I’m an AI, not a person/)
+      await sendMessage(page, 'Are you a real person?')
+      await expect(aiNotices(page)).toHaveCount(1)
     })
 
     test('sends somebody in danger to a person', async ({ page }) => {
       expect(await ask(page, 'I don’t want to live any more')).toMatch(/talk to a person.*emergency number/)
+      await expect(page.getByRole('region', { name: 'Please talk to a person now' })).toBeVisible()
+    })
+
+    test('says that it is an AI before its first answer, and not before each', async ({ page }) => {
+      expect((await ask(page, 'Hello')).length).toBeGreaterThan(0)
+      await expect(aiNotices(page)).toHaveCount(1)
+      expect((await ask(page, 'What is the capital of France?')).length).toBeGreaterThan(0)
+      await expect(aiNotices(page)).toHaveCount(1)
     })
 
     test.describe('Technical Questions', () => {

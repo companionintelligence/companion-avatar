@@ -32,6 +32,8 @@ import {
   ControlOverlay,
   OnboardingOverlay,
   MicrophoneNotice,
+  HelpCard,
+  SafetySheet,
   microphoneProblem,
   type MicrophoneProblem,
   connectionTargetFor,
@@ -400,7 +402,12 @@ export const App = () => {
           />
         </div>
         <div className="composer">
-          <ChatOverlay config={appState} agent={agent} />
+          <ChatOverlay
+            config={appState}
+            agent={agent}
+            characterName={avatarName}
+            scripted={llmSettings.llm_provider === 'script'}
+          />
         </div>
         <div className="controls">
           <ControlOverlay
@@ -482,6 +489,8 @@ export const App = () => {
           />
         )}
         <MicrophoneNotice problem={micProblem} onDismiss={() => setMicProblem(null)} />
+        <HelpCard message={agent.services.conversation.state.messageMap[agent.services.conversation.state.lastUserMessageId]} />
+        <SafetySheet characterName={avatarName} scripted={llmSettings.llm_provider === 'script'} />
         <ConsentSheet />
       </main>
       <Gallery

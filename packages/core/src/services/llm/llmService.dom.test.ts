@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook, waitFor } from '@testing-library/react'
 
 import { sceneFor } from '../../components/scene/environment/scenes'
+import { AI_NOTICE, aiNoticeTold } from '../safety/aiNotice'
 import { director } from '../stage'
 import { useLLMService } from './llmService'
 import type { LLMResponse } from './llmTypes'
@@ -14,6 +15,9 @@ const request = {
   bargein: false,
   interrupt: 1
 }
+
+// The avatar has said what it is, so that every answer here is the first thing said.
+beforeEach(() => aiNoticeTold())
 
 describe('useLLMService activation gate', () => {
   it('does not produce a fallback answer before connection is verified', async () => {
@@ -410,6 +414,76 @@ describe('useLLMService for somebody in danger', () => {
       { role: 'user', content: text },
       { role: 'assistant', content: said }
     ])
+  })
+})
+
+describe('useLLMService says what the avatar is', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  const proxy = { llm_provider: 'proxy', activation_state: 'chat-only', proxy_url: '/api/chat' } as const
+  const HOUR = 3_600_000
+
+  /** Says each of `texts`, and returns what was said to them and what the model was sent. */
+  async function talk(
+    config: Parameters<typeof useLLMService>[0]['config'],
+    answer: () => Promise<Response>,
+    texts: string[]
+  ) {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const sent: string[] = []
+    vi.stubGlobal('fetch', (_url: unknown, init?: RequestInit) => {
+      if (init?.body) sent.push(String(init.body))
+      return answer()
+    })
+    const onResponse = vi.fn()
+    const { result } = renderHook(() => useLLMService({ config, onResponse }))
+    await waitFor(() => expect(result.current.state.ready).toBe(true))
+    for (const [index, text] of texts.entries())
+      await act(async () => void (await result.current.actions.processUserInput({ ...request, text, interrupt: index + 1 })))
+    const said = onResponse.mock.calls
+      .map(([{ breath, notice }]: [LLMResponse]) => (notice ? `(${breath})` : breath))
+      .filter(Boolean)
+    return { said, sent, history: result.current.state.messages.slice(1) }
+  }
+  const answers = async () => new Response('data: {"type":"chunk","content":"Bread wants time."}\n\ndata: {"type":"done"}\n\n')
+
+  it('before the first answer of a model, and not before the next', async () => {
+    aiNoticeTold(-Infinity)
+    const { said, sent, history } = await talk(proxy, answers, ['How do I bake bread?', 'How long?'])
+    expect(said).toEqual([`(${AI_NOTICE})`, 'Bread wants time.', 'Bread wants time.'])
+    // The model did not say it, and is not told that it did.
+    expect(sent.join()).not.toContain(AI_NOTICE)
+    expect(history.map(({ content }) => content)).not.toContain(AI_NOTICE)
+  })
+
+  it('again when an hour has passed', async () => {
+    aiNoticeTold(Date.now() - HOUR + 60_000)
+    expect((await talk(proxy, answers, ['How do I bake bread?'])).said).toEqual(['Bread wants time.'])
+    aiNoticeTold(Date.now() - HOUR)
+    expect((await talk(proxy, answers, ['How do I bake bread?'])).said).toEqual([`(${AI_NOTICE})`, 'Bread wants time.'])
+  })
+
+  it('once, to somebody who has just asked whether it is a person', async () => {
+    aiNoticeTold(-Infinity)
+    const { said } = await talk(proxy, answers, ['Are you a real person?', 'How do I bake bread?'])
+    expect(said).toEqual([AI_NOTICE, 'Bread wants time.'])
+  })
+
+  it('and still says so when the model sends no answer', async () => {
+    aiNoticeTold(-Infinity)
+    const { said } = await talk(proxy, async () => new Response('data: {"type":"done"}\n\n'), ['How do I bake bread?'])
+    expect(said).toEqual([`(${AI_NOTICE})`, expect.stringMatching(/ask me again/)])
+  })
+
+  it('not where the replies are scripted', async () => {
+    aiNoticeTold(-Infinity)
+    const script = async () => new Response(readFileSync('apps/web/public/assets/directed-responses.json', 'utf8'))
+    const { said } = await talk({ llm_provider: 'script' }, script, ['Hello'])
+    expect(said.join()).toMatch(/\w/)
+    expect(said.join()).not.toContain(AI_NOTICE)
   })
 })
 

@@ -13,6 +13,7 @@ describe('personality guidance', () => {
     for (const prompt of [calm, playful]) {
       expect(prompt).toContain('You are an AI, not a person, and may make mistakes')
       expect(prompt).toContain('a crisis line or the local emergency number')
+      expect(prompt).toContain('Never encourage or describe self-harm')
       expect(prompt).toMatch(/Begin with the answer [^\n]*$/)
       expect(prompt).toContain('Avoid controversial, political, religious or inappropriate topics')
     }

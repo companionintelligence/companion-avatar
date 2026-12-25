@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { SafetyState } from '../../services/safety/aiNotice'
 import type { AgentService } from '../../services/useAgent'
 import type { AppConfig } from '../../app/appConfig'
 import { ChatOverlay } from './ChatOverlay'
@@ -16,6 +17,20 @@ function setup(coarse: boolean, message = 'Hello') {
   fireEvent.change(input, { target: { value: message } })
   return { input, submitMessage }
 }
+
+describe('what the avatar is', () => {
+  it.each([
+    [true, 'Maya is a character, not a person'],
+    [false, 'Maya is an AI, not a person']
+  ])('stands at the message box (scripted: %s), and opens the card that says more', (scripted, label) => {
+    const agent = { actions: {}, state: {} } as unknown as AgentService
+    const config = { microphone: false } as AppConfig
+    render(<ChatOverlay config={config} agent={agent} characterName="Maya" scripted={scripted} />)
+    fireEvent.click(screen.getByRole('button', { name: label }))
+    expect(SafetyState.get().open).toBe(true)
+    SafetyState.set({ open: false })
+  })
+})
 
 describe('chat keyboard on send', () => {
   it('keeps typing available during startup and silence, then restores the draft after dictation', () => {
@@ -39,7 +54,7 @@ describe('chat keyboard on send', () => {
     expect(field.value).toBe('draft spoken')
     view.rerender(renderMic(true))
     expect(field.value).toBe('draft')
-    fireEvent.click(screen.getByRole('button'))
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
     expect(submitMessage).toHaveBeenCalledExactlyOnceWith('draft')
   })
 
@@ -57,7 +72,7 @@ describe('chat keyboard on send', () => {
     expect(field.value).toBe('water the plants')
     fireEvent.change(field, { target: { value: 'Please water the plants' } })
     view.rerender(heard({ text: 'and feed the cat' }))
-    fireEvent.click(screen.getByRole('button'))
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
     expect(submitMessage).toHaveBeenCalledExactlyOnceWith('Please water the plants and feed the cat')
     expect(field.value).toBe('')
   })
@@ -65,7 +80,7 @@ describe('chat keyboard on send', () => {
   it.each(['Return', 'button'])('reveals the avatar on touch after %s', (via) => {
     const { input, submitMessage } = setup(true)
     if (via === 'Return') fireEvent.keyPress(input, { key: 'Enter', charCode: 13 })
-    else fireEvent.click(screen.getByRole('button'))
+    else fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
     expect(submitMessage).toHaveBeenCalledExactlyOnceWith('Hello')
     expect(document.activeElement).not.toBe(input)
   })

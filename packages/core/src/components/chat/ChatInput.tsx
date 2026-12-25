@@ -2,8 +2,12 @@ import { useMemo, memo, useCallback, useRef } from "react"
 import { ArrowUp } from 'lucide-react'
 import { useXRLayout } from '../../utils/useXRLayout'
 import { useHeightVariable } from '../common/useHeightVariable'
+import { AiLabel } from './AiLabel'
 
 interface ChatInputProps {
+  characterName?: string
+  /** The replies were written in advance: no model is connected. */
+  scripted?: boolean
   message: string
   onMessageChange: (message: string) => void
   onSubmit: (message: string) => void
@@ -17,6 +21,8 @@ interface ChatInputProps {
 
 /** The message box. Its place on each page and its look are in globals.css. */
 export const ChatInput = memo(({
+  characterName,
+  scripted = false,
   message,
   onMessageChange,
   onSubmit,
@@ -60,19 +66,22 @@ export const ChatInput = memo(({
       data-xr={isXR || undefined}
       data-hearing={vadDetecting ? 'voice' : sttListening ? 'words' : undefined}
     >
-      <textarea
-        className="chat-input"
-        aria-label="Message"
-        rows={1}
-        placeholder={placeholder}
-        value={displayValue}
-        onChange={handleInputChange}
-        onKeyPress={onKeyPress}
-        readOnly={dictating}
-      />
-      <button type="button" aria-label="Send message" onClick={handleSubmit}>
-        <ArrowUp size={20} aria-hidden />
-      </button>
+      <AiLabel characterName={characterName} scripted={scripted} />
+      <div className="chat-box">
+        <textarea
+          className="chat-input"
+          aria-label="Message"
+          rows={1}
+          placeholder={placeholder}
+          value={displayValue}
+          onChange={handleInputChange}
+          onKeyPress={onKeyPress}
+          readOnly={dictating}
+        />
+        <button type="button" aria-label="Send message" onClick={handleSubmit}>
+          <ArrowUp size={20} aria-hidden />
+        </button>
+      </div>
     </div>
   )
 })

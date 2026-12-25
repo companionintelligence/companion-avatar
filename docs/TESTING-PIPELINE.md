@@ -125,10 +125,16 @@ contract: RPM/ARKit/viseme morphs (GLB) or humanoid + expression manager (VRM). 
   ([`llmService.dom.test.ts`](../packages/core/src/services/llm/llmService.dom.test.ts)). It knows
   [these ways](../packages/core/src/services/llm/config/urgentReply.node.test.ts) of saying so, in English.
 - **L1**: whoever asks a connected model whether it is a person gets the app's own answer too
-  ([`honestReply.node.test.ts`](../packages/core/src/services/llm/config/honestReply.node.test.ts)).
+  ([`honestReply.node.test.ts`](../packages/core/src/services/llm/config/honestReply.node.test.ts)). Before a
+  model's first answer, and again after an hour, the avatar says that it is an AI
+  ([`llmService.dom.test.ts`](../packages/core/src/services/llm/llmService.dom.test.ts)).
+- **L1**: the public [safety page](../apps/web/public/safety/index.html) has the numbers and the sentences of the app
+  ([`safetyPage.dom.test.ts`](../packages/core/src/services/safety/safetyPage.dom.test.ts)).
 - **L2**: `ChatPanel` / `ChatInput` / `ChatBubble` render + submit.
 - **L4**: chat message → visible response (per vertical), and a typed order → the avatar
   carries it out and says its line (the visit).
+- **L4**: the label on the message box opens the card that says what the avatar is, and a message about danger puts the
+  numbers to call on the screen ([`safety.spec.ts`](../tests/scenarios/safety.spec.ts)).
 
 ### P6 — Rendering & XR (WebGL / WebGPU / WebSpatial)
 - **L1**: the renderer and the quality a device gets

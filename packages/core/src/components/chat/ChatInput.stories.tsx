@@ -87,7 +87,7 @@ export const ReadyBetweenUtterances: Story = {
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement)
     await userEvent.type(canvas.getByPlaceholderText('Mic on · Speak or type'), 'Tape drives')
-    await userEvent.click(canvas.getByRole('button'))
+    await userEvent.click(canvas.getByRole('button', { name: 'Send message' }))
     await expect(args.onSubmit).toHaveBeenCalledWith('Tape drives')
   }
 }
@@ -100,7 +100,7 @@ export const TypeAndSubmit: Story = {
     const canvas = within(canvasElement)
     const textarea = canvas.getByPlaceholderText('Type your message here...')
     await userEvent.type(textarea, 'hello there')
-    await userEvent.click(canvas.getByRole('button'))
+    await userEvent.click(canvas.getByRole('button', { name: 'Send message' }))
     await expect(args.onSubmit).toHaveBeenCalledWith('hello there')
   }
 }
