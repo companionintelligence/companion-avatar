@@ -8,6 +8,7 @@ import {
   hasConsent,
   SYSTEM_SPEECH_ID
 } from '../../services/consent/remoteConsent'
+import { SafetyState } from '../../services/safety/aiNotice'
 import { SettingsPanel } from '../control/SettingsPanel'
 import { ConsentSheet } from './ConsentSheet'
 
@@ -55,6 +56,17 @@ describe('ConsentSheet', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Don’t send' }))
     await expect(answered!).resolves.toBe(false)
+  })
+
+  it('waits while the sheet with the numbers to call is open', () => {
+    render(<ConsentSheet />)
+    act(() => {
+      SafetyState.set({ open: true })
+      void askConsent(server, 'chat')
+    })
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    act(() => SafetyState.set({ open: false }))
+    expect(screen.getByRole('alertdialog')).toHaveAccessibleName('Send your chat to box.example?')
   })
 
   it('says whose speech recognition gets the audio', async () => {

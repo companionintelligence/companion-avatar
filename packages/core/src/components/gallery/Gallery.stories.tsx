@@ -134,6 +134,10 @@ export const OnAPhone: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const grip = await canvas.findByRole('button', { name: 'Make the gallery larger' })
+    // The bar that is drawn is the one a finger goes to, and nothing lies over it.
+    const { width, top } = grip.getBoundingClientRect()
+    await expect(width).toBeGreaterThan(innerWidth / 2)
+    await expect(document.elementFromPoint(innerWidth / 2, top + 10)).toBe(grip)
     const gallery = canvas.getByRole('region', { name: 'Gallery' })
     const half = gallery.offsetHeight
     await userEvent.click(grip)

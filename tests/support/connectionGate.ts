@@ -29,10 +29,14 @@ export async function ollamaBackendProblem(): Promise<string | null> {
   }
 }
 
-/** The session label in the chat rail, which says what the last check established. */
-export function sessionStatus(page: Page) {
-  return page.getByRole('status', { name: /^Session: /, includeHidden: true })
+/**
+ * The session label in the chat rail, which says what the last check established. It is found by that name while the
+ * chat is closed too, where Playwright gives a hidden element no name to compare (toHaveAccessibleName).
+ */
+export function sessionStatus(page: Page, says = /^Session: /) {
+  return page.getByRole('status', { name: says, includeHidden: true })
 }
+const CONNECTED = /^Session: (Chat-only|Memory-ready)$/
 
 /**
  * Pass the app's connection gate the way a person does on first launch: press Check connection in
@@ -43,17 +47,15 @@ export function sessionStatus(page: Page) {
 export async function passConnectionGate(page: Page): Promise<void> {
   await page.getByText('Start your companion').waitFor({ timeout: 30_000 })
   await page.getByRole('button', { name: 'Check connection' }).click()
-  // Read from the attribute: in a scene with a host the chat starts folded away, and what is hidden has no accessible name.
-  const connected = /^Session: (Chat-only|Memory-ready)$/
   try {
-    await expect(sessionStatus(page)).toHaveAttribute('aria-label', connected, { timeout: 30_000 })
+    await expect(sessionStatus(page, CONNECTED)).toHaveCount(1, { timeout: 30_000 })
   } catch {
     const said = await page.getByRole('status').allInnerTexts()
     throw new Error(`Check connection did not pass. The page says: ${said.join(' | ').replace(/\s+/g, ' ')}`)
   }
   await page.getByRole('button', { name: 'Continue', exact: true }).click()
   // Closing the card keeps the session the check established.
-  await expect(sessionStatus(page)).toHaveAttribute('aria-label', connected)
+  await expect(sessionStatus(page, CONNECTED)).toHaveCount(1)
 }
 
 const said = (page: Page) => page.locator('[data-chat-message="assistant"] [data-chat-text]')

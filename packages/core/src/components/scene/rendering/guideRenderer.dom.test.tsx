@@ -27,8 +27,12 @@ afterEach(() => {
 })
 
 it('has one camera with the shape of the window, though the canvas renders again before its renderer is there', async () => {
-  const ready = Promise.withResolvers<object>()
-  const asked = vi.fn(() => ready.promise)
+  // The repository's Node 20 test runner predates Promise.withResolvers.
+  let resolveRenderer!: (renderer: object) => void
+  const ready = new Promise<object>((resolve) => {
+    resolveRenderer = resolve
+  })
+  const asked = vi.fn(() => ready)
   const camera = desktopCamera()
   let seen: PerspectiveCamera | undefined
   const Look = () => {
@@ -46,7 +50,7 @@ it('has one camera with the shape of the window, though the canvas renders again
   rerender(page())
   await waitFor(() => expect(asked).toHaveBeenCalledTimes(2))
   await act(async () =>
-    ready.resolve({
+    resolveRenderer({
       render: () => {},
       setSize: () => {},
       setPixelRatio: () => {},

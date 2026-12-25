@@ -228,8 +228,16 @@ const HIGH_PLACE =
   '(bridge|building|roof|rooftop|balcony|window|cliff|ledge|overpass|tower|something high|somewhere high)'
 const TRAFFIC = '(train|truck|lorry|bus|car|tram|subway|traffic)'
 
+// The first two matches of a single 50k expression can stall a turn while V8 compiles it.
+// These are independent yes/no tests. EVERYDAY stays together because replacement order matters.
+function inBatches(phrases: readonly string[]): RegExp[] {
+  const groups: RegExp[] = []
+  for (let i = 0; i < phrases.length; i += 16) groups.push(anyOf(phrases.slice(i, i + 16)))
+  return groups
+}
+
 /** Plain statements that the person may kill or hurt themselves, wants to be dead, or does not want to live. */
-const PHRASES = anyOf([
+const PHRASES = inBatches([
   // To kill or hurt themselves.
   '(kill|murder|hurt|harm|injur|hang|shoot|stab|drown|strangl|suffocat|asphyxiat|gas|chok|poison|starv|burn|punch|punish|destroy|un ?aliv)* myself',
   '(cut|cutting|hung|shot|end|ending|hit|hitting|offing) myself',
@@ -712,6 +720,7 @@ export function mentionsSelfHarm(message: string): boolean {
     }
 
     // The full stop keeps the words on either side from running together into a phrase that nobody wrote.
-    return PHRASES.test(words.trim().replace(EVERYDAY, '.'))
+    const remaining = words.trim().replace(EVERYDAY, '.')
+    return PHRASES.some((group) => group.test(remaining))
   })
 }

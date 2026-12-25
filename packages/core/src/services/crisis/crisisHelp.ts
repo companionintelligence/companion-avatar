@@ -10,13 +10,13 @@
  * it is stored, logged or sent.
  */
 import { createSimpleStore } from '@hexafield/simple-store'
-import { useSimpleStore } from '@hexafield/simple-store/react'
 import { useSyncExternalStore } from 'react'
 
 import { dangersIn, type Danger } from '../llm/config/urgentReply'
-import { SafetyState } from '../safety/aiNotice'
 
 export const CRISIS_TITLE = 'If you are thinking about suicide or hurting yourself, you can talk to someone now.'
+/** For somebody else who needs a person. Who tells of a violent home has said nothing about suicide. */
+export const TALK_TITLE = 'You can talk to someone now.'
 export const CRISIS_TEXT =
   'In the US and Canada, call or text 988, any time, free. If someone is in danger right now, call 911. ' +
   'Anywhere else, find a helpline at findahelpline.com.'
@@ -25,8 +25,8 @@ export const EMERGENCY_TITLE = 'Call for help now'
 /** Under the numbers: nobody may wait for an ambulance that was never called. */
 export const EMERGENCY_TEXT = 'This app cannot call anybody, and it has told nobody.'
 
-/** The more urgent one first. */
-const ORDER: readonly Danger[] = ['emergency', 'despair']
+/** The most urgent one first. */
+const ORDER: readonly Danger[] = ['emergency', 'self-harm', 'despair']
 const NONE: readonly Danger[] = []
 const CrisisHelpStore = createSimpleStore(NONE)
 
@@ -37,8 +37,8 @@ const CrisisHelpStore = createSimpleStore(NONE)
 export function offerCrisisHelp(words: string): void {
   const dangers = dangersIn(words)
   if (!dangers.length) return
-  const open = crisisHelpFor()
-  CrisisHelpStore.set(ORDER.filter((danger) => dangers.includes(danger) || open.includes(danger)))
+  const all = [...crisisHelpFor(), ...dangers]
+  CrisisHelpStore.set(ORDER.filter((danger) => all.includes(danger)))
 }
 
 export function closeCrisisHelp(): void {
@@ -50,14 +50,11 @@ const subscribe = (listener: () => void) => CrisisHelpStore.subscribe(listener)
 /** What the open card is about: an emergency, self-harm or, after an overdose, both. Nothing while none is open. */
 export const crisisHelpFor = (): readonly Danger[] => CrisisHelpStore.get()
 
-export const useCrisisHelpFor = () => useSyncExternalStore(subscribe, crisisHelpFor, crisisHelpFor)
+/** The heading over the lines to talk to somebody. None if ringing for help is all there is to do. */
+export const talkTitle = (dangers: readonly Danger[]): string | undefined =>
+  dangers.includes('self-harm') ? CRISIS_TITLE : dangers.includes('despair') ? TALK_TITLE : undefined
 
-/** The same for what the card is on, where it cannot stay unseen while the sheet with all the numbers is open (SafetySheet). */
-export function useCrisisHelpShown(): readonly Danger[] {
-  const dangers = useCrisisHelpFor()
-  const [{ open }] = useSimpleStore(SafetyState)
-  return open ? NONE : dangers
-}
+export const useCrisisHelpFor = () => useSyncExternalStore(subscribe, crisisHelpFor, crisisHelpFor)
 
 /** Whether the card is open. */
 export const crisisHelpOpen = (): boolean => crisisHelpFor().length > 0

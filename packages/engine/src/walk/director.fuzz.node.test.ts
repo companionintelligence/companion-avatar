@@ -170,7 +170,8 @@ function visit(seed: number) {
   return [...broken]
 }
 
-test('keeps to the rules of a shared floor, whatever it is asked and whenever', () => {
-  const visits = Array.from({ length: 200 }, (_, seed) => [seed, visit(seed)] as const)
-  expect(visits.filter(([, broken]) => broken.length)).toEqual([])
-})
+// Bound the work per case on slow runners and report the exact seed to replay.
+test.each(Array.from({ length: 200 }, (_, seed) => seed))(
+  'keeps to the rules of a shared floor, whatever it is asked and whenever (seed %i)',
+  (seed) => expect(visit(seed)).toEqual([])
+)

@@ -3,7 +3,7 @@ import { SCENES } from '../../components/scene/environment/scenes'
 import { characterFor, type Character } from '../characters'
 import { guideSentences } from '../llm/config/guide'
 import { HEARD, saidByEveryHost, type DirectedConfig } from '../llm/config/scriptedReply'
-import { urgentReply } from '../llm/config/urgentReply'
+import { unclearReply, urgentReply } from '../llm/config/urgentReply'
 import { helpLine, movementSentences, sentencesOf } from '../stage/stageReplies'
 import { voiceSample } from './hearVoice'
 
@@ -23,6 +23,7 @@ function saidByAll(): string[] {
     helpLine({ things: [], seats: [] }),
     helpLine({ things: [], seats }),
     ...['self-harm', 'this is an emergency'].map((message) => urgentReply(message)!.response),
+    unclearReply('Help me!')!.response,
     ...(shared as DirectedConfig).triggers
       .filter(saidByEveryHost)
       .flatMap(({ responses }) => responses.map(({ response }) => response)),

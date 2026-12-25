@@ -55,6 +55,8 @@ describe('opening and closing', () => {
     const opener = screen.getByRole('button', { name: 'Open the gallery' })
     opener.focus()
     fireEvent.click(opener)
+    // On a phone it hides the message box, so it says who is answering before it is all there.
+    expect(screen.getByRole('region', { name: 'Gallery' })).toHaveTextContent(/No AI or person is answering|You are/)
     // The focus comes after the panel, in an effect, so on a busy computer the tab can be there without it for a moment.
     const people = await screen.findByRole('tab', { name: 'People' })
     await waitFor(() => expect(people).toHaveFocus())

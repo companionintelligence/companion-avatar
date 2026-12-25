@@ -50,7 +50,7 @@ import { defaultLLMConfig, type LLMConfig, AVAILABLE_LOCAL_MODELS } from './conf
 import { toldHere } from './config/guide'
 import { honestReply } from './config/honestReply'
 import { getSystemPrompt, reminder } from './config/systemPrompt'
-import { urgentReply } from './config/urgentReply'
+import { unclearReply, urgentReply } from './config/urgentReply'
 import type { LLMStatusUpdate, LLMResponse, LLMState, LLMPerformRequest } from './llmTypes'
 
 // Pick a conservative default model for low-memory devices
@@ -331,6 +331,11 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
         if (unfinished) responseCallback(end)
         if (notice) responseCallback({ ...end, breath: notice, notice: true })
       }
+      /** Closes with word that the model cannot answer. Somebody who only calls for help hears first where it is. */
+      const concludeUnanswered = (trouble: string) => {
+        const call = unclearReply(text, characterName(AvatarState.get().selectedModel))
+        conclude(call ? `${call.response} ${trouble}` : trouble)
+      }
       const statusCallback = (update: LLMStatusUpdate) => {
         if (!signal.aborted) onStatus?.(update)
       }
@@ -373,7 +378,7 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
 
       if (activationState === 'unverified') {
         onStatus?.({ color: 'error', text: 'Connection not verified' })
-        conclude('I am not connected yet. Open Settings and run Check connection before we talk.')
+        concludeUnanswered('I am not connected yet. Open Settings and run Check connection before we talk.')
         return
       }
 
@@ -383,7 +388,7 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
       if (state.loading || !state.ready) {
         if (!canUseDirectedFallback) {
           onStatus?.({ color: 'error', text: 'Verified connection is not ready' })
-          conclude(
+          concludeUnanswered(
             'Your connection is verified, but the language model is still starting. I will not use a scripted answer; please try again shortly.'
           )
           return
@@ -463,7 +468,7 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
       // Said in the chat instead of a reply when the person has not allowed the send.
       const notSent = (name: string) => {
         statusCallback({ color: 'error', text: 'Not sent' })
-        conclude(`Not sent. You haven’t allowed sharing your chat with ${name}.`)
+        concludeUnanswered(`Not sent. You haven’t allowed sharing your chat with ${name}.`)
       }
 
       // In the apps, ask before the conversation goes to a server (remoteConsent.ts). Asked here, before the
@@ -512,7 +517,7 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
           text: `${backend} backend unreachable`
         })
         if (!said.trim()) {
-          conclude(
+          concludeUnanswered(
             `I couldn't reach my ${backend} language model backend. Please check that it is running and that this app is configured to point at it.`
           )
           return

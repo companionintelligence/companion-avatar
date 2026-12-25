@@ -35,6 +35,9 @@ jobs:
           pnpm release:check
           node --test scripts/neural-face/portrait/playout.test.cjs
           pnpm exec vitest run scripts/release-candidate.test.mjs packages/core/src/components/chat/ChatPanel.dom.test.tsx
+      - name: Check urgent replies with and without a model
+        run: |
+          pnpm exec vitest run packages/core/src/services/crisis/selfHarmWords.node.test.ts packages/core/src/services/llm/config/urgentReply.node.test.ts packages/core/src/services/llm/llmService.dom.test.ts packages/core/src/components/common/CrisisHelp.dom.test.tsx
       - name: Test conversation and interrupt recovery
         id: tests
         run: |

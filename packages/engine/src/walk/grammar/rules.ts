@@ -1161,7 +1161,8 @@ export const rules: readonly Rule[] = [
     to: say({ do: 'help' }),
     strict: true
   },
-  { re: from(`help(?: me)?${alone}`), to: say({ do: 'help' }), direct: true }
+  // "Help me!" may be a cry for help, so it is answered as conversation.
+  { re: from(`help${alone}`), to: say({ do: 'help' }), direct: true }
 ]
 
 /** Nothing here can be carried, and a seat is for sitting on. */

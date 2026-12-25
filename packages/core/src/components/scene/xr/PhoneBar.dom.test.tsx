@@ -34,6 +34,12 @@ it('keeps a tap on the page from the floor behind it, and lets any other through
     <>
       <input aria-label="Message" />
       <p>Only words</p>
+      <div data-private>
+        <p role="alert">Numbers to call</p>
+      </div>
+      <div role="alertdialog">
+        <p>What is sent</p>
+      </div>
       <PhoneBar store={store} />
     </>
   )
@@ -41,6 +47,9 @@ it('keeps a tap on the page from the floor behind it, and lets any other through
   expect(falls(screen.getByRole('button', { name: 'Leave augmented reality' }))).toBe(false)
   expect(falls(screen.getByLabelText('Message'))).toBe(false)
   expect(falls(screen.getByText('Only words'))).toBe(true)
+  // Somebody who scrolls these does not send the avatar for a walk.
+  expect(falls(screen.getByRole('alert'))).toBe(false)
+  expect(falls(screen.getByText('What is sent'))).toBe(false)
   unmount()
   expect(document.documentElement.dataset.overCamera).toBeUndefined()
 })

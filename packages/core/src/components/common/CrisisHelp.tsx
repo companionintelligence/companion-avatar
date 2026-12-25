@@ -4,9 +4,9 @@ import { useRef, type CSSProperties, type MouseEvent } from 'react'
 import {
   closeCrisisHelp,
   CRISIS_TEXT,
-  CRISIS_TITLE,
   EMERGENCY_TEXT,
   EMERGENCY_TITLE,
+  talkTitle,
   useCrisisHelpFor
 } from '../../services/crisis/crisisHelp'
 import type { Danger } from '../../services/llm/config/urgentReply'
@@ -51,13 +51,15 @@ function Card({ dangers, aside, onAllNumbers }: CardProps) {
   // With the on-screen keyboard open the page's top may be out of sight, and the card has to be seen. Otherwise it
   // hangs below the logo, and higher on a short screen, so that the field to type in stays free.
   const hiddenRows = useVisibleViewportInsets(layerRef)
-  const [emergency, selfHarm] = [dangers.includes('emergency'), dangers.includes('despair')]
+  const talk = talkTitle(dangers)
   return (
     <div
       ref={layerRef}
       // Error reports list what was clicked before the error. They leave out what carries this mark
       // (apps/web/src/lib/telemetry.ts), so none says that this card was open.
       data-private
+      // A sheet that is open keeps the focus, but not from here (useModal.ts).
+      data-above-sheets
       style={{
         position: 'absolute',
         inset: 0,
@@ -93,21 +95,21 @@ function Card({ dangers, aside, onAllNumbers }: CardProps) {
           color: 'var(--card-foreground)'
         }}
       >
-        {emergency && (
+        {dangers.includes('emergency') && (
           <>
             <h2 style={titleStyle}>{EMERGENCY_TITLE}</h2>
             <EmergencyNumbers />
             <p style={textStyle}>{EMERGENCY_TEXT}</p>
           </>
         )}
-        {selfHarm && (
+        {talk && (
           <>
-            <h2 style={titleStyle}>{CRISIS_TITLE}</h2>
+            <h2 style={titleStyle}>{talk}</h2>
             <p style={textStyle}>{CRISIS_TEXT}</p>
           </>
         )}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
-          {selfHarm && (
+          {talk && (
             <>
               <a href="tel:988" style={{ ...sheetPrimaryButtonStyle, ...linkStyle }}>
                 Call 988

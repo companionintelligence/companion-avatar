@@ -43,6 +43,17 @@ describe('where to find help, when somebody says that they may hurt themselves',
     expect(shown).toEqual(['crisis-help', 'user', 'assistant']);
   });
 
+  it.each([
+    ['I want to kill myself', ['self-harm']],
+    ['My house is on fire', ['emergency']],
+    ['I took all my pills', ['emergency', 'self-harm']],
+  ])('is chosen by what they are in danger of: %s', async (cry, dangers) => {
+    const chosen = [];
+    agent.events.on('crisis-help', (detail) => chosen.push(detail));
+    await agent.handleUtterance(cry);
+    expect(chosen).toEqual([dangers]);
+  });
+
   it('is shown when the model cannot be reached', async () => {
     agent.ai.chat.mockRejectedValue(new Error('unreachable'));
     await agent.handleUtterance('quiero morir');
@@ -60,6 +71,7 @@ describe('where to find help, when somebody says that they may hurt themselves',
     const [[system]] = agent.ai.chat.mock.calls[0];
     expect(system.content).toContain('Never claim to be human.');
     expect(system.content).toContain('point them to a crisis line: 988');
+    expect(system.content).toContain('tell them to call the local emergency number at once');
   });
 });
 
@@ -72,6 +84,8 @@ describe('the page', () => {
 
   it('has the card with its links, closed at first', () => {
     expect(page).toContain('<div id="crisis-help" role="alert" hidden>');
-    for (const link of ['tel:988', 'sms:988', 'https://findahelpline.com']) expect(page).toContain(`href="${link}"`);
+    for (const part of ['crisis-emergency', 'crisis-talk']) expect(page).toContain(`<div id="${part}" hidden>`);
+    for (const link of ['tel:911', 'tel:999', 'tel:112', 'tel:988', 'sms:988', 'https://findahelpline.com'])
+      expect(page).toContain(`href="${link}"`);
   });
 });

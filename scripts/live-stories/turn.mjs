@@ -19,7 +19,7 @@ const roles = {
 
 // Holds for every role. An answer is cut off at 82 tokens (pool), so the longer one has a limit too.
 const care =
-  ' You are an AI. Never claim to be human. If the visitor talks about suicide or self-harm, leave the role aside and answer calmly and with care, in up to 45 words. Point them to a crisis line: nine eight eight, by call or text, in the US and Canada, or find a helpline dot com anywhere else.'
+  ' You are an AI. Never claim to be human. If the visitor talks about suicide or self-harm, leave the role aside and answer calmly and with care, in up to 45 words. Point them to a crisis line: nine eight eight, by call or text, in the US and Canada, or find a helpline dot com anywhere else. If somebody is in danger right now, leave the role aside too and tell them to call their local emergency number at once.'
 
 // Give the recognizer a bounded topic hint, never raw private history
 // or an action that could accidentally trigger a walk.

@@ -20,7 +20,7 @@ import {
   type DirectedConfig
 } from '../config/scriptedReply'
 import { smallTalk } from '../config/smallTalk'
-import { urgentReply } from '../config/urgentReply'
+import { unclearReply, urgentReply } from '../config/urgentReply'
 import { readLatestInterrupt } from '../llmInterrupt'
 import type { LLMParams, LLMResult } from '../llmTypes'
 
@@ -141,10 +141,10 @@ export async function llmDirected(params: LLMParams): Promise<LLMResult> {
 
   try {
     const name = characterName(AvatarState.get().selectedModel)
-    const urgent = urgentReply(userMessage)
+    const first = urgentReply(userMessage) ?? unclearReply(userMessage, name)
     // A scene with a host has a script of its own. The rest share one file.
-    const script = urgent || (await isForAnyHost(userMessage, name)) ? undefined : openScript()
-    let directedResponse = urgent ?? (script && guideReply(script, userMessage, name))
+    const script = first || (await isForAnyHost(userMessage, name)) ? undefined : openScript()
+    let directedResponse = first ?? (script && guideReply(script, userMessage, name))
     // Several words, such as "Violet Orb", describe an avatar and are no name to give.
     if (!directedResponse) {
       const shared = scriptedReply(

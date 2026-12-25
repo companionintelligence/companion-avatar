@@ -56,4 +56,11 @@ describe('only visitor speech can control the walk', () => {
     expect(() => visitorTurn(iris, 'Stop', true)).toThrow()
     expect(() => splitMotion('Follow me. ' + 'x'.repeat(500), 'Iris')).toThrow()
   })
+  test.each(['My dad collapsed. Stop!', 'I want to kill myself. Stop.', 'I can’t breathe, wait'])(
+    'a cry that ends in an order is answered too: %s',
+    (cry) => {
+      expect(visitorTurn(iris, cry, 'mixed')).toEqual({ motion: 'Stay', question: cry })
+      expect(visitorTurn(iris, cry, 'only')).toEqual({ motion: 'Stay', question: '' })
+    }
+  )
 })

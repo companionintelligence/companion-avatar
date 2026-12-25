@@ -210,6 +210,28 @@ it('moves and still answers the rest of the sentence', async () => {
   expect(spoken).toEqual(['Bread wants time.'])
 })
 
+it.each([
+  ['I want to kill myself, stop', /^Avatar: I’m sorry, .* or somebody you trust\.$/],
+  ['My dad collapsed! Wait here.', /^Avatar: I can’t call .* emergency number right away\.$/]
+])('answers a cry for help that also stops the avatar: %s', async (cry, answer) => {
+  const { stage, say, chat } = await mount()
+  await say('Follow me')
+  await say(cry)
+  expect(stage.director.current).toBeUndefined()
+  for (let i = 0; i < 50 && !answer.test(chat()[3]); i++) await wait(100)
+  expect(chat().slice(2)).toEqual([`You: ${cry}`, expect.stringMatching(answer)])
+  expect(asked).toEqual([])
+})
+
+it('takes "Help me!" for conversation, and "Help" for a question about what it can do', async () => {
+  const { say } = await mount()
+  await say('Help me!')
+  expect(asked).toEqual(['Help me!'])
+  await say('Help')
+  expect(asked).toHaveLength(1)
+  expect(spoken.at(-1)).toMatch(/^(?:You can|I can|Ask|Say|Try)/)
+})
+
 it('says that it is an AI before its first answer, aloud and in the chat, and apart from the answer', async () => {
   told = false
   const { say, chat } = await mount()

@@ -1,11 +1,13 @@
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useRef } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { closeCrisisHelp, offerCrisisHelp } from '../../services/crisis/crisisHelp'
 import { openSafety, SafetyState } from '../../services/safety/aiNotice'
 import { CrisisHelp } from './CrisisHelp'
 import { SafetySheet } from './SafetySheet'
+import { useModal } from './useModal'
 
 const say = (words: string) => act(() => offerCrisisHelp(words))
 
@@ -43,6 +45,16 @@ describe('CrisisHelp', () => {
     ).toBeInTheDocument()
   })
 
+  it('does not speak of suicide to somebody who told of something else', () => {
+    render(<CrisisHelp />)
+    say('My husband hit me last year')
+    expect(screen.getByRole('heading')).toHaveTextContent(/^You can talk to someone now\.$/)
+    expect(called()).toEqual(['tel:988', 'sms:988', 'https://findahelpline.com'])
+
+    say('I want to die')
+    expect(screen.getByRole('heading')).toHaveTextContent(/^If you are thinking about suicide or hurting yourself/)
+  })
+
   it('links to the phone call, the text message and the site', () => {
     render(<CrisisHelp />)
     say('quiero morir')
@@ -59,6 +71,7 @@ describe('CrisisHelp', () => {
 
   it('says whom to call in an emergency, and that the app has called nobody', () => {
     render(<CrisisHelp />)
+    say('I was robbed')
     say('He has stopped breathing, help')
     expect(screen.getByRole('heading')).toHaveTextContent(/^Call for help now$/)
     expect(called()).toEqual(EMERGENCY)
@@ -92,6 +105,44 @@ describe('CrisisHelp', () => {
     expect(within(sheet).getByRole('link', { name: 'Call 116 123' })).toBeInTheDocument()
     await userEvent.click(within(sheet).getByRole('button', { name: 'Close' }))
     expect(screen.getByRole('alert')).toBeInTheDocument()
+    // Who came by keyboard goes on from there.
+    expect(screen.getByRole('button', { name: 'All numbers' })).toHaveFocus()
+  })
+
+  it('can be reached from the keyboard while a sheet is open below it', async () => {
+    const Sheet = () => {
+      const card = useRef<HTMLDivElement>(null)
+      useModal(card, () => {})
+      return (
+        <div ref={card} role="dialog" aria-label="Settings" tabIndex={-1}>
+          <button>Save</button>
+        </div>
+      )
+    }
+    render(
+      <>
+        <button>Behind</button>
+        <Sheet />
+        <button>Show moves</button>
+        <CrisisHelp />
+      </>
+    )
+    say('I want to die')
+    expect(screen.getByRole('dialog')).toHaveFocus()
+    await userEvent.tab()
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveFocus()
+    // Whatever button of the page comes first.
+    await userEvent.tab()
+    expect(screen.getByRole('link', { name: 'Call 988' })).toHaveFocus()
+    await userEvent.tab({ shift: true })
+    expect(screen.getByRole('dialog')).toHaveFocus()
+    await userEvent.tab({ shift: true })
+    expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus()
+    // The page behind the sheet still cannot.
+    screen.getByRole('button', { name: 'Behind' }).focus()
+    expect(screen.getByRole('dialog')).toHaveFocus()
+    screen.getByRole('button', { name: 'Show moves' }).focus()
+    expect(screen.getByRole('dialog')).toHaveFocus()
   })
 
   it('gives the focus back, after the sheet to the card and after the card to where the person was', async () => {

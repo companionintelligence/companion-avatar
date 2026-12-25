@@ -1,5 +1,14 @@
 import * as THREE from 'three/webgpu';
 
+/** In VR nothing of the page is in sight, so what it says about the AI and about help (index.html) stands here too. */
+const NOTICE = 'You are talking to an AI, not a person. It can be wrong.';
+const EMERGENCY =
+  'Call for help now: 911 in the US and Canada, 999 in the UK and Ireland, 112 in the European Union, ' +
+  '000 in Australia, 111 in New Zealand.';
+const TALK = 'You can talk to someone now. US and Canada: call or text 988. Elsewhere: findahelpline.com.';
+/** How long the numbers stay. In VR nothing can be pressed to close them. */
+const HELP_MS = 60000;
+
 /**
  * XRPanel — in-world speech bubble for immersive sessions (where the DOM
  * HUD may be unavailable, e.g. VR or AR without dom-overlay). A small
@@ -33,6 +42,8 @@ export class XRPanel {
     this._state = 'idle';
     this._line = '';
     this._lineUntil = 0;
+    this._dangers = new Set();
+    this._helpUntil = 0;
     this._headPos = new THREE.Vector3();
     this._userPos = new THREE.Vector3();
 
@@ -41,15 +52,30 @@ export class XRPanel {
       this._draw();
     });
     events.on('chat', ({ role, text }) => {
-      if (role !== 'assistant') return;
-      this._line = text;
-      this._lineUntil = performance.now() + Math.min(12000, 2500 + text.length * 60);
+      if (role === 'assistant') this._say(text);
+    });
+    events.on('xr-start', () => this._say(NOTICE));
+    // A second danger adds to the first, as on the page.
+    events.on('crisis-help', (dangers) => {
+      for (const danger of dangers) this._dangers.add(danger === 'emergency' ? EMERGENCY : TALK);
+      this._helpUntil = performance.now() + HELP_MS;
       this._draw();
     });
   }
 
+  _say(text) {
+    this._line = text;
+    this._lineUntil = performance.now() + Math.min(12000, 2500 + text.length * 60);
+    this._draw();
+  }
+
   update({ presenting }) {
-    this.mesh.visible = presenting && (this._state !== 'idle' || performance.now() < this._lineUntil);
+    const now = performance.now();
+    if (this._dangers.size && now > this._helpUntil) {
+      this._dangers.clear();
+      this._draw();
+    }
+    this.mesh.visible = presenting && (this._dangers.size > 0 || this._state !== 'idle' || now < this._lineUntil);
     if (!this.mesh.visible) return;
 
     this.character.getHeadWorldPosition(this._headPos);
@@ -72,6 +98,17 @@ export class XRPanel {
     ctx.strokeStyle = this._state === 'idle' ? 'rgba(0,255,136,0.7)' : '#ffb347';
     ctx.lineWidth = 6;
     ctx.stroke();
+    this._texture.needsUpdate = true;
+
+    if (this._dangers.size) {
+      ctx.fillStyle = '#e8edf6';
+      ctx.font = '26px system-ui, sans-serif';
+      let y = 52;
+      for (const text of [EMERGENCY, TALK]) {
+        if (this._dangers.has(text)) y = this._wrapText(text, 36, y, w - 72, 32, 4) + 10;
+      }
+      return;
+    }
 
     ctx.fillStyle = this._state === 'idle' ? '#00ff88' : '#ffb347';
     ctx.font = 'bold 34px system-ui, sans-serif';
@@ -83,9 +120,9 @@ export class XRPanel {
       ctx.font = '32px system-ui, sans-serif';
       this._wrapText(this._line, 36, 110, w - 72, 42, 3);
     }
-    this._texture.needsUpdate = true;
   }
 
+  /** Says where the next line would go. */
   _wrapText(text, x, y, maxWidth, lineHeight, maxLines) {
     const words = text.split(/\s+/);
     let line = '';
@@ -96,7 +133,7 @@ export class XRPanel {
         lines++;
         if (lines >= maxLines) {
           this._ctx.fillText(`${line}…`, x, y);
-          return;
+          return y + lineHeight;
         }
         this._ctx.fillText(line, x, y);
         y += lineHeight;
@@ -106,5 +143,6 @@ export class XRPanel {
       }
     }
     if (line) this._ctx.fillText(line, x, y);
+    return y + lineHeight;
   }
 }

@@ -12,7 +12,12 @@ test('says what it is, and shows somebody in danger whom to call', async ({ page
   await page.getByRole('button', { name: 'The replies here are scripted. No AI or person is answering.' }).click()
   const sheet = page.getByRole('dialog', { name: /is not a person$/ })
   await expect(sheet).toContainText('no AI model answers you')
-  await expect(sheet.getByRole('link', { name: 'Call 988' })).toHaveAttribute('href', 'tel:988')
+  const call = sheet.getByRole('link', { name: 'Call 988' })
+  await expect(call).toHaveAttribute('href', 'tel:988')
+  // A rule for all links once took the words away from under the pointer.
+  await call.hover()
+  const ground = await call.evaluate((link) => getComputedStyle(link).backgroundColor)
+  await expect(call).not.toHaveCSS('color', ground)
   await sheet.getByRole('button', { name: 'Close' }).click()
   await expect(sheet).toBeHidden()
 

@@ -1,4 +1,4 @@
-import { mentionsSelfHarm } from '../../../../packages/core/src/services/crisis/selfHarmWords.ts';
+import { dangersIn } from '../../../../packages/core/src/services/llm/config/urgentReply.ts';
 import { AIClient, userMessage } from './AIClient.js';
 import { Memory } from './Memory.js';
 import { ToolRegistry } from './ToolRegistry.js';
@@ -49,7 +49,8 @@ export class Agent {
     text = text?.trim();
     if (!text) return;
     // First of all, and whatever the model says: the HUD shows where to find help. The words are only looked at here.
-    if (mentionsSelfHarm(text)) this.events.emit('crisis-help');
+    const dangers = dangersIn(text);
+    if (dangers.length) this.events.emit('crisis-help', dangers);
     if (this._busy) {
       // Barge-in: cancel the running turn and wait for it to drain so the
       // chat history never interleaves two turns' tool calls.
@@ -148,7 +149,8 @@ export class Agent {
         '— treat it as what you both are looking at right now.\n' +
         'Speak plainly: no markdown, no emoji, no stage directions.\n' +
         'Never claim to be human. If the user talks about suicide or self-harm, answer with care and point them to a ' +
-        'crisis line: 988 by call or text in the US and Canada, findahelpline.com anywhere else.',
+        'crisis line: 988 by call or text in the US and Canada, findahelpline.com anywhere else. If somebody is in ' +
+        'danger right now, tell them to call the local emergency number at once.',
     };
   }
 

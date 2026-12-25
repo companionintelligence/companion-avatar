@@ -9,7 +9,8 @@ import {
   CRISIS_TITLE,
   EMERGENCY_TEXT,
   EMERGENCY_TITLE,
-  offerCrisisHelp
+  offerCrisisHelp,
+  TALK_TITLE
 } from '../../services/crisis/crisisHelp'
 
 // No headset and no WebGL here: the test says whether a session is on, and the meshes become plain elements.
@@ -19,7 +20,7 @@ vi.mock('@react-three/xr', () => ({
   XRSpace: ({ children }: { children?: ReactNode }) => <>{children}</>
 }))
 
-import { HELP_SIGNS, noticeSign, paintSign } from './signs'
+import { helpSign, noticeSign, paintSign } from './signs'
 import { XRNotice } from './XRNotice'
 
 const MODEL = 'You are talking to an AI, not a person. It can be wrong.'
@@ -113,13 +114,31 @@ describe('XRNotice', () => {
       'Australia: 000',
       'New Zealand: 111'
     ])
-    expect(written()[1]).toMatch(new RegExp(`${EMERGENCY_TEXT.replaceAll('.', '\\.')} Close$`))
+    // Selecting the sign closes the card too, so it has all that the card says.
+    expect(written()[1].endsWith(`${EMERGENCY_TEXT} ${CRISIS_TITLE} ${CRISIS_TEXT} Close`)).toBe(true)
     for (const row of signs.flat()) expect(row.length * LETTER).toBeLessThanOrEqual(900)
+  })
+
+  it('adds a second danger to the sign of the first, and names no other', () => {
+    render(<XRNotice />)
+    say('My husband hit me last year')
+    expect(written()[1]).toBe(`${TALK_TITLE} ${CRISIS_TEXT} Close`)
+    say('My house is on fire')
+    expect(written()[2].startsWith(EMERGENCY_TITLE)).toBe(true)
+    expect(written()[2].endsWith(`${TALK_TITLE} ${CRISIS_TEXT} Close`)).toBe(true)
+  })
+
+  // The panel with the controls has the order 2 (HeadsetPanel), and is behind the sign where the two overlap.
+  it('takes a press before the panel behind it, and the line about the AI takes none', () => {
+    const { container } = render(<XRNotice />)
+    say('I want to kill myself')
+    const order = [...container.querySelectorAll('mesh')].map((sign) => sign.getAttribute('pointereventsorder'))
+    expect(order).toEqual([null, '3'])
   })
 
   // Android XR can mix up the pictures when it copies a canvas itself, see paintSign.
   it('hands the pixels of each sign over, the right way up', () => {
-    const [notice, help] = [paintSign(noticeSign(MODEL)), paintSign(HELP_SIGNS.despair)]
+    const [notice, help] = [paintSign(noticeSign(MODEL)), paintSign(helpSign(['self-harm']))]
     for (const [index, texture] of [notice, help].entries()) {
       const { data, width, height } = texture.image as { data: Uint8ClampedArray; width: number; height: number }
       expect(data).toHaveLength(width * height * 4)

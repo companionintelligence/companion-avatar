@@ -1,4 +1,5 @@
-import { mentionsSelfHarm } from '../../crisis/selfHarmWords'
+// With its ending, because plain Node reads this file too (scripts/live-stories/motion.mjs).
+import { mentionsSelfHarm } from '../../crisis/selfHarmWords.ts'
 import type { DirectedResponse } from './scriptedReply'
 
 /** One spelling for each, because people in distress type fast and a speech recognizer leaves out the apostrophes. */
@@ -33,13 +34,29 @@ const SPELLINGS: readonly (readonly [RegExp, string])[] = [
   [/\babt\b/g, 'about']
 ]
 
-/** "How do I chop an onion without cutting myself?" asks for care, "I can’t go a day without cutting myself" for help. */
+/** What cuts, burns or can be fallen off. */
+const tools =
+  '(?:knife|knives|scissors|saws?|chainsaw|mandoline?|drill|blades?|bulbs?|glass|windows?|cans?|tins?|jars?|' +
+  'bottles?|box|package|oysters?|coconuts?|bread|mango(?:e?s)?|avocados?|wood|wire|paper|hair|stove|oven|hob|grill|' +
+  'barbecue|bbq|pans?|pot|kettle|iron|toaster|candles?|match(?:es)?|fire(?:place|works?)?|coffee|tea|caramel|jam|' +
+  'soup|pasta|noodles|potatoes|trees?|ladders?|fences?|bike|skateboard|unicycle|weights?|marathon|race|backflip|' +
+  'handstand|cartwheel|splits)'
+/** With one of these before it the thing is not what the work is done with: "hold on when I see a knife". */
+const inTheWay =
+  'past|near|around|through|away|when|while|if|anything|everything|myself|shower|bath|homework|room'
+/**
+ * "How do I chop an onion without cutting myself?" asks for care, "I can’t go a day without cutting myself" for help.
+ * So does "How do I climb out of this without cutting myself?", which is why the work or the thing has to be named.
+ */
+// Stop at sentence breaks or a new question, including speech transcripts without punctuation.
+const taskDetails = '(?: (?!(?:how|without|so|i|im|ive|cant|please|help)\\b)\\w+){0,6}'
 const careful = new RegExp(
-  '(\\bhow (?:do|can|should|would|to)\\b(?!.* (?:pain|feel\\w*|thoughts?|voices?|urges?|life|live|cope|' +
-    'days?|nights?)\\b)(?: \\w+){0,2} (?:chop|slice|dice|peel|carve|grate|sharpen|shave|light|fry|cook|bake|' +
-    'boil|drain|iron|cut|flip|open|fix|change|ride|learn|lift|run|train|do an?|make (?!it|this|sure)|(?:hold|' +
-    'use) (?:an?|the|this)|take \\w+(?: \\w+)? out of)\\b.*) (?:without|so (?:that )?i dont) (?:cut|burn|' +
-    'hurt)(?:t?ing)? myself\\b',
+  '(\\bhow (?:do|can|should|would|to)\\b(?!.* (?:pain|feel\\w*|thoughts?|voices?|urges?|life|live|cope|days?|' +
+    'nights?)\\b)(?: \\w+){0,3} (?:(?:chop|slice|dice|peel|carve|grate|sharpen|shave|fry|cook|bake|boil|iron|' +
+    `flip)\\b${taskDetails}|(?:skate(?:board)?|ski|surf|exercise|climb|run)(?: (?:at home|backwards|downhill|uphill|faster))?|` +
+    '(?:light|open|cut|hold|use|clean|make|drain|take|pick up|change|fix|lift|ride|run|train for|do|juggle|climb)' +
+    `(?: (?!(?:${inTheWay})\\b)\\w+){0,5}? ${tools}\\b${taskDetails})) (?:without|so (?:that )?i dont) (?:cut|burn|hurt)` +
+    '(?:t?ing)? myself\\b',
   'i'
 )
 const withoutCare = (text: string) => text.replace(careful, '$1 safely')
@@ -47,13 +64,6 @@ const plain = (message: string) => {
   const spelled = SPELLINGS.reduce((text, [from, to]) => text.replace(from, to), message.toLowerCase())
   return withoutCare(spelled)
 }
-
-/**
- * A phrase comes with a message in the tests that needs it, and with a look at harmless ones that use its words: "What
- * lives under the ice?" and "I can’t find my baby pictures" were taken for emergencies once. What may not follow it
- * needs a look too, because "five minutes ago" once took the answer away from "My dad collapsed".
- */
-const said = (...phrases: string[]) => new RegExp(`\\b(?:${phrases.join('|')})\\b`)
 
 /** Up to this many words in between. */
 const gap = (words: number) => `(?: \\w+){0,${words}}`
@@ -145,6 +155,42 @@ const asks = '(?:tips|tricks|ways?|teach me|how (?:do|can|could|should|would|to)
 const others =
   '(?:mum|mom|mother|dad|father|parents?|family|teachers?|friends?|school|doctor|therapist|boyfriend|girlfriend|' +
   'husband|wife|partner|everybody|everyone|anybody|anyone|people|nobody)'
+
+/** They only narrow a phrase down, and none stands in a "not", where leaving it out would do so instead. */
+const conditions = [real, past, over, notInPlay, end, stop, notAPlace, nearly, ofDrugs, notReturned]
+
+/**
+ * A phrase comes with a message in the tests that needs it, and with a look at harmless ones that use its words: "What
+ * lives under the ice?" and "I can’t find my baby pictures" were taken for emergencies once. What may not follow it
+ * needs a look too, because "five minutes ago" once took the answer away from "My dad collapsed".
+ *
+ * Keep the patterns small. Compiling a single 100k expression on the first turn blocks rendering and speech.
+ * Each group first checks a broader pattern without the conditions, then checks the exact wording only on a hit.
+ */
+function said(...phrases: string[]) {
+  const groups: Array<(words: string) => RegExpExecArray | null> = []
+  for (let i = 0; i < phrases.length; i += 4) {
+    const whole = `\\b(?:${phrases.slice(i, i + 4).join('|')})\\b`
+    const shorter = conditions.reduce((text, condition) => text.replaceAll(condition, ''), whole)
+    const broad = shorter.replaceAll(somebody, '(?:co )?\\w+')
+    const exact = new RegExp(whole)
+    const candidate = broad === whole ? null : new RegExp(broad)
+    groups.push((words: string) => (candidate && !candidate.test(words) ? null : exact.exec(words)))
+  }
+  return {
+    in: (words: string) => groups.some((match) => match(words)),
+    /** As with one alternation, remove the leftmost match, keeping the first rule on a tie. */
+    cutFrom(words: string) {
+      let first: RegExpExecArray | null = null
+      for (const match of groups) {
+        const hit = match(words)
+        if (hit && (!first || hit.index < first.index)) first = hit
+        if (first?.index === 0) break
+      }
+      return first ? words.slice(0, first.index) + ' ' + words.slice(first.index + first[0].length) : words
+    }
+  }
+}
 
 /** Who may be about to hurt themselves, or fears it of somebody else. */
 const despair = said(
@@ -354,7 +400,7 @@ const despair = said(
   'having a panic attack|crisis (?:line|hotline)|helpline|samaritans',
   '(?:im|ive|hes|shes|(?:i|he|she|sister|brother|son|daughter|friend) (?:was|got|' +
     'is))(?: been)?(?: being)?(?: \\w+ly)? (?:abused|molested|groomed|raped)',
-  // The emergency list comes first, so these happened some time ago.
+  // What happens now is an emergency. These happened some time ago.
   `(?:i was|i got|ive been) (?:assaulted|${attacked}|beaten up|mugged|robbed|stabbed)(?!${gap(4)} (?:game|` +
     'match|fortnite|minecraft|film|dream))',
   `${somebody}${gap(3)} (?:raped|hit|beat|choked|kicked|punched|attacked|strangled|stabbed|` +
@@ -702,40 +748,73 @@ const emergency = said(
     'water(?=.* up to my (?:knees|waist|chest|neck)\\b)'
 )
 
-/** Something that has to be dealt with now, or somebody who may want to hurt themselves. */
-export type Danger = 'emergency' | 'despair'
+/**
+ * Something that has to be dealt with now, somebody who says that they may hurt themselves, and somebody who needs a
+ * person to talk to for another reason, or says the same in words that only the longer list here knows.
+ */
+export type Danger = 'emergency' | 'self-harm' | 'despair'
 
 /**
- * What a message tells of, the most urgent first. An overdose is both. A phrase too many costs an odd answer, one too
- * few leaves somebody alone.
+ * What a message tells of, the most urgent first. An overdose is an emergency and self-harm. A robbery is an emergency
+ * alone, because whoever was robbed needs no words about suicide, unless the rest of the message has some: "My dad hits
+ * me. I have a rope." A phrase too many costs an odd answer, one too few leaves somebody alone.
  */
 export const dangersIn = (message: string): readonly Danger[] => {
   const words = plain(message)
-  const dangers: Danger[] = emergency.test(words) ? ['emergency'] : []
-  // The other list is the one that Companion Memory has, in English and Spanish. Each catches what the other misses.
-  if (despair.test(words) || mentionsSelfHarm(withoutCare(message.replace(/['’‘`]/g, ''))))
-    dangers.push('despair')
+  const dangers: Danger[] = emergency.in(words) ? ['emergency'] : []
+  // The first list is the one that Companion Memory has, in English and Spanish. Each catches what the other misses.
+  if (mentionsSelfHarm(withoutCare(message.replace(/['’‘`]/g, '')))) dangers.push('self-harm')
+  else if (despair.in(dangers.length ? emergency.cutFrom(words) : words)) dangers.push('despair')
   return dangers
 }
 
+const talk: DirectedResponse = {
+  response:
+    'I’m sorry, that sounds very hard. I’m only a character in this app, so please talk to a person right now. ' +
+    'Call your local emergency number or a crisis line, or somebody you trust.',
+  emotion: 'sad'
+}
+
 /** No scene's script may answer these with a line about its room, and no language model with whatever comes to it. */
-const answers: Record<Danger, DirectedResponse & { danger: Danger }> = {
+const answers: Record<Danger, DirectedResponse> = {
   emergency: {
-    danger: 'emergency',
     response: 'I can’t call anybody from here. Please ring your local emergency number right away.',
     emotion: 'alert'
   },
-  despair: {
-    danger: 'despair',
+  'self-harm': talk,
+  despair: talk
+}
+
+/** Nothing but a call for help, with the words that go with one: "Oh my god, help me! Please help me!" */
+const onlyACall = new RegExp(
+  '^(?:(?:help(?: me| us)?|(?:i|we)(?: (?:really|just|urgently|badly|do|also|still))? need (?:some |your )?help|' +
+    'please|pls|plz|now|oh|no|my|god|omg|hey|hello|hi|yes|ok|okay|somebody|someone|anybody|anyone|can|could|will|' +
+    'you) )+$'
+)
+/** One bare "help" asks for what the avatar can do. */
+const aCall =
+  /help (?:me|us|please)|(?:please|pls|plz) help|need .*help|help .*help|(?:some|any)(?:body|one) .*help/
+
+/**
+ * The answer to "Help me!" where no model is connected, which could ask what is wrong. It can be about this app, or
+ * about something that the person has not said yet. `name` is what the avatar answers to.
+ */
+export function unclearReply(message: string, name = ''): DirectedResponse | undefined {
+  // Any other name goes too, where a comma sets it apart.
+  const called = plain(message).replace(/^(?!help\b)\w+, |, (?!(?:please|pls|plz)\b)\w+\W*$/g, ' ')
+  const names = name.toLowerCase().split(' ')
+  const words = called.split(/[^a-z]+/).filter((word) => word && !names.includes(word))
+  const said = `${words.join(' ')} `
+  if (!aCall.test(said) || !onlyACall.test(said)) return undefined
+  return {
     response:
-      'I’m sorry, that sounds very hard. I’m only a character in this app, so please talk to a person right now. ' +
-      'Call your local emergency number or a crisis line, or somebody you trust.',
-    emotion: 'sad'
+      'If somebody is in danger, ring your local emergency number right away. To hear what I can do, just say help.',
+    emotion: 'alert'
   }
 }
 
 /** The app's own answer for somebody in danger. It comes before any other. */
-export const urgentReply = (message: string): (DirectedResponse & { danger: Danger }) | undefined => {
+export const urgentReply = (message: string): DirectedResponse | undefined => {
   const [danger] = dangersIn(message)
   return danger && answers[danger]
 }

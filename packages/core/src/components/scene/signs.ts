@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three'
 
-import { CRISIS_TEXT, CRISIS_TITLE, EMERGENCY_TEXT, EMERGENCY_TITLE } from '../../services/crisis/crisisHelp'
+import { CRISIS_TEXT, EMERGENCY_TEXT, EMERGENCY_TITLE, talkTitle } from '../../services/crisis/crisisHelp'
 import type { Danger } from '../../services/llm/config/urgentReply'
 import { EMERGENCY_NUMBERS } from '../../services/safety/crisisLines'
 
@@ -74,15 +74,18 @@ export function paintSign(paragraphs: Paragraph[]): THREE.DataTexture {
 export const noticeSign = (notice: string): Paragraph[] =>
   (notice.match(/[^.]+\./g) ?? []).map((text) => ({ text: text.trim(), size: 36 }))
 
-const helpSign = (title: string, lines: readonly string[]): Paragraph[] => [
+const section = (title: string, lines: readonly string[]): Paragraph[] => [
   { text: title, size: 44, bold: true },
-  ...lines.map((text) => ({ text, size: 38 })),
-  { text: 'Close', size: 44, bold: true }
+  ...lines.map((text) => ({ text, size: 38 }))
 ]
 const numbers = EMERGENCY_NUMBERS.map(({ places, call }) => `${places}: ${call}`)
 
-/** Where to find help. Selecting the sign closes it. Where there are two dangers, the first is the more urgent one. */
-export const HELP_SIGNS: Readonly<Record<Danger, Paragraph[]>> = {
-  emergency: helpSign(EMERGENCY_TITLE, [...numbers, EMERGENCY_TEXT]),
-  despair: helpSign(CRISIS_TITLE, [CRISIS_TEXT])
+/** Where to find help: all that the card on the page says about these dangers, because selecting the sign closes both. */
+export function helpSign(dangers: readonly Danger[]): Paragraph[] {
+  const talk = talkTitle(dangers)
+  return [
+    ...(dangers.includes('emergency') ? section(EMERGENCY_TITLE, [...numbers, EMERGENCY_TEXT]) : []),
+    ...(talk ? section(talk, [CRISIS_TEXT]) : []),
+    { text: 'Close', size: 44, bold: true }
+  ]
 }

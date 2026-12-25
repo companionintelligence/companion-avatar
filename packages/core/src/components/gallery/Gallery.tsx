@@ -1,9 +1,11 @@
 import { useSimpleStore } from '@hexafield/simple-store/react'
 import { ChevronRight, LayoutGrid, X } from 'lucide-react'
-import { Suspense, lazy, useEffect, useRef, type CSSProperties } from 'react'
+import { Suspense, lazy, useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 
+import { useAnswerNotice } from '../../services/llm/useModelAnswers'
 import type { AgentService } from '../../services/useAgent'
 import type { TTSConfig } from '../../services/tts/ttsConfig'
+import { AiLabel } from '../chat/AiLabel'
 import type { SceneSpec } from '../scene/environment/scenes'
 import { GalleryState, closeGallery, openGallery } from './galleryState'
 
@@ -18,18 +20,29 @@ export interface GalleryProps {
   agent: { actions: Pick<AgentService['actions'], 'submitMessage' | 'speak' | 'stopSpeaking'> }
 }
 
+/** What is seen while the gallery itself is on its way, or if it does not come. On a phone it hides the message box. */
+function Frame({ children }: { children?: ReactNode }) {
+  const notice = useAnswerNotice()
+  return (
+    <section className="gallery" aria-label="Gallery" aria-busy={!children}>
+      <header>
+        <h2>Gallery</h2>
+        <AiLabel notice={notice} />
+        <button type="button" className="gallery-close" aria-label="Close the gallery" onClick={closeGallery}>
+          <X size={18} aria-hidden />
+        </button>
+      </header>
+      {children}
+    </section>
+  )
+}
+
 const Offline = () => (
-  <section className="gallery" aria-label="Gallery">
-    <header>
-      <h2>Gallery</h2>
-      <button type="button" className="gallery-close" aria-label="Close the gallery" onClick={closeGallery}>
-        <X size={18} aria-hidden />
-      </button>
-    </header>
+  <Frame>
     <div className="gallery-body">
       <p role="alert">The gallery could not be loaded. Check your connection, then open this page again.</p>
     </div>
-  </section>
+  </Frame>
 )
 
 /** Most visits never open it, so it comes in a file of its own. */
@@ -52,7 +65,7 @@ export function Gallery(props: GalleryProps) {
   }, [])
   if (!open) return null
   return (
-    <Suspense fallback={<section className="gallery" aria-label="Gallery" aria-busy />}>
+    <Suspense fallback={<Frame />}>
       <Panel {...props} />
     </Suspense>
   )

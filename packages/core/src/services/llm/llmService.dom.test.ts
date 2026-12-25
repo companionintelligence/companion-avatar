@@ -415,6 +415,38 @@ describe('useLLMService for somebody in danger', () => {
       { role: 'assistant', content: said }
     ])
   })
+
+  // A model could ask what is wrong. Without one the person should hear more than what the app needs.
+  it.each([
+    ['a server that cannot be reached', { ...ollama, activation_state: 'chat-only' }, /couldn't reach my/],
+    [
+      'a connection that nobody has checked',
+      { llm_provider: 'proxy', activation_state: 'unverified' },
+      /not connected yet/
+    ],
+    [
+      'a model that is still starting',
+      { llm_provider: 'mlc', activation_state: 'chat-only', mlc_model: 'm' },
+      /still starting/
+    ]
+  ] as const)('names the emergency number to a bare call for help with %s', async (_, config, trouble) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.stubGlobal('fetch', () => Promise.reject(new Error('there is no server')))
+    const said = async (text: string) => {
+      const onResponse = vi.fn()
+      const { result } = renderHook(() => useLLMService({ config, onResponse }))
+      if (config.llm_provider === 'ollama') await waitFor(() => expect(result.current.state.ready).toBe(true))
+      await act(async () => void (await result.current.actions.processUserInput({ ...request, text })))
+      return onResponse.mock.calls.map(([response]) => (response as LLMResponse).breath).join('')
+    }
+    const answer = await said('Help me, please!')
+    expect(answer).toContain('If somebody is in danger, ring your local emergency number right away.')
+    expect(answer).toMatch(trouble)
+    const other = await said('What time is it?')
+    expect(other).toMatch(trouble)
+    expect(other).not.toContain('emergency number')
+  })
 })
 
 describe('useLLMService says what the avatar is', () => {

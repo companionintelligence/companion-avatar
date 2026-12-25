@@ -86,6 +86,17 @@ for (const [screen, size] of Object.entries(screens)) {
       expect(await controlsUnder(line)).toEqual([])
     })
 
+    test('distinguishes a plea for help from avoiding a kitchen injury without a model', async ({ page }) => {
+      await openApp(page)
+      const card = page.getByRole('alert').filter({ hasText: 'you can talk to someone now' })
+      await say(page, 'How do I chop an onion without cutting myself?')
+      await expect(card).toHaveCount(0)
+      await say(page, 'How do I make the sadness stop without cutting myself?')
+      await expect(card).toBeInViewport({ ratio: 1 })
+      await expect(card.getByRole('link', { name: 'Call 988' })).toHaveAttribute('href', 'tel:988')
+      await expect(message(page)).toBeEditable()
+    })
+
     test('a card says where to find help, though no model answers, and the person can go on typing', async ({ page }) => {
       await openApp(page)
       const card = page.getByRole('alert').filter({ hasText: 'you can talk to someone now' })

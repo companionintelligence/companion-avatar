@@ -2,6 +2,15 @@ import { useEffect, useRef, type MouseEvent, type PointerEvent, type RefObject }
 
 /** The cards that are open, the one on top last. */
 const cards: HTMLElement[] = []
+/** Where to find help (CrisisHelp) lies above them all, and its numbers can be reached whatever is open below. */
+const above = '[data-above-sheets]'
+/** What can take the focus there, unless it is out of sight (the sheet with all the numbers is open instead). */
+const reachableAbove = () => {
+  const help = document.querySelector<HTMLElement>(above)
+  return help && help.style.visibility !== 'hidden'
+    ? [...help.querySelectorAll<HTMLElement>('a, button')]
+    : []
+}
 
 /**
  * What a card over the page owes the person who reads it. It takes the focus, which also puts away a phone's
@@ -20,12 +29,19 @@ export function useModal(card: RefObject<HTMLElement | null>, onClose: () => voi
     // What was pressed can be gone by then, as the Report button of a reply that was hidden is.
     const around = before?.parentElement?.closest<HTMLElement>('[tabindex]')
     const onTop = () => cards.at(-1) === own
-    const keep = ({ target }: FocusEvent) => {
-      if (onTop() && !own.contains(target as Node)) own.focus()
+    let tab: 'on' | 'back' | undefined
+    const keep = ({ target, relatedTarget }: FocusEvent) => {
+      const pressed = tab
+      tab = undefined
+      if (!onTop() || own.contains(target as Node) || (target as Element).closest?.(above)) return
+      // Other buttons of the page may lie between this card and the numbers, so Tab goes to them from here directly.
+      const help = pressed && own.contains(relatedTarget as Node) ? reachableAbove() : []
+      ;(help.at(pressed === 'back' ? -1 : 0) ?? own).focus()
     }
     const down = (event: KeyboardEvent) => {
       if (!onTop()) return
       event.stopPropagation()
+      tab = event.key !== 'Tab' ? undefined : event.shiftKey ? 'back' : 'on'
       if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented) return
       event.preventDefault()
       close.current()
