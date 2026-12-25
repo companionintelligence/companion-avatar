@@ -105,6 +105,8 @@ export interface Frame {
   look: number
   /** How far to a side of that they see, radians. As much as most headsets show when left out. */
   view?: number
+  /** Whether they look at a phone in their hand, and not through a headset. */
+  phone?: boolean
   /** Floor seen this moment, in a real room. The stage's own floor otherwise. */
   area?: Area
   /** The last floor point the visitor pointed at. */
@@ -1775,7 +1777,7 @@ export class Director {
     } else if (idle) this.walker.facing = undefined
     // With no order and no floor there is nothing to walk on, and nothing to complain about either.
     if (!this.hands && this.posture === 'stand' && !this.steering && area.bounds.length)
-      this.walker.tick(dt, area, frame.viewer, frame.look, frame.view)
+      this.walker.tick(dt, area, frame.viewer, frame.look, frame.view, frame.phone)
   }
 
   /** Whether a stop is what the visitor wants, so a caller can act on it before anything else. */

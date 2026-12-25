@@ -1,7 +1,7 @@
 /**
  * Puts on an emulated headset and uses the app from inside it. The panel is pressed by the controller's ray, and in
- * rooms captured by a real headset the avatar is placed, called, followed and seated. Nothing leaves this computer,
- * and the microphone has to stay closed throughout.
+ * rooms captured by a real headset the avatar is placed, called, followed and seated. Then it is a phone that somebody
+ * holds up. Nothing leaves this computer, and the microphone has to stay closed throughout.
  *
  * Usage: node scripts/check-june-xr.mjs [http://localhost:5173] [--pictures=folder]
  *
@@ -26,14 +26,15 @@ const part = (name, path) => readFileSync(resolve(dirname(xr.resolve(name)), '..
  * Runs in the page ahead of the app: a headset, and a visitor to wear it, `window.visitor`. Every place is given in
  * the headset's own space, metres. What the visitor sees is read from the scene itself, so a build serves as well.
  */
-function wear(room) {
+function wear(room, phone) {
   const scenes = []
   window.__THREE_DEVTOOLS__ = new EventTarget()
   window.__THREE_DEVTOOLS__.addEventListener('observe', ({ detail }) => {
     if (detail.isScene) scenes.push(detail)
   })
 
-  const device = new IWER.XRDevice(IWER.metaQuest3)
+  const interactionMode = phone ? 'screen-space' : 'world-space'
+  const device = new IWER.XRDevice({ ...IWER.metaQuest3, interactionMode })
   device.installRuntime()
   device.ipd = 0
   if (room) {
@@ -194,6 +195,24 @@ function wear(room) {
         await visitor.frames(1)
       }
     },
+    /** Turn round on the spot, with what they see by held this far before them. */
+    async turn(by, long, arm) {
+      const { x, y, z, w } = device.quaternion
+      const from = Math.atan2(-2 * (x * z + w * y), 2 * (x * x + y * y) - 1)
+      const { x: right, y: high, z: back } = device.position
+      const at = (way, far) => [
+        right + far * Math.sin(way) - arm * Math.sin(from),
+        high,
+        back + far * Math.cos(way) - arm * Math.cos(from)
+      ]
+      const start = performance.now()
+      for (let share = 0; share < 1; ) {
+        share = Math.min(1, (performance.now() - start) / long)
+        const way = from + by * share
+        visitor.look(at(way, arm), at(way, arm + 1))
+        await visitor.frames(1)
+      }
+    },
     /** Press a button of the panel by its ray, from the visitor's side or from this far in front of it. */
     async push(id, out) {
       await settled()
@@ -286,12 +305,12 @@ function wear(room) {
   })
 }
 
-/** Give the page a headset to find, with nobody's room around it or a captured one. */
-export async function installIwer(page, room) {
+/** Give the page a headset to find, or a `phone`, with nobody's room around it or a captured one. */
+export async function installIwer(page, room, phone = false) {
   const scripts = [part('iwer', 'build/iwer.min.js')]
   if (room) scripts.push(part('@iwer/sem', 'build/iwer-sem.min.js'))
   const capture = room ? part('@iwer/sem', `captures/${room}.json`) : ''
-  await page.addInitScript({ content: [...scripts, `(${wear})(${capture})`].join('\n;') })
+  await page.addInitScript({ content: [...scripts, `(${wear})(${capture || null}, ${phone})`].join('\n;') })
 }
 
 // Keep the default controller loader offline. The model is intentionally empty.
@@ -583,6 +602,24 @@ async function inOffice(page, button, picture) {
   check('the scene is back when the visitor leaves', true)
 }
 
+/** With a phone that knows of no furniture. It is held out before the body, and swings aside as somebody turns. */
+async function withPhone(page, button) {
+  await visitorIn(page).look([0, 1.6, 0], [0, 0, -1.9])
+  const visitor = await enter(page, button, 'AR')
+  await until(page, 'the ring on the floor', () => window.visitor.state().ring)
+  await visitor.press()
+  await until(page, 'the avatar', () => window.visitor.state().avatar)
+  await visitor.push('follow')
+  await wait(1500)
+  await visitor.been()
+  await visitor.turn(Math.PI, 2400, 0.45)
+  await wait(4000)
+  const steps = (await visitor.been()).map((at, i, all) => near(at, all[Math.max(0, i - 1)]))
+  const gone = steps.reduce((sum, step) => sum + step, 0)
+  check('it does not run round somebody who only turns on the spot', gone < 1.5, gone)
+  await leave(page, visitor)
+}
+
 /** With bare hands, in a music room that has a couch at its far end. */
 async function inMusicRoom(page, button, picture) {
   const doorway = [-0.6, 1.6, 2.2]
@@ -639,12 +676,12 @@ async function main([address = 'http://localhost:5173', ...rest]) {
     ]
   })
 
-  const visit = async (room, parts) => {
+  const visit = async (room, parts, phone) => {
     const page = await browser.newPage({ viewport: { width: 1100, height: 900 }, serviceWorkers: 'block' })
     page.setDefaultTimeout(30000)
     const errors = []
     page.on('pageerror', (error) => errors.push(error.message))
-    await installIwer(page, room)
+    await installIwer(page, room, phone)
     await page.addInitScript(() => localStorage.setItem('ci_avatar_onboarded', 'true'))
     await page.route('**/*', (route) => {
       const url = new URL(route.request().url())
@@ -681,6 +718,7 @@ async function main([address = 'http://localhost:5173', ...rest]) {
   }
   try {
     await visit('office_large', { 'In a scene of ours': inScene, 'In a real office': inOffice })
+    await visit(undefined, { 'With a phone': withPhone }, true)
     await visit('music_room', { 'In a real music room, with bare hands': inMusicRoom })
     console.log(`\nAll of it holds, in ${Math.round((performance.now() - started) / 1000)} seconds`)
   } finally {
@@ -690,7 +728,7 @@ async function main([address = 'http://localhost:5173', ...rest]) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  const late = wait(120_000).then(() => Promise.reject(new Error('Not done in two minutes')))
+  const late = wait(180_000).then(() => Promise.reject(new Error('Not done in three minutes')))
   await Promise.race([main(process.argv.slice(2)), late]).then(
     () => process.exit(0),
     (problem) => {

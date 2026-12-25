@@ -145,7 +145,8 @@ origin is moved until it is.
 | A gap in tracking under 0.75 s goes unnoticed. After a longer one nothing moves until the visitor says so | [`tracking.node.test.ts`](../packages/core/src/components/scene/xr/tracking.node.test.ts) |
 | A seat in a real room has the right height, and clear floor in front of it or at the end of it | [`room.node.test.ts`](../packages/engine/src/walk/room.node.test.ts) |
 | Asked along, the avatar walks where a headset, slim glasses or a phone shows it, at an even pace, and ahead of the visitor or after them in a passage | [`navigation.node.test.ts`](../packages/engine/src/walk/navigation.node.test.ts) |
-| It makes room for somebody who walks right at it, and goes neither toward them nor through a wall for that | the same |
+| It makes room for somebody who walks right at it, and goes neither toward them nor through a wall for that | the same, and [`director.fuzz.node.test.ts`](../packages/engine/src/walk/director.fuzz.node.test.ts) |
+| Who only turns on the spot, or looks for it with a phone held out, has not walked, so it does not run round them | [`visitorWalk.node.test.ts`](../packages/engine/src/walk/visitorWalk.node.test.ts) and the visit below |
 | With a door between two rooms the avatar follows through it, and gets behind, walks around or sits across from the visitor only on their side of the wall. Where there is no way it waits and keeps the order | [`room.node.test.ts`](../packages/engine/src/walk/room.node.test.ts) |
 | A hand held out at a marked door means the floor of the next room | [`placing.node.test.ts`](../packages/core/src/components/scene/xr/placing.node.test.ts) |
 | On a phone, a tap on a button is not a tap on the floor behind it | [`PhoneBar.dom.test.tsx`](../packages/core/src/components/scene/xr/PhoneBar.dom.test.tsx) |
@@ -155,9 +156,9 @@ origin is moved until it is.
 Start the page with `pnpm dev:web` and open <http://localhost:5173>. In a browser without a headset, an emulated Quest 3
 starts with the page, with controls for the head and the hands. At any other address it stays away.
 
-This visits a scene and two captured rooms in the emulated headset. It uses the panel by ray, pinch and fingertip, loses
-its tracking half way through a walk, and stops at the first thing that is not as it should be. It takes about 40
-seconds.
+This visits a scene and two captured rooms in the emulated headset. It uses the panel by ray, pinch and fingertip, and
+loses its tracking half way through a walk. Then it turns round on the spot with a phone held out, which nobody should
+take for a walk. It stops at the first thing that is not as it should be, and takes about a minute.
 
 ```sh
 node scripts/check-june-xr.mjs http://localhost:5173 --pictures=/tmp/headset

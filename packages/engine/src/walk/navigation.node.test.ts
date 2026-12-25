@@ -351,7 +351,10 @@ describe('walking together', () => {
         const walker = follower()
         walker.position = step({ x: 0, z: 0 }, 0.1, arm + 1.45)
         let look = 0
-        const watch = () => walker.tick(1 / 60, open, step({ x: 0, z: 0 }, look, arm), look, view)
+        const watch = () => {
+          const at = step({ x: 0, z: 0 }, look, arm)
+          walker.tick(1 / 60, open, at, look, view, view < 0.5)
+        }
         for (let t = 0; t < 5; t += 1 / 60) watch()
         const { travelled } = walker
         for (let t = 0; t < long + 4; t += 1 / 60) {
@@ -361,6 +364,90 @@ describe('walking together', () => {
         // On a phone that is further off now it comes a little nearer, and that is all.
         expect(walker.travelled - travelled).toBeLessThan(most)
       }
+  })
+
+  test.each([0.3, 0.4, 0.5])(
+    'comes to rest while somebody who has stopped looks for it with a phone %f m before them',
+    (arm) => {
+      const walker = follower()
+      walker.position = { x: 0.2, z: arm + 1.5 }
+      const feet = { x: 0, z: 0 }
+      let look = 0
+      const watch = () => walker.tick(1 / 60, open, step(feet, look, arm), look, views.phone, true)
+      for (let t = 0; t < 2; t += 1 / 60) watch()
+      // They turn away from it and go three metres.
+      for (let t = 0; t < 3; t += 1 / 60) {
+        look = Math.min(Math.PI, look + 3 / 60)
+        feet.z -= 1 / 60
+        watch()
+      }
+      // Now they only turn, to have it in the picture again. The phone swings to a side as they do.
+      for (let t = 0; t < 12; t += 1 / 60) {
+        const to = delta(look, heading(feet, walker.position))
+        if (Math.abs(to) > 0.12) look += (Math.sign(to) * Math.min(1.2, 3 * Math.abs(to))) / 60
+        const { travelled } = walker
+        watch()
+        if (t > 8) expect(walker.travelled).toBe(travelled)
+      }
+      expect(off(walker, step(feet, look, arm), look)).toBeLessThan(views.phone)
+    }
+  )
+
+  test.each(
+    (['headset', 'glasses'] as const).flatMap((device) =>
+      [0.5, 0.7].flatMap((far) => [2, 2.6, Math.PI].map((turn) => [device, far, turn] as const))
+    )
+  )('comes before the eyes of somebody with a %s who goes %f m as they turn by %f', (device, far, turn) => {
+    const view = views[device]
+    const walker = follower()
+    walker.position = { x: 0.1, z: 1.6 }
+    let feet = { x: 0, z: 0 }
+    let look = 0
+    const watch = () => walker.tick(1 / 60, open, step(feet, look, 0.1), look, view)
+    for (let t = 0; t < 2; t += 1 / 60) watch()
+    for (let t = 0; t < 1; t += 1 / 60) {
+      look = turn * Math.min(1, t * 1.2)
+      feet = step({ x: 0, z: 0 }, turn, far * t)
+      watch()
+    }
+    for (let t = 0; t < 8; t += 1 / 60) watch()
+    expect(off(walker, step(feet, look, 0.1), look)).toBeLessThan(view)
+  })
+
+  /** Somebody goes round a bend a metre a second, and looks where they go. */
+  const round = (bend: number, arm: number, tick: (at: Point, look: number, settled: boolean) => void) => {
+    let feet = { x: 0, z: 0 }
+    for (let t = 0; t < 14; t += 1 / 60) {
+      const way = t / bend
+      feet = step(feet, way, 1 / 60)
+      tick(step(feet, way, arm), way, t > 4)
+    }
+  }
+
+  test.each([2.5, 4, 6, -2.5, -4, -6])('goes evenly round a bend of %f m beside somebody', (bend) => {
+    const walker = follower()
+    walker.position = { x: 0.95, z: 1.1 }
+    round(bend, 0.1, (at, look, settled) => {
+      const { yaw } = walker
+      walker.tick(1 / 60, open, at, look, views.headset)
+      // Its body turns with the bend, and neither back nor on its heel.
+      if (settled) expect(Math.abs(delta(yaw, walker.yaw) * 60 - 1 / bend)).toBeLessThan(0.4)
+    })
+  })
+
+  test.each([6, -6])('stays in the picture of a phone round a bend of %f m', (bend) => {
+    const walker = follower()
+    // On the inside of the bend.
+    walker.position = { x: 0.3 * Math.sign(bend), z: 1.9 }
+    let shown = 0
+    let frames = 0
+    round(bend, 0.4, (at, look, settled) => {
+      walker.tick(1 / 60, open, at, look, views.phone, true)
+      if (!settled) return
+      frames++
+      if (off(walker, at, look) < views.phone) shown++
+    })
+    expect(shown / frames).toBeGreaterThan(0.8)
   })
 
   test.each(Object.entries(views))('stays where a %s shows it across a table', (_, view) => {

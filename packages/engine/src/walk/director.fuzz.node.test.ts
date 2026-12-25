@@ -171,6 +171,6 @@ function visit(seed: number) {
 }
 
 test('keeps to the rules of a shared floor, whatever it is asked and whenever', () => {
-  const visits = Array.from({ length: 60 }, (_, seed) => [seed, visit(seed)] as const)
+  const visits = Array.from({ length: 200 }, (_, seed) => [seed, visit(seed)] as const)
   expect(visits.filter(([, broken]) => broken.length)).toEqual([])
 })

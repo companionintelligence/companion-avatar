@@ -547,7 +547,7 @@ export async function createWalk(
         walker.status = 'Staying here'
         walker.resume()
       }
-      walker.tick(dt, area, head, look)
+      walker.tick(dt, area, head, look, undefined, session?.interactionMode === 'screen-space')
     }
     model.visible = contact.visible = placed
     const p = walker.position

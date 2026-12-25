@@ -113,6 +113,7 @@ export function Stage({
   /** The last size that was held against the ceiling. */
   const fitted = useRef(1)
   const real = useXR((state) => state.mode === 'immersive-ar')
+  const phone = useXR((state) => state.session?.interactionMode === 'screen-space')
   const [avatar] = useSimpleStore(AvatarState)
   const { selectedModel } = avatar
   const calm = useMemo(() => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)'), [])
@@ -224,6 +225,7 @@ export function Stage({
         look: heading.current,
         // Half as wide as the picture: a phone shows far less to a side than a headset does.
         view: inXR ? Math.atan(1 / camera.projectionMatrix.elements[0]) : undefined,
+        phone,
         area: sensedFloor(),
         aim: aimed(),
         talking: ConversationStatusState.get().status === 'speaking',

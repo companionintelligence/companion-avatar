@@ -47,14 +47,35 @@ test.each<[string, (t: number) => Point]>([
   expect(walk.still).toBeCloseTo(5, 0)
 })
 
-test.each([0, 0.1, 0.3, 0.44])('nobody has set off who turns round with the view %f m before them', (arm) => {
+/** Where the eyes of somebody are who stands here and looks this way, or a phone held so far before them. */
+const before = ({ x, z }: Point, look: number, arm: number) => ({
+  x: x + arm * Math.sin(look),
+  z: z + arm * Math.cos(look)
+})
+
+test.each<[string, number, boolean]>([
+  ['with the eyes right over the middle of them', 0, false],
+  ['with a headset on', 0.12, false],
+  ['with a phone close before them', 0.28, true],
+  ['with a phone', 0.4, true],
+  ['with a phone held far out', 0.55, true]
+])('nobody has set off who turns on the spot %s', (_, arm, phone) => {
   const walk = new VisitorWalk()
   for (let t = 0; t < 9; t += 1 / 72) {
     // More than all the way round, as fast as people do.
     const look = 1.5 * Math.min(t, 6)
-    walk.watch(1 / 72, { x: arm * Math.sin(look), z: arm * Math.cos(look) }, look)
+    walk.watch(1 / 72, before({ x: 0, z: 0 }, look, arm), look, phone)
     expect(walk.walking).toBe(false)
   }
+})
+
+test.each([0.3, 0.4, 0.5])('somebody has stopped who only turns the phone %f m before them', (arm) => {
+  const walk = new VisitorWalk()
+  for (let t = 0; t < 3; t += 1 / 72) walk.watch(1 / 72, before({ x: 0, z: t }, 0, arm), 0, true)
+  expect(walk.walking).toBe(true)
+  // Slowly, as they follow something with it, and without a rest.
+  for (let t = 0; t < 5; t += 1 / 72) walk.watch(1 / 72, before({ x: 0, z: 3 }, 0.6 * t, arm), 0.6 * t, true)
+  expect(walk.still).toBeGreaterThan(3.5)
 })
 
 test('counts a walk made of hops, and knows when it is over', () => {

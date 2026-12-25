@@ -1,5 +1,5 @@
 import { findAStarWalkPaths, type WalkPoint } from './grid'
-import { gone, sway, VisitorWalk } from './visitorWalk'
+import { sway, VisitorWalk } from './visitorWalk'
 
 export type Point = WalkPoint
 export type Area = {
@@ -243,14 +243,14 @@ export class Walker {
   private looks = 0
   /** How the visitor walks, for one who walks along. */
   private visitor = new VisitorWalk()
-  /** The place that it keeps as the visitor walks. The end of its way moves on with them then. */
-  private keeps?: Place
+  /** The place that it keeps as the visitor walks, and how far ahead of them its way there ends. */
+  private keeps?: Place & { end: number }
   /** Whether it goes to the end of its way, however near it comes to the visitor before that. */
   private sure = false
   /** Whether the visitor has walked, or has only just asked it along, so that it may stand in the wrong place. */
   private unplaced = false
   /** Where the visitor was when it last stood in the right one. */
-  private placed?: VisitorWalk['stand']
+  private placed?: Point
   /** So near to a visitor who stands it is beside them. Further off where they see it only from there, metres. */
   private near = within
   /** Whether it is getting out of the way of a visitor who walks at it. */
@@ -317,6 +317,11 @@ export class Walker {
   }
   /** How far to a side it goes there, so far ahead of the visitor. It passes them before it turns in. */
   private static aside = ({ aside, lane }: Place, along: number) => (along < 0.9 ? lane : aside)
+  /** Where it goes to have that place, so far ahead of the visitor. */
+  private spot(viewer: Point, place: Place, along: number) {
+    const { way } = this.visitor
+    return step(step(viewer, way, along), way + Math.PI / 2, Walker.aside(place, along))
+  }
   /** On toward its place beside a visitor who walks. */
   private alongside(area: Area, viewer: Point, look: number): Point | undefined {
     const { way } = this.visitor
@@ -325,19 +330,18 @@ export class Walker {
     if (Math.abs(delta(look, way)) > 1.9) return undefined
     const before = this.keeps
     for (const place of this.places(along, across)) {
-      const at = (far: number) => step(step(viewer, way, far), way + Math.PI / 2, Walker.aside(place, far))
+      const at = (far: number) => this.spot(viewer, place, far)
       // Another place has to have room to spare. Whoever changes over all the time is always in the way.
       const other = before && (before.ahead !== place.ahead || before.aside * place.aside < 0)
       if (!free(at(place.ahead), area, other ? 0.25 : 0) || apart(at(place.ahead), viewer, area)) continue
       const most = Math.max(place.ahead + (place.ahead < 0 ? lead / 2 : lead), along + 0.3)
       // From behind it goes out to the side before it comes up.
-      const to = [most, along + 1, along + 0.5, along + 0.2]
-        .filter((far) => far <= most)
-        .map(at)
-        .find((point) => clear(this.position, point, area))
-      if (!to) continue
-      this.keeps = place
-      return to
+      const end = [most, along + 1, along + 0.5, along + 0.2].find(
+        (far) => far <= most && clear(this.position, at(far), area)
+      )
+      if (end === undefined) continue
+      this.keeps = { ...place, end }
+      return at(end)
     }
     return undefined
   }
@@ -518,12 +522,14 @@ export class Walker {
     }
     const side = Math.abs(across) > 0.05 ? Math.sign(across) : this.side
     const slant = Math.atan2(0.3, (speed + 0.25) * 0.4)
+    const off = heading(viewer, this.position)
     let out = this.position
     let most = 0
     // Best is what keeps them as far apart as they are, and next to stand where they pass it by. Only to run on ahead
     // of them ends in a corner, with no way out.
     for (const turn of [slant, undefined, -slant, 0, 0.2, -0.2, 0.7, -0.7, 1.2, -1.2, 1.57, -1.57]) {
-      const on = way + (turn ?? 0) * side
+      // Never nearer to them than it is: at most round them.
+      const on = off + Math.max(-1.57, Math.min(1.57, delta(off, way + (turn ?? 0) * side)))
       const far = turn === undefined ? 0 : reach(this.position, on, area)
       if (far === undefined) continue
       const to = far ? step(this.position, on, far) : this.position
@@ -622,12 +628,12 @@ export class Walker {
       if (lasting) this.crowded = 0
     }
   }
-  /** `view` is how far to a side the visitor sees, radians. */
-  tick(dt: number, area: Area, viewer: Point, look: number, view = wide) {
+  /** `view` is how far to a side the visitor sees, radians, and `phone` whether it is on a phone in their hand. */
+  tick(dt: number, area: Area, viewer: Point, look: number, view = wide, phone = false) {
     dt = Math.min(0.05, Math.max(0, dt))
     this.cooldown -= dt
     this.pause -= dt
-    this.visitor.watch(dt, viewer, look)
+    this.visitor.watch(dt, viewer, look, phone)
     this.seen = inSight(view)
     if (!area.bounds.length) {
       this.stop('Check floor and place again')
@@ -647,9 +653,11 @@ export class Walker {
     if (this.solid && this.giveWay(dt, area, viewer)) return
     this.crowded = 0
     if (this.mode === 'Stay' && this.status === 'Giving you space') this.status = 'Staying here'
-    const { walking, way, speed, stand } = this.visitor
-    if (this.keeps && walking) this.path = this.path.map((p) => step(p, way, speed * dt))
-    else if (this.keeps) {
+    const { walking, middle } = this.visitor
+    const { keeps } = this
+    // The end of its way goes on with them, and round a bend as well.
+    if (keeps && walking) this.path = this.path.map(() => this.spot(viewer, keeps, keeps.end))
+    else if (keeps) {
       // They have stopped, and so does it where they see it. Its way leads on past there.
       if (d < this.seen.far + 0.5 && Math.abs(delta(look, heading(viewer, this.position))) < view) {
         this.path = []
@@ -661,8 +669,8 @@ export class Walker {
     if (walking) this.sure = false
     this.unplaced ||= walking
     // Who goes a step at a time does not count as walking, and has gone on all the same.
-    if (this.unplaced || !this.placed) this.placed = stand
-    else if (gone(this.placed, stand) > sway) this.unplaced = true
+    if (this.unplaced || !this.placed) this.placed = middle
+    else if (distance(this.placed, middle) > sway) this.unplaced = true
     if (!this.path.length) this.sure = false
     if (
       this.mode === 'Follow' &&
