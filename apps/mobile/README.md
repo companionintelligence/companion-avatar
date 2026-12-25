@@ -47,9 +47,9 @@ repository.
 
 ### Versions
 
-The [release candidate](../../release/candidate.json) selects Android 1.2.0 (504004) and Apple 1.2 (504004). Run `node apps/mobile/scripts/check-release.mjs` from the repository root. The [native release tests](tests/release-candidate.test.mjs) check for stale metadata across platforms. Both iOS configurations target iPhone and iPad. Confirm a fresh build number in each store before uploading. Update the candidate, Android and Xcode build numbers together.
+The [release candidate](../../release/candidate.json) selects Android 1.3.0 (504006) and Apple 1.3 (504006). Run `node apps/mobile/scripts/check-release.mjs` from the repository root. The [native release tests](tests/release-candidate.test.mjs) check for stale metadata across platforms. Both iOS configurations target iPhone and iPad. Confirm a fresh build number in each store before uploading. Update the candidate, Android and Xcode build numbers together.
 
-The [1.2 release](../../docs/RELEASE-JUNE.md) replaced the 1.1 draft with build 504004 for **v1.2.0-rc.2**. It has been in the App Store for iPhone and iPad since December 21, 2026. Choose an unused build number before another upload. Run `VITE_XR_PACKAGE=mobile pnpm --filter @ci-avatar/mobile build:web:store` before syncing the web client into either mobile project. From the root, check the resulting files with `node apps/desktop/scripts/store-payload.mjs --assets`. The [manual workflow](../../.github/workflows/mobile-release.yml) defaults to a throwaway Android key and an unsigned iOS archive with both uploads disabled.
+Version 1.2, build 504004, has been in the App Store for iPhone and iPad since December 21, 2026. [1.3](../../docs/RELEASE-JUNE.md) has not been submitted. Choose an unused build number before another upload. Run `VITE_XR_PACKAGE=mobile pnpm --filter @ci-avatar/mobile build:web:store` before syncing the web client into either mobile project. From the root, check the resulting files with `node apps/desktop/scripts/store-payload.mjs --assets`. The [manual workflow](../../.github/workflows/mobile-release.yml) defaults to a throwaway Android key and an unsigned iOS archive with both uploads disabled.
 
 ### Optional diagnostics
 

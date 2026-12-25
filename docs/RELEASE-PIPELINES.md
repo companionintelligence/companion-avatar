@@ -10,7 +10,7 @@ Start with [June](RELEASE-JUNE.md) and the [full matrix](RELEASE-MATRIX.md). Run
 
 ### June release inputs
 
-The proposed tag is `v1.2.0-rc.2`. Use [candidate.json](../release/candidate.json) and the [native consistency tests](../apps/mobile/tests/release-candidate.test.mjs) to check Apple version 1.2 and build 504004 before signing. The iOS build was submitted on December 20, 2026 in place of the 1.1 draft, and has been in the App Store for iPhone and iPad since December 21, 2026. The Mac App Store draft subsequently used 504005 in a separate staging checkout. Reserve a fresh build number before another upload.
+The proposed tag is `v1.3.0-rc.1`. Use [candidate.json](../release/candidate.json) and the [native consistency tests](../apps/mobile/tests/release-candidate.test.mjs) to check Apple version 1.3 and build 504006 before signing. Version 1.2 with build 504004 has been in the App Store for iPhone and iPad since December 21, 2026, and the Mac App Store draft uses 504005. Reserve a fresh build number before another upload.
 
 The [camera check](../scripts/check-camera-menu.mjs) switches all five framings at five window widths in WebKit and Chromium. It verifies clearance for the camera icon, a readable label, a 44-pixel target and a working 3D canvas without a hidden error button. Investigate failed checks before capturing the listing. Record the engine and operating system when reviewing screenshots.
 
@@ -57,8 +57,8 @@ gh workflow run mobile-release.yml --repo $repo --ref main                   # d
 gh workflow run mobile-release.yml --repo $repo --ref main -f platforms=android \
   -f android_signing=throwaway
 gh workflow run mobile-release.yml --repo $repo --ref main -f platforms=ios \
-  -f ios_version=1.2 -f build_number=504004 -f testflight_upload=false
-gh workflow run native-release.yml --repo $repo --ref main -f tag=v1.2.0-rc.2 \
+  -f ios_version=1.3 -f build_number=504006 -f testflight_upload=false
+gh workflow run native-release.yml --repo $repo --ref main -f tag=v1.3.0-rc.1 \
   -f android_signing=skip -f publish=false
 gh workflow run snap-build.yml --repo $repo --ref main
 ```

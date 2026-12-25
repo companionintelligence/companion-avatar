@@ -35,7 +35,7 @@ The [proxy route tests](../../apps/proxy/test/routes.config.test.ts) cover `CI_L
 
 ## What a report contains
 
-The [intercepted browser check](../../scripts/check-xr-consent.mjs) asserts the complete envelope. The only two messages are `avatar.xr.runtime_error` and `avatar.xr.unhandled_rejection`. Each event includes a random event ID, integer timestamp, JavaScript platform, error level, package channel and a release identifier derived from [candidate.json](../../release/candidate.json). For build 504004 that identifier is `companion-avatar@1.2.0+504004`.
+The [intercepted browser check](../../scripts/check-xr-consent.mjs) asserts the complete envelope. The only two messages are `avatar.xr.runtime_error` and `avatar.xr.unhandled_rejection`. Each event includes a random event ID, integer timestamp, JavaScript platform, error level, package channel and a release identifier derived from [candidate.json](../../release/candidate.json). For build 504006 that identifier is `companion-avatar@1.3.0+504006`.
 
 The handler never reads the thrown value or rejection reason. It excludes exception text, stack traces, raw logs, prompts, replies, audio, images, account identifiers, camera data and location. The request to Sentry omits credentials and the referrer. Sentry receives the network address as part of the connection. Check IP scrubbing and retention in the destination project before release. This mechanism does not record native crashes, replay sessions or measure conversation latency.
 

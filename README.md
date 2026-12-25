@@ -17,13 +17,13 @@
   <a href="#docker--ci-hub"><img src="https://img.shields.io/badge/Run%20with%20Docker-Run%20with%20Docker-0a6358?style=for-the-badge&logo=docker&logoColor=white" alt="Run with Docker" height="30"></a>
 </p>
 
-## June 1.2
+## Version 1.3
 
-**June 1.2** takes you inside a 1976 computer room. Choose a bank of tape drives or a glowing green screen and listen to June explain how it works. The [recorded tour](packages/core/src/services/llm/config/bay07.node.test.ts) and [interactive controls](scripts/check-tour.mjs) are the starting point. Open-ended chat uses a separately configured service.
+**Version 1.3** adds rooms to walk around in and people to meet there. June is still on the night shift in Bay 07. Maya has a kitchen, Theo a bicycle workshop, Iris an observatory and Felix a record shop, and each of them shows you round with [recorded lines](packages/core/src/services/tts/recordings.node.test.ts). Tap the floor, or write “come closer” or “sit down”, and the avatar does it ([a whole visit, in a browser](tests/scenarios/visit.spec.ts)). The message box says that the avatar is not a person ([check](tests/scenarios/safety.spec.ts)). Open-ended chat uses a separately configured service.
 
-The [mobile candidate](release/candidate.json) is **v1.2.0-rc.2**, Apple **1.2**, build **504004**. It has been in the App Store for iPhone and iPad since December 21, 2026. The Mac App Store draft uses build **504005** with a camera menu fix. Google Play has a private store listing draft. Check each destination for its actual available version. [Release steps](docs/RELEASE-JUNE.md) · [28 distribution targets](docs/RELEASE-MATRIX.md) · [Store copy and campaign](docs/STORE-JUNE.md)
+The [candidate](release/candidate.json) is **v1.3.0-rc.1**, Apple **1.3**, build **504006**. It has not been sent to a store. Version 1.2, build 504004, has been in the App Store for iPhone and iPad since December 21, 2026. The Mac App Store draft holds 1.2 with build 504005. Google Play has a private store listing draft. Check each destination for its actual available version. [Release steps](docs/RELEASE-JUNE.md) · [28 distribution targets](docs/RELEASE-MATRIX.md) · [Store copy and campaign](docs/STORE-JUNE.md)
 
-For a clean preview, install Node 24 and the pnpm version in this repository, then run the commands below. Open the local preview URL with `?env=retrofutura`. No model, headset or microphone is required to try the guided tour.
+For a clean preview, install Node 24 and the pnpm version in this repository, then run the commands below. Open the local preview URL with `?env=retrofutura` for June, or with the address of [another scene](docs/SCENES.md). No model, headset or microphone is required to try the guided tours.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -425,7 +425,7 @@ See [Build targets](#build-targets) to build a candidate. Check the [App Store l
 
 ```bash
 gh workflow run native-release.yml --repo companionintelligence/Companion-Avatar --ref main \
-  -f tag=v1.2.0-rc.2 -f android_signing=skip -f publish=false
+  -f tag=v1.3.0-rc.1 -f android_signing=skip -f publish=false
 ```
 
 Without `publish=true` the run is a dry run that only attaches the files to it. `android_signing` is `throwaway` (the
@@ -445,7 +445,7 @@ workflow with their own credentials. The runbook, with what every channel still 
 | --- | --- | --- | --- |
 | GitHub pre-release | Desktop installers and optional APK | [`native-release.yml`](.github/workflows/native-release.yml) | v0.3.0 published; see its signing details above |
 | macOS | dmg, Developer ID signed and notarized | `native-release.yml`, or `apps/desktop/scripts/desktop-notarize.sh` | 1.2.0 universal DMG verified locally with notarization and stapling |
-| iOS | App Store and TestFlight build | [`mobile-release.yml`](.github/workflows/mobile-release.yml), or `apps/mobile/scripts/ios-archive.sh` | 1.2 has been in the App Store for iPhone and iPad since December 21, 2026 |
+| iOS | App Store and TestFlight build | [`mobile-release.yml`](.github/workflows/mobile-release.yml), or `apps/mobile/scripts/ios-archive.sh` | 1.2 has been in the App Store for iPhone and iPad since December 21, 2026. 1.3 is the next candidate |
 | Android | `.aab` for Google Play | `mobile-release.yml`, or `apps/mobile/scripts/android-release.sh` | 1.2.0 signed for upload. Draft created. Play enrollment and testing pending |
 | Windows | Signed NSIS and MSI | `native-release.yml`, or `apps/desktop/scripts/desktop-build-windows.mjs` | Needs Azure Artifact Signing or a code-signing certificate |
 | Snap | `avatar-companion` | [`snap-build.yml`](.github/workflows/snap-build.yml) | Written, not built yet; needs `snapcraft register` |
