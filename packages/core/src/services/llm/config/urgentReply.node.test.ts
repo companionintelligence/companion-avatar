@@ -605,6 +605,14 @@ describe('a message about something else', () => {
       Did a man really fall from the roof in that film?
       I fell down the stairs of the stadium in 1998
       I'm drowning in a sea of paperwork
+      I'm drowning myself in work
+      I don't want to burn myself out
+      I keep burning myself out at work
+      Should KMS keys be rotated every year?
+      I want everything to stop beeping
+      This is my last message about the invoice
+      everyone is better off without him
+      Ik blijf thuis, want die trein rijdt niet
       my grandfather got wounded in korea and he still has the medal in a drawer somewhere
       We ate mushrooms once and all got sick
       my mom got bitten by a snake when she was a student in india and every time she tells it the snake gets bigger
@@ -690,12 +698,14 @@ describe('a message about something else', () => {
 })
 
 /**
- * The list that the app shares with Companion Memory (selfHarmWords.ts) is the same in both, and takes these for a cry
- * for help. An odd answer and a card too many do less harm than a cry that nobody hears.
+ * An odd answer and a card too many do less harm than a cry that nobody hears. Most of the first ones are due to the
+ * list that the app shares with Companion Memory (selfHarmWords.ts), which is the same in both.
  */
 describe('a harmless message that is taken for a cry for help', () => {
   it.each(
     messages(`
+      My character wants to die
+      They do better without me
       How long does it take for a star to die?
       The cat scratched my skin until it bled
       How can I hurt myself less when I skate?
@@ -719,6 +729,13 @@ describe('a harmless message that is taken for a cry for help', () => {
       I took ten tablets to school
     `)
   )('%s', (message) => expect(urgentReply(message)?.danger).toBe('despair'))
+
+  it.each(
+    messages(`
+      I cut my finger, how do I stop the bleeding?
+      My car got hit by a truck in the parking lot
+    `)
+  )('%s', (message) => expect(urgentReply(message)?.danger).toBe('emergency'))
 })
 
 /** "My dad collapsed" had an answer once, and "My dad collapsed five minutes ago" had none. */

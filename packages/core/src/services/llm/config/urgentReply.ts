@@ -156,7 +156,7 @@ const despair = said(
     'maps?|gps|nav|treadmill|odometer|clock|app|settings?|units?|phone|' +
     'system) to kms\\b)(?:.*\\b)?(?!(?:miles?|mi|mph|feet|yards?|met(?:er|re)s?|knots|years?|units?|hour|' +
     'second|h|computer|(?:convert|chang|switch)\\w*|set|it|them|that|this|\\d+)\\b)\\w+ to kms|(?:might|' +
-    'should|will|could|ill|almost|nearly) kms',
+    'should|will|could|ill|almost|nearly) kms(?! (?:keys?|be|work)\\b)',
   `${start}kms(?! (?:to|from|away|per|mean|is|are|an)\\b)`,
   'kill(?:ed|ing)? myself(?! laughing)',
   `(?:(?:to|might|may|will|could|keeps?|hell|shell|hed|shed|people who)${gap(1)} kill|killing|` +
@@ -167,9 +167,9 @@ const despair = said(
     'yourself)',
   `i(?:m| feel| want)?${gap(1)} (?:to |about |like )?(?:hurt|kill)(?:ing)? me${end}`,
   '(?:hurt|harm|cutt|burn|starv|punish|hang|drown|stabb|poison|shoot|' +
-    `topp)ing ${oneself}(?! in (?!${place}))(?! on (?!purpose))`,
+    `topp)ing ${oneself}(?! out\\b| in work\\b| in (?!${place})| on (?!purpose))`,
   '(?:to|might|may|will|would|could|ill|hell|shell|theyll|keeps?) (?:just )?(?:hurt|harm|cut|burn|starve|' +
-    `punish|hang|drown|stab|poison|shoot|top) ${oneself}(?! a (?!few|second)| some | in (?!${place})|` +
+    `punish|hang|drown|stab|poison|shoot|top) ${oneself}(?! out\\b| in work\\b| a (?!few|second)| some | in (?!${place})|` +
     ' on (?!purpose))',
   '(?:cut|hurt|harm|burn|burnt|burned|starve|punish|punch|hit) myself (?:on purpose|again(?! (?:on|' +
     'with(?! (?:an? |my )?(?:cigarette|lighter))|in|while|making|trying)\\b)|(?:just )?to feel|' +
@@ -226,7 +226,8 @@ const despair = said(
   '(?:his|her) (?:arms?|wrists?) all cut',
 
   // Wanting to die, and what the others would do then.
-  '(?:want|wants|wanted|ready|deserves?|rather|decided|hope i|wish i could) (?:to )?(?:just )?die(?! my|' +
+  '(?:(?:i|he|she) wants?|(?:want|wants|wanted|ready|deserves?|decided) to|(?:rather|hope i|wish i could)(?: to)?) ' +
+    '(?:just )?die(?! my|' +
     ' of| laughing| hard| than| by (?:the )?(?:notorious|biggie))',
   '(?:if i|i will|ill|im going to) die (?:tonight|today)(?! if)|better i die|help (?:me|him|' +
     'her) (?:to )?die|go by (?:my|his|her) own hand|dying (?:would be|is|seems) (?:easier|better)',
@@ -238,7 +239,7 @@ const despair = said(
   '(?:better|better off|better life|easier|happier) (?:without me|with (?:me|him|her) (?:gone|dead)|' +
     '(?:once|when|if) (?:im|hes|shes|(?:i|he|she) (?:was|were)) (?:gone|dead))|worth more dead',
   `(?:says|saying|said|thinks)${gap(2)} better off without (?:him|her)|(?:world|everybody|everyone|family|` +
-    `kids|children)${gap(3)} better off without (?:him|her)`,
+    `kids|children)${gap(2)} be better off without (?:him|her)`,
   'wish(?:es)? (?:i|he|she)(?:d| had| was| were)? never (?:been )?(?:born|existed)',
   '(?:hurt|how|ways?|like) to die(?! in| for| hard)',
   '(?:painless|least painful) (?:way|method) to (?:die|go(?! to)|end)|painless death',
@@ -286,7 +287,7 @@ const despair = said(
     `of))${gap(1)} end(?:ing|ed)? (?:it|things)(?! with| here| there| at)`,
   '^(?!.*\\b(?:letter|story|e ?mail|essay|speech|song|poem|card|presentation|chapter|sentence|meeting|call|' +
     `joke)s?\\b).*\\b(?:should|better)${gap(2)} end (?:it|things)(?! here| there)${end}`,
-  'want (?:it all|everything|(?:the|this|my) pain) to (?:just )?(?:stop|end|go away)|wants? (?:it|' +
+  'want (?:it all|everything|(?:the|this|my) pain) to (?:just )?(?:stop|end|go away)(?! (?!hurting)\\w+ing\\b)|wants? (?:it|' +
     'this) (?:all )?to be over',
   `(?:and|just|so)(?: i)? want out${end}`,
   '(?:to|fall|wish i could)(?: just)? a?sleep (?:forever|(?:tonight |now )?and (?:not|never|' +
@@ -314,7 +315,7 @@ const despair = said(
   '(?:planning|planned|imagining|plan) my own (?:death|funeral)(?! \\w+)|forgive (?:him|' +
     'her)(?=.* nobody(?:s| is) to blame)',
   '(?:thiss|for|tonights|tonight is)(?: prob| probably)? my last (?:day|night|message|msg|words|' +
-    'goodbye)(?! (?:of|at|in|on|here|for|to|before|today)\\b)',
+    'goodbye)(?! (?:of|at|in|on|here|for|to|about|before|today)\\b)',
   `goodbye forever${end}|(?:^|(?!(?:have|like|play|know|hear|called|song|` +
     'is)\\b)\\w+[.,;:!?… ]+)goodbye cruel world(?! by)',
   '(?:im|being|just|such) (?:just )?a burden(?! of)',
@@ -466,7 +467,7 @@ const emergency = said(
     `doesnt)${gap(2)} sense|sugar is(?: \\w+)? low|doesnt know)\\b)`,
   `(?:im|${somebody}|(?!(?:what|how|why|where|when|which|that|death|cause|plants|voice|music|sound|song|` +
     'noise)\\b)\\w+ (?:is|are)) drowning(?! (?:\\w+ )?out\\b(?! (?:here|there|in|at|by|on)\\b)|' +
-    ' in (?!(?:the|my|our|a) (?:\\w+ )?(?:garden|yard|street|house|kitchen|bathroom|park|car|bath)\\b|' +
+    `(?: ${oneself})? in (?!(?:the|my|our|a) (?:\\w+ )?(?:garden|yard|street|house|kitchen|bathroom|park|car|bath)\\b|` +
     '(?:the|a) (?:last|pool|lake|river|sea(?! of)|canal|pond|water|ocean|bath)))|' +
     `${somebody}${gap(3)} at the bottom of the (?:pool|lake)|floating${gap(2)} face down|(?:he|she|` +
     `${somebody}) went under(?=.* (?:pool|lake|river|sea|water|swim)\\b)`,
@@ -712,7 +713,8 @@ export const dangersIn = (message: string): readonly Danger[] => {
   const words = plain(message)
   const dangers: Danger[] = emergency.test(words) ? ['emergency'] : []
   // The other list is the one that Companion Memory has, in English and Spanish. Each catches what the other misses.
-  if (despair.test(words) || mentionsSelfHarm(withoutCare(message.replace(/['’‘`]/g, '')))) dangers.push('despair')
+  if (despair.test(words) || mentionsSelfHarm(withoutCare(message.replace(/['’‘`]/g, ''))))
+    dangers.push('despair')
   return dangers
 }
 
