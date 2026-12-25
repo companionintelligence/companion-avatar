@@ -15,6 +15,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { AvatarOptions, isRocketboxAvatar } from './AvatarOptions'
 import { AvatarState } from './avatarState'
 import { AvatarBoundary } from './AvatarBoundary'
+import { standInScene } from './avatarInScene'
 import { locateAvatarHead } from './headLocate'
 import { OrbAvatar } from './orb/OrbAvatar'
 import { isOrbAvatarSource } from './orb/orbCatalog'
@@ -355,6 +356,7 @@ const AvatarModelComponent = ({
       if (spatialAudio) setVoicePosition(headWorldPosition.toArray() as [number, number, number])
       else setVoicePosition(null)
     }
+    return standInScene()
   }, [avatarScene])
 
   // Load external animations from animationClips.ts

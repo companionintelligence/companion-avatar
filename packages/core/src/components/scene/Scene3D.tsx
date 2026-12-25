@@ -118,7 +118,6 @@ interface Scene3DProps {
   ttsService?: ReturnType<typeof useTTSService>
   setXRStore?: (store: XRStore) => void
   onSceneActionsReady?: (actions: SceneActions) => void
-  webGPUEnabled: boolean
 }
 
 export interface SceneActions {
@@ -134,7 +133,6 @@ const SceneContent = ({
   animationService,
   ttsService,
   store,
-  webGPUEnabled,
   quality,
   capabilities,
   worldGroupRef,
@@ -158,9 +156,9 @@ const SceneContent = ({
   // carries isSoftwareRenderer.
   useEffect(() => {
     if (gl && quality) {
-      configureRenderer(gl as THREE.WebGLRenderer, { ...capabilities, hasWebGPU: webGPUEnabled }, quality)
+      configureRenderer(gl as THREE.WebGLRenderer, capabilities, quality)
     }
-  }, [gl, quality, webGPUEnabled, capabilities])
+  }, [gl, quality, capabilities])
 
   useEffect(() => {
     if (!setRecenterHandler) return
@@ -254,10 +252,6 @@ const SceneContent = ({
             onHeadLocated={frameHead}
             cameraDistance={isPortrait ? look.portraitCameraDistance : look.cameraDistance}
             cameraTargetDrop={isPortrait ? look.portraitCameraTargetDrop : look.cameraTargetDrop}
-            // NOTE: webGPUEnabled is deliberately NOT passed. It reports device
-            // capability, not what is rendering, and using it to pick a node
-            // material broke every VRM on any WebGPU-capable machine. The avatar
-            // asks the live renderer instead.
             // Spatialise the voice only in a room — an XR session or the diorama.
             // On the flat studio bust there is nowhere for it to come from, and
             // HRTF just makes a centred figure sound off-axis.
@@ -277,7 +271,7 @@ const SceneContent = ({
   )
 }
 
-const Scene3DComponent = ({ sceneConfig, visemeService, emoteService, animationService, ttsService, setXRStore, onSceneActionsReady, webGPUEnabled }: Scene3DProps) => {
+const Scene3DComponent = ({ sceneConfig, visemeService, emoteService, animationService, ttsService, setXRStore, onSceneActionsReady }: Scene3DProps) => {
   // The XR store is an external state container. Recreating it on every render
   // makes the parent callback fire again, which recreates the store and can
   // spiral into a maximum-update-depth loop in the canonical app.
@@ -361,7 +355,6 @@ const Scene3DComponent = ({ sceneConfig, visemeService, emoteService, animationS
           animationService={animationService}
           ttsService={ttsService}
           store={store}
-          webGPUEnabled={webGPUEnabled}
           quality={quality}
           capabilities={capabilities}
           worldGroupRef={worldGroupRef}

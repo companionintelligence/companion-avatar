@@ -16,7 +16,6 @@ interface viewport3DProps {
   ttsService?: ReturnType<typeof useTTSService>
   setXRStore?: (store: XRStore) => void
   onSceneActionsReady?: (actions: SceneActions) => void
-  webGPUEnabled: boolean
 }
 
 const viewport3DComponent = ({
@@ -26,8 +25,7 @@ const viewport3DComponent = ({
   animationService,
   ttsService,
   setXRStore,
-  onSceneActionsReady,
-  webGPUEnabled
+  onSceneActionsReady
 }: viewport3DProps) => {
   console.log('viewport rerender')
   return (
@@ -61,7 +59,6 @@ const viewport3DComponent = ({
           ttsService={ttsService}
           setXRStore={setXRStore}
           onSceneActionsReady={onSceneActionsReady}
-          webGPUEnabled={webGPUEnabled}
         />
       </div>
     </div>

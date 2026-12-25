@@ -5,7 +5,6 @@ export interface AppConfig {
   microphone: boolean
   bargeInEnabled: boolean
   autoSubmitEnabled: boolean
-  webGPUEnabled: boolean
 }
 
 export interface AppState {
@@ -17,8 +16,7 @@ export interface AppState {
 export const initialAppConfig: AppConfig = {
   microphone: false,
   bargeInEnabled: true,
-  autoSubmitEnabled: true,
-  webGPUEnabled: import.meta.env.VITE_WEBGPU_ENABLED || true
+  autoSubmitEnabled: true
 }
 
 export const AppConfigState = createSimpleStore(

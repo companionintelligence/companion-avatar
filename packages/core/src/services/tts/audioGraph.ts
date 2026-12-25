@@ -132,6 +132,51 @@ export async function resumeAudioGraph(): Promise<void> {
   }
 }
 
+/** Safari takes these for a tap or a key press. A touch counts once it ends, so `touchstart` is too early. */
+const GESTURES = ['touchend', 'click', 'keydown']
+
+/** Calls `wake` on every tap and key press until it has worked: a browser does not take each of them for a gesture. */
+function onGesturesUntilAwake(wake: () => boolean | Promise<boolean>): () => void {
+  const attempt = async () => {
+    if (await wake()) stop()
+  }
+  const stop = () => GESTURES.forEach((type) => window.removeEventListener(type, attempt, true))
+  GESTURES.forEach((type) => window.addEventListener(type, attempt, true))
+  return stop
+}
+
+const wakeSound = async () => {
+  await resumeAudioGraph()
+  return getAudioGraph()?.context.state !== 'suspended'
+}
+
+/** iPhone, iPad and Vision Pro, where every browser is Safari underneath. An iPad calls itself a Mac, but no Mac has a touch screen. */
+const isAppleTouchDevice = () => navigator.vendor.startsWith('Apple') && navigator.maxTouchPoints > 1
+
+/**
+ * On those devices the browser's own voice has a lock of its own: it drops every sentence, without a word, until one was
+ * spoken inside a click or a key press. A touch that wakes the sound can be too little. An empty sentence will do.
+ *
+ * Nowhere else: in Chrome on Linux an empty sentence silences the voice until the browser is restarted.
+ */
+const wakeBrowserVoice = () => {
+  if (!isAppleTouchDevice() || !('speechSynthesis' in window) || speechSynthesis.speaking) return true
+  speechSynthesis.speak(new SpeechSynthesisUtterance(''))
+  const taken = speechSynthesis.speaking || speechSynthesis.pending
+  // So that no reply can end up waiting behind it.
+  speechSynthesis.cancel()
+  return taken
+}
+
+/**
+ * Wakes the sound and the browser's own voice on the first tap or key press. Safari on iPhone keeps a page silent until
+ * it asks for them inside one, and a reply comes too late for that. Returns what stops the waiting.
+ */
+export function wakeAudioOnFirstGesture(): () => void {
+  const stops = [onGesturesUntilAwake(wakeSound), onGesturesUntilAwake(wakeBrowserVoice)]
+  return () => stops.forEach((stop) => stop())
+}
+
 /** Test hook — drops the shared graph so a fresh one is created. */
 export function __resetAudioGraph(): void {
   context = null

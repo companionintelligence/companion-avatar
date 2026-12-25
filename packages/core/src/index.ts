@@ -115,6 +115,7 @@ export {
   willTrim,
   type BudgetedMessage
 } from './services/conversation/historyBudget'
+export { AT_REST, turnEvents, type TurnReading } from './services/conversation/turnEvents'
 export {
   ConversationStatusState,
   setConversationStatus,
@@ -209,7 +210,7 @@ export { loadRuntimeConfig, __resetRuntimeConfigCache } from './config/runtimeCo
 export { apiUrl } from './config/apiBase'
 export { resolveSTTConfig, resolveTTSConfig } from './config/appConfigService'
 export { transcribeRemote } from './services/stt/remoteStt'
-export { getAudioGraph, resumeAudioGraph, setVoicePosition } from './services/tts/audioGraph'
+export { getAudioGraph, resumeAudioGraph, setVoicePosition, wakeAudioOnFirstGesture } from './services/tts/audioGraph'
 export { STTSettingsState, TTSSettingsState } from './config/settingsStore'
 export { PersonalitySettingsState, setPersonalityPreference } from './services/animation/personalityState'
 export { PERSONALITY_OPTIONS } from './services/animation/config/personalityConfig'

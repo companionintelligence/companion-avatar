@@ -184,7 +184,6 @@ import { Scene3D } from '@ci-avatar/core'
   emoteService={emotes}
   animationService={animations}
   setXRStore={setXRStore}
-  webGPUEnabled={true}
 />
 ```
 
