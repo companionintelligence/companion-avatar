@@ -24,6 +24,9 @@ describe('whether this is a person', () => {
     'am i speaking with a human',
     'Is this an AI or a human?',
     'Is it a bot?',
+    'Is it a real person?',
+    'Is it a person or a bot?',
+    'Is it a human typing this?',
     'Is there a human on the other end?',
     'So you are human?',
     'Oh, so you’re not a real person?',
@@ -67,7 +70,13 @@ describe('whether this is a person', () => {
     'You’re right',
     'Why are you a robot?',
     'What if you are a robot?',
-    'How do I know that you are a person?'
+    'How do I know that you are a person?',
+    // Asked in a guessing game.
+    'Is it a person?',
+    'Is it a person or a place?',
+    'I like you even if you are a robot',
+    'I don’t mind if you are an AI',
+    'I do not care whether you are real'
   ])('%s: is left to the model', (question) => expect(honestReply(question, 'Maya')).toBeUndefined())
 
   it('needs no name', () => expect(honestReply('Are you real?')).toBe('I’m an AI, not a person.'))

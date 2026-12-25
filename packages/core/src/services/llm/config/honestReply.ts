@@ -9,14 +9,19 @@ const kind =
   `(?:real|actual|living|live) ${manOrWoman})`
 const doing = '(?:there|here|typing|writing|answering|talking|speaking|behind this|on the other (?:end|side))'
 
-/** A few words may come before the question, such as "Hey, wait", and next to nothing after it. */
+/**
+ * A few words may come before the question, such as "Hey, wait", and next to nothing after it. "I like you even if you
+ * are a robot" asks nothing, and "Is it a person?" alone is asked in a guessing game.
+ */
 const asked = new RegExp(
-  '^(?!(?:why|how|when|since|what|where|who) )(?:\\w+ ){0,4}?' +
+  '^(?!(?:why|how|when|since|what|where|who) )(?!.*\\b(?:even|care|mind|matters?) (?:if|whether) )(?:\\w+ ){0,4}?' +
     `(?:(?:are you|(?:if|whether|(?:prove|swear|promise|admit|sure)(?: to me| me)?(?: that)?) you are(?: not)?)${really} ${kind}|` +
     `are you${really} (?:an? )?${manOrWoman} or${really} ${kind}|` +
     `you are(?: not)?${really} ${kind} (?:are(?:nt)? you(?: not)?|right|correct|huh|yes|no)|` +
     `am i${really} (?:talking|speaking|chatting|writing|typing) (?:to|with) ${kind}|` +
-    `is (?:this|it|there)${really} (?:an?|any) ${real}${somebody}|` +
+    `is (?:this|there)${really} (?:an?|any) ${real}${somebody}|` +
+    `is it${really} (?:an?|any) (?:${real}(?:ai|bot|chat ?bot)|(?:real|actual|living|live) ${somebody}|` +
+    `${somebody}(?= (?:or|typing|writing|answering|talking|speaking)\\b))|` +
     `is (?:(?:an?|any) ${real}${somebody}|somebody|someone)${really} (?:typing|writing|answering|talking|speaking|behind)(?: to me)?)` +
     `(?: ${doing})*(?: (?:this|these|that))?(?: or${really} (?:not|what|${kind}))*(?: (?:then|though|too|now))?$`
 )
