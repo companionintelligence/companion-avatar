@@ -7,7 +7,7 @@
 ## 1. Loading — one loader, two runtime paths
 
 `packages/core/src/components/scene/avatar/AvatarModel.tsx` loads every avatar but the
-[orbs](avatar.md#drawn-avatars-the-orbs), which are drawn in code, through a single `GLTFLoader` with
+[orbs](avatar.md#drawn-avatars), which are drawn in code, through a single `GLTFLoader` with
 `@pixiv/three-vrm`'s `VRMLoaderPlugin` (+ `MToonMaterialLoaderPlugin` under WebGPU), then branches on
 extension:
 

@@ -14,13 +14,13 @@ whatever the rig exposes, and loads the animation catalog for that skeleton. It 
 the first clip, the one it stands with; the others load after that. Selecting a new model
 remounts cleanly (fresh refs/effects).
 
-[`avatarFile.ts`](../packages/core/src/components/scene/avatar/avatarFile.ts) reads the file. For the first
-avatar it starts to fetch before the 3D view is ready to ask. An avatar that was replaced, or passed over on
-its way, is let go of ([test](../packages/core/src/components/scene/avatar/avatarFile.dom.test.tsx)).
+The first avatar's file sets out before the 3D view is ready to ask for it. An avatar that was replaced, or
+passed over on its way, leaves memory ([`modelMemory.ts`](../packages/core/src/components/scene/avatar/modelMemory.ts),
+[test](../packages/core/src/components/scene/avatar/modelMemory.node.test.ts)).
 
 ```mermaid
 flowchart TD
-  sel["AvatarState.selectedModel"] --> load["useAvatarFile (GLTFLoader + VRMLoaderPlugin)"]
+  sel["AvatarState.selectedModel"] --> load["useLoader(GLTFLoader + VRMLoaderPlugin)"]
   load --> isvrm{"path ends .vrm ?"}
   isvrm -->|VRM| vrm["vrm.expressionManager<br/>vrm.humanoid"]
   isvrm -->|GLB| glb["traverse scene:<br/>morph targets + bones"]
