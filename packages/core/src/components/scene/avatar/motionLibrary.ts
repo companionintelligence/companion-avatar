@@ -17,7 +17,9 @@ import {
   type MotionRig,
   type Take
 } from '@ci-avatar/engine'
+import { afterNextFrame } from '../../../services/animation/clipQueue'
 import { bindAnimationClipToModel } from './animationTrackBinding'
+import { forgetFailedClips, loadClipFile, type ClipFile } from './clipFiles'
 
 /**
  * Body motion for whichever avatar is showing. The clips were recorded on three different skeletons, so
@@ -87,13 +89,27 @@ function load(path: string): Promise<GLTF> {
 const root = '/assets/animations/'
 const setFile = (feminine: boolean) => `rocketbox/rocketbox-anims-${feminine ? 'female' : 'male'}.glb`
 
+/** The set of clips that a walk is made from. Some avatars stand and talk with it as well, so it is the same file as theirs. */
+function loadSet(feminine: boolean): Promise<ClipFile> {
+  const file = loadClipFile(root + setFile(feminine), afterNextFrame)
+  // As with the other motions, the next request tries again.
+  file.catch(forgetFailedClips)
+  return file
+}
+
 const bodies = new Map<string, Promise<BodyClips | undefined>>()
-/** The walk, turns and chair clips an avatar moves about with. */
+/**
+ * The walk, turns and chair clips an avatar moves about with. The avatar is shown by then, so reading the file and
+ * measuring what is in it each have a frame of their own: together they would hold a slow phone up for a quarter of a second.
+ */
 export function bodyClips(feminine: boolean): Promise<BodyClips | undefined> {
   const file = setFile(feminine)
   let body = bodies.get(file)
   if (!body) {
-    body = load(root + file).then((gltf) => measureClips(gltf.animations, gltf.scene))
+    body = loadSet(feminine).then(async ({ animations, scene }) => {
+      await afterNextFrame()
+      return measureClips(animations, scene)
+    })
     bodies.set(file, body)
     body.catch(() => bodies.delete(file))
   }
@@ -115,15 +131,14 @@ export function takeFor(cut: Cut, rig: MotionRig, feminine: boolean): Promise<Ta
   return take
 }
 
-const sources = new WeakMap<GLTF, Promise<MotionRig | undefined>>()
+const sources = new WeakMap<GLTF | ClipFile, Promise<MotionRig | undefined>>()
 
 async function make(cut: Cut, rig: MotionRig, feminine: boolean): Promise<Take> {
-  const path = root + (cut.file ?? setFile(feminine))
-  const gltf = await load(path)
+  const gltf = await (cut.file ? load(root + cut.file) : loadSet(feminine))
   let source = sources.get(gltf)
   if (!source) sources.set(gltf, (source = sourceRig(gltf)))
   const from = await source
   const take = from && takeCut(cut, gltf.animations, from, rig, feminine)
-  if (!take) throw Error(`${path} has no such motion`)
+  if (!take) throw Error(`${cut.file ?? setFile(feminine)} has no such motion`)
   return take
 }

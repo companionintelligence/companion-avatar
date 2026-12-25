@@ -17,7 +17,7 @@ export const clipsInOrder = (catalog: Record<string, AnimationClip>): AnimationC
  * Resolves once another frame has been drawn, for one caller per frame. One that is urgent does not wait for the others. A
  * page in the background, or behind a headset's own picture, draws none: then it is every fifth of a second.
  */
-const afterNextFrame = (() => {
+export const afterNextFrame = (() => {
   let line = Promise.resolve()
   const frame = () =>
     new Promise<void>((go) => {

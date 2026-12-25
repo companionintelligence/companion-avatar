@@ -20,6 +20,7 @@ import {
 } from '@ci-avatar/engine'
 import { clipSeatHeight, delta as turnBetween, type Director } from '@ci-avatar/engine/walk'
 import type { AnimationClip } from '../../../services/animation/animationTypes'
+import { afterNextFrame } from '../../../services/animation/clipQueue'
 import type { Manner } from '../../../services/animation/config/personalityConfig'
 import type { useAnimationService } from '../../../services/animation/useAnimationService'
 import type { EmotionType } from '../../../services/emote/emoteTypes'
@@ -328,7 +329,9 @@ export function useAvatarBody(options: AvatarBodyOptions): AvatarBody {
     if (!staged) return
     let current = true
     bodyClips(feminine).then(
-      (clips) => {
+      async (clips) => {
+        // Fitting them to this avatar takes a while too.
+        await afterNextFrame()
         if (current && clips) body.learn(clips)
       },
       (error) => console.warn('[avatar] the walking clips did not load, so the avatar glides:', error)
