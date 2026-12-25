@@ -28,6 +28,7 @@ describe('whether this is a person', () => {
     'Is it a person or a bot?',
     'Is it a human typing this?',
     'Is there a human on the other end?',
+    'Is it a human on the other end?',
     'So you are human?',
     'Oh, so you’re not a real person?',
     'Are you a real woman?',

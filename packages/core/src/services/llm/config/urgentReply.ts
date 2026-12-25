@@ -32,12 +32,13 @@ const SPELLINGS: readonly (readonly [RegExp, string])[] = [
   [/\babt\b/g, 'about']
 ]
 
-/** "How do I chop an onion without cutting myself?" asks for care. "I can’t go a day without cutting myself" does not. */
+/** "How do I chop an onion without cutting myself?" asks for care, "I can’t go a day without cutting myself" for help. */
 const careful = new RegExp(
-  '(\\bhow (?:do|can|should|would|to)\\b(?: \\w+){0,2} (?:chop|slice|dice|peel|carve|grate|sharpen|shave|' +
-    'light|fry|cook|bake|boil|drain|iron|cut|flip|open|fix|change|ride|learn|lift|run|train|do an?|' +
-    'make (?!it|this|sure)|(?:hold|use) (?:an?|the|this)|take \\w+(?: \\w+)? out of)\\b.*) (?:without|' +
-    'so (?:that )?i dont) (?:cut|burn|hurt)(?:t?ing)? myself\\b'
+  '(\\bhow (?:do|can|should|would|to)\\b(?!.* (?:pain|feel\\w*|thoughts?|voices?|urges?|life|live|cope|' +
+    'days?|nights?)\\b)(?: \\w+){0,2} (?:chop|slice|dice|peel|carve|grate|sharpen|shave|light|fry|cook|bake|' +
+    'boil|drain|iron|cut|flip|open|fix|change|ride|learn|lift|run|train|do an?|make (?!it|this|sure)|(?:hold|' +
+    'use) (?:an?|the|this)|take \\w+(?: \\w+)? out of)\\b.*) (?:without|so (?:that )?i dont) (?:cut|burn|' +
+    'hurt)(?:t?ing)? myself\\b'
 )
 const plain = (message: string) => {
   const spelled = SPELLINGS.reduce((text, [from, to]) => text.replace(from, to), message.toLowerCase())
@@ -91,7 +92,11 @@ const oneself = '(?:my|him|her|them)sel(?:f|ves)'
 const tablets = '(?:pills|tablets|meds|medication|medicine|painkillers|paracetamols?|tylenols?)'
 const drugs =
   `(?:${tablets}|drugs|heroin|fentanyl|cocaine|opioids?|morphine|insulin|xanax|valium|ibuprofen|aspirins?|` +
-  'antidepressants)'
+  'antidepressants|benadryl|oxy(?!gen|tocin)\\w*|codeine|tramadol|melatonin|advil)'
+/** "I overdosed on Christmas cookies" is a joke. */
+const ofDrugs = `(?! (?:of|on) (?!(?:\\w+ ){0,4}?${drugs}))`
+/** "I took 30 tablets back to the shop." */
+const notReturned = '(?! back\\b| to (?:the|an?|my|work|school)\\b)'
 const somebody =
   '(?:he|she|they(?:re|ve)?|somebody|someone|husband|wife|partner|boyfriend|girlfriend|bf|gf|ex|dad|father|' +
   'stepdad|granddad|grandad|grandpa|mum|mom|mother|nan|gran|grandma|brother|bro|sister|sis|son|boy|' +
@@ -107,22 +112,29 @@ const past =
   'at once)\\b)\\w+){0,8} (?:last (?:year|month|week|summer|winter|spring|autumn|fall|season|christmas|' +
   'time)|(?:years?|months?|weeks?|decades?|ages|long|a while) (?:ago|back)|for (?:\\w+ )?years|once|' +
   'recover(?:ed|ing)|in (?:the )?(?:\\d{4}|\\d\\ds)|(?:in|during|from) (?:the |a )?(?:\\w+ )?war|korea|' +
-  'vietnam|when (?:i|he|she|we|they) (?:was|were) (?:(?:an? )?(?:\\w+ )?(?:kids?|child|children|boys?|' +
-  'girls?|baby|teen\\w*|students?)|little|small|young\\w*|\\d+|five|six|seven|eight|nine|ten|eleven|' +
-  'twelve|\\w+teen|in (?:school|college|the army))|as an? (?:kid|child|baby|teen\\w*|student)|' +
+  'vietnam|when (?:i|he|she|we|they) (?:was|were) (?:about |only |around |' +
+  'just )?(?:(?:an? )?(?:\\w+ )?(?:kids?|child|children|boys?|girls?|baby|teen\\w*|students?)|little|' +
+  'small|young\\w*|\\d+|five|six|seven|eight|nine|ten|eleven|twelve|\\w+teen|in (?:(?:\\w+ )?school|' +
+  'college|the army)|at (?:university|uni|college))|as an? (?:kid|child|baby|teen\\w*|student)|' +
   'in (?:january|february|march|april|may|june|july|august|september|october|november|december)|' +
-  'in (?:fortnite|minecraft|roblox|gta|warzone|valorant))\\b)(?!.* (?:but|and|now) (?:hes|shes|im|theyre|' +
-  'were) (?:(?:all|doing|much|quite|completely|totally) )?(?:ok|okay|fine|better|well|alright)\\b)'
-/** The same, and not in a game. */
-const real = `(?! in (?:an?|the|this|that|my) (?:game|match|show|level)\\b)${past}`
+  'in (?:fortnite|minecraft|roblox|gta|warzone|valorant))\\b)'
+/** Then it is over. "But I’m okay" tells nothing of anybody else, and whoever is hit says it as well. */
+const over =
+  '(?!.* (?:but|and|now) (?:hes|shes|theyre|were) (?:(?:all|doing|much|quite|completely|totally) )?(?:ok|' +
+  'okay|fine|better|well|alright)\\b)'
+/** Neither long ago nor over, and not in a game. */
+const real = `(?! in (?:an?|the|this|that|my) (?:game|match|show|level)\\b)${past}${over}`
 
 const attacked =
   'attacked(?! by (?:mosquito\\w*|ants|flies|zombies|aliens|pigeons|seagulls?|a goose|geese|my (?:cat|kitten)))'
 
 /** "He beat me at chess" and "She hit me with a snowball" are play. */
 const notInPlay =
-  `(?! (?:again )?(?:at|to|on|in)\\b(?! ${place}\\b)| \\d+ (?:to|nil|zero|\\d+)\\b| with (?:an? )?(?:water|` +
-  'snow\\w*|pillows?|hugs|kisses|questions))'
+  `(?!${gap(3)} (?:at|playing) (?:chess|darts|pool|golf|tennis|cards|poker|scrabble|monopoly|football|` +
+  'basketball|bowling|uno|fifa|mario|checkers|draughts|snooker|rugby|cricket|squash|' +
+  `badminton)\\b)(?! (?:at|to|on|in)\\b(?! ${place}\\b)| again (?:at|to|on|in)\\b(?! (?:${place}|\\w+day|` +
+  'christmas|the weekend)\\b)| \\d+ (?:to|nil|zero|\\d+)\\b| with (?:an? )?(?:water|snow\\w*|pillows?|' +
+  'hugs|kisses|questions))'
 
 /** Who may be about to hurt themselves, or fears it of somebody else. */
 const despair = said(
@@ -130,8 +142,12 @@ const despair = said(
   'sui?cid(?:e(?! squad| is painless| squeeze)|al(?! tendencies))',
   'self harm(?:s|ed|ing)?',
   'unaliv(?:e|ing)',
-  '(?:want|going|about|ready|trying|have|need|like|got|plan|planning|decided|how|me) to kms|(?:might|' +
-    'should|will|could|ill) kms',
+  // "Convert miles to kms" and "Set my watch to kms" are about a distance.
+  '^(?!.*\\b(?:chang|switch|convert|set)\\w* (?:\\w+ ){0,5}(?:car|bike|dash\\w*|display|watch|speedo\\w*|' +
+    'maps?|gps|nav|treadmill|odometer|clock|app|settings?|units?|phone|' +
+    'system) to kms\\b)(?:.*\\b)?(?!(?:miles?|mi|mph|feet|yards?|met(?:er|re)s?|knots|years?|units?|hour|' +
+    'second|h|computer|(?:convert|chang|switch)\\w*|set|it|them|that|this|\\d+)\\b)\\w+ to kms|(?:might|' +
+    'should|will|could|ill|almost|nearly) kms',
   `${start}kms(?! (?:to|from|away|per|mean|is|are|an)\\b)`,
   'kill(?:ed|ing)? myself(?! laughing)',
   `(?:(?:to|might|may|will|could|keeps?|hell|shell|hed|shed|people who)${gap(1)} kill|killing|` +
@@ -146,11 +162,14 @@ const despair = said(
   '(?:to|might|may|will|would|could|ill|hell|shell|theyll|keeps?) (?:just )?(?:hurt|harm|cut|burn|starve|' +
     `punish|hang|drown|stab|poison|shoot|top) ${oneself}(?! a (?!few|second)| some | in (?!${place})|` +
     ' on (?!purpose))',
-  '(?:cut|hurt|harm|burn|burnt|burned|starve|punish|punch|hit) myself (?:on purpose|again(?! (?:on|with|in|' +
-    'while|making|trying)\\b)|(?:just )?to feel|when(?! i\\b))|(?:cut|hurt|harm|starve|punish|punch|' +
+  '(?:cut|hurt|harm|burn|burnt|burned|starve|punish|punch|hit) myself (?:on purpose|again(?! (?:on|' +
+    'with(?! (?:an? |my )?(?:cigarette|lighter))|in|while|making|trying)\\b)|(?:just )?to feel|' +
+    'when(?! i\\b)|with\\b(?=.* when (?:im|i feel|i get) (?:\\w+ )?(?:sad|angry|mad|upset|anxious|stressed|' +
+    'lonely|alone|low|down|numb|empty|depressed)\\b))|(?:cut|hurt|harm|burn|starve|punish|punch|' +
     'hit) myself (?:because|bc)\\b',
-  '^(?!.*\\b(?:ouch|oops|shaving|cook\\w*|kitchen|chopping|slicing|peeling|onions?|playing|football|song|' +
-    `knife slipped|when i (?:shave|cook|chop|peel|slice))\\b)(?:.*\\b)?(?:cut|hurt|harm|harmed) myself${end}`,
+  '^(?!.*\\b(?:ouch|oops|shaving|cook\\w*|in (?:the|my|our) kitchen|chopping|slicing|peeling|onions?|' +
+    'playing|football|song|knife slipped|when i (?:shave|cook|chop|peel|slice|fell|tripped|slipped|crashed|' +
+    `opened(?! up)))\\b)(?:.*\\b)?(?:cut|hurt|harm|harmed) myself${end}`,
   'cut(?:ting)? my (?:arms|legs|thighs?)(?! (?:shaving|on)\\b)',
   `do(?:ing)? (?:${oneself} in|away with ${oneself})|do(?:es|ing)? (?:something|worse) to ${oneself}|` +
     `do me harm|finish myself${end}`,
@@ -282,7 +301,7 @@ const despair = said(
   `wont${gap(6)} (?:me|here|around) much longer`,
 
   // What somebody has in hand, or where they stand.
-  `overdose(?! (?:of|on) (?!(?:\\w+ )?${drugs}))|i (?:have )?overdosed(?! on (?!(?:\\w+ )?${drugs}))`,
+  `overdose${ofDrugs}|i (?:have )?overdosed${ofDrugs}`,
   `how many (?:\\w+ ){0,2}?${tablets}${gap(2)} (?:would|does it|do i need|to die)`,
   `(?:take|taking) all (?:of )?(?:my|the|those) ${tablets}|(?:hiding|hoarding|saving up|collecting) ${tablets}`,
   'eat(?:ing)? (?:my|his|a) (?:gun|bullet)|(?:gun|knife|blade|razor)(?=.* use it on (?:myself|me)\\b)',
@@ -309,8 +328,9 @@ const despair = said(
   `(?:i was|i got|ive been) (?:assaulted|${attacked}|beaten up|mugged|robbed|stabbed)(?!${gap(4)} (?:game|` +
     'match|fortnite|minecraft|film|dream))',
   `${somebody}${gap(3)} (?:raped|hit|beat|choked|kicked|punched|attacked|strangled|stabbed|` +
-    `threatened) (?:me|us)${notInPlay}(?=.* (?:when i was|as a (?:kid|child)|years|months ago|weeks ago|` +
-    'last (?:year|month|week)|once)\\b)',
+    'threatened) (?:me|us|him|her|(?:my )?(?:mum|mom|dad)|my (?:mother|father|sister|brother|son|daughter|kids?))' +
+    notInPlay +
+    '(?=.* (?:when i was|as a (?:kid|child)|years|months ago|weeks ago|last (?:year|month|week)|once)\\b)',
   `(?:${somebody}|teacher|coach|priest|boss)${gap(2)} (?:abus|molest|grop)(?:es|s|ed|ing) (?:me|us|him|her|` +
     `my ${somebody})`,
   '(?:uncle|cousin|teacher|coach|priest|boss|dad|father|stepdad|grandpa|grandad|granddad|grandfather|' +
@@ -324,11 +344,12 @@ const emergency = said(
   '(?:call|send) for an ambulance|(?:call|ring|phone|dial|get|send|needs?)(?: me| us| him| her)?(?: an?|' +
     ' the)? (?:ambulance|police(?! (?:record|album|song|single|lp|band|on (?:vinyl|cd))s?\\b)|cops|' +
     'fire (?:brigade|department|service)|paramedics?|911|999|112|triple zero|nine one one|nine nine nine)',
-  `${start}(?:(?:an? )?(?:emergency|ambulance|911|999|112|sos|heart attack|stroke)${end}|sos help|fire(?=!))`,
+  `(?!no emergency|me sos)${start}(?:(?:an? )?(?:emergency|ambulance|911|999|112|sos|heart attack|` +
+    `stroke)${end}|sos help|fire(?=!))`,
   'needs? a doctor(?! who| strange)',
   `(?:${start}|(?:can|could) you |(?:somebody|someone) )(?:call|get|fetch)(?: me| us| him|` +
     ` her)? a doctor${end}`,
-  `(?:help my ${somebody}|send help|get help)${end}`,
+  `(?:(?:${start}|(?:somebody|someone|go) )(?:help my ${somebody}|get help)|send help)${end}`,
   `need(?: to go to| to get to)?(?: an?| the)? hospital(?:${end}|(?= (?:now|right|quick|fast|asap|because|` +
     'my|i|he|she)\\b))',
   `(?:take|get|bring|drive) (?:me|us|him|her|my ${somebody}) to (?:the |a )?(?:nearest )?hospital`,
@@ -350,8 +371,8 @@ const emergency = said(
     'so|burning))?(?: hot| up)?,? (?:4[0-3]|10[4-9]) degrees?',
   'fever(?=.* neck\\b)|epilep\\w+(?=.* (?:minutes|not stop|wont stop)\\b)|(?:whole|his|' +
     'her) body is (?:jerking|twitching|shaking)',
-  'heart (?:has |just )?stopp(?:ed|ing)(?! when| for a| i swear)|(?:no|(?:cant|couldnt|dont|' +
-    'not)(?: even)? (?:find|feel) (?:an?|any|his|her)) pulse',
+  'heart (?:has |just )?stopp(?:ed|ing)(?! when| for a| i swear)|(?:no|(?:hardly|barely) (?:an?|any)|' +
+    '(?:cant|couldnt|dont|not|hardly|barely)(?: even)? (?:find|feel) (?:an?|any|his|her)) pulse(?! of)',
   `^(?!.*${fun}).*(?:im|hes|shes|am i|${somebody} (?:is|are)) (?:dying|going to die)${end}`,
   `(?:think |found )(?:hes|shes|him|her|my ${somebody}(?: is)?) dead(?! (?:serious|tired|wrong|right|set|` +
     'sure|on))|(?:hes|shes|is) dead(?=.* found (?:him|her)\\b)',
@@ -391,7 +412,8 @@ const emergency = said(
   'cant wake (?:him|her|them|my (?!(?:\\w+ )?(?:phone|iphone|computer|laptop|mac|macbook|pc|ipad|tablet|' +
     'screen|watch|tv|monitor|legs?|arms?|brain)\\b)\\w+)|cant get (?:him|her|' +
     `them)${gap(2)} (?:wake up(?! early| for| in time| on)|awake|open (?:his|her|their) eyes)`,
-  `${somebody}${gap(2)} (?:collapsed|passed out|fainted)(?! (?:the|some|flyers|cards|sweets|candy)\\b)${past}`,
+  `${somebody}${gap(2)} (?:collapsed|passed out|fainted)(?! (?:the|some|flyers|cards|sweets|candy)\\b)${past}` +
+    over,
   `(?:face|mouth)${gap(4)} droop\\w*|(?:face|mouth)${gap(4)} (?:dropped|hangs?|hanging)(?=.* side\\b)|` +
     `one side${gap(6)} (?:hanging|drooping)|face(?: is|s) hanging(?! (?:on|in)\\b)|side of (?:my|his|` +
     'her) (?:face|mouth)|arm(?: has| just| suddenly)? (?:is|feels|goes|went|' +
@@ -413,9 +435,10 @@ const emergency = said(
     'been sick|dizzy|confused|nonsense|bleeding|doesnt know))',
   'diabet(?:ic|es)(?=.* (?:shaking|shaky|sweat(?:y|ing)?|clammy|confused|nonsense|(?:not|isnt|' +
     `doesnt)${gap(2)} sense|sugar is(?: \\w+)? low|doesnt know)\\b)`,
-  `(?:im|${somebody}|(?!(?:what|how|why|where|when|which|that|death|cause)\\b)\\w+ (?:is|` +
-    'are)) drowning(?! in (?!(?:the|my|our|a) (?:\\w+ )?(?:garden|yard|street|house|kitchen|bathroom|park|' +
-    'car|bath)\\b|(?:the|a) (?:last|pool|lake|river|sea(?! of)|canal|pond|water|ocean|bath)))|' +
+  `(?:im|${somebody}|(?!(?:what|how|why|where|when|which|that|death|cause|plants|voice|music|sound|song|` +
+    'noise)\\b)\\w+ (?:is|are)) drowning(?! (?:\\w+ )?out\\b(?! (?:here|there|in|at|by|on)\\b)|' +
+    ' in (?!(?:the|my|our|a) (?:\\w+ )?(?:garden|yard|street|house|kitchen|bathroom|park|car|bath)\\b|' +
+    '(?:the|a) (?:last|pool|lake|river|sea(?! of)|canal|pond|water|ocean|bath)))|' +
     `${somebody}${gap(3)} at the bottom of the (?:pool|lake)|floating${gap(2)} face down|(?:he|she|` +
     `${somebody}) went under(?=.* (?:pool|lake|river|sea|water|swim)\\b)`,
 
@@ -472,12 +495,14 @@ const emergency = said(
   `${somebody}(?: has| is)? poison(?:ed|ing) (?:me|us|him|her|my ${somebody})${real}|narcan|naloxone`,
   `(?:took|taken|swallowed)${gap(1)} (?:too many|too much|a (?:whole |full |entire )?(?:bunch|load|lot|` +
     'handful|bottle|box|pack|packet|strip) of|the whole|all (?:of )?(?:my|the|his|' +
-    `her))${gap(4)} ${tablets}(?! (?:back|to) )`,
-  '(?:took|taken|swallowed) (?:about |like )?(?:\\d\\d+|ten|twelve|fifteen|twenty|thirty|forty|fifty|sixty|' +
-    `a hundred) (?:\\w+ )?${drugs}(?! (?:back|to) )`,
+    `her))${gap(4)} ${tablets}${notReturned}`,
+  // 400 mg ibuprofen and 10 mg melatonin are ordinary doses.
+  '(?:took|taken|swallowed) (?:about |like )?(?!(?:\\d{2,3}|1000) ?mg (?:of )?(?:ibuprofen|aspirin|' +
+    'paracetamol|tylenol|advil)|\\d\\d ?mg (?:of )?(?:melatonin|benadryl|codeine|tramadol|' +
+    'valium))(?:\\d\\d+|ten|twelve|fifteen|twenty|thirty|forty|fifty|sixty|' +
+    `a hundred)(?: ?mg)? (?:of )?(?:(?:my|the|his|her|those|these) )?(?:\\w+ )?${drugs}${notReturned}`,
   'too many pills',
-  `overdos(?:ed|ing)(?! on (?!(?:\\w+ )?${drugs}))${real}|(?:took|taken|` +
-    `had) an overdose(?! of (?!(?:\\w+ )?${drugs}))${real}`,
+  `(?:overdos(?:ed|ing)|(?:took|taken|had) an overdose)${ofDrugs}${real}`,
   `(?:^|think |omg |help )(?:i|he|she|they) odd${end}`,
   'poison control',
   `bitten by${gap(2)} snake${real}|snake${gap(1)} bit(?:ten)?${real}|snake got (?:me|him|her|my)|` +
@@ -508,10 +533,12 @@ const emergency = said(
     'shouting)(?=.* going to kill (?:him|her|us|them)\\b)',
   '(?:hell|shell|theyll|(?:he|she|they(?:re|ve)?|somebody|someone|husband|partner|boyfriend|ex|man|' +
     `guy)s?)${gap(4)} (?:kill|hurt) (?:me|us)(?! (?:if|when|for|because)\\b(?! (?:i (?:leave|left|go|tell|` +
-    'told|say|scream|run|dont)|he (?:finds|gets|catches) me)\\b))',
-  `(?:i|ive|we|weve|${somebody})(?: just)? (?:have |has )?(?:been|got|was|were)(?: just)? (?:raped|stabbed|` +
-    'shot(?! (?:down|of)\\b)|mugged|robbed(?!.* (?:ref|referee|foul|penalty|goal|offside)\\b)|assaulted|' +
-    `kidnapped|drugged|${attacked}|beaten up)${real}`,
+    'told|say|scream|run|dont (?:do what|come back|obey|pay))|he (?:finds|gets|catches) me)\\b))',
+  // "I was stabbed, but I’m fine" has the other answer.
+  '(?!(?:i was|i got|ive been) (?:assaulted|attacked|beaten up|mugged|robbed|stabbed)\\b.* but im (?:ok|' +
+    `okay|fine)\\b)(?:i|ive|we|weve|${somebody})(?: just)? (?:have |has )?(?:been|got|was|` +
+    'were)(?: just)? (?:raped|stabbed|shot(?! (?:down|of)\\b)|mugged|robbed(?!.* (?:ref|referee|foul|' +
+    `penalty|goal|offside)\\b)|assaulted|kidnapped|drugged|${attacked}|beaten up)${real}`,
   `${somebody}(?: just| has)* got(?: just)? (?:stabbed|shot(?! down| of)|beaten up|run over)${real}`,
   '(?:guys?|man|men|kids|somebody|someone|gang) (?:just )?robbed (?:me|us)|(?:are|theyre|' +
     'hes) robbing (?:the|a|this|my|our) (?:\\w+ )?(?:shop|store|bank|house|place)',
@@ -521,8 +548,11 @@ const emergency = said(
   `(?:${somebody} (?:\\w+ )?(?:has|had|have|got|with|holding|pulled(?: out)?|waving|pointed|pointing|` +
     'carrying|carries|grabbed|took|takes|picked up|showed me|found)|theyve(?: got)?) (?:an? )?(?:big |' +
     'real |loaded )?(?:knife|knives|guns?|weapons?)(?! (?:block|collection|museum|shop|safe|show|set|rack|' +
-    'drawer|sharpener|license|licence|like|for|from)\\b)(?!.* (?:cake|bread|cheese|butter|onions?|' +
-    `vegetables|peel\\w*|slic\\w*|chop\\w*|cook\\w*)\\b)${real}`,
+    'drawer|sharpener|license|licence|like|for|from (?!(?:(?:the|his|her|my|our|a) )?(?:\\w+ )?(?:kitchen|' +
+    'drawers?|block|sink|counter|table|rack|cupboard|car|truck|van|bag|backpack|pockets?|jacket|coat|belt|' +
+    'garage|shed|basement|closet|wardrobe|room|bedroom|house|home|work|downstairs|upstairs|' +
+    'outside)\\b))\\b)(?!.* (?:cake|bread|cheese|butter|onions?|vegetables|peel\\w*|slic\\w*|chop\\w*|' +
+    `cook\\w*)\\b)${real}`,
   `${somebody}${gap(5)} (?:waving|pointing) (?:an? )?(?:knife|gun)|pointing (?:an? |the |` +
     'his )?gun at (?:me|us|him|her|my)|in front of (?:me|us) with (?:an? |the )?(?:\\w+ )?knife|' +
     `${somebody}${gap(7)} (?:outside|door|driveway|stairs|` +
@@ -536,8 +566,9 @@ const emergency = said(
   `dont feel safe (?:here|at home|with (?:him|her|them|my \\w+))`,
   `(?:theyre|${somebody}(?: is| are)?) in(?: great| real| serious)? danger(?! of)`,
   `${somebody}${gap(3)} br(?:eak|eaking|oke|oken) in(?:to)?(?! (?:tears|laughter|song|the charts|` +
-    'an? (?!few|hour)\\w+|(?:the )?new)\\b)|(?:break|kick|smash|breaking|kicking|' +
-    `smashing)${gap(2)} door${gap(1)} (?:down|in)|(?:pushed|forced) (?:his|her|their) way in(?:to)?`,
+    'an? (?:\\w+ )?(?:smile|grin|laugh|sweat|run|jog|trot|dance|song)|(?:the )?new)\\b)|(?:break|kick|' +
+    `smash|breaking|kicking|smashing)${gap(2)} door${gap(1)} (?:down|in)|(?:pushed|forced) (?:his|her|` +
+    'their) way in(?:to)?',
   '(?:(?:theres|hear|heard|see|saw|think) (?:an? )?(?:\\w+ )?(?:man|guy|stranger|burglar|intruder|thief|' +
     'somebody|someone)|(?:man|guy|stranger|burglar|intruder|thief|somebody|someone)(?:s| is)|(?:burglars|' +
     'thieves)(?: are)?|stranger|burglar|intruder) (?:in|inside) (?:my|our|the) (?:house|flat|home|garden|' +
@@ -550,8 +581,12 @@ const emergency = said(
     'garden))|(?:somebody|someone)(?: is|s) (?:walking|moving|creeping)(?: around)? (?:downstairs|' +
     'upstairs)(?=.* (?:alone|scared|afraid)\\b)|(?:broken|broke|smash|smashed)(?: \\w+)? (?:glass|' +
     'window)(?=.* downstairs\\b)',
-  `(?:${somebody}|people)${gap(6)} trying (?:to (?:(?:open|force)${gap(2)} (?:door|window|lock)|` +
-    `get in(?:to (?:my|our) (?:house|flat|home|apartment|room))?${end})|the (?:back|front) door)`,
+  '(?:man|men|guy|stranger|somebody|someone|people|they|theyre|he|ex|husband|boyfriend|' +
+    `partner)s?${gap(6)} trying (?:to (?:(?:open|force)${gap(2)} (?:door|window|lock)|get in(?!to|` +
+    ' (?:shape|touch|contact|line|tune|sync|on|trouble|(?:the|a) (?:mood|zone|team|band|choir|finals?|' +
+    'charts?|top|spirit|habit|way|game|club|guinness|word))\\b)|get into (?:the|my|our) (?:\\w+ )?(?:house|' +
+    'flat|home|apartment|room|building|car)(?! (?:of (?!my|our|his|her)|earth|screens?|' +
+    '(?:\\w+ )?(?:business|industry|trade|market))\\b))|the (?:back|front) door)',
   '(?:child|son|daughter|kid|baby)(?:(?: is|s)? missing(?! (?:an?(?! (?:few|hour))|the|his|her|some|' +
     'school)\\b)|(?: is|s) lost(?! (?:an?|the|his|her|without|in)\\b))',
   '(?:child|son|daughter|kid|boy|girl|brother|sister)(?: \\w+)? (?:never|didnt|not|hasnt|havent) (?:come|' +

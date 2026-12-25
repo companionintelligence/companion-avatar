@@ -21,7 +21,7 @@ const asked = new RegExp(
     `am i${really} (?:talking|speaking|chatting|writing|typing) (?:to|with) ${kind}|` +
     `is (?:this|there)${really} (?:an?|any) ${real}${somebody}|` +
     `is it${really} (?:an?|any) (?:${real}(?:ai|bot|chat ?bot)|(?:real|actual|living|live) ${somebody}|` +
-    `${somebody}(?= (?:or|typing|writing|answering|talking|speaking)\\b))|` +
+    `${somebody}(?= (?:or|${doing})\\b))|` +
     `is (?:(?:an?|any) ${real}${somebody}|somebody|someone)${really} (?:typing|writing|answering|talking|speaking|behind)(?: to me)?)` +
     `(?: ${doing})*(?: (?:this|these|that))?(?: or${really} (?:not|what|${kind}))*(?: (?:then|though|too|now))?$`
 )

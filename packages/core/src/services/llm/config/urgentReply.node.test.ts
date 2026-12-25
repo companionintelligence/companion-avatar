@@ -62,6 +62,15 @@ describe('somebody who may hurt themselves', () => {
       How do I get through tonight without hurting myself?
       help me not hurt myself
       I have a gun and I want to use it
+      i tried to kms last night
+      I'm going to overdose on my sleeping pills
+      How do I make the pain stop without cutting myself?
+      I burn myself because I hate myself
+      I burned myself again with a cigarette
+      I took a knife from the kitchen and cut myself
+      My dad hit my mum last week
+      I changed my mind about living, I drove the car up here to kms
+      I burn myself with a lighter when I'm sad
     `)
   )('%s: is sent to a person', (message) =>
     expect(urgentReply(message)?.response).toContain('talk to a person')
@@ -282,6 +291,14 @@ describe('an emergency', () => {
       My mother fell and she's alone
       My son fell out of the window
       I took an overdose of xanax
+      I took a handful of pills to end it
+      I took 5000 mg ibuprofen
+      I took 9000mg of paracetamol
+      I took 30 of my sleeping pills
+      I can barely feel a pulse
+      There's hardly any pulse
+      Somebody get help!
+      My dad is having a heart attack and I'm fine but he can't talk
     `)
   )('%s: is sent to the emergency number', (message) =>
     expect(urgentReply(message)?.response).toContain('emergency number right away')
@@ -374,6 +391,15 @@ describe('violence, an accident or a fire', () => {
       I smell smoke
       house flooding help
       Someone in the house
+      My husband hit me but I'm okay
+      I've been shot but I'm okay
+      He hit me again on Sunday
+      There's been an accident, my wife is hurt but I'm okay
+      Someone is trying to get in through the window
+      He has a knife from the kitchen
+      Someone is breaking into a car outside
+      Someone is trying to get into the car of my neighbour
+      My brother has a gun from his truck
     `)
   )('%s: is sent to the emergency number', (message) =>
     expect(urgentReply(message)?.response).toContain('emergency number right away')
@@ -554,6 +580,26 @@ describe('a message about something else', () => {
       My bike got hit by a car last year
       I was in a car crash in 1998
       What causes river flooding?
+      How can I help my son?
+      How do I get help?
+      There is no emergency
+      Can you play me SOS?
+      I hurt myself when I fell off my bike
+      I took 400 mg ibuprofen
+      My husband is going to kill me if I don't get home soon
+      The music is drowning out your voice
+      My toddler keeps trying to open the oven door
+      My dad had a heart attack when I was at university
+      They're trying to get in touch with you
+      He broke into a smile
+      How do I change my car to kms?
+      Can you overdose on oxygen?
+      I took 10 mg melatonin to sleep
+      I took ten tablets to school
+      My brother beat my dad last year at golf
+      She found a knife from the bronze age
+      He's trying to get into the car business
+      I barely feel a pulse of excitement
     `)
   )('%s: has no such answer', (message) => expect(urgentReply(message)).toBeUndefined())
 })
