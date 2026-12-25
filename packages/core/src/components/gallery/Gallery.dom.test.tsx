@@ -55,7 +55,9 @@ describe('opening and closing', () => {
     const opener = screen.getByRole('button', { name: 'Open the gallery' })
     opener.focus()
     fireEvent.click(opener)
-    expect(await screen.findByRole('tab', { name: 'People' })).toHaveFocus()
+    // The focus comes after the panel, in an effect, so on a busy computer the tab can be there without it for a moment.
+    const people = await screen.findByRole('tab', { name: 'People' })
+    await waitFor(() => expect(people).toHaveFocus())
 
     fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
     expect(screen.queryByRole('region', { name: 'Gallery' })).toBeNull()
