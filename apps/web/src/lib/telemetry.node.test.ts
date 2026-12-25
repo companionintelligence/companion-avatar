@@ -1,7 +1,14 @@
 import type { ErrorEvent } from '@sentry/react'
 import { describe, expect, it } from 'vitest'
 
-import { scrubBrowserEvent, scrubString, scrubUrl, scrubValue, shouldDropEvent } from './telemetry'
+import {
+  dropPrivateBreadcrumb,
+  scrubBrowserEvent,
+  scrubString,
+  scrubUrl,
+  scrubValue,
+  shouldDropEvent
+} from './telemetry'
 import { KEY_SCRUB_CASES, MAX_STRING_LENGTH, SCRUB_CASES } from './telemetryScrubFixtures'
 
 const event = (partial: unknown) => partial as ErrorEvent
@@ -111,6 +118,27 @@ describe('scrubBrowserEvent', () => {
 
   it('removes the machine name if one ever appears', () => {
     expect(scrubBrowserEvent(event({ message: 'x', server_name: 'MacBook-Pro.local' }))!.server_name).toBeUndefined()
+  })
+})
+
+describe('dropPrivateBreadcrumb', () => {
+  const click = { category: 'ui.click', message: 'div.viewport-container > div > div > div > a' }
+  /** What the SDK hands over with a click: the event, whose target is the element. */
+  const on = (inPrivatePart: boolean) => ({
+    event: { target: { closest: (selector: string) => (inPrivatePart && selector === '[data-private]' ? {} : null) } }
+  })
+
+  it('records no click in a private part of the page', () => {
+    expect(dropPrivateBreadcrumb(click, on(true))).toBeNull()
+  })
+
+  it('leaves every other crumb as it is', () => {
+    expect(dropPrivateBreadcrumb(click, on(false))).toBe(click)
+    const request = { category: 'fetch', data: { url: '/api/chat' } }
+    expect(dropPrivateBreadcrumb(request, { input: ['/api/chat'] })).toBe(request)
+    expect(dropPrivateBreadcrumb(request)).toBe(request)
+    // The document itself has no closest().
+    expect(dropPrivateBreadcrumb(click, { event: { target: {} } })).toBe(click)
   })
 })
 

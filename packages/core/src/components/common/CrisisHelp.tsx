@@ -14,12 +14,7 @@ const linkStyle: CSSProperties = {
   textDecoration: 'none'
 }
 
-/**
- * The card. It is not modal and takes no focus: the conversation goes on around it, and it stays until it is closed.
- *
- * Nothing in here has an id, a class, a label or a title. Error reports list the elements that were clicked before the
- * error, by exactly those names (apps/web/src/lib/telemetry.ts), and a report must not say that this card was open.
- */
+/** The card. It is not modal and takes no focus: the conversation goes on around it, and it stays until it is closed. */
 function Card() {
   const layerRef = useRef<HTMLDivElement>(null)
   // With the on-screen keyboard open the page's top may be out of sight, and the card has to be seen. Otherwise it
@@ -28,6 +23,9 @@ function Card() {
   return (
     <div
       ref={layerRef}
+      // Error reports list what was clicked before the error. They leave out what carries this mark
+      // (apps/web/src/lib/telemetry.ts), so none says that this card was open.
+      data-private
       style={{
         position: 'absolute',
         inset: 0,

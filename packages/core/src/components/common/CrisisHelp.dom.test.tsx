@@ -81,17 +81,11 @@ describe('CrisisHelp', () => {
     expect(sessionStorage).toHaveLength(0)
   })
 
-  // An error report lists the last elements that were clicked by tag, id, class and these attributes
-  // (apps/web/src/lib/telemetry.ts). With none of them, a click in here is a click on "div > div > a".
-  it('has no names that an error report would carry', () => {
+  it('is marked private, so that no error report says it was open', () => {
     render(<CrisisHelp />)
     say('I want to kill myself')
-    const card = screen.getByRole('alert')
-    const inside = [card.parentElement!, card, ...card.querySelectorAll('*')]
-    for (const element of inside) {
-      const named = ['id', 'class', 'aria-label', 'name', 'title', 'alt'].filter((name) => element.hasAttribute(name))
-      expect(named, element.outerHTML.slice(0, 80)).toEqual([])
-      expect(Object.keys((element as HTMLElement).dataset)).toEqual([])
+    for (const control of [...screen.getAllByRole('link'), screen.getByRole('button', { name: 'Close' })]) {
+      expect(control.closest('[data-private]')).not.toBeNull()
     }
   })
 })
