@@ -213,10 +213,10 @@ const boxInTheRow = async (page: Element) => {
 }
 
 /** With and without the Stop button that is there while she walks. */
-const walkingOrNot = async (page: Element) => {
+const walkingOrNot = async (page: Element, but?: RegExp) => {
   for (const busy of [true, false]) {
     StageState.set((prev) => ({ ...prev, busy, text: busy ? 'Walking to the tape drives' : '' }))
-    await inOrder(page)
+    await inOrder(page, but)
   }
 }
 
@@ -460,7 +460,7 @@ export const SmallWindow: Story = {
   globals: { viewport: { value: 'smallWindow' } }
 }
 
-/** Here too the gallery is at the side and not a sheet. A chat that was open is put away for it. */
+/** Here too the gallery is at the side and not a sheet. A chat that was open is put away for it, and can come back. */
 export const SmallWindowWithTheGallery: Story = {
   ...SmallWindow,
   play: async ({ canvasElement }) => {
@@ -469,9 +469,10 @@ export const SmallWindowWithTheGallery: Story = {
     await userEvent.click(page.getByRole('button', { name: 'Open the gallery' }))
     await page.findByRole('tab', { name: 'Moves' })
     await walkingOrNot(canvasElement)
-    for (const name of ['Show Controls', 'Hide Controls', 'Show moves']) {
+    for (const name of ['Show Controls', 'Hide Controls', 'Show Chat', 'Hide Chat', 'Show moves']) {
       await userEvent.click(page.getByRole('button', { name }))
-      await walkingOrNot(canvasElement)
+      // The chat then has most of what is left of the page.
+      await walkingOrNot(canvasElement, name === 'Show Chat' ? /^face and chat$/ : undefined)
     }
     await mouthFree(canvasElement)
     await userEvent.click(page.getByRole('button', { name: 'Close the gallery' }))

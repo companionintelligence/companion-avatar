@@ -80,6 +80,13 @@ export const onPage = (page: Page, spot: Spot): Promise<{ x: number; y: number }
     return { x: left + ((at.x + 1) / 2) * width, y: top + ((1 - at.y) / 2) * height }
   }, spot)
 
+/** Where the visitor looks from. */
+export const viewFrom = (page: Page): Promise<Spot> =>
+  page.evaluate(() => {
+    const { x, z } = window.drawn()!.camera.position
+    return { x, z }
+  })
+
 /** How far above the camera the room goes on, metres. Nothing where it is out in the open, or the room is not there yet. */
 export const roomAbove = (page: Page): Promise<number | undefined> =>
   page.evaluate((name) => {

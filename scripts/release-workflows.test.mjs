@@ -294,7 +294,7 @@ it.each(['mobile-release.yml', 'native-release.yml'])('%s looks in the finished 
   const packer = readFileSync(path.join(root, 'scripts/pack-assets.mjs'), 'utf8')
   const packed = /^const MEDIA = \[(.*)\]$/m.exec(packer)[1].match(/\w+/g)
   const media = read(file).match(/\b(avatars|animations|props|environments)\/[\w./-]+\.\w+/g)
-  expect(media).toContain('environments/machine-room-01.glb')
+  expect(media).toContain('environments/machine-room-02.glb')
   for (const name of media) {
     expect(packed, name).toContain(name.split('/')[0])
     expect(existsSync(path.join(root, 'assets', name)), name).toBe(true)

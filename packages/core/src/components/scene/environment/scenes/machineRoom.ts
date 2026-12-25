@@ -12,6 +12,7 @@ export const machineRoom: SceneSpec = {
     cameraTargetDrop: 0.2,
     // The face stays below what the page has at the top of a phone.
     portraitCameraTargetDrop: -0.07,
+    indoors: true,
     // It has a light of its own, MachineRoomLight. These are for the visitor's own room.
     iblIntensity: 1,
     rigScale: 1
@@ -89,7 +90,8 @@ export const machineRoom: SceneSpec = {
         label: 'Xerox Alto',
         words: ['xerox alto', 'alto', 'xerox', 'first desktop'],
         at: [-1.5, 0.8, -1.95],
-        stand: { x: -2.3, z: -0.95 },
+        // Close enough for a phone's narrow picture to have both of them in it.
+        stand: { x: -2.2, z: -1.5 },
         size: [0.8, 1.2, 0.9],
         line: 'The Xerox Alto, from 1973. Windows, a mouse and a screen like a sheet of paper, ten years before most people saw any of them.'
       },
@@ -106,7 +108,7 @@ export const machineRoom: SceneSpec = {
           'home computer'
         ],
         at: [0.86, 0.95, -1.73],
-        stand: { x: 1.6, z: -0.85 },
+        stand: { x: 1.35, z: -0.9 },
         size: [0.6, 0.45, 0.6],
         line: 'A Prologica CP-500, built in Brazil in 1982. It was many people’s very first computer.'
       },

@@ -347,7 +347,8 @@ def machines(p):
     disk = load('ibm-3350-disk')
     c, n, part = faces_of(disk)
     slots = np.zeros(len(c), int)
-    slots[(c[:, 2] > 0.515) & (n[:, 2] > 0.9) & (c[:, 1] < 0.98)] = 1
+    # The doors. The panels at either end of the cabinet stay white.
+    slots[(c[:, 2] > 0.515) & (n[:, 2] > 0.9) & (c[:, 1] < 0.98) & (np.abs(c[:, 0]) < 0.642)] = 1
     slots[part == 'ibm_3350_glass'] = 2
     disk = rebuilt(disk, (n[:, 2] > -0.9) & (n[:, 1] > -0.9) | (c[:, 1] > 0.9), slots, [p['frame'], p['deep'], p['glass']], 'disk drive')
     for x, z, r in ((3.7, -2.75, -math.pi / 2 + 0.25), (3.95, -1.05, -math.pi / 2), (3.95, 0.55, -math.pi / 2)):
@@ -559,6 +560,11 @@ def engine(samples):
 VIEWS = [((0, 1.6, 1.25), 1.0), ((0, 1.6, 1.5), 1.0)]
 VIEWS += [((d * math.sin(a), 1.6 + h, d * math.cos(a)), 0.6) for a in (-1.0, -0.5, 0.5, 1.0) for d, h in ((1.4, 0.0), (2.6, 0.4))]
 VIEWS += [((0, 1.6, 2.6), 0.6), ((0, 1.6, -0.9), 0.2), ((-2.4, 1.6, 0.6), 0.2), ((2.4, 1.6, 0.6), 0.2)]
+# From behind the desk, where the companion walks to its machines and a headset visitor can go as well.
+VIEWS += [((x, 1.6, -3.4), 0.3) for x in (-1.6, 0.0, 1.6)] + [((-3.6, 1.6, -0.6), 0.3), ((2.9, 1.6, -1.2), 0.3)]
+# The floor that is free to walk on, as the app has it (`bounds` in packages/core/.../scenes/machineRoom.ts): x and z.
+FLOOR = [(-4.45, 3), (-4.45, 0.85), (-3.65, 0.85), (-3.65, -1.95), (-2, -1.95), (-2.15, -2.75), (-2.15, -4.2), (2.35, -4.2),
+         (2.95, -3.8), (3.05, -1.95), (3.2, -1.95), (3.2, 1.35), (4.45, 1.35), (4.45, 3)]
 # Plain paint needs few dots; a picture needs more.
 FINE = {'wall': 0.35, 'ceiling': 0.35, 'floor': 0.42, 'skirting': 0.5, 'tube': 0.3, 'tube low': 0.3, 'charcoal': 0.7}
 
@@ -571,9 +577,27 @@ def joined():
         bpy.ops.object.join()
     return STATIC[0]
 
+def over_floor(x, z):
+    """Whether a spot is over the floor that is free to walk on, or over the desk that stands in it."""
+    odd = False
+    for (ax, az), (bx, bz) in zip(FLOOR, FLOOR[1:] + FLOOR[:1]):
+        if (az > z) != (bz > z) and x < ax + (z - az) / (bz - az) * (bx - ax):
+            odd = not odd
+    return odd
+
+def eyes(count):
+    """Places all over the room where eyes or a camera can be. Over the desk they are higher than what stands on it."""
+    found = []
+    while len(found) < count:
+        x, y, z = rng.uniform(-4.4, 4.4), rng.uniform(0.7, 2.6), rng.uniform(-4.1, 3)
+        over_desk = -2.1 < x < 1.4 and -2.6 < z < -1.3
+        if over_floor(x, z) and (y > 1.6 or not over_desk):
+            found.append(world(x, y, z))
+    return found
+
 def drop_hidden(o):
     """Takes away every face that nobody can see from anywhere they can stand. The rest of the room still sees their shadow."""
-    places = [world(rng.uniform(-2.4, 2.4), rng.uniform(0.7, 2.5), rng.uniform(-1.1, 3.1)) for _ in range(46)] + [world(*v) for v, _ in VIEWS]
+    places = [world(*v) for v, _ in VIEWS] + eyes(160)
     b = bmesh.new()
     b.from_mesh(o.data)
     b.faces.ensure_lookup_table()

@@ -34,6 +34,8 @@ export interface SceneLook {
   shift?: number
   /** The nearest the visitor can bring the camera, metres. 1 when left out. */
   closest?: number
+  /** Keeps the visitor's camera over the floor, in a room that is only finished on the inside. */
+  indoors?: boolean
   /**
    * How much of the studio's HDRI reaches the scene, as scene.environmentIntensity. It is a bright white
    * lightbox: right for a bust on a dark page at less than half its strength, overwhelming in a room.

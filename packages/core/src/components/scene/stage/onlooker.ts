@@ -1,4 +1,5 @@
 import { wholeBody, type Action, type Move, type Point, type Pose } from '@ci-avatar/engine/walk'
+import { Tether } from './tether'
 
 export type Triple = [number, number, number]
 
@@ -46,6 +47,8 @@ export interface Lens {
   near: number
   /** How much floor the avatar may put between them before the camera comes along, metres. */
   far: number
+  /** How far there is floor from a place in a direction, in a room where the visitor's view has to stay over it. */
+  floor?: (from: Point, way: Point) => number
   /** Cut instead of easing, for someone who has asked for less motion. */
   jump?: boolean
 }
@@ -84,6 +87,8 @@ function asks(order: Action | 'steer', last?: Move): 'watch' | 'wait' | 'glance'
 
 /** Seconds of quiet after a glance before the camera returns. */
 const settle = 1.2
+/** The nearest that a view is ever brought, metres. */
+const least = 0.35
 /** How eagerly the camera goes to where it should be, a second, and the most it walks, metres a second. */
 const eager = 3.4
 const pace = 1.7
@@ -137,6 +142,11 @@ export class Onlooker {
   /** What that has added to the point looked at. */
   private added = nowhere()
   private easing = easings()
+  /** Holds the visitor's own view over the floor, and how much higher it is while it has been brought in close. */
+  private readonly tether = new Tether()
+  private lift = 0
+  /** How close and how far off the visitor can zoom there, metres. Undefined where nothing holds them. */
+  held?: { near: number; far: number }
 
   /** A new scene or a new character: nothing to carry over. */
   reset() {
@@ -162,6 +172,8 @@ export class Onlooker {
     this.aside = nowhere()
     this.added = nowhere()
     this.easing = easings()
+    this.tether.drop()
+    this.lift = 0
   }
 
   /** Whether the picture is this camera's to choose. */
@@ -175,6 +187,7 @@ export class Onlooker {
 
   /** Walk to a view of the avatar, whose place is `here`, and leave it to the visitor there. */
   goTo([x, y, z]: Triple, [ax, ay, az]: Triple, here: Point) {
+    this.lift = 0
     this.view = { from: { x, y, z }, at: { x: ax - here.x, y: ay, z: az - here.z } }
     this.mode = 'return'
     this.quiet = undefined
@@ -195,6 +208,8 @@ export class Onlooker {
     this.quiet = asked === 'glance' ? 0 : undefined
 
     const { added, last: avatar = target } = this
+    // It sets off from where it is, raised or not.
+    this.lift = 0
     this.view ??= {
       from: { x: camera.x, y: camera.y, z: camera.z },
       at: { x: target.x - added.x - avatar.x, y: target.y - added.y, z: target.z - added.z - avatar.z }
@@ -227,9 +242,25 @@ export class Onlooker {
     return { x: from.x + back.x * further, y: from.y, z: from.z + back.z * further }
   }
 
+  /** Brings a view closer that would leave the floor, and up to the face, which is what one looks at from there. */
+  private hold(dt: number, avatar: Subject, camera: Place, target: Place, floor: NonNullable<Lens['floor']>) {
+    const off = gap(camera, target)
+    const way = { x: camera.x - target.x, z: camera.z - target.z }
+    // The visitor may be looking at something that stands beside the floor.
+    const free = Math.max(least, floor(target, way) || floor(avatar, way))
+    const most = (free * off) / Math.max(flat(camera, target), 0.01)
+    const next = this.tether.step(off, most, dt)
+    this.lift = Math.max(0, avatar.head - target.y) * this.tether.pull
+    camera.x = target.x + (way.x * next) / off
+    camera.y = target.y + ((camera.y - target.y) * next) / off + this.lift
+    camera.z = target.z + (way.z * next) / off
+    target.y += this.lift
+    this.held = { near: next, far: Math.max(most, next) }
+  }
+
   /** Move the camera and what it looks at by one frame. */
   update(dt: number, avatar: Subject, camera: Place, target: Place, lens: Lens) {
-    const { half, wide, top = 0.88, jump = false } = lens
+    const { half, wide, top = 0.88, floor, jump = false } = lens
     const { easing } = this
     const from = this.last ?? avatar
     const [dx, dz] = [avatar.x - from.x, avatar.z - from.z]
@@ -238,21 +269,27 @@ export class Onlooker {
     this.last = { x: avatar.x, z: avatar.z }
     this.size = avatar.size
     target.x += dx - this.added.x
-    target.y = (target.y - this.added.y) * grown
+    target.y = (target.y - this.added.y - this.lift) * grown
     target.z += dz - this.added.z
+    camera.y -= this.lift
+    this.lift = 0
+    this.held = undefined
     if (!this.view) {
       // Two fingers push the whole view along, and with it what it looks at. The avatar goes no further than to the
-      // edge of the picture, or it would soon be lost.
+      // edge of the picture, or it would soon be lost. Nor does the look go off a floor that it has to stay over.
       const away = gap(camera, target)
       const [x, z] = [target.x - avatar.x, target.z - avatar.z]
-      const beside = Math.max(0, 1 - (wide * away) / Math.hypot(x, z))
+      const off = Math.hypot(x, z)
+      const most = Math.min(wide * away, floor?.(avatar, { x, z }) ?? off)
+      const beside = Math.max(0, 1 - most / (off || 1))
       const above = Math.max(0, target.y - avatar.head - half * away * 0.8)
       for (const place of [camera, target]) {
         place.x -= x * beside
         place.y -= above
         place.z -= z * beside
       }
-    }
+      if (floor) this.hold(dt, avatar, camera, target, floor)
+    } else this.tether.drop()
     const ease = (easing: Easing, point: Place, goal: Place, rate: number, most?: number) => {
       if (jump) [point.x, point.y, point.z] = [goal.x, goal.y, goal.z]
       else easing.step(point, goal, dt, rate, most)
