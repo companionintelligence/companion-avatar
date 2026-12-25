@@ -1,6 +1,7 @@
 import { Flag } from 'lucide-react'
 
 interface ChatBubbleProps {
+  characterName?: string
   message: {
     id: string
     text: string
@@ -12,7 +13,7 @@ interface ChatBubbleProps {
   onReport?: () => void
 }
 
-export const ChatBubble = ({ message, onReport }: ChatBubbleProps) => {
+export const ChatBubble = ({ message, onReport, characterName = 'Assistant' }: ChatBubbleProps) => {
   const canReport = !message.isUser && !message.reported && !message.notice && Boolean(onReport)
 
   return (
@@ -47,7 +48,7 @@ export const ChatBubble = ({ message, onReport }: ChatBubbleProps) => {
           boxShadow: '0 0.125rem 0.25rem rgba(0,0,0,0.1)'
         }}
       >
-        {message.isUser ? 'U' : 'A'}
+        {message.isUser ? 'U' : characterName.charAt(0)}
       </div>
 
       {/* Message Content */}
@@ -76,7 +77,7 @@ export const ChatBubble = ({ message, onReport }: ChatBubbleProps) => {
             paddingRight: canReport ? '5rem' : 0
           }}
         >
-          {message.isUser ? 'You' : 'Assistant'}
+          {message.isUser ? 'You' : characterName}
         </div>
         {message.reported ? (
           <div data-chat-hidden style={{ color: 'var(--muted-foreground)', fontStyle: 'italic' }}>

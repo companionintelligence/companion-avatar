@@ -7,18 +7,22 @@ import { ToggleButton } from '../common/ToggleButton'
 import { ChatBubble } from './ChatBubble'
 
 interface ChatPanelProps {
+  characterName?: string
+  startCollapsed?: boolean
+  dockAboveInput?: boolean
+  onVisibilityChange?: (open: boolean) => void
   messages: ConversationMessage[]
   activationState?: ActivationState
   /** Given, every reply offers a Report button. */
   onReport?: (message: ConversationMessage) => void
 }
 
-export const ChatPanel = ({ messages, activationState = 'unverified', onReport }: ChatPanelProps) => {
-  const isMobile = window.innerWidth <= 768
+export const ChatPanel = ({ messages, characterName, startCollapsed = false, dockAboveInput = false, onVisibilityChange, activationState = 'unverified', onReport }: ChatPanelProps) => {
+  const isMobile = dockAboveInput || window.innerWidth <= 768
   const { isXR } = useXRLayout()
   const scrollContainerRef = useRef<HTMLDivElement>(null)
 
-  const [isVisible, setVisible] = useState(true)
+  const [isVisible, setVisible] = useState(!startCollapsed)
 
   // Auto-scroll to bottom when new messages are added
   useEffect(() => {
@@ -58,22 +62,27 @@ export const ChatPanel = ({ messages, activationState = 'unverified', onReport }
    * slid under the centred logo (the logo box spans roughly x=114..246, the
    * panel starts at x=160, so "Chat Log" read out from behind it), and every
    * bubble wrapped to three or four words. Below the tablet breakpoint the panel
-   * becomes a top sheet instead — full width, docked under the logo, 40% tall —
+   * becomes a top sheet instead — full width, docked under the logo, above the speaker —
    * which is the same information in a shape a phone actually has room for.
    */
+  // Match the input's bottom inset, then clear its 3rem field and a half-rem gap.
+  // Reserve the top 53% for the presenter, including her mouth in Room framing.
+  const dock = 'var(--bay-composer-bottom, 10.75rem) + 3.5rem + env(safe-area-inset-bottom)'
   const sheetStyle = isMobile
     ? {
-        top: 'calc(5rem + env(safe-area-inset-top))',
+        ...(dockAboveInput
+          ? { bottom: 'calc(' + dock + ')' }
+          : { top: 'calc(5rem + env(safe-area-inset-top))' }),
         left: 0,
         right: 0,
-        // Sized by what is in it, capped at 40% of the surface. A fixed-height
-        // sheet spends its full budget even when the conversation is one line,
-        // and on a phone that budget lands squarely over the avatar's face —
-        // the one thing the frame is of. Animating max-height rather than
-        // height keeps the open/close transition while letting the content set
-        // the resting size.
+        // Count the logo and safe area against the available height. Otherwise
+        // the growing history covers the speaker's eyes on the second turn.
+        // Keep room for a scrollable reply on shorter screens.
         height: 'auto',
-        maxHeight: isVisible ? '40%' : '0',
+        boxSizing: 'border-box' as const,
+        maxHeight: !isVisible ? '0' : dockAboveInput
+          ? 'clamp(6.5rem, calc(47% - (' + dock + ')), 18rem)'
+          : 'max(8.75rem, calc(34% - 5rem - env(safe-area-inset-top)))',
         // A column, so the history inside can only be as tall as the sheet and scrolls. A percentage
         // max-height on it does not resolve against an auto-height sheet: new messages were cut off.
         display: 'flex',
@@ -99,8 +108,8 @@ export const ChatPanel = ({ messages, activationState = 'unverified', onReport }
           position: 'absolute',
           ...sheetStyle,
           zIndex: 999,
-          background: 'var(--xr-glass-bg)',
-          backdropFilter: 'blur(var(--xr-glass-blur))',
+          background: 'var(--xr-rail-bg)',
+          backdropFilter: 'var(--xr-rail-filter)',
           // Collapsed to nothing, the border would still draw a line across the screen.
           border: isVisible ? '0.0625rem solid var(--xr-glass-border)' : 'none',
           overflow: 'hidden',
@@ -214,7 +223,7 @@ export const ChatPanel = ({ messages, activationState = 'unverified', onReport }
               </p>
             ) : (
               messages.map((message) => (
-                <ChatBubble key={message.id} message={message} onReport={onReport && (() => onReport(message))} />
+                <ChatBubble characterName={characterName} key={message.id} message={message} onReport={onReport && (() => onReport(message))} />
               ))
             )}
             {/* Keeps the last bubble clear of the rail's bottom edge. On the
@@ -226,12 +235,12 @@ export const ChatPanel = ({ messages, activationState = 'unverified', onReport }
 
       <ToggleButton
         isVisible={isVisible}
-        onToggle={() => setVisible(!isVisible)}
+        onToggle={() => { setVisible(!isVisible); onVisibilityChange?.(!isVisible) }}
         label="Chat"
         position="right"
         isMobile={isMobile}
         panelWidth={{ mobile: '2.625rem', desktop: isXR ? '22rem' : '17.5rem' }}
-        size={isXR ? 44 : 32}
+        size={44}
       />
     </>
   )

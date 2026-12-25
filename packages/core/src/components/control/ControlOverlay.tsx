@@ -1,13 +1,15 @@
+import { useSimpleStore } from '@hexafield/simple-store/react'
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 
 import { ToggleButton } from '../common/ToggleButton'
 import type { XRStore } from '@react-three/xr'
-import { AppConfigState, type AppConfig } from '../../app/appConfig'
+import type { AppConfig } from '../../app/appConfig'
 import type { AgentService } from '../../services/useAgent'
 import type { ActivationState } from '../../services/llm/config/llmConfig'
 import { ControlPanel } from './ControlPanel'
 import { SettingsPanel } from './SettingsPanel'
 import type { SceneActions } from '../scene/Scene3D'
+import { AvatarInScene } from '../scene/avatar/avatarInScene'
 import { useXRLayout } from '../../utils/useXRLayout'
 import { isNativeShell } from '../../config/nativeShell'
 import { describeTalkReason } from '../../services/talk/talkService'
@@ -54,29 +56,18 @@ export const ControlOverlay = memo(({
   const [xrMode, setXrMode] = useState<XRSessionMode | null>(null)
   const [xrSessionActive, setXrSessionActive] = useState(false)
   const [xrSupport, setXrSupport] = useState({ ar: false, vr: false })
+  const [avatarInScene] = useSimpleStore(AvatarInScene)
   const { isXR } = useXRLayout()
   const talk = useTalkService()
   
+  // Changing the display mode must never change microphone permission or voice intent.
   const handleEnterARMode = useCallback(() => {
-    if (!xrStore) return
-    xrStore.enterAR().then(() => {
-      AppConfigState.set((prev) => ({ ...prev, microphone: true }))
-      // The setting may already be on with the mic stopped (Stop), so ask for the mic itself too.
-      agent.actions.startVADListening()
-      agent.actions.setSTTDesired(true)
-    })
-    console.log('AR + STT mode activated - click the AR button in the 3D view to enter AR')
-  }, [xrStore, agent.actions])
+    void xrStore?.enterAR().catch(() => console.warn('Could not start AR'))
+  }, [xrStore])
 
   const handleEnterVRMode = useCallback(() => {
-    if (!xrStore) return
-    xrStore.enterVR().then(() => {
-      AppConfigState.set((prev) => ({ ...prev, microphone: true }))
-      agent.actions.startVADListening()
-      agent.actions.setSTTDesired(true)
-    })
-    console.log('VR + STT mode activated - click the VR button in the 3D view to enter VR')
-  }, [xrStore, agent.actions])
+    void xrStore?.enterVR().catch(() => console.warn('Could not start VR'))
+  }, [xrStore])
 
   const handleExitXR = useCallback(() => {
     const session = xrStore?.getState().session
@@ -134,9 +125,9 @@ export const ControlOverlay = memo(({
 
   const xrStatusText = useMemo(() => {
     if (xrSessionActive) return `XR: active (${xrMode || 'unknown'})`
-    if (xrSupport.ar || xrSupport.vr) return 'XR: ready'
+    if (xrSupport.ar || xrSupport.vr) return avatarInScene ? 'XR: ready' : 'XR: waiting for the avatar'
     return 'XR: unavailable'
-  }, [xrSessionActive, xrMode, xrSupport])
+  }, [xrSessionActive, xrMode, xrSupport, avatarInScene])
   return (
     <>
       {/* Control Buttons */}
@@ -154,6 +145,7 @@ export const ControlOverlay = memo(({
         xrStatusText={xrStatusText}
         xrCanEnterAR={xrSupport.ar}
         xrCanEnterVR={xrSupport.vr}
+        avatarLoading={!avatarInScene}
         vadDetecting={agent.state.vadIsDetecting}
         ttsActive={agent.state.ttsIsSpeaking}
         isVisible={isButtonsVisible}
@@ -199,7 +191,6 @@ export const ControlOverlay = memo(({
               fontSize: '0.8125rem',
               fontWeight: 600,
               background: 'var(--xr-glass-bg)',
-              backdropFilter: 'blur(var(--xr-glass-blur))',
               border: '0.0625rem solid var(--xr-glass-border)',
               color: 'var(--card-foreground)'
             }}

@@ -8,8 +8,8 @@
  *            of @ci-avatar/web and of the workspace packages it links (@ci-avatar/core,
  *            @ci-avatar/engine), as pnpm-lock.yaml resolves them. Vite tree-shakes some of
  *            them out of the bundle; listing one too many is the safe side.
- *   assets   every file under assets/avatars, assets/animations, assets/props and
- *            assets/environments, from the catalogue in scripts/third-party/assets.mjs
+ *   assets   every file under assets/avatars, assets/animations and assets/environments,
+ *            from the catalogue in scripts/third-party/assets.mjs
  *            (author, source, licence).
  *   desktop  Rust crates linked into the Tauri app: `cargo metadata --locked` on
  *            apps/desktop/src-tauri (so Cargo.lock), for every desktop release target, following
@@ -564,6 +564,20 @@ function collectNpm(part, problems) {
       })
     }
   }
+  // Adapted source has no npm dependency edge. Use the same MIT text that the site serves.
+  if (part === 'web') {
+    const file = 'react-ai-voice-avatar.txt'
+    components.push({
+      part,
+      kind: 'bundled',
+      name: 'react-ai-voice-avatar',
+      version: '(lip sync and motion source)',
+      license: 'MIT',
+      url: 'https://github.com/927tanmay/react-ai-voice-avatar',
+      templated: false,
+      texts: [{ file, text: cleanText(readFileSync(path.join(ROOT, 'apps/web/public/credits', file), 'utf8')) }]
+    })
+  }
   return components
 }
 
@@ -816,7 +830,7 @@ function appVersion(parts) {
 }
 
 const PART_TITLES = {
-  assets: 'Avatars, animations, props and studio lighting',
+  assets: 'Avatars, animations, rooms and studio lighting',
   web: 'npm packages in the web app (every app)',
   desktop: 'Rust crates in the desktop app',
   android: 'Android libraries',

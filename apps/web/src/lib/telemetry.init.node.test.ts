@@ -71,6 +71,15 @@ afterEach(() => {
 })
 
 describe('initTelemetry — the build-time DSN gate', () => {
+  it('does not fall back to the SDK for a malformed private-mode address', async () => {
+    vi.stubEnv('VITE_XR_SENTRY_DSN', 'malformed')
+    const fetchMock = stubConsent({ enabled: true })
+    const telemetry = await loadTelemetry(DSN)
+    await telemetry.initTelemetry()
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(sentry.init).not.toHaveBeenCalled()
+  })
+
   it('does nothing at all without a DSN: no consent call, no init', async () => {
     const fetchMock = stubConsent({ enabled: true })
     const telemetry = await loadTelemetry(undefined)

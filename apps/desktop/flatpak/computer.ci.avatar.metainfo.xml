@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>computer.ci.avatar</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>PolyForm-Noncommercial-1.0.0</project_license>
+  <name>Companion Avatar</name>
+  <summary>Talk to a 3D companion using voice or text</summary>
+  <developer id="computer.ci"><name>Companion Intelligence</name></developer>
+  <description>
+    <p>Explore a vintage computer room with June. Choose an animated avatar and try a guided conversation in demo mode.</p>
+    <p>For live replies, configure a compatible server in Settings. You can use the keyboard with microphone access turned off.</p>
+  </description>
+  <launchable type="desktop-id">computer.ci.avatar.desktop</launchable>
+  <url type="bugtracker">https://github.com/companionintelligence/Companion-Avatar/issues</url>
+  <url type="homepage">https://avatar.ci.computer</url>
+  <releases>
+    <release version="1.2.0" type="development" date="2026-12-20">
+      <description>
+        <p>Join June in a 1970s computer room. Visit the tape drives and the green screen, switch camera views and read the recorded tour in the chat log.</p>
+      </description>
+    </release>
+  </releases>
+</component>

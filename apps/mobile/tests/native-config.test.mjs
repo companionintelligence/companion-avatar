@@ -55,11 +55,26 @@ test('the iOS launch screen shows the app mark on the app background colour', as
   for (const { filename } of images) await access(path.join(set, filename));
 });
 
+test('the Android launch theme, web view and page share one colour', async () => {
+  const html = await readFile(path.join(here, '../../web/index.html'), 'utf8');
+  const theme = html.match(/<meta name="theme-color" content="(#[0-9a-f]{6})"/i)?.[1];
+  const colors = await readFile(path.join(here, '../android/app/src/main/res/values/colors.xml'), 'utf8');
+  assert.equal(colors.match(/<color name="ci_navy">(#[0-9a-f]{6})<\/color>/i)?.[1], theme);
+  // A web view is white until its page paints, unless the config names a colour.
+  assert.equal(config.match(/android:\s*\{[^}]*backgroundColor:\s*'(#[0-9a-f]{6})'/is)?.[1], theme);
+});
+
 test('Companion Avatar mobile config embeds the app and does not load the hosted site', () => {
   assert.match(config, /appId:\s*'com\.companionintelligence\.avatar'/);
   assert.match(config, /appName:\s*'Companion Avatar'/);
   assert.match(config, /webDir:\s*'\.\.\/web\/dist'/);
   assert.doesNotMatch(config, /server:\s*\{[^}]*url:/s);
+});
+
+test('the device test is built outside the folder that a sync copies into the apps', async () => {
+  const bench = await readFile(path.join(here, '../../web/vite.bench.config.ts'), 'utf8');
+  const outDir = bench.match(/outDir:\s*'([^']+)'/)?.[1];
+  assert.ok(outDir && !/^dist(\/|$)/.test(outDir), `vite.bench.config.ts writes ${outDir}`);
 });
 
 test('Android versionName is the app version and versionCode is a whole number', () => {

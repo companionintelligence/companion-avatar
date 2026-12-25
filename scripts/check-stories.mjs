@@ -54,6 +54,10 @@ if (witness.status !== 1 || !/Tests\s+1 failed \(1\)/.test(witness.output) || mi
 const stories = run(['vitest', 'run', ...process.argv.slice(2)])
 const summary = /Tests\s+(\d+) passed \((\d+)\)/.exec(stories.output)
 if (stories.status !== 0 || !summary || summary[1] !== summary[2] || summary[1] === '0') {
+  // The spec runner caps this output. Repeat the reload diagnostic at the end so
+  // the affected dependencies remain visible in CI.
+  const optimizer = stories.output.match(/new dependencies optimized: [^\r\n]+/g)
+  if (optimizer) stories.output += `\n${optimizer.at(-1)}\n`
   fail('the stories did not all pass.', stories.output)
 }
 

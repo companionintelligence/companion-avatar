@@ -305,4 +305,19 @@ describe('FaceCompositor — trace', () => {
       exclusive: false
     })
   })
+
+  it('goes on describing its own frame when the next one is resolved', () => {
+    const c = make()
+    c.begin()
+    c.set('vitality', 'browInnerUp', 0.7)
+    c.resolve(FRAME)
+    const first = c.trace()
+    c.begin()
+    c.resolve(FRAME)
+
+    expect(first).toMatchObject({ written: { browInnerUp: 0.7 }, releasing: [] })
+    expect(c.trace()).toMatchObject({ regions: [], releasing: ['browInnerUp'] })
+    c.reset()
+    expect(c.trace()).toEqual({ regions: [], written: {}, releasing: [] })
+  })
 })

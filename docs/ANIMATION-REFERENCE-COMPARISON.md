@@ -5,6 +5,38 @@ at [927tanmay/react-ai-voice-avatar](https://github.com/927tanmay/react-ai-voice
 The goal is behavioral parity in the CI avatar platform, while keeping CI's existing
 agent, TTS, WebGL/WebGPU, GLB, VRM, and WebSpatial architecture intact.
 
+## Comparison with 0.9.0
+
+[Upstream at fc1398c](https://github.com/927tanmay/react-ai-voice-avatar/tree/fc1398c2f8ba600c3676a5277684ed4f3e2731d7)
+exports a [headless React hook](https://github.com/927tanmay/react-ai-voice-avatar/blob/fc1398c2f8ba600c3676a5277684ed4f3e2731d7/src/headless.ts).
+It is a useful integration point for a React client that needs push-to-talk,
+partial transcripts or streamed PCM. Companion already owns the microphone,
+consent prompts, interruption handling and face output. Keep a single owner for
+each. See `useAgent.voiceTurns.dom.test.tsx` and `faceBargeIn.node.test.ts`.
+
+The [two upstream characters](https://github.com/927tanmay/react-ai-voice-avatar/blob/fc1398c2f8ba600c3676a5277684ed4f3e2731d7/assets/avatars/LICENSE.md)
+are also in the Companion picker. The files have different rig names and rest poses.
+The following counts come from the GLB JSON chunks at that revision and Companion
+v0.3.0. For each mesh, sum indexed triangle counts across primitives and count the
+named head targets. Sizes are the file lengths in bytes.
+
+| Rocketbox source | Companion model | Companion bytes | Other preset | Other bytes | Triangles each | Face controls each |
+| --- | --- | ---: | --- | ---: | ---: | ---: |
+| Female_Adult_07 | Female 07 | 1,341,984 | Ananya | 4,480,100 | 8,308 | 67 |
+| Male_Adult_04 | Male 04 | 1,310,556 | Aarav | 4,673,948 | 8,684 | 67 |
+
+Retain the current files and map shape names at the rig boundary. The browser
+checks in `tests/rocketbox-load.spec.ts` exercise those bindings. Size alone
+does not establish visual quality, decoded memory or frame time. The women,
+Female 07 among them, were later rebuilt from the same source at 2048 px (see
+[the catalog](avatar.md#the-avatar-catalog)).
+
+The most useful motion experiment is [phrase-driven gestures](https://github.com/927tanmay/react-ai-voice-avatar/blob/fc1398c2f8ba600c3676a5277684ed4f3e2731d7/src/lib/gestures.ts).
+Test a small speech accent only when a clip does not already own the arms.
+Compare idle, speech, an explicit wave and an interruption with the same audio.
+Check that hands return to the clip pose and avoid torso intersections. Include
+a GLB and a VRM since the rest axes differ. This remains a proposal.
+
 ## Feature matrix
 
 | Reference capability | CI implementation | Verification |
@@ -13,7 +45,7 @@ agent, TTS, WebGL/WebGPU, GLB, VRM, and WebSpatial architecture intact.
 | Audio FFT + phoneme timing blend | `AudioLipSync` is blended with `PhonemeTimingEngine` before writing ARKit, Oculus, or VRM mouth targets. | `packages/core/src/services/visemes/audioLipSync.node.test.ts`, `phonemeTiming` tests, and the render-level probe. |
 | ARKit-52 / Oculus visemes / VRM mouth expressions | Existing morph and VRM setup is retained; the avatar renderer now writes `jawOpen`, `mouthOpen`, Oculus `viseme_*`, ARKit targets, and VRM `aa/ee/ih/oh/ou` from the same native speech weights. | Greg GLB and Erik VRM render tests. |
 | Autonomous gaze, blink, brows, cheeks, listening/thinking face | `AvatarDynamicsEngine` now drives pointer gaze, eye saccades, semantic blink, acoustic brow/cheek response, and conversation-state behavior. | `avatarDynamics.node.test.ts`; live face snapshot reports gaze/blink. |
-| Additive head and body motion | Procedural head/neck/spine, breathing, shoulder, arm, forearm, and hand offsets are removed before drei's mixer tick and re-applied after it, so animation clips are preserved and offsets do not accumulate. | Dynamics tests, the finite-gesture browser regression, and the harness posture snapshot. |
+| Additive head and body motion | The dynamics layer adds head, neck, spine, breathing and shoulder movement. The idle and gesture clips own the arm and hand poses. | `avatarDynamics.node.test.ts`, `idlePose.node.test.ts` and the harness posture snapshot. |
 | Stable mixer lifecycle | Loaded clip resources keep stable array identity across unrelated avatar-state updates; changing emote/viseme services no longer tears down the active mixer and snaps the body back to idle. | `AvatarModel` stable-array adapter plus the browser state-change regression. |
 | Complete gesture playback | Queued idle returns only after a finite gesture emits the mixer's `finished` event; the crossfade duration cannot truncate authored motion. | Animation service regression and the rendered Greg browser probe. |
 | Emotion cleanup | Sparse emotion baselines clear keys owned by the previous emotion, and reset/barge-in zeros bound GLB morphs instead of leaving a frozen face. | `emoteService.node.test.ts`. |

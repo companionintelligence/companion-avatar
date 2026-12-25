@@ -67,9 +67,9 @@ export function createFaceRig(
 }
 
 /**
- * A head with no facial channels at all — the bare-mesh avatars in the catalog
- * (LiamCES2) and most scanned models. Body animation still works; the face is
- * simply inert, and saying so explicitly beats scattering null checks.
+ * A head with no facial channels at all, as most scanned models have. Body
+ * animation still works; the face is simply inert, and saying so explicitly
+ * beats scattering null checks.
  */
 export const NULL_FACE_RIG: FaceRig = {
   has: () => false,

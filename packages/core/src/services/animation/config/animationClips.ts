@@ -5,8 +5,9 @@ import * as THREE from 'three'
  * Animation catalogs, split by skeleton family (see docs/ANIMATION-PIPELINE.md):
  *   - VRMA_CLIPS  → VRM humanoid avatars (Erik, Yuki, Work Boy, …). Retargeted per-VRM at load.
  *   - GLB_CLIPS   → RPM/Mixamo GLB avatars (all CI models incl. the default 'Greg').
+ *   - ROCKETBOX_* → Microsoft Rocketbox Biped avatars, one female and one male set (NOTICE.md).
  *
- * `getAvatarCatalog(isVRM)` returns the right one; the loader in AvatarModel picks by the
+ * `getAvatarCatalog(isVRM, feminine, rocketbox)` returns the right one; the loader in AvatarModel picks by the
  * active avatar so GLB avatars finally get real body animation (previously only VRMA were
  * wired, leaving GLB avatars frozen).
  */
@@ -35,7 +36,7 @@ export const VRMA_CLIPS = {
     priority: 3,
     loopCount: 1,
     blendCurve: 'easeOut',
-    speed: 0.8
+    speed: 2
   },
   surprise_greet: {
     name: 'surprise_greet',
@@ -189,22 +190,74 @@ export const FEMININE_GLB_CLIPS: Record<string, AnimationClip> = {
   ...FEMININE_CLIPS
 }
 
+// ---- Microsoft Rocketbox clips (Biped skeleton, see NOTICE.md) ----
+// Each set file holds all 25 clips of its skeleton. An entry takes its clip by `fileAnimation`, and
+// the loader keeps only the body joints of that clip (isBipedBodyJoint): the head, neck and face
+// belong to the gaze and face services.
+const ROCKETBOX_SET_FILES = {
+  female: '/assets/animations/rocketbox/rocketbox-anims-female.glb',
+  male: '/assets/animations/rocketbox/rocketbox-anims-male.glb'
+} as const
+
+const ROCKETBOX_DEFS: GlbDef[] = [
+  ['idle', 'idle', { loopCount: Infinity, blendTime: 1000, priority: 1 }],
+  ['idle_breathe', 'idle', { loopCount: Infinity, blendTime: 1000 }],
+  ['idle_look_around', 'idle', { loopCount: Infinity, blendTime: 1000 }],
+  ['talk', 'communication', { loopCount: Infinity, blendTime: 500 }],
+  ['listen', 'communication', { loopCount: Infinity, blendTime: 500 }],
+  ['yawn', 'expression', { blendTime: 500 }],
+  ['wave', 'gesture', { blendTime: 500 }]
+]
+
+const buildRocketboxClips = (set: keyof typeof ROCKETBOX_SET_FILES): Record<string, AnimationClip> =>
+  Object.fromEntries(
+    ROCKETBOX_DEFS.map(([clip, category, opts = {}]) => {
+      const name = `rocketbox-${set}-${clip}`
+      return [
+        name,
+        {
+          name,
+          path: ROCKETBOX_SET_FILES[set],
+          fileAnimation: clip,
+          duration: 3000, // updated from the real clip after load
+          weight: opts.weight ?? 1,
+          blendTime: opts.blendTime ?? 500,
+          category,
+          priority: opts.priority ?? (category === 'idle' ? 1 : 3),
+          loopCount: opts.loopCount ?? 1,
+          speed: opts.speed ?? 1
+        }
+      ]
+    })
+  )
+
+export const ROCKETBOX_FEMALE_CLIPS: Record<string, AnimationClip> = buildRocketboxClips('female')
+export const ROCKETBOX_MALE_CLIPS: Record<string, AnimationClip> = buildRocketboxClips('male')
+const ROCKETBOX_CLIPS: Record<string, AnimationClip> = { ...ROCKETBOX_FEMALE_CLIPS, ...ROCKETBOX_MALE_CLIPS }
+
 // ---- Catalog selection + named roles ----
-export function getAvatarCatalog(isVRM: boolean, feminine = false): Record<string, AnimationClip> {
+export function getAvatarCatalog(isVRM: boolean, feminine = false, rocketbox = false): Record<string, AnimationClip> {
   if (isVRM) return VRMA_CLIPS
+  if (rocketbox) return feminine ? ROCKETBOX_FEMALE_CLIPS : ROCKETBOX_MALE_CLIPS
   return feminine ? FEMININE_GLB_CLIPS : GLB_CLIPS
 }
 
 /** The looping idle clip for a catalog (the base state). */
 export function getIdleClip(catalog: Record<string, AnimationClip>): AnimationClip {
   if (catalog === VRMA_CLIPS) return VRMA_CLIPS.idle_loop
+  if (catalog === ROCKETBOX_FEMALE_CLIPS) return ROCKETBOX_FEMALE_CLIPS['rocketbox-female-idle']
+  if (catalog === ROCKETBOX_MALE_CLIPS) return ROCKETBOX_MALE_CLIPS['rocketbox-male-idle']
   if (catalog === FEMININE_GLB_CLIPS) return FEMININE_CLIPS['F_Standing_Idle_001']
   return GLB_CLIPS['idle-stable']
 }
 
 /** The startup greeting clip for a catalog. */
 export function getGreetClip(catalog: Record<string, AnimationClip>): AnimationClip {
-  return catalog === VRMA_CLIPS ? VRMA_CLIPS.surprise_greet : GLB_CLIPS['Waving']
+  // surprise_greet starts from a crouch, out of the picture
+  if (catalog === VRMA_CLIPS) return VRMA_CLIPS.victory_sign
+  if (catalog === ROCKETBOX_FEMALE_CLIPS) return ROCKETBOX_FEMALE_CLIPS['rocketbox-female-wave']
+  if (catalog === ROCKETBOX_MALE_CLIPS) return ROCKETBOX_MALE_CLIPS['rocketbox-male-wave']
+  return GLB_CLIPS['Waving']
 }
 
 /**
@@ -216,7 +269,7 @@ export function getGreetClip(catalog: Record<string, AnimationClip>): AnimationC
  * 0.9 plays for 3333 ms. Duration-derived timing (e.g. emote relaxTime) needs that value.
  */
 export const updateAnimationDurations = (threeAnimations: THREE.AnimationClip[]): void => {
-  const all = { ...VRMA_CLIPS, ...GLB_ALL_CLIPS }
+  const all = { ...VRMA_CLIPS, ...GLB_ALL_CLIPS, ...ROCKETBOX_CLIPS }
   threeAnimations.forEach((threeClip) => {
     const key = Object.keys(all).find((k) => all[k].name === threeClip.name)
     if (key && threeClip.duration) {
@@ -237,10 +290,14 @@ export const getClipsByCategory = (
 export const getRandomClip = (
   category?: AnimationClip['category'],
   catalog: Record<string, AnimationClip> = VRMA_CLIPS
-): AnimationClip => {
+): AnimationClip | undefined => {
   const clips = category ? getClipsByCategory(category, catalog) : Object.values(catalog)
   return clips[Math.floor(Math.random() * clips.length)]
 }
+
+/** What an avatar does when it is tapped: an action, or a gesture if its set has none, as the Rocketbox ones. */
+export const getClipForTap = (catalog: Record<string, AnimationClip>): AnimationClip | undefined =>
+  getRandomClip('action', catalog) ?? getRandomClip('gesture', catalog)
 
 export type AnimationKey = keyof typeof VRMA_CLIPS
 export const getAnimationByKey = (key: AnimationKey): AnimationClip => VRMA_CLIPS[key]

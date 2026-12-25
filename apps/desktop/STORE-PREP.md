@@ -1,5 +1,7 @@
 # Companion Avatar desktop: store prep
 
+> For June 1.2 use [Desktop store builds](STORE-BUILDS.md) for the two Mac signing modes, Windows MSIX, Snap and local Flatpak packaging. The observations below describe earlier releases.
+
 Updated 2026-12-11 in the attached macos-store-prep-2026-12-10 worktree.
 The local universal 0.2.0 direct-download app and DMG were signed, notarized, stapled, and accepted
 by Gatekeeper. They have not been uploaded to a public release or submitted to a store.
@@ -24,17 +26,11 @@ made on 2026-11-14: all of them (see Payload).
 | Linux `deb` and `rpm` targets (AppImage dropped in v0.2.0) | Written in `src-tauri/tauri.linux.conf.json`. Built by `native-release.yml` on ubuntu-22.04, not on a local host |
 | Icons | Validated: PNG sizes, ICNS and ICO structure, `iconutil` parses the ICNS |
 
-## Current release readiness
+## June 1.2 release readiness
 
-| Route | Current state | Remaining gate |
-| --- | --- | --- |
-| Direct download | Local universal 0.2.0 app and DMG signed, notarized, stapled, and accepted by Gatekeeper on 2026-12-11. GitHub `production` exists and is restricted to `main`. | The local Developer ID cert is from the original authority, which stops signing on 2027-02-01. Obtain a G2 Developer ID certificate for ongoing releases. Add signing and notarization secrets to `production` if CI notarization is needed, then run a signed dry run. |
-| Mac App Store | A separate local builder now configures App Sandbox, app/team entitlements, the embedded profile, a universal app, and a signed installer .pkg. The existing Apple Distribution and legacy Mac Installer Distribution identities are available on this Mac. | Create a Mac App Store Connect provisioning profile matching computer.ci.avatar; create a Mac app record/listing; then build, test sandbox behaviour and upload. |
+On December 20, 2026 the universal Developer ID app and DMG passed notarization, stapling and Gatekeeper. The local release used a G2 identity. Public distribution remains a separate step.
 
-The App Store Connect tab selected during the 2026-12-11 check was **Companion Scan**, iOS version
-0.2.2. No App Store Connect changes were made from that page. Switch to the Companion Avatar app
-record before creating its macOS listing; an iOS version for another app cannot be used for this
-submission.
+The [Mac draft](https://appstoreconnect.apple.com/apps/6757939947/distribution) shares `com.companionintelligence.avatar` with iOS and visionOS. It uses manual release. The Mac App Store build overrides the Tauri identifier during packaging. The direct app retains `computer.ci.avatar`. Test the two preference containers independently.
 
 The Developer ID and Mac App Store routes use different certificates and packages. Apple does not require
 notarization for apps distributed through the Mac App Store; its store review already performs equivalent
@@ -94,6 +90,10 @@ Measured 2026-11-02 from `apps/web/dist` (read-only):
 Every desktop build copies all of `apps/web/dist` into the binary, so every build carries these
 files.
 
+On 2026-12-24 `assets/` had changed (sizes of the files; no desktop build was measured): 199.0 MB of avatars, of
+which the VRMs are 129.5, the twelve Rocketbox avatars 45.1 and the thirteen Ready Player Me avatars
+24.1. The 34.3 MB of props are no longer packed. `apps/web/dist` is 261.6 MB, or 180.7 MB zipped.
+
 **Decided 2026-11-14: ship them.** The owner stated on 2026-11-14 that Companion Intelligence
 has permission to redistribute the bundled avatars, animations and props, and decided that the
 native builds include all of `assets/` as it is. The earlier rule for this track (no build leaves
@@ -110,10 +110,7 @@ store listing.
 
 ## Owner decisions
 
-1. **Bundle identifier.** `computer.ci.avatar` is the identifier shipped by the v0.2.0 desktop app.
-   Keep it for upgrade compatibility unless the Apple account shows it cannot be registered for the
-   Mac App Store. Confirm the Mac app record and profile use this exact ID before the first store
-   build; changing it later creates a separate app and data folder.
+1. **Bundle identifier.** Keep the existing direct download identity. Use the shared Apple identity for the App Store, including its provisioning profile when building for TestFlight.
 2. **Signing identities.** The local keychain has valid Developer ID Application and Apple
    Distribution identities. The Mac App Store builder also needs a valid Mac Installer Distribution
    identity for the same team. Add signing material to the GitHub `production` environment for CI;
@@ -148,10 +145,7 @@ store listing.
 
 ## Mac App Store setup
 
-1. Create or confirm a Mac app record in App Store Connect for bundle ID computer.ci.avatar. The
-   currently open Companion Avatar record is iOS App Version 1.0, not a macOS version. If the Mac
-   bundle ID is already registered to another app or unavailable, decide the final ID before making
-   a profile.
+1. Use Companion Avatar 1.2 under the macOS platform of Apple record 6757939947. Verify the bundle ID is `com.companionintelligence.avatar`. Keep the release manual.
 2. In Certificates, Identifiers & Profiles, create a Mac App Distribution certificate and a
    Mac App Store Connect provisioning profile for that explicit bundle ID. Create a
    Mac Installer Distribution certificate too. Import both certificates, including private keys,

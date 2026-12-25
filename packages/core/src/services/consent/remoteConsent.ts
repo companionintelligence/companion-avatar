@@ -3,13 +3,15 @@
  *
  * In the native shells (Capacitor on iOS and Android, Tauri on desktop) none of it is sent until
  * they have allowed it for that destination: a server they set up, shown by its host, or the
- * system's speech recognition. Every sender asks here just before its request, so a path that
- * forgot to ask earlier is still stopped. A yes is kept in localStorage per destination and kind of
- * data, and Settings withdraws it. A no is not kept: the next send asks again. The exception is Apple's
- * recognizer on iOS, which iOS asks about itself (askedByIOS).
+ * system's speech recognition. The visionOS build does the same once it calls requireConsent().
+ * Every sender asks here just before its request, so a path that forgot to ask earlier is still
+ * stopped. A yes is kept in localStorage per destination and kind of data, and Settings withdraws it.
+ * A no is not kept: the next send asks again. The exception is Apple's recognizer on iOS, which iOS
+ * asks about itself (askedByIOS).
  *
- * The web build is unchanged: `consentApplies()` is false outside a native shell. Senders check it
- * first, so a build it does not apply to takes no extra step.
+ * The web build is unchanged: `consentApplies()` is false outside a native shell and outside a build
+ * that calls requireConsent(). Senders check it first, so a build it does not apply to takes no extra
+ * step.
  */
 import { createSimpleStore } from '@hexafield/simple-store'
 import { useSyncExternalStore } from 'react'
@@ -116,8 +118,19 @@ const waiters: Waiter[] = []
 /** How many consent sheets are mounted. With none, nobody can be asked. */
 let presenters = 0
 
+/** Set by requireConsent(). The visionOS build is not a native shell, but it asks the same way. */
+let consentRequired = false
+
+/**
+ * Makes consent apply in a build that is not a native shell. Its bundle is served from a server, so that
+ * server is a destination too: a native shell's own files are not, which serverDestination() keeps.
+ */
+export function requireConsent(): void {
+  consentRequired = true
+}
+
 export function consentApplies(): boolean {
-  return isNativeShell()
+  return consentRequired || isNativeShell()
 }
 
 /** The server a request to `url` sends data to, or null when it stays inside the app. */
@@ -129,8 +142,8 @@ export function serverDestination(url: string): ConsentDestination | null {
     return null
   }
   if (!['http:', 'https:', 'ws:', 'wss:'].includes(target.protocol)) return null
-  // The app's own files: capacitor://, or https://localhost on Android and Tauri on Windows.
-  if (typeof window !== 'undefined' && target.origin === window.location.origin) return null
+  // The native shells' own files: capacitor://, or https://localhost on Android and Tauri on Windows.
+  if (!consentRequired && typeof window !== 'undefined' && target.origin === window.location.origin) return null
   return { id: target.origin, name: target.host }
 }
 
@@ -261,5 +274,6 @@ export function useVoiceBlocked(remoteStt: boolean): boolean {
 export function __resetConsentForTests(): void {
   for (const waiter of waiters.splice(0)) waiter.settle(false)
   presenters = 0
+  consentRequired = false
   ConsentStore.set({ grants: readGrants(), question: null })
 }

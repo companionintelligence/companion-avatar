@@ -1,5 +1,6 @@
 import { VISEME_KEY_PREFIX } from '../regions'
 import type { FaceRig } from '../types'
+import { canonicalMorphName } from './morphNames'
 import { VISEME_FOLD_KEYS, VISEME_IDS, foldedWeights } from './visemeFold'
 
 /**
@@ -29,7 +30,7 @@ export interface MorphTargetMeshLike {
  * reports real viseme ids.
  *
  * The other direction: a head with NO `viseme_*` morph at all (ARKit-only exports, and
- * the catalog's one-morph heads that carry just `mouthOpen`) cannot take a `viseme:` key
+ * one-morph heads, which carry just `mouthOpen`) cannot take a `viseme:` key
  * as it is, so the key is folded onto the ARKit mouth weights the head does have (see
  * `visemeFold.ts`). Without that the timed lip-sync tiers, which publish only `viseme:`
  * keys, moved nothing on such a head. A head that carries any `viseme_*` morph is left
@@ -56,6 +57,8 @@ const ARKIT_TO_OCULUS: Readonly<Record<string, readonly [string, number]>> = {
 /** Canonical key → legacy single-morph aliases some heads ship instead. */
 const LEGACY_ALIASES: Readonly<Record<string, readonly string[]>> = {
   jawOpen: ['mouthOpen'],
+  mouthSmileLeft: ['mouthSmile'],
+  mouthSmileRight: ['mouthSmile'],
   eyeBlinkLeft: ['Blink', 'eyesClosed'],
   eyeBlinkRight: ['Blink', 'eyesClosed']
 }
@@ -68,6 +71,8 @@ interface Target {
 export class MorphTargetFaceRig implements FaceRig {
   /** Canonical (or raw morph) name → every mesh slot it drives. */
   private readonly targets = new Map<string, Target[]>()
+  // A single smile or lid can serve both sides. The compositor only sends changes.
+  private readonly legacyLevels = new Map<string, number>()
   private readonly available = new Set<string>()
 
   /**
@@ -90,7 +95,8 @@ export class MorphTargetFaceRig implements FaceRig {
       const dictionary = mesh.morphTargetDictionary
       const influences = mesh.morphTargetInfluences
       if (!dictionary || !influences) continue
-      for (const [name, index] of Object.entries(dictionary)) {
+      for (const [raw, index] of Object.entries(dictionary)) {
+        const name = canonicalMorphName(raw)
         this.available.add(name)
         const list = this.targets.get(name)
         const target: Target = { influences, index }
@@ -153,8 +159,15 @@ export class MorphTargetFaceRig implements FaceRig {
       if (mapped) this.writeRaw(mapped[0], value * mapped[1])
     }
 
-    if (!wroteCanonical) {
-      for (const alias of LEGACY_ALIASES[key] ?? []) this.writeRaw(alias, value)
+    if (!wroteCanonical && this.hasLegacyAlias(key)) {
+      this.legacyLevels.set(key, value)
+      for (const alias of LEGACY_ALIASES[key]) {
+        let level = 0
+        for (const [channel, weight] of this.legacyLevels) {
+          if (LEGACY_ALIASES[channel].includes(alias)) level = Math.max(level, weight)
+        }
+        this.writeRaw(alias, level)
+      }
     }
   }
 

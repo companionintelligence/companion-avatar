@@ -41,11 +41,28 @@ describe('ChatPanel', () => {
     // Clear of the logo overlay, which is centred at the top of the surface, and of the
     // status bar and Dynamic Island above it on an iPhone.
     expect(panel.style.top).toBe('calc(5rem + env(safe-area-inset-top))')
-    // A sheet is bounded by height, not by width — and sized by its content up
-    // to that bound, so an empty log does not park 40% of the screen over the
-    // avatar's face.
+    // The safe inset and header share the upper 34% of the frame with the
+    // sheet. Short phones retain a scrollable minimum for the second turn.
     expect(panel.style.height).toBe('auto')
-    expect(panel.style.maxHeight).toBe('40%')
+    expect(panel.style.maxHeight).toBe('max(8.75rem, calc(34% - 5rem - env(safe-area-inset-top)))')
+    expect(panel.style.display).toBe('flex')
+    expect(panel.style.flexDirection).toBe('column')
+  })
+
+  it('keeps the Bay 07 transcript below June and above the composer on compact surfaces', async () => {
+    setViewportWidth(393)
+    const { container } = render(
+      <ChatPanel messages={[message('1', 'Tape drives', true)]} startCollapsed dockAboveInput />
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Show Chat' }))
+    const panel = container.firstElementChild as HTMLElement
+    expect(panel.style.top).toBe('')
+    expect(panel.style.boxSizing).toBe('border-box')
+    expect(panel.style.bottom).toContain('--bay-composer-bottom')
+    expect(panel.style.maxHeight).toContain('47%')
+    expect(panel.style.maxHeight).toContain('--bay-composer-bottom')
+    await userEvent.click(screen.getByRole('button', { name: 'Hide Chat' }))
+    expect(panel.style.maxHeight).toBe('0px')
   })
 
   // Seen in the store screenshots: on an iPad the rail's collapse button covered its header.

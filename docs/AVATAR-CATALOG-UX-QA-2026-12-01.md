@@ -72,11 +72,10 @@ Screenshots are attached where a run exists. Unexecuted and blocked states are i
 
 ## Companion avatar catalog
 
-`AvatarOptions` has 25 labels that resolve to 24 unique model files. Anselm and RPM Mixamo T-Pose are aliases for the same GLB. Unity displays that alias as one entry; the web picker now does the same.
+This snapshot covered 24 unique model files before the Rocketbox additions. The picker shows each built-in model once.
 
 | Web label                  | Asset                                           | Format | Unity picker label         | Face/body note                              |
 | -------------------------- | ----------------------------------------------- | ------ | -------------------------- | ------------------------------------------- |
-| Anselm                     | `rpm-mixamo-t-posed.glb`                        | GLB    | Anselm / RPM Mixamo T-Pose | Face morphs and body rig available          |
 | Aria                       | `humgen-aria-01.vrm`                            | VRM    | Aria                       | Face expressions and humanoid rig available |
 | Ash                        | `25-1-3_CI_model_female_Ash.glb`                | GLB    | Ash                        | Face morphs and body rig available          |
 | Cara                       | `25-1-3_CI_model_female_Cara.glb`               | GLB    | Cara                       | Face morphs and body rig available          |
@@ -88,7 +87,7 @@ Screenshots are attached where a run exists. Unexecuted and blocked states are i
 | Glasses Short Hair         | `25-1-3_CI_model_female_glasses_short_hair.glb` | GLB    | Glasses Short Hair         | Face morphs and body rig available          |
 | Liam CES                   | `LiamCES.glb`                                   | GLB    | Liam CES                   | Face morphs and body rig available          |
 | Shanee                     | `25-1-3_CI_model_female_Shanee.glb`             | GLB    | Shanee                     | Face morphs and body rig available          |
-| RPM Mixamo T-Pose          | `rpm-mixamo-t-posed.glb`                        | GLB    | Anselm / RPM Mixamo T-Pose | Same model file as Anselm                   |
+| RPM Mixamo T-Pose          | `rpm-mixamo-t-posed.glb`                        | GLB    | RPM Mixamo T-Pose | Face morphs and body rig available                   |
 | Brad                       | `25-1-3_CI_model_male_Brad.glb`                 | GLB    | Brad                       | Face morphs and body rig available          |
 | Unbranded Woman Short Hair | `unbranded-woman-short-hair.glb`                | GLB    | Unbranded Woman Short Hair | Face morphs and body rig available          |
 | Work Boy                   | `vrm/workboy.vrm`                               | VRM    | Work Boy                   | Face expressions and humanoid rig available |

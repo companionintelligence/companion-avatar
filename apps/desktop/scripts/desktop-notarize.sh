@@ -15,7 +15,7 @@
 #   --check   Validate the environment and tools, then exit without signing or contacting Apple.
 #
 # Environment. Values are never printed; only the names of missing variables are.
-#   APPLE_SIGNING_IDENTITY   Optional Developer ID Application identity. If unset, the script uses
+#   APPLE_SIGNING_IDENTITY   Full name or fingerprint of the Developer ID Application certificate. If unset, the script uses
 #                            the only valid Developer ID Application identity in the keychain.
 #   Notary credentials, one of:
 #     APPLE_NOTARY_PROFILE                 notarytool Keychain profile (recommended for local builds)
@@ -58,19 +58,7 @@ xcrun --find stapler >/dev/null 2>&1 || die "xcrun cannot find stapler (needs Xc
 
 # Collect every missing setting first, so one run reports all of them.
 IDENTITIES="$(security find-identity -v -p codesigning 2>/dev/null || true)"
-if [ -z "${APPLE_SIGNING_IDENTITY:-}" ]; then
-  developer_id_identities="$(printf '%s\n' "$IDENTITIES" | sed -nE 's/^[[:space:]]*[0-9]+\) [A-Fa-f0-9]+ "(Developer ID Application:.*)"$/\1/p')"
-  identity_count="$(printf '%s\n' "$developer_id_identities" | sed '/^$/d' | wc -l | tr -d ' ')"
-  if [ "$identity_count" -eq 1 ]; then
-    APPLE_SIGNING_IDENTITY="$developer_id_identities"
-  fi
-fi
-if [ -n "${APPLE_SIGNING_IDENTITY:-}" ]; then
-  case "$APPLE_SIGNING_IDENTITY" in
-    "Developer ID Application:"*) ;;
-    *) die "APPLE_SIGNING_IDENTITY must be a Developer ID Application identity for notarization." 2 ;;
-  esac
-fi
+APPLE_SIGNING_IDENTITY="$(printf '%s\n' "$IDENTITIES" | node "$SCRIPT_DIR/developer-identity.mjs")"
 
 missing_identity=0
 missing_notary=0
@@ -97,18 +85,9 @@ if [ "$missing_identity" -eq 1 ] || [ "$missing_notary" -eq 1 ]; then
     echo "  missing: notary credentials. Set APPLE_NOTARY_PROFILE, or APPLE_API_KEY, APPLE_API_ISSUER and APPLE_API_KEY_PATH," >&2
     echo "           or APPLE_ID, APPLE_PASSWORD and APPLE_TEAM_ID." >&2
   fi
-  if [ -z "${APPLE_SIGNING_IDENTITY:-}" ] && [ "$identity_count" -gt 1 ]; then
-    echo "  multiple Developer ID Application identities are present; set APPLE_SIGNING_IDENTITY explicitly." >&2
-  fi
   echo "  Owner decisions are listed in apps/desktop/STORE-PREP.md." >&2
   exit 2
 fi
-
-# Check that the identity is present and valid in the keychain. The listing holds no secrets.
-case "$IDENTITIES" in
-  *"$APPLE_SIGNING_IDENTITY"*) ;;
-  *) die "APPLE_SIGNING_IDENTITY is not a valid code-signing identity in this keychain (security find-identity -v -p codesigning)." 2 ;;
-esac
 
 if [ "$CHECK_ONLY" -eq 1 ]; then
   echo "desktop-notarize: environment OK (signing identity present, notary mode: $NOTARY). Nothing was signed."
@@ -120,6 +99,7 @@ if [ "$KIND" = "app" ]; then
   [ -f "$ENTITLEMENTS" ] || die "entitlements file not found: $ENTITLEMENTS" 2
   echo "Signing: $APP"
   codesign --force --options runtime --timestamp --entitlements "$ENTITLEMENTS" --sign "$APPLE_SIGNING_IDENTITY" "$APP"
+  bash "$SCRIPT_DIR/macos-bundle-permissions.sh" "$APP"
 else
   [ -f "$APP" ] || die "disk image not found: $APP" 2
   # The hardened runtime and entitlements belong to the app inside; the image only needs the signature.

@@ -61,6 +61,7 @@ export type { ConversationMessage, ConversationState } from './services/conversa
 export {
   askConsent,
   consentApplies,
+  requireConsent,
   useVoiceBlocked,
   voiceDestination,
   withdrawConsent,
@@ -74,11 +75,19 @@ export {
 export { ConsentSheet } from './components/common/ConsentSheet'
 
 // Services - Reporting a reply
-export { reportDestination, sendReport, REPORT_REASONS, type Report, type ReportDestination, type ReportReason } from './services/report/reportReply'
+export {
+  appReportDestination,
+  reportDestination,
+  sendReport,
+  REPORT_REASONS,
+  type Report,
+  type ReportDestination,
+  type ReportReason
+} from './services/report/reportReply'
 export { ReportSheet } from './components/chat/ReportSheet'
 
 // Services - Agent
-export { useAgent } from './services/useAgent'
+export { isAtWork, useAgent } from './services/useAgent'
 export type { AgentService, AgentConfig, AgentCallbacks } from './services/useAgent'
 
 // Services - Talk live (the LiveKit character agent; off unless VITE_TALK_ENABLED=true)
@@ -89,8 +98,11 @@ export type { TalkControls } from './services/talk/useTalkService'
 
 // Components - Scene
 export { Scene3D } from './components/scene/Scene3D'
+export { inBay07 } from './services/llm/config/bay07'
+export { tourPlayback, type TourPlayback } from './services/tts/tourPlayback'
+export { useJuneTalk, type JuneTalk } from './services/stt/useJuneTalk'
 export { Viewport3D } from './components/scene/Viewport3D'
-export { sceneConfig } from './components/scene/sceneTypes'
+export { sceneConfig, sceneInAddress } from './components/scene/sceneTypes'
 export type { SceneConfig } from './components/scene/sceneTypes'
 export { AvatarModel } from './components/scene/avatar/AvatarModel'
 export { AvatarState } from './components/scene/avatar/avatarState'
@@ -106,17 +118,18 @@ export {
   willTrim,
   type BudgetedMessage
 } from './services/conversation/historyBudget'
+export { AT_REST, turnEvents, type TurnReading } from './services/conversation/turnEvents'
 export {
   ConversationStatusState,
   setConversationStatus,
   type ConversationStatus
 } from './services/conversation/conversationStatus'
-export { AvatarOptions } from './components/scene/avatar/AvatarOptions'
+export { AvatarOptions, isFeminineAvatar, isRocketboxAvatar } from './components/scene/avatar/AvatarOptions'
 export {
   GREEN_ORB_PALETTE,
   ORB_AVATAR_OPTIONS,
   isOrbAvatarSource,
-  orbPaletteFor,
+  orbDesignFor,
   type OrbPalette
 } from './components/scene/avatar/orb/orbCatalog'
 export { OrbAvatar, type OrbAvatarProps } from './components/scene/avatar/orb/OrbAvatar'
@@ -135,9 +148,8 @@ export type { SceneActions } from './components/scene/Scene3D'
 // can still type the store that ControlOverlay/Viewport3D require.
 export type { XRStore } from '@react-three/xr'
 export { DatacenterDiorama } from './components/scene/environment/DatacenterDiorama'
+export { MachineRoomLight } from './components/scene/environment/MachineRoomLight'
 export { StudioEnvironment } from './components/scene/environment/StudioEnvironment'
-export { DioramaProps } from './components/scene/environment/DioramaProps'
-export type { DioramaPropName } from './components/scene/environment/DioramaProps'
 export { ENVIRONMENT_PRESETS } from './components/scene/environment/environmentTypes'
 export type { EnvironmentPreset } from './components/scene/environment/environmentTypes'
 
@@ -191,16 +203,17 @@ export { ThemeProvider, useTheme } from './theme/ThemeProvider'
 export type { Theme } from './theme/ThemeProvider'
 
 // App utilities
-export { AppConfigState, initialAppConfig } from './app/appConfig'
+export { AppConfigState, initialAppConfig, useAppConfig } from './app/appConfig'
 export type { AppConfig, AppState } from './app/appConfig'
 export { useResponsiveLayout } from './app/layoutService'
 
 // Runtime configuration
 export { loadRuntimeConfig, __resetRuntimeConfigCache } from './config/runtimeConfig'
 export { apiUrl } from './config/apiBase'
+export { xrDiagnostics } from './services/telemetry/xrDiagnostics'
 export { resolveSTTConfig, resolveTTSConfig } from './config/appConfigService'
 export { transcribeRemote } from './services/stt/remoteStt'
-export { getAudioGraph, resumeAudioGraph, setVoicePosition } from './services/tts/audioGraph'
+export { getAudioGraph, resumeAudioGraph, setVoicePosition, wakeAudioOnFirstGesture } from './services/tts/audioGraph'
 export { STTSettingsState, TTSSettingsState } from './config/settingsStore'
 export { PersonalitySettingsState, setPersonalityPreference } from './services/animation/personalityState'
 export { PERSONALITY_OPTIONS } from './services/animation/config/personalityConfig'
@@ -217,6 +230,7 @@ export { SettingsPanel } from './components/control/SettingsPanel'
 
 // Utils
 export { useHasWebGPU } from './utils/useHasWebGPU'
+export { useScreenAwake } from './utils/useScreenAwake'
 export { useXRLayout } from './utils/useXRLayout'
 
 // Platform — surface detection + per-surface render presets (multi-platform seam)

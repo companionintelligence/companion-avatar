@@ -1,5 +1,7 @@
 import * as THREE from 'three'
 
+import { fitArms } from './armFit'
+
 /** Remove common Mixamo namespace spellings so animation joints can bind to a model's own bone names. */
 export const normalizeAnimationNodeName = (name: string): string =>
   name
@@ -12,6 +14,36 @@ const isHeadOrNeck = (name: string): boolean => {
   const normalized = normalizeAnimationNodeName(name)
   return normalized.startsWith('head') || normalized.startsWith('neck')
 }
+
+const BIPED_BODY_JOINT = /^Bip01_(Pelvis|Spine\d?|[LR]_(Clavicle|UpperArm|Forearm|Hand|Finger\d+|Thigh|Calf|Foot|Toe0))$/
+
+/**
+ * Whether a track drives a body joint of a Biped skeleton (the Rocketbox avatars): the spine, the arms
+ * and the legs, with their fingers and toes. The head, the neck and the face are left out, because the
+ * gaze and face services own them. Track names read `Bip01_L_UpperArm.quaternion` once GLTFLoader has
+ * replaced the spaces.
+ */
+export const isBipedBodyJoint = (trackName: string): boolean => {
+  const dot = trackName.lastIndexOf('.')
+  return dot > 0 && BIPED_BODY_JOINT.test(trackName.slice(0, dot))
+}
+
+/**
+ * Unit quaternions for a rotation track. The Rocketbox clips are quantised, and some of their rotation keys
+ * come out a little short of unit length, which makes a pose compare as a turn of about a degree. A glTF
+ * rotation key is a unit quaternion, so each one is normalised here.
+ */
+const normalizeRotationKeys = (track: THREE.KeyframeTrack): THREE.KeyframeTrack => {
+  if (!track.name.endsWith('.quaternion')) return track
+  const { values } = track
+  const rotation = new THREE.Quaternion()
+  for (let i = 0; i < values.length; i += 4) rotation.fromArray(values, i).normalize().toArray(values, i)
+  return track
+}
+
+/** The tracks of a Biped clip that drive the body, with their rotation keys normalised (see isBipedBodyJoint). */
+export const bipedBodyTracks = (tracks: THREE.KeyframeTrack[]): THREE.KeyframeTrack[] =>
+  tracks.filter((track) => isBipedBodyJoint(track.name)).map(normalizeRotationKeys)
 
 /** The transform from a node's parent space into `root`'s space: everything between the two. */
 const parentTransform = (node: THREE.Object3D, root: THREE.Object3D): THREE.Matrix4 => {
@@ -44,7 +76,8 @@ const reframeTrack = (track: THREE.KeyframeTrack, property: string, frame: THREE
  *
  * Only the motion carries over: the rotation of each joint and the path of the hips. Bone
  * offsets and scales describe the rig the clip was made on, so the avatar keeps its own.
- * A joint's rotation is relative to the joint above it, and the rigs agree on those axes.
+ * A joint's rotation is relative to the joint above it, and the rigs agree on those axes
+ * along the spine and the legs; the arms are fitted (see fitArms).
  * The hips are different: they sit in whatever space the clip's file hangs them in, which
  * for some clips is a Z-up `Armature` in centimetres, so their tracks are converted from
  * `sourceRoot` (the clip file's scene) into the avatar's space.
@@ -64,10 +97,12 @@ export const bindAnimationClipToModel = (
   })
 
   // A clip file has no skin, so GLTFLoader gives its joints as plain objects rather than bones
-  let sourceHips: THREE.Object3D | undefined
+  const sourceJoints = new Map<string, THREE.Object3D>()
   options.sourceRoot.traverse((node) => {
-    if (!sourceHips && normalizeAnimationNodeName(node.name) === 'hips') sourceHips = node
+    const key = normalizeAnimationNodeName(node.name)
+    if (!sourceJoints.has(key)) sourceJoints.set(key, node)
   })
+  const sourceHips = sourceJoints.get('hips')
   const targetHips = bones.get('hips')
   const hipsFrame =
     sourceHips && targetHips
@@ -89,8 +124,11 @@ export const bindAnimationClipToModel = (
     const targetName = sourceTrack.name.slice(0, separator)
     const propertyPath = sourceTrack.name.slice(separator)
     const isHips = normalizeAnimationNodeName(targetName) === 'hips'
+    // Matched Rocketbox sets share a metre-scale Biped parent. Their weight shifts
+    // live on the pelvis, which needs no Mixamo parent-space conversion.
+    const isPelvis = targetName === 'Bip01_Pelvis'
     if (aboveHips.has(targetName)) continue
-    if (propertyPath === '.scale' || (propertyPath === '.position' && !isHips)) continue
+    if (propertyPath === '.scale' || (propertyPath === '.position' && !isHips && !isPelvis)) continue
     if (options.dropHeadAndNeck && isHeadOrNeck(targetName)) continue
 
     const matchingBone = bones.get(normalizeAnimationNodeName(targetName))
@@ -104,5 +142,6 @@ export const bindAnimationClipToModel = (
   }
 
   clip.tracks = boundTracks
+  fitArms(clip, root, bones, sourceJoints)
   return clip
 }

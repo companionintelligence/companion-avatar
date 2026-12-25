@@ -141,3 +141,12 @@ describe('40-render-config.sh', () => {
     expect(config.tts.voice).toBe('af_heart')
   })
 })
+
+it('enables PCM16 only for affirmative values on appliance and static builds', () => {
+  for (const value of ['true', 'yes', '1', 'NO', 'garbage', 'true,"unsafe":1']) {
+    const env = { APP_STT_REMOTE: 'true', APP_STT_PCM16: value }
+    const expected = ['true', 'yes', '1'].includes(value) ? { remote: true, pcm16: true } : { remote: true }
+    expect(render(env).stt).toEqual(expected)
+    expect(buildConfig(env).stt).toEqual(expected)
+  }
+})

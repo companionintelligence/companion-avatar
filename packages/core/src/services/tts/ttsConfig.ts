@@ -37,6 +37,8 @@ export interface TTSConfig {
     speed: number
     pitch: number
     volume: number
+    /** The local tour can play bundled recordings through the normal analyser. */
+    bayTour?: boolean
     mode: TTSMode
     apiKey?: string
     url?: string

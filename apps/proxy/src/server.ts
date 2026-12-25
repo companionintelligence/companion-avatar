@@ -15,6 +15,8 @@ import { reportRoutes } from './routes/report.js'
 import { sttRoutes } from './routes/stt.js'
 import { talkRoutes } from './routes/talk.js'
 import { ttsRoutes } from './routes/tts.js'
+import { warmTimedSpeech } from './upstreams/headtts.js'
+import { warmLocalAsr } from './upstreams/whisper.js'
 
 /**
  * Build the BFF app. Exported so tests can drive the whole pipeline in-process
@@ -107,7 +109,10 @@ if (isMain) {
   resolveTalkConfig()
   const app = createApp()
   const { serve } = await import('@hono/node-server')
-  serve({ fetch: app.fetch, port: cfg.port })
+  serve({ fetch: app.fetch, port: cfg.port }, () => {
+    void warmTimedSpeech(cfg)
+    void warmLocalAsr(cfg)
+  })
   console.log(`[proxy] listening on :${cfg.port} → upstream=${cfg.upstream}`)
   // Said at startup, so a deployment that meant to have a memory can see that it has none.
   const memoryUrl = cfg.ciServerUrl.replace(/\/\/[^/@]*@/, '//') // without a password the URL might carry

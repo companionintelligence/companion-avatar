@@ -13,7 +13,6 @@ covers:
 docs: [TESTING.md]
 target: AV-1
 proof: true
-check: [pnpm, run, --silent, spec:conversation]
 timeout_seconds: 900
 notes: >-
   The model keeps the state and the ignored counter. ConversationMachine also counts
@@ -85,7 +84,7 @@ How each rule is checked:
 - always and sometimes: seeded `quint run` with an explicit `--max-samples`.
 - step and leadsTo: TLC over all reachable states (126: six states times counts 0 to 20).
 - laws: LemmaScript proves them, with the invariants, for every state and event;
-  `spec:conversation` also evaluates them over all six states in Quint.
+  `agentctl spec verify --only conversation` also evaluates them over all six states in Quint.
 - The stories: each has a run in the model (`fullTurnTest` and the rest), run by
   `quint test`.
 - The planted bugs in `planted-bugs.json` must each fail the rules they name.

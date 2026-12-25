@@ -89,7 +89,24 @@
     </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <style>
+        .avatar-start { position: fixed; inset: 0; display: grid; place-content: center;
+          background: #041620; color: #fff; font: 500 16px/1.55 system-ui,sans-serif; text-align: center }
+        .avatar-start img { margin: 0 auto 18px; border-radius: 20% }
+        .avatar-start strong { font-size: 22px; letter-spacing: -.5px }
+        .avatar-start span { color: #bfd0d8 }
+        .avatar-start a { color: #ffd597; padding: 14px; visibility: hidden;
+          animation: avatar-retry 0s linear 10s forwards }
+        @keyframes avatar-retry { to { visibility: visible } }
+      </style>
+      <div class="avatar-start" role="status">
+        <img src="/icons/icon-192.png" width="72" height="72" alt="" />
+        <strong>Companion Avatar</strong>
+        <span>Opening your studio…</span>
+        <a href="">Taking too long? Reload</a>
+      </div>
+    </div>
     <!-- three r182's WebGPU build reads self.GPUShaderStage while its module loads. Browsers
          only define that in a secure context (HTTPS or localhost), so on a plain-HTTP address,
          which is what a Hub's local install hands out, the import threw and the page stayed

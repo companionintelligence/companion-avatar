@@ -42,7 +42,8 @@ RUN pnpm install --frozen-lockfile
 # `deno task build` runs the same `tsc` this package always built with (see
 # apps/proxy/deno.json), against the node_modules pnpm just installed above —
 # just invoked through Deno instead of a Node binary.
-RUN deno task --cwd apps/proxy build
+# Keep developer source maps out of the published runtime.
+RUN deno task --cwd apps/proxy build --sourceMap false
 # The proxy's production dependencies, at the versions pinned in
 # pnpm-lock.yaml: `pnpm deploy --prod` installs only the proxy's
 # `dependencies`, from the lockfile, into /prod/proxy. node-linker=hoisted
@@ -89,6 +90,7 @@ RUN found="$(grep -rlE --include=package.json '"cpu"[[:space:]]*:' node_modules)
 FROM denoland/deno:2.9.5 AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
+COPY LICENSE NOTICE.md /usr/share/doc/companion-avatar/
 COPY --from=deps /app ./
 COPY --from=build /app/apps/proxy/dist ./dist
 # Error reporting (Sentry) is opt-out and read entirely at RUNTIME — set

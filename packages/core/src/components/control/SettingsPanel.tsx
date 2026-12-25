@@ -5,7 +5,6 @@ import {
   ChevronRight,
   ExternalLink,
   Info,
-  MonitorCog,
   Server,
   Settings as SettingsIcon,
   ShieldCheck,
@@ -31,14 +30,16 @@ import {
   withdrawConsent,
   type ConsentKind
 } from '../../services/consent/remoteConsent'
-import { isIOSShell, isNativeShell } from '../../config/nativeShell'
+import { isDesktopShell, isIOSShell, isNativeShell } from '../../config/nativeShell'
 import { SUPPORT_URL } from '../../config/links'
 import { ConnectionStatusPanel } from '../common/ConnectionStatusPanel'
 import { LicencesSheet } from '../common/LicencesSheet'
+import { RocketboxCredits } from '../common/RocketboxCredits'
 import { LLMSettingsState, STTSettingsState, TTSSettingsState } from '../../config/settingsStore'
 import {
   clearLocalOverrides,
   clearTTSLocalOverrides,
+  readLocalOverrides,
   resolveLLMConfig,
   resolveTTSConfig,
   writeLocalOverrides,
@@ -46,16 +47,16 @@ import {
 } from '../../config/appConfigService'
 import { loadRuntimeConfig } from '../../config/runtimeConfig'
 import { AppConfigState } from '../../app/appConfig'
-import { useHasWebGPU } from '../../utils/useHasWebGPU'
 import { useXRLayout } from '../../utils/useXRLayout'
 import { useVisibleViewportInsets } from '../../utils/useVisibleViewportInsets'
-import { AvatarOptions } from '../scene/avatar/AvatarOptions'
+import { AvatarOptions, isRocketboxAvatar } from '../scene/avatar/AvatarOptions'
 import { CC0_AVATAR_SOURCES } from '../scene/avatar/cc0Avatars'
 import { ORB_AVATAR_OPTIONS } from '../scene/avatar/orb/orbCatalog'
 import { AvatarState } from '../scene/avatar/avatarState'
 import { setSelectedAvatarModel } from '../scene/avatar/avatarState'
 import { getActiveFacialRig } from '../../services/face/faceCompositorRegistry'
 import { AccountSettings } from './AccountSettings'
+import { ErrorSharing } from './ErrorSharing'
 import { MemoryHistorySection } from './MemoryHistorySection'
 import { PERSONALITY_OPTIONS } from '../../services/animation/config/personalityConfig'
 import { PersonalitySettingsState, setPersonalityPreference } from '../../services/animation/personalityState'
@@ -100,13 +101,18 @@ const aboutRowStyle: React.CSSProperties = {
   cursor: 'pointer'
 }
 
-/** Keep the picker aligned with Unity: the two labels for one Mixamo asset are a single choice. */
-const PICKER_MODEL_AVATARS: Readonly<Record<string, string>> = {
-  'Anselm / RPM Mixamo T-Pose': AvatarOptions.Anselm,
-  ...Object.fromEntries(
-    Object.entries(AvatarOptions).filter(([name]) => name !== 'Anselm' && name !== 'RPM Mixamo T-Pose')
-  )
+// The VRM0 files below declare preset names without binding them. Erik's mesh has a few face shapes, which vrmPrepare.ts binds
+// and which move little. The other two have none that fit.
+const faceLimitations: Readonly<Record<string, string>> = {
+  Scout: 'body motion only',
+  Maya: 'body motion only',
+  Erik: 'basic mouth motion'
 }
+
+const PICKER_MODEL_AVATARS: Readonly<Record<string, string>> = AvatarOptions
+/** The Rocketbox avatars have a group of their own in the Character list, with their credit under it. */
+const ROCKETBOX_MODEL_KEYS = Object.keys(PICKER_MODEL_AVATARS).filter((key) => isRocketboxAvatar(PICKER_MODEL_AVATARS[key]))
+const BUILT_IN_MODEL_KEYS = Object.keys(PICKER_MODEL_AVATARS).filter((key) => !isRocketboxAvatar(PICKER_MODEL_AVATARS[key]))
 /** The avatars the Character list offers: unique model assets, drawn orbs, and online CC0 models. */
 const PICKER_AVATARS: Readonly<Record<string, string>> = {
   ...PICKER_MODEL_AVATARS,
@@ -141,13 +147,11 @@ function ToggleRow({
   label,
   hint,
   checked,
-  disabled,
   onChange
 }: {
   label: string
   hint?: string
   checked: boolean
-  disabled?: boolean
   onChange: (next: boolean) => void
 }) {
   return (
@@ -157,8 +161,7 @@ function ToggleRow({
         alignItems: 'center',
         justifyContent: 'space-between',
         gap: '0.75rem',
-        padding: '0.5rem 0',
-        opacity: disabled ? 0.5 : 1
+        padding: '0.5rem 0'
       }}
     >
       <div>
@@ -169,8 +172,7 @@ function ToggleRow({
         role="switch"
         aria-checked={checked}
         aria-label={label}
-        disabled={disabled}
-        onClick={() => !disabled && onChange(!checked)}
+        onClick={() => onChange(!checked)}
         style={{
           flex: '0 0 auto',
           width: '2.75rem',
@@ -179,7 +181,7 @@ function ToggleRow({
           border: '0.0625rem solid var(--border)',
           background: checked ? 'var(--primary)' : 'var(--muted)',
           position: 'relative',
-          cursor: disabled ? 'not-allowed' : 'pointer',
+          cursor: 'pointer',
           transition: 'background 0.15s ease',
           padding: 0
         }}
@@ -210,9 +212,8 @@ const PROVIDERS: { value: LLMProvider; label: string }[] = [
 ]
 
 /**
- * Not offered in the apps, where neither can work as it stands: OpenAI-compatible needs a key the
- * panel has no field for, and an on-device model picked here loads only after a restart. A saved
- * choice of one still shows.
+ * New installs hide providers that require credentials or a restart. Keep the saved choice
+ * available while editing. On desktop a previously configured local model can be reselected.
  */
 const NOT_IN_APPS: ReadonlySet<LLMProvider> = new Set(['openai', 'mlc'])
 
@@ -320,7 +321,6 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
     }
   }, [isOpen, ttsSettings.mode])
 
-  const hasWebGPU = useHasWebGPU()
   const { grants } = useConsentState()
   const [sttSettings] = useSimpleStore(STTSettingsState)
   // Voice that goes to Apple is not in the list below: iOS asks about it and keeps the answer.
@@ -369,6 +369,10 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
 
   const handleSave = useCallback(() => {
     const patch: Partial<LLMConfig> = { llm_provider: provider }
+    // Preserve the existing model when a desktop user leaves WebLLM to try the tour.
+    if (isDesktopShell() && settings.llm_provider === 'mlc' && provider !== 'mlc' && settings.mlc_model) {
+      patch.mlc_model = settings.mlc_model
+    }
     // A pasted address keeps its path, minus a trailing slash: chat posts to it as saved, and the proxy
     // answers /api/chat, not /api/chat/.
     if (fields.urlKey) patch[fields.urlKey] = url.trim().replace(/\/+$/, '') as never
@@ -376,7 +380,7 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
     writeLocalOverrides(patch)
     LLMSettingsState.set((prev) => ({ ...prev, ...patch }))
     onClose()
-  }, [provider, fields, url, model, onClose])
+  }, [provider, fields, url, model, onClose, settings])
 
   const handleReset = useCallback(async () => {
     clearLocalOverrides()
@@ -393,6 +397,11 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
   const modelOptions = useMemo(() => COMMON_OLLAMA_MODELS, [])
 
   if (!isOpen) return null
+
+  const localModel = isDesktopShell() ? readLocalOverrides()?.mlc_model : undefined
+  const canRestoreLocal =
+    isDesktopShell() &&
+    (defaultLLMConfig.llm_provider === 'mlc' || (typeof localModel === 'string' && localModel.trim().length > 0))
 
   const labelStyle: React.CSSProperties = {
     display: 'block',
@@ -452,8 +461,8 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        background: 'rgba(4, 22, 32, 0.6)',
-        backdropFilter: 'blur(6px)'
+        background: 'var(--xr-scrim-bg)',
+        backdropFilter: 'var(--xr-scrim-filter)'
       }}
       onClick={onClose}
     >
@@ -485,9 +494,10 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
           overflow: 'hidden',
           padding: isXR ? '1.75rem' : '1.4rem',
           borderRadius: 'var(--radius-xl)',
-          background: 'var(--xr-glass-bg)',
+          // Opaque: without a blur the page would show through the fields.
+          background:
+            'linear-gradient(180deg, color-mix(in srgb, var(--card) 78%, var(--background)) 0%, color-mix(in srgb, var(--accent) 40%, var(--background)) 100%)',
           border: '0.0625rem solid var(--xr-glass-border)',
-          backdropFilter: 'blur(var(--xr-glass-blur))',
           boxShadow: 'var(--xr-elevation)',
           color: 'var(--card-foreground)'
         }}
@@ -520,6 +530,7 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
           }}
         >
           <AccountSettings isXR={isXR} />
+          <ErrorSharing />
           <MemoryHistorySection isXR={isXR} />
           {/* Near the account, whose sign-in the privacy policy covers too. */}
           {isNativeShell() && (
@@ -560,14 +571,23 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
             onChange={(e) => onProviderChange(e.target.value as LLMProvider)}
             style={inputStyle}
           >
-            {PROVIDERS.filter((p) => !isNativeShell() || !NOT_IN_APPS.has(p.value) || p.value === provider).map(
-              (p) => (
-                <option key={p.value} value={p.value}>
-                  {p.label}
-                </option>
-              )
-            )}
+            {PROVIDERS.filter(
+              (p) =>
+                !isNativeShell() ||
+                !NOT_IN_APPS.has(p.value) ||
+                p.value === settings.llm_provider ||
+                (p.value === 'mlc' && canRestoreLocal)
+            ).map((p) => (
+              <option key={p.value} value={p.value}>
+                {p.label}
+              </option>
+            ))}
           </select>
+          {isDesktopShell() && provider === 'mlc' && settings.llm_provider !== 'mlc' && (
+            <p role="note">
+              Save and restart the app to load this model. WebLLM requires WebGPU and may download model files.
+            </p>
+          )}
         </div>
 
         {fields.urlKey && (
@@ -744,6 +764,12 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
 
         <SectionHeader icon={<UserRound size={13} aria-hidden />}>Avatar</SectionHeader>
         <div style={{ display: 'grid', gap: 8, marginBottom: 12 }}>
+          <nav aria-label="Start a scene" style={{display:'flex', gap:12, flexWrap:'wrap'}}>
+            <a href="?env=retrofutura" style={{color:'inherit', paddingBlock:12}}>Night Shift with June</a>
+            <a href="?env=datacenter-1970s" style={{color:'inherit', paddingBlock:12}}>Research lab</a>
+            <a href="?env=none" style={{color:'inherit', paddingBlock:12}}>Studio</a>
+          </nav>
+          <small>Opening a scene starts a new session. Save changes first.</small>
           <label style={labelStyle} htmlFor="settings-avatar">
             Character
           </label>
@@ -757,7 +783,14 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
             }}
           >
             <optgroup label="Built-in GLB and VRM">
-              {Object.keys(PICKER_MODEL_AVATARS).map((key) => (
+              {BUILT_IN_MODEL_KEYS.map((key) => (
+                <option key={key} value={key}>
+                  {faceLimitations[key] ? `${key} · ${faceLimitations[key]}` : key}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="Microsoft Rocketbox (MIT)">
+              {ROCKETBOX_MODEL_KEYS.map((key) => (
                 <option key={key} value={key}>{key}</option>
               ))}
             </optgroup>
@@ -773,6 +806,7 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
             </optgroup>
             <option value="custom">Custom URL…</option>
           </select>
+          <RocketboxCredits />
 
           <label style={labelStyle} htmlFor="settings-avatar-url">
             Custom avatar URL
@@ -913,15 +947,6 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
             </>
           )}
         </div>
-
-        <SectionHeader icon={<MonitorCog size={13} aria-hidden />}>Graphics</SectionHeader>
-        <ToggleRow
-          label="WebGPU rendering"
-          hint={hasWebGPU ? 'Faster rendering where supported' : 'Not supported on this device'}
-          checked={appConfig.webGPUEnabled}
-          disabled={!hasWebGPU}
-          onChange={(v) => AppConfigState.set((prev) => ({ ...prev, webGPUEnabled: v }))}
-        />
 
         </div>
 

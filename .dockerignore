@@ -8,3 +8,30 @@ test-results
 *.log
 .DS_Store
 **/node_modules
+# Start from source on both fresh checkouts and developer worktrees. Vite
+# repacks these directories from the canonical assets during the build.
+**/dist
+apps/*/public/assets/animations
+apps/*/public/assets/avatars
+apps/*/public/assets/environments
+apps/*/public/assets/props
+assets/animations/test.js
+assets/animations/rename.sh
+apps/proxy/src/telemetry/scrubFixtures.ts
+**/.env
+**/.env.*
+**/.npmrc
+**/*.pem
+**/*.p12
+**/*.key
+**/*.keystore
+**/*.jks
+**/*.mobileprovision
+**/test-results
+**/playwright-report
+**/coverage
+**/storybook-static
+**/evidence
+**/artifacts
+**/.DS_Store
+**/*.log

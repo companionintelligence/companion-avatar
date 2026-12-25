@@ -1,5 +1,15 @@
 # iOS store prep: Companion Avatar
 
+> For June 1.2 use the [current version checks](README.md#versions). The older build records below are historical evidence. Confirm the selected build in the store before any submission.
+
+## June 1.2 review
+
+Build 504004 was submitted on December 20, 2026 and has been in the App Store for iPhone and iPad since December 21, 2026. The [public notice](https://ci.computer/privacy/companion-avatar) and [US listing](https://apps.apple.com/us/app/companion-avatar/id6757939947) cover the optional error codes. Name, Email Address and User ID are linked to identity. Other Diagnostic Data is unlinked. All four have App Functionality as their only purpose. There is no tracking.
+
+The signed manifest also lists Other User Content for chat and speech synthesis sent to a server selected by the user. The packaged tour has no preconfigured model service. Reassess the public label before switching to any developer-operated service that collects messages.
+
+## Earlier checks
+
 Checked 2026-11-02 on branch `feat/native-shells-face-to-voice` in the native-shells worktree. Nothing was signed, uploaded or submitted. No certificates, profiles or accounts were created.
 
 Updated 2026-12-09 with the review changes and the data flows below. The store-only voice gate was built into signed iOS build 494202, uploaded through Xcode Organizer, and attached to the App Store Connect iOS 1.0 draft. TestFlight lists it as **Ready to Submit**; the upload row still says **Processing**. It has not been submitted to App Review. `simctl` eventually rendered the demo onboarding on iPhone 17 after a slow first launch. The app was not tapped through, iPad and physical-device behavior remain unverified, and no store-ready screenshots were produced. See [the release-readiness handoff](../../docs/STORE-RELEASE-READINESS-2026-12-09.md).
@@ -83,6 +93,7 @@ Every request reveals the device's IP address to the host it goes to. Kept on th
   - The options were to remove the restricted files from the store build or to get permission per file. The owner has the permission, so nothing is removed.
 - **Licence.** The repository is PolyForm Noncommercial 1.0.0. A free App Store listing distributes the app publicly. The owner or counsel must decide whether that counts as noncommercial use.
 - **Size.** Measured 2026-12-02 on the Debug simulator build: the app is 297 MB (283.5 MiB), 292 MB of it the web bundle. Decimal MB: avatars 192.9 (24 files; the 11 VRMs are 141.6), props 34.3, animations 27.4, scripts and WebAssembly 20.5, voice-activity detector 14.6, environment map 1.7. The release archive and the compressed App Store download were not measured. Check Apple's current limit for cellular downloads.
+  - **Since then (2026-12-24, from the files, not from an iOS build):** the web bundle is 261.6 MB instead of 292, or 180.7 MB zipped. The props are gone from it: the app opens with June in Bay 07 (6.3 MB) until somebody has chosen another character, and then in the 1970s machine room, whose two finished files are 1.7 MB. The avatars are 199.0 MB (the 11 VRMs 129.5, the 12 Rocketbox avatars 45.1, the 13 Ready Player Me avatars 24.1), animations 16.1 MB, environments 10.3 MB. The rebuilt avatars' meshes are compressed and their pictures are WebP. The items on props, unused animations and textures below are done, as far as the files' terms allow.
   - Needs no licence decision (about 46 MB), because an iOS build would only leave files out:
     - The props (34.3 MB, `plugboard.glb` alone 14.6). Only the 1970s datacentre environment uses them, only a `?env=` web address selects it, and nothing in the iOS app can add one.
     - 11 files in `assets/animations` that no clip catalog or source file names (6.7 MB). Confirm before removing; `scripts/third-party/assets.mjs` lists them.

@@ -57,6 +57,8 @@ jobs:
       - name: Build Web App
         env:
           CF_PAGES: '1'
+          VITE_XR_SENTRY_DSN: ${{ vars.APP_PROXY_URL && vars.XR_SENTRY_DSN || '' }}
+          VITE_XR_PROXY_URL: ${{ vars.APP_PROXY_URL }}
           APP_LLM_PROVIDER: ${{ vars.APP_LLM_PROVIDER }}
           APP_PROXY_URL: ${{ vars.APP_PROXY_URL }}
           APP_LLM_MODEL: ${{ vars.APP_LLM_MODEL }}
@@ -65,6 +67,15 @@ jobs:
           APP_TTS_VOICE: ${{ vars.APP_TTS_VOICE }}
           APP_STT_REMOTE: ${{ vars.APP_STT_REMOTE }}
         run: pnpm --filter @ci-avatar/web build
+
+      - name: Validate public configuration and PWA after postbuild
+        env:
+          VITE_XR_SENTRY_DSN: ${{ vars.APP_PROXY_URL && vars.XR_SENTRY_DSN || '' }}
+        run: |
+          node scripts/check-xr-reports.mjs apps/web/dist
+          pnpm release:check
+          node scripts/check-dist-secrets.mjs apps/web/dist
+          node scripts/check-pwa.mjs
 
       # Skip deploy instead of failing when the Cloudflare secrets aren't
       # configured. The build itself still runs and still verifies the app

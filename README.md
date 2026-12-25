@@ -17,22 +17,74 @@
   <a href="#docker--ci-hub"><img src="https://img.shields.io/badge/Run%20with%20Docker-Run%20with%20Docker-0a6358?style=for-the-badge&logo=docker&logoColor=white" alt="Run with Docker" height="30"></a>
 </p>
 
-Embodied AI Avatar framework with WebXR and Vision Pro support.
+## June 1.2
+
+**June 1.2** takes you inside a 1976 computer room. Choose a bank of tape drives or a glowing green screen and listen to June explain how it works. The [recorded tour](packages/core/src/services/llm/config/bay07.node.test.ts) and [interactive controls](scripts/check-tour.mjs) are the starting point. Open-ended chat uses a separately configured service.
+
+The [mobile candidate](release/candidate.json) is **v1.2.0-rc.2**, Apple **1.2**, build **504004**. It has been in the App Store for iPhone and iPad since December 21, 2026. The Mac App Store draft uses build **504005** with a camera menu fix. Google Play has a private store listing draft. Check each destination for its actual available version. [Release steps](docs/RELEASE-JUNE.md) · [28 distribution targets](docs/RELEASE-MATRIX.md) · [Store copy and campaign](docs/STORE-JUNE.md)
+
+For a clean preview, install Node 24 and the pnpm version in this repository, then run the commands below. Open the local preview URL with `?env=retrofutura`. No model, headset or microphone is required to try the guided tour.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm release:check
+pnpm --filter @ci-avatar/web build
+pnpm --filter @ci-avatar/web exec vite preview --host 127.0.0.1
+```
+
+Where configured, **Settings → Share error codes** lets you opt in to sending limited diagnostics to Sentry. It starts off. See the [privacy notice](https://ci.computer/privacy/companion-avatar), [consent tests](packages/core/src/services/telemetry/xrDiagnostics.dom.test.ts) and [operator guide](docs/operations/error-reporting.md).
+
+[Rehearse June candidate](.github/workflows/june-candidate.yml) runs the browser and packaging checks without distribution credentials. [Testing](docs/TESTING-PIPELINE.md) describes the difference between simulated XR, browser viewport coverage and a physical device pass.
+
+## Walk with a companion
+
+Open [Maya's practice courtyard](http://127.0.0.1:5191/?walk=supper) after starting the preview below. Click the paving beyond the planter to send her around it. Choose **Follow**, then **More → Move me** to move your viewpoint marker. The same four characters can walk in an immersive WebXR room. Start with the [Quest browser simulation and setup guide](docs/WALK.md) before trying a headset.
+
+For voice commands, try “walk right” or “follow me and tell me what the service includes.” The [private voice setup](scripts/live-stories/README.md#walking-and-talking) supports movement alone or a live Qwen4 conversation. The static build works without speech or a Hub account.
+
+```sh
+pnpm --filter @ci-avatar/web build
+pnpm --filter @ci-avatar/web exec vite preview --host 127.0.0.1 --port 5191 --strictPort
+```
+
+## Live stories
+
+Run the [private web server](scripts/live-stories/README.md) to talk with Maya about dinner, compare bike service quotes with Theo, explore parallax with Iris or draft a record shop invitation with Felix. Select **Live stories** in Bay 07 or open `/?story=supper` on that server. Each character has a separate scene, voice and conversation. Live replies require a configured Hub pool and speech workers. The regular guided tour still works offline.
+
+## Night Shift
+
+On a build with [Bay 07](packages/core/src/services/llm/config/bay07.node.test.ts), append `?env=retrofutura` to the web address or select **Night Shift with June** in Settings. Choose **Tape drives** or **Green screen**, then ask about the room. Room sound is optional. Open **Chat** for the transcript. **Studio** returns to your saved character. The tour uses scripted answers until a chat service is configured.
+
+To try a private Companion Hub pool session, install the workspace dependencies, then run the following from the repository root. Replace the example origin with the HTTPS address listed for your Hub in Portal.
+
+```sh
+pnpm --filter @ci-avatar/web build
+cd apps/proxy
+node --import tsx/esm hub-demo.mjs https://your-hub.example gemma3:4b
+```
+
+Approve the Portal device code and open [the loopback session](http://127.0.0.1:5387/?env=retrofutura) in a fresh browser profile. A previously saved provider can override deployment settings. Select **Check connection** and look for **Model chat**. Set `AVATAR_EXPECT_ACCOUNT` in the environment to require a specific Portal account. The launcher checks the selected model and keeps the session key in memory. Ctrl+C ends the session and requests revocation. The same cleanup runs after an hour. Check the revocation message before leaving. A force quit or network failure can require manual revocation in Hub.
+
+Only use the launcher on a trusted computer. Other local processes can use the inference session while it runs. Do not expose it on a public interface. The browser uses same-origin chat. Native clients on the same host can use `http://127.0.0.1:5387/pool` as an Ollama base URL or append `/v1` for OpenAI-compatible chat. Configure speech separately. The launcher does not provision models or disable model safety checks.
+
+### Build the room and operator
+
+`node packages/core/retrofutura.mjs` generates the room in metres. `python3 scripts/bay07-audio.py` creates the room loop. With Pillow and glTF-Transform CLI 4.2.1 on PATH, `python3 scripts/bay07-operator.py /tmp/June.glb` prepares the Unity and Unreal input. Retain the Rocketbox notice with derivatives. The web scene loads Female 07 directly from the catalog.
 
 ## Builds
 
-The store listings and the iPhone, iPad, Android and desktop apps are named **Companion Avatar**. Each other build
-is named **Avatar**, plus what sets it apart from the other Avatar apps on that device, and wears a matching badge.
+The store listings and the iPhone, iPad, Apple Vision Pro, Android and desktop apps are named **Companion Avatar**.
+Each other build is named **Avatar**, plus what sets it apart from the other Avatar apps on that device, and wears a matching badge.
 `pnpm gen-icons` draws every icon ([apps/mobile/icon/README.md](apps/mobile/icon/README.md)).
 
 | Icon | Name | Runs on | Made from | Where it stands |
 |---|---|---|---|---|
-| <img src="docs/images/builds/avatar.png" width="44" alt="Companion Avatar icon"> | **Companion Avatar** | iPhone and iPad | `apps/mobile` (Capacitor 8), [iOS](#ios) | Runs on the simulator and an iPhone; never submitted. The App Store record `com.companionintelligence.avatar` holds the Vision Pro app |
-| <img src="docs/images/builds/avatar.png" width="44" alt="Companion Avatar icon"> | **Companion Avatar** | Android phones and tablets | `apps/mobile` (Capacitor 8), [Android](#android) | v0.2.0 pre-release APK; not on Google Play |
-| <img src="docs/images/builds/avatar.png" width="44" alt="Avatar icon"> | **Avatar** | Apple Vision Pro | `apps/vision-pro` (WebSpatial) | Version 1.0 on the App Store came from an older upload |
-| <img src="docs/images/builds/avatar.png" width="44" alt="Companion Avatar icon"> | **Companion Avatar** | macOS, Windows, Linux | `apps/desktop` (Tauri 2), `snap/` | v0.2.0 pre-release, as "Avatar Companion" |
+| <img src="docs/images/builds/avatar.png" width="44" alt="Companion Avatar icon"> | **Companion Avatar** | iPhone and iPad | `apps/mobile` (Capacitor 8), [iOS](#ios) | [App Store record](https://apps.apple.com/us/app/companion-avatar/id6757939947) · [1.2](docs/RELEASE-JUNE.md), released December 21, 2026 |
+| <img src="docs/images/builds/avatar.png" width="44" alt="Companion Avatar icon"> | **Companion Avatar** | Android phones and tablets | `apps/mobile` (Capacitor 8), [Android](#android) | [Earlier v0.3.0 APK](https://github.com/companionintelligence/Companion-Avatar/releases/tag/v0.3.0) used a temporary key. [Google Play preparation](apps/mobile/STORE-PREP-ANDROID.md) |
+| <img src="docs/images/builds/avatar.png" width="44" alt="Companion Avatar icon"> | **Companion Avatar** | Apple Vision Pro | [June in your room](apps/vision-pro/ROOM.md) · WebSpatial and RealityKit | [Separate WebSpatial build and review](apps/vision-pro/APP_STORE_PUBLISHING.md) |
+| <img src="docs/images/builds/avatar.png" width="44" alt="Companion Avatar icon"> | **Companion Avatar** | macOS, Windows, Linux | `apps/desktop` (Tauri 2), `snap/` | v0.3.0 pre-release; macOS DMG signed and notarized, Windows and Linux unsigned ([release](https://github.com/companionintelligence/Companion-Avatar/releases/tag/v0.3.0)) |
 | <img src="docs/images/builds/avatar-web.png" width="44" alt="Avatar Web icon"> | **Avatar Web** | Any browser, installed as an app | `apps/web` | Live at [avatar.ci.computer](https://avatar.ci.computer) |
-| <img src="docs/images/builds/avatar-unity.png" width="44" alt="Avatar Unity icon"> | **Avatar Unity** | iPhone, iPad, Android, Quest 3, PICO 4 Pro, XREAL Aura, macOS | [companion-unity](https://github.com/companionintelligence/companion-unity/blob/main/Assets/Apps/Avatar/README.md) | Test builds |
+| <img src="docs/images/builds/avatar-unity.png" width="44" alt="Avatar Unity icon"> | **Avatar Unity** | iPhone, iPad, Android, Quest 3, PICO 4 Pro, XREAL Aura, Steam Frame, macOS | [companion-unity](https://github.com/companionintelligence/companion-unity/blob/main/Assets/Apps/Avatar/README.md) | Separate Unity profiles. Review the [acceptance test for each target](docs/RELEASE-MATRIX.md) |
 | | **Avatar server** | Linux, Apple silicon Macs | `apps/proxy` and the web app, as containers | [Docker / CI Hub](#docker--ci-hub) |
 
 App IDs did not change with the names: `com.companionintelligence.avatar` (phones, Vision Pro),
@@ -48,7 +100,7 @@ stay `avatar-companion`.
 |---|---|
 | [architecture.md](docs/architecture.md) | The embodied agent end-to-end — pipeline, conversation-turn sequence, `useAgent` service graph, platform/render tiers, deployment |
 | [animation.md](docs/animation.md) | The body **animation mixer**, the full clip/expression library (33 GLB + 7 feminine + 6 VRMA), and **how the LLM triggers animations** |
-| [avatar.md](docs/avatar.md) | Avatar **rig contract**, the viseme + emote face systems, facial capability tiers, the 24-avatar catalog, and the HumGen→VRM pipeline |
+| [avatar.md](docs/avatar.md) | Avatar **rig contract**, the viseme + emote face systems, facial capability tiers, the avatar catalog, and the HumGen→VRM pipeline |
 | 🎞 [**Visual-test gallery**](docs/visual-tests/) | **98 animated WebP clips** across 6 avatars (male + female · GLB + VRM, incl. the **feminine motion set** on female avatars) in sub-pages — [body animations](docs/visual-tests/animations.md), [faces](docs/visual-tests/faces.md) (lip-sync + emotes), [eye movement](docs/visual-tests/eyes.md), [blend combos](docs/visual-tests/blends.md) — rendered inline on GitHub |
 
 **Pipelines & plans:**
@@ -65,7 +117,7 @@ stay `avatar-companion`.
 | [RELEASE-PIPELINES.md](docs/RELEASE-PIPELINES.md) | The manual release workflows: dry-run defaults, signing inputs and the secrets they read |
 | [DEVICE-QA.md](docs/DEVICE-QA.md) | The 2026-11-24 run of web, desktop, iOS and Android against a backend, with its findings |
 | [Avatar catalog and UI/UX QA](docs/AVATAR-CATALOG-UX-QA-2026-12-01.md) | Cross-platform avatar catalog, Portal device-code login, voice/personality choices, 31 user stories, browser A* captures, and Dec 6 gap remediation; includes local TTS fix evidence and outstanding backend/account/XR gates |
-| [operations/error-reporting.md](docs/operations/error-reporting.md) | Opt-out Sentry crash reporting — how to turn it off, what is scrubbed, and why prompts/replies can never reach it |
+| [operations/error-reporting.md](docs/operations/error-reporting.md) | Opt-in error codes, deployment controls, privacy checks and the separate proxy SDK |
 | [ASSET-PIPELINE.md](docs/ASSET-PIPELINE.md) · [DEPLOYMENT.md](docs/DEPLOYMENT.md) · [PRODUCT-PLAN.md](docs/PRODUCT-PLAN.md) · [BUTTON-AUDIT.md](docs/BUTTON-AUDIT.md) | Asset packaging · container deployment · product/launch plan · control-bar audit |
 
 ## Interface
@@ -160,17 +212,16 @@ web build comes first.
 | --- | --- | --- | --- | --- |
 | Web | Vite, React, three.js | `pnpm --filter @ci-avatar/web build` | `apps/web/dist` | Deployed at [avatar.ci.computer](https://avatar.ci.computer) |
 | Docker | nginx, and the proxy | [Docker / CI Hub](#docker--ci-hub) | Two images on GHCR | Published |
-| macOS, Windows, Linux | Tauri 2 | `pnpm --filter @ci-avatar/desktop build` | dmg, NSIS and MSI, deb and rpm | v0.2.0 pre-release |
+| macOS, Windows, Linux | Tauri 2 | `pnpm --filter @ci-avatar/desktop build` | dmg, NSIS and MSI, deb and rpm | v0.3.0 pre-release |
 | iOS | Capacitor 8, Xcode | `sync:ios`, then `xcodebuild` | `.app`, `.xcarchive`, `.ipa` | Runs on the simulator and an iPhone; the App Store build is the owner's |
-| Android | Capacitor 8, Gradle | `cap sync android`, then `./gradlew` | `.apk`, `.aab` | v0.2.0 pre-release APK |
+| Android | Capacitor 8, Gradle | `cap sync android`, then `./gradlew` | `.apk`, `.aab` | v0.3.0 pre-release APK |
 | Snap | snapcraft | [`snap-build.yml`](.github/workflows/snap-build.yml) | `.snap` | Written, not built yet |
 | Vision Pro | WebSpatial | `pnpm dev:vision` | | Needs visionOS |
 | Vanilla client | Three.js, WebXR | `pnpm build:vanilla` | | |
 
 What you need installed:
 
-- **Everything:** Node 22 (CI and the checked builds; `engines` allows 20 or later) and pnpm 10.28.2, the
-  version `package.json` pins. `pnpm install` once, from the root.
+- **June rehearsal** — Use Node 24 and pnpm 10.28.2, as in the [candidate workflow](.github/workflows/june-candidate.yml) and [package manifest](package.json). Install once from the root with `pnpm install --frozen-lockfile`.
 - **Desktop:** rustup. `apps/desktop/src-tauri/rust-toolchain.toml` pins Rust **1.99.1**, and rustup installs it
   the first time the build runs cargo there. Rust 1.94.0 and 1.95.0 cannot build the macOS app on macOS 27.2.1
   with Xcode 27.2: their proc-macro libraries fail to load. Linux needs `libwebkit2gtk-4.1-dev`, `libayatana-appindicator3-dev`,
@@ -197,7 +248,7 @@ published in `dist` (`scripts/check-dist-secrets.mjs`). Deployment is in [docs/D
 
 ```bash
 pnpm --filter @ci-avatar/desktop dev      # a Tauri window on the dev server
-pnpm --filter @ci-avatar/desktop build    # this OS's installers; the web build runs first
+VITE_XR_PACKAGE=desktop pnpm --filter @ci-avatar/desktop build
 ```
 
 For a specific bundle, or the universal macOS app that CI builds, run Tauri directly after the notices step
@@ -210,14 +261,15 @@ pnpm exec tauri build --bundles nsis,msi                                   # Win
 pnpm exec tauri build --bundles deb,rpm                                    # Linux
 ```
 
-Everything lands under `apps/desktop/src-tauri/target/release/bundle/`. The macOS app is ad-hoc signed and not
-notarized, and the Windows installers are not code-signed; signing is in [docs/PUBLISHING.md](docs/PUBLISHING.md).
+Everything lands under `apps/desktop/src-tauri/target/release/bundle/`. A local macOS build is ad-hoc
+signed until you sign and notarize it; the v0.3.0 release DMG passed those steps. Windows installers
+remain unsigned. Signing is in [docs/PUBLISHING.md](docs/PUBLISHING.md).
 More in [apps/desktop/README.md](apps/desktop/README.md).
 
 ### iOS
 
 ```bash
-pnpm --filter @ci-avatar/web build
+VITE_XR_PACKAGE=mobile pnpm --filter @ci-avatar/mobile build:web:store
 pnpm --filter @ci-avatar/mobile sync:ios      # cap sync, and the third-party notices into the app
 cd apps/mobile/ios/App
 
@@ -241,7 +293,7 @@ app's. Details and the App Store checklist: [apps/mobile/STORE-PREP-IOS.md](apps
 ### Android
 
 ```bash
-pnpm --filter @ci-avatar/web build
+VITE_XR_PACKAGE=mobile pnpm --filter @ci-avatar/mobile build:web:store
 pnpm --filter @ci-avatar/mobile exec cap sync android
 cd apps/mobile/android
 ./gradlew assembleDebug                   # app/build/outputs/apk/debug/app-debug.apk
@@ -303,8 +355,9 @@ again. The 2026-11-24 run of all four targets this way, with its findings, is in
 ## Desktop and mobile apps
 
 The web app also ships as a desktop app for Windows, macOS and Linux ([`apps/desktop`](apps/desktop/README.md), Tauri 2)
-and as iPhone and Android apps ([`apps/mobile`](apps/mobile/README.md), Capacitor 8). Each carries its own copy of the web
-build, every avatar, animation and prop in `assets/`, `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`. None loads the website.
+and as iPhone, iPad and Android apps ([`apps/mobile`](apps/mobile/README.md), Capacitor 8). Each carries its own copy of the web
+build, all that it uses of `assets/` (every avatar, the animations and the rooms, with the [tour's own
+files](apps/desktop/scripts/store-payload.mjs)), `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`. None loads the website.
 
 **Download** a pre-release from [Releases](https://github.com/companionintelligence/Companion-Avatar/releases),
 starting with v0.2.0:
@@ -317,23 +370,15 @@ starting with v0.2.0:
 | Fedora, RHEL, openSUSE | `avatar-companion-<tag>-linux-x86_64.rpm` |
 | Android 7.0 or later | `avatar-companion-<tag>-android-keystore-signed.apk` or `…-throwaway-signed.apk` |
 
-These are pre-releases, not store builds. The desktop installers are not code-signed (Windows) or notarized (macOS,
-which gets an ad-hoc signature), and the APK is sideloaded. Each release's notes explain how to get past SmartScreen
-and Gatekeeper, how to sideload the APK, and that an APK signed with a different key needs the old one uninstalled
-first. `SHA256SUMS.txt` comes with every release.
+These are pre-releases, not store builds. The v0.3.0 macOS DMG is Developer ID signed, notarized and
+stapled; the Windows and Linux downloads are unsigned, and the APK is sideloaded with a temporary
+key ([release](https://github.com/companionintelligence/Companion-Avatar/releases/tag/v0.3.0)). Read
+each release's notes before installing: an APK signed with a different key needs the old one
+uninstalled first. `SHA256SUMS.txt` comes with every release.
 
-**Without a server** the apps run in demo mode, with no account:
+**Recorded tour.** The [scripted tour](scripts/check-tour.mjs) works without a model account. June has [eleven recorded lines](packages/core/src/services/llm/config/bay07.node.test.ts). A visitor can select a topic, read the transcript or switch views. The [tablet test](scripts/check-tour-mic.mjs) also checks that silent microphone input leaves typing available.
 
-- the 3D avatar, every bundled avatar to pick from in Settings, its body animations, expressions and lip-sync;
-- text chat with the built-in demo responder: scripted answers, not a language model (the session says Scripted);
-- spoken replies with the system voice, where the app's WebView offers speech synthesis.
-
-They start with no connection: the scene's studio lighting is a file that ships with each app, not something
-fetched from a CDN (and if that file ever fails to load, the scene is lit by generated lighting of about the same
-brightness instead of going blank). No API key, server address or analytics ID is built into them.
-
-**With a server**: open Settings, pick **Proxy** and enter your BFF's chat URL (`https://<host>/api/chat`), or
-**Ollama** and your Ollama server's address, then press **Check connection**. The check goes to the server you
+**Model chat.** Open Settings, pick **Proxy** and enter your server’s chat URL (`https://<host>/api/chat`), or select **Ollama** and enter that server’s address. Press **Check connection**. The check goes to the server you
 picked, and chat goes only there. Before the first message, or the first spoken word, the app names where it
 goes and what is sent, and sends nothing until you allow it; Settings withdraws that. Every reply has
 **Report** (the app's own notices do not), which the proxy you chat with receives at `/api/report`.
@@ -348,29 +393,25 @@ goes and what is sent, and sends nothing until you allow it; Settings withdraws 
 - Companion memory works when the BFF you pick has `APP_CISERVER_URL` set
   ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#companion-memory)).
 
-**Not in the apps yet:** WebXR and immersive mode (the system WebViews do not offer it); server speech recognition
-and live talk (a build switches them on with `VITE_STT_REMOTE` and `VITE_TALK_ENABLED`, and the release builds set
-neither); on-device models and the OpenAI-compatible provider (Settings does not offer them in the apps: the WebLLM
-engine ships with the desktop app, but no model has been run in a desktop or mobile app yet, and there is no field for
-an API key); and a switch to the 1970s datacenter diorama, whose props are bundled but which only the website's
-`?env=datacenter-1970s` opens. Server voices work with the proxy in Settings.
+**Platform scope.** Browser WebXR, the desktop and mobile shells, and the separate Unity headset builds have different capabilities. Test immersive input and audio on the [named target](docs/RELEASE-MATRIX.md) before advertising them. Validate the selected provider and voice service separately from the recorded tour.
 
-**Build them yourself:** see [Build targets](#build-targets). iOS has no download: build it with Xcode, as described there.
+See [Build targets](#build-targets) to build a candidate. Check the [App Store listing](https://apps.apple.com/us/app/companion-avatar/id6757939947) for current versions and supported devices.
 
-**Publish a pre-release** with the manual [`native-release.yml`](.github/workflows/native-release.yml) workflow:
+**Build the Android APK** through the [mobile workflow](.github/workflows/mobile-release.yml) and verify the `mobile` channel in the packaged web files. The [desktop and mobile instructions](docs/RELEASE-PIPELINES.md#june-release-inputs) separate the two payloads.
+
+**Rehearse a desktop prerelease** with the manual [`native-release.yml`](.github/workflows/native-release.yml) workflow:
 
 ```bash
 gh workflow run native-release.yml --repo companionintelligence/Companion-Avatar --ref main \
-  -f tag=v0.3.0 -f android_signing=auto -f publish=true
+  -f tag=v1.2.0-rc.2 -f android_signing=skip -f publish=false
 ```
 
 Without `publish=true` the run is a dry run that only attaches the files to it. `android_signing` is `throwaway` (the
 default), `auto` (the release keystore when its secrets are set, else a throwaway key), `keystore` or `skip`.
 The keystore secrets are `AVATAR_KEYSTORE_BASE64`, `AVATAR_KEYSTORE_PASSWORD`, `AVATAR_KEY_ALIAS` and
 `AVATAR_KEY_PASSWORD`. `macos_signing=developer-id` and `windows_signing=azure` sign the desktop installers. The tag
-must be new and match the apps' version (0.2.0 today, in `tauri.conf.json`, `Cargo.toml`, the `package.json` files and
-the Android `versionName`: raise it first for v0.3.0). The store builds for Google Play and iOS are
-`mobile-release.yml`: see [docs/RELEASE-PIPELINES.md](docs/RELEASE-PIPELINES.md).
+must be unused and match the [candidate](release/candidate.json). Confirm the selected ref includes the candidate.
+See [release pipelines](docs/RELEASE-PIPELINES.md) for mobile and desktop packaging.
 
 ## Publishing
 
@@ -380,34 +421,36 @@ workflow with their own credentials. The runbook, with what every channel still 
 
 | Channel | Artifact | How | Where it stands |
 | --- | --- | --- | --- |
-| GitHub pre-release | Every desktop installer and the APK | [`native-release.yml`](.github/workflows/native-release.yml) | v0.2.0 published, unsigned |
-| macOS | dmg, Developer ID signed and notarized | `native-release.yml`, or `apps/desktop/scripts/desktop-notarize.sh` | Written; needs a Developer ID certificate and notary credentials |
-| iOS | App Store and TestFlight build | [`mobile-release.yml`](.github/workflows/mobile-release.yml), or `apps/mobile/scripts/ios-archive.sh` | Archive builds; needs certificate, profile, API key and listing |
-| Android | `.aab` for Google Play | `mobile-release.yml`, or `apps/mobile/scripts/android-release.sh` | Builds and signs; needs the upload key and listing |
+| GitHub pre-release | Desktop installers and optional APK | [`native-release.yml`](.github/workflows/native-release.yml) | v0.3.0 published; see its signing details above |
+| macOS | dmg, Developer ID signed and notarized | `native-release.yml`, or `apps/desktop/scripts/desktop-notarize.sh` | 1.2.0 universal DMG verified locally with notarization and stapling |
+| iOS | App Store and TestFlight build | [`mobile-release.yml`](.github/workflows/mobile-release.yml), or `apps/mobile/scripts/ios-archive.sh` | 1.2 has been in the App Store for iPhone and iPad since December 21, 2026 |
+| Android | `.aab` for Google Play | `mobile-release.yml`, or `apps/mobile/scripts/android-release.sh` | 1.2.0 signed for upload. Draft created. Play enrollment and testing pending |
 | Windows | Signed NSIS and MSI | `native-release.yml`, or `apps/desktop/scripts/desktop-build-windows.mjs` | Needs Azure Artifact Signing or a code-signing certificate |
 | Snap | `avatar-companion` | [`snap-build.yml`](.github/workflows/snap-build.yml) | Written, not built yet; needs `snapcraft register` |
 | Homebrew, Scoop, winget | Cask, manifest, YAML | [`package-manifests.yml`](.github/workflows/package-manifests.yml) | Generated and validated; the cask waits for notarization |
 
 ```bash
-gh workflow run package-manifests.yml --repo companionintelligence/Companion-Avatar --ref main -f tag=v0.2.0
+gh workflow run package-manifests.yml --repo companionintelligence/Companion-Avatar --ref main -f tag=v0.3.0 -f macos_notarized=true
 ```
 
 The files are in the run's artifact, to review and copy into the tap, the bucket and a `winget-pkgs` pull request.
 
 ## Docker / CI Hub
 
-A public multi-arch (amd64 + arm64) image is published to GHCR and used by the CI Hub
-app store as **Avatar Companion**. nginx serves the built web app on internal port **5173**.
+The **Avatar Companion** listing pairs a web container on port **5173** with a separate
+proxy on its private network. For a local preview of Night Shift, select the scripted tour
+explicitly. Use the same verified release candidate tag for both containers. The examples below use the earlier RC1 pair. The [RC2 candidate](release/candidate.json) requires a fresh build and verification of both image digests.
 
 ```bash
-docker run -d -p 8080:5173 ghcr.io/companionintelligence/ci-spatial-companion-webxr:latest
-# open http://localhost:8080
+export AVATAR_TAG=v1.2.0-rc.1
+docker run --rm -p 127.0.0.1:8080:5173 -e APP_LLM_PROVIDER=script \
+  ghcr.io/companionintelligence/ci-spatial-companion-webxr:$AVATAR_TAG
+# Open http://127.0.0.1:8080/?env=retrofutura
 ```
 
-The published image is fully self-contained: with no LLM/TTS backend configured it
-falls back to offline scripted responses (`script` provider), so the avatar, chat,
-and animations work out of the box. Speech audio is disabled unless a TTS backend
-is reachable.
+June's scripted tour includes recorded answers, captions and room sound. Try **Tape drives**
+or **Green screen** and open Chat. This path needs no model, account or microphone.
+Stop the preview before using the same port for model chat.
 
 ### Connecting an LLM/TTS backend
 
@@ -415,24 +458,31 @@ The image reads its LLM/TTS config from **environment variables at container sta
 via `/config.json` (generated by the nginx entrypoint) — no rebuild needed:
 
 ```bash
-docker run -d -p 8080:5173 \
-  -e APP_LLM_PROVIDER=proxy \
+export AVATAR_TAG=v1.2.0-rc.1
+docker network create avatar-demo
+docker run -d --name avatar-backend --network avatar-demo --network-alias proxy \
+  --add-host=host.docker.internal:host-gateway -e APP_UPSTREAM=ollama \
   -e APP_OLLAMA_URL=http://host.docker.internal:11434 \
+  -e APP_OLLAMA_MODEL=gemma3:1b \
+  ghcr.io/companionintelligence/ci-spatial-companion-proxy:$AVATAR_TAG
+docker run --rm --network avatar-demo -p 127.0.0.1:8080:5173 \
+  -e APP_LLM_PROVIDER=proxy \
   -e APP_LLM_MODEL=gemma3:1b \
-  ghcr.io/companionintelligence/ci-spatial-companion-webxr:latest
+  ghcr.io/companionintelligence/ci-spatial-companion-webxr:$AVATAR_TAG
 ```
 
-With `APP_LLM_PROVIDER=proxy`, the browser talks only to the container's built-in
-backend proxy (`/api/chat`), which in turn talks to Ollama — so **no `OLLAMA_ORIGINS`
-CORS config and no public tunnel are needed**. Users can further override the
-URL/model in-app via the **Settings (⚙️)** panel; overrides persist to `localStorage`.
+The example assumes Ollama is reachable from the proxy with the named model installed.
+nginx routes `/api/chat` on the web origin to `proxy:8787`. Keep upstream credentials
+on the proxy. Verify `/api/health` and send a test message before demonstrating model chat.
+After exiting the web container, remove this example's backend with `docker rm -f avatar-backend`
+and its network with `docker network rm avatar-demo`. Browser overrides persist to `localStorage`.
 Precedence: `localStorage` > runtime `/config.json` > build-time `VITE_LLM_*` defaults.
 
 | Env var             | Default                              | Purpose                                                             |
 | -------------------- | ------------------------------------ | -------------------------------------------------------------------- |
-| `APP_LLM_PROVIDER`   | `script`                             | `script`, `ollama`, `mlc`, `openai`, or `proxy` (recommended — routes through the built-in BFF, no CORS needed) |
-| `APP_OLLAMA_URL`     | `http://host.docker.internal:11434`  | Ollama server URL (used by the `proxy`/`ollama` providers)          |
-| `APP_LLM_MODEL`      | `gemma3:1b`                          | Model name                                                          |
+| `APP_LLM_PROVIDER`   | `proxy`                              | Set `script` for the standalone tour. The default needs the companion proxy. |
+| `APP_OLLAMA_URL`     | Empty on web                       | Set the upstream URL on the proxy for Ollama. |
+| `APP_LLM_MODEL`      | Empty for proxy, `gemma3:1b` for direct Ollama | Set the same model as the upstream. |
 | `APP_TTS_MODE`       | `browser`                            | `browser` (speechSynthesis), `pocket`, `local`, or `remote`         |
 | `APP_TTS_VOICE`      | each mode's own                      | The voice to speak with. Unset, `local` uses the Piper voice `en_US-hfc_male-medium`, and `remote` and `headtts` send none, so the proxy's own `APP_TTS_VOICE` decides. `local` takes any id in vits-web's list; another name gets `en_US-hfc_male-medium` and a console warning |
 | `APP_STT_REMOTE`     | `false`                              | `false` uses the browser's speech recognition, which is not on-device on Chromium. `true` sends speech to your proxy's Whisper server. See [Voice input and where the audio goes](#voice-input-and-where-the-audio-goes) |
@@ -510,7 +560,7 @@ the user's machine and must allow the app's origin via CORS (for Ollama set
 - **LLM Integration**: Local (WebLLM, Ollama) and cloud backends
 - **Voice Pipeline**: STT → LLM → TTS with viseme lip sync
 - **WebXR Support**: AR/VR experiences via @react-three/xr
-- **WebGPU Rendering**: Optional high-performance rendering
+- **WebGPU Rendering**: In the vanilla client; the web and Vision Pro apps draw with WebGL
 
 
 ## How it fits together
@@ -561,7 +611,7 @@ The README documents several client targets. Choose the Vision Pro dev server, v
 
 ## License
 
-Companion Avatar is free for noncommercial use under the [PolyForm Noncommercial License 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0). The full text is in [`LICENSE`](LICENSE); common questions are answered in the [License FAQ](docs/License-FAQ.md), or email support@companionintelligence.com.
+This repository is public. Companion Avatar is free for noncommercial use under the [PolyForm Noncommercial License 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0). The full text is in [`LICENSE`](LICENSE); common questions are answered in the [License FAQ](docs/License-FAQ.md), or email support@companionintelligence.com.
 
 The bundled avatars, animations and props are third-party content with their own terms; [NOTICE.md](NOTICE.md) credits each one. On 2026-11-14 the owner stated that Companion Intelligence has permission to redistribute them, and the desktop and Android apps ship them. That permission is Companion Intelligence's; it does not extend to reusing the files elsewhere.
 

@@ -12,6 +12,7 @@ import type { LLMPerformRequest, LLMResponse, LLMStatusUpdate } from './llm/llmT
 import { createReactionFromMessage } from '../integration/reactionIntegration'
 import { useSTTService } from './stt/sttService'
 import { useVADService } from './vad/vadService'
+import { resumeAudioGraph } from './tts/audioGraph'
 import { useTTSService } from './tts/ttsService'
 import { useVisemeService } from './visemes/useVisemeService'
 import { defaultVadConfig, type VADConfig, type VADResult } from './vad/vadConfig'
@@ -161,7 +162,7 @@ export interface AgentService {
     getMessagebyId: (id: ConversationId) => ConversationMessage
 
     // Convenience actions  
-    submitMessage: (message: string) => void
+    submitMessage: (message: string, source?: 'voice') => void
     toggleMicrophone: (isRecording: boolean) => void
     triggerBargein: () => void
 
@@ -197,6 +198,13 @@ export interface AgentService {
     animations: ReturnType<typeof useAnimationService>
   }
 }
+
+/**
+ * Whether the agent is at work: a model is loading, or a turn is under way, from the message to the last word of the reply. A
+ * pause of a slow server is part of the turn. A reply that no voice can speak ends it as well.
+ */
+export const isAtWork = ({ llmLoading, llmThinking, ttsIsSpeaking }: AgentService['state']) =>
+  llmLoading || llmThinking || ttsIsSpeaking
 
 /**
  * Sample rate the VAD emits. `@ricky0123/vad-web` resamples to 16 kHz for Silero
@@ -610,6 +618,7 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
     transcribingRef.current.add(utterance)
     const request = transcribeRemote(audio, VAD_SAMPLE_RATE, {
       language: sttConfig.language.split('-')[0],
+      pcm16: sttConfig.pcm16 === true,
       signal
     })
     const earlier = transcriptsDealtRef.current
@@ -638,14 +647,20 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
       callbacks.onVADResult?.(result)
     },
     onSpeechStart: () => {
-      // The user began speaking: this is when their turn starts, and every
-      // latency number should be measured from here rather than from whenever
-      // the transcript happened to finalize.
-      beginTurn()
+      // Browser recognition can finalize before the detector closes the utterance.
+      if (!sttConfig.remote) beginTurn()
       heardOverReplyRef.current = sttConfig.remote && !appConfig.bargeInEnabled && speakingNow()
       callbacks.onSpeechStart?.()
     },
+    onConfirmedSpeech: () => {
+      // A brief noise must not silence the guide. Interrupt the active answer
+      // once VAD confirms speech, without dropping the incoming transcript.
+      if (appConfig.bargeInEnabled && speakingNow()) turnsRef.current.cancelTurn()
+    },
     onSpeechEnd: (audio: ArrayBuffer) => {
+      // This trace measures processing after the detector closes. Acoustic
+      // end-of-speech latency also includes the detector's silence window.
+      if (sttConfig.remote) beginTurn()
       callbacks.onSpeechEnd?.(audio)
       if (sttConfig.remote) transcribeUtterance(audio)
     },
@@ -711,12 +726,19 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
   }, [appConfig.bargeInEnabled, tts.state.isSpeaking, stt.actions])
 
   // Convenience action implementations
-  const submitMessage = useCallback((message: string) => {
+  // Bundled tour recordings use Web Audio even in browser speech mode. On iOS
+  // the tap may have expired by the time the model and audio fetch complete.
+  const playsBuffer = ttsConfig.mode !== 'browser' || Boolean(ttsConfig.bayTour)
+  const submitMessage = useCallback((message: string, source?: 'voice') => {
     if (!message.trim()) return
-    // A typed turn starts here; a spoken one starts at speech end (below).
-    beginTurn()
+    // Synchronous with the button or key event. Never block the text reply
+    // waiting for an unavailable output device, and never start a microphone.
+    if (playsBuffer && source !== 'voice') void resumeAudioGraph().catch(() => {})
+    // Tap-to-talk starts the clock when the user releases the microphone.
+    if (source === 'voice') markLatency('stt-final')
+    else beginTurn()
     turnsRef.current.startTurn(message.trim(), true)
-  }, [])
+  }, [playsBuffer])
 
   const processUserInput = useCallback(
     (request: LLMPerformRequest) => {
@@ -750,6 +772,22 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
     turnsRef.current.discardVoiceInput()
     turnsRef.current.cancelTurn()
   }, [])
+
+  // WebKit can pause a buffer on backgrounding and resume the old reply when
+  // the visitor returns. Discard the whole turn, including unfinished speech
+  // recognition and queued sentences. A visible event never starts playback.
+  useEffect(() => {
+    if (typeof document === 'undefined') return
+    const onVisibility = () => {
+      if (document.hidden) stopSpeaking()
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('pagehide', stopSpeaking)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('pagehide', stopSpeaking)
+    }
+  }, [stopSpeaking])
 
   // Memoize the services object to prevent unnecessary re-renders
   const services = useMemo(

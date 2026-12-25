@@ -99,17 +99,15 @@ async function waitForFrames(page: Page, count: number, timeoutMs = 60_000): Pro
     })
 }
 
-/** Peak jaw opening observed over the next `frames` rendered frames. */
-async function peakJawOverFrames(page: Page, frames: number): Promise<number> {
-  const start = (await speechDebug(page))?.frame ?? 0
-  let peak = 0
-  for (;;) {
-    const [snap, dbg] = await Promise.all([snapshot(page), speechDebug(page)])
-    peak = Math.max(peak, snap.jawOpen)
-    if ((dbg?.frame ?? 0) - start >= frames) return peak
-    await page.waitForTimeout(60)
-  }
-}
+/**
+ * How far the jaw is open, as something to wait for: `await jaw(page, 'why').toBeLessThan(0.12)`.
+ *
+ * A mouth opens and closes by the clock, so counting frames says too little about it. The first open vowel of
+ * LONG_UTTERANCE comes 1.2 s after the speech starts, which is 70 frames with a graphics card. Without one, five frames
+ * can take 80 ms, with the next one a second later.
+ */
+const jaw = (page: Page, why: string, read = async () => (await snapshot(page)).jawOpen) =>
+  expect.poll(read, { message: why, intervals: [60], timeout: 30_000 })
 
 /** Wait until the speech layer reports a given state. */
 async function waitForSpeechKind(page: Page, kind: SpeechDebug['kind'], timeoutMs = 60_000): Promise<void> {
@@ -181,28 +179,24 @@ test.describe('face compositor', () => {
     const restingJaw = (await snapshot(page)).jawOpen
     await page.evaluate((text) => window.__harness!.speak(text), LONG_UTTERANCE)
     await waitForSpeechKind(page, 'acoustic')
-    const peak = await peakJawOverFrames(page, 8)
 
     // The whole point. A pass here means real decoded audio reached the analyser,
     // the compositor resolved a mouth shape, and it landed on the rig.
-    expect(peak, 'jaw must open measurably while speaking').toBeGreaterThan(0.05)
-    expect(peak).toBeGreaterThan(restingJaw)
+    await jaw(page, 'jaw must open measurably while speaking').toBeGreaterThan(Math.max(0.05, restingJaw))
   })
 
   test('the mouth returns to rest after speech, and emotion gets the lips back', async ({ page }) => {
     await loadHarness(page)
     await page.evaluate((text) => window.__harness!.speak(text), LONG_UTTERANCE)
     await waitForSpeechKind(page, 'acoustic')
-    expect(await peakJawOverFrames(page, 6), 'sanity: the jaw opened before we test that it closes').toBeGreaterThan(0.05)
+    await jaw(page, 'sanity: the jaw opened before we test that it closes').toBeGreaterThan(0.05)
 
     // Wait for the speech layer to stand down, then for the release ramp to run.
     await waitForSpeechKind(page, 'none')
-    await waitForFrames(page, 4)
-    const after = await snapshot(page)
-    expect(after.jawOpen, 'a finished utterance must not leave the jaw hanging open').toBeLessThan(0.12)
+    await jaw(page, 'a finished utterance must not leave the jaw hanging open').toBeLessThan(0.12)
 
-    const jaw = ownerOf(await trace(page), 'jaw')
-    expect(jaw?.exclusive ?? false, 'the mouth claim must be released when speech ends').toBe(false)
+    const owner = ownerOf(await trace(page), 'jaw')
+    expect(owner?.exclusive ?? false, 'the mouth claim must be released when speech ends').toBe(false)
   })
 
   test('the override layer beats every autonomous producer', async ({ page }) => {
@@ -218,8 +212,9 @@ test.describe('face compositor', () => {
     expect(ownerOf(await trace(page), 'jaw')?.winner).toBe('override')
 
     await page.evaluate(() => window.__harness!.clearMorphs())
-    await waitForFrames(page, 4)
-    expect((await snapshot(page)).jawOpen, 'clearing the override releases the key').toBeLessThan(0.2)
+    // clearMorphs empties the mesh as well, so ask the compositor what it still wants there.
+    const wanted = async () => (await trace(page))?.written.jawOpen ?? 0
+    await jaw(page, 'clearing the override releases the key', wanted).toBeLessThan(0.2)
   })
 })
 

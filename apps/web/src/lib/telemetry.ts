@@ -281,7 +281,8 @@ export function isTelemetryEnabled(): boolean {
 // DSN-less build entirely. `import.meta.env.X?.trim()` does NOT fold under
 // rolldown (it does under Rollup) — a shape difference that silently put the
 // whole SDK back into a sibling repo's bundle. Keep this shape.
-const DSN = import.meta.env.VITE_SENTRY_DSN
+// A configured XR path always suppresses the legacy SDK, even when its address is invalid.
+const DSN = import.meta.env.VITE_XR_SENTRY_DSN ? undefined : import.meta.env.VITE_SENTRY_DSN
 
 /**
  * Ask the appliance whether reporting is permitted right now.

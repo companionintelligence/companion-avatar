@@ -69,7 +69,7 @@ export const ReportSheet = ({
 
   let delivery: string
   if (destination) {
-    delivery = `The reply, your reason and your note are sent to ${destination.host}, the server you set up. The reply is then hidden on this device.`
+    delivery = `The reply, your reason and your note are sent to ${destination.host}, ${destination.description ?? 'the server you set up'}. The reply is then hidden on this device.`
   } else if (serverTakesNoReports) {
     delivery =
       'The server you set up takes no reports, so this one is not sent to anyone. The reply is hidden on this device.'

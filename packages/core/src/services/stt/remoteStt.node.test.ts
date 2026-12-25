@@ -56,3 +56,30 @@ describe('transcribeRemote', () => {
     expect((await transcribeRemote(audio, 16000)).text).toBe('spaced')
   })
 })
+
+describe('opt-in microphone transport', () => {
+  it('halves the local payload, clips signed samples and makes exactly one upload', async () => {
+    const fetch = vi.fn(async (_url: string, _init: RequestInit) => Response.json({ text: 'heard' }))
+    vi.stubGlobal('fetch', fetch)
+    const input = Float32Array.from([-2, -0.5, -1 / 32768, 0, 0.5, 2, NaN])
+    const response = await transcribeRemote(input.buffer, 16000, { url: '/api/stt', pcm16: true })
+    expect(response.text).toBe('heard')
+    expect(fetch).toHaveBeenCalledOnce()
+    const [url, init] = fetch.mock.calls[0]
+    expect(url).toBe('/api/stt?sampleRate=16000&encoding=s16le')
+    expect(init.headers).toEqual({ 'Content-Type': 'application/octet-stream' })
+    const pcm = new DataView(init.body as ArrayBuffer)
+    expect(pcm.byteLength).toBe(input.byteLength / 2)
+    expect(Array.from(input, (_, i) => pcm.getInt16(i * 2, true))).toEqual([-32768, -16384, -1, 0, 16384, 32767, 0])
+  })
+
+  it('keeps external proxies on float32 and never sends an aborted recording', async () => {
+    const fetch = vi.fn(async (_url: string, _init: RequestInit) => Response.json({ text: 'heard' }))
+    vi.stubGlobal('fetch', fetch)
+    await transcribeRemote(audio, 16000, { url: 'https://example.invalid/api/stt', pcm16: true })
+    expect(fetch.mock.calls[0][0]).toBe('https://example.invalid/api/stt?sampleRate=16000')
+    expect(fetch.mock.calls[0][1].body).toBe(audio)
+    await transcribeRemote(audio, 16000, { signal: AbortSignal.abort(), url: '/api/stt', pcm16: true })
+    expect(fetch).toHaveBeenCalledOnce()
+  })
+})

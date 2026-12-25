@@ -1,0 +1,66 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { AgentService } from '../../services/useAgent'
+import type { AppConfig } from '../../app/appConfig'
+import { ChatOverlay } from './ChatOverlay'
+
+afterEach(() => vi.unstubAllGlobals())
+
+function setup(coarse: boolean, message = 'Hello') {
+  vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: coarse })))
+  const submitMessage = vi.fn()
+  const agent = { actions: { submitMessage }, state: {} } as unknown as AgentService
+  render(<ChatOverlay config={{ microphone: false } as AppConfig} agent={agent} />)
+  const input = screen.getByRole('textbox')
+  input.focus()
+  fireEvent.change(input, { target: { value: message } })
+  return { input, submitMessage }
+}
+
+describe('chat keyboard on send', () => {
+  it('keeps typing available during startup and silence, then restores the draft after dictation', () => {
+    const submitMessage = vi.fn()
+    const renderMic = (ready: boolean, speech = false) => (
+      <ChatOverlay config={{ microphone: true } as AppConfig} agent={{
+        actions: { submitMessage },
+        state: { vadIsListening: ready, vadIsDetecting: speech, currentTranscript: 'spoken' }
+      } as unknown as AgentService} />
+    )
+    const view = render(renderMic(false))
+    const field = screen.getByRole('textbox') as HTMLTextAreaElement
+    expect(field.readOnly).toBe(false)
+    fireEvent.change(field, { target: { value: 'draft' } })
+    view.rerender(renderMic(true))
+    expect(field.placeholder).toBe('Mic on · Speak or type')
+    expect(field.readOnly).toBe(false)
+    expect(field.value).toBe('draft')
+    view.rerender(renderMic(true, true))
+    expect(field.readOnly).toBe(true)
+    expect(field.value).toBe('draft spoken')
+    view.rerender(renderMic(true))
+    expect(field.value).toBe('draft')
+    fireEvent.click(screen.getByRole('button'))
+    expect(submitMessage).toHaveBeenCalledExactlyOnceWith('draft')
+  })
+
+  it.each(['Return', 'button'])('reveals the avatar on touch after %s', (via) => {
+    const { input, submitMessage } = setup(true)
+    if (via === 'Return') fireEvent.keyPress(input, { key: 'Enter', charCode: 13 })
+    else fireEvent.click(screen.getByRole('button'))
+    expect(submitMessage).toHaveBeenCalledExactlyOnceWith('Hello')
+    expect(document.activeElement).not.toBe(input)
+  })
+  it('keeps desktop keyboard focus for the next turn', () => {
+    const { input, submitMessage } = setup(false)
+    fireEvent.keyPress(input, { key: 'Enter', charCode: 13 })
+    expect(submitMessage).toHaveBeenCalledExactlyOnceWith('Hello')
+    expect(document.activeElement).toBe(input)
+  })
+  it.each([['   ', false, false], ['draft', true, false], ['draft', false, true]] as const)(
+    'preserves unfinished input %s, shift %s, composition %s', (text, shiftKey, isComposing) => {
+      const { input, submitMessage } = setup(true, text)
+      fireEvent.keyPress(input, { key: 'Enter', charCode: 13, shiftKey, isComposing })
+      expect(submitMessage).not.toHaveBeenCalled()
+      expect(document.activeElement).toBe(input)
+    })
+})

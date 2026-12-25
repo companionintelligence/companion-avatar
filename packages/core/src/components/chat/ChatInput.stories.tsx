@@ -59,7 +59,7 @@ const StatefulChatInput = (args: React.ComponentProps<typeof ChatInput>) => {
 }
 
 /**
- * While the mic is on, the field shows the live transcript and is read-only: typing changes
+ * During an utterance, the field shows the live transcript and is read-only. Typing changes
  * neither the text nor the parent's message.
  */
 export const IgnoresTypingWhileRecording: Story = {
@@ -70,6 +70,17 @@ export const IgnoresTypingWhileRecording: Story = {
     await userEvent.type(textarea, 'hello')
     await expect(textarea).toHaveValue('remind me to')
     await expect(args.onMessageChange).not.toHaveBeenCalled()
+  }
+}
+
+export const ReadyBetweenUtterances: Story = {
+  args: { isRecording: true, vadListening: true },
+  render: (args) => <StatefulChatInput {...args} />,
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.type(canvas.getByPlaceholderText('Mic on · Speak or type'), 'Tape drives')
+    await userEvent.click(canvas.getByRole('button'))
+    await expect(args.onSubmit).toHaveBeenCalledWith('Tape drives')
   }
 }
 

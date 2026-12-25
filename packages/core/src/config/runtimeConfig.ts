@@ -42,12 +42,17 @@ export async function loadRuntimeConfig(url = '/config.json'): Promise<RuntimeAp
     return cached
   }
 
+  // A stalled config fetch (including its response body) must not block first paint.
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), 3500)
   try {
-    const res = await fetch(url, { cache: 'no-store' })
+    const res = await fetch(url, { cache: 'no-store', signal: controller.signal })
     const contentType = res.headers.get('content-type') ?? ''
     cached = res.ok && contentType.includes('json') ? ((await res.json()) as RuntimeAppConfig) : {}
   } catch {
     cached = {}
+  } finally {
+    clearTimeout(timeout)
   }
   return cached
 }

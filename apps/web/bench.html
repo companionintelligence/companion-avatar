@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#041620" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="robots" content="noindex" />
+    <!-- What is measured stays on the device: the browser refuses every request to another address. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="connect-src 'self' blob: data:; img-src 'self' blob: data:; media-src 'self' blob: data:; font-src 'self' data:; frame-src 'none'; form-action 'none'"
+    />
+    <title>Companion Avatar: device test</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <!-- See index.html: three's WebGPU build needs this on a plain HTTP address. -->
+    <script>
+      if (typeof self !== 'undefined' && !self.GPUShaderStage) {
+        self.GPUShaderStage = { VERTEX: 1, FRAGMENT: 2, COMPUTE: 4 };
+      }
+    </script>
+    <!-- The page carries the machine room and no other. A native app would open on June's room. -->
+    <script>
+      const address = new URL(location.href);
+      address.searchParams.set('env', 'datacenter-1970s');
+      history.replaceState(null, '', address);
+    </script>
+    <script type="module" src="/src/bench.tsx"></script>
+  </body>
+</html>

@@ -16,8 +16,9 @@ import type { ResolvedConfig } from '../config.js'
  */
 
 export interface SttRequest {
-  /** 32-bit float PCM mono, as the browser VAD captures it. */
+  /** Mono little-endian PCM. Existing clients send float32 by default. */
   audio: ArrayBuffer
+  encoding?: 'f32le' | 's16le'
   sampleRate: number
   language?: string
 }
@@ -32,17 +33,11 @@ export interface SttAdapter {
   health(): Promise<{ ok: boolean; detail?: string }>
 }
 
-/**
- * Wrap raw float PCM in a WAV container.
- *
- * The VAD hands us bare samples, and every Whisper server expects a decodable
- * container — posting raw floats gets a 400 that says nothing about why. 32-bit
- * float WAV (format 3) avoids a quantisation pass we would only be doing to
- * satisfy the file header.
- */
-export function pcmToWav(pcm: ArrayBuffer, sampleRate: number): Uint8Array<ArrayBuffer> {
-  const samples = new Float32Array(pcm)
-  const dataBytes = samples.length * 4
+// Preserve the submitted samples all the way to Whisper. No decode/re-encode at the proxy.
+export function pcmToWav(pcm: ArrayBuffer, sampleRate: number, encoding: SttRequest['encoding'] = 'f32le'): Uint8Array<ArrayBuffer> {
+  const width = encoding === 's16le' ? 2 : 4
+  const dataBytes = pcm.byteLength
+  if (dataBytes % width) throw new Error('Incomplete PCM sample')
   const buffer = new ArrayBuffer(44 + dataBytes)
   const out = new Uint8Array(buffer)
   const view = new DataView(buffer)
@@ -56,17 +51,55 @@ export function pcmToWav(pcm: ArrayBuffer, sampleRate: number): Uint8Array<Array
   ascii(8, 'WAVE')
   ascii(12, 'fmt ')
   view.setUint32(16, 16, true)
-  view.setUint16(20, 3, true) // IEEE float
+  view.setUint16(20, width === 2 ? 1 : 3, true) // Signed PCM or IEEE float
   view.setUint16(22, 1, true) // mono
   view.setUint32(24, sampleRate, true)
-  view.setUint32(28, sampleRate * 4, true)
-  view.setUint16(32, 4, true)
-  view.setUint16(34, 32, true)
+  view.setUint32(28, sampleRate * width, true)
+  view.setUint16(32, width, true)
+  view.setUint16(34, width * 8, true)
   ascii(36, 'data')
   view.setUint32(40, dataBytes, true)
 
-  new Float32Array(buffer, 44).set(samples)
+  out.set(new Uint8Array(pcm), 44)
   return out
+}
+
+function transcriptionForm(req: SttRequest, model: string): FormData {
+  const wav = pcmToWav(req.audio, req.sampleRate, req.encoding)
+  const form = new FormData()
+  form.append('file', new Blob([wav], { type: 'audio/wav' }), 'speech.wav')
+  form.append('model', model)
+  if (req.language) form.append('language', req.language)
+  return form
+}
+
+// Only the server entry point may prepare local ASR. Never exercise a hosted
+// transcription account or use a previous visitor's audio to prime the model.
+const localWhisper = new Set([
+  'localhost', '127.0.0.1', '[::1]', 'host.docker.internal', 'whisper', 'faster-whisper', 'speaches', 'ci-whisper'
+])
+
+export async function warmLocalAsr(cfg: ResolvedConfig): Promise<void> {
+  if (process.env.APP_WARM_LOCAL_ASR !== 'true') return
+  try {
+    const url = new URL(cfg.sttUrl)
+    if (
+      !['http:', 'https:'].includes(url.protocol) || !localWhisper.has(url.hostname) ||
+      url.username || url.password || /[?#]/.test(cfg.sttUrl) ||
+      !Number.isSafeInteger(cfg.requestTimeoutMs) || cfg.requestTimeoutMs <= 0
+    ) return
+    const silence = new Float32Array(8000)
+    const response = await fetch(cfg.sttUrl + '/v1/audio/transcriptions', {
+      method: 'POST',
+      body: transcriptionForm({ audio: silence.buffer, sampleRate: 16000 }, cfg.sttModel),
+      redirect: 'error',
+      credentials: 'omit',
+      signal: AbortSignal.timeout(Math.min(15000, cfg.requestTimeoutMs))
+    })
+    await response.body?.cancel()
+  } catch {
+    // This single attempt is optional. Normal recognition stays available.
+  }
 }
 
 export function createWhisperAdapter(cfg: ResolvedConfig): SttAdapter {
@@ -76,12 +109,7 @@ export function createWhisperAdapter(cfg: ResolvedConfig): SttAdapter {
     name: 'whisper',
 
     async transcribe(req: SttRequest, signal: AbortSignal): Promise<SttResult> {
-      const wav = pcmToWav(req.audio, req.sampleRate)
-      const form = new FormData()
-      form.append('file', new Blob([wav], { type: 'audio/wav' }), 'speech.wav')
-      form.append('model', cfg.sttModel)
-      if (req.language) form.append('language', req.language)
-
+      const form = transcriptionForm(req, cfg.sttModel)
       let res: Response
       try {
         res = await fetch(`${base}/v1/audio/transcriptions`, { method: 'POST', body: form, signal })

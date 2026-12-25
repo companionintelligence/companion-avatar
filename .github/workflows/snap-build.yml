@@ -24,8 +24,6 @@ on:
           - none
           - edge
           - beta
-          - candidate
-          - stable
 
 permissions:
   contents: read
@@ -47,6 +45,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Check the native candidate
+        run: node apps/mobile/scripts/check-release.mjs
+
+      - name: Validate the channel and stage the public project in the temporary recipe
+        env:
+          XR_SENTRY_DSN: ${{ vars.XR_SENTRY_DSN }}
+        run: node apps/desktop/scripts/snap-inputs.mjs
+
       - uses: snapcore/action-build@3bdaa03e1ba6bf59a65f84a751d943d549a54e79 # v1
         id: build
 
@@ -62,6 +68,8 @@ jobs:
             grep -Fq "squashfs-root/$path" "$RUNNER_TEMP/snap.txt" || { echo "::error::$path is not in the snap."; exit 1; }
           done
           grep -Eq 'THIRD-PARTY-NOTICES\.txt' "$RUNNER_TEMP/snap.txt" || { echo "::error::The third-party notices are not in the snap."; exit 1; }
+          grep -Fq '/LICENSE.txt' "$RUNNER_TEMP/snap.txt"
+          sha256sum "$SNAP_FILE"
           ls -la "$SNAP_FILE"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

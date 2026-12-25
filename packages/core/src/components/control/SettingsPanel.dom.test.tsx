@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { SettingsPanel } from './SettingsPanel'
 import { AvatarState, AVATAR_SELECTION_STORAGE_KEY } from '../scene/avatar/avatarState'
 import { LLMSettingsState, TTSSettingsState } from '../../config/settingsStore'
-import { TTS_OVERRIDES_KEY } from '../../config/appConfigService'
+import { readLocalOverrides, TTS_OVERRIDES_KEY, writeLocalOverrides } from '../../config/appConfigService'
 import { reportDestination } from '../../services/report/reportReply'
 import { PersonalitySettingsState } from '../../services/animation/personalityState'
 import { PERSONALITY_STORAGE_KEY } from '../../services/animation/personalityState'
@@ -92,7 +92,7 @@ describe('SettingsPanel layout', () => {
     screen.getByRole('button', { name: 'Check connection' }).click()
 
     await waitFor(() =>
-      expect(screen.getByRole('status')).toHaveTextContent('Chat is reachable, but voice is unavailable.')
+      expect(screen.getByRole('status')).toHaveTextContent('Chat is connected. Server speech is unavailable. Device voices can still work.')
     )
     expect(screen.getByRole('status')).toHaveTextContent('Chat: reachable')
     expect(screen.getByRole('status')).toHaveTextContent('Memory: not configured')
@@ -130,6 +130,16 @@ describe('SettingsPanel layout', () => {
     expect(screen.getByLabelText('Custom avatar URL')).toHaveAttribute('inputmode', 'url')
   })
 
+  it('describes limited face rigs without changing the selection identifiers', () => {
+    render(<SettingsPanel isOpen onClose={vi.fn()} />)
+    const select = screen.getByLabelText('Character') as HTMLSelectElement
+    const labels = Object.fromEntries([...select.options].map((option) => [option.value, option.text]))
+    for (const name of ['Maya', 'Scout']) expect(labels[name]).toBe(name + ' · body motion only')
+    expect(labels.Erik).toBe('Erik · basic mouth motion')
+    for (const name of ['Liam', 'Liam CES', 'Brit']) expect(labels[name]).toBe(name)
+    expect(labels['Rocketbox Female 07']).toBe('Rocketbox Female 07')
+  })
+
   it('offers the Green Orb in the Character list, and choosing it selects the orb', async () => {
     const before = AvatarState.get().selectedModel
     try {
@@ -160,6 +170,14 @@ describe('SettingsPanel layout', () => {
   })
 
   // A custom avatar that could not load is replaced by the default (AvatarBoundary); Settings says why.
+  // The scene is drawn with WebGL whatever the setting, so its switch changed nothing.
+  it('has no switch for WebGPU', () => {
+    render(<SettingsPanel isOpen onClose={vi.fn()} />)
+    expect(screen.getAllByRole('switch')).not.toHaveLength(0)
+    expect(screen.queryByRole('switch', { name: /webgpu/i })).toBeNull()
+    expect(screen.queryByText('Graphics')).toBeNull()
+  })
+
   it('says which avatar could not load, until another is chosen', async () => {
     const before = AvatarState.get()
     try {
@@ -178,12 +196,11 @@ describe('SettingsPanel layout', () => {
     }
   })
 
-  it('merges the two Mixamo labels that point to one avatar asset', () => {
+  it('lists the Mixamo asset once under its catalog name', () => {
     render(<SettingsPanel isOpen onClose={vi.fn()} />)
     const character = screen.getByLabelText('Character') as HTMLSelectElement
     const builtIn = [...character.querySelectorAll('optgroup[label="Built-in GLB and VRM"] option')]
-    expect(builtIn.map((option) => option.textContent)).toContain('Anselm / RPM Mixamo T-Pose')
-    expect(builtIn.map((option) => option.textContent)).not.toContain('RPM Mixamo T-Pose')
+    expect(builtIn.filter((option) => option.textContent === 'RPM Mixamo T-Pose')).toHaveLength(1)
     expect(builtIn).toHaveLength(24)
   })
 
@@ -422,6 +439,50 @@ describe('SettingsPanel in the apps', () => {
     render(<SettingsPanel isOpen onClose={vi.fn()} />)
 
     expect(screen.getByLabelText('LLM provider')).toHaveValue('openai')
+    expect(providers()).not.toContain('mlc')
+  })
+
+  it('lets a user return to the saved option before committing a provider change', async () => {
+    inApp()
+    LLMSettingsState.set({ ...saved, llm_provider: 'openai' })
+    render(<SettingsPanel isOpen onClose={vi.fn()} />)
+    const select = screen.getByLabelText('LLM provider')
+    await userEvent.selectOptions(select, 'script')
+    await userEvent.selectOptions(select, 'openai')
+    expect(select).toHaveValue('openai')
+    expect(providers()).not.toContain('mlc')
+  })
+
+  it('restores the same desktop model after saving a stop on the scripted tour', async () => {
+    vi.stubGlobal('__TAURI_INTERNALS__', {})
+    LLMSettingsState.set({ ...saved, llm_provider: 'mlc', mlc_model: 'saved-local-model' })
+    const view = render(<SettingsPanel isOpen onClose={vi.fn()} />)
+    await userEvent.selectOptions(screen.getByLabelText('LLM provider'), 'script')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(readLocalOverrides()).toMatchObject({ llm_provider: 'script', mlc_model: 'saved-local-model' })
+    view.unmount()
+    render(<SettingsPanel isOpen onClose={vi.fn()} />)
+    expect(screen.getByLabelText('LLM provider')).toHaveValue('script')
+    await userEvent.selectOptions(screen.getByLabelText('LLM provider'), 'mlc')
+    expect(screen.getByText(/Save and restart/)).toBeVisible()
+    expect(screen.getByDisplayValue('saved-local-model')).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(readLocalOverrides()).toMatchObject({ llm_provider: 'mlc', mlc_model: 'saved-local-model' })
+  })
+
+  it('keeps a new desktop install free of unsupported choices', () => {
+    vi.stubGlobal('__TAURI_INTERNALS__', {})
+    LLMSettingsState.set({ ...saved, llm_provider: 'script' })
+    render(<SettingsPanel isOpen onClose={vi.fn()} />)
+    expect(providers()).not.toContain('mlc')
+    expect(providers()).not.toContain('openai')
+  })
+
+  it('does not enable a dormant WebLLM model in the mobile shell', () => {
+    inApp()
+    writeLocalOverrides({ mlc_model: 'saved-local-model' })
+    LLMSettingsState.set({ ...saved, llm_provider: 'script' })
+    render(<SettingsPanel isOpen onClose={vi.fn()} />)
     expect(providers()).not.toContain('mlc')
   })
 

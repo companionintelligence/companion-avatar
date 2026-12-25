@@ -1,9 +1,12 @@
 # Publishing Companion Avatar
 
+> For June use the [current release rehearsal](RELEASE-JUNE.md) and [distribution matrix](RELEASE-MATRIX.md). The dates and completed releases in this older record apply only to those versions.
+
 Where each build goes, what is ready, and what only the owner can supply. Nothing in this repository
 signs with a release key, notarizes, uploads or submits anything on its own: every step below that
-does is a person running a command or a workflow with their own credentials. Checked on 2026-12-09
-against `main` at `9877d8a`; the iOS store build was prepared in the 2026-12-09 release worktree.
+does is a person running a command or a workflow with their own credentials. Store status was checked
+on 2026-12-09 against `main` at `9877d8a`; the GitHub release rows were refreshed on 2026-12-14.
+The iOS store build was prepared in the 2026-12-09 release worktree.
 [DEVICE-QA.md](DEVICE-QA.md) says what was run on devices.
 
 Store-by-store detail that predates this page stays where it is:
@@ -19,15 +22,15 @@ The manual release workflows, their dry-run defaults and the secrets they read a
 
 | Channel | What ships | Built by | Ready | Missing |
 | --- | --- | --- | --- | --- |
-| GitHub pre-release | Windows NSIS and MSI, macOS dmg, Linux deb and rpm, Android APK, notices, `SHA256SUMS.txt` | `native-release.yml` | v0.2.0 is published (2026-11-15) | Nothing is signed for distribution: Windows unsigned, macOS ad-hoc, APK on a throwaway key unless the keystore secrets are set |
-| macOS, direct | dmg, Developer ID signed, notarized, stapled | `apps/desktop/scripts/desktop-notarize.sh`, or `native-release.yml` with `macos_signing=developer-id` | Script written, and its environment check runs (it reports what is missing and signs nothing). The build Mac's keychain holds the Developer ID Application identity | `APPLE_SIGNING_IDENTITY` set, and notary credentials: an App Store Connect API key, or an Apple ID with an app-specific password. Notarizing sends the app to Apple, so it waits for the owner |
-| Mac App Store | Sandboxed `.pkg` | Not scripted | Entitlements file exists. The build Mac's keychain holds Apple Distribution and "3rd Party Mac Developer Installer" identities | A scripted `productbuild` and upload, a sandbox review, an App Store Connect record for the Mac app, and an answer to guideline 4.2 |
+| GitHub pre-release | Windows NSIS and MSI, macOS dmg, Linux deb and rpm, Android APK, notices, `SHA256SUMS.txt` | `native-release.yml` and manual release assembly | [v0.3.0](https://github.com/companionintelligence/Companion-Avatar/releases/tag/v0.3.0) is published (2026-12-14) | Windows and Linux unsigned; Android APK uses a temporary key. The release notes record how the assets were assembled and checked |
+| macOS, direct | dmg, Developer ID signed, notarized, stapled | `apps/desktop/scripts/desktop-notarize.sh`, or `native-release.yml` with `macos_signing=developer-id` | v0.3.0 universal DMG signed, notarized and stapled ([release](https://github.com/companionintelligence/Companion-Avatar/releases/tag/v0.3.0)) | New releases still require a Developer ID identity and notary credentials |
+| Mac App Store | Sandboxed `.pkg` | [Mac build helper](../apps/desktop/STORE-BUILDS.md#mac) | Separate local preflight for Store and TestFlight | Confirm app identity, profile, sandbox and review eligibility |
 | iOS | App Store or TestFlight build | `apps/mobile/scripts/ios-store-build.sh` | Signed build 494202 uploaded and attached to iOS 1.0 in App Store Connect | App Privacy, app-specific privacy policy, iPhone and iPad validation, screenshots, and review submission |
 | Google Play | `.aab` | `apps/mobile/scripts/android-release.sh` | Release AAB and APK build, sign, pass the 16 KB check ([DEVICE-QA.md](DEVICE-QA.md)) | Upload keystore, Play App Signing, listing, data safety form, privacy policy |
 | Windows, direct | NSIS `.exe` and `.msi`, Authenticode signed | `native-release.yml` with `windows_signing=azure`, or `apps/desktop/scripts/desktop-build-windows.mjs` on Windows | CI builds both unsigned | Azure Artifact Signing or a code-signing certificate (`WINDOWS_CERTIFICATE_THUMBPRINT`); without either SmartScreen warns |
-| Microsoft Store | A signed `.exe` or `.msi`, submitted as a Win32 app. No MSIX is produced | Not scripted | Not ready: the app executable inside the installers is unsigned, and they download WebView2 ([RELEASE-PIPELINES.md](RELEASE-PIPELINES.md#windows)) | A build with every executable signed and the offline WebView2 installer, then a Partner Center account |
+| Microsoft Store | MSIX candidate | [Windows workflow](../.github/workflows/windows-store.yml) | Manifest fixture checked | Partner Center identity, Windows build, WACK and flight |
 | Snap Store | `avatar-companion` snap, strict confinement | `snap-build.yml` | `snap/snapcraft.yaml` written and checked against the app. **Never built**: `snapcraft` does not run on macOS, so the first build is the workflow. The name `avatar-companion` was free on 2026-11-24 | `snapcraft register`, store credentials as a secret, a first build and a run on a real desktop |
-| Homebrew | Cask `avatar-companion` in `companionintelligence/homebrew-tap` | `package-manifests.yml` | Cask generated and loads in Homebrew | A notarized macOS build. Until then the file is marked NOT PUBLISHABLE |
+| Homebrew | Cask `avatar-companion` in `companionintelligence/homebrew-tap` | `package-manifests.yml` | v0.3.0 has a notarized macOS DMG; no new cask publication is verified here | Generate the v0.3.0 cask from its checksums, test installation and submit it for review |
 | Scoop | `avatar-companion.json` in `companionintelligence/scoop-bucket` | `package-manifests.yml` | Manifest generated, valid against Scoop's schema | A run on Windows (never installed); the unsigned installer will trip SmartScreen |
 | winget | Three YAML files, a pull request to `microsoft/winget-pkgs` | `package-manifests.yml` | Files generated, valid against the winget 1.10.0 schemas | `winget validate` and a sandbox install on Windows, then the pull request |
 | deb, rpm | The CI packages, downloaded from the release | `native-release.yml` | Built and inspected by CI | No apt or dnf repository hosts them |
@@ -54,7 +57,7 @@ Not prepared: Chocolatey, Flatpak and the AUR.
 
    ```bash
    gh workflow run native-release.yml --repo companionintelligence/Companion-Avatar \
-     --ref main -f tag=v0.3.0 -f android_signing=auto -f publish=true
+     --ref main -f tag=vX.Y.Z -f android_signing=auto -f publish=true
    ```
 
    `-f macos_signing=developer-id` and `-f windows_signing=azure` sign the desktop installers
@@ -90,8 +93,7 @@ disk image.
 
 The Mac App Store is a different build (sandboxed, signed with the Apple Distribution identity,
 packaged with `productbuild` into a `.pkg` signed by an installer identity, which the build Mac has) and
-is not scripted. The Mac App Store reviews against guideline 4.2, minimum functionality, and the shell's
-only native behaviour is opening links in the system browser.
+uses [macos-appstore.sh](../apps/desktop/scripts/macos-appstore.sh). Test the sandbox and native features before review.
 
 ### iOS
 
@@ -137,6 +139,8 @@ testing track.
 
 ### Windows
 
+For Microsoft Store MSIX preparation use the [dedicated packaging instructions](../apps/desktop/STORE-BUILDS.md). The following applies to direct installers.
+
 CI builds the unsigned installers, and `native-release.yml` with `windows_signing=azure` signs them
 with Azure Artifact Signing (the installers only, not the executable inside). To sign on your own, run
 `node apps/desktop/scripts/desktop-build-windows.mjs` on a Windows machine with the certificate
@@ -167,7 +171,7 @@ Copy the generated files into place, review them, and open a pull request in eac
 
 | File | Goes to |
 | --- | --- |
-| `homebrew/Casks/avatar-companion.rb` | `Casks/` in `companionintelligence/homebrew-tap`. Not before the macOS app is notarized. |
+| `homebrew/Casks/avatar-companion.rb` | `Casks/` in `companionintelligence/homebrew-tap`, after generating the v0.3.0 cask from its release checksums and testing installation. |
 | `scoop/avatar-companion.json` | The root of `companionintelligence/scoop-bucket`, beside the other manifests. |
 | `winget/CompanionIntelligence.AvatarCompanion*.yaml` | `manifests/c/CompanionIntelligence/AvatarCompanion/<version>/` in a fork of `microsoft/winget-pkgs`. |
 

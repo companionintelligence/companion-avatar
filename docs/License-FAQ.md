@@ -2,7 +2,7 @@
 
 ### Can you summarize what CI Spatial Companion's license allows?
 
-The license grants free rights to use, modify, and redistribute CI Spatial Companion source code for personal or nonprofit purposes. The intent is to stay permissive for those uses while limiting commercial abuse of Companion Intelligence products.
+The license grants free rights to use, modify, and redistribute CI Spatial Companion source code for any noncommercial purpose. The intent is to stay permissive for those uses while limiting commercial abuse of Companion Intelligence products.
 
 CI Spatial Companion is the Companion Intelligence WebXR/WebSpatial 3D avatar companion client.
 
@@ -10,7 +10,7 @@ CI Spatial Companion uses the [PolyForm Noncommercial License 1.0.0](https://pol
 
 ### What freedoms do you have as a CI Spatial Companion user?
 
-If you use CI Spatial Companion for personal or nonprofit purposes, you can view, modify, and redistribute the source under the same license terms, subject to the PolyForm Noncommercial restrictions.
+If you use CI Spatial Companion for a noncommercial purpose, you can view, modify, and redistribute the source under the same license terms, subject to the PolyForm Noncommercial restrictions.
 
 ### Can I fork CI Spatial Companion?
 

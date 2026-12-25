@@ -1,3 +1,4 @@
+import { inBay07, tourReply } from '../config/bay07'
 import { DIRECTED_RESPONSES_URL } from '../config/llmConfig'
 import { readLatestInterrupt } from '../llmInterrupt'
 import type { LLMParams, LLMResult } from '../llmTypes'
@@ -107,10 +108,10 @@ export async function llmDirected(params: LLMParams): Promise<LLMResult> {
 
   try {
     // Load responses
-    const config = await loadDirectedResponses()
-
-    // Find matching response
-    const directedResponse = findResponse(userMessage, config) || getDefaultResponse(config)
+    const config = inBay07() ? null : await loadDirectedResponses()
+    const directedResponse = config
+      ? findResponse(userMessage, config) || getDefaultResponse(config)
+      : { response: tourReply(userMessage) }
 
     if (!directedResponse) {
       setThinking?.(false)
@@ -128,13 +129,14 @@ export async function llmDirected(params: LLMParams): Promise<LLMResult> {
         break
       }
 
-      const sentence = sentences[i].trimEnd()
-      fullResponse += (i > 0 ? '. ' : '') + sentence
+      const sentence = sentences[i].trim()
+      fullResponse += (i > 0 ? ' ' : '') + sentence
 
       if (responseCallback) {
         responseCallback({
           text: fullResponse,
-          breath: sentence,
+          // The transcript concatenates breaths verbatim. Keep its word boundary.
+          breath: (i > 0 ? ' ' : '') + sentence,
           ready: true,
           final: i === sentences.length - 1,
           interrupt,

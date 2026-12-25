@@ -85,8 +85,8 @@ describe('MorphTargetFaceRig', () => {
 describe('MorphTargetFaceRig — a viseme on a head with no viseme morphs', () => {
   const OPEN_AA = VISEME_TO_ARKIT.aa.jawOpen
 
-  it('opens a one-morph head, the way Brit, Liam and Liam CES are built', () => {
-    // These three catalog avatars ship `mouthOpen` and `mouthSmile` and nothing else. The
+  it('opens a one-morph head, the way Brit, Liam and Liam CES were built', () => {
+    // These three catalog avatars had `mouthOpen` and `mouthSmile` and nothing else. The
     // timed lip-sync tiers publish only `viseme:` keys, which used to reach no morph here.
     const m = mesh(['mouthOpen', 'mouthSmile'])
     const rig = new MorphTargetFaceRig([m])
@@ -401,5 +401,32 @@ describe('VrmExpressionFaceRig', () => {
     const rig = new VrmExpressionFaceRig(manager)
     expect(rig.has('jawOpen')).toBe(true) // folds to aa
     expect(rig.has('tongueOut')).toBe(false)
+  })
+})
+
+describe('shared legacy expressions', () => {
+  it.each([
+    ['mouthSmile', 'mouthSmileLeft', 'mouthSmileRight'],
+    ['eyesClosed', 'eyeBlinkLeft', 'eyeBlinkRight'],
+    ['Blink', 'eyeBlinkRight', 'eyeBlinkLeft']
+  ])('holds %s until both sides release it', (alias, left, right) => {
+    const m = mesh([alias])
+    const rig = new MorphTargetFaceRig([m])
+    expect(rig.has(left)).toBe(true)
+    rig.write(left, 0.85)
+    rig.write(right, 0.2)
+    expect(valueOf(m, alias)).toBeCloseTo(0.85)
+    rig.write(left, 0)
+    expect(valueOf(m, alias)).toBeCloseTo(0.2)
+    rig.write(right, 0)
+    expect(valueOf(m, alias)).toBe(0)
+  })
+
+  it('keeps asymmetric smiles independent on a full rig', () => {
+    const m = mesh(['mouthSmile', 'mouthSmileLeft', 'mouthSmileRight'])
+    const rig = new MorphTargetFaceRig([m])
+    rig.write('mouthSmileLeft', 0.75)
+    rig.write('mouthSmileRight', 0.25)
+    expect(m.morphTargetInfluences).toEqual([0, 0.75, 0.25])
   })
 })

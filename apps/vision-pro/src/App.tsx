@@ -1,14 +1,26 @@
+import { SpatialGuide } from './SpatialGuide'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSimpleStore } from '@hexafield/simple-store/react'
 import { ConversationMachine, toDisplayStatus } from '@ci-avatar/engine'
 
 import {
   Viewport3D,
+  AvatarCaptionOverlay,
+  tourPlayback,
+  type SceneConfig,
+  inBay07,
+  useJuneTalk,
   ChatOverlay,
   ChatPanel,
   LogoOverlay,
   ControlOverlay,
   OnboardingOverlay,
+  ConsentSheet,
+  ReportSheet,
+  appReportDestination,
+  askConsent,
+  useVoiceBlocked,
+  voiceDestination,
   useAgent,
   useRememberedConnection,
   useResponsiveLayout,
@@ -17,30 +29,29 @@ import {
   TTSSettingsState,
   STTSettingsState,
   setConversationStatus,
+  AT_REST,
+  turnEvents,
   type AppConfig,
   defaultVadConfig,
   defaultTTSConfig,
   defaultSTTConfig,
   defaultLLMConfig,
-  sceneConfig,
-  useHasWebGPU,
+  sceneInAddress,
   detectSurfaceSync,
-  presetFor,
   type SceneActions,
   type XRStore,
   type ActivationState,
   type ConversationStatus,
   type LLMConfig,
   type TTSConfig,
-  type STTConfig
+  type STTConfig,
+  type ConversationMessage
 } from '@ci-avatar/core'
 
-// Surface-aware render budget: on the WebSpatial Vision Pro container the UA matches
-// `visionOS|WebSpatial`, so this resolves to the vision-pro preset (DPR 1, foveation).
-// The same build falls back to desktop/mobile presets elsewhere.
-const surface = detectSurfaceSync()
-const renderPreset = presetFor(surface)
-const isSpatial = surface === 'vision-pro'
+// The WebSpatial Vision Pro container says `visionOS|WebSpatial` in its user agent. The same build runs in other browsers too.
+const isSpatial = detectSurfaceSync() === 'vision-pro'
+
+const sceneConfig = sceneInAddress()
 
 // Module-local: only `App` is imported from this file (see main.tsx).
 const config = {
@@ -59,7 +70,10 @@ const config = {
  * turns overlays into panels you can look past. Off-device the attribute is inert
  * and the CSS variable is unused, so the browser build is unchanged.
  */
-const PANEL_DEPTH = { chat: 24, controls: 40, logo: 8 } as const
+const PANEL_DEPTH = { chat: 24, controls: 40, logo: 8, sheet: 56 } as const
+
+/** Where the Report control posts: the address the build names in REPORT_ENDPOINT (vite.config.ts). */
+const reportTarget = appReportDestination(__REPORT_ENDPOINT__)
 
 const ONBOARDED_KEY = 'ci_avatar_onboarded'
 
@@ -94,6 +108,12 @@ function markOnboarded(): void {
 }
 
 export const App = () => {
+  const tour = inBay07()
+  const [controlsOpen, setControlsOpen] = useState(!tour)
+  const [chatOpen, setChatOpen] = useState(!tour)
+  const [framing, setFraming] = useState<NonNullable<SceneConfig['bayFraming']>>('room')
+  const activeSceneConfig = useMemo(() =>
+    tour ? { ...sceneConfig, environment: 'retrofutura' as const, bayFraming: framing } : sceneConfig, [tour, framing])
   useResponsiveLayout()
 
   const xrStore = useRef<XRStore | null>(null)
@@ -112,7 +132,8 @@ export const App = () => {
   const [showOnboarding, setShowOnboarding] = useState(false)
   const [activationState, setActivationState] = useState<ActivationState>('unverified')
   // As in apps/web: no Check connection after a relaunch for the demo or a server checked before.
-  useRememberedConnection(llmSettings, setActivationState)
+  const localGuide = tour && llmSettings.llm_provider === 'proxy' && llmSettings.proxy_url === '/api/chat' && sttSettings.remote
+  useRememberedConnection(llmSettings, setActivationState, localGuide)
   const setXRStore = useCallback((store: XRStore) => {
     xrStore.current = store
   }, [])
@@ -124,7 +145,8 @@ export const App = () => {
         ...llmSettings,
         activation_state: activationState
       },
-      tts: ttsSettings,
+      tts: tour && ttsSettings.mode === 'browser' && !ttsSettings.voice
+        ? { ...ttsSettings, voice: 'female', bayTour: llmSettings.llm_provider === 'script' } : ttsSettings,
       stt: sttSettings,
       autoSubmitEnabled: appState.autoSubmitEnabled,
       bargeInEnabled: appState.bargeInEnabled,
@@ -135,6 +157,7 @@ export const App = () => {
     }),
     [
       activationState,
+      tour,
       appState.autoSubmitEnabled,
       appState.bargeInEnabled,
       appState.microphone,
@@ -150,17 +173,49 @@ export const App = () => {
     onMicUnavailable: () => AppConfigState.set((prev) => ({ ...prev, microphone: false }))
   })
 
+  // In the app the microphone turns on only once the person has allowed where its audio goes, as in apps/web:
+  // their server's transcription, or the system's speech recognition.
+  const talk = useJuneTalk(
+    localGuide && !appState.microphone && !showOnboarding && (activationState === 'chat-only' || activationState === 'memory-ready'),
+    agent
+  )
+  const voiceBlocked = useVoiceBlocked(sttSettings.remote)
+  const withVoiceConsent = useCallback(
+    (turnOn: () => void) => {
+      void askConsent(voiceDestination(sttSettings.remote), 'audio').then((allowed) => {
+        if (allowed) turnOn()
+      })
+    },
+    [sttSettings.remote]
+  )
+  // Withdrawn in Settings: the microphone goes off.
+  useEffect(() => {
+    if (voiceBlocked && appState.microphone) AppConfigState.set((prev) => ({ ...prev, microphone: false }))
+  }, [voiceBlocked, appState.microphone])
+
   const handleAppStateChange = useCallback(
     (newAppState: AppConfig) => {
+      if (newAppState.microphone && !appState.microphone) {
+        withVoiceConsent(() => AppConfigState.set((prev) => ({ ...prev, microphone: true })))
+        return
+      }
       setAppState(newAppState)
     },
-    [setAppState]
+    [appState.microphone, setAppState, withVoiceConsent]
   )
 
-  const hasWebGPU = useHasWebGPU()
-  // Honor the platform preset: some surfaces (e.g. Quest browser) have immature WebGPU,
-  // so preferWebGPU gates the user toggle rather than forcing it everywhere.
-  const webGPUEnabled = appState.webGPUEnabled && hasWebGPU && renderPreset.preferWebGPU
+  // The reply being reported. It stops being spoken while the sheet is open, as in apps/web.
+  const [reportingId, setReportingId] = useState<string | null>(null)
+  const reporting = reportingId ? agent.services.conversation.actions.getMessagebyId(reportingId) : undefined
+  const handleReport = useCallback(
+    (message: ConversationMessage) => {
+      agent.actions.stopSpeaking()
+      setReportingId(message.id)
+    },
+    [agent.actions]
+  )
+  // The demo's lines are written in advance. Only a model's replies are generated, so only those can be reported.
+  const repliesAreGenerated = llmSettings.llm_provider !== 'script'
 
   /**
    * The conversation's declared state machine — see apps/web for the rationale.
@@ -169,23 +224,20 @@ export const App = () => {
    * the thinking gaze aversion) sat inert on the surface where presence matters most.
    */
   const machineRef = useRef(new ConversationMachine())
-  const sensedRef = useRef({ speaking: false, thinking: false, listening: false })
+  const sensedRef = useRef(AT_REST)
 
   useEffect(() => {
     const tick = () => {
-      const speechInfo = agent.services.tts.actions.getCurrentSpeechInfo()
-      const isSpeaking = Boolean(speechInfo.text)
-      const isThinking = agent.state.llmThinking
-      const isListening = agent.state.vadIsListening || agent.state.sttIsListening
-
       const machine = machineRef.current
-      const was = sensedRef.current
-      if (isListening && !was.listening) machine.send('MIC_OPENED')
-      if (isThinking && !was.thinking) machine.send('USER_SUBMITTED')
-      if (isSpeaking && !was.speaking) machine.send('AUDIO_STARTED')
-      if (!isSpeaking && was.speaking) machine.send('AUDIO_ENDED')
-      if (!isListening && was.listening && !isThinking && !isSpeaking) machine.send('MIC_CLOSED')
-      sensedRef.current = { speaking: isSpeaking, thinking: isThinking, listening: isListening }
+      const sensed = {
+        listening: talk?.stage === 'recording' || agent.state.vadIsListening || agent.state.sttIsListening,
+        thinking: agent.state.llmThinking,
+        speaking: Boolean(agent.services.tts.actions.getCurrentSpeechInfo().text),
+        queued: agent.services.tts.actions.getQueueStatus().isProcessing,
+        turn: agent.services.llm.state._latest_interrupt
+      }
+      for (const event of turnEvents(sensedRef.current, sensed)) machine.send(event)
+      sensedRef.current = sensed
 
       const status: ConversationStatus = agent.state.llmLoading
         ? 'loading'
@@ -196,11 +248,13 @@ export const App = () => {
     const timer = window.setInterval(tick, 100)
     return () => window.clearInterval(timer)
   }, [
+    agent.services.llm.state._latest_interrupt,
     agent.services.tts.actions,
     agent.state.llmLoading,
     agent.state.llmThinking,
     agent.state.sttIsListening,
-    agent.state.vadIsListening
+    agent.state.vadIsListening,
+    talk?.stage
   ])
 
   useEffect(() => {
@@ -217,11 +271,14 @@ export const App = () => {
     markOnboarded()
   }, [llmSettings.llm_provider])
 
-  // `enable-xr` is only meaningful inside the WebSpatial container; elsewhere it is
-  // an unknown attribute the browser ignores. Applying it conditionally keeps the
-  // plain-browser DOM identical to before.
+  const lastReply = agent.state.messages.length
+    ? agent.services.conversation.actions.getMessagebyId(agent.state.messages[agent.state.messages.length - 1])
+    : null
+  const guideVisible = tour && !controlsOpen && !showOnboarding && !reporting
+  // Bay 07 uses absolutely positioned panels. An independent WebSpatial layer
+  // would have zero height and clip the Chat and Controls buttons in visionOS.
   const spatial = (depth: number) =>
-    isSpatial
+    isSpatial && !tour
       ? ({ 'enable-xr': true, style: { ['--xr-back' as string]: depth } } as Record<string, unknown>)
       : {}
 
@@ -229,18 +286,32 @@ export const App = () => {
     <div className="min-h-screen bg-gradient-to-b from-gray-900 to-black text-white">
       <div className="relative h-screen w-full">
         <Viewport3D
-          sceneConfig={sceneConfig}
+          talk={talk}
+          sceneConfig={activeSceneConfig}
           visemeService={agent.services.visemes}
           emoteService={agent.services.emotes}
           animationService={agent.services.animations}
           ttsService={agent.services.tts}
           setXRStore={setXRStore}
           onSceneActionsReady={setSceneActions}
-          webGPUEnabled={webGPUEnabled}
         />
-        <div {...spatial(PANEL_DEPTH.logo)}>
-          <LogoOverlay />
-        </div>
+        {guideVisible && <SpatialGuide
+          playback={tourPlayback(agent, lastReply, agentConfig.tts.bayTour === true && !appState.microphone)}
+          talk={talk}
+          scripted={!repliesAreGenerated}
+          framing={framing}
+          changeView={setFraming}
+          ask={(question) => {
+            agent.actions.submitMessage(question)
+            agent.actions.setEmotion(question.includes('tape') ? 'happy' : 'alert')
+          }}
+        />}
+        {guideVisible && !chatOpen && lastReply && !lastReply.isUser && !lastReply.reported && (
+          <AvatarCaptionOverlay characterName="June" text={lastReply.text} style={{
+            bottom: 'calc(14rem + env(safe-area-inset-bottom))', fontSize: '1.12rem', width: 'min(42rem, 78%)', background: '#051e26ed'
+          }}/>
+        )}
+        {!tour && <div {...spatial(PANEL_DEPTH.logo)}><LogoOverlay /></div>}
         <ChatOverlay config={appState} agent={agent} />
         <div {...spatial(PANEL_DEPTH.controls)}>
           <ControlOverlay
@@ -249,16 +320,22 @@ export const App = () => {
             agent={agent}
             xrStore={xrStore.current}
             sceneActions={sceneActions}
+            controlsOpen={controlsOpen}
+            onControlsOpenChange={setControlsOpen}
             activationState={activationState}
             onActivationStateChange={setActivationState}
           />
         </div>
         <div {...spatial(PANEL_DEPTH.chat)}>
           <ChatPanel
+            startCollapsed={tour}
+            onVisibilityChange={setChatOpen}
+            characterName={tour ? 'June' : undefined}
             messages={agent.state.messages.map((id) =>
               agent.services.conversation.actions.getMessagebyId(id)
             )}
             activationState={activationState}
+            onReport={repliesAreGenerated ? handleReport : undefined}
           />
         </div>
         <OnboardingOverlay
@@ -268,6 +345,20 @@ export const App = () => {
           llmProvider={llmSettings.llm_provider}
           onActivationStateChange={setActivationState}
         />
+        <div {...spatial(PANEL_DEPTH.sheet)}>
+          <ConsentSheet generatedNotice />
+        </div>
+        {reporting && (
+          <div {...spatial(PANEL_DEPTH.sheet)}>
+            <ReportSheet
+              key={reporting.id}
+              reply={reporting.text}
+              destination={reportTarget}
+              onHide={() => agent.services.conversation.actions.markReported(reporting.id)}
+              onClose={() => setReportingId(null)}
+            />
+          </div>
+        )}
       </div>
     </div>
   )
