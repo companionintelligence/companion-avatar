@@ -4,7 +4,7 @@
 
 ## June 1.2 review
 
-Apple queued build 504004 for iPhone and iPad review on December 20, 2026. The release remains manual. The [public notice](https://ci.computer/privacy/companion-avatar) and [US listing](https://apps.apple.com/us/app/companion-avatar/id6757939947) cover the optional error codes. Name, Email Address and User ID are linked to identity. Other Diagnostic Data is unlinked. All four have App Functionality as their only purpose. There is no tracking.
+Build 504004 was submitted on December 20, 2026 and has been in the App Store for iPhone and iPad since December 21, 2026. The [public notice](https://ci.computer/privacy/companion-avatar) and [US listing](https://apps.apple.com/us/app/companion-avatar/id6757939947) cover the optional error codes. Name, Email Address and User ID are linked to identity. Other Diagnostic Data is unlinked. All four have App Functionality as their only purpose. There is no tracking.
 
 The signed manifest also lists Other User Content for chat and speech synthesis sent to a server selected by the user. The packaged tour has no preconfigured model service. Reassess the public label before switching to any developer-operated service that collects messages.
 
