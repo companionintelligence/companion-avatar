@@ -213,6 +213,10 @@ pnpm test:report      # Open HTML report
 # status pill's Stop (no LLM server needed)
 pnpm exec playwright test tests/vad-assets.spec.ts --project chromium
 
+# The line that says an AI is answering, the card with the crisis line and the consent question, on a wide and a phone
+# screen; needs no LLM server
+pnpm exec playwright test tests/ai-notice.spec.ts --project chromium
+
 # After a deploy: load the live site (or any URL) headless; fails if it does not mount,
 # asks any origin but its own for anything, or lacks a voice-input file (scripts/smoke-live.mjs)
 pnpm smoke:live [url] [--allow https://*.arweave.net]
