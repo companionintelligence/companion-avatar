@@ -171,7 +171,7 @@ try {
           () => document.documentElement.scrollWidth <= innerWidth,
         ),
       );
-      assert(requested.has("/assets/environments/bay07.glb"));
+      assert(requested.has("/assets/environments/bay07-01.glb"));
       assert(requested.has("/assets/environments/bay07/june-00.mp3"));
       assert.deepEqual(errors, []);
       const row = {

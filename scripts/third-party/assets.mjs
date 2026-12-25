@@ -425,7 +425,7 @@ export const ASSET_GROUPS = [
     author: 'Companion Intelligence',
     source: 'Generated with packages/core/retrofutura.mjs and scripts/bay07-audio.py.',
     license: 'PolyForm Noncommercial License 1.0.0, as the rest of the app',
-    files: ['environments/bay07.glb', 'environments/bay07.wav']
+    files: ['environments/bay07-01.glb', 'environments/bay07.wav']
   },
   {
     title: 'Night Shift tour recordings',
