@@ -1,9 +1,13 @@
+import { SpatialGuide } from './SpatialGuide'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSimpleStore } from '@hexafield/simple-store/react'
 import { ConversationMachine, toDisplayStatus } from '@ci-avatar/engine'
 
 import {
   Viewport3D,
+  AvatarCaptionOverlay,
+  tourPlayback,
+  type SceneConfig,
   inBay07,
   useJuneTalk,
   ChatOverlay,
@@ -105,8 +109,11 @@ function markOnboarded(): void {
 
 export const App = () => {
   const tour = inBay07()
+  const [controlsOpen, setControlsOpen] = useState(!tour)
+  const [chatOpen, setChatOpen] = useState(!tour)
+  const [framing, setFraming] = useState<NonNullable<SceneConfig['bayFraming']>>('room')
   const activeSceneConfig = useMemo(() =>
-    tour ? { ...sceneConfig, environment: 'retrofutura' as const } : sceneConfig, [tour])
+    tour ? { ...sceneConfig, environment: 'retrofutura' as const, bayFraming: framing } : sceneConfig, [tour, framing])
   useResponsiveLayout()
 
   const xrStore = useRef<XRStore | null>(null)
@@ -138,7 +145,8 @@ export const App = () => {
         ...llmSettings,
         activation_state: activationState
       },
-      tts: ttsSettings,
+      tts: tour && ttsSettings.mode === 'browser' && !ttsSettings.voice
+        ? { ...ttsSettings, voice: 'female', bayTour: llmSettings.llm_provider === 'script' } : ttsSettings,
       stt: sttSettings,
       autoSubmitEnabled: appState.autoSubmitEnabled,
       bargeInEnabled: appState.bargeInEnabled,
@@ -149,6 +157,7 @@ export const App = () => {
     }),
     [
       activationState,
+      tour,
       appState.autoSubmitEnabled,
       appState.bargeInEnabled,
       appState.microphone,
@@ -262,11 +271,14 @@ export const App = () => {
     markOnboarded()
   }, [llmSettings.llm_provider])
 
-  // `enable-xr` is only meaningful inside the WebSpatial container; elsewhere it is
-  // an unknown attribute the browser ignores. Applying it conditionally keeps the
-  // plain-browser DOM identical to before.
+  const lastReply = agent.state.messages.length
+    ? agent.services.conversation.actions.getMessagebyId(agent.state.messages[agent.state.messages.length - 1])
+    : null
+  const guideVisible = tour && !controlsOpen && !showOnboarding && !reporting
+  // Bay 07 uses absolutely positioned panels. An independent WebSpatial layer
+  // would have zero height and clip the Chat and Controls buttons in visionOS.
   const spatial = (depth: number) =>
-    isSpatial
+    isSpatial && !tour
       ? ({ 'enable-xr': true, style: { ['--xr-back' as string]: depth } } as Record<string, unknown>)
       : {}
 
@@ -283,19 +295,23 @@ export const App = () => {
           setXRStore={setXRStore}
           onSceneActionsReady={setSceneActions}
         />
-        <div {...spatial(PANEL_DEPTH.logo)}>
-          {talk ? (
-            <div style={{ position: 'absolute', top: 20, left: 20, zIndex: 5 }}>
-              <button
-                type="button"
-                aria-pressed={talk.stage === 'recording'}
-                onClick={talk.toggle}
-                style={{ padding: '14px 24px', background: talk.stage === 'recording' ? '#ffb168' : '#ffe8b3', color: '#202c2b', borderRadius: 24 }}
-              >{talk.label}</button>
-              {talk.error && <p role="alert">{talk.error}</p>}
-            </div>
-          ) : <LogoOverlay />}
-        </div>
+        {guideVisible && <SpatialGuide
+          playback={tourPlayback(agent, lastReply, agentConfig.tts.bayTour === true && !appState.microphone)}
+          talk={talk}
+          scripted={!repliesAreGenerated}
+          framing={framing}
+          changeView={setFraming}
+          ask={(question) => {
+            agent.actions.submitMessage(question)
+            agent.actions.setEmotion(question.includes('tape') ? 'happy' : 'alert')
+          }}
+        />}
+        {guideVisible && !chatOpen && lastReply && !lastReply.isUser && !lastReply.reported && (
+          <AvatarCaptionOverlay characterName="June" text={lastReply.text} style={{
+            bottom: 'calc(14rem + env(safe-area-inset-bottom))', fontSize: '1.12rem', width: 'min(42rem, 78%)', background: '#051e26ed'
+          }}/>
+        )}
+        {!tour && <div {...spatial(PANEL_DEPTH.logo)}><LogoOverlay /></div>}
         <ChatOverlay config={appState} agent={agent} />
         <div {...spatial(PANEL_DEPTH.controls)}>
           <ControlOverlay
@@ -304,12 +320,16 @@ export const App = () => {
             agent={agent}
             xrStore={xrStore.current}
             sceneActions={sceneActions}
+            controlsOpen={controlsOpen}
+            onControlsOpenChange={setControlsOpen}
             activationState={activationState}
             onActivationStateChange={setActivationState}
           />
         </div>
         <div {...spatial(PANEL_DEPTH.chat)}>
           <ChatPanel
+            startCollapsed={tour}
+            onVisibilityChange={setChatOpen}
             characterName={tour ? 'June' : undefined}
             messages={agent.state.messages.map((id) =>
               agent.services.conversation.actions.getMessagebyId(id)

@@ -19,3 +19,109 @@ html.is-spatial {
 .scrollbar-hide::-webkit-scrollbar {
   display: none;  /* Chrome, Safari and Opera */
 }
+
+/* Vision Pro uses the same ink, mint and fine-line pictograms as Companion Scan. */
+.vision-guide {
+  position: absolute;
+  z-index: 15;
+  top: clamp(24px, 4vh, 56px);
+  left: clamp(28px, 3.3vw, 54px);
+  width: min(350px, 34vw);
+  max-height: calc(100dvh - 190px);
+  overflow: auto;
+  color: #f3fffa;
+  font-family: 'Avenir Next', -apple-system, sans-serif;
+  padding: 17px;
+  border-radius: 28px;
+  background: #051e27f5;
+  border: 1px solid #477079;
+  box-shadow: 0 14px 40px #06191e38;
+  display: grid;
+  gap: 12px;
+}
+.vision-guide header, .vision-options, .vision-topics {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 7px;
+}
+.vision-guide header {
+  align-items: center;
+  padding: 0 1px 11px 6px;
+  border-bottom: 1px solid #2f4c54;
+}
+.vision-guide strong {
+  font-size: 24px;
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: -.03em;
+}
+.vision-guide header span {
+  display: block;
+  font-size: 16px;
+  font-weight: 500;
+  color: #bdd7d8;
+}
+.vision-guide button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 60px;
+  gap: 8px;
+  padding: 9px 6px;
+  font-size: 17px;
+  line-height: 1.2;
+  font-weight: 600;
+  color: #cdf9e9;
+  border-radius: 16px;
+  border: 1px solid #49868b;
+  background: #103641;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.vision-guide header button {
+  min-width: 60px;
+  border-radius: 50%;
+}
+.vision-options button, .vision-topics button {
+  flex: 1;
+  flex-direction: column;
+}
+.vision-options button {
+  border-color: transparent;
+  font-size: 15px;
+  gap: 5px;
+}
+.vision-guide .vision-primary, .vision-guide button[aria-pressed="true"], .vision-guide button[aria-expanded="true"] {
+  color: #08272d;
+  background: #c4ecdc;
+  border-color: #c4ecdc;
+}
+.vision-guide .vision-primary { font-size: 19px; }
+.vision-guide button:disabled {
+  color: #aec8cc;
+  border-color: transparent;
+  background: #16313b;
+  cursor: default;
+}
+.vision-guide button:is(:hover,:focus-visible):enabled {
+  outline: solid 3px #ecffef;
+  outline-offset: 1px;
+}
+.vision-guide button:active:enabled { background: #8bd5b4; color: #062d2d; }
+.vision-guide p { font-size: 17px; line-height: 1.4; margin: .4em 0 0; }
+.vision-guide #vision-inputs strong {font-size: 19px;}
+.is-spatial button:is([aria-label$=' Controls'],[aria-label$=' Chat']) {
+  min-width: 60px !important;
+  min-height: 60px;
+  border-radius: 22px !important;
+  font-size: 18px !important;
+  background: #051e27f5 !important;
+  color: #d4f9eb !important;
+}
+.is-spatial button[aria-label$=' Chat'] {top: max(56px, 6vh) !important;}
+.is-spatial button[aria-label$=' Controls'] {bottom: max(28px, 4vh) !important;}
+@media (max-width: 980px) {
+  .vision-guide {width: min(295px, 43vw); padding: 12px; gap: 9px;}
+  .vision-guide button {font-size: 15px;}
+}

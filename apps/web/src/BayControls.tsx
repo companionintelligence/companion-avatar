@@ -1,5 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
-import { Camera, Play, RotateCcw, Square } from 'lucide-react'
+import {
+  Camera,
+  Play,
+  RotateCcw,
+  Square,
+  Users,
+  Mic,
+  ArrowUp,
+  MessageCircle,
+  X,
+  Disc3,
+  Monitor,
+  Volume2,
+  VolumeX,
+  RefreshCw
+} from 'lucide-react'
 import type { JuneTalk, SceneConfig, TourPlayback } from '@ci-avatar/core'
 import './bay.css'
 
@@ -67,6 +82,12 @@ export function BayControls({
         </div>
       </div>
       <div className="bay-switches">
+        {document.querySelector('meta[name="avatar-live-stories"]') && (
+          <button onClick={() => location.assign('/?story=supper')}>
+            <Users />
+            Live stories
+          </button>
+        )}
         {playback && control && (
           <button
             type="button"
@@ -75,21 +96,42 @@ export function BayControls({
             title={control.label}
             onClick={playback.run}
           >
-            <control.Icon aria-hidden="true" size={17} fill={playback.action === 'Replay' ? 'none' : 'currentColor'} />
+            <control.Icon
+              aria-hidden="true"
+              size={17}
+              fill={playback.action === 'Replay' ? 'none' : 'currentColor'}
+            />
             <span>{playback.action}</span>
           </button>
         )}
         {talk ? (
           <>
-            <button aria-pressed={talk.stage === 'recording'} onClick={talk.toggle}>{talk.label}</button>
-            {talk.stage === 'idle'
-              ? <button onClick={() => ask('What is Companion Intelligence and how can I try it?')}>Meet CI</button>
-              : <button onClick={talk.cancel}>Discard</button>}
+            <button aria-pressed={talk.stage === 'recording'} onClick={talk.toggle}>
+              {talk.stage === 'recording' ? <ArrowUp /> : <Mic />}
+              {talk.label}
+            </button>
+            {talk.stage === 'idle' ? (
+              <button onClick={() => ask('What is Companion Intelligence and how can I try it?')}>
+                <MessageCircle />
+                Meet CI
+              </button>
+            ) : (
+              <button onClick={talk.cancel}>
+                <X />
+                Discard
+              </button>
+            )}
           </>
         ) : (
           <>
-            <button onClick={() => ask('Show me the tape drives')}>Tape drives</button>
-            <button onClick={() => ask('What is on the green screen?')}>Green screen</button>
+            <button onClick={() => ask('Show me the tape drives')}>
+              <Disc3 />
+              Tape drives
+            </button>
+            <button onClick={() => ask('What is on the green screen?')}>
+              <Monitor />
+              Green screen
+            </button>
           </>
         )}
         <audio
@@ -110,6 +152,7 @@ export function BayControls({
             else void audio.play().catch(() => setError(true))
           }}
         >
+          {error ? <RefreshCw /> : sound ? <VolumeX /> : <Volume2 />}
           {error ? 'Retry sound' : sound ? 'Mute room' : 'Room sound'}
         </button>
       </div>

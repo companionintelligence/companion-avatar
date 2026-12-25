@@ -36,6 +36,21 @@ Where configured, **Settings → Share error codes** lets you opt in to sending 
 
 [Rehearse June candidate](.github/workflows/june-candidate.yml) runs the browser and packaging checks without distribution credentials. [Testing](docs/TESTING-PIPELINE.md) describes the difference between simulated XR, browser viewport coverage and a physical device pass.
 
+## Walk with a companion
+
+Open [Maya's practice courtyard](http://127.0.0.1:5191/?walk=supper) after starting the preview below. Click the paving beyond the planter to send her around it. Choose **Follow**, then **More → Move me** to move your viewpoint marker. The same four characters can walk in an immersive WebXR room. Start with the [Quest browser simulation and setup guide](docs/WALK.md) before trying a headset.
+
+For voice commands, try “walk right” or “follow me and tell me what the service includes.” The [private voice setup](scripts/live-stories/README.md#walking-and-talking) supports movement alone or a live Qwen4 conversation. The static build works without speech or a Hub account.
+
+```sh
+pnpm --filter @ci-avatar/web build
+pnpm --filter @ci-avatar/web exec vite preview --host 127.0.0.1 --port 5191 --strictPort
+```
+
+## Live stories
+
+Run the [private web server](scripts/live-stories/README.md) to talk with Maya about dinner, compare bike service quotes with Theo, explore parallax with Iris or draft a record shop invitation with Felix. Select **Live stories** in Bay 07 or open `/?story=supper` on that server. Each character has a separate scene, voice and conversation. Live replies require a configured Hub pool and speech workers. The regular guided tour still works offline.
+
 ## Night Shift
 
 On a build with [Bay 07](packages/core/src/services/llm/config/bay07.node.test.ts), append `?env=retrofutura` to the web address or select **Night Shift with June** in Settings. Choose **Tape drives** or **Green screen**, then ask about the room. Room sound is optional. Open **Chat** for the transcript. **Studio** returns to your saved character. The tour uses scripted answers until a chat service is configured.
@@ -66,7 +81,7 @@ Each other build is named **Avatar**, plus what sets it apart from the other Ava
 |---|---|---|---|---|
 | <img src="docs/images/builds/avatar.png" width="44" alt="Companion Avatar icon"> | **Companion Avatar** | iPhone and iPad | `apps/mobile` (Capacitor 8), [iOS](#ios) | [App Store record](https://apps.apple.com/us/app/companion-avatar/id6757939947) · [1.2](docs/RELEASE-JUNE.md), released December 21, 2026 |
 | <img src="docs/images/builds/avatar.png" width="44" alt="Companion Avatar icon"> | **Companion Avatar** | Android phones and tablets | `apps/mobile` (Capacitor 8), [Android](#android) | [Earlier v0.3.0 APK](https://github.com/companionintelligence/Companion-Avatar/releases/tag/v0.3.0) used a temporary key. [Google Play preparation](apps/mobile/STORE-PREP-ANDROID.md) |
-| <img src="docs/images/builds/avatar.png" width="44" alt="Companion Avatar icon"> | **Companion Avatar** | Apple Vision Pro | `apps/vision-pro` (WebSpatial) | [Separate WebSpatial build and review](apps/vision-pro/APP_STORE_PUBLISHING.md) |
+| <img src="docs/images/builds/avatar.png" width="44" alt="Companion Avatar icon"> | **Companion Avatar** | Apple Vision Pro | [June in your room](apps/vision-pro/ROOM.md) · WebSpatial and RealityKit | [Separate WebSpatial build and review](apps/vision-pro/APP_STORE_PUBLISHING.md) |
 | <img src="docs/images/builds/avatar.png" width="44" alt="Companion Avatar icon"> | **Companion Avatar** | macOS, Windows, Linux | `apps/desktop` (Tauri 2), `snap/` | v0.3.0 pre-release; macOS DMG signed and notarized, Windows and Linux unsigned ([release](https://github.com/companionintelligence/Companion-Avatar/releases/tag/v0.3.0)) |
 | <img src="docs/images/builds/avatar-web.png" width="44" alt="Avatar Web icon"> | **Avatar Web** | Any browser, installed as an app | `apps/web` | Live at [avatar.ci.computer](https://avatar.ci.computer) |
 | <img src="docs/images/builds/avatar-unity.png" width="44" alt="Avatar Unity icon"> | **Avatar Unity** | iPhone, iPad, Android, Quest 3, PICO 4 Pro, XREAL Aura, Steam Frame, macOS | [companion-unity](https://github.com/companionintelligence/companion-unity/blob/main/Assets/Apps/Avatar/README.md) | Separate Unity profiles. Review the [acceptance test for each target](docs/RELEASE-MATRIX.md) |

@@ -2,7 +2,7 @@
 // No visitor data or wall-clock origin required. Times are in milliseconds.
 module.exports=function installPlayout(root=globalThis){
  class PortraitQueue {
-  constructor({frames,record,created,ready,recovery=0,now=()=>performance.now()}){
+  constructor({frames,record,created,ready,recovery=0,fastStart=false,now=()=>performance.now()}){
    if(!Number.isSafeInteger(frames)||frames<1||frames>750)throw RangeError('Bad portrait duration')
    if(!Number.isSafeInteger(recovery)||recovery<0||recovery>8)throw RangeError('Bad recovery window')
    this.recovery=Math.min(recovery,frames)
@@ -17,7 +17,10 @@ module.exports=function installPlayout(root=globalThis){
    this.cursor=0
    this.current=null
    this.closed=false
-   this.readyCount=Math.min(6,frames)
+   // The opt-in fast profile starts as soon as one complete worker block
+   // has decoded. Leave the higher jitter reserve on every other profile.
+   this.fastStart=fastStart
+   this.readyCount=Math.min(fastStart?8:6,frames)
    Object.assign(record,{drawn:0,stalls:0,skipped:0,maxLag:0,lateMs:0,peakHoldMs:0,missedStartMs:0,evicted:0,drawTimes:[]})
   }
   push(index,bmp){
@@ -33,7 +36,7 @@ module.exports=function installPlayout(root=globalThis){
     if(this.cursor>=this.readyCount){
      this.scheduled=true
      const elapsed=this.now()-this.created
-     const hold=this.size<=8 ? 0 : Math.max(0,Math.min(480,Math.max(405,elapsed+110))-elapsed)
+     const hold=this.fastStart||this.size<=8 ? 0 : Math.max(0,Math.min(480,Math.max(405,elapsed+110))-elapsed)
      this.timer=setTimeout(()=>{if(!this.closed)this.ready()},hold)
     }
    }

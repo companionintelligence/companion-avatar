@@ -13,8 +13,8 @@
     "worldAlignment": "automatic",
     "baseplateVisibility": "automatic",
     "default_size": {
-      "width": 1400,
-      "height": 2100,
+      "width": 1280,
+      "height": 860,
       "depth": 0
     }
   },
