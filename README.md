@@ -14,7 +14,7 @@
 
 <p align="center"><a href="https://opencompanion.org/?env=retrofutura">June’s night shift</a> · <a href="https://opencompanion.org/?env=kitchen">Maya’s kitchen</a> · <a href="https://opencompanion.org/?env=workshop">Theo’s workshop</a> · <a href="https://opencompanion.org/?env=observatory">Iris’s observatory</a> · <a href="https://opencompanion.org/?env=record-shop">Felix’s record shop</a></p>
 
-[![release](https://img.shields.io/github/v/release/companionintelligence/Companion-Avatar?include_prereleases&style=flat-square&label=release)](https://github.com/companionintelligence/Companion-Avatar/releases)
+[![release](https://img.shields.io/github/v/release/companionintelligence/Companion-Avatar?include_prereleases&filter=v*&style=flat-square&label=release)](https://github.com/companionintelligence/Companion-Avatar/releases)
 [![platform](https://img.shields.io/badge/platform-Web%20%C2%B7%20WebXR%20%C2%B7%20iOS%20%C2%B7%20visionOS%20%C2%B7%20Windows%20%C2%B7%20macOS%20%C2%B7%20Linux%20%C2%B7%20Android-0a6358?style=flat-square)](https://github.com/companionintelligence/Companion-Avatar)
 [![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-0a6358?style=flat-square)](LICENSE)
 [![Discord](https://img.shields.io/badge/chat-Discord-5865F2?style=flat-square&logo=discord&logoColor=white)](https://discord.com/invite/yQp9hwpzAa)
