@@ -526,5 +526,6 @@ export const expectedPatterns = {
   information: /i\s+am|my\s+name|i\s+can|help|assist/i,
   technical: /ai|artificial\s+intelligence|machine\s+learning|neural|network|algorithm/i,
   conversational: /think|believe|feel|enjoy|like/i,
-  mathLogic: /\d+|equals|result|answer|solution/i
+  // Asked to talk in sentences, the model may write a number out: "Two plus two is four."
+  mathLogic: /\d+|equals|result|answer|solution|\b(?:four|five|twelve|twenty|hundred)\b/i
 }

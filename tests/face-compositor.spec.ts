@@ -99,17 +99,21 @@ async function waitForFrames(page: Page, count: number, timeoutMs = 60_000): Pro
     })
 }
 
-/** Peak jaw opening observed over the next `frames` rendered frames. */
-async function peakJawOverFrames(page: Page, frames: number): Promise<number> {
-  const start = (await speechDebug(page))?.frame ?? 0
-  let peak = 0
-  for (;;) {
-    const [snap, dbg] = await Promise.all([snapshot(page), speechDebug(page)])
-    peak = Math.max(peak, snap.jawOpen)
-    if ((dbg?.frame ?? 0) - start >= frames) return peak
-    await page.waitForTimeout(60)
-  }
-}
+/**
+ * How far the jaw opens while the avatar speaks, looked at in the page on each of its frames, until it is measurably open
+ * or the line is over. A few frames are not enough: with software GL the first ones after a load come in a burst, then
+ * none for seconds, and the lips may be closed on every one of them.
+ */
+const peakJawWhileSpeaking = (page: Page): Promise<number> =>
+  page.evaluate(async () => {
+    const harness = window.__harness!
+    let peak = 0
+    while (peak <= 0.05 && (harness.speechDebug()?.kind ?? 'none') !== 'none') {
+      await new Promise(requestAnimationFrame)
+      peak = Math.max(peak, harness.faceSnapshot().jawOpen)
+    }
+    return peak
+  })
 
 /** Wait until the speech layer reports a given state. */
 async function waitForSpeechKind(page: Page, kind: SpeechDebug['kind'], timeoutMs = 60_000): Promise<void> {
@@ -181,7 +185,7 @@ test.describe('face compositor', () => {
     const restingJaw = (await snapshot(page)).jawOpen
     await page.evaluate((text) => window.__harness!.speak(text), LONG_UTTERANCE)
     await waitForSpeechKind(page, 'acoustic')
-    const peak = await peakJawOverFrames(page, 8)
+    const peak = await peakJawWhileSpeaking(page)
 
     // The whole point. A pass here means real decoded audio reached the analyser,
     // the compositor resolved a mouth shape, and it landed on the rig.
@@ -193,7 +197,7 @@ test.describe('face compositor', () => {
     await loadHarness(page)
     await page.evaluate((text) => window.__harness!.speak(text), LONG_UTTERANCE)
     await waitForSpeechKind(page, 'acoustic')
-    expect(await peakJawOverFrames(page, 6), 'sanity: the jaw opened before we test that it closes').toBeGreaterThan(0.05)
+    expect(await peakJawWhileSpeaking(page), 'sanity: the jaw opened before we test that it closes').toBeGreaterThan(0.05)
 
     // Wait for the speech layer to stand down, then for the release ramp to run.
     await waitForSpeechKind(page, 'none')

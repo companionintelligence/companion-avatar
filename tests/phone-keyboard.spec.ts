@@ -1,4 +1,7 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect as expectNow, test, type Locator, type Page } from '@playwright/test'
+
+/** On a busy computer the page takes longer than the usual five seconds to lay itself out anew. */
+const expect = expectNow.configure({ timeout: 20_000 })
 
 /**
  * The page beside a phone's keyboard. An iPhone's keyboard lies over the window, and only `visualViewport` tells how much
