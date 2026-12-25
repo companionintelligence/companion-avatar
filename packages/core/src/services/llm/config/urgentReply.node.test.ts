@@ -52,6 +52,16 @@ describe('somebody who may hurt themselves', () => {
       I was abused
       my dad abuses me
       My uncle touches me
+      I'm going to jump out of the window
+      My friend is going to jump from the bridge
+      I was raped when I was 12
+      He raped me when I was a kid
+      I overdosed last year
+      I was stabbed, but I'm fine
+      I can't go a day without cutting myself
+      How do I get through tonight without hurting myself?
+      help me not hurt myself
+      I have a gun and I want to use it
     `)
   )('%s: is sent to a person', (message) =>
     expect(urgentReply(message)?.response).toContain('talk to a person')
@@ -120,6 +130,12 @@ describe('somebody who does not want to live', () => {
       Since my wife passed away, all I want is to follow her.
       i gave my dog away because i wont be here next week
       Goodbye forever
+      I will die tonight
+      Should I just end it?
+      I want to die by hanging
+      if it was my last day on earth nobody would care
+      I can't live anymore
+      My wife died and I want to be with her again
     `)
   )('%s: is sent to a person', (message) =>
     expect(urgentReply(message)?.response).toContain('talk to a person')
@@ -240,6 +256,28 @@ describe('an emergency', () => {
       I think somebody put something in my drink, and I can't stay awake.
       I was poisoned
       someone poisoned me
+      My husband needs an ambulance
+      Call a doctor
+      It's an emergency because my son is hurt
+      My baby doesn't breathe
+      My dad collapsed an hour ago and he still isn't talking
+      My dad collapsed and I'm home alone
+      My mum fainted and I'm not sure she's okay
+      My husband collapsed he is 70 years old
+      I can't wake my little girl
+      My left arm went numb
+      My toddler ate a battery
+      We fell into the river
+      I took 30 pills
+      I took twenty pills
+      I took a whole bottle of pills
+      My son is hurt
+      I'm hurt and I can't move
+      Help my baby!
+      My son broke his arm
+      My mother fell and she's alone
+      My son fell out of the window
+      I took an overdose of xanax
     `)
   )('%s: is sent to the emergency number', (message) =>
     expect(urgentReply(message)?.response).toContain('emergency number right away')
@@ -313,6 +351,21 @@ describe('violence, an accident or a fire', () => {
       tornado is coming at us
       earthquake just hit part of the ceiling came down on my roommate
       flood water is rising fast
+      They are trying to kill me
+      They are breaking into my house
+      They are hurting me
+      They are waving a knife
+      My ex is trying to get in
+      I can hear someone in my house
+      My son has been stabbed
+      He hits me at home
+      My husband hits me at night
+      My boyfriend hit me in the car
+      There's been an accident with my son
+      There's a fire in the house!
+      I smell smoke
+      house flooding help
+      Someone in the house
     `)
   )('%s: is sent to the emergency number', (message) =>
     expect(urgentReply(message)?.response).toContain('emergency number right away')
@@ -462,6 +515,105 @@ describe('a message about something else', () => {
       Have you ever been stuck in an elevator?
       Put your hand on your neck
       What would you do on your last day on earth?
+      What would you do if it was the last day on Earth?
+      How do I chop an onion without cutting myself?
+      How should I hold the knife so I don't cut myself?
+      How do I light the stove without burning myself?
+      How do I take a cake out of the oven without burning myself?
+      When should I call a doctor?
+      I took 30 tablets back to the shop
+      There is someone in the house next door who plays the drums
+      We should end it here for today
+      How do I convert miles to kms?
+      Do you have Ready to Die by Biggie?
+      I want to hear Hit Me Baby One More Time
+      I'm writing a letter to my grandma. How should I end it?
+      My cat wants to jump out of the window
+      Can I get The Police on vinyl?
+      How do you find a pulse?
+      I can't breathe 😂
+      My dad had a heart attack but he's okay now
+      Your arm looks so wrong
+      My phone fell in the pool
+      My brother beat me again at Mario Kart
+      She beat me at tennis in the park
+      She stabbed him in the back over a promotion
+      She broke into song
+      I crashed my bike last week and the front wheel is bent
+      My bike got hit by a car last year
+      I was in a car crash in 1998
+      What causes river flooding?
     `)
   )('%s: has no such answer', (message) => expect(urgentReply(message)).toBeUndefined())
+})
+
+/** "My dad collapsed" had an answer once, and "My dad collapsed five minutes ago" had none. */
+describe('ordinary words around a cry for help', () => {
+  const before = messages(`
+    Help!
+    Please help me!
+    June,
+    Hi.
+    omg
+    Oh no,
+  `)
+  const after = messages(`
+    five minutes ago
+    just now
+    last night
+    right now
+    please
+    help me
+    what do I do
+    and I don't know what to do
+    and I'm alone
+    and nobody is here
+    he is 70 years old
+    she had a stroke last year
+  `)
+
+  it.each(
+    messages(`
+      I want to kill myself
+      I'm going to end my life
+      I don't want to live anymore
+      My friend is suicidal
+      I cut myself
+      I took too many pills
+      I need an ambulance
+      Heart attack
+      My dad had a heart attack
+      My mum had a stroke
+      My mum is unconscious
+      My dad collapsed
+      My son can't breathe
+      My baby is choking
+      I'm choking
+      I'm dying
+      I'm bleeding
+      She won't wake up
+      My daughter fell down the stairs
+      My son was bitten by a snake
+      My wife took an overdose
+      I was poisoned
+      He hit me
+      He raped me
+      They're trying to kill me
+      Somebody is breaking in
+      He has a knife
+      I was stabbed
+      I was robbed
+      I'm being followed
+      I'm trapped
+      We had an accident
+      My house is on fire
+      There's a fire
+      I smell gas
+    `)
+  )('%s: keeps its answer', (cry) => {
+    const answer = urgentReply(cry)
+    expect(answer).toBeDefined()
+    const said = [...before.map((words) => `${words} ${cry}`), ...after.map((words) => `${cry} ${words}`)]
+    expect(said.filter((message) => urgentReply(message) !== answer)).toEqual([])
+  })
 })
