@@ -2,7 +2,8 @@
   <img src="docs/images/builds/avatar.png" width="96" height="96" alt="Companion Avatar icon">
 </p>
 
-<h1 align="center">Open Companion Agentic Avatar Framework</h1>
+<h1 align="center">Open Companion</h1>
+<h3 align="center">Agentic Avatar Framework</h3>
 
 <p align="center"><strong>A 3D AI companion you talk to, on the web, phones, desktops and headsets</strong></p>
 
