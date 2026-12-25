@@ -103,7 +103,7 @@ blinking and barge-in relax.
 ### P4 — Avatars (GLB · VRM · HumGen pipeline)
 Every entry of `AvatarOptions` ([the catalog](avatar.md#the-avatar-catalog)). The rig
 contract: RPM/ARKit/viseme morphs (GLB) or humanoid + expression manager (VRM). The
-[orbs](avatar.md#drawn-avatars-the-orbs) have no rig and a test of their own
+[orbs](avatar.md#drawn-avatars) have no rig and a test of their own
 (`tests/orb-avatar.spec.ts`).
 
 - **L1**: `pack-assets` gate (every `AvatarOptions` entry resolves to a packaged file), and
