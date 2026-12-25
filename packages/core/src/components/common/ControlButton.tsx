@@ -45,7 +45,6 @@ export const ControlButton = ({
         background: isActive
           ? 'color-mix(in srgb, var(--primary) 22%, transparent)'
           : 'var(--xr-glass-bg)',
-        backdropFilter: 'blur(var(--xr-glass-blur))',
         border: isActive
           ? '0.0625rem solid var(--primary)'
           : '0.0625rem solid var(--xr-glass-border)',

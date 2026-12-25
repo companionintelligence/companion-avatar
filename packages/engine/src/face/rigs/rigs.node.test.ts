@@ -85,8 +85,8 @@ describe('MorphTargetFaceRig', () => {
 describe('MorphTargetFaceRig — a viseme on a head with no viseme morphs', () => {
   const OPEN_AA = VISEME_TO_ARKIT.aa.jawOpen
 
-  it('opens a one-morph head, the way Brit, Liam and Liam CES are built', () => {
-    // These three catalog avatars ship `mouthOpen` and `mouthSmile` and nothing else. The
+  it('opens a one-morph head, the way Brit, Liam and Liam CES were built', () => {
+    // These three catalog avatars had `mouthOpen` and `mouthSmile` and nothing else. The
     // timed lip-sync tiers publish only `viseme:` keys, which used to reach no morph here.
     const m = mesh(['mouthOpen', 'mouthSmile'])
     const rig = new MorphTargetFaceRig([m])

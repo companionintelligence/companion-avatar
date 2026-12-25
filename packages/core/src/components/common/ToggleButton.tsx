@@ -89,7 +89,6 @@ export const ToggleButton = ({
         transform: getTransform(),
         zIndex: 1000,
         background: 'var(--xr-glass-bg)',
-        backdropFilter: 'blur(var(--xr-glass-blur))',
         border: '0.0625rem solid var(--xr-glass-border)',
         borderRadius: 'var(--radius-md)',
         padding: `${Math.max(6, Math.round(size * 0.25))}px ${Math.max(10, Math.round(size * 0.35))}px`,

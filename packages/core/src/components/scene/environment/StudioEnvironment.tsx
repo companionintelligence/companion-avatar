@@ -54,7 +54,7 @@ export class EnvironmentBoundary extends Component<EnvironmentBoundaryProps, Env
   }
 
   componentDidCatch(error: unknown): void {
-    console.warn('[scene] the studio environment failed to load; the scene is lit by a generated one instead:', error)
+    console.warn('[scene] an environment failed to load; its fallback is shown instead:', error)
   }
 
   render(): ReactNode {
@@ -62,22 +62,30 @@ export class EnvironmentBoundary extends Component<EnvironmentBoundaryProps, Env
   }
 }
 
+const face = (self: { lookAt: (x: number, y: number, z: number) => void }) => self.lookAt(0, 0, 0)
+
 /**
  * A small photo studio, generated: a big softbox overhead, a key to the front left, a cooler fill on the
  * right, a warm rim behind, and a pale bounce from the floor, in a mid-grey room. The positions are
  * directions, not places (a cube camera at the origin only records solid angle), as in
- * MachineRoomEnvironment. 128 px is enough for soft rectangles; it renders once and is prefiltered once.
+ * MachineRoomLight. These are also made here and not in the component for the reason given there.
  */
+const SOFTBOXES = (
+  <>
+    <color attach="background" args={['#c0c5ca']} />
+    <Lightformer form="rect" intensity={4.6} color="#ffffff" position={[0, 5, 0]} scale={[9, 9, 1]} onUpdate={face} />
+    <Lightformer form="rect" intensity={6.5} color="#ffffff" position={[-4, 2.4, 4]} scale={[5, 4, 1]} onUpdate={face} />
+    <Lightformer form="rect" intensity={3.4} color="#eef3ff" position={[4.5, 1.6, 2.6]} scale={[4, 5, 1]} onUpdate={face} />
+    <Lightformer form="rect" intensity={4.2} color="#fff1e6" position={[0, 2.6, -5]} scale={[7, 3, 1]} onUpdate={face} />
+    <Lightformer form="rect" intensity={1.4} color="#e8e8e8" position={[0, -3, 0]} scale={[9, 9, 1]} onUpdate={face} />
+  </>
+)
+
+/** 128 px is enough for soft rectangles; it renders once and is prefiltered once. drei takes a new intensity only when it is mounted. */
 function GeneratedStudioEnvironment({ intensity }: { intensity: number }) {
-  const face = (self: { lookAt: (x: number, y: number, z: number) => void }) => self.lookAt(0, 0, 0)
   return (
-    <Environment frames={1} resolution={128} background={false} environmentIntensity={intensity}>
-      <color attach="background" args={['#c0c5ca']} />
-      <Lightformer form="rect" intensity={4.6} color="#ffffff" position={[0, 5, 0]} scale={[9, 9, 1]} onUpdate={face} />
-      <Lightformer form="rect" intensity={6.5} color="#ffffff" position={[-4, 2.4, 4]} scale={[5, 4, 1]} onUpdate={face} />
-      <Lightformer form="rect" intensity={3.4} color="#eef3ff" position={[4.5, 1.6, 2.6]} scale={[4, 5, 1]} onUpdate={face} />
-      <Lightformer form="rect" intensity={4.2} color="#fff1e6" position={[0, 2.6, -5]} scale={[7, 3, 1]} onUpdate={face} />
-      <Lightformer form="rect" intensity={1.4} color="#e8e8e8" position={[0, -3, 0]} scale={[9, 9, 1]} onUpdate={face} />
+    <Environment key={intensity} frames={1} resolution={128} background={false} environmentIntensity={intensity}>
+      {SOFTBOXES}
     </Environment>
   )
 }

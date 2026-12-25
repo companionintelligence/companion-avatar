@@ -120,7 +120,8 @@ although the skeptic refuted it as a defect.
   to Google. Device-to-device transfer on Android 12 and later is unaffected; add data-extraction
   rules if that matters.
 - **Size.** The iOS app is 257 MiB, of which the VRMs are 141.6 MB. The Play AAB is 181 MB, under the
-  200 MB cellular warning.
+  200 MB cellular warning. Both were measured on 2026-11-02. Since then twelve avatars were added, others rebuilt
+  and the props left out (`apps/mobile/STORE-PREP-IOS.md` has the sizes): measure again before a store build.
 - **Usage strings.** iOS needs an `AudioData` declaration if `VITE_STT_REMOTE=true`. It is off in this
   build.
 - **Hugging Face download.** The iOS track listed a Hugging Face model download as a blocker. I have

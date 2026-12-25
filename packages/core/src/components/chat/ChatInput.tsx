@@ -93,7 +93,6 @@ export const ChatInput = memo(({
                 border: 'none',
                 outlineOffset: '3px',
                 background: 'rgba(16,35,37,0.94)',
-                backdropFilter: 'blur(1.25rem)',
                 color: '#FFFFFF',
                 overflow: 'auto',
                 fontFamily:
@@ -140,8 +139,7 @@ export const ChatInput = memo(({
                   alignItems: 'center',
                   justifyContent: 'center',
                   boxShadow: '0 0.125rem 0.25rem rgba(0,0,0,0.04)',
-                  transition: 'all 0.2s ease',
-                  backdropFilter: 'blur(1.25rem)'
+                  transition: 'all 0.2s ease'
                 }}
                 onMouseEnter={(e) => {
                   e.currentTarget.style.transform = 'scale(1.1)'

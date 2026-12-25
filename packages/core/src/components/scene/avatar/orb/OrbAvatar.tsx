@@ -1,43 +1,36 @@
 import { useFrame } from '@react-three/fiber'
-import { useEffect, useMemo, useRef } from 'react'
+import { Suspense, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 
-import { orbPaletteFor } from './orbCatalog'
+import { ORB_BODIES } from './orbBodies'
+import { orbDesignFor } from './orbCatalog'
 import { setOrbSnapshot, type OrbSnapshot } from './orbDebug'
 import { OrbMotion } from './orbMotion'
-import {
-  ORB_BILLBOARD_VERTEX,
-  ORB_CORE_FRAGMENT,
-  ORB_CORE_VERTEX,
-  ORB_HALO_FRAGMENT,
-  ORB_MOTES_FRAGMENT,
-  ORB_MOTES_VERTEX,
-  ORB_RING_SLOTS,
-  ORB_RINGS_FRAGMENT
-} from './orbShaders'
+import { ORB_BILLBOARD_VERTEX, ORB_SHADE_FRAGMENT } from './orbShaders'
+import { createOrbUniforms, ORB_BLENDING } from './orbUniforms'
+import { OrbVoice } from './orbVoice'
 import { ConversationStatusState } from '../../../../services/conversation/conversationStatus'
 import { talkAnalyser } from '../../../../services/talk/talkService'
 import { setVoicePosition } from '../../../../services/tts/audioGraph'
 import type { useTTSService } from '../../../../services/tts/ttsService'
 import { AudioLipSync } from '../../../../services/visemes/audioLipSync'
 
-/** Height of the orb's centre, metres: a little under a standing eye line, where a companion would float. */
+/** Height of the avatar's centre, metres: a little under a standing eye line, where a companion would float. */
 export const ORB_CENTRE_HEIGHT = 1.45
-/** Radius of the ball, metres. About a head's size, so the bust framing's numbers still frame it. */
-const CORE_RADIUS = 0.085
-/** Width of the halo quad, metres. */
-const HALO_SIZE = 0.5
-/** Width of the rings quad, metres. A ring starts at the ball's edge and spreads to about three times its radius. */
-const RING_SIZE = 0.52
-const MOTE_COUNT = 72
-/** The point light's strength at full glow, candela. It shows in a room (the diorama), not on the bare studio bust. */
+/** What a visitor can touch, metres from the centre. */
+const TOUCH_RADIUS = 0.1
+/** The point light's strength at full glow, candela. It shows in a room whose surfaces take light (Bay 07). */
 const LIGHT_CANDELA = 1.6
 /**
- * The orb parks the camera this much further back than a head does: the speech rings spread to about three times the
- * ball's radius, and at the bust's 0.5 m they would leave the frame.
+ * A drawn avatar parks the camera this much further back than a head does: the speech rings spread to about three times
+ * the ball's radius, and at the bust's 0.5 m they would leave the frame.
  */
 const ORB_FRAMING = 1.25
-/** Seconds the orb takes to fade in when it is chosen. */
+/** In a room the camera stands further back, and the avatar grows with its distance, up to this size. */
+const LARGEST = 2
+/** How wide the dark patch behind it is, metres. */
+const SHADE_WIDTH = 0.85
+/** Seconds the avatar takes to fade in when it is chosen. */
 const FADE_IN = 0.6
 /**
  * Grace after an utterance's nominal end during which a text-only voice (browser speechSynthesis, which has no audio
@@ -45,51 +38,12 @@ const FADE_IN = 0.6
  */
 const SPEECH_TAIL_SECONDS = 0.25
 
-/** Premultiplied "over": the light adds to a dark backdrop, and the body still occludes a light one. */
-const ORB_BLENDING = {
-  transparent: true,
-  depthWrite: false,
-  blending: THREE.CustomBlending,
-  blendEquation: THREE.AddEquation,
-  blendSrc: THREE.OneFactor,
-  blendDst: THREE.OneMinusSrcAlphaFactor,
-  blendSrcAlpha: THREE.OneFactor,
-  blendDstAlpha: THREE.OneMinusSrcAlphaFactor
-} as const
-
 /**
- * A voice with no audio graph to measure (browser speechSynthesis): a syllable-rate pulse, so the orb still answers.
+ * A voice with no audio graph to measure (browser speechSynthesis): a syllable-rate pulse, so the avatar still answers.
  * Two sines at unrelated rates, so the pulse does not read as a metronome.
  */
 const syllablePulse = (elapsed: number): number =>
   0.3 + 0.45 * Math.abs(Math.sin(elapsed * 7.3)) * (0.6 + 0.4 * Math.abs(Math.sin(elapsed * 2.1 + 1)))
-
-/** A small fixed-seed generator, so the motes sit in the same places on every load and screenshots compare. */
-function seededRandom(seed: number): () => number {
-  let state = seed >>> 0
-  return () => {
-    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
-    return state / 4294967296
-  }
-}
-
-function moteGeometry(): THREE.BufferGeometry {
-  const random = seededRandom(0x0a6358)
-  const positions = new Float32Array(MOTE_COUNT * 3)
-  const seeds = new Float32Array(MOTE_COUNT * 4)
-  for (let i = 0; i < MOTE_COUNT; i++) {
-    // An even spread of directions over the sphere.
-    const z = random() * 2 - 1
-    const angle = random() * Math.PI * 2
-    const ring = Math.sqrt(1 - z * z)
-    positions.set([ring * Math.cos(angle), z, ring * Math.sin(angle)], i * 3)
-    seeds.set([random(), random(), random(), random()], i * 4)
-  }
-  const geometry = new THREE.BufferGeometry()
-  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
-  geometry.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 4))
-  return geometry
-}
 
 function useReducedMotion(): React.RefObject<boolean> {
   const reduced = useRef(false)
@@ -107,7 +61,7 @@ function useReducedMotion(): React.RefObject<boolean> {
 }
 
 export interface OrbAvatarProps {
-  /** The `orb:` source that chose this avatar; it names the palette. */
+  /** The `orb:` source that chose this avatar. */
   source: string
   ttsService?: ReturnType<typeof useTTSService>
   /** Called once the orb is placed, with a camera target and position, exactly as AvatarModel does for a head. */
@@ -116,13 +70,18 @@ export interface OrbAvatarProps {
   cameraTargetDrop?: number
   /** Place the voice at the orb, as AvatarModel places it at the head. */
   spatialAudio?: boolean
+  /** How much this device can draw, 0..1 (RenderQuality.drawnDetail). */
+  detail?: number
+  /** Whether a room is drawn behind it, rather than the page. */
+  inRoom?: boolean
 }
 
 /**
- * The green orb: a floating ball of light that speaks for the companion.
+ * An avatar drawn in code: the shell every one of them shares.
  *
  * It listens to the same signals as the face of a model avatar: the voice's analyser (TTS, or a live talk reply) and
- * the conversation status. OrbMotion turns those into a look; this component draws it.
+ * the conversation status. OrbMotion turns those into a look, and the shell writes the look into the uniforms that the
+ * body's shaders read (OrbUniforms). The body, named by the catalogue, only draws.
  */
 export function OrbAvatar({
   source,
@@ -130,12 +89,12 @@ export function OrbAvatar({
   onHeadLocated,
   cameraDistance = 0.5,
   cameraTargetDrop = 0,
-  spatialAudio = false
+  spatialAudio = false,
+  detail = 1,
+  inRoom = false
 }: OrbAvatarProps) {
   const anchorRef = useRef<THREE.Group>(null)
   const floatRef = useRef<THREE.Group>(null)
-  const coreRef = useRef<THREE.Mesh>(null)
-  const haloRef = useRef<THREE.Mesh>(null)
   const lightRef = useRef<THREE.PointLight>(null)
   const ttsRef = useRef(ttsService)
   ttsRef.current = ttsService
@@ -143,7 +102,20 @@ export function OrbAvatar({
   onHeadLocatedRef.current = onHeadLocated
   const reducedMotion = useReducedMotion()
 
+  const { palette, body, size: own = 1, shade = 0 } = orbDesignFor(source)
+  const Body = ORB_BODIES[body]
+  const size = own * THREE.MathUtils.clamp(1.4 * cameraDistance, 1, LARGEST)
   const motion = useMemo(() => new OrbMotion(), [])
+  const voice = useMemo(() => new OrbVoice(), [])
+  const uniforms = useMemo(() => createOrbUniforms(palette), [palette])
+  const shadeUniforms = useMemo(() => ({ uShade: { value: shade }, uOpacity: uniforms.uOpacity }), [shade, uniforms])
+  useEffect(
+    () => () => {
+      uniforms.uSpectrum.value.dispose()
+      uniforms.uWave.value.dispose()
+    },
+    [uniforms]
+  )
   const listener = useRef<{ analyser: AnalyserNode; lipSync: AudioLipSync } | null>(null)
   const age = useRef(0)
   const snapshot = useRef<OrbSnapshot>({
@@ -161,76 +133,7 @@ export function OrbAvatar({
     return () => setOrbSnapshot(null)
   }, [])
 
-  const palette = useMemo(() => orbPaletteFor(source), [source])
-  const colours = useMemo(
-    () => ({
-      uDeep: { value: new THREE.Color(palette.deep) },
-      uMid: { value: new THREE.Color(palette.mid) },
-      uBright: { value: new THREE.Color(palette.bright) },
-      uHot: { value: new THREE.Color(palette.hot) }
-    }),
-    [palette]
-  )
-
-  // One uniform object per value, shared by the materials that read it, so a frame updates each once.
-  const uniforms = useMemo(() => {
-    const shared = {
-      uFlow: { value: 0 },
-      uOrbit: { value: 0 },
-      uChurn: { value: 0 },
-      uGlow: { value: 0 },
-      uVoice: { value: 0 },
-      uSparkle: { value: 0 },
-      uOpacity: { value: 0 },
-      uPointScale: { value: 1000 },
-      uRings: { value: Array.from({ length: ORB_RING_SLOTS }, () => new THREE.Vector2()) },
-      ...colours
-    }
-    return {
-      shared,
-      core: {
-        uFlow: shared.uFlow,
-        uChurn: shared.uChurn,
-        uGlow: shared.uGlow,
-        uVoice: shared.uVoice,
-        uSparkle: shared.uSparkle,
-        uOpacity: shared.uOpacity,
-        uDeep: shared.uDeep,
-        uMid: shared.uMid,
-        uBright: shared.uBright,
-        uHot: shared.uHot
-      },
-      halo: {
-        uGlow: shared.uGlow,
-        uOpacity: shared.uOpacity,
-        uDeep: shared.uDeep,
-        uMid: shared.uMid,
-        uBright: shared.uBright
-      },
-      rings: {
-        uRings: shared.uRings,
-        uOpacity: shared.uOpacity,
-        uBright: shared.uBright,
-        uHot: shared.uHot
-      },
-      motes: {
-        uOrbit: shared.uOrbit,
-        uFlow: shared.uFlow,
-        uVoice: shared.uVoice,
-        uPointScale: shared.uPointScale,
-        uGlow: shared.uGlow,
-        uSparkle: shared.uSparkle,
-        uOpacity: shared.uOpacity,
-        uBright: shared.uBright,
-        uHot: shared.uHot
-      }
-    }
-  }, [colours])
-
-  const motes = useMemo(moteGeometry, [])
-  useEffect(() => () => motes.dispose(), [motes])
-
-  // Frame the orb the way AvatarModel frames a head, and put the voice there in a room.
+  // Frame the avatar the way AvatarModel frames a head, and put the voice there in a room.
   useEffect(() => {
     const anchor = anchorRef.current
     if (!anchor) return
@@ -283,74 +186,60 @@ export function OrbAvatar({
     published.scale = frame.scale
     published.rings = frame.rings.length
 
-    age.current += Math.min(delta, 0.1)
-    const shared = uniforms.shared
-    shared.uOpacity.value = Math.min(1, age.current / FADE_IN)
-    shared.uFlow.value = frame.flow
-    shared.uOrbit.value = frame.orbit
-    shared.uChurn.value = frame.churn
-    shared.uGlow.value = frame.glow
-    shared.uVoice.value = frame.voice
-    shared.uSparkle.value = frame.sparkle
-    shared.uPointScale.value = state.size.height * state.viewport.dpr * 0.5 * state.camera.projectionMatrix.elements[5]
-    for (let i = 0; i < ORB_RING_SLOTS; i++) {
-      const ring = frame.rings[i]
-      shared.uRings.value[i].set(ring ? ring.age : 0, ring ? ring.strength : 0)
+    const seconds = Math.min(delta, 0.1)
+    age.current += seconds
+    uniforms.uOpacity.value = Math.min(1, age.current / FADE_IN)
+    uniforms.uFlow.value = frame.flow
+    uniforms.uOrbit.value = frame.orbit
+    uniforms.uChurn.value = frame.churn
+    uniforms.uGlow.value = frame.glow
+    uniforms.uScale.value = frame.scale
+    uniforms.uVoice.value = frame.voice
+    uniforms.uSparkle.value = frame.sparkle
+    uniforms.uListen.value = frame.listen
+    uniforms.uThink.value = frame.think
+    uniforms.uSpeak.value = frame.speak
+    uniforms.uPoke.value = frame.poke
+    uniforms.uRings.value.forEach((slot, i) => slot.set(frame.rings[i]?.age ?? 0, frame.rings[i]?.strength ?? 0))
+    const layer = state.gl.xr.isPresenting ? state.gl.xr.getBaseLayer() : null
+    const height = layer && 'framebufferHeight' in layer ? layer.framebufferHeight : state.gl.domElement.height
+    uniforms.uHalfHeight.value = height / 2
+
+    voice.update(analyser, energy, seconds)
+    for (const [texture, values] of [
+      [uniforms.uSpectrum.value, voice.spectrum],
+      [uniforms.uWave.value, voice.wave]
+    ] as const) {
+      texture.image.data?.set(values)
+      texture.needsUpdate = true
     }
 
     floatRef.current?.position.set(frame.drift, frame.lift, 0)
-    coreRef.current?.scale.setScalar(CORE_RADIUS * frame.scale)
-    haloRef.current?.scale.setScalar(HALO_SIZE * (0.92 + 0.08 * frame.scale + 0.1 * frame.voice))
-    if (lightRef.current) lightRef.current.intensity = LIGHT_CANDELA * frame.light * shared.uOpacity.value
+    if (lightRef.current) lightRef.current.intensity = LIGHT_CANDELA * frame.light * uniforms.uOpacity.value
   })
 
   return (
-    <group ref={anchorRef} position={[0, ORB_CENTRE_HEIGHT, 0]} name="orb-avatar">
+    <group ref={anchorRef} position={[0, ORB_CENTRE_HEIGHT, 0]} scale={size} name="orb-avatar">
       <group ref={floatRef}>
-        <mesh ref={haloRef} scale={HALO_SIZE} renderOrder={10}>
-          <planeGeometry args={[1, 1]} />
-          <shaderMaterial
-            vertexShader={ORB_BILLBOARD_VERTEX}
-            fragmentShader={ORB_HALO_FRAGMENT}
-            uniforms={uniforms.halo}
-            {...ORB_BLENDING}
-          />
-        </mesh>
+        {inRoom && shade > 0 && (
+          <mesh renderOrder={5} frustumCulled={false}>
+            <planeGeometry args={[SHADE_WIDTH, SHADE_WIDTH]} />
+            <shaderMaterial vertexShader={ORB_BILLBOARD_VERTEX} fragmentShader={ORB_SHADE_FRAGMENT} uniforms={shadeUniforms} {...ORB_BLENDING} />
+          </mesh>
+        )}
+        <Suspense fallback={null}>
+          <Body uniforms={uniforms} detail={detail} />
+        </Suspense>
+        {/* What the visitor touches. It is never seen: a body is mostly light, with nothing solid to hit. */}
         <mesh
-          ref={coreRef}
-          scale={CORE_RADIUS}
-          renderOrder={11}
           onClick={(event) => {
             event.stopPropagation()
             motion.poke()
           }}
         >
-          <sphereGeometry args={[1, 48, 32]} />
-          <shaderMaterial
-            vertexShader={ORB_CORE_VERTEX}
-            fragmentShader={ORB_CORE_FRAGMENT}
-            uniforms={uniforms.core}
-            side={THREE.BackSide}
-            {...ORB_BLENDING}
-          />
+          <sphereGeometry args={[TOUCH_RADIUS, 16, 12]} />
+          <meshBasicMaterial colorWrite={false} depthWrite={false} />
         </mesh>
-        <mesh scale={RING_SIZE} renderOrder={12}>
-          <planeGeometry args={[1, 1]} />
-          <shaderMaterial
-            vertexShader={ORB_BILLBOARD_VERTEX}
-            fragmentShader={ORB_RINGS_FRAGMENT}
-            uniforms={uniforms.rings}
-            {...ORB_BLENDING}
-          />
-        </mesh>
-        <points geometry={motes} scale={CORE_RADIUS} renderOrder={13} frustumCulled={false}>
-          <shaderMaterial
-            vertexShader={ORB_MOTES_VERTEX}
-            fragmentShader={ORB_MOTES_FRAGMENT}
-            uniforms={uniforms.motes}
-            {...ORB_BLENDING}
-          />
-        </points>
         <pointLight ref={lightRef} color={palette.bright} intensity={0} distance={3} decay={2} />
       </group>
     </group>

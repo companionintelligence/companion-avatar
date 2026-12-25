@@ -12,12 +12,13 @@ const config: CapacitorConfig = {
   appId: 'com.companionintelligence.avatar',
   appName: 'Companion Avatar',
   webDir: '../web/dist',
+  // The web view's colour before the page paints. Without it Android shows white, and iOS does in light
+  // mode, between the launch screen and the app. It matches the launch screen and the web theme colour.
   android: {
-    allowMixedContent: false
+    allowMixedContent: false,
+    backgroundColor: '#041620'
   },
   ios: {
-    // The web view's colour before the page paints. Without it iOS shows white in light mode,
-    // between the launch screen and the app. It matches the launch screen and the web theme colour.
     backgroundColor: '#041620'
   }
 }
