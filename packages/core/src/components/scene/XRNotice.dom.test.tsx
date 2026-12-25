@@ -12,6 +12,7 @@ vi.mock('@react-three/xr', () => ({
   XRSpace: ({ children }: { children?: ReactNode }) => <>{children}</>
 }))
 
+import { CRISIS_SIGN, noticeSign, paintSign } from './signs'
 import { XRNotice } from './XRNotice'
 
 const MODEL = 'You are talking to an AI, not a person. It can be wrong.'
@@ -35,7 +36,10 @@ beforeEach(() => {
       measureText: (text: string) => ({ width: text.length * LETTER }),
       roundRect: () => {},
       fill: () => {},
-      fillText: (text: string) => rows.push(text)
+      fillText: (text: string) => rows.push(text),
+      getImageData: (_x: number, _y: number, width: number, height: number) => ({
+        data: new Uint8ClampedArray(width * height * 4).fill(signs.length)
+      })
     } as unknown as null
   })
   // React does not know the scene's elements as HTML.
@@ -81,5 +85,16 @@ describe('XRNotice', () => {
     fireEvent.click(help)
     expect(container.querySelectorAll('mesh')).toHaveLength(1)
     expect(notice).toBeInTheDocument()
+  })
+
+  // Android XR can mix up the pictures when it copies a canvas itself, see paintSign.
+  it('hands the pixels of each sign over, the right way up', () => {
+    const [notice, help] = [paintSign(noticeSign(MODEL)), paintSign(CRISIS_SIGN)]
+    for (const [index, texture] of [notice, help].entries()) {
+      const { data, width, height } = texture.image as { data: Uint8ClampedArray; width: number; height: number }
+      expect(data).toHaveLength(width * height * 4)
+      expect(data[0]).toBe(index + 1)
+      expect(texture.flipY).toBe(true)
+    }
   })
 })

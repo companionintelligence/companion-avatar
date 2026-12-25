@@ -31,9 +31,9 @@ function wrap(context: CanvasRenderingContext2D, text: string): string[] {
 }
 
 /** Draws a sign: dark, with white letters. */
-export function paintSign(paragraphs: Paragraph[]): THREE.CanvasTexture {
+export function paintSign(paragraphs: Paragraph[]): THREE.DataTexture {
   const canvas = document.createElement('canvas')
-  const context = canvas.getContext('2d')
+  const context = canvas.getContext('2d', { willReadFrequently: true })
   if (context) {
     const rows = paragraphs.flatMap((paragraph) => {
       context.font = font(paragraph)
@@ -54,8 +54,17 @@ export function paintSign(paragraphs: Paragraph[]): THREE.CanvasTexture {
       top += row.size * 1.35
     }
   }
-  const texture = new THREE.CanvasTexture(canvas)
+  // The pixels, not the canvas: on Android XR the copy of a canvas can leave half a sign with an older picture, which is
+  // why the walk's panel hands over its pixels too.
+  const { width, height } = canvas
+  const pixels = context?.getImageData(0, 0, width, height).data ?? new Uint8Array(width * height * 4)
+  const texture = new THREE.DataTexture(pixels, width, height)
+  texture.flipY = true
+  texture.magFilter = THREE.LinearFilter
+  texture.minFilter = THREE.LinearMipmapLinearFilter
+  texture.generateMipmaps = true
   texture.colorSpace = THREE.SRGBColorSpace
+  texture.needsUpdate = true
   return texture
 }
 
