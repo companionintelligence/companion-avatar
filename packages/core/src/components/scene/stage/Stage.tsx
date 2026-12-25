@@ -43,7 +43,8 @@ import { useArrowKeys } from './useArrowKeys'
 /** The part of OrbitControls that is moved along with the avatar. */
 interface ViewControls {
   target: Vector3
-  /** How far down round the avatar the visitor can take the view, radians from straight above, and how far off. */
+  /** How far up and down round the avatar the visitor can take the view, radians from straight above, and how far off. */
+  minPolarAngle: number
   maxPolarAngle: number
   maxDistance: number
   domElement?: HTMLElement | null
@@ -87,6 +88,7 @@ const glances = 0.25
 const clapped = 0.14
 
 const sun = [3, 5, 5] as const
+const overhead = { x: 0, y: 1, z: 0 }
 
 /**
  * Where the avatar lives in a scene. It runs the director, stands the avatar where the director has it,
@@ -188,6 +190,7 @@ export function Stage({
     back: new Vector3(),
     free: { top: 1, right: 1 },
     far: farthest,
+    over: farthest,
     glanced: 0
   }).current
 
@@ -321,6 +324,10 @@ export function Stage({
     const back = scratch.back.subVectors(camera.position, view.target)
     const off = back.length()
     view.maxPolarAngle = Math.acos(Math.min(0, Math.max(steepest, (knee - view.target.y) / off)))
+    // Nor does it go through the ceiling. One who is that high already, since the avatar walked under something, is not
+    // pulled down.
+    if (glance) scratch.over = retreat(world.current, view.target, overhead, farthest)
+    view.minPolarAngle = Math.acos(Math.min(1, Math.max(scratch.over, back.y) / off))
     // The visitor can go back as far as the wall behind them. One who is farther off already, since they turned the
     // view or the avatar came closer, is not pulled in.
     if (glance) scratch.far = off + retreat(world.current, camera.position, back, farthest - off)

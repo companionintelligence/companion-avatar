@@ -305,7 +305,8 @@ export const App = () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-gray-900 to-black text-white">
-      <div className="relative h-screen w-full">
+      {/* The styles of what stands over the scene give the message box its place by these two classes. */}
+      <div className={`relative h-screen w-full viewport-container${controlsOpen ? ' controls-open' : ''}`}>
         <ReplyAnnouncer characterName={avatarName} conversation={agent.services.conversation.state} />
         <Viewport3D
           talk={talk}

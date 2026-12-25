@@ -1,8 +1,8 @@
 # Testing — companion-avatar
 
-This repo has two independent test systems. **Vitest** (unit/component tests) is what
-actually gates PR merges in CI; **Playwright** (documented in the rest of this file) is a
-separate end-to-end/browser suite that is not part of the required CI workflow.
+This repo has two independent test systems. **Vitest** (unit and component tests) is what the
+`Test` workflow runs when somebody starts it. **Playwright** (in the second half of this file)
+is a separate suite in a real browser, which you run on your own machine.
 
 ## Vitest — Unit & Component Tests
 
@@ -40,13 +40,13 @@ or with the wrong suffix simply won't be picked up by any project.
 ### Running it
 
 ```bash
-pnpm test           # vitest run — single pass across every project (this is what CI runs)
+pnpm test           # vitest run — single pass across every project (the `Test` workflow runs the same)
 pnpm test:watch     # vitest — interactive watch mode
 pnpm test:coverage  # vitest run --coverage
 ```
 
 Scope a run to one project with Vitest's own `--project` flag, e.g.
-`pnpm test -- --project core-dom`.
+`pnpm test --project core-dom`.
 
 ### CI gating
 
@@ -91,13 +91,12 @@ The suite is registered as `component-stories` in `.agent-configs/specs.toml`.
 
 ## Playwright — End-to-End / Browser Tests
 
-Everything from here to the end of this file (`Overview` through `Conclusion`) documents
-the **Playwright** suite, which drives the built app in a real browser via `pnpm
-test:e2e`. It is a separate, heavier suite from the Vitest tests above and is not wired
-into `.github/workflows/test.yml`.
+Everything from here to the end of this file documents the **Playwright** suite, which drives
+the built app in a real browser via `pnpm test:e2e`. It is a separate, heavier suite from the
+Vitest tests above and is not wired into `.github/workflows/test.yml`.
 
 ## Overview
-Successfully created comprehensive end-to-end testing infrastructure using Playwright to test the AI avatar web application.
+End-to-end tests of the web app with Playwright.
 
 ## Test Coverage
 
@@ -222,12 +221,15 @@ pnpm test:report      # Open HTML report
 # status pill's Stop (no LLM server needed)
 pnpm exec playwright test tests/vad-assets.spec.ts --project chromium
 
-# The line that says an AI is answering, the card with the crisis line and the consent question, on a wide and a phone
+# The line that says an AI is answering, the card with the numbers to call and the consent question, on a wide and a phone
 # screen; needs no LLM server
 pnpm exec playwright test tests/ai-notice.spec.ts --project chromium
 
 # The page beside a phone's keyboard (no LLM server needed)
 pnpm exec playwright test tests/phone-keyboard.spec.ts --project chromium
+
+# A visitor cannot take the view out of a room through its ceiling (no LLM server needed)
+pnpm exec playwright test tests/view.spec.ts --project chromium
 
 # After a deploy: load the live site (or any URL) headless; fails if it does not mount,
 # asks any origin but its own for anything, or lacks a voice-input file (scripts/smoke-live.mjs)
@@ -371,31 +373,3 @@ pnpm test:e2e:debug
 # View last report
 pnpm test:report
 ```
-
-## Next Steps
-
-1. **CI/CD Integration**: Add tests to GitHub Actions
-2. **Visual Regression**: Add Percy or Chromatic for screenshot comparison
-3. **Performance Benchmarks**: Track FPS/memory over time
-4. **Accessibility**: Add axe-core tests
-5. **Real STT/TTS**: Test with actual audio files
-6. **Load Testing**: Multiple concurrent sessions
-
-## Success Metrics
-
-- ✅ Tests cover **agent conversation, audio, and animation**
-- ✅ **Automated test execution** with reports
-- ✅ **Question bank** for a model and for the app's own replies
-- ✅ **STT/TTS testing** with event monitoring
-- ✅ **Animation verification** with FPS tracking
-- ✅ **Screenshot/video capture** on failures
-- ✅ **Interactive debugging** with Playwright UI
-
-## Conclusion
-
-A comprehensive E2E testing framework is now in place for the companion-avatar application. The tests cover the three critical areas requested:
-1. ✅ **Question bank testing** - Automated testing of agent responses
-2. ✅ **STT/TTS testing** - Speech input/output verification
-3. ✅ **Animation verification** - Avatar animation monitoring
-
-All tests are runnable with `pnpm test:e2e` and provide detailed reports for debugging and validation.

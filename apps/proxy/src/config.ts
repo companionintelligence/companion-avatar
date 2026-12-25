@@ -76,7 +76,7 @@ export interface ResolvedConfig {
    * proxy) never needed them and are unaffected.
    *
    * It is needed when the SPA and this proxy are on *different* origins: the
-   * static Cloudflare Pages build at `https://avatar.ci.computer` talking to a
+   * static Cloudflare Pages build at `https://opencompanion.org` talking to a
    * self-hosted proxy exposed over a Cloudflare tunnel. Without the origin
    * listed here the browser blocks every `/api/*` response.
    *

@@ -44,8 +44,9 @@ Why only the phone apps:
 | Waiting on | What it unlocks | Suggestion |
 |---|---|---|
 | The production catalog's Memory at 2026.12.5 or later. The catalog installs 2026.12.1, which refuses this app's tokens. | History for anyone whose Memory the Hub installed | Publish Memory 2026.12.5 or later to the production catalog |
-| Portal CORS for `/api/auth/oauth2/token` and `/api/users/me/apps`, for the app's origins: avatar.ci.computer, the Pages previews, localhost, `capacitor://localhost` and `tauri://localhost` | Renewal and finding the Memory in the website, desktop and visionOS builds | After it ships, widen the `kind === 'native'` checks in `portalAccountSession.ts` and `memoryLookup.ts` |
-| Memory CORS for avatar.ci.computer and the Tauri and visionOS origins | History in those builds | Ship it with the Portal change |
+| opencompanion.org in the Portal's list for the device grant and userinfo. It has avatar.ci.computer and the Pages address (2026-12-25). | Signing in at the website's main address. Until then it works at avatar.ci.computer | Add the address beside the other two, with its test |
+| Portal CORS for `/api/auth/oauth2/token` and `/api/users/me/apps`, for the app's origins: opencompanion.org, avatar.ci.computer, the Pages previews, localhost, `capacitor://localhost` and `tauri://localhost` | Renewal and finding the Memory in the website, desktop and visionOS builds | After it ships, widen the `kind === 'native'` checks in `portalAccountSession.ts` and `memoryLookup.ts` |
+| Memory CORS for opencompanion.org, avatar.ci.computer and the Tauri and visionOS origins | History in those builds | Ship it with the Portal change |
 | A Tauri HTTP plugin (`@tauri-apps/plugin-http`, scoped to the Portal and Memory hosts) | Desktop renewal and history, without the CORS changes | Return a native transport from `defaultHttpTransport()` for `isDesktopShell()` (see `httpTransport.ts`) |
 | A Keychain and Keystore token store | Staying signed in across app launches | Choose a plugin, then decide about backups and the store privacy forms |
 

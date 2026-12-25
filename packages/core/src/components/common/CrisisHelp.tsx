@@ -1,4 +1,5 @@
-import { useRef, type CSSProperties } from 'react'
+import { useSimpleStore } from '@hexafield/simple-store/react'
+import { useRef, type CSSProperties, type MouseEvent } from 'react'
 
 import {
   closeCrisisHelp,
@@ -6,9 +7,10 @@ import {
   CRISIS_TITLE,
   EMERGENCY_TEXT,
   EMERGENCY_TITLE,
-  useCrisisHelpShown
+  useCrisisHelpFor
 } from '../../services/crisis/crisisHelp'
 import type { Danger } from '../../services/llm/config/urgentReply'
+import { SafetyState } from '../../services/safety/aiNotice'
 import { openInAppBrowser } from '../../utils/inAppBrowser'
 import { useVisibleViewportInsets } from '../../utils/useVisibleViewportInsets'
 import { EmergencyNumbers } from './Helplines'
@@ -30,9 +32,22 @@ interface CrisisHelpProps {
   onAllNumbers?: () => void
 }
 
+interface CardProps extends CrisisHelpProps {
+  dangers: readonly Danger[]
+  /** The sheet with all the numbers is open. The card stays behind it, unseen, so that the focus can go back to it. */
+  aside: boolean
+}
+
 /** The card. It is not modal and takes no focus: the conversation goes on around it, and it stays until it is closed. */
-function Card({ dangers, onAllNumbers }: CrisisHelpProps & { dangers: readonly Danger[] }) {
+function Card({ dangers, aside, onAllNumbers }: CardProps) {
   const layerRef = useRef<HTMLDivElement>(null)
+  /** What had the focus before the person came to the card. */
+  const before = useRef<HTMLElement>(null)
+  const close = ({ detail }: MouseEvent) => {
+    closeCrisisHelp()
+    // For somebody at a keyboard. After a tap it would open the one of a phone.
+    if (detail === 0) before.current?.focus()
+  }
   // With the on-screen keyboard open the page's top may be out of sight, and the card has to be seen. Otherwise it
   // hangs below the logo, and higher on a short screen, so that the field to type in stays free.
   const hiddenRows = useVisibleViewportInsets(layerRef)
@@ -53,15 +68,20 @@ function Card({ dangers, onAllNumbers }: CrisisHelpProps & { dangers: readonly D
         paddingBottom: hiddenRows?.bottom ?? 0,
         // Above every sheet: a question about where the chat may go must not hide it.
         zIndex: 1500,
+        visibility: aside ? 'hidden' : undefined,
         pointerEvents: 'none'
+      }}
+      onFocus={({ currentTarget, relatedTarget }) => {
+        // Coming back from the sheet with all the numbers is no new visit.
+        if (relatedTarget && !currentTarget.contains(relatedTarget) && !relatedTarget.closest('[role="dialog"]'))
+          before.current = relatedTarget as HTMLElement
       }}
     >
       <div
         role="alert"
+        className="crisis-card"
         style={{
           pointerEvents: 'auto',
-          boxSizing: 'border-box',
-          width: 'min(32rem, calc(100% - 2rem))',
           maxHeight: '100%',
           margin: '0 auto',
           overflowY: 'auto',
@@ -111,7 +131,7 @@ function Card({ dangers, onAllNumbers }: CrisisHelpProps & { dangers: readonly D
               All numbers
             </button>
           )}
-          <button type="button" onClick={closeCrisisHelp} style={{ ...sheetButtonStyle, flex: '1 1 auto' }}>
+          <button type="button" onClick={close} style={{ ...sheetButtonStyle, flex: '1 1 auto' }}>
             Close
           </button>
         </div>
@@ -126,6 +146,7 @@ function Card({ dangers, onAllNumbers }: CrisisHelpProps & { dangers: readonly D
  * (services/crisis/crisisHelp.ts). Mount it once in every app shell.
  */
 export const CrisisHelp = (props: CrisisHelpProps) => {
-  const dangers = useCrisisHelpShown()
-  return dangers.length > 0 ? <Card {...props} dangers={dangers} /> : null
+  const dangers = useCrisisHelpFor()
+  const [{ open }] = useSimpleStore(SafetyState)
+  return dangers.length > 0 ? <Card {...props} dangers={dangers} aside={open} /> : null
 }

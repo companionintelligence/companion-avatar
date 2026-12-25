@@ -169,7 +169,7 @@ describe('parseArgs', () => {
     const options = parseArgs([], {})
     expect(options).toMatchObject({ url: DEFAULT_URL, allow: [], settle: DEFAULT_SETTLE_MS, timeout: DEFAULT_TIMEOUT_MS })
     expect(options.rules).toEqual([])
-    expect(DEFAULT_URL).toBe('https://avatar.ci.computer')
+    expect(DEFAULT_URL).toBe('https://opencompanion.org')
   })
 
   it('takes the URL and the allowlist from the environment, which the workflow sets', () => {
@@ -218,7 +218,7 @@ describe('.github/workflows/smoke-live.yml', () => {
   })
 
   it('defaults to the live site with an empty allowlist, like the script', () => {
-    expect(workflow).toMatch(/url:\n(?:\s+\w+: .*\n)*?\s+default: https:\/\/avatar\.ci\.computer\n/)
+    expect(workflow).toMatch(/url:\n(?:\s+\w+: .*\n)*?\s+default: https:\/\/opencompanion\.org\n/)
     expect(workflow).toMatch(/allow:\n(?:\s+\w+: .*\n)*?\s+default: ''\n/)
   })
 

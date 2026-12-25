@@ -17,9 +17,10 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # Public hostname this app is served from. The Pages project keeps its own
-  # *.pages.dev name as well; this is the one people are given.
-  PAGES_CUSTOM_DOMAIN: avatar.ci.computer
+  # Public hostnames this app is served from. The first is the main one, which people are
+  # given; the second is the older one, and links to it keep working. The Pages project keeps
+  # its own *.pages.dev name as well.
+  PAGES_CUSTOM_DOMAINS: opencompanion.org avatar.ci.computer
 
 jobs:
   deploy:
@@ -131,7 +132,7 @@ jobs:
             --commit-hash="$GITHUB_SHA" \
             --commit-dirty=true
 
-      # Idempotent: attaches the custom domain to the Pages project and points the
+      # Idempotent: attaches each custom domain to the Pages project and points its
       # zone's CNAME at it, or reports that both already match and changes nothing.
       # Runs after the deploy because a project with no deployment has no
       # *.pages.dev subdomain to CNAME to yet.
@@ -144,7 +145,7 @@ jobs:
       # Pages project, so a workflow_dispatch from a feature branch has no business
       # attaching or repointing it. On a branch the deploy above still runs and
       # produces a preview URL, which is what a dispatch is useful for.
-      - name: Ensure custom domain
+      - name: Ensure custom domains
         if: steps.secrets.outputs.present == 'true' && github.ref == 'refs/heads/main'
         continue-on-error: true
         env:
@@ -154,6 +155,8 @@ jobs:
           # is never parsed as shell.
           PAGES_PROJECT: ${{ secrets.CLOUDFLARE_PAGES_PROJECT }}
         run: |
-          node scripts/cloudflare-domain.mjs \
-            --project "$PAGES_PROJECT" \
-            --domain "$PAGES_CUSTOM_DOMAIN"
+          status=0
+          for domain in $PAGES_CUSTOM_DOMAINS; do
+            node scripts/cloudflare-domain.mjs --project "$PAGES_PROJECT" --domain "$domain" || status=1
+          done
+          exit "$status"

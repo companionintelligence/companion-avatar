@@ -171,6 +171,17 @@ try {
           () => document.documentElement.scrollWidth <= innerWidth,
         ),
       );
+      if (name === "desktop") {
+        // Beside the gallery a smaller window has no room for the console and an open chat. The console makes way.
+        await page.setViewportSize({ width: 1024, height: 768 });
+        await button("Open the gallery").click();
+        await page.getByRole("tab", { name: "Scenes" }).waitFor();
+        await button("Show Chat").or(button("Hide Chat")).waitFor();
+        if (await button("Show Chat").count()) await button("Show Chat").click();
+        await page.locator(".bay-console").waitFor({ state: "hidden", timeout: 10000 });
+        await button("Close the gallery").click();
+        await page.locator(".bay-console").waitFor();
+      }
       assert(requested.has("/assets/environments/bay07-02.glb"));
       assert(requested.has("/assets/environments/bay07/june-00.mp3"));
       assert.deepEqual(errors, []);

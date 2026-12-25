@@ -305,12 +305,15 @@ export function mixamoRig(root: Object3D): MotionRig | undefined {
 export const recordedRig = (scene: Object3D) =>
   scene.getObjectByName('Bip01_Pelvis') ? readRig(scene) : mixamoRig(scene)
 
-/** The skeleton a motion file was recorded on. A VRM motion file says itself which node is which joint. */
-export async function sourceRig({ scene, parser }: GLTF): Promise<MotionRig | undefined> {
-  const bones = parser.json.extensions?.VRMC_vrm_animation?.humanoid?.humanBones as
+/** The skeleton a motion file was recorded on. A VRM motion file says itself which node is which joint, in its `parser`. */
+export async function sourceRig({
+  scene,
+  parser
+}: Pick<GLTF, 'scene'> & Partial<Pick<GLTF, 'parser'>>): Promise<MotionRig | undefined> {
+  const bones = parser?.json.extensions?.VRMC_vrm_animation?.humanoid?.humanBones as
     | Record<string, { node: number }>
     | undefined
-  if (!bones) return recordedRig(scene)
+  if (!parser || !bones) return recordedRig(scene)
   const nodes = new Map<string, Object3D>()
   for (const [bone, { node }] of Object.entries(bones))
     nodes.set(bone, (await parser.getDependency('node', node)) as Object3D)

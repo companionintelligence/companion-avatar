@@ -25,7 +25,7 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 export const REPO = 'companionintelligence/Companion-Avatar'
-export const HOMEPAGE = 'https://avatar.ci.computer'
+export const HOMEPAGE = 'https://opencompanion.org'
 export const PUBLISHER = 'Companion Intelligence'
 export const PUBLISHER_URL = 'https://ci.computer'
 export const LICENSE_ID = 'PolyForm-Noncommercial-1.0.0'

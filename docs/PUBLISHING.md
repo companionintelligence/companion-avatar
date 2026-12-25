@@ -35,7 +35,8 @@ The manual release workflows, their dry-run defaults and the secrets they read a
 | winget | Three YAML files, a pull request to `microsoft/winget-pkgs` | `package-manifests.yml` | Files generated, valid against the winget 1.10.0 schemas | `winget validate` and a sandbox install on Windows, then the pull request |
 | deb, rpm | The CI packages, downloaded from the release | `native-release.yml` | Built and inspected by CI | No apt or dnf repository hosts them |
 
-Not prepared: Chocolatey, Flatpak and the AUR.
+Not prepared: Chocolatey and the AUR. A Flatpak can be built for a local repository
+([STORE-BUILDS.md](../apps/desktop/STORE-BUILDS.md)).
 
 ## Cut a release
 
@@ -85,7 +86,8 @@ Not prepared: Chocolatey, Flatpak and the AUR.
 
 `pnpm --filter @ci-avatar/desktop build` produces `Companion Avatar.app` and the dmg under
 `apps/desktop/src-tauri/target/release/bundle/` (with the Rust that `src-tauri/rust-toolchain.toml` pins). Add
-`--target universal-apple-darwin` for the build that runs on Apple silicon and Intel, as CI does. Then
+`--target universal-apple-darwin` for the build that runs on Apple silicon and Intel, as CI does; it lands
+under `apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle/`. Then
 `apps/desktop/scripts/desktop-notarize.sh "<path to the .app>"` signs, notarizes and staples it. Run
 it with `--check` first. It never uploads to a store and never prints a credential. In CI,
 `native-release.yml` with `macos_signing=developer-id` signs, notarizes and staples both the app and its
@@ -124,7 +126,7 @@ the app chats with.
 ### Android
 
 ```bash
-pnpm --filter @ci-avatar/mobile build:web:store
+VITE_XR_PACKAGE=mobile pnpm --filter @ci-avatar/mobile build:web:store
 pnpm --filter @ci-avatar/mobile exec cap sync android
 pnpm --filter @ci-avatar/mobile run notices
 KEYSTORE_PATH=... KEYSTORE_PASSWORD=... KEY_ALIAS=... KEY_PASSWORD=... apps/mobile/scripts/android-release.sh
@@ -189,7 +191,6 @@ user, and neither has been run.
 - **Notarization credentials.** An App Store Connect API key is preferred to an Apple ID password.
 - **`capacitor://localhost`.** Should the proxy allow the iOS app's origin by default, as it does
   Android's and the desktop's? Today its tests require the refusal.
-- **iOS version.** Which number follows the live 1.0.
 - **Updates.** Direct downloads have no updater; Tauri's needs a signing key the owner generates.
 - **Privacy policy.** The apps link `https://ci.computer/privacy/companion-avatar` and
   `https://ci.computer/support` from Settings (`SettingsPanel.tsx`); the policy page must be live before a
@@ -199,7 +200,7 @@ user, and neither has been run.
   only from a store build with a server of its own. Google Play asks for in-app flags that reach the
   developer.
 - **Rules for AI companions.** What the app says of itself, and to somebody in danger, is on its
-  [safety page](https://avatar.ci.computer/safety/). Which laws apply where, and whether a store build needs an age
+  [safety page](https://opencompanion.org/safety/). Which laws apply where, and whether a store build needs an age
   check, is a question for counsel.
 - **Snap confinement.** Strict, as written, needs the microphone connected by hand until the store grants
   auto-connection for `audio-record`.

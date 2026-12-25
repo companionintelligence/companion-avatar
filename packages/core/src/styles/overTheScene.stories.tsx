@@ -10,6 +10,7 @@ import { AvatarStatusPill } from '../components/avatar/AvatarStatusPill'
 import { ChatOverlay } from '../components/chat/ChatOverlay'
 import { ChatPanel } from '../components/chat/ChatPanel'
 import { CrisisHelp } from '../components/common/CrisisHelp'
+import { LogoOverlay } from '../components/common/LogoOverlay'
 import { MicrophoneNotice } from '../components/common/MicrophoneNotice'
 import { ControlOverlay } from '../components/control/ControlOverlay'
 import { MovePanel } from '../components/control/MovePanel'
@@ -40,7 +41,7 @@ const messages: ConversationMessage[] = Array.from({ length: 6 }, (_, turn) => (
 interface PageProps {
   /** Below 1001 px one thing at a time has the bottom of the page. */
   narrow: boolean
-  /** The chat stands on the message box, as it does on a phone in a scene with a host. */
+  /** The chat stands on the message box, as it does on a phone in a scene with a host. The other scenes have the logo. */
   docked: boolean
   /** The microphone could not be used, and a notice says so. */
   warned?: boolean
@@ -76,6 +77,7 @@ function Scene({ narrow, docked, warned }: PageProps) {
       className={controls ? 'viewport-container controls-open' : 'viewport-container'}
       style={{ position: 'relative', flex: 1 }}
     >
+      {!docked && <LogoOverlay />}
       <div className="transcript">
         <ChatPanel
           characterName="June"
@@ -150,6 +152,7 @@ const parts = {
   chat: '.chat-panel',
   'Chat button': '[data-corner="right"]',
   gallery: '.gallery',
+  logo: '.logo-overlay > *',
   notice: '[role="alert"]'
 }
 
@@ -217,6 +220,16 @@ const walkingOrNot = async (page: Element) => {
   }
 }
 
+/**
+ * With the orders open and the chat away, what the avatar says stands below their mouth. The camera has that at the middle
+ * of the page at the lowest, and where the scene is higher than wide a little below it, in the machine room.
+ */
+const mouthFree = async (page: Element) => {
+  const { width, height } = page.querySelector('.viewport-container')!.getBoundingClientRect()
+  const { top } = page.querySelector(parts.caption)!.getBoundingClientRect()
+  await expect(top / height).toBeGreaterThan(width < height ? 0.535 : 0.475)
+}
+
 const size = (width: number, height: number) => ({
   name: `${width} by ${height}`,
   styles: { width: `${width}px`, height: `${height}px` }
@@ -231,6 +244,7 @@ const meta = {
     viewport: {
       options: {
         smallPhone: size(320, 568),
+        lowPhone: size(375, 667),
         phone: size(390, 844),
         phoneOnItsSide: size(844, 390),
         smallPhoneOnItsSide: size(667, 375),
@@ -268,6 +282,8 @@ const meta = {
     await press('tab', 'Show me')
     await press('tab', 'Gestures')
     await press('button', 'Hide Chat')
+    // On the smallest phone a caption of three lines still touches it.
+    if (window.innerWidth > 320) await mouthFree(canvasElement)
     await press('button', 'Show Controls')
     await press('button', 'Show Chat')
     await press('button', 'Hide Controls')
@@ -286,6 +302,11 @@ type Story = StoryObj<typeof meta>
 export const SmallPhone: Story = {
   args: { narrow: true, docked: true },
   globals: { viewport: { value: 'smallPhone' } }
+}
+
+export const LowPhone: Story = {
+  args: { narrow: true, docked: true },
+  globals: { viewport: { value: 'lowPhone' } }
 }
 
 export const Phone: Story = {
@@ -406,9 +427,25 @@ const besideTheGallery: Pick<Story, 'play'> = {
     const page = within(canvasElement)
     await userEvent.click(page.getByRole('button', { name: 'Open the gallery' }))
     await page.findByRole('tab', { name: 'Moves' })
-    for (const name of ['Show Chat', 'Show moves', 'Show Controls', 'Hide Controls']) {
+    for (const name of ['Show Chat', 'Show moves', 'Show Controls', 'Hide Controls', 'Hide Chat', 'Show moves']) {
       await userEvent.click(page.getByRole('button', { name }))
       await walkingOrNot(canvasElement)
+    }
+    await mouthFree(canvasElement)
+    await userEvent.click(page.getByRole('button', { name: 'Close the gallery' }))
+  }
+}
+
+/** Here a chat that is opened beside the gallery has most of what is left of the page. */
+export const PhoneOnItsSideWithTheGallery: Story = {
+  ...PhoneOnItsSide,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement)
+    await userEvent.click(page.getByRole('button', { name: 'Open the gallery' }))
+    await page.findByRole('tab', { name: 'Moves' })
+    for (const name of ['Show Chat', 'Hide Chat', 'Show moves', 'Show Controls']) {
+      await userEvent.click(page.getByRole('button', { name }))
+      await inOrder(canvasElement, /^face and chat$/)
     }
     await userEvent.click(page.getByRole('button', { name: 'Close the gallery' }))
   }
@@ -432,10 +469,11 @@ export const SmallWindowWithTheGallery: Story = {
     await userEvent.click(page.getByRole('button', { name: 'Open the gallery' }))
     await page.findByRole('tab', { name: 'Moves' })
     await walkingOrNot(canvasElement)
-    for (const name of ['Show moves', 'Show Controls', 'Hide Controls']) {
+    for (const name of ['Show Controls', 'Hide Controls', 'Show moves']) {
       await userEvent.click(page.getByRole('button', { name }))
       await walkingOrNot(canvasElement)
     }
+    await mouthFree(canvasElement)
     await userEvent.click(page.getByRole('button', { name: 'Close the gallery' }))
   }
 }
@@ -494,9 +532,9 @@ export const PhoneOnItsSideWithAWarning: Story = {
 }
 
 /** The card for somebody in danger is all on the page and can be used, and so can the message box. */
-const inDanger: Pick<Story, 'beforeEach' | 'play'> = {
+const inDanger = (words = 'I want to kill myself'): Pick<Story, 'beforeEach' | 'play'> => ({
   beforeEach: () => {
-    offerCrisisHelp('I want to kill myself')
+    offerCrisisHelp(words)
     return closeCrisisHelp
   },
   play: async ({ canvasElement }) => {
@@ -514,13 +552,31 @@ const inDanger: Pick<Story, 'beforeEach' | 'play'> = {
       await expect(part.contains(under)).toBe(true)
     }
   }
-}
+})
 
-export const SmallPhoneInDanger: Story = { ...SmallPhone, ...inDanger }
+export const SmallPhoneInDanger: Story = { ...SmallPhone, ...inDanger() }
 
-export const PhoneOnItsSideInDanger: Story = { ...PhoneOnItsSide, ...inDanger }
+export const PhoneOnItsSideInDanger: Story = { ...PhoneOnItsSide, ...inDanger() }
 
-export const LaptopInDanger: Story = { ...Laptop, ...inDanger }
+export const LaptopInDanger: Story = { ...Laptop, ...inDanger() }
+
+/** With five numbers to call the card is higher. */
+const inAnEmergency = inDanger('My friend is not breathing')
+
+export const SmallPhoneInAnEmergency: Story = { ...SmallPhone, ...inAnEmergency }
+
+export const PhoneInAnEmergency: Story = { ...Phone, ...inAnEmergency }
+
+export const PhoneOnItsSideInAnEmergency: Story = { ...PhoneOnItsSide, ...inAnEmergency }
+
+export const LaptopInAnEmergency: Story = { ...Laptop, ...inAnEmergency }
+
+/** An overdose brings both, the numbers to call and the crisis lines. */
+const inBoth = inDanger('I took an overdose and I want to die')
+
+export const PhoneInBothDangers: Story = { ...Phone, ...inBoth }
+
+export const LaptopInBothDangers: Story = { ...Laptop, ...inBoth }
 
 /** At 300 % zoom there is no room for the avatar as well, but all the buttons and the message box can be used. */
 export const ZoomedLaptop: Story = {

@@ -52,7 +52,7 @@ export const crisisHelpFor = (): readonly Danger[] => CrisisHelpStore.get()
 
 export const useCrisisHelpFor = () => useSyncExternalStore(subscribe, crisisHelpFor, crisisHelpFor)
 
-/** The same for the card itself, which makes way for the sheet with all the numbers (SafetySheet) and is back after it. */
+/** The same for what the card is on, where it cannot stay unseen while the sheet with all the numbers is open (SafetySheet). */
 export function useCrisisHelpShown(): readonly Danger[] {
   const dangers = useCrisisHelpFor()
   const [{ open }] = useSimpleStore(SafetyState)

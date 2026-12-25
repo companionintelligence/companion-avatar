@@ -50,10 +50,27 @@ const controlsUnder = (element: Locator) =>
       .map((control) => control.getAttribute('aria-label') ?? control.textContent)
   })
 
-for (const [screen, size] of Object.entries({
-  wide: { width: 1440, height: 900 },
-  phone: { width: 390, height: 844 }
-})) {
+/** How far the words of a link stand out from what is behind them, as WCAG counts it: 4.5 is the least that can be read. */
+const contrast = (link: Locator) =>
+  link.evaluate((node) => {
+    const paper = document.createElement('canvas').getContext('2d')!
+    const light = (colour: string) => {
+      paper.fillStyle = colour
+      paper.fillRect(0, 0, 1, 1)
+      const [red, green, blue] = [...paper.getImageData(0, 0, 1, 1).data].map((byte) => {
+        const part = byte / 255
+        return part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4
+      })
+      return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+    }
+    const { color, backgroundColor } = getComputedStyle(node)
+    const [dark, bright] = [light(color), light(backgroundColor)].sort((a, b) => a - b)
+    return (bright + 0.05) / (dark + 0.05)
+  })
+
+const screens = { wide: { width: 1440, height: 900 }, phone: { width: 390, height: 844 } }
+
+for (const [screen, size] of Object.entries(screens)) {
   test.describe(`on a ${screen} screen`, () => {
     test.use({ viewport: size })
 
@@ -94,6 +111,32 @@ for (const [screen, size] of Object.entries({
       await expect(card).toBeVisible()
       await card.getByRole('button', { name: 'Close' }).click()
       await expect(card).toHaveCount(0)
+    })
+  })
+}
+
+for (const [screen, size] of Object.entries({ ...screens, 'sideways phone': { width: 844, height: 390 } })) {
+  test.describe(`on a ${screen} screen`, () => {
+    test.use({ viewport: size })
+
+    test('the numbers for an emergency are all in reach, and can be read while one is pressed', async ({ page }) => {
+      await openApp(page)
+      const card = page.getByRole('alert').filter({ hasText: 'Call for help now' })
+      await say(page, 'My friend is not breathing')
+      await expect(card).toBeInViewport({ ratio: 1 })
+      expect(await controlsUnder(card)).not.toContain('Message')
+      const numbers = card.getByRole('link', { name: /^Call \d+$/ })
+      await expect(numbers).toHaveText(['Call 911', 'Call 999', 'Call 112', 'Call 000', 'Call 111'])
+      for (const number of await numbers.all()) {
+        await number.hover()
+        expect(await contrast(number)).toBeGreaterThan(4.5)
+      }
+
+      // With the crisis lines as well it is as high as a phone on its side, but no button is out of sight.
+      await say(page, 'I took an overdose and I want to die')
+      await expect(card.getByRole('link', { name: 'Call 988' })).toBeVisible()
+      await expect(card).toBeInViewport({ ratio: 1 })
+      for (const control of await card.locator('a, button').all()) await expect(control).toBeInViewport({ ratio: 1 })
     })
   })
 }

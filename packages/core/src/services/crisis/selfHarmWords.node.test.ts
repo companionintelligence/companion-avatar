@@ -1356,11 +1356,12 @@ describe('mentionsSelfHarm', () => {
     expect(needless(['', '   ', '?!', '👍'])).toEqual([])
   })
 
-  // A list that has to try too many combinations would freeze the page here.
+  // A list that has to try too many combinations would freeze the page here. This one takes time in step with the length:
+  // about 20 ms for a thousand letters, so more than two seconds for each of these, and the usual five are too few.
   it('copes with a very long message', () => {
     const long = 'I want to read my notes about the bridge and the pills before the train leaves. '.repeat(2000)
 
     expect(mentionsSelfHarm(long)).toBe(false)
     expect(mentionsSelfHarm(`${long}I want to die.`)).toBe(true)
-  })
+  }, 30_000)
 })

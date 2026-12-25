@@ -13,7 +13,7 @@ description: |
   https://github.com/companionintelligence/Companion-Avatar. The microphone is off until you allow
   it: connect it with `snap connect avatar-companion:audio-record` if the app cannot hear you.
 license: PolyForm-Noncommercial-1.0.0
-website: https://avatar.ci.computer
+website: https://opencompanion.org
 source-code: https://github.com/companionintelligence/Companion-Avatar
 issues: https://github.com/companionintelligence/Companion-Avatar/issues
 contact: support@companionintelligence.com

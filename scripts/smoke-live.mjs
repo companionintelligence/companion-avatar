@@ -18,7 +18,7 @@
  *   node scripts/smoke-live.mjs [url] [--allow <origin>]... [--settle <ms>] [--timeout <ms>]
  *   pnpm smoke:live https://<branch>.avatars-zbe.pages.dev
  *
- *   url        The page to load. Default: $SMOKE_URL, else https://avatar.ci.computer.
+ *   url        The page to load. Default: $SMOKE_URL, else https://opencompanion.org.
  *   --allow    An origin the page may also contact, for a feature someone has to opt into: for example
  *              https://*.arweave.net for the CC0 avatars (arweave.net sends each file on to a subdomain of its
  *              own). Repeatable; $SMOKE_ALLOW takes a comma-separated list. Empty by default, because a page
@@ -41,7 +41,7 @@ import { pathToFileURL } from 'node:url'
 
 import { VAD_FILES, VAD_MANIFEST } from './vite-vad-assets.mjs'
 
-export const DEFAULT_URL = 'https://avatar.ci.computer'
+export const DEFAULT_URL = 'https://opencompanion.org'
 export const DEFAULT_SETTLE_MS = 5_000
 export const DEFAULT_TIMEOUT_MS = 60_000
 /** What a mounted app has: React rendered into #root, and the scene's canvas is in it. */

@@ -30,7 +30,7 @@ export function createApp(): Hono {
   //
   // The container and dev-server deployments put the SPA and this proxy on one
   // origin, so they send no CORS headers and this middleware never engages. A
-  // split deployment — the static Pages build at avatar.ci.computer, this proxy
+  // split deployment — the static Pages build at opencompanion.org, this proxy
   // self-hosted behind a Cloudflare tunnel — is cross-origin, and the browser
   // discards every /api/* response without them.
   //

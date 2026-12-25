@@ -124,7 +124,7 @@ The full MIT notice is in the upstream `LICENSE` file at the pinned commit.
   browser.
 - The crisis card is tested with transcriptions from a fake room. `@livekit/agents` 1.9.2, which the pinned agent uses,
   sends them unless they are turned off, and the agent does not turn them off.
-- Lip-sync is not wired (see above).
+- Lip-sync during a live reply is wired but has not been checked against a live agent (see above).
 - A visitor is not live until the agent is in the room. If the agent has not joined within 20 seconds, the conversation ends
   with the `agent_absent` reason and the room is released. That timeout has only been checked against a fake room.
 - The "Talk live" control has not been checked visually. It is hidden unless `VITE_TALK_ENABLED=true`.

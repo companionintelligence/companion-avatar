@@ -32,8 +32,8 @@ Each new file also needs three things:
    `pnpm exec vitest run --project scripts scripts/third-party-notices.test.mjs`.
 
 [`pack-assets.mjs`](../scripts/pack-assets.mjs) copies the folders into each app before the app is
-served or built. It stops when the avatar catalog, a scene, the props or a table of recorded lines
-names a file that is not there.
+served or built. It stops when the avatar catalog, a scene or a table of recorded lines names a file
+that is not there. It leaves `assets/props/` behind: the apps carry the finished machine room.
 
 Browsers keep everything under `/assets/` for a year ([`_headers`](../apps/web/public/_headers),
 [`default.conf`](../nginx/default.conf)), so a file that changes after a release needs a new name.

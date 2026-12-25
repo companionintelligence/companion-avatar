@@ -83,7 +83,7 @@ Measured 2026-11-02 from `apps/web/dist` (read-only):
 - 82 model files (`.glb`, `.vrm`, `.gltf`, `.bin`) total 244.9 MB (233.5 MiB).
 
 Measured 2026-12-25 in what `scripts/pack-assets.mjs` copies from `assets/` into every web build, in
-decimal units. The build itself was not measured again:
+decimal units. The whole of `apps/web/dist` is 294.1 MB.
 
 - All of it is 256.9 MB: avatars 200.6, rooms and their sounds 27.2, animations 18.3, recorded
   voices 10.8. The machine models in `assets/props/` and the clips that no avatar plays stay out.
@@ -98,10 +98,6 @@ decimal units. The build itself was not measured again:
 
 Every desktop build copies all of `apps/web/dist` into the binary, so every build carries these
 files.
-
-On 2026-12-24 `assets/` had changed (sizes of the files; no desktop build was measured): 199.0 MB of avatars, of
-which the VRMs are 129.5, the twelve Rocketbox avatars 45.1 and the thirteen Ready Player Me avatars
-24.1. The 34.3 MB of props are no longer packed. `apps/web/dist` is 261.6 MB, or 180.7 MB zipped.
 
 **Decided 2026-11-14: ship them.** The owner stated on 2026-11-14 that Companion Intelligence
 has permission to redistribute the bundled avatars, animations and props, and decided that the

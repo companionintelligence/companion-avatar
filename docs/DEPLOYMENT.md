@@ -61,7 +61,7 @@ server's voices.
 **cross-origin**. Leave it unset for the container and dev-server deployments, which are
 same-origin and need no CORS headers at all. Set it when the SPA is served from a
 different origin than the proxy — the static Cloudflare Pages build at
-`https://avatar.ci.computer` talking to a tunnelled proxy. See the Cloudflare Pages
+`https://opencompanion.org` talking to a tunnelled proxy. See the Cloudflare Pages
 section below.
 
 The desktop and Android apps are allowed without it. Their bundled web app runs at
@@ -99,11 +99,15 @@ URL and model at **install time**:
 
 ```bash
 docker run --rm -p 8080:5173 \
-  -e APP_LLM_PROVIDER=proxy \
-  -e APP_OLLAMA_URL=http://host.docker.internal:11434 \
+  -e APP_LLM_PROVIDER=ollama \
+  -e APP_OLLAMA_URL=http://localhost:11434 \
   -e APP_LLM_MODEL=gemma3:1b \
   ghcr.io/companionintelligence/ci-spatial-companion-webxr:latest
 ```
+
+Here the browser asks Ollama itself, so the address has to be one that the browser can reach. With
+`APP_LLM_PROVIDER=proxy` the web container needs the proxy container beside it
+([README](../README.md#connecting-an-llmtts-backend)).
 
 Users can further override the URL/model in-app via the **Settings (⚙️)** panel; overrides
 persist to `localStorage`. Precedence: `localStorage` > runtime `/config.json` > build-time
@@ -116,22 +120,32 @@ through, because the SPA's loader treats an unparseable `/config.json` as "no co
 malformed value would silently drop the LLM and TTS settings too, with nothing in the logs. A value that can be read but
 is of the wrong kind, such as a number for an address, is passed over alone, and the browser's console names it.
 
-## Cloudflare Pages — `https://avatar.ci.computer`
+## Cloudflare Pages — `https://opencompanion.org`
 
 The static SPA is served from Cloudflare Pages (project **`avatars`**) at
-**<https://avatar.ci.computer>**. The project's own `https://avatars-zbe.pages.dev`
-stays live alongside it and is what preview deploys use.
+**<https://opencompanion.org>**, its main address since 25 December 2026. The older
+<https://avatar.ci.computer> is a second custom domain of the same project and serves the same
+build. The project's own `https://avatars-zbe.pages.dev` stays live alongside them and is what
+preview deploys use.
+
+The older address answers with the app and does not redirect. A browser keeps the settings, the
+connection and an installed copy of the app per address, so a redirect would leave the people who
+use it there with an empty app. Search engines are told which one is meant by the
+`rel="canonical"` link in `apps/web/index.html`, and the sitemap lists only the main one.
+Whatever keeps a list of allowed sites has to name both: `APP_ALLOWED_ORIGINS` on a proxy,
+`OLLAMA_ORIGINS` on an Ollama server, and the Portal's list of sites that may ask it to sign
+somebody in (`docs/PORTAL-MEMORY.md`).
 
 The deploy is Cloudflare's own git integration (the `Cloudflare Pages` check on a commit links
 to it): a push to `main` publishes production, every other branch gets a preview.
 `.github/workflows/pages-deploy.yml` is `workflow_dispatch`-only, like every workflow in this
-repo (`docs/CI.md`), so it runs only when someone dispatches it; when it does, it builds
+repo but `critical-recovery.yml` (`docs/CI.md`), so it runs only when someone dispatches it; when it does, it builds
 `apps/web/dist`, deploys it with wrangler and runs `scripts/cloudflare-domain.mjs` to make sure
-the hostname is still wired up.
+both hostnames are still wired up.
 
 ### What "static" means here
 
-This origin serves **files only** — there is no `/api/chat` on `avatar.ci.computer`. The
+This origin serves **files only** — there is no `/api/chat` on `opencompanion.org`. The
 container deployment gets a same-origin BFF because nginx reverse-proxies `/api/` to the
 proxy container; Pages has no such hop. So a Pages deploy needs a backend somewhere else,
 and the browser has to be told where. Two things make that work:
@@ -185,7 +199,7 @@ restarts — which matters, because the hostname is baked into the Pages build.
 APP_UPSTREAM=ollama \
 APP_OLLAMA_URL=http://localhost:11434 \
 APP_OLLAMA_MODEL=gemma3:1b \
-APP_ALLOWED_ORIGINS="https://avatar.ci.computer,https://avatars-zbe.pages.dev" \
+APP_ALLOWED_ORIGINS="https://opencompanion.org,https://avatar.ci.computer,https://avatars-zbe.pages.dev" \
   pnpm dev:proxy
 
 # 2. Expose it on a stable hostname (one-time: `cloudflared tunnel create avatar-api`
@@ -249,18 +263,20 @@ what the deploy step does and call the tool's CLI directly.
 ### Provisioning the custom domain
 
 `scripts/cloudflare-domain.mjs` ensures both halves of the wiring — the custom domain on
-the Pages project, and a proxied `CNAME` in the `ci.computer` zone pointing at the
+the Pages project, and a proxied `CNAME` in the hostname's own zone pointing at the
 project's `*.pages.dev`. It is idempotent: run it as often as you like, and when
-everything already matches it changes nothing.
+everything already matches it changes nothing. `opencompanion.org` is the top of its zone, where
+mail and verification records (`MX`, `TXT`, `CAA`) hold the same name; the script leaves those
+alone, and it stops when it finds more than one address record there.
 
 ```bash
 # See what it would do first.
 CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... \
-  node scripts/cloudflare-domain.mjs --project avatars --domain avatar.ci.computer --dry-run
+  node scripts/cloudflare-domain.mjs --project avatars --domain opencompanion.org --dry-run
 
 # Then do it.
 CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... \
-  node scripts/cloudflare-domain.mjs --project avatars --domain avatar.ci.computer
+  node scripts/cloudflare-domain.mjs --project avatars --domain opencompanion.org
 ```
 
 The token needs:
@@ -269,7 +285,10 @@ The token needs:
 | --- | --- | --- |
 | Account | Cloudflare Pages → Edit | read the project, attach the custom domain |
 | Zone | DNS → Edit | create or repoint the `CNAME` |
-| Zone | Zone → Read | resolve `ci.computer` to its zone id |
+| Zone | Zone → Read | resolve the zone to its id |
+
+The two addresses are in two zones, `opencompanion.org` and `ci.computer`, so a token for both
+needs the zone permissions on each.
 
 The deploy workflow runs the same script with `continue-on-error`, so a token holding only
 the Pages scope still deploys green — the step's log names what it could not do.
@@ -291,7 +310,7 @@ it. It sets:
 
 - `Permissions-Policy` granting `xr-spatial-tracking` — a headset refuses `immersive-vr`
   without it, and Cloudflare's default policy does not include it.
-- a year of caching for `/assets/*`: the hashed bundles, and about 255 MB of media. A media file that changes needs
+- a year of caching for `/assets/*`: the hashed bundles, and about 270 MB of media. A media file that changes needs
   a new name, or a returning visitor keeps the old one.
 - `no-store` for `/config.json`, so a returning visitor is not pinned to an old backend URL.
 - `no-cache` for `/sw.js` (the service worker, see below), so an intermediary cannot hold a stale one.
@@ -365,7 +384,8 @@ comes back as `text/html`, or is a script or `.wasm` with the wrong type: until 
 live site answered each with `index.html`, so voice input could not start.
 
 ```bash
-pnpm smoke:live                                          # https://avatar.ci.computer
+pnpm smoke:live                                          # https://opencompanion.org
+pnpm smoke:live https://avatar.ci.computer               # the older address
 pnpm smoke:live https://<branch>.avatars-zbe.pages.dev   # a preview
 pnpm smoke:live http://127.0.0.1:4173/                   # after `vite preview` of a production build
 gh workflow run smoke-live.yml [-f url=<url>] [-f allow=<origins>]   # the same, on a runner
@@ -387,12 +407,13 @@ default. What those features still fetch from other hosts:
 
 On 2026-11-26 the check found one request on `avatar.ci.computer` that the build does not make:
 `static.cloudflareinsights.com/beacon.min.js`, Cloudflare Web Analytics' script, which the edge adds to the HTML it
-serves there. Until Web Analytics stops adding it, or someone decides it may stay, the check fails on production;
-`-f allow=https://static.cloudflareinsights.com` runs the rest of it.
+serves there. Until Web Analytics stops adding it, or someone decides it may stay, the check fails on that address;
+`-f allow=https://static.cloudflareinsights.com` runs the rest of it. `opencompanion.org` has no such script: on
+2026-12-25 the check passed there with nothing allowed.
 
 ### Installing it as an app (PWA)
 
-`avatar.ci.computer` can be installed from the browser, with no store review. The files below make it
+`opencompanion.org` can be installed from the browser, with no store review. The files below make it
 installable: a web manifest (`display: standalone`, 192, 512 and maskable icons), the head tags that point at it,
 and a service worker. The container serves the same files, and `nginx/default.conf` revalidates `/sw.js` and
 serves the manifest as `application/manifest+json`, which stock nginx has no type for.
@@ -410,7 +431,7 @@ serves the manifest as `application/manifest+json`, which stock nginx has no typ
 The worker is deliberately tiny. It caches three files (the offline page, its stylesheet and the mark) at
 install and never writes to a cache again. A page load goes to the network, and only a failed one gets the
 offline page. Every other request, including `/assets/*`, `/config.json`, the proxy and anything cross-origin,
-is left to the browser: first paint is ~2.2 MB of script and style, `/assets/` carries about 255 MB of avatars,
+is left to the browser: the first page takes about 4.3 MB of script and style (1.3 MB compressed), `/assets/` carries about 270 MB of avatars,
 animations, rooms and voices, and the app is no use without them or the backend `config.json` names, so a cached shell
 would open to a scene with nothing in it and could strand visitors on an old build. Do not add a runtime cache
 without a size budget and an eviction policy.
@@ -458,14 +479,15 @@ fingerprint and the registration in the bundle. The unit tests still check the m
 #### After a deploy
 
 The `_headers` rule that keeps `/sw.js` out of shared caches shows on the `*.pages.dev` host
-(`no-cache`), not on `avatar.ci.computer`. Production differs from the preview in two ways the
-preview cannot show: the `ci.computer` zone has a 4 h browser cache time that works as a floor
-on what Cloudflare caches, so `/sw.js` and `/vite.svg` come out as `max-age=14400` where the
-preview serves `no-cache` and `max-age=0` (measured 2026-10-30; `/config.json`, which is
-`no-store`, `/assets/*`, which is a year, and the HTML and the manifest, which Cloudflare does
-not cache, come through as sent; the zone setting itself was not read), and the edge adds a
-script of about 1.1 kB before `</body>` to the HTML it serves on `avatar.ci.computer`, which
-`*.pages.dev` does not. So the `/offline/` copy a production worker caches can contain that
+(`no-cache`), not on `opencompanion.org` or `avatar.ci.computer`. Production differs from the
+preview in two ways the preview cannot show. Both zones have a 4 h browser cache time that works
+as a floor on what Cloudflare caches, so `/sw.js` and `/vite.svg` come out as `max-age=14400`
+where the preview serves `no-cache` and `max-age=0` (measured 2026-10-30 on the older address and
+2026-12-25 on both; `/config.json`, which is `no-store`, `/assets/*`, which is a year, and the HTML
+and the manifest, which Cloudflare does not cache, come through as sent; the zone settings
+themselves were not read). And on `avatar.ci.computer` alone the edge adds a script of about 1.1 kB
+before `</body>` to the HTML; on 2026-12-25 the page at `opencompanion.org` was byte for byte the
+one at `*.pages.dev`. So the `/offline/` copy a worker caches at the older address can contain that
 script (the page does not depend on it), and the new icons, `offline.css` and `mark.svg` can be
 held by the browser's HTTP cache for up to 4 h (the install fetches them with
 `cache: 'reload'`). The 4 h on `sw.js` itself holds nothing back: the registration has the
@@ -476,18 +498,18 @@ when it checks `sw.js` for changes, whatever its `max-age`. Chrome 156 installed
 registration options, so adding it would fail a test. After a production deploy, check:
 
 ```bash
-curl -sI https://avatar.ci.computer/sw.js      # 200, a JavaScript content type, cache-control: max-age=14400
+curl -sI https://opencompanion.org/sw.js       # 200, a JavaScript content type, cache-control: max-age=14400
 curl -sI https://avatars-zbe.pages.dev/sw.js   # 200, a JavaScript content type, cache-control: no-cache
-curl -sI https://avatar.ci.computer/offline/   # 200
-curl -sI https://avatar.ci.computer/offline    # 308, location: /offline/
+curl -sI https://opencompanion.org/offline/    # 200
+curl -sI https://opencompanion.org/offline     # 308, location: /offline/
 ```
 
-then run the installability check above against `https://avatar.ci.computer/` (empty list,
+then run the installability check above against `https://opencompanion.org/` (empty list,
 `activated` worker). The same requests work against a preview URL, where `/sw.js` shows
 `no-cache`.
 
 Making production send `no-cache` too would be a change in the Cloudflare dashboard, not in
-this repo: a Cache Rule for `avatar.ci.computer/sw.js` whose Browser TTL is "Respect origin".
+this repo: a Cache Rule for `/sw.js` in each zone whose Browser TTL is "Respect origin".
 That is the owner's to add if it is wanted. No such rule exists today, and nothing here
 depends on it.
 
@@ -495,12 +517,12 @@ depends on it.
 
 ### 1) Run Ollama and allow browser origins
 ```bash
-OLLAMA_ORIGINS="https://avatar.ci.computer" ollama serve
+OLLAMA_ORIGINS="https://opencompanion.org" ollama serve
 ```
 
 If you also use a Cloudflare tunnel, include the tunnel URL:
 ```bash
-OLLAMA_ORIGINS="https://avatar.ci.computer,https://your-tunnel.trycloudflare.com" ollama serve
+OLLAMA_ORIGINS="https://opencompanion.org,https://your-tunnel.trycloudflare.com" ollama serve
 ```
 
 ### 2) Create a public tunnel to your local Ollama
@@ -512,7 +534,9 @@ You will get a URL like:
 `https://your-tunnel.trycloudflare.com`
 
 ### 3) Point the app to the tunnel URL
-Set this in the app you are running:
+On https://opencompanion.org open **Settings**, pick **Ollama (direct)** under **Replies come from**, enter the
+tunnel's address, press **Check connection** and then **Save**. In an app that you build yourself you can set it in
+a file instead:
 
 `apps/web/.env.local`
 ```env
@@ -538,7 +562,7 @@ pnpm ollama:tunnel
 
 You can override defaults:
 ```bash
-OLLAMA_ORIGINS="https://avatar.ci.computer,https://your-tunnel.trycloudflare.com" pnpm ollama:serve
+OLLAMA_ORIGINS="https://opencompanion.org,https://your-tunnel.trycloudflare.com" pnpm ollama:serve
 OLLAMA_HOST_URL="http://localhost:11434" pnpm ollama:tunnel
 ```
 

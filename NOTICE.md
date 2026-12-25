@@ -296,11 +296,11 @@ keep their terms:
   record shop are rooms of our own, each with a
   [Microsoft Rocketbox avatar](#microsoft-rocketbox-avatars-and-clips) in it,
   MIT.
-- The studio (`none`) and the 1970s datacenter have a
+- The studio (`none`) and the machine room (`datacenter-1970s`) have a
   [Companion avatar](#companion-avatars) of our own in them.
-- The 1970s datacenter is furnished with the [diorama props](#diorama-props):
-  models by museudocomputador and maxdragon under CC BY 4.0, changed as that
-  section says, and the Commodore PET, whose author and licence are not known.
+- The machine room is furnished with seven of the
+  [diorama props](#diorama-props): models by museudocomputador and maxdragon
+  under CC BY 4.0, changed as that section says.
 
 ## Voice activity detection
 
