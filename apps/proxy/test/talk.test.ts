@@ -176,6 +176,9 @@ describe('POST /api/talk/token while talk is on', () => {
     expect(instructions).toContain('personal details')
     expect(instructions).toContain('medical, legal or financial advice')
     expect(instructions).toContain('famous person')
+    expect(instructions).toContain('Never claim to be human.')
+    expect(instructions).toContain('If the visitor talks about suicide or self-harm, do not change the subject.')
+    expect(instructions).toContain('point them to a crisis line: nine eight eight')
     expect(instructions).toContain('at most 3 minutes')
   })
 

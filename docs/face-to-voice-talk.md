@@ -80,11 +80,16 @@ Run the agent at the pinned commit, following its `agent/README.md` at that comm
 
 The default instructions (used unless `APP_TALK_INSTRUCTIONS` is set) tell the character to:
 
-- say plainly that it is an AI when sincerely asked;
+- say plainly that it is an AI when sincerely asked, and never claim to be human;
 - never claim to be, or imitate, a real or famous person;
 - stay family-friendly, and refuse harmful, sexual, hateful, dangerous or illegal requests;
+- when the visitor talks about suicide or self-harm, answer with care and point them to a crisis line;
 - not ask for personal details;
 - give no medical, legal or financial advice beyond common sense.
+
+The page does not rely on that alone. When the visitor says plainly that they may kill or hurt themselves, it opens a card
+with the crisis line itself (`packages/core/src/services/crisis/`). For that it looks at the visitor's words, which the
+agent sends back as transcriptions, and keeps none of them.
 
 Limits, enforced by this server and by the agent:
 
@@ -117,6 +122,8 @@ The full MIT notice is in the upstream `LICENSE` file at the pinned commit.
   with `pnpm deploy`; that install has not been run in a container build.
 - Browser audio routing is tested with fakes for `livekit-client` and the audio graph. It has not been heard in a real
   browser.
+- The crisis card is tested with transcriptions from a fake room. `@livekit/agents` 1.9.2, which the pinned agent uses,
+  sends them unless they are turned off, and the agent does not turn them off.
 - Lip-sync is not wired (see above).
 - A visitor is not live until the agent is in the room. If the agent has not joined within 20 seconds, the conversation ends
   with the `agent_absent` reason and the room is released. That timeout has only been checked against a fake room.

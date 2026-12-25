@@ -1,3 +1,5 @@
+import { offerCrisisHelp } from '@ci-avatar/core'
+
 import type { Line, Phoneme } from './stage.mjs'
 export type Mode = 'Ready' | 'Opening microphone' | 'Listening' | 'Thinking' | 'Speaking'
 export const walkActions = ['Stay', 'Follow', 'Explore', 'Come', 'Left', 'Right'] as const
@@ -184,7 +186,10 @@ export class LiveSession {
     }
   }
   ask(text: string) {
-    if (text.trim()) void this.run({ text: text.trim() }, this.begin())
+    if (!text.trim()) return
+    // Before the server is asked, so the card opens also when it cannot be reached.
+    offerCrisisHelp(text)
+    void this.run({ text: text.trim() }, this.begin())
   }
   private complete() {
     if (this.finished && !this.sources.size) {
@@ -244,6 +249,8 @@ export class LiveSession {
       for await (const part of packets(res.body)) {
         if (signal.aborted) return
         if (done) throw Error('Unexpected extra packet')
+        // Typed words were looked at before they were sent. Recognised ones come back with or without an answer.
+        if (part.query && 'pcm' in payload) offerCrisisHelp(part.query)
         if (part.error) {
           this.stop()
           this.events.error(part.error)

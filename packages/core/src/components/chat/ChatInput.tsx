@@ -14,6 +14,8 @@ interface ChatInputProps {
   sttListening?: boolean
   /** Whether the control bar is open. Collapsed, the bar leaves the bottom row, and the box drops down into it. */
   controlsOpen?: boolean
+  /** One line above the field that is always in sight: who, or what, is answering. */
+  notice?: string
 }
 
 export const ChatInput = memo(({
@@ -26,7 +28,8 @@ export const ChatInput = memo(({
   vadDetecting = false,
   sttTranscript = '',
   sttListening = false,
-  controlsOpen = true
+  controlsOpen = true,
+  notice
 }: ChatInputProps) => {
   const isMobile = window.innerWidth <= 768
   // Collapsed, the bottom row holds only the Controls button and the voice pill at the left. A wide screen has room for the
@@ -78,6 +81,33 @@ export const ChatInput = memo(({
         pointerEvents: 'none'
       }}
     >
+      {/* Plain text ahead of the field, so a screen reader comes to it once and never announces it again. Its own
+          dark ground keeps it readable on every scene. It may be wider than the field, to stay on one line. */}
+      {notice && (
+        <p
+          style={{
+            position: 'relative',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            width: 'max-content',
+            maxWidth: 'calc(100vw - 1rem)',
+            boxSizing: 'border-box',
+            margin: '0 0 0.5rem',
+            padding: '0.2rem 0.5rem',
+            borderRadius: '0.8rem',
+            background: 'rgba(16,35,37,0.86)',
+            color: '#e2e8f0',
+            fontFamily: "var(--font-sans, 'Manrope', system-ui, sans-serif)",
+            fontSize: isXR ? '0.9rem' : '0.75rem',
+            fontWeight: 500,
+            lineHeight: 1.4,
+            textAlign: 'center',
+            textWrap: 'balance'
+          }}
+        >
+          {notice}
+        </p>
+      )}
       <div style={{ pointerEvents: 'auto' }}>
         <div
           style={{

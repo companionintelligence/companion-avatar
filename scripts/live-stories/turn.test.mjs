@@ -1,6 +1,7 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { stories, messages, model, partition, clauses, rows, prepare, speechVocabulary } from './turn.mjs'
+import { room } from './room.mjs'
 
 const meta = { served: 'beta-max', status: 200, id: 'trial', reported: model, backend: 'ollama' }
 const reply = { model, done: true, message: { content: 'What are you cooking?' } }
@@ -42,6 +43,13 @@ const read = async (src) => {
 test('Four distinct roles, voices, rigs and scenes', () => {
   for (const f of ['code', 'id', 'name', 'voice', 'role']) assert.equal(new Set(stories.map((s) => s[f])).size, 4)
   for (const s of stories) assert.ok(messages(s, [], 'Question')[0].content.includes(s.name))
+})
+test('No role claims to be human, and each points to a crisis line', () => {
+  for (const s of [...stories, room]) {
+    const [{ content }] = messages(s, [], 'Question')
+    assert.match(content, /You are an AI\. Never claim to be human\./)
+    assert.match(content, /suicide or self-harm.* crisis line: nine eight eight.* find a helpline dot com/)
+  }
 })
 test('Only completed pairs enter the next request, in order', () => {
   const msg = messages(stories[0], [['What can I make?', 'Try a stir-fry.']], 'What goes first?')

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { CrisisHelp, MODEL_NOTICE } from '@ci-avatar/core'
 import { Mic, ArrowUp, Square, RotateCcw, Eye, BookOpen, X, Footprints, ArrowLeft, Trash2 } from 'lucide-react'
 import { LiveSession, type Mode } from './session'
 import stories from './stories.json'
@@ -136,6 +137,7 @@ export function LiveStories() {
             <p>{story.hint}</p>
           )}
         </div>
+        <p className="live-notice">{MODEL_NOTICE}</p>
         <form
           onSubmit={(e) => {
             e.preventDefault()
@@ -183,6 +185,7 @@ export function LiveStories() {
           )}
         </div>
       </section>
+      <CrisisHelp />
     </main>
   )
 }

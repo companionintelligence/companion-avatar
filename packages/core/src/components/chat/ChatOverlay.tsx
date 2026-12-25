@@ -2,6 +2,7 @@ import { memo, useCallback, useState } from 'react'
 
 import { ChatInput } from './ChatInput'
 import { type AppConfig } from '../../app/appConfig'
+import { useAnswerNotice } from '../../services/llm/useModelAnswers'
 import type { AgentService } from '../../services/useAgent'
 
 interface ChatOverlayProps {
@@ -18,6 +19,7 @@ export const ChatOverlay = memo(({
   controlsOpen = true,
 }: ChatOverlayProps) => {
   const [currentInputMessage, setCurrentInputMessage] = useState('')
+  const notice = useAnswerNotice()
   const handleSubmit = useCallback((message: string) => {
     if (!message.trim()) return
     // On phones WebKit pans the entire scene to reveal the field. Dismiss the
@@ -55,6 +57,7 @@ export const ChatOverlay = memo(({
         sttTranscript={agent.state.currentTranscript}
         sttListening={agent.state.sttIsListening}
         controlsOpen={controlsOpen}
+        notice={notice}
       />
     </>
   )

@@ -233,6 +233,15 @@
   font-size: 14px;
   font-weight: 650;
 }
+.walk-notice {
+  margin: 0;
+  padding: 3px 12px;
+  border-radius: 14px;
+  background: #05141cf5;
+  font-size: 13px;
+  text-align: center;
+  text-wrap: balance;
+}
 .walk-actions .walk-talk {
   background: #136458;
 }
@@ -319,7 +328,7 @@
   }
   .walk-card {
     padding: 8px;
-    max-height: calc(100dvh - 75px);
+    max-height: calc(100dvh - 104px);
     overflow-y: auto;
   }
   .walk-actions {

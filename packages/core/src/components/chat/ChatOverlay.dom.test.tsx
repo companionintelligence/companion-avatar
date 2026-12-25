@@ -1,7 +1,9 @@
-import { fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AgentService } from '../../services/useAgent'
 import type { AppConfig } from '../../app/appConfig'
+import { LLMSettingsState } from '../../config/settingsStore'
+import type { LLMProvider } from '../../services/llm/config/llmConfig'
 import { ChatOverlay } from './ChatOverlay'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -63,4 +65,62 @@ describe('chat keyboard on send', () => {
       expect(submitMessage).not.toHaveBeenCalled()
       expect(document.activeElement).toBe(input)
     })
+})
+
+const MODEL = 'You are talking to an AI, not a person. It can be wrong.'
+
+const provider = (llm_provider: LLMProvider) => LLMSettingsState.set((prev) => ({ ...prev, llm_provider }))
+
+/** As much of the agent as the chat input reads. */
+const agent = (state: Partial<AgentService['state']> = {}) =>
+  ({
+    state: { vadIsDetecting: false, currentTranscript: '', sttIsListening: false, ...state },
+    actions: { submitMessage: () => {} }
+  }) as unknown as AgentService
+const overlay = (microphone = false, state?: Partial<AgentService['state']>) => (
+  <ChatOverlay config={{ microphone } as AppConfig} agent={agent(state)} />
+)
+
+const before = LLMSettingsState.get()
+beforeEach(() => provider('proxy'))
+afterEach(() => {
+  LLMSettingsState.set(before)
+})
+
+describe('who answers, said above the field', () => {
+  it('says that it is an AI while the person can type, and while they talk', () => {
+    const { rerender } = render(overlay())
+    expect(screen.getByText(MODEL)).toBeInTheDocument()
+    rerender(overlay(true, { sttIsListening: true, vadIsDetecting: true, currentTranscript: 'remind me to' }))
+    expect(screen.getByText(MODEL)).toBeInTheDocument()
+  })
+
+  it('is read once by a screen reader, ahead of the field', () => {
+    render(overlay())
+    const line = screen.getByText(MODEL)
+    const field = screen.getByRole('textbox', { name: 'Message' })
+    expect(line.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // Neither announced when it shows, nor read out again as part of the field.
+    expect(line.closest('[aria-live], [role=status], [role=alert], [role=log]')).toBeNull()
+    expect(field).not.toHaveAccessibleDescription()
+  })
+
+  it('leaves the pointer to what lies under it', () => {
+    render(overlay())
+    // jsdom does not pass pointer-events on to children, so the nearest element that sets it decides.
+    let element: HTMLElement | null = screen.getByText(MODEL)
+    while (element && !element.style.pointerEvents) element = element.parentElement
+    expect(element?.style.pointerEvents).toBe('none')
+  })
+
+  it('does not claim that an AI answers in the scripted demo', () => {
+    provider('script')
+    render(overlay())
+    expect(screen.queryByText(MODEL)).toBeNull()
+    expect(screen.getByText('The replies here are scripted. No AI or person is answering.')).toBeInTheDocument()
+
+    act(() => provider('ollama'))
+    expect(screen.getByText(MODEL)).toBeInTheDocument()
+    expect(screen.queryByText(/scripted/)).toBeNull()
+  })
 })

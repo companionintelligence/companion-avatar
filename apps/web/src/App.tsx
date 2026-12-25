@@ -48,6 +48,8 @@ import {
   askConsent,
   consentApplies,
   ConsentSheet,
+  CrisisHelp,
+  useModelAnswers,
   useVoiceBlocked,
   voiceDestination,
   reportDestination,
@@ -203,6 +205,7 @@ export const App = () => {
     [agent.actions]
   )
 
+  const modelAnswers = useModelAnswers()
   const [voiceStatus, setVoiceStatus] = useState<AvatarConversationStatus>('idle')
   const [voiceCaption, setVoiceCaption] = useState('')
   const [voiceAnalyser, setVoiceAnalyser] = useState<AnalyserNode | undefined>(undefined)
@@ -340,10 +343,10 @@ export const App = () => {
           visible={visitorSpeaks || !(dockTranscript && transcriptOpen)}
           text={voiceCaption || keptReply}
           speaker={visitorSpeaks ? 'user' : 'avatar'}
-          // The caption stands above the message box, which goes down when the control bar closes (see ChatInput). Beside
-          // the open chat history it keeps to the middle.
+          // The caption stands above the message box, which goes down when the control bar closes, and above the line that
+          // says who answers (see ChatInput). Beside the open chat history it keeps to the middle.
           style={{
-            bottom: `calc(${controlsOpen ? (isMobile ? '14.25rem' : '11.25rem') : inRow ? '5rem' : '9.25rem'} + env(safe-area-inset-bottom))`,
+            bottom: `calc(${controlsOpen ? (isMobile ? '17rem' : '13.25rem') : inRow ? '7rem' : '12rem'} + env(safe-area-inset-bottom))`,
             ...((controlsOpen || tour) && !isMobile ? { width: 'clamp(16rem, calc(100% - 37rem), 42rem)' } : {})
           }}
         />
@@ -362,6 +365,7 @@ export const App = () => {
             agent.actions.setEmotion(question.includes('tape') ? 'happy' : 'alert')
           }} /> : <LogoOverlay />}
         <ChatOverlay config={appState} agent={agent} controlsOpen={controlsOpen} />
+        <CrisisHelp />
         <ControlOverlay
           config={appState}
           handleAppStateChange={handleAppStateChange}
@@ -403,7 +407,7 @@ export const App = () => {
           />
         )}
         <MicrophoneNotice problem={micProblem} onDismiss={() => setMicProblem(null)} />
-        <ConsentSheet />
+        <ConsentSheet generatedNotice={modelAnswers} />
       </div>
     </div>
   )

@@ -11,10 +11,18 @@
  * the build sets VITE_TALK_ENABLED=true (ControlOverlay), and nothing here logs the token, the audio or any words.
  */
 import { createSimpleStore } from '@hexafield/simple-store'
-import { Room, RoomEvent, Track, type RemoteTrack } from 'livekit-client'
+import {
+  Room,
+  RoomEvent,
+  Track,
+  type Participant,
+  type RemoteTrack,
+  type TranscriptionSegment
+} from 'livekit-client'
 
 import { voiceRouteUrl } from '../../config/proxyRoute'
 import { askToSend, consentApplies } from '../consent/remoteConsent'
+import { offerCrisisHelp } from '../crisis/crisisHelp'
 import { getAudioGraph, resumeAudioGraph } from '../tts/audioGraph'
 
 export type TalkState = 'idle' | 'connecting' | 'live' | 'ended' | 'error'
@@ -276,6 +284,11 @@ function listen(room: Room, attempt: Attempt): void {
   })
   room.on(RoomEvent.TrackUnsubscribed, (track: RemoteTrack) => {
     unrouteAgentAudio(attempt, track.mediaStreamTrack)
+  })
+  // The agent sends back the words it heard. The visitor's own are looked at here, on the page, and not kept.
+  room.on(RoomEvent.TranscriptionReceived, (segments: TranscriptionSegment[], speaker?: Participant) => {
+    if (speaker !== room.localParticipant) return
+    for (const { text, final } of segments) if (final) offerCrisisHelp(text)
   })
   room.on(RoomEvent.ParticipantAttributesChanged, (changed: Record<string, string>) => {
     const value = changed[TALK_END_ATTRIBUTE]

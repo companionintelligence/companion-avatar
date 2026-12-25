@@ -36,6 +36,7 @@ import { XREnhancements } from './rendering/XREnhancements'
 import { installSoftShadows } from './rendering/softShadows'
 import { installToneCurve } from './rendering/toneCurve'
 import { useContextReturns } from './rendering/useContextReturns'
+import { XRNotice } from './XRNotice'
 
 installToneCurve()
 installSoftShadows()
@@ -202,7 +203,9 @@ const SceneContent = ({
       {startQuality && !drawsWithWebGPU && (
         <AdaptivePicture quality={startQuality} avatar={avatarRef} animation={animationService?.state} />
       )}
-      <XROrigin {...origin} />
+      <XROrigin {...origin}>
+        <XRNotice />
+      </XROrigin>
       {talk && <XRVoiceButton talk={talk} />}
       {inXR && <VoiceListener />}
       {!inXR && (

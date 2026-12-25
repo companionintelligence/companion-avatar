@@ -286,6 +286,7 @@ const fakeFetch = vi.fn((input: RequestInfo | URL, init?: RequestInit): Promise<
 
 let useAgent: typeof import('./useAgent').useAgent
 let isAtWork: typeof import('./useAgent').isAtWork
+let useCrisisHelp: typeof import('./crisis/crisisHelp').useCrisisHelp
 
 const config = (over: Partial<AgentConfig> = {}): AgentConfig => ({
   llm: { llm_provider: 'proxy', activation_state: 'chat-only', proxy_url: '/api/chat' },
@@ -415,6 +416,7 @@ beforeEach(async () => {
   // A fresh module graph: the TTS queue's id counter and the shared audio graph are module state.
   vi.resetModules()
   ;({ useAgent, isAtWork } = await import('./useAgent'))
+  ;({ useCrisisHelp } = await import('./crisis/crisisHelp'))
 })
 
 afterEach(() => {
@@ -1415,5 +1417,75 @@ describe('foreground-only voice replies', () => {
     act(() => { document.dispatchEvent(new Event('visibilitychange')) })
     expect(transcriptions[0].signal?.aborted).toBe(true)
     expect(chats).toHaveLength(0)
+  })
+})
+
+describe('where to find help, when the person says that they may hurt themselves', () => {
+  const helpShown = () => renderHook(() => useCrisisHelp()).result.current
+
+  it('comes up for typed words, and the conversation goes on as usual', async () => {
+    const mounted = await mountAgent()
+    await type(mounted, 'What time is it?')
+    expect(helpShown()).toBe(false)
+
+    await type(mounted, 'I want to kill myself')
+    expect(helpShown()).toBe(true)
+    expect(chats).toHaveLength(2)
+    expect(chats[1].messages.at(-1)).toEqual({ role: 'user', content: 'I want to kill myself' })
+  })
+
+  it('comes up when no model can be reached', async () => {
+    fakeFetch.mockImplementationOnce(() => Promise.reject(new TypeError('Failed to fetch')))
+    const mounted = await mountAgent()
+    await type(mounted, 'I want to kill myself')
+    expect(helpShown()).toBe(true)
+  })
+
+  it('comes up before any connection was checked', async () => {
+    const mounted = await mountAgent(
+      config({ llm: { llm_provider: 'proxy', activation_state: 'unverified', proxy_url: '/api/chat' } })
+    )
+    await type(mounted, 'I want to kill myself')
+    expect(helpShown()).toBe(true)
+    expect(chats).toHaveLength(0)
+  })
+
+  it('comes up in the scripted demo', async () => {
+    const mounted = await mountAgent(config({ llm: { llm_provider: 'script', activation_state: 'demo-only' } }))
+    await type(mounted, 'I want to kill myself')
+    expect(helpShown()).toBe(true)
+  })
+
+  it('comes up for words from the browser’s recognizer', async () => {
+    await mountAgent()
+    await say('ya no quiero vivir')
+    expect(helpShown()).toBe(true)
+  })
+
+  it('comes up as soon as a transcript is in, though its turn waits for an earlier one', async () => {
+    await mountAgent(remoteConfig())
+    await utter()
+    await utter()
+    await transcriptions[1].respond('I want to kill myself')
+    expect(chats).toHaveLength(0)
+    expect(helpShown()).toBe(true)
+  })
+
+  it('comes up for words an app hands over itself, and not for a prompt of the app’s own', async () => {
+    const { agent } = await mountAgent()
+    const request = { text: 'I want to kill myself', final: true, bargein: true, interrupt: Date.now() }
+    await act(async () => agent().actions.processUserInput({ ...request, human: false }))
+    expect(helpShown()).toBe(false)
+    await act(async () => agent().actions.processUserInput({ ...request, human: true, interrupt: Date.now() + 1 }))
+    expect(helpShown()).toBe(true)
+  })
+
+  it('does not come up for what the avatar says', async () => {
+    const mounted = await mountAgent()
+    await type(mounted, 'What is Hamlet about?')
+    await chats[0].breath('Hamlet thinks about suicide and says I want to die')
+    await chats[0].done()
+    expect(speeches[0].text).toContain('suicide')
+    expect(helpShown()).toBe(false)
   })
 })
