@@ -341,6 +341,28 @@ describe('walking together', () => {
     }
   })
 
+  test.each([
+    ['a headset on', 0.1, views.headset, 0.01],
+    ['a phone close before them', 0.3, views.phone, 1.2],
+    ['a phone held out', 0.45, views.phone, 1.5]
+  ])('does not run round somebody who turns on the spot with %s', (_, arm, view, most) => {
+    for (const turn of [Math.PI / 2, Math.PI])
+      for (const long of [1, 3]) {
+        const walker = follower()
+        walker.position = step({ x: 0, z: 0 }, 0.1, arm + 1.45)
+        let look = 0
+        const watch = () => walker.tick(1 / 60, open, step({ x: 0, z: 0 }, look, arm), look, view)
+        for (let t = 0; t < 5; t += 1 / 60) watch()
+        const { travelled } = walker
+        for (let t = 0; t < long + 4; t += 1 / 60) {
+          look = Math.min(turn, (turn * t) / long)
+          watch()
+        }
+        // On a phone that is further off now it comes a little nearer, and that is all.
+        expect(walker.travelled - travelled).toBeLessThan(most)
+      }
+  })
+
   test.each(Object.entries(views))('stays where a %s shows it across a table', (_, view) => {
     const visitor = { x: 0, z: 0 }
     for (const before of [0.35, 0.55, 0.8])

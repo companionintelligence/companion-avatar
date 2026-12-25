@@ -1,5 +1,13 @@
 import type { Point } from './navigation'
 
+/** Where the eyes of somebody are, or the phone in their hand, and a spot a little behind that. */
+type Stand = readonly [Point, Point]
+/** How far behind, metres. */
+const behind = 0.25
+/** How far they have gone. Who only turns round, with a phone before them or without, hardly moves one of the two. */
+export const gone = (from: Stand, to: Stand) =>
+  Math.min(...from.map(({ x, z }, i) => Math.hypot(to[i].x - x, to[i].z - z)))
+
 /** Somebody walks from the one speed on, and has stopped again below the other, metres a second. */
 const walks = { from: 0.2, to: 0.1 }
 /** Who only leans over, or shifts from one foot to the other, has not set off yet, metres. */
@@ -20,9 +28,13 @@ export class VisitorWalk {
   walking = false
   /** For how long they have not been walking, seconds. */
   still = 0
+  stand: Stand = [
+    { x: 0, z: 0 },
+    { x: 0, z: 0 }
+  ]
   private seen?: Point
   /** Where they last stood. */
-  private stood?: Point
+  private stood?: Stand
 
   get speed() {
     return Math.hypot(this.velocity.x, this.velocity.z)
@@ -33,7 +45,8 @@ export class VisitorWalk {
     return Math.atan2(this.course.x, this.course.z)
   }
 
-  watch(dt: number, at: Point) {
+  watch(dt: number, at: Point, look = 0) {
+    this.stand = [{ ...at }, { x: at.x - behind * Math.sin(look), z: at.z - behind * Math.cos(look) }]
     if (!(dt > 0)) return
     const { seen = at, velocity, course } = this
     const [x, z] = [at.x - seen.x, at.z - seen.z]
@@ -48,9 +61,9 @@ export class VisitorWalk {
       course.z = course.z * kept + z
     } else for (const measured of [velocity, course]) Object.assign(measured, { x: 0, z: 0 })
     const { speed } = this
-    if (!this.stood || speed < walks.to) this.stood = { ...at }
-    const gone = Math.hypot(at.x - this.stood.x, at.z - this.stood.z)
-    this.walking = speed > walks.to && (this.walking || (speed > walks.from && gone > sway))
+    if (!this.stood || speed < walks.to) this.stood = this.stand
+    const off = gone(this.stood, this.stand) > sway
+    this.walking = speed > walks.to && (this.walking || (speed > walks.from && off))
     this.still = this.walking ? 0 : this.still + dt
   }
 }

@@ -47,6 +47,16 @@ test.each<[string, (t: number) => Point]>([
   expect(walk.still).toBeCloseTo(5, 0)
 })
 
+test.each([0, 0.1, 0.3, 0.44])('nobody has set off who turns round with the view %f m before them', (arm) => {
+  const walk = new VisitorWalk()
+  for (let t = 0; t < 9; t += 1 / 72) {
+    // More than all the way round, as fast as people do.
+    const look = 1.5 * Math.min(t, 6)
+    walk.watch(1 / 72, { x: arm * Math.sin(look), z: arm * Math.cos(look) }, look)
+    expect(walk.walking).toBe(false)
+  }
+})
+
 test('counts a walk made of hops, and knows when it is over', () => {
   // Who does not want the view to glide goes half a metre at a time.
   const { walk } = watch(4, (t) => ({ x: 0, z: 0.5 * Math.floor(t * 2) }))

@@ -1,5 +1,5 @@
 import { findAStarWalkPaths, type WalkPoint } from './grid'
-import { sway, VisitorWalk } from './visitorWalk'
+import { gone, sway, VisitorWalk } from './visitorWalk'
 
 export type Point = WalkPoint
 export type Area = {
@@ -250,7 +250,7 @@ export class Walker {
   /** Whether the visitor has walked, or has only just asked it along, so that it may stand in the wrong place. */
   private unplaced = false
   /** Where the visitor was when it last stood in the right one. */
-  private placed?: Point
+  private placed?: VisitorWalk['stand']
   /** So near to a visitor who stands it is beside them. Further off where they see it only from there, metres. */
   private near = within
   /** Whether it is getting out of the way of a visitor who walks at it. */
@@ -627,7 +627,7 @@ export class Walker {
     dt = Math.min(0.05, Math.max(0, dt))
     this.cooldown -= dt
     this.pause -= dt
-    this.visitor.watch(dt, viewer)
+    this.visitor.watch(dt, viewer, look)
     this.seen = inSight(view)
     if (!area.bounds.length) {
       this.stop('Check floor and place again')
@@ -647,7 +647,7 @@ export class Walker {
     if (this.solid && this.giveWay(dt, area, viewer)) return
     this.crowded = 0
     if (this.mode === 'Stay' && this.status === 'Giving you space') this.status = 'Staying here'
-    const { walking, way, speed } = this.visitor
+    const { walking, way, speed, stand } = this.visitor
     if (this.keeps && walking) this.path = this.path.map((p) => step(p, way, speed * dt))
     else if (this.keeps) {
       // They have stopped, and so does it where they see it. Its way leads on past there.
@@ -661,8 +661,8 @@ export class Walker {
     if (walking) this.sure = false
     this.unplaced ||= walking
     // Who goes a step at a time does not count as walking, and has gone on all the same.
-    if (this.unplaced || !this.placed) this.placed = { ...viewer }
-    else if (distance(this.placed, viewer) > sway) this.unplaced = true
+    if (this.unplaced || !this.placed) this.placed = stand
+    else if (gone(this.placed, stand) > sway) this.unplaced = true
     if (!this.path.length) this.sure = false
     if (
       this.mode === 'Follow' &&
