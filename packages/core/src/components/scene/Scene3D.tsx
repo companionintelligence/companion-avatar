@@ -30,7 +30,7 @@ import { AdaptivePicture } from './rendering/AdaptivePicture'
 import { useRendererConfig } from './rendering/useRendererConfig'
 import { configureRenderer, createWebGLContext } from './rendering/RendererConfig'
 import type { DeviceCapabilities, RenderQuality } from './rendering/RendererConfig'
-import { desktopRenderer, requestsWebGPU } from './rendering/guideRenderer'
+import { desktopCamera, desktopRenderer, requestsWebGPU } from './rendering/guideRenderer'
 import { PostProcessing } from './rendering/PostProcessing'
 import { XREnhancements } from './rendering/XREnhancements'
 import { installSoftShadows } from './rendering/softShadows'
@@ -332,6 +332,7 @@ const Scene3DComponent = ({ talk, sceneConfig, visemeService, emoteService, anim
   const worldGroupRef = useRef<THREE.Group>(null)
   const recenterSceneRef = useRef<(() => void) | undefined>(undefined)
   const [worldScale, setWorldScale] = useState(1)
+  const [trialCamera] = useState(desktopCamera)
 
   useEffect(() => {
     if (setXRStore) {
@@ -369,7 +370,7 @@ const Scene3DComponent = ({ talk, sceneConfig, visemeService, emoteService, anim
   return (
     <div style={{ width: '100%', height: '100%', position: 'relative' }}>
       <Canvas        
-        camera={{ position: [0, 1.6, 3], fov: 50 }}
+        camera={desktopGPU ? trialCamera : { position: [0, 1.6, 3], fov: 50 }}
         style={{ background: 'transparent' }}
         // By name: for `true` the canvas asks three for a kind of shadow it no longer has, and gets hard, jagged edges. Also
         // while they are off, because the shaders are made for one kind, and would all be made again.
