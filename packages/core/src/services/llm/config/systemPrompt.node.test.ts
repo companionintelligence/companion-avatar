@@ -13,6 +13,14 @@ describe('personality guidance', () => {
     expect(playful).not.toBe(calm)
   })
 
+  it.each(['friendly', 'playful', 'unknown'])('keeps the %s style from passing for a person, and from a crisis', (style) => {
+    const prompt = getSystemPrompt(style)
+    expect(prompt).toContain('Never claim to be human.')
+    expect(prompt).toContain('If the person talks about suicide or self-harm, do not redirect.')
+    expect(prompt).toContain('Answer with care and point them to a crisis line: 988')
+    expect(prompt).toContain('findahelpline.com')
+  })
+
   it('falls back to the friendly style for an unknown preference', () => {
     expect(getSystemPrompt('unknown')).toBe(getSystemPrompt('friendly'))
   })
