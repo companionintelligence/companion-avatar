@@ -9,7 +9,7 @@ import { performer } from './performance.mjs'
 export async function loadBody(scene, code, walking = false) {
   const sex = code[0] === 'F' ? 'Female' : 'Male'
   const [model, an] = await Promise.all([
-    get('avatars/rocketbox/' + sex + '_Adult_' + code.slice(1) + '.mid.glb'),
+    get('avatars/rocketbox/' + sex + '_Adult_' + code.slice(1) + '.hd.glb'),
     get('animations/rocketbox/rocketbox-anims-' + sex.toLowerCase() + '.glb')
   ])
   const a = model.scene
