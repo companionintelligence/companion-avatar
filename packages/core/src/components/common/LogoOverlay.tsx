@@ -3,10 +3,10 @@ interface LogoOverlayProps {
 }
 
 /**
- * The Companion Intelligence banner at the top of the screen: the current brand file (ci-logo-color-banner.svg, the one
- * ci.computer uses), on its own with no box around it.
+ * The Companion Intelligence banner at the top of the screen, on its own with no box around it: the brand's current file
+ * for dark backgrounds, as on ci.computer. The colours of the other one are lost in front of the machine room's ceiling.
  */
-export const LogoOverlay = ({ logoSrc = '/assets/ci-logo-color-banner.svg' }: LogoOverlayProps) => {
+export const LogoOverlay = ({ logoSrc = '/assets/ci-logo-white-banner.svg' }: LogoOverlayProps) => {
   return (
     <div
       style={{
@@ -26,7 +26,8 @@ export const LogoOverlay = ({ logoSrc = '/assets/ci-logo-color-banner.svg' }: Lo
           width: 'clamp(110px, 12vw, 170px)',
           height: 'auto',
           maxWidth: '100%',
-          filter: 'drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35))',
+          // Keeps the white letters apart from the lamps they can stand in front of.
+          filter: 'drop-shadow(0 0 1px rgba(0, 0, 0, 0.6)) drop-shadow(0 1px 3px rgba(0, 0, 0, 0.5))',
           pointerEvents: 'none'
         }}
         src={logoSrc}
