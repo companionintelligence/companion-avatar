@@ -16,15 +16,14 @@ const FILES_BEFORE_THE_REBUILD = {
   Cara: '25-1-3_CI_model_female_Cara.glb',
   Greg: '25-1-3_CI_model_male_Greg.glb',
   Brit: '25-1-3_CI_model_female_Brit.glb',
-  Jack: '25-1-3_CI_model_male_Jack.glb',
   Courtney: '25-1-3_CI_model_female_Courtney.glb',
   Liam: 'LiamCES2.glb',
-  'Glasses Short Hair': '25-1-3_CI_model_female_glasses_short_hair.glb',
-  'Liam CES': 'LiamCES.glb',
+  Noor: '25-1-3_CI_model_female_glasses_short_hair.glb',
+  'Liam in silver': 'LiamCES.glb',
   Shanee: '25-1-3_CI_model_female_Shanee.glb',
-  'RPM Mixamo T-Pose': 'rpm-mixamo-t-posed.glb',
+  Nia: 'rpm-mixamo-t-posed.glb',
   Brad: '25-1-3_CI_model_male_Brad.glb',
-  'Unbranded Woman Short Hair': 'unbranded-woman-short-hair.glb',
+  Tess: 'unbranded-woman-short-hair.glb',
   'Rocketbox Female 01': 'rocketbox/Female_Adult_01.mid.glb',
   'Rocketbox Female 02': 'rocketbox/Female_Adult_02.mid.glb',
   'Rocketbox Female 04': 'rocketbox/Female_Adult_04.mid.glb',
@@ -44,6 +43,11 @@ describe('avatarState: the stored avatar selection', () => {
 
   it.each(['humgen-aria-01.vrm', 'humgen-aria-02.vrm'])('loads the present Aria for %s', async (file) => {
     expect(await startingSelection(`/assets/avatars/${file}`)).toBe(AvatarOptions.Aria)
+  })
+
+  it.each(['.glb', '.hd.glb'])('loads the one that is left of two that were the same (%s)', async (ending) => {
+    const jack = `/assets/avatars/25-1-3_CI_model_male_Jack${ending}`
+    expect(await startingSelection(jack)).toBe(AvatarOptions.Noor)
   })
 
   it.each(Object.entries(FILES_BEFORE_THE_REBUILD))('loads the rebuilt %s for the old file', async (name, file) => {

@@ -11,7 +11,7 @@ This optional web mode uses the four film sets and their adult Rocketbox rigs. T
 
 ## Run
 
-Use Node 22 or newer and the repository's pinned pnpm. Run from the repository root.
+Use Node 24, as the checks do, and the repository's pinned pnpm. Node 22.18 is the oldest that can read the TypeScript files it shares with the app. Run from the repository root.
 
 1. Run `pnpm install --frozen-lockfile` and `pnpm --filter @ci-avatar/web build`.
 2. Set up local Python environments with NumPy, faster-whisper and Kokoro 0.9.4 with its English dependencies. Set `AVATAR_ASR_PYTHON` and `AVATAR_TTS_PYTHON` to their respective executables if different from python3. Install the English spaCy model and eSpeak NG. Before starting, cache Systran faster-whisper-base.en and hexgrad/Kokoro-82M with the four voices above. The workers run offline. `AVATAR_VOICES` may point to a private directory of trusted voice packs named after each voice with a .pt suffix.

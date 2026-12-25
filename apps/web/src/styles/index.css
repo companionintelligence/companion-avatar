@@ -14,6 +14,8 @@
  * copy of canon.
  */
 :root {
+  /* What an iPhone's clock and camera take of the top. App.tsx reads it, because a script has no other way to know. */
+  --clock: env(safe-area-inset-top, 0px);
   line-height: 1.5;
   font-weight: 400;
 
@@ -44,14 +46,24 @@ body {
   align-items: center;
   min-width: 320px;
   min-height: 100vh;
+  min-height: 100dvh;
 }
 
 #root {
   width: 100%;
   height: 100vh;
+  /* 100vh has what lies under a phone browser's address bar in it, and that was the lowest row of buttons. */
+  height: 100dvh;
   display: flex;
   justify-content: center;
   align-items: center;
+}
+/* Beside a phone's keyboard, only what can be seen (keepPageVisible in the core). */
+#root[data-keyboard] {
+  position: fixed;
+  top: var(--page-top);
+  left: 0;
+  height: var(--page-height);
 }
 
 h1 {
@@ -71,10 +83,12 @@ button {
   cursor: pointer;
   transition: border-color 0.15s cubic-bezier(0.4, 0, 0.2, 1);
 }
-button:hover {
-  border-color: var(--primary);
+/* A finger leaves its :hover behind, on a button that has done its work. */
+@media (hover: hover) {
+  button:hover {
+    border-color: var(--primary);
+  }
 }
-button:focus,
 button:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;

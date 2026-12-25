@@ -26,6 +26,7 @@ export interface AudioLipSyncState {
 }
 
 const SILENCE_THRESHOLD = 0.02
+/** How much of the way to a new level is gone in a sixtieth of a second. */
 const SMOOTHING_FACTOR = 0.35
 const ENERGY_SCALE = 2.5
 
@@ -61,10 +62,10 @@ export class AudioLipSync {
   }
 
   /**
-   * Call once per animation frame (inside useFrame).
+   * Call once per animation frame (inside useFrame), with the time it took in seconds.
    * Reads fresh FFT data and returns smoothed lip-sync parameters.
    */
-  update(): AudioLipSyncState {
+  update(delta = 1 / 60): AudioLipSyncState {
     if (!this.analyser) {
       return this._state
     }
@@ -119,7 +120,8 @@ export class AudioLipSync {
     const highBand = clamp01(rawHigh)
     const isSpeaking = energy > SILENCE_THRESHOLD
 
-    const lerp = (prev: number, next: number) => prev + (next - prev) * SMOOTHING_FACTOR
+    const way = 1 - Math.pow(1 - SMOOTHING_FACTOR, delta * 60)
+    const lerp = (prev: number, next: number) => prev + (next - prev) * way
 
     this._state = {
       energy: lerp(this._prev.energy, energy),

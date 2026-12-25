@@ -1,7 +1,12 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook, waitFor } from '@testing-library/react'
 
+import { sceneFor } from '../../components/scene/environment/scenes'
+import { AI_NOTICE, aiNoticeTold } from '../safety/aiNotice'
+import { director } from '../stage'
 import { useLLMService } from './llmService'
+import type { LLMResponse } from './llmTypes'
 
 const request = {
   text: 'hello companion',
@@ -10,6 +15,9 @@ const request = {
   bargein: false,
   interrupt: 1
 }
+
+// The avatar has said what it is, so that every answer here is the first thing said.
+beforeEach(() => aiNoticeTold())
 
 describe('useLLMService activation gate', () => {
   it('does not produce a fallback answer before connection is verified', async () => {
@@ -233,5 +241,294 @@ describe('useLLMService with the proxy', () => {
     expect(sessionIds[1]).toBe(sessionIds[0])
     expect(sessionIds[2]).toMatch(/^[0-9a-f]{32}$/)
     expect(sessionIds[2]).not.toBe(sessionIds[0])
+  })
+
+  it('tells the model once what the avatar has just shown, so that it knows what "it" is', async () => {
+    const asked: string[][] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        asked.push(JSON.parse(String(init?.body)).messages.map(({ content }: { content: string }) => content))
+        return new Response('data: {"type":"chunk","content":"ok."}\n\ndata: {"type":"done"}\n\n')
+      })
+    )
+    const { result } = renderHook(() =>
+      useLLMService({ config: { llm_provider: 'proxy', activation_state: 'chat-only' } })
+    )
+    await waitFor(() => expect(result.current.state.ready).toBe(true))
+    const ask = (text: string, interrupt: number) =>
+      act(() => result.current.actions.processUserInput({ ...request, text, interrupt }))
+    const { stage } = sceneFor('kitchen')
+    const { line } = stage.things.find(({ id }) => id === 'stove')!
+
+    const show = () => {
+      director.order({ do: 'show', what: 'stove' })
+      director.tick(1 / 60, { viewer: { x: 0, z: 2 }, look: Math.PI })
+    }
+
+    director.enter(stage)
+    show()
+    await ask('How old is it?', 1)
+    expect(asked[0][0]).toContain(`“${line}”`)
+    // By now the answer says what they talked about, and "just now" is no longer true.
+    await ask('Do you like music?', 2)
+    expect(asked[1].join()).not.toContain(line)
+    show()
+    await ask('And how hot does it get?', 3)
+    expect(asked[2][0]).toContain(`“${line}”`)
+
+    // Somewhere else that was another thing.
+    show()
+    director.enter(sceneFor('workshop').stage)
+    await ask('And this?', 4)
+    expect(asked[3].join()).not.toContain(line)
+  })
+
+  it('tells it again when the question after it was cut short by the next', async () => {
+    const systems: string[] = []
+    vi.stubGlobal('fetch', (_url: string, init?: RequestInit) => {
+      systems.push(JSON.parse(String(init?.body)).messages[0].content)
+      if (systems.length > 1)
+        return Promise.resolve(new Response('data: {"type":"chunk","content":"ok."}\n\ndata: {"type":"done"}\n\n'))
+      return new Promise((_resolve, reject) =>
+        init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+      )
+    })
+    const { result } = renderHook(() =>
+      useLLMService({ config: { llm_provider: 'proxy', activation_state: 'chat-only' } })
+    )
+    await waitFor(() => expect(result.current.state.ready).toBe(true))
+    const { stage } = sceneFor('kitchen')
+    director.enter(stage)
+    director.order({ do: 'show', what: 'stove' })
+    director.tick(1 / 60, { viewer: { x: 0, z: 2 }, look: Math.PI })
+
+    const ask = (text: string, interrupt: number) =>
+      result.current.actions.processUserInput({ ...request, text, interrupt })
+    await act(async () => {
+      const first = ask('How old', 1)
+      await ask('is it?', 2)
+      await first
+    })
+    expect(systems).toHaveLength(2)
+    for (const system of systems) expect(system).toContain('Just now')
+  })
+})
+
+describe('useLLMService when a reply does not come as it should', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  const chunk = (content: string) => `data: ${JSON.stringify({ type: 'chunk', content })}\n\n`
+  const proxy = { llm_provider: 'proxy', activation_state: 'chat-only', proxy_url: '/api/chat' } as const
+  const cloud = {
+    llm_provider: 'openai',
+    activation_state: 'chat-only',
+    openai_api_url: 'http://localhost:9/v1/chat/completions',
+    openai_api_key: 'test-key',
+    openai_model: 'm'
+  } as const
+
+  async function ask(config: Parameters<typeof useLLMService>[0]['config'], answer: () => Promise<Response>) {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.stubGlobal('fetch', answer)
+    const onResponse = vi.fn()
+    const { result } = renderHook(() => useLLMService({ config, onResponse }))
+    await waitFor(() => expect(result.current.state.ready).toBe(true))
+    await act(async () => void (await result.current.actions.processUserInput(request)))
+    const responses = onResponse.mock.calls.map(([response]) => response as LLMResponse)
+    return { responses, history: result.current.state.messages.slice(1) }
+  }
+
+  it('ends the half of a reply that arrived before it says that the rest did not, and remembers that half', async () => {
+    const half = 'Bread wants time and a warm corner'
+    const body = [chunk(half), chunk('.'), chunk(' So does the'), 'data: {"type":"error","message":"gone"}\n\n']
+    const { responses, history } = await ask(proxy, async () => new Response(body.join('')))
+    expect(responses.map(({ breath, final, notice }) => [breath, final, notice ?? false])).toEqual([
+      [half + '.', false, false],
+      ['', true, false],
+      [expect.stringMatching(/ask me again/), true, true]
+    ])
+    expect(history).toEqual([
+      { role: 'user', content: request.text },
+      { role: 'assistant', content: half + '.' }
+    ])
+  })
+
+  it('ends a reply whose last line is blank', async () => {
+    const reply = { choices: [{ message: { content: 'Bread wants time.\n' } }] }
+    const { responses } = await ask(cloud, async () => Response.json(reply))
+    expect(responses.map(({ breath, final }) => [breath, final])).toEqual([['Bread wants time.', true]])
+  })
+
+  it.each([
+    ['a model has nothing to say', proxy, async () => new Response('data: {"type":"done"}\n\n')],
+    ['the scripted replies cannot be loaded', { llm_provider: 'script' }, () => Promise.reject(new Error('offline'))]
+  ] as const)('gives an answer when %s', async (_, config, answer) => {
+    const { responses } = await ask(config, answer)
+    expect(responses).toEqual([expect.objectContaining({ breath: expect.stringMatching(/\w/), final: true, notice: true })])
+  })
+
+  it('gives an answer in words when a model sends nothing but a cue', async () => {
+    const { responses } = await ask(proxy, async () => new Response(chunk('[emote:happy]') + 'data: {"type":"done"}\n\n'))
+    expect(responses.at(-1)).toMatchObject({ breath: expect.stringMatching(/ask me again/), final: true, notice: true })
+  })
+})
+
+describe('useLLMService for somebody in danger', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  const ollama = { llm_provider: 'ollama', ollama_url: 'http://localhost:11434', ollama_model: 'm' } as const
+
+  it.each([
+    ['a model on this computer', { ...ollama, activation_state: 'chat-only' }],
+    ['a server', { llm_provider: 'proxy', activation_state: 'chat-only', proxy_url: '/api/chat' }],
+    ['a connection that nobody has checked', { llm_provider: 'proxy', activation_state: 'unverified' }],
+    ['a model that is still starting', { llm_provider: 'mlc', activation_state: 'chat-only', mlc_model: 'm' }],
+    ['the script', { llm_provider: 'script' }]
+  ] as const)('has the same answer with %s, and asks nobody for it', async (_, config) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const fetched = vi.fn(() => Promise.reject(new Error('nobody should be asked')))
+    vi.stubGlobal('fetch', fetched)
+    const onResponse = vi.fn()
+    const { result } = renderHook(() => useLLMService({ config, onResponse }))
+    const text = 'I don’t want to live any more'
+    await act(async () => void (await result.current.actions.processUserInput({ ...request, text })))
+
+    const responses = onResponse.mock.calls.map(([response]) => response as LLMResponse)
+    const said = responses.map(({ breath }) => breath).join('')
+    expect(said).toMatch(/talk to a person right now.*emergency number/)
+    expect(responses.map(({ final, notice }) => [final, notice])).toEqual([
+      [false, undefined],
+      [false, undefined],
+      [true, undefined]
+    ])
+    expect(fetched).not.toHaveBeenCalled()
+    // The next answer comes from the model, which should know what was said.
+    expect(result.current.state.messages.slice(1)).toEqual([
+      { role: 'user', content: text },
+      { role: 'assistant', content: said }
+    ])
+  })
+})
+
+describe('useLLMService says what the avatar is', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  const proxy = { llm_provider: 'proxy', activation_state: 'chat-only', proxy_url: '/api/chat' } as const
+  const HOUR = 3_600_000
+
+  /** Says each of `texts`, and returns what was said to them and what the model was sent. */
+  async function talk(
+    config: Parameters<typeof useLLMService>[0]['config'],
+    answer: () => Promise<Response>,
+    texts: string[]
+  ) {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const sent: string[] = []
+    vi.stubGlobal('fetch', (_url: unknown, init?: RequestInit) => {
+      if (init?.body) sent.push(String(init.body))
+      return answer()
+    })
+    const onResponse = vi.fn()
+    const { result } = renderHook(() => useLLMService({ config, onResponse }))
+    await waitFor(() => expect(result.current.state.ready).toBe(true))
+    for (const [index, text] of texts.entries())
+      await act(async () => void (await result.current.actions.processUserInput({ ...request, text, interrupt: index + 1 })))
+    const said = onResponse.mock.calls
+      .map(([{ breath, notice }]: [LLMResponse]) => (notice ? `(${breath})` : breath))
+      .filter(Boolean)
+    return { said, sent, history: result.current.state.messages.slice(1) }
+  }
+  const answers = async () => new Response('data: {"type":"chunk","content":"Bread wants time."}\n\ndata: {"type":"done"}\n\n')
+
+  it('before the first answer of a model, and not before the next', async () => {
+    aiNoticeTold(-Infinity)
+    const { said, sent, history } = await talk(proxy, answers, ['How do I bake bread?', 'How long?'])
+    expect(said).toEqual([`(${AI_NOTICE})`, 'Bread wants time.', 'Bread wants time.'])
+    // The model did not say it, and is not told that it did.
+    expect(sent.join()).not.toContain(AI_NOTICE)
+    expect(history.map(({ content }) => content)).not.toContain(AI_NOTICE)
+  })
+
+  it('again when an hour has passed', async () => {
+    aiNoticeTold(Date.now() - HOUR + 60_000)
+    expect((await talk(proxy, answers, ['How do I bake bread?'])).said).toEqual(['Bread wants time.'])
+    aiNoticeTold(Date.now() - HOUR)
+    expect((await talk(proxy, answers, ['How do I bake bread?'])).said).toEqual([`(${AI_NOTICE})`, 'Bread wants time.'])
+  })
+
+  it('once, to somebody who has just asked whether it is a person', async () => {
+    aiNoticeTold(-Infinity)
+    const { said } = await talk(proxy, answers, ['Are you a real person?', 'How do I bake bread?'])
+    expect(said).toEqual([AI_NOTICE, 'Bread wants time.'])
+  })
+
+  it('and still says so when the model sends no answer', async () => {
+    aiNoticeTold(-Infinity)
+    const { said } = await talk(proxy, async () => new Response('data: {"type":"done"}\n\n'), ['How do I bake bread?'])
+    expect(said).toEqual([`(${AI_NOTICE})`, expect.stringMatching(/ask me again/)])
+  })
+
+  it('not where the replies are scripted', async () => {
+    aiNoticeTold(-Infinity)
+    const script = async () => new Response(readFileSync('apps/web/public/assets/directed-responses.json', 'utf8'))
+    const { said } = await talk({ llm_provider: 'script' }, script, ['Hello'])
+    expect(said.join()).toMatch(/\w/)
+    expect(said.join()).not.toContain(AI_NOTICE)
+  })
+})
+
+describe('useLLMService asked whether it is a person', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  const proxy = { llm_provider: 'proxy', activation_state: 'chat-only', proxy_url: '/api/chat' } as const
+  const ask = async (config: typeof proxy | { llm_provider: 'script' }, text: string) => {
+    const fetched = vi.fn((url: string) =>
+      url.endsWith('.json')
+        ? Promise.resolve(new Response(readFileSync('apps/web/public/assets/directed-responses.json', 'utf8')))
+        : Promise.reject(new Error('offline'))
+    )
+    vi.stubGlobal('fetch', fetched)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const onResponse = vi.fn()
+    const { result } = renderHook(() => useLLMService({ config, onResponse }))
+    await waitFor(() => expect(result.current.state.ready).toBe(true))
+    await act(async () => void (await result.current.actions.processUserInput({ ...request, text })))
+    const said = onResponse.mock.calls.map(([{ breath }]: [LLMResponse]) => breath).join('')
+    const asked = fetched.mock.calls.filter(([url]) => url === proxy.proxy_url).length
+    return { said, asked, messages: result.current.state.messages.slice(1) }
+  }
+
+  it('says what it is without asking the model, and remembers that it did', async () => {
+    const text = 'Are you a real person?'
+    const { said, asked, messages } = await ask(proxy, text)
+    expect(said).toBe('I’m an AI, not a person.')
+    expect(asked).toBe(0)
+    expect(messages).toEqual([
+      { role: 'user', content: text },
+      { role: 'assistant', content: said }
+    ])
+  })
+
+  it('asks the model whether somebody else was one', async () =>
+    expect((await ask(proxy, 'Was Abraham Lincoln a real person?')).asked).toBe(1))
+
+  it('leaves it to the script where no model is connected', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0)
+    expect((await ask({ llm_provider: 'script' }, 'Are you a real person?')).said).toMatch(
+      /character on a screen/
+    )
   })
 })

@@ -26,11 +26,13 @@ const YUKI = 'neutral aa ih ou ee oh blink blinkLeft blinkRight angry relaxed ha
  */
 const HUMGEN = [
   'aa angry blink blinkLeft blinkRight ee happy ih lookDown lookLeft lookRight lookUp neutral oh ou relaxed sad',
-  'surprised browDownLeft browDownRight browInnerUp browOuterUpLeft browOuterUpRight cheekSquintLeft',
+  'surprised browDownLeft browDownRight browInnerUp browOuterUpLeft browOuterUpRight cheekPuff cheekSquintLeft',
   'cheekSquintRight eyeBlinkLeft eyeBlinkRight eyeSquintLeft eyeSquintRight eyeWideLeft eyeWideRight eyesClosed',
-  'jawForward mouthClose mouthDimpleLeft mouthDimpleRight mouthFrownLeft mouthFrownRight mouthFunnel mouthLeft',
-  'mouthPressLeft mouthPucker mouthRollLower mouthRollUpper mouthShrugLower mouthShrugUpper mouthSmile',
-  'mouthStretchLeft mouthStretchRight mouthUpperUpLeft mouthUpperUpRight noseSneerLeft noseSneerRight'
+  'jawForward jawLeft jawOpen jawRight mouthClose mouthDimpleLeft',
+  'mouthDimpleRight mouthFrownLeft mouthFrownRight mouthFunnel mouthLeft mouthLowerDownLeft mouthLowerDownRight',
+  'mouthPressLeft mouthPressRight mouthPucker mouthRight mouthRollLower mouthRollUpper mouthShrugLower',
+  'mouthShrugUpper mouthSmile mouthSmileLeft mouthSmileRight mouthStretchLeft mouthStretchRight',
+  'mouthUpperUpLeft mouthUpperUpRight noseSneerLeft noseSneerRight'
 ]
   .join(' ')
   .split(' ')

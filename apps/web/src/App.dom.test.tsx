@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { AppConfigState, initialAppConfig, LLMSettingsState } from '@ci-avatar/core'
+import { AppConfigState, AvatarState, initialAppConfig, LLMSettingsState, sceneFor } from '@ci-avatar/core'
 
 import { createFakeMicrophone, createFakeVad } from '../../../packages/core/src/services/vad/micVad.fake'
 import type { MicStreamHooks } from '../../../packages/core/src/services/vad/micVadController'
@@ -63,6 +63,7 @@ const fakeFetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Respon
 // ---- The browser's voice ---------------------------------------------------
 
 class FakeUtterance {
+  onstart: (() => void) | null = null
   onend: ((event: { elapsedTime: number }) => void) | null = null
   onerror: ((event: { error: string }) => void) | null = null
 }
@@ -81,7 +82,10 @@ const giveTheBrowserAVoice = ({ iPhone = false } = {}) => {
     pending: false,
     speak: (utterance: FakeUtterance) => {
       if (window.event?.type === 'click') asleep = false
-      if (!asleep) speaking.push(utterance)
+      if (asleep) return
+      speaking.push(utterance)
+      // A browser says when the sound begins, a moment later.
+      setTimeout(() => speaking[0] === utterance && utterance.onstart?.())
     },
     cancel: () => speaking.splice(0).forEach((utterance) => utterance.onerror?.({ error: 'canceled' })),
     getVoices: () => []
@@ -213,7 +217,7 @@ describe('the status pill', () => {
     giveTheBrowserAVoice()
     render(<App />)
     await settle()
-    fireEvent.click(screen.getByRole('status', { name: 'Tap to listen' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Tap to listen' }))
     await settle()
     expect(pill()).toBe('Listening')
 
@@ -242,40 +246,14 @@ describe('the status pill', () => {
   })
 })
 
-describe('the bottom of the screen while the controls are closed', () => {
-  /** How far up a part of the page stands, in rem. */
-  const height = (part: HTMLElement | null): number =>
-    part?.style.bottom ? Number(/[\d.]+(?=rem)/.exec(part.style.bottom)) : height(part!.parentElement)
-  /** The message box and the pill are this high, in rem. */
-  const row = 3
-
-  it.each([
-    [390, 'above the pill'],
-    [1024, 'above the pill'],
-    [1366, 'beside the pill']
-  ])('at %i px, the message box stands %s and the caption above the message box', async (width, place) => {
-    vi.stubGlobal('innerWidth', width)
-    history.replaceState(null, '', '/?env=retrofutura')
-    giveTheBrowserAVoice()
-    render(<App />)
-    await settle()
-    await ask('Hello')
-    await stream('Hello, it is good to see you')
-
-    const field = height(screen.getByRole('textbox', { name: 'Message' }))
-    const mic = height(screen.getByRole('status', { name: 'Speaking' }))
-    if (place === 'beside the pill') expect(field).toBe(mic)
-    else expect(field).toBeGreaterThanOrEqual(mic + row)
-    expect(height(screen.getByRole('status', { name: 'June caption' }))).toBeGreaterThan(field + row)
-  })
-})
-
 it('keeps the last reply on screen in the tour until the visitor says something', async () => {
   history.replaceState(null, '', '/?env=retrofutura')
+  // Whose scene it is, is asked when the page loads, and this one has loaded already.
+  AvatarState.set((now) => ({ ...now, selectedModel: sceneFor('retrofutura').host! }))
   giveTheBrowserAVoice()
   render(<App />)
   await settle()
-  fireEvent.click(screen.getByRole('status', { name: 'Tap to listen' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Tap to listen' }))
   await settle()
 
   await say('Hello')
@@ -283,11 +261,12 @@ it('keeps the last reply on screen in the tour until the visitor says something'
   await endReply()
   await finishSentence()
   expect(pill()).toBe('Listening')
-  expect(screen.getByRole('status', { name: 'June caption' }).textContent).toContain('Hello, it is good to see you.')
+  // The captions are for the eyes. A screen reader is told the reply by ReplyAnnouncer.
+  expect(screen.getByLabelText('June caption').textContent).toContain('Hello, it is good to see you.')
 
   await say('What is', { final: false })
-  expect(screen.getByRole('status', { name: 'You caption' }).textContent).toContain('What is')
-  expect(screen.queryByRole('status', { name: 'June caption' })).toBeNull()
+  expect(screen.getByLabelText('You caption').textContent).toContain('What is')
+  expect(screen.queryByLabelText('June caption')).toBeNull()
 })
 
 it("wakes the sound inside the visitor's first tap, which Safari on iPhone waits for", async () => {

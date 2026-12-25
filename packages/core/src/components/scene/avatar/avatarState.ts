@@ -1,18 +1,20 @@
 import { createSimpleStore } from '@hexafield/simple-store'
 import { useSyncExternalStore } from 'react'
 
-import { inBay07 } from '../../../services/llm/config/bay07'
-import { AvatarOptions, isRocketboxAvatar, JUNE } from './AvatarOptions'
+import { forgetScene, openScene } from '../environment/scenes/openScene'
+import { AvatarOptions, isRocketboxAvatar } from './AvatarOptions'
 
 export const AVATAR_SELECTION_STORAGE_KEY = 'ci_avatar_selected_model'
 
 /**
  * Catalog files that were replaced under a new name (/assets/ is cached for a year, so a changed file
- * needs one). A selection stored under the old path loads the new file.
+ * needs one), or that were the same model twice. A selection stored under the old path loads the one that is left.
  */
 const REPLACED_MODELS = new Map<string, string>([
   ['/assets/avatars/humgen-aria-01.vrm', AvatarOptions.Aria],
   ['/assets/avatars/humgen-aria-02.vrm', AvatarOptions.Aria],
+  ['/assets/avatars/25-1-3_CI_model_male_Jack.glb', AvatarOptions.Noor],
+  ['/assets/avatars/25-1-3_CI_model_male_Jack.hd.glb', AvatarOptions.Noor],
   // A rebuilt avatar has the name of the file it replaced, with `.hd` in it.
   ...Object.values(AvatarOptions)
     .filter((path) => path.endsWith('.hd.glb'))
@@ -38,9 +40,12 @@ function readSelectedModel(): string {
  * it fails to resolve outright.
  */
 export const AvatarState = createSimpleStore({
-  /** A catalog path or any user-supplied GLB/VRM URL. See resolveAvatarSource. */
-  selectedModel: (inBay07() ? JUNE : readSelectedModel()) as string,
-  /** The model that could not be loaded last, until another is chosen. The default is shown instead. */
+  /**
+   * A catalog path or any user-supplied GLB/VRM URL. See resolveAvatarSource. A scene opens with its host, and the
+   * stored choice waits for a scene without one.
+   */
+  selectedModel: (openScene()?.host ?? readSelectedModel()) as string,
+  /** The model that could not be shown last, until another is chosen. The default stands in for it. */
   failedModel: null as string | null,
   visemesEnabled: true,
   selectedAnimation: '',
@@ -49,6 +54,20 @@ export const AvatarState = createSimpleStore({
   dynamicsEnabled: true
 })
 
+/** Whether nobody can be shown: not even the default could be loaded, or there is no 3D view. */
+export const nobodyHere = ({ selectedModel, failedModel } = AvatarState.get()): boolean =>
+  failedModel === selectedModel
+
+/** Settles for whoever stands in. A stored choice that cannot be shown is forgotten, or every visit would tell of it. */
+export function keepStandIn(): void {
+  const { failedModel } = AvatarState.get()
+  AvatarState.set((now) => ({ ...now, failedModel: null }))
+  try {
+    if (readSelectedModel() === failedModel) localStorage.removeItem(AVATAR_SELECTION_STORAGE_KEY)
+  } catch {
+    // Nothing could have been stored.
+  }
+}
 const chosenModel = () => AvatarState.get().selectedModel
 
 /**
@@ -57,9 +76,13 @@ const chosenModel = () => AvatarState.get().selectedModel
  */
 export const useSelectedModel = (): string => useSyncExternalStore(AvatarState.subscribe, chosenModel)
 
+/** Whether nobody can be shown, for the same component. */
+export const useNobodyHere = (): boolean => useSyncExternalStore(AvatarState.subscribe, () => nobodyHere())
+
 /** Applies and remembers a catalog selection or a validated custom avatar source. Choosing one clears a failure. */
 export function setSelectedAvatarModel(selectedModel: string): void {
   AvatarState.set((previous) => ({ ...previous, selectedModel, failedModel: null }))
+  forgetScene()
   try {
     if (typeof localStorage !== 'undefined') localStorage.setItem(AVATAR_SELECTION_STORAGE_KEY, selectedModel)
   } catch {

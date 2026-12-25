@@ -14,12 +14,13 @@ determine how it runs.
 | Project | Environment | Files (`include`) | Covers |
 | --- | --- | --- | --- |
 | `agent-node` | node | `packages/agent/src/**/*.node.test.ts` | Transport-agnostic agent layer (tools + spatial memory) |
-| `engine-node` | node | `packages/engine/src/**/*.node.test.ts` | Renderer-free avatar engine — pure arbitration logic |
+| `engine-node` | node | `packages/engine/src/**/*.node.test.ts` | Renderer-free avatar engine: the face, lip-sync, body motion, walking, orders in plain English and the conversation machine |
 | `core-node` | node | `packages/core/src/**/*.node.test.ts` | Pure service logic, no DOM |
 | `core-dom` | jsdom | `packages/core/src/**/*.dom.test.{ts,tsx}` | Component + browser-API logic (React Testing Library, via `vitest.setup.ts`) |
 | `proxy` | node | `apps/proxy/test/**/*.test.ts` | Backend proxy / BFF unit + integration tests |
 | `web-node` | node | `apps/web/src/**/*.node.test.ts` | App-level logic outside `packages/core` (browser telemetry gate + scrubber) |
 | `web-dom` | jsdom | `apps/web/src/**/*.dom.test.{ts,tsx}` | The web app with its real agent, and a stand-in for the 3D scene, the server, the microphone and the browser's voice |
+| `vanilla-node` | node | `apps/vanilla-client/src/**/*.node.test.js` | DOM-free modules of the vanilla client |
 | `scripts` | node | `scripts/**/*.test.mjs` | Repo tooling under `scripts/` (plain `.mjs`, no TS project of its own) |
 | `nginx-node` | node | `nginx/**/*.node.test.ts` | Container entrypoint that renders `/config.json` (test shells out through `sh`) |
 
@@ -49,10 +50,10 @@ Scope a run to one project with Vitest's own `--project` flag, e.g.
 
 ### CI gating
 
-`.github/workflows/test.yml` runs on every push/PR to `main` and its `Unit + component
-tests` step is just `pnpm test`. That step (alongside lint, the web typecheck/build, and
-a Storybook build smoke test) is what gates merges — the Playwright suite below has no
-job in that workflow and does not block a PR.
+`.github/workflows/test.yml` runs when somebody starts it ([docs/CI.md](docs/CI.md)), and its
+`Unit + component tests` step is just `pnpm test`. Beside it are lint, the web
+typecheck/build, and a Storybook build smoke test. The Playwright suite below has no job in
+that workflow, so run it on your own machine.
 
 ### Storybook stories (browser mode)
 
@@ -61,8 +62,9 @@ job in that workflow and does not block a PR.
 then runs axe through `@storybook/addon-a11y`. The config is `apps/web/vitest.config.ts`, not
 one of the projects above, so `pnpm test` still needs no browser.
 
-- The stories sit beside their components under `packages/core/src/components`;
-  `apps/web/.storybook/main.ts` finds them.
+- The stories sit beside their components under `packages/core/src/components`, and those of the
+  whole page in `packages/core/src/styles/overTheScene.stories.tsx`; `apps/web/.storybook/main.ts`
+  finds them.
 - `parameters.a11y.test` is `'error'` in `apps/web/.storybook/preview.tsx`, so an axe
   violation fails the story. Setting a story to `parameters: { a11y: { test: 'todo' } }` needs
   the owner's review in the same pull request, and a comment naming the rule: at `'todo'` the
@@ -71,8 +73,9 @@ one of the projects above, so `pnpm test` still needs no browser.
   with one (`FiresOnClick`, `CollapsesOnToggle`), so the state stories look the same in
   Storybook. A story that changes shared state, such as a store or localStorage, puts it back
   from `beforeEach` (see `SettingsPanel.stories.tsx`).
-- axe sees the DOM only. The WebGL scene has no stories. Every story renders at the addon's
-  1200 by 900 viewport, so the phone layouts are not tested.
+- axe sees the DOM only. The WebGL scene has no stories. A story renders at the addon's 1200 by
+  900 viewport unless it names another; `overTheScene.stories.tsx` puts the parts of the page
+  together at nine sizes from a small phone to a laptop.
 - Run the stories of one file by name: `pnpm test:stories ChatPanel`.
 - `pnpm check:stories` is the registry check (`scripts/check-stories.mjs`). It typechecks the
   stories and the Storybook config (`apps/web/tsconfig.stories.json`), then runs the
@@ -98,24 +101,24 @@ Successfully created comprehensive end-to-end testing infrastructure using Playw
 
 ## Test Coverage
 
+To count the tests of a suite, add `--list` to its command, as in `pnpm test:agent --list`.
+
 ### ✅ 1. Agent Conversation Tests (`tests/agent.spec.ts`)
-**Total Tests: 19**
 
 #### Question Bank Categories:
-- **Greetings** (5 tests): Hello, Hi there, Good morning, How are you?, What's up?
-- **Information** (3 tests): Questions about agent capabilities
-- **Technical** (2 tests): AI/ML questions  
-- **Conversational** (2 tests): Casual questions
-- **Math & Logic** (3 tests): Math problems
+- **Greetings**: Hello, Hi there, Good morning, How are you?, What's up?
+- **Information**: Questions about agent capabilities
+- **Technical**: AI/ML questions
+- **Conversational**: Casual questions
+- **Math & Logic**: Math problems
 
 #### Advanced Tests:
 - Rapid consecutive message handling
 - Conversation context maintenance
 - Avatar animation during conversation
-- Response pattern validation
+- Response patterns: a maths answer has to match. A greeting or an answer about the agent that does not is noted on the report
 
 ### ✅ 2. Speech & Audio Tests (`tests/audio.spec.ts`)
-**Total Tests: 16**
 
 #### STT (Speech-to-Text):
 - Browser API detection (Web Speech API, AudioContext)
@@ -138,7 +141,6 @@ Successfully created comprehensive end-to-end testing infrastructure using Playw
 - Half-duplex communication verification
 
 ### ✅ 3. Animation Tests (`tests/animation.spec.ts`)
-**Total Tests: 14**
 
 #### Core Animation:
 - Canvas rendering verification
@@ -176,15 +178,19 @@ Successfully created comprehensive end-to-end testing infrastructure using Playw
   meaningless (`tests/support/timingGate.ts`).
 - **Speech for the face tests**: the synthetic voice at full level, as in `playwright.config.harness.ts`
   (`HARNESS_TTS`, `HARNESS_TTS_VOLUME`).
-- **Not in this config**: `tests/container/`, which needs the published container and has its own config.
+- **Not in this config**: the scenarios in `tests/scenarios/` and the render matrix, which run without a model from
+  `playwright.config.capture.ts` ([docs/TESTING-PIPELINE.md](docs/TESTING-PIPELINE.md#verticals-l4-scenario-specs)).
+  `tests/harness-states.spec.ts` runs from `playwright.config.harness.ts`. `tests/container/` needs the published
+  container and has its own config.
 - **Timeouts**: 60s per test, 120s for server startup (600s for a preview build)
 - **Browser**: Chromium (Chrome for Testing)
-- **Permissions**: Microphone, speaker auto-granted
+- **Permissions**: Microphone auto-granted
 - **Media**: Fake devices for consistent testing
 - **Reports**: HTML, JSON, screenshots, videos
 
 ### Test Data (`tests/data/questionBank.ts`)
-- 50+ test questions across 8 categories
+- Test phrases by category: questions for a model, and orders and small talk that the app answers itself
+  ([the categories](tests/README.md#question-bank-dataquestionbankts))
 - Expected response patterns for validation
 - Helper functions for random/category selection
 - Edge cases (empty, long, emoji, caps, etc.)
@@ -199,6 +205,9 @@ pnpm test:e2e
 pnpm test:agent       # Agent conversation tests
 pnpm test:audio       # STT/TTS tests
 pnpm test:animation   # Avatar animation tests
+
+# Scenarios and a whole visit to the kitchen, with the scripted replies (no LLM server needed)
+pnpm test:l4
 
 # Interactive modes
 pnpm test:e2e:ui      # UI mode (recommended)
@@ -216,6 +225,9 @@ pnpm exec playwright test tests/vad-assets.spec.ts --project chromium
 # The line that says an AI is answering, the card with the crisis line and the consent question, on a wide and a phone
 # screen; needs no LLM server
 pnpm exec playwright test tests/ai-notice.spec.ts --project chromium
+
+# The page beside a phone's keyboard (no LLM server needed)
+pnpm exec playwright test tests/phone-keyboard.spec.ts --project chromium
 
 # After a deploy: load the live site (or any URL) headless; fails if it does not mount,
 # asks any origin but its own for anything, or lacks a voice-input file (scripts/smoke-live.mjs)
@@ -241,10 +253,11 @@ playwright-report/
 ## Key Testing Capabilities
 
 ### 1. Question Bank Testing
-- Automated testing of 50+ questions
+- The agent suite sends questions from the bank to a real model
+- `pnpm test` holds the orders and the small talk against the app's own code, with no browser and no model
+  ([test](packages/core/src/services/llm/config/questionBank.node.test.ts))
 - Response validation with regex patterns
 - Category-based organization
-- Edge case handling
 
 ### 2. STT Testing Approach
 ```typescript
@@ -291,7 +304,7 @@ expect(fps).toBeGreaterThan(30)
 
 1. **Setup**: Playwright config starts dev server with Ollama
 2. **Browser Launch**: Chromium with fake media devices
-3. **Navigation**: Load http://localhost:5174
+3. **Navigation**: Load http://localhost:5173
 4. **Wait**: Agent initialization (canvas render + 2s)
 5. **Execute**: Run test interactions
 6. **Assert**: Verify expected outcomes
@@ -307,10 +320,10 @@ expect(fps).toBeGreaterThan(30)
 - Chromium browser (auto-installed by Playwright)
 
 ### Environment Variables
+Both are optional, and these are the defaults:
 ```bash
-VITE_LLM_PROVIDER=ollama
-VITE_LLM_OLLAMA_API_URL=http://localhost:11434
-VITE_LLM_OLLAMA_MODEL=gemma3:1b
+E2E_OLLAMA_URL=http://localhost:11434
+E2E_OLLAMA_MODEL=gemma3:1b
 ```
 
 ## Known Limitations
@@ -318,7 +331,7 @@ VITE_LLM_OLLAMA_MODEL=gemma3:1b
 1. **STT Testing**: Uses fake audio streams, doesn't test actual speech recognition
 2. **TTS Verification**: Browser policies may prevent audio in headless mode
 3. **Animation Comparison**: Timing-sensitive, may produce false positives
-4. **Ollama Dependency**: Tests require local Ollama server running
+4. **Ollama Dependency**: The tests that talk to a model need an Ollama server and are skipped without one
 
 ## Best Practices
 
@@ -370,10 +383,9 @@ pnpm test:report
 
 ## Success Metrics
 
-- ✅ **49 total tests** across 3 test suites
 - ✅ Tests cover **agent conversation, audio, and animation**
 - ✅ **Automated test execution** with reports
-- ✅ **Question bank** with 50+ test questions
+- ✅ **Question bank** for a model and for the app's own replies
 - ✅ **STT/TTS testing** with event monitoring
 - ✅ **Animation verification** with FPS tracking
 - ✅ **Screenshot/video capture** on failures

@@ -34,7 +34,7 @@ vi.mock('./visemes/useVisemeService', () => {
 })
 
 vi.mock('./animation/useAnimationService', () => {
-  const actions = { performAction: () => {}, clearQueue: face.clearGestures, setPersonality: () => {} }
+  const actions = { performAction: () => {}, clearQueue: face.clearGestures }
   const service = { state: {}, actions }
   return { useAnimationService: () => service }
 })
@@ -416,6 +416,8 @@ beforeEach(async () => {
   // A fresh module graph: the TTS queue's id counter and the shared audio graph are module state.
   vi.resetModules()
   ;({ useAgent, isAtWork } = await import('./useAgent'))
+  // The avatar has said that it is an AI, as it does before the first answer.
+  ;(await import('./safety/aiNotice')).aiNoticeTold()
   ;({ useCrisisHelp } = await import('./crisis/crisisHelp'))
 })
 
@@ -432,12 +434,12 @@ describe('audio during a visitor gesture', () => {
     vi.stubGlobal('fetch', recordings)
     const { agent } = await mountAgent(config({
       llm: { llm_provider: 'script' },
-      tts: { mode: 'browser', bayTour: true },
+      tts: { mode: 'browser', recordings: 'june' },
       vad: { microphoneEnabled: false }
     }))
     act(() => { agent().actions.addMessage(tourReply('tape'), false) })
     const [id] = agent().state.messages
-    const control = () => tourPlayback(agent(), agent().actions.getMessagebyId(id), true)
+    const control = () => tourPlayback(agent(), agent().actions.getMessagebyId(id), { id: 'june', name: 'June' })
     expect(control()?.action).toBe('Replay')
     act(() => control()?.run())
     await flush()
@@ -455,8 +457,10 @@ describe('audio during a visitor gesture', () => {
     await act(async () => { FakeSource.started[2].onended?.() })
     await flush()
     expect(control()?.action).toBe('Replay')
+    // The second sentence is fetched while the first is spoken, on both tries.
     expect(recordings.mock.calls.map((args: unknown[]) => args[0])).toEqual([
       '/assets/environments/bay07/june-00.mp3',
+      '/assets/environments/bay07/june-01.mp3',
       '/assets/environments/bay07/june-00.mp3',
       '/assets/environments/bay07/june-01.mp3'
     ])
@@ -472,7 +476,7 @@ describe('audio during a visitor gesture', () => {
       resume = resume
     }
     vi.stubGlobal('AudioContext', Suspended)
-    const mounted = await mountAgent(config({ tts: { mode: 'browser', bayTour: true } }))
+    const mounted = await mountAgent(config({ tts: { mode: 'browser', recordings: 'june' } }))
     act(() => {
       mounted.agent().actions.submitMessage('  ')
       expect(resume).not.toHaveBeenCalled()
@@ -958,6 +962,40 @@ describe('remote speech-to-text', () => {
   })
 })
 
+describe('with "Send when you pause" off', () => {
+  const held = { autoSubmitEnabled: false }
+
+  it('keeps what the browser recognizer heard for the message box', async () => {
+    const mounted = await mountAgent(config(held))
+    await say('water the plants')
+
+    expect(mounted.agent().state.dictated).toEqual({ text: 'water the plants' })
+    expect(mounted.agent().services.conversation.state.messages).toEqual([])
+    expect(chats).toEqual([])
+  })
+
+  it('keeps a remote transcript for it too, and the reply in progress goes on', async () => {
+    const mounted = await mountAgent(remoteConfig(held))
+    await startStory(mounted)
+    await utter()
+    await transcriptions[0].respond('water the plants')
+
+    expect(mounted.agent().state.dictated).toEqual({ text: 'water the plants' })
+    expect(chats).toHaveLength(1)
+    expect(chats[0].signal?.aborted).toBe(false)
+  })
+
+  it('does not keep a stop, which is of no use later', async () => {
+    const mounted = await mountAgent(remoteConfig(held))
+    await startStory(mounted)
+    await utter()
+    await transcriptions[0].respond('Stop!')
+
+    expect(mounted.agent().state.dictated).toBeUndefined()
+    expect(chats[0].signal?.aborted).toBe(true)
+  })
+})
+
 describe('speech too short to be an utterance', () => {
   it('stops the browser recognizer, and does not restart it', async () => {
     const mounted = await mountAgent()
@@ -1258,11 +1296,12 @@ describe('a microphone that cannot be opened', () => {
 
 describe('speech recognition that is refused', () => {
   it.each([
-    ['not-allowed', 1],
-    ['service-not-allowed', 1],
-    ['audio-capture', 0],
-    ['no-speech', 0]
-  ])('%s is reported to the app %i time(s)', async (error, reports) => {
+    ['not-allowed', [['speech-denied']]],
+    ['service-not-allowed', [['speech-denied']]],
+    ['audio-capture', [['missing']]],
+    ['no-speech', []],
+    ['network', []]
+  ])('%s is reported to the app as %j', async (error, reports) => {
     const onSpeechRecognitionDenied = vi.fn()
     await mountAgent(config(), { onSpeechRecognitionDenied })
     await act(async () => {
@@ -1275,7 +1314,54 @@ describe('speech recognition that is refused', () => {
     })
     await flush()
 
-    expect(onSpeechRecognitionDenied).toHaveBeenCalledTimes(reports)
+    expect(onSpeechRecognitionDenied.mock.calls).toEqual(reports)
+  })
+
+  describe('because its service cannot be reached', () => {
+    const fail = () =>
+      act(async () => {
+        FakeRecognition.instances[0].onerror?.({ error: 'network' })
+        FakeRecognition.instances[0].stop()
+      })
+    /** The recognizer starts, as it does without a service, once it has waited long enough. */
+    const again = async () => {
+      const { starts } = FakeRecognition
+      await vi.waitFor(() => expect(FakeRecognition.starts).toBe(starts + 1), 4000)
+    }
+
+    it('is reported after the third failure in a row, and not tried again', async () => {
+      const onSpeechRecognitionDenied = vi.fn()
+      const { agent } = await mountAgent(config(), { onSpeechRecognitionDenied })
+      await act(async () => {
+        mic().options.onSpeechStart()
+      })
+      await flush()
+      await fail()
+      await again()
+      await act(async () => FakeRecognition.instances[0].final('hello'))
+      await again()
+      // It worked in between, so the count begins again.
+      await fail()
+      await again()
+      await fail()
+      await again()
+      expect(onSpeechRecognitionDenied).not.toHaveBeenCalled()
+      await fail()
+      expect(onSpeechRecognitionDenied.mock.calls).toEqual([['speech-down']])
+      expect(agent().state.sttAllowed).toBe(false)
+    }, 20_000)
+
+    it('is reported at once without a connection', async () => {
+      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+      const onSpeechRecognitionDenied = vi.fn()
+      await mountAgent(config(), { onSpeechRecognitionDenied })
+      await act(async () => {
+        mic().options.onSpeechStart()
+      })
+      await flush()
+      await fail()
+      expect(onSpeechRecognitionDenied.mock.calls).toEqual([['speech-down']])
+    })
   })
 })
 
@@ -1423,15 +1509,24 @@ describe('foreground-only voice replies', () => {
 describe('where to find help, when the person says that they may hurt themselves', () => {
   const helpShown = () => renderHook(() => useCrisisHelp()).result.current
 
-  it('comes up for typed words, and the conversation goes on as usual', async () => {
+  it('comes up for typed words, which the app answers itself, and the conversation goes on', async () => {
     const mounted = await mountAgent()
     await type(mounted, 'What time is it?')
     expect(helpShown()).toBe(false)
 
     await type(mounted, 'I want to kill myself')
     expect(helpShown()).toBe(true)
+    expect(chats).toHaveLength(1)
+
+    // The model that answers next has read what was written, and how much of the answer was heard.
+    await type(mounted, 'Are you still there?')
+    expect(helpShown()).toBe(true)
     expect(chats).toHaveLength(2)
-    expect(chats[1].messages.at(-1)).toEqual({ role: 'user', content: 'I want to kill myself' })
+    expect(chats[1].messages.slice(-3)).toEqual([
+      { role: 'user', content: 'I want to kill myself' },
+      { role: 'assistant', content: 'I’m sorry, that sounds very hard.' },
+      { role: 'user', content: 'Are you still there?' }
+    ])
   })
 
   it('comes up when no model can be reached', async () => {

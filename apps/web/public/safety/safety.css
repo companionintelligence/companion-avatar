@@ -1,0 +1,97 @@
+/* The safety page (public/safety/index.html). It is copied to dist/ as it is, so it cannot import the token layer.
+   These are the canon dark values written out, as in offline/offline.css. */
+:root {
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  padding: 2.5rem max(1.25rem, env(safe-area-inset-left)) 4rem;
+  background: #041620;
+  color: #e8f2f4;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 1.0625rem;
+  line-height: 1.6;
+}
+
+main {
+  max-width: 40rem;
+  margin: 0 auto;
+}
+
+h1 {
+  margin: 0 0 1rem;
+  font-size: clamp(1.75rem, 6vw, 2.5rem);
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+h2 {
+  margin: 2.75rem 0 0.75rem;
+  font-size: 1.375rem;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+p {
+  margin: 0.75rem 0;
+}
+
+a {
+  color: #c5e8dc;
+  text-underline-offset: 0.2em;
+}
+
+a:hover {
+  color: #ffffff;
+}
+
+a:focus-visible {
+  border-radius: 0.25rem;
+  outline: 2px solid #e8f2f4;
+  outline-offset: 3px;
+}
+
+.lines {
+  margin: 1rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lines li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem 0.75rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid #c5e8dc33;
+}
+
+.lines li:last-child {
+  border-bottom: 1px solid #c5e8dc33;
+}
+
+.lines span {
+  flex: 1 1 12rem;
+}
+
+.lines a {
+  padding: 0.5rem 1rem;
+  border-radius: 0.5rem;
+  background: #c5e8dc;
+  color: #041620;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.lines a:hover {
+  background: #e8f2f4;
+}
+
+.checked {
+  margin-top: 3rem;
+  font-size: 0.9375rem;
+  opacity: 0.8;
+}

@@ -2,30 +2,21 @@ import * as THREE from 'three'
 
 export type AnimationCategory = 'idle' | 'gesture' | 'movement' | 'expression' | 'action' | 'communication'
 
-export type BlendCurve = 'linear' | 'easeIn' | 'easeOut' | 'easeInOut' | 'bounce' | 'elastic'
-
 export interface AnimationClip {
   name: string
   path: string
   duration: number // populated by the actual animation file
-  weight: number
   blendTime: number
   category: AnimationCategory
-  priority: number
   speed: number
   // Loop configuration
   loopCount: number // Infinity = infinite loops, 1 = once, 2+ = specific count (defaults to Infinity for idle, 1 for others)
 
+  // Played only by name, never by chance: it leaves its spot, or it says something of its own, like a yawn or a salute.
+  asked?: true
+
   // The animation to take from `path` when the file holds several (the Rocketbox clip sets). Absent: every animation in the file.
   fileAnimation?: string
-
-  // Blending configuration
-  blendCurve?: BlendCurve // Advisory easing hint (native crossFadeTo ramps linearly; reserved for future additive layering)
-
-  // Blend mode. 'normal' replaces the base pose; 'additive' layers on top of the current base clip.
-  // Additive requires the action to be created with THREE.AdditiveAnimationBlendMode and an
-  // additive clip (see makeAdditiveClip); defaults to 'normal'.
-  blendMode?: 'normal' | 'additive'
 }
 
 /** The clips of the active avatar that are still on their way. It is shown as soon as it can stand; see clipQueue.ts. */
@@ -47,35 +38,13 @@ export interface QueuedClip {
 
 export interface AnimationState {
   enabled: boolean
-  // Active animation clips
+  // Active animation clip
   currentClip: AnimationClip | null
-  nextClip: AnimationClip | null
 
   // Transition info
   transitionProgress: number
   transitionDuration: number
   isTransitioning: boolean
-
-  // Timing
-  lastChangeTime: number
-  currentPersonality: string
-
-  // Cycling control
-
-
-  // Personality & sequence control
-  cyclingState: {
-    nextCycleTime: number
-    isActive: boolean
-    cycleInterval: number
-    randomizeInterval: boolean
-    cyclingEnabled: boolean
-    lastCategory?: AnimationCategory
-
-  }
-
-  // Cache for personality-specific clips
-  cachedClips: AnimationClip[]
 
   // Pending animations queue
   queue?: QueuedClip[]
@@ -84,10 +53,9 @@ export interface AnimationState {
   mixer?: THREE.AnimationMixer
   // Only the clips that have arrived. It grows while the others load.
   actions?: Record<string, THREE.AnimationAction>
-  avatar?: THREE.Object3D
 
-  // The active avatar's clip catalog (VRMA_CLIPS or GLB_CLIPS), for category-based selection.
-  catalog?: Record<string, AnimationClip>
+  // What the active avatar rests in, and goes back to after a clip that ends.
+  idle?: AnimationClip
   // Those of its clips that are still loading. Absent: `actions` has all there will be.
   coming?: ComingClips
 
@@ -99,27 +67,8 @@ export interface AnimationState {
   mixerFinishedListener?: THREE.EventListener<THREE.AnimationMixerEventMap['finished'], 'finished', THREE.AnimationMixer>
 }
 
-export interface PersonalityConfiguration {
-  defaultCycleInterval: number
-  blendTime: number
-  randomizeOrder: boolean
-  categories: AnimationCategory[]
-  weights: {
-    idle: number
-    gesture: number
-    movement: number
-    expression: number
-    action: number
-    communication: number
-  }
-}
-
 export interface AnimationPerformanceData {
-  personality?: string
-  // Either an explicit clip, or a category to pick a loaded clip from (skeleton-agnostic —
-  // resolves against whichever catalog the active avatar loaded).
-  clip?: AnimationClip
-  category?: AnimationCategory
+  clip: AnimationClip
   immediate?: boolean
   /** An immediate one drops those that are still being waited for. With this they stay in line, and interrupt it on arrival. */
   givesWay?: boolean

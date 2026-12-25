@@ -87,9 +87,9 @@ The default instructions (used unless `APP_TALK_INSTRUCTIONS` is set) tell the c
 - not ask for personal details;
 - give no medical, legal or financial advice beyond common sense.
 
-The page does not rely on that alone. When the visitor says plainly that they may kill or hurt themselves, it opens a card
-with the crisis line itself (`packages/core/src/services/crisis/`). For that it looks at the visitor's words, which the
-agent sends back as transcriptions, and keeps none of them.
+The page does not rely on that alone. When the visitor says plainly that they may kill or hurt themselves, or that
+somebody is in danger, it opens a card with the numbers to call itself (`packages/core/src/services/crisis/`). For that it
+looks at the visitor's words, which the agent sends back as transcriptions, and keeps none of them.
 
 Limits, enforced by this server and by the agent:
 

@@ -1,8 +1,8 @@
-# June 1.2.0 distribution matrix
+# June 1.3.0 distribution matrix
 
 Generated with `pnpm release:check --write` from [channel definitions](../release/channels.json).
 
-Proposed v1.2.0-rc.2 · Apple 1.2 · build 504004 · manual release. Each row is a target with an outstanding acceptance test. A pipeline link identifies an entry point. It does not establish eligibility or a completed build.
+Proposed v1.3.0-rc.1 · Apple 1.3 · build 504006 · manual release. Each row is a target with an outstanding acceptance test. A pipeline link identifies an entry point. It does not establish eligibility or a completed build.
 
 Follow the [release rehearsal](RELEASE-JUNE.md) before running a publishing workflow. GHCR also needs the [proxy build](../.github/workflows/publish-proxy.yml).
 

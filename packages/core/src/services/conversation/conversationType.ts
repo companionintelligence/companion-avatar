@@ -4,6 +4,8 @@ export interface ConversationMessage {
   id: ConversationId
   text: string
   isUser: boolean
+  /** The name of the avatar that said it. It stays theirs when another one is chosen. */
+  by?: string
   timestamp: number
   /** The person reported this reply, so the chat no longer shows its words. */
   reported?: boolean
@@ -16,6 +18,8 @@ export interface ConversationMessage {
 export interface ConversationState {
   messageMap: Record<ConversationId, ConversationMessage>
   messages: ConversationId[]
+  /** The reply that is still being written. The next piece of it is added there. */
+  openResponseId: ConversationId
   lastAgentResponseId: ConversationId
   lastUserMessageId: ConversationId
 }
@@ -23,6 +27,7 @@ export interface ConversationState {
 export const initialConversationState: ConversationState = {
   messageMap: {},
   messages: [],
+  openResponseId: '',
   lastAgentResponseId: '',
   lastUserMessageId: '',
 }

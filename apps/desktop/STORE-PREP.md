@@ -41,7 +41,7 @@ and [Tauri's Mac App Store guide](https://v2.tauri.app/distribute/app-store/).
 ## Web runtime integration
 
 1. **The WebXR emulator is already disabled in native shells.**
-   `Scene3D.tsx` calls `createXRStore({ emulate: false })` when `isNativeShell()` detects Tauri or
+   `Scene3D.tsx` creates its XR store with `emulate: false` when `isNativeShell()` detects Tauri or
    Capacitor. Confirm the desktop layout in runtime QA; no source change is outstanding for this
    item.
 2. **Hosted chat and voice need a product decision.** `apiUrl()` in
@@ -81,11 +81,20 @@ Measured 2026-11-02 from `apps/web/dist` (read-only):
 - `du` reports 257 MiB (263,484 KiB) for the whole `dist` folder. That is the "about 257 MB"
   figure. In decimal units it is about 270 MB.
 - 82 model files (`.glb`, `.vrm`, `.gltf`, `.bin`) total 244.9 MB (233.5 MiB).
+
+Measured 2026-12-25 in what `scripts/pack-assets.mjs` copies from `assets/` into every web build, in
+decimal units. The build itself was not measured again:
+
+- All of it is 256.9 MB: avatars 200.6, rooms and their sounds 27.2, animations 18.3, recorded
+  voices 10.8. The machine models in `assets/props/` and the clips that no avatar plays stay out.
 - The 10 VRM files under `assets/avatars/vrm/` total 119.0 MB. `NOTICE.md` records their embedded
   terms: redistribution prohibited, author only, or no commercial use. Two are VRoid Hub terms.
-- `assets/avatars/humgen-aria-02.vrm` (22.6 MB) is Companion Intelligence's, made with Human
-  Generator 3D. The other GLB avatars total 51.4 MB. Twelve of them carry the glTF copyright
-  "Ready Player Me": Ready Player Me Avatar Creator output, published under CC BY-NC 4.0.
+- `assets/avatars/humgen-aria-03.vrm` (10.5 MB) is Companion Intelligence's own avatar, made with
+  Human Generator 3D. The four Companion avatars (0.7 MB) are Companion Intelligence's own as well.
+- The 12 Ready Player Me avatars total 22.1 MB. They are Avatar Creator output, published under
+  CC BY-NC 4.0. Eleven carry the glTF copyright "Ready Player Me". `rpm-mixamo-t-posed.hd.glb`,
+  whose original was exported again from Blender, does not.
+- The 16 Rocketbox files total 47.7 MB and are under the MIT licence.
 
 Every desktop build copies all of `apps/web/dist` into the binary, so every build carries these
 files.
@@ -104,9 +113,8 @@ slim build is needed. `NOTICE.md` credits every file with its author, source and
 
 WebXR is not available in WKWebView (macOS). The task brief assumes the same for WebView2 (Windows),
 which is unverified here. The desktop shell does not change either. The web app's immersive mode
-stays on the web. Inside the desktop webview the IWER emulator currently stands in for a Quest 3
-headset (web-side change 1), so no real WebXR session is exercised. Do not claim XR support in a
-store listing.
+stays on the web. The emulated Quest 3 that a page on localhost gets is off in the desktop app (web
+runtime integration 1), so no WebXR session runs there. Do not claim XR support in a store listing.
 
 ## Owner decisions
 

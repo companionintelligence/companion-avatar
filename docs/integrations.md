@@ -53,8 +53,8 @@ Three avatars from the R1 series are named in `CC0_AVATAR_SOURCES`
 - `osa: Polydancer`
 - `osa: Rose`
 
-Type one of these names into the avatar box in Settings. The browser then fetches the VRM from Arweave. Nothing is bundled,
-so each one needs a connection, and the Arweave gateway sees the visitor's address. They are not in the built-in picker.
+Choose one in the gallery or in Settings, where they are marked “Needs a connection”. The browser then fetches the VRM from
+Arweave. Nothing is bundled, and the Arweave gateway sees the visitor's address.
 
 - Browser loading works for these three: each one answers from `arweave.net` with `Access-Control-Allow-Origin: *`.
 - osa-gallery's README says its website code is MIT, but the repository has no LICENSE file. Nothing from that code is used.

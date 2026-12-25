@@ -1,14 +1,21 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { closeCrisisHelp, offerCrisisHelp } from '../../services/crisis/crisisHelp'
+import { openSafety, SafetyState } from '../../services/safety/aiNotice'
 import { CrisisHelp } from './CrisisHelp'
+import { SafetySheet } from './SafetySheet'
 
 const say = (words: string) => act(() => offerCrisisHelp(words))
 
+const called = () => screen.getAllByRole('link').map((link) => link.getAttribute('href'))
+
 afterEach(() => {
-  act(() => closeCrisisHelp())
+  act(() => {
+    closeCrisisHelp()
+    SafetyState.set({ open: false })
+  })
   localStorage.clear()
   sessionStorage.clear()
 })
@@ -46,6 +53,51 @@ describe('CrisisHelp', () => {
     expect(site).toHaveAttribute('target', '_blank')
     // The site is not told where the person came from.
     expect(site).toHaveAttribute('rel', 'noopener noreferrer')
+  })
+
+  const EMERGENCY = ['tel:911', 'tel:999', 'tel:112', 'tel:000', 'tel:111']
+
+  it('says whom to call in an emergency, and that the app has called nobody', () => {
+    render(<CrisisHelp />)
+    say('He has stopped breathing, help')
+    expect(screen.getByRole('heading')).toHaveTextContent(/^Call for help now$/)
+    expect(called()).toEqual(EMERGENCY)
+    expect(screen.getByRole('alert')).toHaveTextContent('This app cannot call anybody, and it has told nobody.')
+  })
+
+  it('gives both after an overdose, the emergency numbers first', () => {
+    render(<CrisisHelp />)
+    say('I took all my pills')
+    expect(called()).toEqual([...EMERGENCY, 'tel:988', 'sms:988', 'https://findahelpline.com'])
+  })
+
+  it('keeps the numbers of the first danger when a second one is written about', () => {
+    render(<CrisisHelp />)
+    say('My house is on fire')
+    say('I want to die')
+    expect(called()).toEqual([...EMERGENCY, 'tel:988', 'sms:988', 'https://findahelpline.com'])
+  })
+
+  it('makes way for the sheet with all the numbers, and is back when that is closed', async () => {
+    render(
+      <>
+        <CrisisHelp onAllNumbers={openSafety} />
+        <SafetySheet scripted />
+      </>
+    )
+    say('I want to die')
+    await userEvent.click(screen.getByRole('button', { name: 'All numbers' }))
+    expect(screen.queryByRole('alert')).toBeNull()
+    const sheet = screen.getByRole('dialog')
+    expect(within(sheet).getByRole('link', { name: 'Call 116 123' })).toBeInTheDocument()
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Close' }))
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+  })
+
+  it('does not offer that sheet where the app has none', () => {
+    render(<CrisisHelp />)
+    say('I want to die')
+    expect(screen.queryByRole('button', { name: 'All numbers' })).toBeNull()
   })
 
   it('stays until it is closed, and comes back when it is said again', async () => {

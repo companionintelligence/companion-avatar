@@ -80,7 +80,7 @@ describe('the Ready Player Me avatars', () => {
   const AVATARS = fileURLToPath(new URL('../../../../../../assets/avatars/', import.meta.url))
   const files = readdirSync(AVATARS).filter((name) => name.endsWith('.hd.glb'))
 
-  it('are thirteen files', () => expect(files).toHaveLength(13))
+  it('are twelve files', () => expect(files).toHaveLength(12))
 
   it.each(files)('%s has two twist joints along each upper arm and each forearm', (file) => {
     const bytes = readFileSync(AVATARS + file)

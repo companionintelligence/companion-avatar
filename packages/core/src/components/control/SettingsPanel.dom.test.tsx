@@ -1,14 +1,22 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { SettingsPanel } from './SettingsPanel'
+import { AppConfigState, SWITCHES_STORAGE_KEY } from '../../app/appConfig'
+import { AvatarOptions } from '../scene/avatar/AvatarOptions'
 import { AvatarState, AVATAR_SELECTION_STORAGE_KEY } from '../scene/avatar/avatarState'
 import { LLMSettingsState, TTSSettingsState } from '../../config/settingsStore'
-import { readLocalOverrides, TTS_OVERRIDES_KEY, writeLocalOverrides } from '../../config/appConfigService'
+import {
+  LLM_OVERRIDES_KEY,
+  readLocalOverrides,
+  TTS_OVERRIDES_KEY,
+  writeLocalOverrides
+} from '../../config/appConfigService'
 import { reportDestination } from '../../services/report/reportReply'
 import { PersonalitySettingsState } from '../../services/animation/personalityState'
 import { PERSONALITY_STORAGE_KEY } from '../../services/animation/personalityState'
+import { offerVoice, voiceSample } from '../../services/tts/hearVoice'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -85,10 +93,9 @@ describe('SettingsPanel layout', () => {
     await screen.findByRole('button', { name: 'Check connection' })
     expect(screen.getByRole('status')).toHaveTextContent('Not checked yet.')
 
-    // The dialog's own default LLM provider is 'script' (no live backend by
-    // design — see the 'demo mode' test below), so exercising the real health
-    // fetch means picking a live provider first, same as a user would.
-    await userEvent.selectOptions(screen.getByLabelText('LLM provider'), 'proxy')
+    // The replies are scripted by default, with no server to check, so a check
+    // means picking a server first, as a visitor would.
+    await userEvent.selectOptions(screen.getByLabelText('Replies come from'), 'proxy')
     screen.getByRole('button', { name: 'Check connection' }).click()
 
     await waitFor(() =>
@@ -96,7 +103,7 @@ describe('SettingsPanel layout', () => {
     )
     expect(screen.getByRole('status')).toHaveTextContent('Chat: reachable')
     expect(screen.getByRole('status')).toHaveTextContent('Memory: not configured')
-    expect(screen.getByRole('status')).toHaveTextContent('TTS: unreachable')
+    expect(screen.getByRole('status')).toHaveTextContent('Voice: unreachable')
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/health',
       expect.objectContaining({
@@ -113,7 +120,7 @@ describe('SettingsPanel layout', () => {
    */
   it('keeps the phone keyboard from capitalising or correcting server addresses and model names', async () => {
     render(<SettingsPanel isOpen onClose={vi.fn()} />)
-    await userEvent.selectOptions(screen.getByLabelText('LLM provider'), 'proxy')
+    await userEvent.selectOptions(screen.getByLabelText('Replies come from'), 'proxy')
 
     for (const field of [
       screen.getByLabelText('Proxy URL'),
@@ -130,39 +137,48 @@ describe('SettingsPanel layout', () => {
     expect(screen.getByLabelText('Custom avatar URL')).toHaveAttribute('inputmode', 'url')
   })
 
-  it('describes limited face rigs without changing the selection identifiers', () => {
-    render(<SettingsPanel isOpen onClose={vi.fn()} />)
-    const select = screen.getByLabelText('Character') as HTMLSelectElement
-    const labels = Object.fromEntries([...select.options].map((option) => [option.value, option.text]))
-    for (const name of ['Maya', 'Scout']) expect(labels[name]).toBe(name + ' · body motion only')
-    expect(labels.Erik).toBe('Erik · basic mouth motion')
-    for (const name of ['Liam', 'Liam CES', 'Brit']) expect(labels[name]).toBe(name)
-    expect(labels['Rocketbox Female 07']).toBe('Rocketbox Female 07')
-  })
-
-  it('offers the Green Orb in the Character list, and choosing it selects the orb', async () => {
+  it('puts the avatar that is chosen on screen, and Save remembers it', async () => {
     const before = AvatarState.get().selectedModel
     try {
       render(<SettingsPanel isOpen onClose={vi.fn()} />)
-      const character = screen.getByLabelText('Character') as HTMLSelectElement
-      expect([...character.options].map((option) => option.value)).toContain('Green Orb')
-
-      await userEvent.selectOptions(character, 'Green Orb')
-      expect(AvatarState.get().selectedModel).toBe('orb:green')
-      expect(character.value).toBe('Green Orb')
+      for (const [name, source] of [
+        ['Green Orb', 'orb:green'],
+        ['Devil', 'https://arweave.net/gfVzs1oH_aPaHVxpQK86HT_rqzyrFPOUKUrDJ30yprs']
+      ]) {
+        const card = screen.getByRole('radio', { name: new RegExp(`^${name}`) })
+        await userEvent.click(card)
+        expect(card).toBeChecked()
+        expect(AvatarState.get().selectedModel).toBe(source)
+        expect(localStorage.getItem(AVATAR_SELECTION_STORAGE_KEY)).not.toBe(source)
+        await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+        expect(localStorage.getItem(AVATAR_SELECTION_STORAGE_KEY)).toBe(source)
+      }
     } finally {
       act(() => AvatarState.set((state) => ({ ...state, selectedModel: before })))
+      localStorage.removeItem(AVATAR_SELECTION_STORAGE_KEY)
     }
   })
 
-  it('offers online CC0 avatars in the Character list and remembers the chosen source', async () => {
+  it('takes a name in the address box, the one they answer to or the one of their file', async () => {
     const before = AvatarState.get().selectedModel
     try {
       render(<SettingsPanel isOpen onClose={vi.fn()} />)
-      const character = screen.getByLabelText('Character') as HTMLSelectElement
-      await userEvent.selectOptions(character, 'osa: Devil')
-      expect(AvatarState.get().selectedModel).toBe('https://arweave.net/gfVzs1oH_aPaHVxpQK86HT_rqzyrFPOUKUrDJ30yprs')
-      expect(localStorage.getItem(AVATAR_SELECTION_STORAGE_KEY)).toBe(AvatarState.get().selectedModel)
+      const box = screen.getByLabelText('Custom avatar URL')
+      for (const [name, source] of [
+        ['Maya', AvatarOptions['Rocketbox Female 01']],
+        ['Rocketbox Male 05', AvatarOptions['Rocketbox Male 05']]
+      ]) {
+        await userEvent.clear(box)
+        await userEvent.type(box, `${name}{Enter}`)
+        expect(AvatarState.get().selectedModel).toBe(source)
+      }
+
+      await userEvent.clear(box)
+      await userEvent.type(box, 'Nobody{Enter}')
+      expect(screen.getByRole('alert')).toHaveTextContent('Expected a .glb, .gltf, .vrm file.')
+      await userEvent.click(screen.getByRole('radio', { name: /^June/ }))
+      expect(AvatarState.get().selectedModel).toBe(AvatarOptions['Rocketbox Female 07'])
+      expect(screen.queryByRole('alert')).toBeNull()
     } finally {
       act(() => AvatarState.set((state) => ({ ...state, selectedModel: before })))
       localStorage.removeItem(AVATAR_SELECTION_STORAGE_KEY)
@@ -187,7 +203,7 @@ describe('SettingsPanel layout', () => {
         'Could not load https://example.invalid/missing.vrm, so the default avatar is shown.'
       )
 
-      await userEvent.selectOptions(screen.getByLabelText('Character') as HTMLSelectElement, 'Green Orb')
+      await userEvent.click(screen.getByRole('radio', { name: /^Green Orb/ }))
       expect(AvatarState.get().failedModel).toBeNull()
       expect(screen.queryByRole('alert')).toBeNull()
     } finally {
@@ -196,20 +212,13 @@ describe('SettingsPanel layout', () => {
     }
   })
 
-  it('lists the Mixamo asset once under its catalog name', () => {
-    render(<SettingsPanel isOpen onClose={vi.fn()} />)
-    const character = screen.getByLabelText('Character') as HTMLSelectElement
-    const builtIn = [...character.querySelectorAll('optgroup[label="Built-in GLB and VRM"] option')]
-    expect(builtIn.filter((option) => option.textContent === 'RPM Mixamo T-Pose')).toHaveLength(1)
-    expect(builtIn).toHaveLength(24)
-  })
-
   it('saves a selected conversation personality for animation and LLM guidance', async () => {
     const before = PersonalitySettingsState.get().selected
     try {
       render(<SettingsPanel isOpen onClose={vi.fn()} />)
       await userEvent.selectOptions(screen.getByLabelText('Conversation and motion style'), 'energetic')
       expect(PersonalitySettingsState.get().selected).toBe('energetic')
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }))
       expect(localStorage.getItem(PERSONALITY_STORAGE_KEY)).toBe('energetic')
     } finally {
       act(() => PersonalitySettingsState.set({ selected: before }))
@@ -217,39 +226,166 @@ describe('SettingsPanel layout', () => {
     }
   })
 
-  it('offers common OpenAI-compatible voice IDs while keeping arbitrary backend IDs editable', async () => {
-    render(<SettingsPanel isOpen onClose={vi.fn()} />)
-    await userEvent.selectOptions(screen.getByLabelText('Speech engine'), 'remote')
-    const input = screen.getByLabelText('Backend voice ID (optional)') as HTMLInputElement
-    expect(input.getAttribute('list')).toBe('settings-openai-tts-voice-suggestions')
-    expect(document.querySelector('#settings-openai-tts-voice-suggestions option[value="coral"]')).toBeTruthy()
-    await userEvent.clear(input)
-    await userEvent.type(input, 'custom-server-voice')
-    expect(input.value).toBe('custom-server-voice')
-  })
-
-  it('shows installed device voices and saves the selected browser voice URI', async () => {
-    const original = TTSSettingsState.get()
-    const voice = {
-      name: 'Samantha',
-      lang: 'en-US',
-      voiceURI: 'com.apple.voice.samantha',
-      default: false,
-      localService: true
-    } as SpeechSynthesisVoice
+  it('offers the voices of the device, saves the one that is chosen, and has the character’s own first', async () => {
+    const [original, avatar] = [TTSSettingsState.get(), AvatarState.get()]
     const synth = new EventTarget() as SpeechSynthesis
-    Object.assign(synth, { getVoices: () => [voice] })
+    Object.assign(synth, {
+      getVoices: () => [
+        { name: 'Samantha', lang: 'en-US', voiceURI: 'com.apple.voice.samantha', localService: true }
+      ]
+    })
     vi.stubGlobal('speechSynthesis', synth)
 
     try {
       TTSSettingsState.set({ ...original, mode: 'browser', voice: '' })
+      AvatarState.set({ ...avatar, selectedModel: AvatarOptions['Rocketbox Female 07'] })
       render(<SettingsPanel isOpen onClose={vi.fn()} />)
-      await userEvent.selectOptions(screen.getByLabelText('Device voice'), 'com.apple.voice.samantha')
+      const voices = screen.getByRole('combobox', { name: 'Voice' })
+      expect(within(voices).getByRole('option', { name: 'Automatic: June’s voice', selected: true })).toBeTruthy()
+
+      await userEvent.selectOptions(voices, 'Samantha, American English')
       expect(TTSSettingsState.get().voice).toBe('com.apple.voice.samantha')
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }))
       expect(JSON.parse(localStorage.getItem(TTS_OVERRIDES_KEY) ?? '{}')).toMatchObject({ voice: 'com.apple.voice.samantha' })
     } finally {
+      act(() => {
+        TTSSettingsState.set(original)
+        AvatarState.set(avatar)
+      })
+      localStorage.removeItem(TTS_OVERRIDES_KEY)
+    }
+  })
+
+  it('saves how fast the avatar speaks, and has the voice service say something', async () => {
+    const original = TTSSettingsState.get()
+    const sayNow = vi.fn(async () => true)
+    const takeBack = offerVoice(sayNow)
+    try {
+      render(<SettingsPanel isOpen onClose={vi.fn()} />)
+      fireEvent.change(screen.getByRole('slider', { name: 'Speed' }), { target: { value: '80' } })
+      expect(TTSSettingsState.get().speed).toBe(0.8)
+      await userEvent.click(screen.getByRole('button', { name: 'Hear it' }))
+      expect(sayNow).toHaveBeenCalledWith(voiceSample)
+
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+      expect(JSON.parse(localStorage.getItem(TTS_OVERRIDES_KEY) ?? '{}')).toEqual({ speed: 0.8 })
+    } finally {
+      takeBack()
       act(() => TTSSettingsState.set(original))
       localStorage.removeItem(TTS_OVERRIDES_KEY)
+    }
+  })
+})
+
+describe('SettingsPanel: what Cancel, Save and Reset do', () => {
+  const now = () => ({
+    avatar: AvatarState.get().selectedModel,
+    personality: PersonalitySettingsState.get().selected,
+    voice: TTSSettingsState.get(),
+    switches: AppConfigState.get(),
+    connection: LLMSettingsState.get(),
+    stored: { ...localStorage }
+  })
+  let before: ReturnType<typeof now>
+
+  beforeEach(() => {
+    localStorage.clear()
+    before = now()
+  })
+  afterEach(() => {
+    act(() => {
+      AvatarState.set((state) => ({ ...state, selectedModel: before.avatar, failedModel: null }))
+      PersonalitySettingsState.set({ selected: before.personality })
+      TTSSettingsState.set(before.voice)
+      AppConfigState.set(before.switches)
+      LLMSettingsState.set(before.connection)
+    })
+    localStorage.clear()
+  })
+
+  const changeEverything = async () => {
+    await userEvent.click(screen.getByRole('radio', { name: /^Green Orb/ }))
+    await userEvent.selectOptions(screen.getByLabelText('Conversation and motion style'), 'energetic')
+    fireEvent.change(screen.getByRole('slider', { name: 'Speed' }), { target: { value: '80' } })
+    await userEvent.click(screen.getByRole('switch', { name: 'Interrupt by speaking' }))
+    await userEvent.selectOptions(screen.getByLabelText('Replies come from'), 'ollama')
+    await userEvent.type(screen.getByLabelText('Custom avatar URL'), 'June')
+    expect(now()).not.toEqual(before)
+  }
+
+  it.each([
+    ['Cancel', () => userEvent.click(screen.getByRole('button', { name: 'Cancel' }))],
+    ['Escape', () => userEvent.keyboard('{Escape}')],
+    ['a press beside the card', () => userEvent.click(screen.getByRole('dialog'))]
+  ])('puts everything back at %s', async (_how, leave) => {
+    const onClose = vi.fn()
+    render(<SettingsPanel isOpen onClose={onClose} />)
+    await changeEverything()
+    await leave()
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(now()).toEqual(before)
+  })
+
+  it('stays open when a selection in an address ends beside the card', async () => {
+    const onClose = vi.fn()
+    render(<SettingsPanel isOpen onClose={onClose} />)
+    const beside = screen.getByRole('dialog')
+    await userEvent.pointer([
+      { keys: '[MouseLeft>]', target: screen.getByLabelText('Custom avatar URL') },
+      { target: beside },
+      { keys: '[/MouseLeft]', target: beside }
+    ])
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('stores nothing of the connection when something else was saved', async () => {
+    render(<SettingsPanel isOpen onClose={vi.fn()} />)
+    await userEvent.selectOptions(screen.getByLabelText('Conversation and motion style'), 'energetic')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(localStorage.getItem(PERSONALITY_STORAGE_KEY)).toBe('energetic')
+    expect(localStorage.getItem(LLM_OVERRIDES_KEY)).toBeNull()
+    expect(LLMSettingsState.get()).toBe(before.connection)
+  })
+
+  it('keeps a switch for the next visit at Save, and drops it at Reset', async () => {
+    render(<SettingsPanel isOpen onClose={vi.fn()} />)
+    await userEvent.click(screen.getByRole('switch', { name: 'Send when you pause' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(localStorage.getItem(SWITCHES_STORAGE_KEY)).toBe('{"autoSubmitEnabled":false}')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Reset to defaults' }))
+    await waitFor(() => expect(localStorage.getItem(SWITCHES_STORAGE_KEY)).toBe('{}'))
+  })
+
+  it('shows the avatar of an address that is still in the box at Save, and stays open when there is none', async () => {
+    const onClose = vi.fn()
+    render(<SettingsPanel isOpen onClose={onClose} />)
+    const box = screen.getByLabelText('Custom avatar URL')
+    await userEvent.type(box, 'Nobody')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(onClose).not.toHaveBeenCalled()
+    expect(box).toHaveFocus()
+
+    await userEvent.clear(box)
+    await userEvent.type(box, 'Maya')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(localStorage.getItem(AVATAR_SELECTION_STORAGE_KEY)).toBe(AvatarOptions['Rocketbox Female 01'])
+  })
+
+  it('goes back to the host of the scene at Reset, and to the switches as they come', async () => {
+    window.history.replaceState(null, '', '?env=retrofutura')
+    try {
+      const onClose = vi.fn()
+      render(<SettingsPanel isOpen onClose={onClose} />)
+      await changeEverything()
+      await userEvent.click(screen.getByRole('button', { name: 'Reset to defaults' }))
+      await waitFor(() => expect(onClose).toHaveBeenCalled())
+      expect(AvatarState.get().selectedModel).toBe(AvatarOptions['Rocketbox Female 07'])
+      expect(localStorage.getItem(AVATAR_SELECTION_STORAGE_KEY)).toBeNull()
+      expect(AppConfigState.get().bargeInEnabled).toBe(true)
+    } finally {
+      window.history.replaceState(null, '', '/')
     }
   })
 })
@@ -319,11 +455,12 @@ describe('SettingsPanel and a visual viewport shorter than the layout', () => {
     width = 402
     offsetTop = 0
     offsetLeft = 0
+    pageTop = 0
     scale = 1
   }
 
-  function layoutRect(height: number): DOMRect {
-    return { top: 0, bottom: height, left: 0, right: 402, height, width: 402, x: 0, y: 0, toJSON: () => ({}) } as DOMRect
+  function layoutRect(height: number, top = 0): DOMRect {
+    return { top, bottom: top + height, left: 0, right: 402, height, width: 402, x: 0, y: top, toJSON: () => ({}) } as DOMRect
   }
 
   afterEach(() => {
@@ -363,6 +500,7 @@ describe('SettingsPanel and a visual viewport shorter than the layout', () => {
   it('accounts for a visual viewport scrolled down the page', () => {
     const viewport = new FakeVisualViewport()
     viewport.offsetTop = 40
+    viewport.pageTop = 40
     viewport.height = 600
     vi.stubGlobal('visualViewport', viewport)
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(layoutRect(874))
@@ -373,9 +511,140 @@ describe('SettingsPanel and a visual viewport shorter than the layout', () => {
     expect(overlay.style.paddingBottom).toBe('234px')
   })
 
+  // Read off an iPhone's Safari, which had moved the page up by 272 px and counted the overlay from there.
+  it('takes each hidden row off once beside the keyboard of an iPhone', () => {
+    const viewport = new FakeVisualViewport()
+    viewport.offsetTop = 272
+    viewport.pageTop = 272
+    viewport.height = 411
+    vi.stubGlobal('visualViewport', viewport)
+    vi.stubGlobal('scrollY', 272)
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(layoutRect(714, -272))
+
+    render(<SettingsPanel isOpen onClose={vi.fn()} />)
+    const overlay = screen.getByRole('dialog')
+    expect(overlay.style.paddingTop).toBe('272px')
+    expect(overlay.style.paddingBottom).toBe('31px')
+  })
+
+  it('follows a page that moves beside the keyboard, for as long as it is open', () => {
+    const viewport = new FakeVisualViewport()
+    viewport.height = 505
+    vi.stubGlobal('visualViewport', viewport)
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(layoutRect(874))
+    const move = (to: number) => {
+      viewport.offsetTop = viewport.pageTop = to
+      act(() => void viewport.dispatchEvent(new Event('scroll')))
+    }
+
+    const { unmount } = render(<SettingsPanel isOpen onClose={vi.fn()} />)
+    const overlay = screen.getByRole('dialog')
+    move(360)
+    expect(overlay.style.paddingTop).toBe('360px')
+    expect(overlay.style.paddingBottom).toBe('9px')
+
+    const removed = vi.spyOn(viewport, 'removeEventListener')
+    unmount()
+    expect(removed.mock.calls.map(([name]) => name).sort()).toEqual(['resize', 'scroll'])
+  })
+
+  it('brings the field above the keyboard once, and then leaves the settings to the reader', () => {
+    const viewport = new FakeVisualViewport()
+    viewport.height = 874
+    vi.stubGlobal('visualViewport', viewport)
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return this.matches('input') ? layoutRect(44, 700) : layoutRect(874)
+    })
+    render(<SettingsPanel isOpen onClose={vi.fn()} />)
+    const list = screen.getByRole('heading', { name: 'Settings' }).nextElementSibling!
+    screen.getByLabelText('Custom avatar URL').focus()
+
+    viewport.height = 505
+    act(() => void viewport.dispatchEvent(new Event('resize')))
+    expect(list.scrollTop).toBe(285)
+
+    // Somebody looks for another setting, and the page moves under the finger. Rounding makes that one row more.
+    list.scrollTop = 0
+    viewport.offsetTop = viewport.pageTop = 20.5
+    act(() => void viewport.dispatchEvent(new Event('scroll')))
+    expect(list.scrollTop).toBe(0)
+
+    // The keyboard goes, and comes again.
+    for (const height of [874, 505]) {
+      Object.assign(viewport, { height, offsetTop: 0, pageTop: 0 })
+      act(() => void viewport.dispatchEvent(new Event('resize')))
+    }
+    expect(list.scrollTop).toBe(285)
+  })
+
+  // An iPhone tells the window that it was turned while the overlay still has its old height.
+  it('has the whole card in view after the phone was turned', () => {
+    const watched: [Element, () => void][] = []
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private told: () => void) {}
+        observe(element: Element) {
+          watched.push([element, this.told])
+        }
+        unobserve() {}
+        disconnect() {}
+      }
+    )
+    const viewport = new FakeVisualViewport()
+    viewport.height = 874
+    vi.stubGlobal('visualViewport', viewport)
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(layoutRect(874))
+    render(<SettingsPanel isOpen onClose={vi.fn()} />)
+    const overlay = screen.getByRole('dialog')
+
+    viewport.height = 402
+    act(() => void window.dispatchEvent(new Event('resize')))
+    rect.mockReturnValue(layoutRect(402))
+    act(() => watched.forEach(([element, tell]) => element === overlay && tell()))
+    expect(overlay.style.paddingBottom).toBe('0px')
+  })
+
+  it('stays as it is beside the keyboard of a phone on its side, which leaves no room for a card', () => {
+    const viewport = new FakeVisualViewport()
+    viewport.height = 154
+    vi.stubGlobal('visualViewport', viewport)
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(layoutRect(402))
+
+    render(<SettingsPanel isOpen onClose={vi.fn()} />)
+    expect(screen.getByRole('dialog').style.paddingBottom).toBe('0px')
+  })
+
+  it.each([
+    ['the keyboard goes', 402, 874, 437],
+    ['the phone is turned', 874, 402, 77]
+  ])('keeps its place under somebody who looks closer, until %s', (_, width, height, seen) => {
+    const viewport = new FakeVisualViewport()
+    const page = { width: 402, height: 874 }
+    vi.spyOn(document.documentElement, 'clientWidth', 'get').mockImplementation(() => page.width)
+    vi.spyOn(document.documentElement, 'clientHeight', 'get').mockImplementation(() => page.height)
+    viewport.height = 505
+    vi.stubGlobal('visualViewport', viewport)
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => layoutRect(page.height))
+    const pinch = (rows: number) => {
+      Object.assign(viewport, { width: page.width / 2, height: rows, scale: 2 })
+      act(() => void viewport.dispatchEvent(new Event('resize')))
+    }
+
+    render(<SettingsPanel isOpen onClose={vi.fn()} />)
+    const overlay = screen.getByRole('dialog')
+    pinch(252.5)
+    expect(overlay.style.paddingBottom).toBe('369px')
+    Object.assign(page, { width, height })
+    pinch(seen)
+    expect(overlay.style.paddingBottom).toBe('0px')
+  })
+
   it('leaves a pinch-zoomed page alone', () => {
     const viewport = new FakeVisualViewport()
+    vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(402)
     viewport.scale = 2
+    viewport.width = 201
     viewport.height = 437
     vi.stubGlobal('visualViewport', viewport)
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(layoutRect(874))
@@ -389,7 +658,7 @@ describe('SettingsPanel and a visual viewport shorter than the layout', () => {
 describe('SettingsPanel in the apps', () => {
   const inApp = () => vi.stubGlobal('Capacitor', { isNativePlatform: () => true, getPlatform: () => 'ios' })
   const providers = () =>
-    [...(screen.getByLabelText('LLM provider') as HTMLSelectElement).options].map((option) => option.value)
+    [...(screen.getByLabelText('Replies come from') as HTMLSelectElement).options].map((option) => option.value)
   let saved: ReturnType<typeof LLMSettingsState.get>
 
   beforeEach(() => {
@@ -411,7 +680,7 @@ describe('SettingsPanel in the apps', () => {
     const base = 'https://box.example/a/long/path/prefix/for/one/server'
     render(<SettingsPanel isOpen onClose={vi.fn()} />)
 
-    await userEvent.selectOptions(screen.getByLabelText('LLM provider'), 'proxy')
+    await userEvent.selectOptions(screen.getByLabelText('Replies come from'), 'proxy')
     await userEvent.click(screen.getByLabelText('Proxy URL'))
     await userEvent.paste(` ${base}/api/chat/ `)
     await userEvent.click(screen.getByRole('button', { name: 'Check connection' }))
@@ -438,7 +707,7 @@ describe('SettingsPanel in the apps', () => {
     LLMSettingsState.set({ ...saved, llm_provider: 'openai' })
     render(<SettingsPanel isOpen onClose={vi.fn()} />)
 
-    expect(screen.getByLabelText('LLM provider')).toHaveValue('openai')
+    expect(screen.getByLabelText('Replies come from')).toHaveValue('openai')
     expect(providers()).not.toContain('mlc')
   })
 
@@ -446,7 +715,7 @@ describe('SettingsPanel in the apps', () => {
     inApp()
     LLMSettingsState.set({ ...saved, llm_provider: 'openai' })
     render(<SettingsPanel isOpen onClose={vi.fn()} />)
-    const select = screen.getByLabelText('LLM provider')
+    const select = screen.getByLabelText('Replies come from')
     await userEvent.selectOptions(select, 'script')
     await userEvent.selectOptions(select, 'openai')
     expect(select).toHaveValue('openai')
@@ -457,13 +726,13 @@ describe('SettingsPanel in the apps', () => {
     vi.stubGlobal('__TAURI_INTERNALS__', {})
     LLMSettingsState.set({ ...saved, llm_provider: 'mlc', mlc_model: 'saved-local-model' })
     const view = render(<SettingsPanel isOpen onClose={vi.fn()} />)
-    await userEvent.selectOptions(screen.getByLabelText('LLM provider'), 'script')
+    await userEvent.selectOptions(screen.getByLabelText('Replies come from'), 'script')
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(readLocalOverrides()).toMatchObject({ llm_provider: 'script', mlc_model: 'saved-local-model' })
     view.unmount()
     render(<SettingsPanel isOpen onClose={vi.fn()} />)
-    expect(screen.getByLabelText('LLM provider')).toHaveValue('script')
-    await userEvent.selectOptions(screen.getByLabelText('LLM provider'), 'mlc')
+    expect(screen.getByLabelText('Replies come from')).toHaveValue('script')
+    await userEvent.selectOptions(screen.getByLabelText('Replies come from'), 'mlc')
     expect(screen.getByText(/Save and restart/)).toBeVisible()
     expect(screen.getByDisplayValue('saved-local-model')).toBeVisible()
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))

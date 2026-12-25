@@ -49,12 +49,7 @@ describe('LicencesSheet', () => {
 
   it('closes from its button, a tap beside it or Escape', async () => {
     const onClose = vi.fn()
-    const outside = vi.fn()
-    render(
-      <div onClick={outside}>
-        <LicencesSheet documents={documents} onClose={onClose} />
-      </div>
-    )
+    render(<LicencesSheet documents={documents} onClose={onClose} />)
     const dialog = screen.getByRole('dialog', { name: 'Licences and notices' })
 
     await userEvent.click(screen.getByRole('button', { name: 'Close' }))
@@ -63,6 +58,5 @@ describe('LicencesSheet', () => {
     await userEvent.keyboard('{Escape}')
 
     expect(onClose).toHaveBeenCalledTimes(3)
-    expect(outside).not.toHaveBeenCalled()
   })
 })

@@ -8,7 +8,9 @@ import assert from 'node:assert/strict'
 const check = process.argv.includes('--check')
 const hands = process.argv.includes('--hands')
 const story = process.argv.find((v) => ['supper', 'wheels', 'moon', 'vinyl'].includes(v)) || 'vinyl'
-const port = process.argv.includes('--live') ? 5179 : process.argv.includes('--voice') ? 5196 : 5191
+const voice = process.argv.includes('--voice')
+const given = process.argv.find((v) => v.startsWith('--port='))
+const port = given ? Number(given.slice(7)) : process.argv.includes('--live') ? 5179 : voice ? 5196 : 5191
 const origin = 'http://127.0.0.1:' + port
 const core = createRequire(resolve('packages/core/package.json'))
 const xr = createRequire(createRequire(core.resolve('@react-three/xr')).resolve('@pmndrs/xr'))
@@ -21,6 +23,7 @@ const room = asset('@iwer/sem', 'captures/meeting_room.json')
 function controls(capture, hands) {
   const device = new window.IWER.XRDevice(window.IWER.metaQuest3, { stereoEnabled: false })
   device.installRuntime()
+  window.walkDevice = device
   device.installSEM(window.IWER_SEM.SyntheticEnvironmentModule)
   device.sem.loadEnvironment(capture)
   device.primaryInputMode = hands ? 'hand' : 'controller'
@@ -167,15 +170,22 @@ try {
       await page.waitForTimeout(410)
       console.log('Selected', x, y, (await page.locator('.walk-state').innerText()).replaceAll('\n', ' / '))
     }
+    // The control strip hangs in the same place in front of the wearer, split evenly between its buttons.
+    const press = (index, count) => click(Math.round(398 + (266 * (index + 0.5)) / count), 355)
+    const strip = 6,
+      extra = 8
     const shot = async (label) => page.screenshot({ path: out + '/walk-' + story + '-' + label + '.jpg' })
     await shot('place')
+    // The table is no place to stand.
+    await click(530, 560)
+    await wait('That spot is blocked')
     await click(294, 565)
     await wait('Ready')
     await click(788, 568)
     await wait('Walking')
     await shot('walking')
     await wait('Arrived')
-    await click(420, 355)
+    await press(0, strip)
     await wait('Following')
     // Move in two 40 cm steps. Each crosses the panel's 36 cm follow
     // threshold, so the next click lands in the same place at any frame rate.
@@ -189,15 +199,30 @@ try {
       await page.keyboard.press('g')
       await wait('Staying here')
       console.log('Controller grip stopped Follow')
-      await click(420, 355)
+      await press(0, strip)
     }
-    await click(465, 355)
+    // Something else takes over the headset for a moment. The walk waits to be resumed.
+    await page.evaluate(() => window.walkDevice.updateVisibilityState('visible-blurred'))
+    await page.waitForTimeout(1500)
+    await page.evaluate(() => window.walkDevice.updateVisibilityState('visible'))
+    await wait('Paused. Select Resume to carry on')
+    await shot('paused')
+    await press(0, strip)
+    await wait('Beside you')
+    await press(1, strip)
     await wait('Staying here')
-    await click(642, 355)
+    await press(4, strip)
+    await press(1, extra)
+    await wait('Arrived')
+    await shot('back')
+    await press(0, extra)
+    await wait('Arrived')
+    await shot('closer')
+    await press(extra - 1, extra)
     await wait('Practice courtyard')
     await page.getByText('Select the paving to walk.', { exact: false }).waitFor()
     await shot('exit')
-    if (port === 5196) {
+    if (voice) {
       // Delay the real local command response, as if recognition ran long.
       // This regression uses typed input, so CI never opens the microphone.
       const submit = async () => {

@@ -11,7 +11,7 @@ pnpm exec vitest run scripts/distribution-config.test.mjs
 
 The check is read-only. The optional [desktop staging helper](scripts/store-version.mjs) changes only the five desktop and Snap files. A new release also needs coordinated changes to the manifest and mobile projects before the gate will pass.
 
-Before embedding the web app, the Mac, Windows and Snap builders run [store-payload.mjs](scripts/store-payload.mjs). It checks June's model and animation file, all 11 tour clips, the lip-sync, voice and model credits, and selected private QA markers. See [store.test.mjs](tests/store.test.mjs). The check cannot prove live speech or detect every private endpoint. Inspect the packaged app's network requests during device testing.
+Before embedding the web app, the Mac, Windows and Snap builders run [store-payload.mjs](scripts/store-payload.mjs). It checks June's model and animation file, all 11 tour clips, every other line that a host is [recorded saying](../../docs/VOICE-PIPELINE.md#recorded-lines), the lip-sync, voice and model credits, and selected private QA markers. See [store.test.mjs](tests/store.test.mjs). The check cannot prove live speech or detect every private endpoint. Inspect the packaged app's network requests during device testing.
 
 ## Mac
 

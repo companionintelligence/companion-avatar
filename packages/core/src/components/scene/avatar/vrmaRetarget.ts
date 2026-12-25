@@ -16,7 +16,7 @@ import type { VRMHumanoid } from '@pixiv/three-vrm'
 // values must then be carried over the same way, which this does when the clip is built.
 //
 // The values were left as they were, and that is exact only where R and PW are the identity, as they are
-// in every shipped VRM 0.x avatar. In the VRM 1.0 avatars they are not: Work Boy and Casual Person rest
+// in every shipped VRM 0.x avatar. In the VRM 1.0 avatars they are not: Toby and Rowan rest
 // with a 26 degree neck, a -16 degree chest and arms that hang 8 degrees out, and Aria's arms rest in a
 // frame turned half round. A clip overwrote those rests with rest-relative values, so the torso lost its
 // authored lean (the head hung 22 degrees nose down once the neck kept its own rest) and the arms

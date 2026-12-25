@@ -578,7 +578,6 @@ function HarnessScene() {
         st.transitionDuration = 0
         st.previousClipName = undefined
         if (st.queue) st.queue.length = 0
-        st.cyclingState.cyclingEnabled = false
         return Math.round((action.getClip?.()?.duration ?? found.duration / 1000) * 1000)
       },
 

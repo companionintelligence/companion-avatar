@@ -18,6 +18,18 @@ export interface DynamicsUpdateParams {
   delta: number
   pointerX?: number
   pointerY?: number
+  /**
+   * What the avatar is looking at, as turns from straight ahead in radians: `yaw` to its left, `pitch` up.
+   * The pointer moves the gaze about this. Left out, the avatar looks straight ahead.
+   */
+  look?: { yaw: number; pitch: number }
+  /**
+   * How the head is held apart from that, in radians: `x` tips it down, `y` turns it to the avatar's left and `z`
+   * tips it to its right. The eyes make up for it and stay on what they were on.
+   */
+  head?: { x: number; y: number; z: number }
+  /** Whether the eyes themselves are turned to what the avatar looks at. The face's shapes then only stray from it. */
+  eyesAimed?: boolean
   audioState?: AudioLipSyncState | null
   conversationState?: ConversationState
 }
@@ -52,12 +64,30 @@ const SACCADE_MAX_INTERVAL = 2.2
 const SACCADE_STRENGTH = 0.18
 const MAX_NECK_YAW = 0.45
 const MAX_NECK_PITCH = 0.25
-const HEAD_DAMPING = 0.12
+// Something to look at turns the head further than a cursor does, about as far as is comfortable to hold.
+const MAX_LOOK_YAW = 0.95
+const MAX_LOOK_PITCH = 0.42
+// The eye blendshapes at full weight turn the eyes about 25 degrees, up and down as well as aside. They bring the
+// lids along. Where the eyes are turned instead, the lids come down with them this far, for as steep a look.
+const EYES_PER_RADIAN = 2.3
+const LIDS_PER_RADIAN = 0.8
+const MAX_LIDS = 0.35
+const straight = { x: 0, y: 0, z: 0 }
+// How quickly each of these gets where it is going: with a rate of 3, a third of a second covers 63 percent of the way.
+const HEAD_RATE = 7.7
+const IDLE_HEAD_RATE = 3
+const SACCADE_RATE = 5
+const TILT_RATE = 5
+const BROW_RATE = 13.4
+const CHEEK_RATE = 17.3
 // Speech ends only after this much silence. audioState.isSpeaking drops between words, so a shorter
 // gap would restart the head motion's ease-in on every word.
 const SPEECH_END_HOLD_MS = 400
 
 const lerp = (previous: number, target: number, alpha: number) => previous + (target - previous) * alpha
+/** The same way in the same time, however many frames that takes. */
+const follow = (previous: number, target: number, rate: number, delta: number) =>
+  lerp(previous, target, 1 - Math.exp(-rate * delta))
 const clamp = (value: number, min = 0, max = 1) => Math.min(max, Math.max(min, value))
 const randomRange = (min: number, max: number) => min + Math.random() * (max - min)
 
@@ -150,6 +180,9 @@ export class AvatarDynamicsEngine {
       delta,
       pointerX = 0,
       pointerY = 0,
+      look,
+      head = straight,
+      eyesAimed = false,
       audioState,
       conversationState = 'idle'
     } = input
@@ -183,15 +216,46 @@ export class AvatarDynamicsEngine {
         blinkWeight = Math.pow(Math.sin((elapsedInBlink / BLINK_DURATION) * Math.PI), 0.7)
       }
     }
-    blendshapes.eyeBlinkLeft = clamp(blinkWeight)
-    blendshapes.eyeBlinkRight = clamp(blinkWeight)
 
     if (elapsedTime >= this.nextSaccadeTime) this.scheduleNextSaccade(elapsedTime, isIdle)
-    this.currentSaccade.x = lerp(this.currentSaccade.x, this.targetSaccade.x, 0.08)
-    this.currentSaccade.y = lerp(this.currentSaccade.y, this.targetSaccade.y, 0.08)
+    this.currentSaccade.x = follow(this.currentSaccade.x, this.targetSaccade.x, SACCADE_RATE, delta)
+    this.currentSaccade.y = follow(this.currentSaccade.y, this.targetSaccade.y, SACCADE_RATE, delta)
 
-    let effectiveGazeX = clamp(pointerX * 0.8 + this.currentSaccade.x, -1, 1)
-    let effectiveGazeY = clamp(pointerY * 0.8 + this.currentSaccade.y, -1, 1)
+    const lookYaw = look ? clamp(look.yaw, -MAX_LOOK_YAW, MAX_LOOK_YAW) : 0
+    const lookPitch = look ? clamp(look.pitch, -MAX_LOOK_PITCH, MAX_LOOK_PITCH) : 0
+    let targetHeadYaw = clamp(
+      lookYaw + clamp(pointerX * 0.6, -MAX_NECK_YAW, MAX_NECK_YAW),
+      -MAX_LOOK_YAW,
+      MAX_LOOK_YAW
+    )
+    let targetHeadPitch = clamp(
+      clamp(-pointerY * 0.35, -MAX_NECK_PITCH, MAX_NECK_PITCH) - lookPitch,
+      -MAX_LOOK_PITCH,
+      MAX_LOOK_PITCH
+    )
+    if (isThinking) {
+      targetHeadYaw = lerp(targetHeadYaw, 0.3, 0.4)
+      targetHeadPitch = lerp(targetHeadPitch, -0.2, 0.4)
+    } else if (isListening) {
+      targetHeadPitch += 0.08
+    }
+    const rate = isIdle ? IDLE_HEAD_RATE : HEAD_RATE
+    this.currentHeadRotation.y = follow(this.currentHeadRotation.y, targetHeadYaw, rate, delta)
+    this.currentHeadRotation.x = follow(this.currentHeadRotation.x, targetHeadPitch, rate, delta)
+    this.currentHeadRotation.z = follow(this.currentHeadRotation.z, -pointerX * 0.08, rate / 2, delta)
+
+    // The head goes the whole way as far as it can, only not at once. What it has not done is left to the eyes.
+    const left = {
+      yaw: (look ? look.yaw - this.currentHeadRotation.y : 0) - head.y,
+      pitch: (look ? look.pitch + this.currentHeadRotation.x : 0) + head.x
+    }
+    const lids = eyesAimed ? clamp(-left.pitch * LIDS_PER_RADIAN, 0, MAX_LIDS) : 0
+    blendshapes.eyeBlinkLeft = Math.max(clamp(blinkWeight), lids)
+    blendshapes.eyeBlinkRight = blendshapes.eyeBlinkLeft
+
+    const [aside, up] = eyesAimed ? [0, 0] : [left.yaw * EYES_PER_RADIAN, left.pitch * EYES_PER_RADIAN]
+    let effectiveGazeX = clamp(pointerX * 0.8 + aside + this.currentSaccade.x, -1, 1)
+    let effectiveGazeY = clamp(pointerY * 0.8 + up + this.currentSaccade.y, -1, 1)
     if (isThinking) {
       effectiveGazeX = lerp(effectiveGazeX, 0.7, 0.5)
       effectiveGazeY = lerp(effectiveGazeY, 0.6, 0.5)
@@ -242,27 +306,14 @@ export class AvatarDynamicsEngine {
       targetBrowInner = 0.3
       targetBrowOuter = 0.2
     }
-    this.smoothedBrowInner = lerp(this.smoothedBrowInner, targetBrowInner, 0.2)
-    this.smoothedBrowOuter = lerp(this.smoothedBrowOuter, targetBrowOuter, 0.2)
-    this.smoothedCheek = lerp(this.smoothedCheek, targetCheek, 0.25)
+    this.smoothedBrowInner = follow(this.smoothedBrowInner, targetBrowInner, BROW_RATE, delta)
+    this.smoothedBrowOuter = follow(this.smoothedBrowOuter, targetBrowOuter, BROW_RATE, delta)
+    this.smoothedCheek = follow(this.smoothedCheek, targetCheek, CHEEK_RATE, delta)
     blendshapes.browInnerUp = this.smoothedBrowInner
     blendshapes.browOuterUpLeft = this.smoothedBrowOuter
     blendshapes.browOuterUpRight = this.smoothedBrowOuter
     blendshapes.cheekSquintLeft = Math.max(blendshapes.cheekSquintLeft || 0, this.smoothedCheek)
     blendshapes.cheekSquintRight = Math.max(blendshapes.cheekSquintRight || 0, this.smoothedCheek)
-
-    let targetHeadYaw = clamp(pointerX * 0.6, -MAX_NECK_YAW, MAX_NECK_YAW)
-    let targetHeadPitch = clamp(-pointerY * 0.35, -MAX_NECK_PITCH, MAX_NECK_PITCH)
-    if (isThinking) {
-      targetHeadYaw = lerp(targetHeadYaw, 0.3, 0.4)
-      targetHeadPitch = lerp(targetHeadPitch, -0.2, 0.4)
-    } else if (isListening) {
-      targetHeadPitch += 0.08
-    }
-    const damping = isIdle ? HEAD_DAMPING * 0.4 : HEAD_DAMPING
-    this.currentHeadRotation.y = lerp(this.currentHeadRotation.y, targetHeadYaw, damping)
-    this.currentHeadRotation.x = lerp(this.currentHeadRotation.x, targetHeadPitch, damping)
-    this.currentHeadRotation.z = lerp(this.currentHeadRotation.z, -pointerX * 0.08, damping * 0.5)
 
     const boneRotations: Record<string, { x: number; y: number; z: number }> = {}
     const getRotation = (name: string) => {
@@ -298,11 +349,12 @@ export class AvatarDynamicsEngine {
     // Plain additive offset on the Head channel. It stays out of currentHeadRotation so the damping
     // does not smooth it.
     const speechHead = this.speechHeadOffset(elapsedTime * 1000)
-    getRotation('Head').x += speechHead.pitchRad
-    getRotation('Head').y += speechHead.yawRad
+    getRotation('Head').x += speechHead.pitchRad + head.x
+    getRotation('Head').y += speechHead.yawRad + head.y
+    getRotation('Head').z += head.z
 
     const targetTilt = isListening ? -0.03 : 0
-    this.smoothedSceneRotZ = lerp(this.smoothedSceneRotZ, targetTilt, 0.08)
+    this.smoothedSceneRotZ = follow(this.smoothedSceneRotZ, targetTilt, TILT_RATE, delta)
     getRotation('Head').z += this.smoothedSceneRotZ
 
     return {
@@ -333,6 +385,3 @@ export class AvatarDynamicsEngine {
     this.smoothedCheek = 0
   }
 }
-
-export type DynamicsOutputs = DynamicsOutput
-export type DynamicsInput = DynamicsUpdateParams

@@ -1,7 +1,7 @@
 import {
   closeCrisisHelp,
-  CRISIS_SIGN,
-  crisisHelpOpen,
+  crisisHelpFor,
+  HELP_SIGNS,
   MODEL_NOTICE,
   noticeSign,
   paintSign,
@@ -13,13 +13,24 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 import { loadBody } from '../live/stage.mjs'
 import { performer } from '../live/performance.mjs'
 import type { LiveSession } from '../live/session'
-import { Walker, delta, heading, free, inside, distance, type Point, type Area } from './navigation'
-import { Room, corners } from './room'
+import {
+  Room,
+  Walker,
+  corners,
+  delta,
+  distance,
+  free,
+  heading,
+  inside,
+  walkRelative,
+  type Area,
+  type Point
+} from './navigation'
 import { courtyard, demoArea, shadow } from './court'
 import { Panel } from './panel'
-import { gripStops, inputHint } from './inputs'
+import { gripStops, inputHint, pointerMissing } from './inputs'
 import { frameWalker, resizeCourtyard } from './framing'
-import { walkRelative } from './relative'
+import { Tracking } from './tracking'
 
 export interface WalkState {
   mode: string
@@ -27,7 +38,11 @@ export interface WalkState {
   source: string
   xr: boolean
   placed: boolean
+  /** A walk was cut short, and waits for Resume. */
+  held: boolean
 }
+/** Walks to a point worked out from where the visitor stands. */
+const relative = ['Come', 'Closer', 'Front', 'Back', 'Left', 'Right'] as const
 type Host = {
   update: (state: WalkState) => void
   speak: () => void
@@ -38,6 +53,14 @@ type Host = {
   session?: LiveSession
   /** An AI model answers. Without one, only voice commands are understood. */
   answers: boolean
+}
+const outsideArea = 'Step back onto the marked floor'
+
+/** A walker that makes way for a person who comes close. */
+function companion(position: Point, yaw = 0) {
+  const walker = new Walker(position, yaw)
+  walker.yields = true
+  return walker
 }
 
 /** What the page says itself, as a sign on the panel. The panel hangs farther away than the signs are made for. */
@@ -115,9 +138,9 @@ export async function createWalk(
   panel.mesh.visible = false
   // In AR nothing of the page is in sight.
   const notice = sign(noticeSign(MODEL_NOTICE), false),
-    help = sign(CRISIS_SIGN, true)
+    help = { emergency: sign(HELP_SIGNS.emergency, true), despair: sign(HELP_SIGNS.despair, true) }
   notice.visible = host.answers
-  panel.mesh.add(notice, help)
+  panel.mesh.add(notice, help.emergency, help.despair)
   const routeDots = new T.InstancedMesh(
     new T.CircleGeometry(0.034, 14).rotateX(-Math.PI / 2),
     new T.MeshBasicMaterial({ color: 0x087676 }),
@@ -146,7 +169,7 @@ export async function createWalk(
   let pointing = ''
   scene.add(beam)
   function showBeam(point: T.Vector3, valid = true) {
-    if (!session || !tracking) return
+    if (!session || !tracking.on) return
     const origin = ray.ray.origin
     const length = origin.distanceTo(point)
     const gap = origin.distanceTo(head) < 0.18 ? 0.32 : 0.03
@@ -178,7 +201,7 @@ export async function createWalk(
   let head = new T.Vector3(0, 1.62, 2.55),
     look = Math.PI,
     area = demoArea
-  let walker = new Walker({ x: -2.08, z: -0.66 }),
+  let walker = companion({ x: -2.08, z: -0.66 }),
     placed = true,
     tool = '',
     scale = 1,
@@ -190,8 +213,9 @@ export async function createWalk(
     width = 0,
     height = 0,
     disposed = false,
-    tracking = false,
+    more = false,
     entering = false
+  const tracking = new Tracking()
   let lastInput: XRInputSource | undefined
   let missingRayAt: number | undefined
   const manual: Area['circles'] = []
@@ -201,14 +225,17 @@ export async function createWalk(
   }
   const tell = () => {
     const source = session ? room.source : 'Practice courtyard'
-    let message = performance.now() < until ? note : walker.status
-    if (tool === 'Block') message = 'Point at an obstacle to mark or remove it'
+    const held = walker.held && tracking.on && walker.status === 'Paused'
+    let message = held ? 'Paused. Select Resume to carry on' : walker.status
+    if (tool === 'Mark') message = 'Point at an obstacle to mark or remove it'
     if (tool === 'Move me') message = 'Select a new position for yourself'
     if (tool === 'Place' || !placed) message = 'Select clear floor to place ' + story.name
+    // Why the last spot was refused, whatever it was chosen for.
+    if (performance.now() < until) message = note
     if (session && !area.bounds.length)
       message = 'Select clear floor corners in order · ' + room.manual.length + ' / 4'
     const mode = tool || walker.mode
-    const state = { mode, message, xr: !!session, source, placed }
+    const state = { mode, message, xr: !!session, source, placed, held }
     const key = JSON.stringify(state)
     if (shown !== key) {
       host.update(state)
@@ -217,19 +244,20 @@ export async function createWalk(
     if (session) {
       const buttons = !area.bounds.length
         ? ['Undo', 'Reset']
-        : [
-            'Follow',
-            'Stay',
-            'Explore',
-            'Block',
-            'Place',
-            ...(host.voice() ? [host.voice()] : []),
-            ...(host.direct() ? ['Move'] : [])
-          ]
-      const hint =
-        missingRayAt !== undefined && performance.now() - missingRayAt > 2800
-          ? 'No pointer · Switch to hands or controllers, then re-enter AR'
-          : message + '   ·   ' + (pointing || source)
+        : more
+          ? ['Closer', 'Back', 'Left', 'Right', 'Mark', 'Place', 'Less']
+          : [
+              held ? 'Resume' : 'Follow',
+              'Stay',
+              'Come',
+              'Explore',
+              ...(host.voice() ? [host.voice()] : []),
+              ...(host.direct() ? ['Move'] : []),
+              'More'
+            ]
+      const hint = pointerMissing(missingRayAt, performance.now(), session.interactionMode)
+        ? 'No pointer · Switch to hands or controllers, then re-enter AR'
+        : message + '   ·   ' + (pointing || source)
       panel.update(head, look, hint, [...buttons, 'Exit'], mode)
     }
   }
@@ -238,7 +266,8 @@ export async function createWalk(
     host.motion?.supersedeMovement()
   }
   function command(name: string, fromVoice = false) {
-    if (!fromVoice && ['Stay', 'Follow', 'Explore', 'Block', 'Place'].includes(name)) supersedeMovement()
+    const walks = ['Stay', 'Follow', 'Explore', 'Resume', 'Mark', 'Place', ...relative]
+    if (!fromVoice && walks.includes(name)) supersedeMovement()
     note = ''
     until = 0
     if (name === 'Exit') {
@@ -257,6 +286,10 @@ export async function createWalk(
       room.manual = []
       return
     }
+    if (name === 'More' || name === 'Less') {
+      more = name === 'More'
+      return
+    }
     if (name === 'Small' || name === 'Full size') {
       scale = name === 'Small' ? 0.64 : 1
       return
@@ -265,14 +298,19 @@ export async function createWalk(
       tool = tool === name ? '' : name
       return
     }
-    if (name === 'Block' || name === 'Place') {
+    if (name === 'Mark' || name === 'Place') {
       walker.stop()
       tool = tool === name ? '' : name
       return
     }
     tool = ''
-    if (name === 'Come' || name === 'Left' || name === 'Right') {
-      if (placed && (!session || tracking)) walkRelative(name, walker, area, head, look)
+    const order = relative.find((option) => option === name)
+    if (order) {
+      if (placed && tracking.on) walkRelative(order, walker, area, head, look)
+      return
+    }
+    if (name === 'Resume') {
+      walker.resume()
       return
     }
     if (name === 'Follow' || name === 'Stay' || name === 'Explore') {
@@ -282,6 +320,7 @@ export async function createWalk(
   }
   function at(p: Point) {
     if (!Number.isFinite(p.x + p.z)) return
+    until = 0
     if (!area.bounds.length && session) {
       if (room.manual.length >= 4 || distance(p, head) > 6) return
       room.manual.push({ ...p })
@@ -292,7 +331,7 @@ export async function createWalk(
       say('Outside the walk area')
       return
     }
-    if (tool === 'Block') {
+    if (tool === 'Mark') {
       const list = session ? room.markers : manual
       const i = list.findIndex((c) => distance(p, c) < 0.43)
       if (i >= 0) list.splice(i, 1)
@@ -320,15 +359,15 @@ export async function createWalk(
     }
     supersedeMovement()
     if (tool === 'Place' || !placed) {
-      walker = new Walker(p)
-      walker.yaw = heading(p, head)
+      walker = companion(p, heading(p, head))
       placed = true
       weight = 0
       tool = ''
     } else walker.command('Walk', p)
   }
   function point(select: boolean) {
-    const closing = session && help.visible && ray.intersectObject(help, false)[0]
+    const open = session && [help.emergency, help.despair].find(({ visible }) => visible)
+    const closing = open && ray.intersectObject(open, false)[0]
     const hit = closing ? { point: closing.point, action: 'Close help' } : session ? panel.pick(ray) : null
     panel.hover = hit?.action
     cursor.visible = !!hit
@@ -347,7 +386,7 @@ export async function createWalk(
     const valid =
       !area.bounds.length ||
       (area.bounds.every((poly) => inside(p, poly)) &&
-        (tool === 'Block' || (free(p, area) && distance(p, head) >= 0.9)))
+        (tool === 'Mark' || (free(p, area) && distance(p, head) >= 0.9)))
     focus.material.color.setHex(valid ? 0x26b498 : 0xe66543)
     showBeam(p, valid)
     if (select) at(q)
@@ -362,7 +401,7 @@ export async function createWalk(
     point(e.type === 'pointerup')
   }
   function aim(frame: XRFrame, input: XRInputSource, select = false) {
-    if (!space || !tracking) return
+    if (!space || !tracking.on) return
     const pose = frame.getPose(input.targetRaySpace, space)
     if (!pose) return
     const mat = new T.Matrix4().fromArray(pose.transform.matrix)
@@ -373,22 +412,28 @@ export async function createWalk(
     return true
   }
   function grip(e: XRInputSourceEvent) {
-    if (gripStops(e.inputSource, tracking && session?.visibilityState === 'visible', placed)) command('Stay')
+    if (gripStops(e.inputSource, tracking.on && session?.visibilityState === 'visible', placed)) command('Stay')
   }
   function selected(e: XRInputSourceEvent) {
     lastInput = e.inputSource
     if (aim(e.frame, e.inputSource, true)) missingRayAt = undefined
   }
-  function halt() {
-    beam.visible = false
-    panel.hover = undefined
-    pointing = ''
-    walker.stop('Paused')
-    tracking = false
-    missingRayAt = undefined
+  function hush() {
     host.motion?.stop()
     host.session?.stop()
-    cursor.visible = focus.visible = false
+  }
+  /** Nothing can be pointed at while the headset does not know where it is, and the walk waits. */
+  function lose(now: number) {
+    beam.visible = cursor.visible = focus.visible = false
+    panel.hover = undefined
+    pointing = ''
+    missingRayAt = undefined
+    if (tracking.lost(now, walker)) hush()
+  }
+  function halt() {
+    lose(performance.now())
+    walker.stop('Paused')
+    hush()
   }
   function reset() {
     halt()
@@ -399,7 +444,9 @@ export async function createWalk(
     panel.reset()
   }
   function hidden() {
-    if (document.hidden || (session && session.visibilityState !== 'visible')) halt()
+    if (!document.hidden && (!session || session.visibilityState === 'visible')) return
+    lose(performance.now())
+    if (document.hidden || session?.visibilityState === 'hidden') hush()
   }
   let roomBound: XRBoundedReferenceSpace | undefined
   function ended() {
@@ -412,9 +459,10 @@ export async function createWalk(
     room = new Room()
     area = demoArea
     tool = ''
+    more = false
     head = new T.Vector3(0, 1.62, 2.55)
     look = Math.PI
-    walker = new Walker({ x: -2.08, z: -0.66 })
+    walker = companion({ x: -2.08, z: -0.66 })
     placed = true
     manual.length = 0
     scene.background = dome
@@ -490,16 +538,12 @@ export async function createWalk(
     const dt = Math.min(0.05, Math.max(0, (ms - prev) / 1000))
     prev = ms
     if (session) {
-      if (!space || !frame || session.visibilityState !== 'visible') {
-        halt()
+      const pose = session.visibilityState === 'visible' && space && frame?.getViewerPose(space)
+      if (!space || !frame || !pose) {
+        lose(ms)
         return
       }
-      const pose = frame.getViewerPose(space)
-      if (!pose) {
-        halt()
-        return
-      }
-      tracking = true
+      tracking.found(ms, walker)
       head.setFromMatrixPosition(new T.Matrix4().fromArray(pose.transform.matrix))
       const forward = headForward
         .set(0, 0, -1)
@@ -521,6 +565,7 @@ export async function createWalk(
       else missingRayAt ??= performance.now()
     } else {
       if (entering || !container.clientWidth || !container.clientHeight) return
+      tracking.found(ms, walker)
       area = { ...demoArea, circles: manual }
       if (width !== container.clientWidth || height !== container.clientHeight) {
         width = container.clientWidth
@@ -529,16 +574,25 @@ export async function createWalk(
         renderer.setSize(width, height, false)
       }
     }
-    if (placed && session && (!area.bounds.length || !area.bounds.every((b) => inside(head, b))))
-      walker.stop('Outside walk area')
-    else if (placed) walker.tick(dt, area, head, look)
+    const outside = session && area.bounds.length && !area.bounds.every((b) => inside(head, b))
+    if (placed && outside) {
+      // A walk that already waits for Resume keeps waiting for it.
+      if (!walker.held) walker.hold(outsideArea)
+    } else if (placed) {
+      // Following waits at the edge. It goes on when the wearer is back on the floor it knows.
+      if (walker.status === outsideArea) {
+        walker.status = 'Staying here'
+        walker.resume()
+      }
+      walker.tick(dt, area, head, look, undefined, session?.interactionMode === 'screen-space')
+    }
     model.visible = contact.visible = placed
     const p = walker.position
     if (!session) frameWalker(camera, p)
     if (placed) {
       const live = host.session?.frame()
       const angle = T.MathUtils.clamp(delta(walker.yaw, heading(p, head)), -0.46, 0.46)
-      weight = T.MathUtils.damp(weight, Math.min(1, walker.speed / 0.6), 15, dt)
+      weight = T.MathUtils.damp(weight, Math.min(1, Math.abs(walker.speed) / 0.6), 15, dt)
       model.position.set(p.x, 0, p.z)
       model.rotation.y = walker.yaw
       model.scale.setScalar(scale)
@@ -579,7 +633,9 @@ export async function createWalk(
     marks.count = n
     marks.instanceMatrix.needsUpdate = true
     tell()
-    help.visible = crisisHelpOpen()
+    const [danger] = crisisHelpFor()
+    help.emergency.visible = danger === 'emergency'
+    help.despair.visible = danger === 'despair'
     const opacity = placed && walker.path.length && !cursor.visible && tool === '' ? 0.22 : 1
     panel.mesh.material.opacity = T.MathUtils.damp(panel.mesh.material.opacity, opacity, 9, dt)
     renderer.render(scene, camera)

@@ -106,6 +106,14 @@ describe('bindAnimationClipToModel: a centimetre clip on a metre rig', () => {
     expect(joint(rig, 'armature').scale.x).toBe(1)
   })
 
+  it('carries the hips of a figure half the size half as high and half as far', () => {
+    const rig = metreRig()
+    const bound = bindAnimationClipToModel(clip, rig, 'idle', { sourceRoot: clipRig(), grown: 0.5 })
+    pose(rig, bound, 1)
+    expectVector(at(rig, 'hips'), 0, 0.49, 0.1)
+    expectRotation(facing(rig, 'hips'), turn)
+  })
+
   it('binds the hips and the joint rotations, and leaves the source clip alone', () => {
     const bound = bindAnimationClipToModel(clip, metreRig(), 'idle', { sourceRoot: clipRig() })
 

@@ -94,6 +94,7 @@ try {
   if (xr) await xr.installIwer(page)
   const errors = []
   const calls = []
+  const said = []
   let pcm = 0
   let sampleRate = ''
   let history = []
@@ -142,6 +143,7 @@ try {
           body: 'data: {"type":"chunk","content":"Try the Hub on your computer."}\n\ndata: {"type":"done"}\n\n'
         })
       case '/api/tts/timed':
+        said.push(request.postDataJSON().text)
         return route.fulfill({ json: timedReply() })
     }
     return route.continue()
@@ -175,6 +177,10 @@ try {
     (count) => performance.getEntriesByName('ci-avatar:first-viseme').length >= count,
     turns
   )
+  // A model says that it is not a person before its first answer, and not again within the hour.
+  const answers = Array(turns).fill('Try the Hub on your computer.')
+  for (let tries = 0; said.length <= turns && tries < 600; tries++) await page.waitForTimeout(100)
+  assert.deepEqual(said, ['I’m an AI, not a person.', ...answers])
   const marks = await page.evaluate(() =>
     performance
       .getEntriesByType('mark')
@@ -184,7 +190,7 @@ try {
   assert.equal(sampleRate, '16000')
   assert(pcm > 8000 && pcm % 4 === 0)
   assert.equal(history.at(-1)?.content, 'How can I try the Hub?')
-  for (const route of ['/api/stt', '/api/chat', '/api/tts/timed']) {
+  for (const route of ['/api/stt', '/api/chat']) {
     assert.equal(calls.filter((call) => call === route).length, turns)
   }
   for (const stage of ['stt-final', 'llm-first-token', 'tts-first-byte', 'first-audio', 'first-viseme']) {

@@ -14,7 +14,7 @@ export interface BenchAvatar {
 export const BENCH_AVATARS: readonly BenchAvatar[] = [
   { kind: 'Default', name: 'Greg', source: AvatarOptions.Greg },
   { kind: 'Microsoft', name: 'Female 04', source: AvatarOptions['Rocketbox Female 04'] },
-  { kind: 'Cartoon', name: 'Sport Boy', source: AvatarOptions['Sport Boy'] },
+  { kind: 'Cartoon', name: 'Finn', source: AvatarOptions.Finn },
   { kind: 'Drawn in code', name: 'Hologram', source: ORB_AVATAR_OPTIONS.Hologram }
 ]
 

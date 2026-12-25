@@ -33,7 +33,39 @@ export const AllActions: Story = {
     onScaleUp: fn(),
     onScaleDown: fn(),
     xrCanEnterVR: true,
-    xrCanEnterAR: true
+    xrCanEnterAR: true,
+    xrStatusText: 'VR and AR ready'
+  }
+}
+
+/** Two rows of four on a phone, beside the button that puts the bar away. */
+export const OnAPhone: Story = {
+  args: AllActions.args,
+  globals: { viewport: { value: 'mobile1' } },
+  decorators: [
+    (Story) => (
+      <div style={{ position: 'fixed', inset: 0 }}>
+        <Story />
+      </div>
+    )
+  ],
+  play: async ({ canvasElement }) => {
+    const rows = new Map<number, number>()
+    for (const button of within(canvasElement).getAllByRole('button')) {
+      const { left, right, top } = button.getBoundingClientRect()
+      await expect(left).toBeGreaterThan(64)
+      await expect(right).toBeLessThanOrEqual(window.innerWidth)
+      rows.set(top, (rows.get(top) ?? 0) + 1)
+    }
+    await expect([...rows.values()]).toEqual([4, 4])
+  }
+}
+
+/** Put away, the bar leaves the tab order and the page behind it can be pressed. */
+export const PutAway: Story = {
+  args: { isVisible: false },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).queryByRole('button')).toBeNull()
   }
 }
 

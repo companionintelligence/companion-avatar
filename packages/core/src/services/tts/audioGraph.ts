@@ -18,6 +18,8 @@ type Vec3 = [number, number, number]
 let context: AudioContext | null = null
 let analyser: AnalyserNode | null = null
 let panner: PannerNode | null = null
+/** Whether a scene says where the listener is. */
+let placed = false
 
 export interface SharedAudioGraph {
   context: AudioContext
@@ -38,14 +40,18 @@ export interface SharedAudioGraph {
  * The shared graph, created on first use.
  *
  * Autoplay policy means a context created before a user gesture starts
- * `suspended`; callers should `resume()` when they have one. Returns null in a
- * non-browser environment rather than throwing, so node tests can import this.
+ * `suspended`; callers should `resume()` when they have one. Returns null where
+ * there is no sound to be had: in node, and on a device that refuses a context.
  */
 export function getAudioGraph(): SharedAudioGraph | null {
   if (typeof window === 'undefined' || typeof AudioContext === 'undefined') return null
 
   if (!context || context.state === 'closed') {
-    context = new AudioContext()
+    try {
+      context = new AudioContext()
+    } catch {
+      return null
+    }
     analyser = null
   }
 
@@ -63,16 +69,29 @@ export function getAudioGraph(): SharedAudioGraph | null {
   return { context, analyser, panner }
 }
 
+/** The parts of three's Vector3 a position is read from. */
+interface Place {
+  x: number
+  y: number
+  z: number
+}
+
+const voiceAt = { x: NaN, y: NaN, z: NaN }
+const near = (a: Place, b: Place, within: number) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < within
+
 /**
  * Route the voice through an HRTF panner at `position`, creating it on first use.
  *
  * Call with null to go back to non-spatial output — the right default on a flat
  * desktop viewport, where the avatar is a bust on screen rather than a body in
  * the room, and HRTF just makes it sound off-centre.
+ *
+ * A walking avatar calls this every frame. `within` skips moves too small to hear, metres.
  */
-export function setVoicePosition(position: Vec3 | null): void {
+export function setVoicePosition(position: Vec3 | null, within = 0): void {
   // Every avatar says this as it appears. Without a panner there is nothing to undo, and building the graph takes a while.
   if (!position && !panner) return
+  if (position && panner && within && near({ x: position[0], y: position[1], z: position[2] }, voiceAt, within)) return
   const graph = getAudioGraph()
   if (!graph) return
   const { context: ctx, analyser: node } = graph
@@ -100,7 +119,7 @@ export function setVoicePosition(position: Vec3 | null): void {
     panner = ctx.createPanner()
     panner.panningModel = 'HRTF'
     panner.distanceModel = 'inverse'
-    panner.refDistance = 1
+    panner.refDistance = placed ? conversational : 1
     // A conversational voice should not vanish across a room; a gentle rolloff
     // keeps it audible while still placing it.
     panner.rolloffFactor = 0.6
@@ -114,6 +133,7 @@ export function setVoicePosition(position: Vec3 | null): void {
   }
 
   const [x, y, z] = position
+  Object.assign(voiceAt, { x, y, z })
   if (panner.positionX) {
     panner.positionX.value = x
     panner.positionY.value = y
@@ -125,32 +145,56 @@ export function setVoicePosition(position: Vec3 | null): void {
 }
 
 /**
- * Put the listener's ears at `position`, facing along `forward`. A headset has to say so in every frame: otherwise they stay
- * at the world's origin, on the floor under the avatar, and its voice comes from overhead.
+ * Within this distance the voice is as loud as it was recorded, metres. A little more than a panner's own
+ * default, so that the opening view of a room is no quieter than before the listener stood in it.
  */
-export function setListenerPose(position: Vec3, forward: Vec3, up: Vec3): void {
-  const listener = panner && context?.listener
+const conversational = 1.5
+
+const ears = { at: { x: NaN, y: NaN, z: NaN }, ahead: { x: NaN, y: NaN, z: NaN } }
+
+/**
+ * Where the visitor listens from: the camera, or the headset. Without this the voice of an avatar across the
+ * room, or behind the visitor, comes from the same place whichever way they turn. Called every frame.
+ */
+export function setEars(at: Place, ahead: Place, up: Place): void {
+  // The graph is made when there is something to hear, not because a scene is on screen.
+  if (!context || context.state === 'closed') return
+  if (placed && near(at, ears.at, 0.02) && near(ahead, ears.ahead, 0.02)) return
+  Object.assign(ears.at, { x: at.x, y: at.y, z: at.z })
+  Object.assign(ears.ahead, { x: ahead.x, y: ahead.y, z: ahead.z })
+  const { listener } = context
   if (!listener) return
+  if (!placed && panner) panner.refDistance = conversational
+  placed = true
   if (listener.positionX) {
-    ;[listener.positionX.value, listener.positionY.value, listener.positionZ.value] = position
-    ;[listener.forwardX.value, listener.forwardY.value, listener.forwardZ.value] = forward
-    ;[listener.upX.value, listener.upY.value, listener.upZ.value] = up
+    listener.positionX.value = at.x
+    listener.positionY.value = at.y
+    listener.positionZ.value = at.z
+    listener.forwardX.value = ahead.x
+    listener.forwardY.value = ahead.y
+    listener.forwardZ.value = ahead.z
+    listener.upX.value = up.x
+    listener.upY.value = up.y
+    listener.upZ.value = up.z
   } else {
-    // Firefox and older Safari have only the deprecated setters.
-    listener.setPosition(...position)
-    listener.setOrientation(...forward, ...up)
+    // Firefox still has only the older pair.
+    listener.setPosition(at.x, at.y, at.z)
+    listener.setOrientation(ahead.x, ahead.y, ahead.z, up.x, up.y, up.z)
   }
 }
 
-/** Resume a suspended context — call from a user-gesture handler. */
+/** Whether anything has asked for sound yet. */
+export const hasAudioGraph = (): boolean => context !== null
+
+/** Let sound out again after the browser has held it back — call from a user-gesture handler. */
 export async function resumeAudioGraph(): Promise<void> {
   const graph = getAudioGraph()
-  if (graph && graph.context.state === 'suspended') {
-    try {
-      await graph.context.resume()
-    } catch {
-      // A resume outside a gesture is rejected; the next gesture will retry.
-    }
+  // Not only "suspended": a phone calls it "interrupted" when a call or another app took the sound away.
+  if (!graph || graph.context.state === 'running') return
+  try {
+    await graph.context.resume()
+  } catch {
+    // A resume outside a gesture is rejected; the next gesture will retry.
   }
 }
 
@@ -204,4 +248,6 @@ export function __resetAudioGraph(): void {
   context = null
   analyser = null
   panner = null
+  placed = false
+  Object.assign(voiceAt, { x: NaN, y: NaN, z: NaN })
 }

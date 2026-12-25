@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { verify } from '../scripts/store-payload.mjs'
+import { hostLines, verify } from '../scripts/store-payload.mjs'
 import { files, prepare } from '../scripts/store-version.mjs'
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
@@ -37,23 +37,30 @@ test('desktop release version stages all native and Snap metadata together', t =
   assert.equal(JSON.parse(readFileSync(join(dir, 'apps/desktop/package.json'), 'utf8')).version, '1.2.0')
 })
 
-test('desktop assets include every June clip, legal files and no private QA bridge', t => {
+test('desktop assets include every June clip, every recorded line, legal files and no private QA bridge', t => {
   const dir = temp(t)
   const write = (file, data = 'test') => {
     mkdirSync(dirname(join(dir, file)), {recursive:true})
     writeFileSync(join(dir, file), data)
   }
   write('index.html')
-  write('assets/environments/bay07-01.glb')
+  write('assets/environments/bay07-02.glb')
   write('assets/environments/bay07.wav')
   write('credits/react-ai-voice-avatar.txt')
   write('assets/avatars/rocketbox/Female_Adult_07.hd.glb')
   write('assets/animations/rocketbox/rocketbox-anims-female.glb')
   for (let i = 0; i < 11; i++) write('assets/environments/bay07/june-' + String(i).padStart(2,'0') + '.mp3')
+  for (const file of hostLines) write(file)
   write('THIRD-PARTY-NOTICES.txt', 'react-ai-voice-avatar Rocketbox Kokoro-82M')
   write('LICENSE.txt', 'PolyForm')
   write('main.js', 'http://localhost:11434')
   assert.equal(verify(dir, dir).tourClips, 11)
+  for (const host of ['june', 'maya', 'theo', 'iris', 'felix']) {
+    const line = hostLines.find(file => file.startsWith('assets/voices/' + host + '/'))
+    rmSync(join(dir, line))
+    assert.throws(() => verify(dir, dir), new RegExp('Missing native asset ' + line))
+    write(line)
+  }
   for (const helper of ['test.js', 'rename.sh']) {
     const path = 'assets/animations/' + helper
     write(path)

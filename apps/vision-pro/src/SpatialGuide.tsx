@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { JuneTalk, SceneConfig, TourPlayback } from '@ci-avatar/core'
+import type { JuneTalk, SceneConfig, SceneSpec, TourPlayback } from '@ci-avatar/core'
 
 type Framing = NonNullable<SceneConfig['bayFraming']>
 const icons = {
@@ -7,7 +7,8 @@ const icons = {
   Replay: 'M4 9a8.5 8.5 0 1 1 .4 7M4 3v6h6',
   Stop: 'M6 6h12v12H6z',
   microphone: 'M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0zM5 11a7 7 0 0 0 14 0M12 18v4M9 22h6',
-  tape: 'M2 5h20v14H2zM6 15h12M9 12a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M20 12a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0',
+  topic: 'M4 5h16v11H11l-5 4v-4H4z',
+  disc: 'M2 5h20v14H2zM6 15h12M9 12a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M20 12a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0',
   screen: 'M3 4h18v14H3zM7 21h10M6 12h3l2-5 2 8 2-5h3',
   room: 'M3 20V4h18v16zM3 4l5 5h8l5-5M3 20l5-5h8l5 5M8 9v6M16 9v6',
   full: 'M3 7V3h4M17 3h4v4M3 17v4h4M17 21h4v-4M14 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M7 11h10M12 11v4l-3 4M12 15l3 4',
@@ -39,6 +40,8 @@ const views = [
 ] as const
 
 export function SpatialGuide({
+  scene,
+  host,
   playback,
   talk,
   scripted,
@@ -46,6 +49,9 @@ export function SpatialGuide({
   changeView,
   ask
 }: {
+  scene: SceneSpec
+  /** The avatar's name. */
+  host: string
   playback?: TourPlayback
   talk?: JuneTalk
   scripted: boolean
@@ -56,11 +62,13 @@ export function SpatialGuide({
   const [help, setHelp] = useState(false)
   const stop = playback?.action === 'Stop'
   return (
-    <section className="vision-guide" aria-label="June’s tour">
+    <section className="vision-guide" aria-label={`${host}’s tour`}>
       <header>
         <div>
-          <strong>Bay 07</strong>
-          <span>June · {scripted ? 'Recorded tour' : 'Model chat'}</span>
+          <strong>{scene.title ?? scene.label}</strong>
+          <span>
+            {host} · {scripted ? 'Recorded tour' : 'Model chat'}
+          </span>
         </div>
         <button
           aria-expanded={help}
@@ -74,7 +82,7 @@ export function SpatialGuide({
       <div id="vision-inputs" hidden={!help}>
         <strong>Look and pinch</strong>
         <p>Look at a button, then touch your thumb and index finger together. You can also point and click.</p>
-        <p>Choose a topic to hear June. Use Chat to read past replies.</p>
+        <p>Choose a topic to hear {host}. Use Chat to read past replies.</p>
       </div>
       <div className="vision-options" role="group" aria-label="Camera framing">
         {views.map(([id, name]) => (
@@ -87,7 +95,7 @@ export function SpatialGuide({
       {playback && (
         <button className="vision-primary" onClick={playback.run}>
           <Icon name={playback.action} />
-          {stop ? 'Stop audio' : playback.action === 'Intro' ? 'Meet June' : 'Replay answer'}
+          {stop ? 'Stop audio' : playback.action === 'Intro' ? `Meet ${host}` : 'Replay answer'}
         </button>
       )}
       {talk && (
@@ -104,14 +112,12 @@ export function SpatialGuide({
         </button>
       ) : (
         <div className="vision-topics">
-          <button disabled={stop} onClick={() => ask('Show me the tape drives')}>
-            <Icon name="tape" />
-            Tape drives
-          </button>
-          <button disabled={stop} onClick={() => ask('What is on the green screen?')}>
-            <Icon name="screen" />
-            Green screen
-          </button>
+          {scene.guide?.asks.map(({ label, ask: question, icon }) => (
+            <button key={label} disabled={stop} onClick={() => ask(question)}>
+              <Icon name={icon && icon in icons ? (icon as keyof typeof icons) : 'topic'} />
+              {label}
+            </button>
+          ))}
         </div>
       )}
     </section>

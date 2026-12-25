@@ -5,12 +5,16 @@ import { BoundaryTimeline } from '@ci-avatar/engine'
 
 import { faceMode, FaceTrack } from '../face/neuralSpeech'
 import { openTimedStream, playTimedStream, timedPcm, type TimedStream } from './timedStream'
-import { getAudioGraph } from './audioGraph'
+import { getAudioGraph, hasAudioGraph, resumeAudioGraph } from './audioGraph'
 import { mark as markLatency } from '../telemetry/latency'
 
 import { isIOSShell } from '../../config/nativeShell'
-import { inBay07, juneRecording } from '../llm/config/bay07'
+import { inBay07 } from '../llm/config/bay07'
 import { cleanText } from './textUtils'
+import { CUT_OFF, deviceVoice } from './deviceVoice'
+import { offerVoice, type SayNow } from './hearVoice'
+import { recordingOf, type LineTimings } from './recordings'
+import { atSpeed, timingsAt } from './tempo'
 import { createSyntheticSpeechWav, syntheticSpeechDuration, syntheticWordTimings } from './syntheticSpeech'
 import { type TTSConfig, type WhisperData, defaultTTSConfig, voiceFor } from './ttsConfig'
 import { LOCAL_TTS_SILENCE_MS, type VitsCancel, type VitsReply, type VitsRequest } from './vitsMessages'
@@ -59,17 +63,19 @@ interface QueuedMessage {
   whisperData?: WhisperData
   stream?: TimedStream
   motion?: FaceTrack
-  /** Word/viseme timings from a timing-capable upstream (Tier A). */
-  timings?: { words: string[]; wtimes: number[]; wdurations: number[]; visemes?: string[]; vtimes?: number[]; vdurations?: number[] }
+  /** Word/viseme timings from a timing-capable upstream (Tier A), or from a recording. */
+  timings?: LineTimings
   error?: string
+  /** Told whether it was heard: when its sound begins, or when it is certain that there will be none. */
+  heard?: (yes: boolean) => void
 }
 
 /**
  * Timings for the utterance currently playing, from whichever engine produced it.
  *
  * This is the single seam the three lip-sync tiers meet at:
- *  - Tier A (HeadTTS/Kokoro) fills `visemes`/`vtimes`/`vdurations` — exact phonetic
- *    shapes with millisecond timing.
+ *  - Tier A (HeadTTS/Kokoro, and the recordings) fills `visemes`/`vtimes`/`vdurations` —
+ *    exact phonetic shapes with millisecond timing.
  *  - Tier B/C fill only the word arrays; the letter-to-sound rules supply shapes
  *    and these supply the clock.
  *
@@ -90,23 +96,23 @@ export interface SpeechTimings {
 
 let globalId = 0
 
-type LegacyVoiceGender = 'male' | 'female'
+/**
+ * Milliseconds between the last sound of a recorded sentence and the file of the next. The files have almost no
+ * silence of their own, and nobody speaks without taking a breath.
+ */
+const BREATH = 300
 
 /**
- * Older saved browser-voice settings used a gender hint instead of a device
- * voice URI. Treat punctuation (including the underscores in Piper voice IDs)
- * as a token boundary so "female" is never mistaken for "male".
+ * How much louder than its file a recording is played, because the voices of a device are 5 to 7 decibels louder than
+ * the files. With more, the loudest moments would be cut off for a listener beside the avatar.
  */
-function legacyVoiceGenderHint(voice: string): LegacyVoiceGender | undefined {
-  const normalized = voice.toLowerCase()
-  if (/(?:^|[^a-z])female(?:$|[^a-z])/.test(normalized)) return 'female'
-  if (/(?:^|[^a-z])male(?:$|[^a-z])/.test(normalized)) return 'male'
-  return undefined
-}
+const RECORDED = 1.4
 
-function voiceNameHasGender(voiceName: string, gender: LegacyVoiceGender): boolean {
-  return new RegExp(`(?:^|[^a-z])${gender}(?:$|[^a-z])`, 'i').test(voiceName)
-}
+/**
+ * How long the device may take to begin a sentence with its own voice, ms. The first one loads the voice, and some
+ * voices come over the network.
+ */
+const DEVICE_SILENCE = 8000
 
 export const useTTSService = (options: TTSServiceOptions = {}) => {
   const { config: configPartial = {}, onSpeechStart, onSpeechEnd } = options
@@ -118,7 +124,8 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
   const bumpRevision = useCallback(() => setRevision((value) => value + 1), [])
   const isProcessing = useRef(false)
   const messageQueue = useRef<QueuedMessage[]>([])
-  const nextExpectedId = useRef(0)
+  // The ids are shared, so a service that starts after another has spoken does not start from 0.
+  const nextExpectedId = useRef(globalId)
   const workerRef = useRef<Worker | null>(null)
   // The local (VITS) requests still waiting, by message id: the worker each one is in.
   const localRequestsRef = useRef(new Map<number, Worker>())
@@ -134,6 +141,8 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
   const currentSpeechTextRef = useRef<string>('')
   const currentSpeechDurationRef = useRef<number>(0)
   const playbackStartTimeRef = useRef<number>(0)
+  // When the breath after a recorded sentence is over, on the page's clock.
+  const breathRef = useRef(0)
   const generationRef = useRef(0)
   // Real word timings for the utterance in flight. Populated from browser
   // `boundary` events (Tier C) or from a timing-capable upstream (Tier A).
@@ -158,6 +167,11 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
   // Once the Pocket TTS server proves unreachable (network-level failure), stop
   // hammering it for every message — degrade to silent text chat with one warning.
   const pocketUnreachable = useRef(false)
+  // The same for a device that takes a sentence and never begins it, as one with no voice installed may. A tap
+  // gives it another try, because a tap can be all that was missing.
+  const deviceSilent = useRef(false)
+  // When the device may be asked again after its voice was cut off, on the page's clock.
+  const deviceFree = useRef(0)
 
   // Initialize worker for local TTS
   const getOrCreateWorker = useCallback(() => {
@@ -171,32 +185,45 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
   // A stop can land while we await resume() or decodeAudioData(). Nothing is playing yet at that
   // point, so stopSpeaking has nothing to cut off; starting the stale buffer anyway would overlap
   // the next utterance and clobber the active-source refs (C1). Re-check after each await.
-  const playAudioBuffer = useCallback(async (audioBuffer: ArrayBuffer, speechText?: string, generation = generationRef.current): Promise<void> => {
+  // `started` is called when the sound begins, so that lips and gestures begin with it.
+  const playAudioBuffer = useCallback(async (audioBuffer: ArrayBuffer, speechText?: string, generation = generationRef.current, started?: () => void): Promise<void> => {
     const graph = getAudioGraph()
-    if (!graph) return
+    if (!graph) {
+      started?.()
+      return
+    }
 
     const { context: audioContext, analyser } = graph
     // A context created before any user gesture starts suspended; resuming here
     // means the first reply after the user interacts is audible rather than
     // silently scheduled against a stopped clock.
-    if (audioContext.state === 'suspended') {
-      try {
-        await audioContext.resume()
-      } catch {
-        // Retried on the next utterance.
-      }
+    if (audioContext.state !== 'running') {
+      await resumeAudioGraph()
       if (generationRef.current !== generation) return
     }
 
     // Bytes are in hand and decodable — everything after this is scheduling.
     markLatency('tts-first-byte')
-    const decodedAudio = await audioContext.decodeAudioData(audioBuffer.slice(0))
+    let decodedAudio = await audioContext.decodeAudioData(audioBuffer.slice(0))
     if (generationRef.current !== generation) return
+    if (config.speed !== 1) {
+      const { sampleRate } = decodedAudio
+      const samples = atSpeed(decodedAudio.getChannelData(0), sampleRate, config.speed)
+      decodedAudio = audioContext.createBuffer(1, samples.length, sampleRate)
+      decodedAudio.getChannelData(0).set(samples)
+    }
+    const breath = breathRef.current - performance.now()
+    if (breath > 0) {
+      await new Promise((resolve) => setTimeout(resolve, breath))
+      if (generationRef.current !== generation) return
+    }
 
     return new Promise<void>((resolve) => {
       const source = audioContext.createBufferSource()
       const gainNode = audioContext.createGain()
-      gainNode.gain.value = window.globalTTSVolume ?? config.volume
+      const volume = window.globalTTSVolume ?? config.volume
+      // The device speaks for itself in this mode, so a sound in it is a recording.
+      gainNode.gain.value = config.mode === 'browser' ? volume * RECORDED : volume
 
       source.buffer = decodedAudio
       source.connect(gainNode)
@@ -234,12 +261,13 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
       source.start(0)
       // The moment sound actually reaches the user.
       markLatency('first-audio')
+      started?.()
     })
-  }, [bumpRevision, config.volume])
+  }, [bumpRevision, config.mode, config.speed, config.volume])
 
   // Generate audio using browser speech synthesis
   const generateBrowserAudio = useCallback(async (_message: QueuedMessage) => {
-    if (!('speechSynthesis' in window)) {
+    if (!('speechSynthesis' in window) || deviceSilent.current) {
       throw new Error('Speech synthesis not supported')
     }
 
@@ -398,15 +426,20 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
     async (message: QueuedMessage) => {
       // The address is read once, so the person is asked about the server the reply is sent to.
       const url = voiceRouteUrl('/api/tts/timed')
+      const own = voice || config.kokoro
       const mode = faceMode(globalThis.location?.search ?? '', inBay07())
       const motion = (mode === 'neural' || mode === 'hybrid') &&
         (url === '/api/tts/timed' || url === globalThis.location?.origin + '/api/tts/timed')
       if (consentApplies()) await allowSpeech(url, message.controller.signal)
       const response = await fetch(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: timedPcm + (motion ? ';face=arkit52-v1' : '') + ', application/json' },
-        // As in remote mode: no voice unless one is configured, so the proxy's APP_TTS_VOICE decides.
-        body: JSON.stringify({ text: message.text, ...(voice ? { voice } : {}), format: 'wav' }),
+        // Another speed needs the whole of the sound, which only the JSON answer has.
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: (config.speed === 1 ? timedPcm + (motion ? ';face=arkit52-v1' : '') + ', ' : '') + 'application/json'
+        },
+        // Only a voice that was chosen, or the character's own, so that otherwise the proxy's APP_TTS_VOICE decides.
+        body: JSON.stringify({ text: message.text, ...(own ? { voice: own } : {}), format: 'wav' }),
         signal: message.controller.signal,
         ...noRedirects()
       })
@@ -434,7 +467,7 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
 
       const payload = (await response.json()) as {
         audio?: string
-        timings?: { words: string[]; wtimes: number[]; wdurations: number[]; visemes?: string[]; vtimes?: number[]; vdurations?: number[] }
+        timings?: LineTimings
       }
       if (!payload.audio) throw new Error('Timed TTS returned no audio')
 
@@ -444,7 +477,7 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
       message.audio = bytes.buffer
       message.timings = payload.timings
     },
-    [voice]
+    [config.kokoro, config.speed, voice]
   )
 
   // Generate audio using Pocket TTS server
@@ -510,18 +543,19 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
         if (config.mode === 'remote') {
           await generateRemoteAudio(message)
         } else if (config.mode === 'browser') {
-          const recording = config.bayTour && juneRecording(message.text)
+          const recording = recordingOf(config.recordings, message.text)
           if (recording) {
             try {
               // Capacitor iOS serves ordinary MP3s as URLResponse. WebKit
               // reports status 0 and no MIME header, dropping the packaged voice.
               // An open range returns the whole file as HTTP 206 with its MIME type.
-              const res = await fetch(recording, {
+              const res = await fetch(recording.url, {
                 signal: message.controller.signal,
                 ...(isIOSShell() ? { headers: { Range: 'bytes=0-' } } : {})
               })
               if (res.ok && res.headers.get('Content-Type')?.startsWith('audio/')) {
                 message.audio = await res.arrayBuffer()
+                message.timings = recording.timings
               }
             } catch (error) {
               if (message.controller.signal.aborted) throw error
@@ -563,7 +597,7 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
         message.error = errMessage
       }
     },
-    [config.bayTour, config.mode, generateRemoteAudio, generateBrowserAudio, generateLocalAudio, generatePocketAudio, generateSyntheticAudio, generateTimedAudio]
+    [config.recordings, config.mode, generateRemoteAudio, generateBrowserAudio, generateLocalAudio, generatePocketAudio, generateSyntheticAudio, generateTimedAudio]
   )
 
   const startGeneration = useCallback(
@@ -572,12 +606,12 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
   )
 
   // The proxy's modes make one breath ahead: while one plays, the audio of the next is asked for. So the gap
-  // between two breaths is not the time it takes to synthesize the second.
+  // between two breaths is not the time it takes to synthesize the second. A recording is fetched ahead too.
   const generateAhead = useCallback(() => {
-    if (config.mode !== 'remote' && config.mode !== 'headtts') return
+    if (config.mode !== 'remote' && config.mode !== 'headtts' && !config.recordings) return
     const [playing, next] = messageQueue.current
     if (playing?.status === 'playing' && next) void startGeneration(next)
-  }, [config.mode, startGeneration])
+  }, [config.mode, config.recordings, startGeneration])
 
   // Process the queue sequentially
   const processQueue = useCallback(async () => {
@@ -614,6 +648,7 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
             if (nextMessage.error !== 'POCKET_TTS_UNREACHABLE') {
               console.warn(`Skipping message ${nextMessage.id} due to error:`, nextMessage.error)
             }
+            nextMessage.heard?.(false)
             messageQueue.current = messageQueue.current.filter((msg) => msg.id !== nextMessage.id)
             nextExpectedId.current = nextMessage.id + 1
             continue
@@ -627,17 +662,18 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
         console.log(`Playing message ${nextMessage.id}`)
         generateAhead()
 
+        const timings = nextMessage.timings && timingsAt(nextMessage.timings, config.speed)
         const announce = () => {
-          speechTimingsRef.current = nextMessage.timings
-            ? { ...nextMessage.timings, motion: nextMessage.motion, revision: ++timingRevisionRef.current }
+          nextMessage.heard?.(true)
+          speechTimingsRef.current = timings
+            ? { ...timings, motion: nextMessage.motion, revision: ++timingRevisionRef.current }
             : null
-          onSpeechStart?.(nextMessage.text, nextMessage.timings ?? { words: [], wtimes: [], wdurations: [] })
+          onSpeechStart?.(nextMessage.text, timings ?? { words: [], wtimes: [], wdurations: [] })
         }
 
         try {
           // Do not animate queued breaths while their first audio block is still in flight.
           const stream = nextMessage.stream
-          if (!stream) announce()
           if (stream) {
             const graph = getAudioGraph()
             if (!graph) {
@@ -670,6 +706,9 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
               }
             }
           } else if (config.mode === 'browser' && !nextMessage.audio?.byteLength) {
+            const wait = deviceFree.current - performance.now()
+            if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait))
+            if (generationRef.current !== myGeneration) return
             await new Promise<void>((resolve, reject) => {
               const utterance = new SpeechSynthesisUtterance(nextMessage.text)
               utterance.rate = config.speed
@@ -677,45 +716,50 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
               // Use global volume if available, otherwise fall back to config volume
               utterance.volume = window.globalTTSVolume ?? config.volume
 
-              // Prefer an exact device voice selected in Settings. Older gender hints remain a
-              // compatibility fallback for saved configurations from before voice selection.
               const voices = cachedVoicesRef.current.length > 0 ? cachedVoicesRef.current : speechSynthesis.getVoices()
-              const exactVoice = voices.find((candidate) => candidate.voiceURI === voice || candidate.name === voice)
-              if (exactVoice) {
-                utterance.voice = exactVoice
-                console.log('TTS: Using selected voice:', exactVoice.name, exactVoice.lang)
+              const own = deviceVoice(voices, voice, config.accent)
+              if (own) {
+                utterance.voice = own
+                console.log('TTS: Using device voice:', own.name, own.lang)
               }
-              const genderHint = legacyVoiceGenderHint(voice)
+              // Android goes by the language and not by the voice.
+              const language = own?.lang ?? config.accent
+              if (language) utterance.lang = language
 
-              const preferredLangs = ['en-US', 'en-IN', 'en-GB'];
-              let selectedVoice = undefined;
-
-              if (!exactVoice && genderHint) {
-                selectedVoice = preferredLangs
-                  .map(lang => voices.find(candidate =>
-                    candidate.lang === lang && voiceNameHasGender(candidate.name, genderHint)
-                  ))
-                  .find(Boolean)
-                  || voices.find(candidate => voiceNameHasGender(candidate.name, genderHint))
-                  || (genderHint === 'female' ? voices.find(candidate => /^en[-_]/i.test(candidate.lang) &&
-                    /\b(Samantha|Victoria|Ava|Karen|Serena|Zira|Aria|Moira)\b/i.test(candidate.name)) : undefined)
-                if (selectedVoice) {
-                  utterance.voice = selectedVoice
-                  console.log(`TTS: Using ${genderHint} voice:`, selectedVoice.name, selectedVoice.lang)
-                }
-              }
               // Tier C lip-sync. `speechSynthesis` exposes no audio graph, so
               // there is no FFT to read — but it does report when each word
               // begins. That is real timing from the engine actually making the
               // sound, and it is what makes the DEFAULT install lip-sync at all.
               const timeline = boundaryTimelineRef.current
               timeline.reset(nextMessage.text)
-              publishTimings(timeline)
+
+              const limit = setTimeout(() => {
+                if (generationRef.current !== myGeneration) return
+                deviceSilent.current = true
+                speechSynthesis.cancel()
+                reject(new Error('Browser TTS Error: the device did not begin to speak'))
+              }, DEVICE_SILENCE)
+              // Lips and gestures begin with the sound, as they do for every other engine.
+              const asked = performance.now() / 1000
+              let begun = false
+              const begin = () => {
+                clearTimeout(limit)
+                if (begun || generationRef.current !== myGeneration) return
+                begun = true
+                announce()
+                publishTimings(timeline)
+                currentSpeechTextRef.current = nextMessage.text
+                currentSpeechDurationRef.current = nextMessage.text.length * 0.065
+                // Browsers count `elapsedTime` from the request and not from the first sound.
+                playbackStartTimeRef.current = asked
+              }
+              utterance.onstart = begin
 
               // `elapsedTime` units differ between engines; BoundaryTimeline
               // infers the unit for the utterance rather than guessing per event.
               // A cancelled utterance can still report late. Its words are no longer being spoken.
               utterance.onboundary = (event: SpeechSynthesisEvent) => {
+                begin()
                 if (generationRef.current !== myGeneration) return
                 timeline.addBoundary(
                   event.charIndex ?? 0,
@@ -726,22 +770,26 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
               }
 
               utterance.onend = (event) => {
+                clearTimeout(limit)
                 if (generationRef.current === myGeneration) {
                   timeline.finish(event.elapsedTime ?? 0)
                   publishTimings(timeline)
                 }
                 resolve()
               }
-              utterance.onerror = (event) => reject(new Error(`Browser TTS Error: ${event.error}`))
-
-              currentSpeechTextRef.current = nextMessage.text
-              currentSpeechDurationRef.current = nextMessage.text.length * 0.065
-              playbackStartTimeRef.current = performance.now() / 1000
+              utterance.onerror = (event) => {
+                clearTimeout(limit)
+                reject(new Error(`Browser TTS Error: ${event.error}`))
+              }
 
               speechSynthesis.speak(utterance)
             })
           } else if (nextMessage.audio && nextMessage.audio.byteLength > 0) {
-            await playAudioBuffer(nextMessage.audio, nextMessage.text, myGeneration)
+            await playAudioBuffer(nextMessage.audio, nextMessage.text, myGeneration, announce)
+            // The last shape of a recording is the rest after its last sound, which is a part of the breath.
+            const quiet = config.mode === 'browser' && timings?.vdurations?.at(-1)
+            if (quiet && generationRef.current === myGeneration)
+              breathRef.current = performance.now() + BREATH / config.speed - quiet
           }
         } catch (playbackError) {
           // A stop makes the browser's voice report an error for the utterance it cancels.
@@ -758,6 +806,7 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
         if (generationRef.current !== myGeneration) break
 
         // Mark as completed and remove from queue
+        nextMessage.heard?.(false)
         nextMessage.status = 'completed'
         messageQueue.current = messageQueue.current.filter((msg) => msg.id !== nextMessage.id)
         nextExpectedId.current = nextMessage.id + 1
@@ -791,6 +840,7 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
     config.pitch,
     config.volume,
     config.mode,
+    config.accent,
     voice,
     onSpeechStart,
     playAudioBuffer,
@@ -800,7 +850,7 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
 
   // Add message to queue and assign ID
   const speak = useCallback(
-    async (text: string) => {
+    async (text: string, heard?: (yes: boolean) => void) => {
       if (!text.trim()) return null
 
       // Clean first, and take an id only for a message that will really be queued.
@@ -816,7 +866,8 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
         id: messageId,
         text: cleanedText,
         status: 'pending',
-        controller: new AbortController()
+        controller: new AbortController(),
+        heard
       }
 
       messageQueue.current.push(queuedMessage)
@@ -852,6 +903,7 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
     generationRef.current++
 
     if ('speechSynthesis' in window) {
+      if (speechSynthesis.speaking) deviceFree.current = performance.now() + CUT_OFF
       speechSynthesis.cancel()
     }
 
@@ -866,6 +918,7 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
     currentSpeechTextRef.current = ''
     currentSpeechDurationRef.current = 0
     playbackStartTimeRef.current = 0
+    breathRef.current = 0
     // Drop the schedule too: a stale one would keep shaping the mouth through
     // the words the user just interrupted.
     speechTimingsRef.current = null
@@ -884,7 +937,11 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
 
     // Abort the requests still making audio: fetches end, and the local worker drops the sentences. The worker
     // itself stays, with the voice it has loaded.
-    for (const message of messageQueue.current) message.controller.abort()
+    for (const message of messageQueue.current) {
+      message.controller.abort()
+      // It was cut off, which says nothing about the voice.
+      message.heard?.(true)
+    }
 
     // Clear the queue and resync the expected-id cursor to the next id that will be
     // assigned, so a fresh speak() right after a barge-in still matches and plays (C1).
@@ -898,6 +955,28 @@ export const useTTSService = (options: TTSServiceOptions = {}) => {
     }
     bumpRevision()
   }, [bumpRevision, onSpeechEnd])
+
+  const sayNow = useCallback<SayNow>(
+    (text) => {
+      stopSpeaking()
+      return new Promise((resolve) => void speak(text, resolve))
+    },
+    [speak, stopSpeaking]
+  )
+  useEffect(() => offerVoice(sayNow), [sayNow])
+
+  // Safari lets sound out only during a tap, and an avatar often speaks a moment after one: when it has walked
+  // somewhere, or when a model has answered. wakeAudioOnFirstGesture sees to the first tap. A phone call can take the
+  // sound away again, so every later tap opens the way for what may follow it.
+  const plays = config.mode !== 'browser' || Boolean(config.recordings)
+  useEffect(() => {
+    const open = () => {
+      if (plays || hasAudioGraph()) void resumeAudioGraph()
+      deviceSilent.current = false
+    }
+    window.addEventListener('click', open, true)
+    return () => window.removeEventListener('click', open, true)
+  }, [plays])
 
   // Keep the voice list warm so the first utterance can honour the voice.
   useEffect(() => {

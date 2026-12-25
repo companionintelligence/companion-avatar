@@ -144,7 +144,7 @@ def main():
         sys.exit(1)
     size_mb = os.path.getsize(out) / (1024 * 1024)
     print(f'\n[generate_vrm] done. Wrote {out} ({size_mb:.1f} MB)')
-    print('Next: load in the app (drop under apps/web/public/assets/avatars/vrm/) '
+    print('Next: load in the app (put it in assets/avatars/) '
           'and drive via the isVRM path in AvatarModel.tsx.')
 
 

@@ -2,12 +2,12 @@ import { act, renderHook } from '@testing-library/react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { afterEach, expect, it, vi } from 'vitest'
-import { guessAvatarHead } from './avatar/headLocate'
+import type { HeadView } from './avatar/headLocate'
 import type { Framing } from './bayFraming'
 import { useCameraFraming } from './useCameraFraming'
 
-/** Where Bay 07 is seen from while June is loading, in a wide window. */
-const standIn = guessAvatarHead({ isVRM: false, cameraDistance: 2.27, cameraTargetDrop: 0.195 })
+/** The view until the head is found. */
+const standIn: HeadView = { cameraTarget: [0, 1.4, 0], cameraPosition: [0, 1.6, 2.3] }
 
 afterEach(() => {
   vi.useRealTimers()
@@ -23,10 +23,8 @@ function mount() {
   const controls = { current: orbit }
   const world = { current: new THREE.Group() }
   const { result, rerender, unmount } = renderHook(
-    ({ shot, xr }: { shot: Framing; xr: boolean }) => useCameraFraming(
-      xr ? null : camera, controls, world, standIn,
-      { environment: 'retrofutura', bayFraming: shot }, -0.24
-    ),
+    ({ shot, xr }: { shot: Framing; xr: boolean }) =>
+      useCameraFraming(xr ? null : camera, controls, world, standIn, shot, -0.24),
     { initialProps: { shot: 'room' as Framing, xr: false } }
   )
   act(() => result.current.frameHead([0, 1.405, 0], [0, 1.6, 2.27]))
@@ -36,7 +34,6 @@ function mount() {
 
 it('moves the camera and orbit pivot together and replaces a pending shot from its current position', () => {
   const { camera, orbit, select, result } = mount()
-  const origin = result.current.origin
   select('head')
   expect(camera.position.z).toBeCloseTo(2.27)
   vi.advanceTimersByTime(280)
@@ -48,7 +45,6 @@ it('moves the camera and orbit pivot together and replaces a pending shot from i
   vi.advanceTimersByTime(700)
   expect(camera.position.z).toBeCloseTo(1.04)
   expect(orbit.target.y).toBeCloseTo(1.45)
-  expect(result.current.origin).toEqual(origin)
   expect(orbit.enableDamping).toBe(true)
   act(() => result.current.recenter())
   expect(camera.position.z).toBeCloseTo(1.04)

@@ -62,6 +62,12 @@ const AVATAR = 'Greg'
 /** Yuki is a VRoid-style VRM: the five standard mouth shapes and no ARKit custom expressions. */
 const VRM_AVATAR = 'Yuki'
 
+/**
+ * Open vowels with a closed "m" at the end, for the tests that must see the jaw open. An ordinary line opens it for a
+ * quarter of its time, and a busy machine may draw one frame a second; this one opens it for 97 %.
+ */
+const OPEN_VOWELS = `${'Ah, ah, ah. '.repeat(13)}Mm.`
+
 async function loadHarness(page: Page, avatar = AVATAR) {
   const errors: string[] = []
   page.on('pageerror', (err) => errors.push(`${err.name}: ${err.message}`))
@@ -69,6 +75,9 @@ async function loadHarness(page: Page, avatar = AVATAR) {
   await page.waitForFunction(() => window.__harnessReady === true, { timeout: 60_000 })
   await assertSpeechMode(page)
   await page.waitForFunction(() => window.__avatarLoaded === true, { timeout: 90_000 })
+  // With software GL the first few frames after a load come at once, and then none for 2 to 7 s, or for up to 15 s with
+  // five pages at a time, while a line spoken below lasts 9 s. The tenth frame comes when that is over.
+  await waitForFrames(page, 10)
   return errors
 }
 
@@ -177,7 +186,7 @@ test.describe('face compositor', () => {
   test('the mouth actually moves during speech', async ({ page }) => {
     await loadHarness(page)
     const restingJaw = (await snapshot(page)).jawOpen
-    await page.evaluate((text) => window.__harness!.speak(text), LONG_UTTERANCE)
+    await page.evaluate((text) => window.__harness!.speak(text), OPEN_VOWELS)
     await waitForSpeechKind(page, 'acoustic')
 
     // The whole point. A pass here means real decoded audio reached the analyser,
@@ -187,7 +196,7 @@ test.describe('face compositor', () => {
 
   test('the mouth returns to rest after speech, and emotion gets the lips back', async ({ page }) => {
     await loadHarness(page)
-    await page.evaluate((text) => window.__harness!.speak(text), LONG_UTTERANCE)
+    await page.evaluate((text) => window.__harness!.speak(text), OPEN_VOWELS)
     await waitForSpeechKind(page, 'acoustic')
     await jaw(page, 'sanity: the jaw opened before we test that it closes').toBeGreaterThan(0.05)
 
@@ -294,7 +303,7 @@ test.describe('face compositor on a VRM head', () => {
       )
 
     // Closures first, from a face no override has touched. Nothing else at idle drives ou or aa: emotion owns
-    // no jaw, and the idle mood's smile lands on ee.
+    // no jaw, and at rest a drawn person shows the whole neutral face of its file.
     for (const [key, shape] of [
       ['viseme:PP', 'ou'],
       ['viseme:sil', 'aa']

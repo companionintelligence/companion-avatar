@@ -121,14 +121,19 @@ function lerpWeights(a: VisemeWeights, b: VisemeWeights, t: number): VisemeWeigh
 
 /**
  * Blend FFT audio state with text-derived viseme weights into final ARKit morph influences.
+ * `alpha` is how much of the way the mouth goes in a sixtieth of a second, and `delta` how long this frame took,
+ * in seconds.
  */
 export function blendAudioAndText(
   audioState: AudioLipSyncState,
   textWeights: VisemeWeights | null,
   prevWeights: VisemeWeights | null,
-  alpha: number = 0.35
+  alpha: number = 0.35,
+  delta: number = 1 / 60
 ): VisemeWeights {
   const result: Partial<VisemeWeights> = {}
+  /** The part of the way that is still left after this frame, where so much is left after a sixtieth of a second. */
+  const left = (after: number) => Math.pow(after, delta * 60)
   const energy = audioState.energy
   const isSpeaking = audioState.isSpeaking
 
@@ -136,7 +141,7 @@ export function blendAudioAndText(
     // Return smoothly to rest
     for (const key of ARKIT_LIP_SYNC_TARGETS) {
       const prevVal = prevWeights ? prevWeights[key] : 0
-      result[key] = key === 'mouthClose' ? prevVal + (0.1 - prevVal) * 0.2 : prevVal * 0.6
+      result[key] = key === 'mouthClose' ? 0.1 + (prevVal - 0.1) * left(0.8) : prevVal * left(0.6)
       if (result[key]! < 0.001) result[key] = 0
     }
     return result as VisemeWeights
@@ -177,7 +182,7 @@ export function blendAudioAndText(
 
     const prevVal = prevWeights ? prevWeights[key] : 0
     const clampedTarget = Math.min(1, Math.max(0, target))
-    result[key] = prevVal + (clampedTarget - prevVal) * alpha
+    result[key] = clampedTarget + (prevVal - clampedTarget) * left(1 - alpha)
   }
 
   return result as VisemeWeights

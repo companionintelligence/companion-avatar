@@ -48,7 +48,7 @@ export async function loadRuntimeConfig(url = '/config.json'): Promise<RuntimeAp
   try {
     const res = await fetch(url, { cache: 'no-store', signal: controller.signal })
     const contentType = res.headers.get('content-type') ?? ''
-    cached = res.ok && contentType.includes('json') ? ((await res.json()) as RuntimeAppConfig) : {}
+    cached = ((res.ok && contentType.includes('json') && (await res.json())) || {}) as RuntimeAppConfig
   } catch {
     cached = {}
   } finally {

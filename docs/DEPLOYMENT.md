@@ -113,7 +113,8 @@ The boolean `APP_STT_REMOTE` accepts `1`, `true`, `yes` or `on` (any case, surro
 ignored); every other value — including empty and unset — is `false`. Both generators
 (`nginx/40-render-config.sh` and `scripts/pages-config.mjs`) normalise it rather than passing it
 through, because the SPA's loader treats an unparseable `/config.json` as "no config at all": one
-malformed value would silently drop the LLM and TTS settings too, with nothing in the logs.
+malformed value would silently drop the LLM and TTS settings too, with nothing in the logs. A value that can be read but
+is of the wrong kind, such as a number for an address, is passed over alone, and the browser's console names it.
 
 ## Cloudflare Pages — `https://avatar.ci.computer`
 
@@ -290,7 +291,8 @@ it. It sets:
 
 - `Permissions-Policy` granting `xr-spatial-tracking` — a headset refuses `immersive-vr`
   without it, and Cloudflare's default policy does not include it.
-- immutable caching for `/assets/*`, which is content-addressed and ~220 MB of media.
+- a year of caching for `/assets/*`: the hashed bundles, and about 255 MB of media. A media file that changes needs
+  a new name, or a returning visitor keeps the old one.
 - `no-store` for `/config.json`, so a returning visitor is not pinned to an old backend URL.
 - `no-cache` for `/sw.js` (the service worker, see below), so an intermediary cannot hold a stale one.
 
@@ -408,8 +410,8 @@ serves the manifest as `application/manifest+json`, which stock nginx has no typ
 The worker is deliberately tiny. It caches three files (the offline page, its stylesheet and the mark) at
 install and never writes to a cache again. A page load goes to the network, and only a failed one gets the
 offline page. Every other request, including `/assets/*`, `/config.json`, the proxy and anything cross-origin,
-is left to the browser: first paint is ~2.2 MB of script and style, `/assets/` carries ~220 MB of avatars,
-animations and rooms, and the app is no use without them or the backend `config.json` names, so a cached shell
+is left to the browser: first paint is ~2.2 MB of script and style, `/assets/` carries about 255 MB of avatars,
+animations, rooms and voices, and the app is no use without them or the backend `config.json` names, so a cached shell
 would open to a scene with nothing in it and could strand visitors on an old build. Do not add a runtime cache
 without a size budget and an eviction policy.
 

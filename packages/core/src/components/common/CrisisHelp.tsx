@@ -1,10 +1,21 @@
 import { useRef, type CSSProperties } from 'react'
 
-import { closeCrisisHelp, CRISIS_TEXT, CRISIS_TITLE, useCrisisHelp } from '../../services/crisis/crisisHelp'
+import {
+  closeCrisisHelp,
+  CRISIS_TEXT,
+  CRISIS_TITLE,
+  EMERGENCY_TEXT,
+  EMERGENCY_TITLE,
+  useCrisisHelpShown
+} from '../../services/crisis/crisisHelp'
+import type { Danger } from '../../services/llm/config/urgentReply'
 import { openInAppBrowser } from '../../utils/inAppBrowser'
 import { useVisibleViewportInsets } from '../../utils/useVisibleViewportInsets'
+import { EmergencyNumbers } from './Helplines'
 import { sheetButtonStyle, sheetPrimaryButtonStyle } from './sheetStyles'
 
+const titleStyle: CSSProperties = { margin: '0 0 0.375rem', fontSize: '1rem', lineHeight: 1.3 }
+const textStyle: CSSProperties = { margin: '0 0 0.625rem', fontSize: '0.9rem', lineHeight: 1.4 }
 const linkStyle: CSSProperties = {
   boxSizing: 'border-box',
   flex: '1 1 auto',
@@ -14,12 +25,18 @@ const linkStyle: CSSProperties = {
   textDecoration: 'none'
 }
 
+interface CrisisHelpProps {
+  /** Opens the sheet with the numbers of more countries (SafetySheet), where the app has it. */
+  onAllNumbers?: () => void
+}
+
 /** The card. It is not modal and takes no focus: the conversation goes on around it, and it stays until it is closed. */
-function Card() {
+function Card({ dangers, onAllNumbers }: CrisisHelpProps & { dangers: readonly Danger[] }) {
   const layerRef = useRef<HTMLDivElement>(null)
   // With the on-screen keyboard open the page's top may be out of sight, and the card has to be seen. Otherwise it
   // hangs below the logo, and higher on a short screen, so that the field to type in stays free.
   const hiddenRows = useVisibleViewportInsets(layerRef)
+  const [emergency, selfHarm] = [dangers.includes('emergency'), dangers.includes('despair')]
   return (
     <div
       ref={layerRef}
@@ -56,24 +73,44 @@ function Card() {
           color: 'var(--card-foreground)'
         }}
       >
-        <h2 style={{ margin: '0 0 0.375rem', fontSize: '1rem', lineHeight: 1.3 }}>{CRISIS_TITLE}</h2>
-        <p style={{ margin: '0 0 0.625rem', fontSize: '0.9rem', lineHeight: 1.4 }}>{CRISIS_TEXT}</p>
+        {emergency && (
+          <>
+            <h2 style={titleStyle}>{EMERGENCY_TITLE}</h2>
+            <EmergencyNumbers />
+            <p style={textStyle}>{EMERGENCY_TEXT}</p>
+          </>
+        )}
+        {selfHarm && (
+          <>
+            <h2 style={titleStyle}>{CRISIS_TITLE}</h2>
+            <p style={textStyle}>{CRISIS_TEXT}</p>
+          </>
+        )}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
-          <a href="tel:988" style={{ ...sheetPrimaryButtonStyle, ...linkStyle }}>
-            Call 988
-          </a>
-          <a href="sms:988" style={{ ...sheetButtonStyle, ...linkStyle }}>
-            Text 988
-          </a>
-          <a
-            href="https://findahelpline.com"
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={openInAppBrowser}
-            style={{ ...sheetButtonStyle, ...linkStyle }}
-          >
-            findahelpline.com
-          </a>
+          {selfHarm && (
+            <>
+              <a href="tel:988" style={{ ...sheetPrimaryButtonStyle, ...linkStyle }}>
+                Call 988
+              </a>
+              <a href="sms:988" style={{ ...sheetButtonStyle, ...linkStyle }}>
+                Text 988
+              </a>
+              <a
+                href="https://findahelpline.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={openInAppBrowser}
+                style={{ ...sheetButtonStyle, ...linkStyle }}
+              >
+                findahelpline.com
+              </a>
+            </>
+          )}
+          {onAllNumbers && (
+            <button type="button" onClick={onAllNumbers} style={{ ...sheetButtonStyle, flex: '1 1 auto' }}>
+              All numbers
+            </button>
+          )}
           <button type="button" onClick={closeCrisisHelp} style={{ ...sheetButtonStyle, flex: '1 1 auto' }}>
             Close
           </button>
@@ -84,7 +121,11 @@ function Card() {
 }
 
 /**
- * Where to find help, shown by the app itself when the person says that they may kill or hurt themselves, whatever the
- * model answers and also when it cannot be reached (services/crisis/crisisHelp.ts). Mount it once in every app shell.
+ * Where to find help, shown by the app itself when the person says that they may kill or hurt themselves, or that
+ * somebody is in danger, whatever the model answers and also when it cannot be reached
+ * (services/crisis/crisisHelp.ts). Mount it once in every app shell.
  */
-export const CrisisHelp = () => (useCrisisHelp() ? <Card /> : null)
+export const CrisisHelp = (props: CrisisHelpProps) => {
+  const dangers = useCrisisHelpShown()
+  return dangers.length > 0 ? <Card {...props} dangers={dangers} /> : null
+}

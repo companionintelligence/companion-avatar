@@ -53,6 +53,30 @@ describe('useVADService', () => {
     }
   })
 
+  it('gives a page that was busy its twenty seconds, but no more than a minute', async () => {
+    vi.useFakeTimers()
+    const onUnavailable = vi.fn()
+    const pass = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+    // The clock goes on while the page is stuck, and its timers do not.
+    const stuck = (ms: number) => vi.setSystemTime(Date.now() + ms)
+    mic.gate.open = deferred().promise
+    try {
+      const view = renderHook(() => useVADService({ config: { microphoneEnabled: true }, onUnavailable }))
+      await pass(2_000)
+      stuck(30_000)
+      await pass(5_000)
+      expect(onUnavailable).not.toHaveBeenCalled()
+      stuck(30_000)
+      await pass(1_000)
+      expect(onUnavailable).toHaveBeenCalledTimes(1)
+      await pass(60_000)
+      expect(onUnavailable).toHaveBeenCalledTimes(1)
+      view.unmount()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   /** Rendered as useAgent renders it: a new config object and new callbacks every time. */
   const render = () => {
     const speech = vi.fn()

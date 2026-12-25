@@ -14,7 +14,7 @@ The capture runs the real web app in deterministic `script` mode and records:
 1. Fresh onboarding with `Session: Unverified`.
 2. Explicit `demo-only` activation after skipping voice setup.
 3. A first visible companion response in the Chat Log.
-4. Settings → **Connection truth**.
+4. Settings → **Connection check**.
 5. A second visible turn after returning to the main surface.
 
 The recording is silent. It proves canonical app boot, avatar rendering,
@@ -34,7 +34,7 @@ BASE_URL=http://127.0.0.1:5199 pnpm generate:system-demo
 
 ![First answer](stills/03-first-answer.png)
 
-![Connection truth](stills/04-connection-truth.png)
+![Connection check](stills/04-connection-truth.png)
 
 The complete sequence is listed in [`manifest.json`](manifest.json).
 

@@ -1,10 +1,10 @@
 import { useFrame } from '@react-three/fiber'
-import { useGLTF } from '@react-three/drei'
+import { Bvh, useGLTF } from '@react-three/drei'
 import { Suspense, useMemo } from 'react'
 import { EnvironmentBoundary } from './StudioEnvironment'
 
 function TapeRoom() {
-  const { scene } = useGLTF('/assets/environments/bay07-01.glb')
+  const { scene } = useGLTF('/assets/environments/bay07-02.glb')
   const room = useMemo(() => scene.clone(true), [scene])
   const reels = useMemo(
     () => room.children.map((mount) => mount.children[0]).filter((node) => node?.name.startsWith('Rotor')),
@@ -18,14 +18,20 @@ function TapeRoom() {
       reel.rotation.z -= Math.min(dt, 0.08) * (1.7 + 0.25 * (i % 2)) * Math.max(0, Math.sin(phase))
     })
   })
-  return <primitive object={room} rotation-y={-0.185} dispose={null} />
+  // The search tree is for the camera's look behind it, as in `BakedRoom`.
+  return (
+    <Bvh firstHitOnly strategy={0} maxLeafTris={150}>
+      <primitive object={room} rotation-y={-0.185} dispose={null} />
+    </Bvh>
+  )
 }
 
 export function Bay07() {
   return (
     <>
       <pointLight position={[-1.45, 1.92, 0.32]} intensity={1.35} distance={3.3} color="#ffd099" />
-      <pointLight position={[1.25, 1.35, 0.2]} intensity={0.66} distance={2.7} color="#80ffdc" />
+      {/* On the glass of the second screen. Out on the open floor it would shine into people. */}
+      <pointLight position={[1.62, 1.12, -0.53]} intensity={0.5} distance={3} color="#80ffdc" />
       <hemisphereLight args={['#fff0c9', '#b57959', 0.58]} />
       <directionalLight position={[-2, 3, -2]} intensity={1.12} color="#ffcca0" />
       <EnvironmentBoundary fallback={null}>

@@ -1,9 +1,12 @@
 import { test, expect, type Page } from '@playwright/test'
+
+import { ORB_AVATAR_OPTIONS } from '../packages/core/src/components/scene/avatar/orb/orbCatalog'
 import { assertSpeechMode, harnessUrl } from './support/harnessUrl'
 import { LONG_UTTERANCE } from './support/utterance'
 
 /**
- * The Green Orb on the harness page: it loads by name, frames itself, rests without rings, and answers the voice.
+ * The orbs on the harness page: each loads by name and draws, frames itself, rests without rings, and answers the voice.
+ * They differ in their colours only, so the Green Orb stands for the rest where the test is about how it moves.
  *
  * Like the face suite, this asserts on what the orb did on its last drawn frame (`__harness.orbSnapshot()`), not on
  * pixels, and it waits on drawn frames rather than wall-clock time: under SwiftShader the page draws at single-digit
@@ -37,13 +40,13 @@ declare global {
 
 const ORB = 'Green Orb'
 
-async function loadOrb(page: Page): Promise<string[]> {
+async function loadOrb(page: Page, avatar = ORB): Promise<string[]> {
   const errors: string[] = []
   page.on('pageerror', (err) => errors.push(`${err.name}: ${err.message}`))
   page.on('console', (msg) => {
     if (msg.type() === 'error' && /shader|program|webgl/i.test(msg.text())) errors.push(msg.text())
   })
-  await page.goto(harnessUrl({ avatar: ORB, shot: 'face', bg: 'dark' }), { waitUntil: 'domcontentloaded' })
+  await page.goto(harnessUrl({ avatar, shot: 'face', bg: 'dark' }), { waitUntil: 'domcontentloaded' })
   await page.waitForFunction(() => window.__harnessReady === true, { timeout: 60_000 })
   await assertSpeechMode(page)
   await page.waitForFunction(() => window.__avatarLoaded === true, { timeout: 60_000 })
@@ -68,16 +71,18 @@ async function watch(page: Page, frames: number, timeoutMs = 90_000): Promise<Or
   }
 }
 
-test.describe('Green Orb', () => {
-  test('loads by name, frames itself and draws without errors', async ({ page }) => {
-    const errors = await loadOrb(page)
-    expect(await page.evaluate(() => window.__harness!.currentAvatar())).toBe('orb:green')
-    expect(await page.evaluate(() => window.__harness!.listOrbs())).toContain(ORB)
+for (const [name, source] of Object.entries(ORB_AVATAR_OPTIONS)) {
+  test(`${name} loads by name, frames itself and draws without errors`, async ({ page }) => {
+    const errors = await loadOrb(page, name)
+    expect(await page.evaluate(() => window.__harness!.currentAvatar())).toBe(source)
+    expect(await page.evaluate(() => window.__harness!.listOrbs())).toContain(name)
     const frames = await watch(page, 20)
     expect(frames.at(-1)!.frame).toBeGreaterThan(frames[0].frame)
     expect(errors).toEqual([])
   })
+}
 
+test.describe('Green Orb', () => {
   test('rests without rings, and rings while it speaks', async ({ page }) => {
     await loadOrb(page)
     for (const frame of await watch(page, 15)) {

@@ -1,6 +1,6 @@
-// Every file the desktop and Android apps carry from assets/avatars, assets/animations and
-// assets/environments, with its author, source and licence. scripts/pack-assets.mjs copies those
-// folders into the web build, so every app build carries all of them but the clips in
+// Every file the desktop and Android apps carry from assets/avatars, assets/animations,
+// assets/environments and assets/voices, with its author, source and licence. scripts/pack-assets.mjs
+// copies those folders into the web build, so every app build carries all of them but the clips in
 // scripts/unplayed-clips.mjs.
 //
 // scripts/third-party-notices.mjs renders this list into THIRD-PARTY-NOTICES.txt, and
@@ -10,6 +10,8 @@
 // Facts below were read from the files' own glTF/VRM metadata on 2026-11-14, from
 // docs/DIORAMA.md (the machines' source names) and from the public pages each entry names. Where the
 // repository does not record an author or a licence, the entry says so.
+
+import { readFileSync, readdirSync } from 'node:fs'
 
 /** The owner's decision that lets the apps ship these files. */
 export const ASSET_DECISION =
@@ -21,7 +23,20 @@ export const ASSET_DECISION =
   'extract or reuse these files outside the app without your own permission from their authors.'
 
 /** The folders under assets/ that the apps bundle. */
-export const ASSET_FOLDERS = ['avatars', 'animations', 'environments']
+export const ASSET_FOLDERS = ['avatars', 'animations', 'environments', 'voices']
+
+const tables = new URL('../../packages/core/src/services/tts/recorded/', import.meta.url)
+/** What the hosts are recorded saying, from the tables the app plays it by. */
+const HOST_LINES = readdirSync(tables)
+  .flatMap((file) => JSON.parse(readFileSync(new URL(file, tables), 'utf8')))
+  .map(({ url }) => url.slice('/assets/'.length))
+  .filter((file) => file.startsWith('voices/'))
+
+/** One picture of each avatar, which that script makes from the catalogue. */
+const portraits = new URL('../../assets/avatars/portraits-02/', import.meta.url)
+const PORTRAITS = readdirSync(portraits)
+  .filter((file) => file.endsWith('.webp'))
+  .map((file) => `avatars/portraits-02/${file}`)
 
 /**
  * The machines in the machine room, by title, author and page. The repository had recorded only each model's source name
@@ -57,6 +72,10 @@ const VRM1_AUTHOR_ONLY =
   'VRM Public License 1.0 (https://vrm.dev/licenses/1.0/): avatar use by the author only; ' +
   'personal non-profit use; credit required; redistribution not allowed; modification prohibited'
 
+const SYNTHETIC =
+  'Synthetic speech from the model Kokoro-82M, which is under the Apache License 2.0. ' +
+  'No model weights or voice embeddings are bundled with these recordings.'
+
 export const ASSET_GROUPS = [
   {
     title: 'Ready Player Me avatars',
@@ -71,14 +90,14 @@ export const ASSET_GROUPS = [
     changes:
       'Changed by Companion Intelligence with scripts/rpm-materials.mjs and then scripts/rpm-hd.mjs, from the files that this repository had at commit 016aea5 under the same names without ' +
       '".hd". Those are as the Avatar Creator exported them, except rpm-mixamo-t-posed.glb: it had been re-exported with Blender (Khronos glTF Blender I/O ' +
-      '4.1.63), with a Mixamo animation track added, which the rebuilt file does not have. The first redrew the pictures: a red tongue, single teeth, hair with strands, skin with pores, sharper eyes, clear lenses, woven cloth without metal, and less mirror-like surfaces everywhere. The tops of Ash and Cara use the picture of the same top from Jack, those of Greg and Brit the one from Courtney, and the boots of Brad the one from Jack, because those have more colours. rpm-mixamo-t-posed is split into the parts it is made of. ' +
+      '4.1.63), with a Mixamo animation track added, which the rebuilt file does not have. The first redrew the pictures: a red tongue, single teeth, hair with strands, skin with pores, sharper eyes, clear lenses, woven cloth without metal, and less mirror-like surfaces everywhere. The tops of Ash and Cara use the picture of the same top from 25-1-3_CI_model_female_glasses_short_hair, those of Greg and Brit the one from Courtney, and the boots of Brad the one from there too, because those have more colours. rpm-mixamo-t-posed is split into the parts it is made of. ' +
       'The mesh of each file has more points, curved to follow its normals. ' +
       'Each arm has four more joints, two along the upper arm and two along the forearm, which spread its twist. ' +
       'Brit, LiamCES and LiamCES2 have the 72 face shapes of Ash in place of their own two. ' +
       'With scripts/companion-clothes.mjs, a word that the sleeve cut off is gone from the jackets of Brit, Courtney, Greg and Shanee, the name on the sleeve of Brad is the right way round, ' +
       'and the shirt of rpm-mixamo-t-posed is petrol, with the logo of Companion Intelligence in place of two blank ovals.',
     notes: [
-      'Twelve of the files carry asset.copyright "Ready Player Me" in their glTF header.',
+      'All but rpm-mixamo-t-posed.hd.glb carry asset.copyright "Ready Player Me" in their glTF header.',
       'Ready Player Me published Avatar Creator output under CC BY-NC 4.0. readyplayer.me no longer resolves.'
     ],
     files: [
@@ -90,7 +109,6 @@ export const ASSET_GROUPS = [
       'avatars/25-1-3_CI_model_female_glasses_short_hair.hd.glb',
       'avatars/25-1-3_CI_model_male_Brad.hd.glb',
       'avatars/25-1-3_CI_model_male_Greg.hd.glb',
-      'avatars/25-1-3_CI_model_male_Jack.hd.glb',
       'avatars/LiamCES.hd.glb',
       'avatars/LiamCES2.hd.glb',
       'avatars/unbranded-woman-short-hair.hd.glb',
@@ -297,6 +315,49 @@ export const ASSET_GROUPS = [
     ]
   },
   {
+    title: 'Microsoft Rocketbox avatars in other clothes (MIT)',
+    author: 'Microsoft (the Rocketbox library); converted to glTF by ch-bas (rocketbox-threejs, MIT); clothes recoloured by Companion Intelligence',
+    source: 'The avatars above of the same names, recoloured by scripts/avatars/outfits.mjs.',
+    license: 'MIT',
+    licenseText: 'MIT',
+    holder: 'Copyright (c) 2020 Microsoft',
+    credit:
+      'Rocketbox avatars: the Microsoft Rocketbox library, copyright (c) 2020 Microsoft, MIT licence. Converted to glTF by ch-bas/rocketbox-threejs. ' +
+      'Not affiliated with or endorsed by Microsoft.',
+    changes:
+      'The colour of one garment in the picture of the clothes, and nothing else. Each file holds that picture and ' +
+      'takes its shape, skeleton and other pictures from the avatar it was made from.',
+    files: [
+      'avatars/rocketbox/Female_Adult_01.rust-01.glb',
+      'avatars/rocketbox/Female_Adult_09.plum-02.glb',
+      'avatars/rocketbox/Male_Adult_07.navy-02.glb',
+      'avatars/rocketbox/Male_Adult_13.blue-01.glb'
+    ]
+  },
+  {
+    title: 'Companion avatars',
+    author: 'Companion Intelligence',
+    source:
+      'CI_Companion.glb from Companion Unity, https://github.com/companionintelligence/companion-unity, where ' +
+      'Tools~/avatar/build_ci_companion.py generates all of it in Blender (sha256 ' +
+      'd674d0d826fec5fde4984a577ae53ca721943b26a62e9b08684d08d4623f2f65). First-party.',
+    license: 'PolyForm Noncommercial License 1.0.0, as the rest of the app',
+    changes: 'Made larger and given eyes that turn, in four sets of colours, by scripts/avatars/companion.mjs.',
+    files: [
+      'avatars/ci-companion-teal-01.glb',
+      'avatars/ci-companion-coral-01.glb',
+      'avatars/ci-companion-violet-01.glb',
+      'avatars/ci-companion-amber-01.glb'
+    ]
+  },
+  {
+    title: 'Pictures of the avatars',
+    author: 'Companion Intelligence, of the avatars credited above',
+    source: 'Photographed in the app by scripts/avatars/portraits.mjs.',
+    license: 'The terms of the avatar that each picture shows; for the orbs, PolyForm Noncommercial License 1.0.0, as the rest of the app',
+    files: PORTRAITS
+  },
+  {
     title: 'Hologram avatar (MIT)',
     author: 'Microsoft (the Rocketbox library); made into points of light by Companion Intelligence',
     source: 'Made with scripts/hologram-points.mjs from avatars/rocketbox/Female_Adult_07.hd.glb, which is listed above with its own sources',
@@ -344,8 +405,8 @@ export const ASSET_GROUPS = [
       'Rocketbox animations: the Microsoft Rocketbox library, copyright (c) 2020 Microsoft, MIT licence. Converted by ch-bas/rocketbox-threejs. ' +
       'Not affiliated with or endorsed by Microsoft.',
     changes:
-      'Unchanged files. Each file holds 25 clips; the app plays seven of them and keeps only their body joints (the spine, arms and legs). ' +
-      'The head, the neck and the face are left to the gaze and face services.',
+      'Unchanged files. Each file holds 25 clips. The app plays part of them, and makes some over for the skeletons of other avatars ' +
+      'as it runs. Their face tracks are left out.',
     items: [
       {
         file: 'animations/rocketbox/rocketbox-anims-female.glb',
@@ -425,15 +486,57 @@ export const ASSET_GROUPS = [
     author: 'Companion Intelligence',
     source: 'Generated with packages/core/retrofutura.mjs and scripts/bay07-audio.py.',
     license: 'PolyForm Noncommercial License 1.0.0, as the rest of the app',
-    files: ['environments/bay07-01.glb', 'environments/bay07.wav']
+    files: ['environments/bay07-02.glb', 'environments/bay07.wav']
+  },
+  {
+    title: 'The kitchen, the workshop, the observatory and the record shop',
+    author: 'Companion Intelligence',
+    source:
+      'Each room is modelled and lit by the script of its name in scripts/rooms and baked by scripts/rooms/build.py. ' +
+      'Its sounds are computed by the script of its name in scripts/rooms/sounds.',
+    license: 'PolyForm Noncommercial License 1.0.0, as the rest of the app',
+    notes: [
+      'No outside model, picture or recording went into them. The lettering is set in the font that comes with Blender.'
+    ],
+    files: [
+      'kitchen.glb', 'kitchen/sizzle.mp3', 'kitchen/tune.mp3',
+      'workshop.glb', 'workshop/chain.mp3', 'workshop/wheel.mp3',
+      'observatory.glb', 'observatory/bells.mp3', 'observatory/drive.mp3', 'observatory/orrery.mp3',
+      'record-shop.glb', 'record-shop/neon.mp3', 'record-shop/side-two.mp3'
+    ].map((file) => 'environments/' + file)
   },
   {
     title: 'Night Shift tour recordings',
     author: 'Companion Intelligence',
     source: 'Original tour script in packages/core/src/services/llm/config/bay07.ts, rendered with https://huggingface.co/hexgrad/Kokoro-82M using bf_emma.',
     license: 'PolyForm Noncommercial License 1.0.0 for the app tour script and bundled recordings',
-    notes: ['Synthetic speech. No model weights or voice embeddings are bundled with these recordings.'],
+    notes: [SYNTHETIC],
     files: Array.from({ length: 11 }, (_, i) => 'environments/bay07/june-' + String(i).padStart(2, '0') + '.mp3')
+  },
+  {
+    title: 'What the hosts say',
+    author: 'Companion Intelligence',
+    source:
+      'Original scripts, gathered by packages/core/src/services/tts/linesToRecord.ts. scripts/voices/record.mjs renders ' +
+      'them on the computer it runs on, with https://huggingface.co/hexgrad/Kokoro-82M, in the voices ' +
+      'packages/core/src/services/characters/characters.ts names.',
+    license: 'PolyForm Noncommercial License 1.0.0 for the scripts and the bundled recordings',
+    notes: [SYNTHETIC],
+    files: HOST_LINES
+  },
+  {
+    title: 'Pictures of the scenes',
+    author: 'Companion Intelligence, of the rooms and avatars credited above',
+    source: 'Taken in the app by scripts/rooms/cards.mjs.',
+    license:
+      'PolyForm Noncommercial License 1.0.0, as the rest of the app, for what is our own in them. ' +
+      'The avatars in them, and the machines in the machine room, keep the terms they have in this list.',
+    notes: [
+      'Night Shift (retrofutura), the kitchen, the workshop, the observatory and the record shop are rooms of our own, each with a Microsoft Rocketbox avatar (MIT) in it. The studio (none) and the machine room (datacenter-1970s) have a Companion avatar of our own in them. The machines in the machine room are made from models by museudocomputador and maxdragon (CC BY 4.0), which this list names one by one.'
+    ],
+    files: ['retrofutura', 'kitchen', 'workshop', 'observatory', 'record-shop', 'none', 'datacenter-1970s'].map(
+      (scene) => 'environments/' + scene + '/card.webp'
+    )
   },
   {
     title: 'Studio lighting (HDRI)',
@@ -450,7 +553,7 @@ export const ASSET_GROUPS = [
     notes: [
       'Poly Haven licenses all of its assets as CC0 (https://polyhaven.com/license), and its API names Greg Zaal as the only author of this one (https://api.polyhaven.com/info/studio_small_03, read 2026-11-24).',
       'CC0 lets anyone reuse this file for any purpose. The owner\'s decision above is not what lets the apps ship it, and the request not to reuse the files outside the app does not apply to it.',
-      'The scene lights itself with it. The apps used to fetch it from raw.githack.com every time the scene started; they now carry it.'
+      'The studio is lit with it, and the other scenes use less of it. The apps used to fetch it from raw.githack.com every time the scene started; they now carry it.'
     ],
     files: ['environments/studio_small_03_1k.hdr']
   }

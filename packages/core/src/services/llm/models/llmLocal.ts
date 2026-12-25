@@ -101,7 +101,7 @@ export async function llmLocal(params: LLMParams): Promise<LLMResult> {
         if (!chunk.choices || !chunk.choices.length || !chunk.choices[0].delta) continue
         const content = chunk.choices[0].delta.content
         const finished = chunk.choices[0].finish_reason
-        breathHelper(content, finished === 'stop')
+        breathHelper(content, Boolean(finished))
       }
     } else {
       const response = asyncChunkGenerator as unknown as webllm.ChatCompletion
@@ -109,7 +109,7 @@ export async function llmLocal(params: LLMParams): Promise<LLMResult> {
       if (choices && choices.length) {
         const content = choices[0].message.content
         const finished = choices[0].finish_reason
-        breathHelper(content, finished === 'stop')
+        breathHelper(content, Boolean(finished))
       }
     }
 

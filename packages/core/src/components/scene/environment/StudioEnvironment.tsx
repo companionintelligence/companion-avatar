@@ -10,11 +10,13 @@
  * the browser blocked it ("Could not load studio_small_03_1k.hdr: Failed to fetch"). It recovered on its own
  * by 20:47Z, and nothing in the app would have survived the next time.
  *
- * Two things keep it from happening again:
+ * Three things keep it from happening again:
  *
  * - The file ships with the app. It lives in assets/environments/, scripts/pack-assets.mjs packs it into
  *   every app's public/assets/ (and fails the build if it is missing), and it is served from the app's own
  *   origin, so the scene asks no third party for its light and the apps start with no connection.
+ * - It waits for the file by itself. Until the light is there the scene has its lamps, and the page answers.
+ *   Left to R3F, every press and every letter typed on the page waits along with it.
  * - The environment sits in its own boundary. If the file still fails to load (a bad deploy, a file the
  *   browser cannot decode), the scene is lit by a generated one instead (a few softboxes in a cube render,
  *   which needs no file and no network), and the avatar and the rest of the page carry on. The generated
@@ -22,7 +24,7 @@
  *   HDRI's (134.6 against 131.9 in the same headless rig), and it has less of the HDRI's sheen on glossy cloth.
  */
 import { Environment, Lightformer } from '@react-three/drei'
-import { Component } from 'react'
+import { Component, Suspense } from 'react'
 import type { ReactNode } from 'react'
 
 /**
@@ -54,7 +56,7 @@ export class EnvironmentBoundary extends Component<EnvironmentBoundaryProps, Env
   }
 
   componentDidCatch(error: unknown): void {
-    console.warn('[scene] an environment failed to load; its fallback is shown instead:', error)
+    console.warn('[scene] a part of the scene failed to load, and the rest carries on without it:', error)
   }
 
   render(): ReactNode {
@@ -98,7 +100,9 @@ export interface StudioEnvironmentProps {
 export function StudioEnvironment({ intensity = 1 }: StudioEnvironmentProps) {
   return (
     <EnvironmentBoundary fallback={<GeneratedStudioEnvironment intensity={intensity} />}>
-      <Environment files={STUDIO_HDRI_URL} background={false} environmentIntensity={intensity} />
+      <Suspense fallback={null}>
+        <Environment files={STUDIO_HDRI_URL} background={false} environmentIntensity={intensity} />
+      </Suspense>
     </EnvironmentBoundary>
   )
 }

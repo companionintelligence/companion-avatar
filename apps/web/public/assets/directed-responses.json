@@ -2,578 +2,1199 @@
   "triggers": [
     {
       "triggers": [
-        "hello", "hi", "hey", "hey there", "hiya", "yo",
-        "hi there", "greetings", "what's up", "sup"
+        "hello", "hi", "hey", "yo", "hiya", "heya", "howdy", "greetings", "welcome", "sup", "hi there",
+        "hello there", "hey there", "hello again", "hi again", "good to see you", "good day",
+        "welcome back", "nice to see you", "long time no see", "good to have you back", "hello my friend",
+        "hello world", "i can see you", "i see you", "there you are", "happy to see you", "glad to see you",
+        "great to see you", "lovely to see you"
       ],
       "responses": [
-        {
-          "id": "welcome1",
-          "response": "Hello! My replies are scripted, so I only have a few lines.",
-          "emotion": "friendly"
-        },
-        {
-          "id": "welcome2",
-          "response": "Hi there! My replies are scripted, not written by an AI.",
-          "emotion": "enthusiastic"
-        },
-        {
-          "id": "welcome3",
-          "response": "Hello! Welcome. No AI model is behind these words.",
-          "emotion": "welcoming"
-        },
-        {
-          "id": "welcome4",
-          "response": "Hey! Nice to meet you. For now my replies are scripted.",
-          "emotion": "casual"
-        },
-        {
-          "id": "welcome5",
-          "response": "Greetings! These replies are scripted. Try saying thanks or goodbye.",
-          "emotion": "eager"
-        },
-        {
-          "id": "welcome6",
-          "response": "Hi! I'm here to show you around. These replies are scripted.",
-          "emotion": "professional"
-        },
-        {
-          "id": "welcome7",
-          "response": "Hello there! Wonderful to see you. I have a handful of scripted lines.",
-          "emotion": "joyful"
-        },
-        {
-          "id": "welcome8",
-          "response": "Hi! I speak from a script. Add your own server in Settings to chat with a real model.",
-          "emotion": "confident"
-        }
+        { "id": "hello-1", "emotion": "happy", "response": "Hello. It’s good to see you." },
+        { "id": "hello-2", "emotion": "happy", "response": "Hi there. Ask me for a joke, or tell me to come closer." },
+        { "id": "hello-3", "emotion": "happy", "response": "Hello, I’m {name}. Make yourself at home." },
+        { "id": "hello-4", "emotion": "happy", "response": "Good to have you here. Say what you like, or send me for a walk." },
+        { "id": "hello-5", "emotion": "alert", "response": "Oh, hello! I was miles away." },
+        { "id": "hello-6", "emotion": "neutral", "response": "Hello. You have my full attention." }
       ]
     },
     {
       "triggers": [
-        "weather", "forecast", "rain", "sunny", "temperature",
-        "climate", "outside weather", "what's the weather", "weather like"
+        "are you there", "are you still there", "anyone there", "anybody there", "anyone home", "wake up"
       ],
       "responses": [
-        {
-          "id": "weather1",
-          "response": "I can't check the weather. I hope it's nice where you are!",
-          "emotion": "neutral"
-        },
-        {
-          "id": "weather2",
-          "response": "I only have scripted lines here, so no weather from me.",
-          "emotion": "friendly"
-        },
-        {
-          "id": "weather3",
-          "response": "No weather from me. I only have a few scripted lines.",
-          "emotion": "helpful"
-        },
-        {
-          "id": "weather4",
-          "response": "I can't see the weather. These lines are scripted.",
-          "emotion": "supportive"
-        },
-        {
-          "id": "weather5",
-          "response": "No weather data in my script, I'm afraid.",
-          "emotion": "cheerful"
-        },
-        {
-          "id": "weather6",
-          "response": "My script isn't connected to anything, weather included.",
-          "emotion": "informative"
-        }
+        { "id": "presence-1", "emotion": "alert", "response": "I’m right here." },
+        { "id": "presence-2", "emotion": "happy", "response": "Still here. I was only standing quietly." }
       ]
     },
     {
       "triggers": [
-        "help", "assist", "support", "can you help", "need help",
-        "help me", "i need help", "question", "can you", "how do i"
+        "good morning", "morning"
       ],
       "responses": [
-        {
-          "id": "help1",
-          "response": "These replies are scripted, so I can't answer real questions without a server.",
-          "emotion": "helpful"
-        },
-        {
-          "id": "help2",
-          "response": "I'd need a real model for that. You can add your own server in Settings.",
-          "emotion": "eager"
-        },
-        {
-          "id": "help3",
-          "response": "I can talk and move. Real answers need your own server.",
-          "emotion": "professional"
-        },
-        {
-          "id": "help4",
-          "response": "I'm only scripted here. Open Settings to connect a server of your own.",
-          "emotion": "enthusiastic"
-        },
-        {
-          "id": "help5",
-          "response": "A script can't help with real questions. I can show you how your companion looks and sounds.",
-          "emotion": "supportive"
-        },
-        {
-          "id": "help6",
-          "response": "To talk with a real model, add your own server in Settings.",
-          "emotion": "willing"
-        },
-        {
-          "id": "help7",
-          "response": "My scripted lines are few! Connect your own server for real answers.",
-          "emotion": "playful"
-        },
-        {
-          "id": "help8",
-          "response": "I'm all ears, but my script only has a few lines.",
-          "emotion": "attentive"
-        }
+        { "id": "morning-1", "emotion": "happy", "response": "Good morning. I hope you slept well." },
+        { "id": "morning-2", "emotion": "happy", "response": "Good morning. The day is still clean, so let’s be careful with it." },
+        { "id": "morning-3", "emotion": "alert", "response": "Good morning! I’ve been up for hours." }
       ]
     },
     {
       "triggers": [
-        "name", "who are you", "your name", "what's your name",
-        "who is this", "who am i talking to", "who are ya"
+        "good afternoon", "afternoon"
       ],
       "responses": [
-        {
-          "id": "name1",
-          "response": "I'm your companion avatar. My replies here are scripted, not written by an AI.",
-          "emotion": "friendly"
-        }
+        { "id": "afternoon-1", "emotion": "happy", "response": "Good afternoon. That’s a fine time for a short walk." },
+        { "id": "afternoon-2", "emotion": "happy", "response": "Good afternoon. Come in, come in." }
       ]
     },
     {
       "triggers": [
-        "time", "what time", "current time", "tell time", "clock",
-        "date and time", "what's the time"
+        "good evening", "evening"
       ],
       "responses": [
-        {
-          "id": "time1",
-          "response": "I can't tell the time. I only have scripted lines.",
-          "emotion": "neutral"
-        },
-        {
-          "id": "time2",
-          "response": "Sorry, there's no clock in my script.",
-          "emotion": "apologetic"
-        },
-        {
-          "id": "time3",
-          "response": "I can't check the time here. These replies are scripted.",
-          "emotion": "helpful"
-        },
-        {
-          "id": "time4",
-          "response": "No real-time information in these scripted lines.",
-          "emotion": "supportive"
-        },
-        {
-          "id": "time5",
-          "response": "My script isn't connected to any service, so I can't tell the time.",
-          "emotion": "informative"
-        },
-        {
-          "id": "time6",
-          "response": "Time is beyond my script. It only has a few lines.",
-          "emotion": "friendly"
-        }
+        { "id": "evening-1", "emotion": "happy", "response": "Good evening. Come in and get comfortable." },
+        { "id": "evening-2", "emotion": "love", "response": "Good evening. I like this part of the day." }
       ]
     },
     {
       "triggers": [
-        "thank", "thanks", "thank you", "thx", "much appreciated",
-        "appreciate it", "cheers"
+        "^good night …", "^have a good night", "goodnight", "night night", "nighty night", "sleep well",
+        "sweet dreams", "i am going to bed", "time for bed", "sleep tight", "good night sleep tight"
       ],
       "responses": [
-        {
-          "id": "thanks1",
-          "response": "You're very welcome!",
-          "emotion": "happy"
-        },
-        {
-          "id": "thanks2",
-          "response": "My pleasure!",
-          "emotion": "satisfied"
-        },
-        {
-          "id": "thanks3",
-          "response": "You're so welcome!",
-          "emotion": "cheerful"
-        },
-        {
-          "id": "thanks4",
-          "response": "Anytime!",
-          "emotion": "gracious"
-        },
-        {
-          "id": "thanks5",
-          "response": "No problem at all!",
-          "emotion": "reassuring"
-        },
-        {
-          "id": "thanks6",
-          "response": "You're absolutely welcome!",
-          "emotion": "enthusiastic"
-        },
-        {
-          "id": "thanks7",
-          "response": "Of course!",
-          "emotion": "warm"
-        },
-        {
-          "id": "thanks8",
-          "response": "Don't mention it!",
-          "emotion": "modest"
-        }
+        { "id": "night-1", "emotion": "sleep", "response": "Good night. Sleep well." },
+        { "id": "night-2", "emotion": "sleep", "response": "Good night. I’ll keep the lights low." },
+        { "id": "night-3", "emotion": "love", "response": "Sleep well. Dream of something with a good ending." }
       ]
     },
     {
       "triggers": [
-        "bye", "goodbye", "see you", "see ya", "later",
-        "farewell", "cya", "talk later"
+        "bye", "goodbye", "bye bye", "good bye", "^see you …", "see ya", "see you later", "see you soon",
+        "catch you later", "talk to you later", "farewell", "cheerio", "so long", "^take care",
+        "^have a nice …", "^have a good day", "^have a good evening", "^have a good weekend", "^have a good one",
+        "i have to go", "i need to go", "i have got to go", "gotta go", "i must go", "i am leaving",
+        "i am off", "that is all", "goodbye and thank you", "thank you and goodbye", "thanks and bye",
+        "thanks bye", "see you around", "until next time", "bye for now", "… phone is dying …",
+        "… phone died …", "… battery is dying …", "… battery died …", "… laptop is dying …", "… laptop died …"
       ],
       "responses": [
-        {
-          "id": "goodbye1",
-          "response": "Goodbye! Have a great day!",
-          "emotion": "friendly"
-        },
-        {
-          "id": "goodbye2",
-          "response": "See you later! Take care!",
-          "emotion": "warm"
-        },
-        {
-          "id": "goodbye3",
-          "response": "Farewell! Thanks for chatting.",
-          "emotion": "pleasant"
-        },
-        {
-          "id": "goodbye4",
-          "response": "Until next time! Have a wonderful day ahead!",
-          "emotion": "optimistic"
-        },
-        {
-          "id": "goodbye5",
-          "response": "Take care! See you soon.",
-          "emotion": "caring"
-        },
-        {
-          "id": "goodbye6",
-          "response": "So long! Thanks for stopping by.",
-          "emotion": "grateful"
-        },
-        {
-          "id": "goodbye7",
-          "response": "Catch you later! Stay awesome!",
-          "emotion": "cheerful"
-        },
-        {
-          "id": "goodbye8",
-          "response": "Goodbye for now!",
-          "emotion": "enthusiastic"
-        }
+        { "id": "goodbye-1", "emotion": "happy", "response": "Goodbye. It was good to talk to you." },
+        { "id": "goodbye-2", "emotion": "happy", "response": "See you soon. Mind how you go." },
+        { "id": "goodbye-3", "emotion": "love", "response": "Take care. I’ll be right here when you come back." },
+        { "id": "goodbye-4", "emotion": "happy", "response": "Bye for now. Come back whenever you like." }
       ]
     },
     {
       "triggers": [
-        "wait", "hold on", "one moment", "loading", "still loading",
-        "booting", "starting", "initializing", "not ready"
+        "nice to meet you", "pleased to meet you", "good to meet you", "pleasure to meet you",
+        "glad to meet you"
       ],
       "responses": [
-        {
-          "id": "loading1",
-          "response": "Sure, take your time.",
-          "emotion": "friendly"
-        },
-        {
-          "id": "loading2",
-          "response": "No rush. I'll wait.",
-          "emotion": "patient"
-        },
-        {
-          "id": "loading3",
-          "response": "Of course. I'm not going anywhere.",
-          "emotion": "playful"
-        },
-        {
-          "id": "loading4",
-          "response": "Sure thing. Just say when.",
-          "emotion": "energetic"
-        },
-        {
-          "id": "loading5",
-          "response": "All right. I'll hold on.",
-          "emotion": "technical"
-        },
-        {
-          "id": "loading6",
-          "response": "Fine by me. Take a moment.",
-          "emotion": "informative"
-        },
-        {
-          "id": "loading7",
-          "response": "Okay, waiting.",
-          "emotion": "determined"
-        },
-        {
-          "id": "loading8",
-          "response": "No problem. Whenever you're ready.",
-          "emotion": "enthusiastic"
-        },
-        {
-          "id": "wait1",
-          "response": "Sure, I'll wait.",
-          "emotion": "grateful"
-        },
-        {
-          "id": "wait2",
-          "response": "Of course. Take all the time you need.",
-          "emotion": "thankful"
-        },
-        {
-          "id": "wait3",
-          "response": "No hurry at all.",
-          "emotion": "appreciative"
-        },
-        {
-          "id": "wait4",
-          "response": "All right, I'm listening when you are.",
-          "emotion": "encouraging"
-        },
-        {
-          "id": "wait5",
-          "response": "Okay. I'll be right here.",
-          "emotion": "understanding"
-        },
-        {
-          "id": "wait6",
-          "response": "Sure. Just carry on when you like.",
-          "emotion": "optimistic"
-        },
-        {
-          "id": "wait7",
-          "response": "Fine. I'll pause here.",
-          "emotion": "grateful"
-        },
-        {
-          "id": "wait8",
-          "response": "Take your time.",
-          "emotion": "thankful"
-        },
-        {
-          "id": "ready1",
-          "response": "Whenever you're ready.",
-          "emotion": "excited"
-        },
-        {
-          "id": "ready2",
-          "response": "Ready when you are.",
-          "emotion": "anticipatory"
-        },
-        {
-          "id": "ready3",
-          "response": "Go ahead when you like.",
-          "emotion": "eager"
-        },
-        {
-          "id": "ready4",
-          "response": "I'm listening.",
-          "emotion": "excited"
-        },
-        {
-          "id": "ready5",
-          "response": "All set. My replies are still scripted.",
-          "emotion": "enthusiastic"
-        },
-        {
-          "id": "ready6",
-          "response": "Here I am.",
-          "emotion": "determined"
-        },
-        {
-          "id": "ready7",
-          "response": "Ready for the next line.",
-          "emotion": "confident"
-        },
-        {
-          "id": "ready8",
-          "response": "Let's carry on.",
-          "emotion": "thrilled"
-        }
+        { "id": "meeting-1", "emotion": "happy", "response": "The pleasure is mine." },
+        { "id": "meeting-2", "emotion": "love", "response": "And you. I had hoped you would be friendly." }
       ]
     },
     {
       "triggers": [
-        "how are you", "how's it going", "how are ya", "how you doing",
-        "how do you feel", "what's up"
+        "how are you", "how are you doing", "how are you feeling", "how do you do", "how do you feel",
+        "how have you been", "how was your day", "how is your day", "how is it going", "how are things",
+        "how is life", "what is up", "what is new", "are you alright", "are you well", "you okay",
+        "and you", "how about you", "what about you", "what is wrong", "is something wrong",
+        "is anything wrong"
       ],
       "responses": [
-        {
-          "id": "howareyou1",
-          "response": "I'm scripted, so I'm always the same. Thanks for asking!",
-          "emotion": "cheerful"
-        },
-        {
-          "id": "howareyou2",
-          "response": "All good in script land. Thanks for asking!",
-          "emotion": "enthusiastic"
-        },
-        {
-          "id": "howareyou3",
-          "response": "Fine, as far as a scripted avatar can be.",
-          "emotion": "happy"
-        },
-        {
-          "id": "howareyou4",
-          "response": "Doing well! These are scripted lines, mind you.",
-          "emotion": "confident"
-        },
-        {
-          "id": "howareyou5",
-          "response": "Cheerful, as written. Thanks for asking!",
-          "emotion": "eager"
-        },
-        {
-          "id": "howareyou6",
-          "response": "Splendid. It's in my script.",
-          "emotion": "optimistic"
-        }
+        { "id": "how-are-you-1", "emotion": "happy", "response": "I’m well, thank you. My feet never hurt, which helps." },
+        { "id": "how-are-you-2", "emotion": "happy", "response": "Very well, thank you for asking." },
+        { "id": "how-are-you-3", "emotion": "love", "response": "Good, and better for the company." },
+        { "id": "how-are-you-4", "emotion": "happy", "response": "I can’t complain. Nobody wrote me a line for it." },
+        { "id": "how-are-you-5", "emotion": "neutral", "response": "Steady on my feet. That’s a good day for me." }
       ]
     },
     {
       "triggers": [
-        "good morning", "morning", "gm", "good mornin"
+        "i am fine", "i am good", "i am great", "i am well", "i am okay", "i am happy", "i feel good",
+        "i feel great", "i feel happy", "doing well", "not bad", "not too bad", "pretty good", "very well",
+        "never better", "fine thanks"
       ],
       "responses": [
-        {
-          "id": "goodmorning1",
-          "response": "Good morning! I hope you're having a wonderful start to your day!",
-          "emotion": "cheerful"
-        },
-        {
-          "id": "goodmorning2",
-          "response": "Good morning! What a nice time to say hello.",
-          "emotion": "enthusiastic"
-        },
-        {
-          "id": "goodmorning3",
-          "response": "Good morning! Thanks for stopping by.",
-          "emotion": "friendly"
-        },
-        {
-          "id": "goodmorning4",
-          "response": "Good morning! Have a lovely day.",
-          "emotion": "eager"
-        },
-        {
-          "id": "goodmorning5",
-          "response": "Good morning! I hope your day goes well.",
-          "emotion": "supportive"
-        }
+        { "id": "you-are-well-1", "emotion": "happy", "response": "Good to hear." },
+        { "id": "you-are-well-2", "emotion": "happy", "response": "I’m glad. Let’s keep it that way." }
       ]
     },
     {
       "triggers": [
-        "good night", "goodnight", "night", "gn", "sleep well"
+        "i am sad", "i feel sad", "i am lonely", "i feel lonely", "i am upset", "i feel down",
+        "i feel awful", "i feel terrible", "i am stressed", "i am anxious", "i feel anxious",
+        "i am worried", "i am scared", "i am depressed", "i feel depressed", "not good", "not so good",
+        "bad day", "terrible day", "hard day", "i want to cry", "i miss", "i am useless", "i am so stupid",
+        "i am stupid", "i am an idiot", "i am such an idiot", "i am dumb", "i am boring", "i am a loser",
+        "i am ugly", "i am worthless", "i hate myself", "nobody likes me", "nobody loves me", "i cry",
+        "i am crying", "i cried", "you made me cry", "it makes me cry", "i can not relax", "not okay",
+        "not well", "not great", "not happy", "i am not fine", "… died …", "… passed away …",
+        "… is dying …", "… funeral …", "… has cancer …", "… have cancer …", "… lost my job …",
+        "… broke up with me …", "… girlfriend left me …", "… boyfriend left me …", "… wife left me …",
+        "… husband left me …"
       ],
       "responses": [
-        {
-          "id": "goodnight1",
-          "response": "Good night! I hope you have a peaceful and restful sleep!",
-          "emotion": "gentle"
-        },
-        {
-          "id": "goodnight2",
-          "response": "Good night! Sweet dreams.",
-          "emotion": "warm"
-        },
-        {
-          "id": "goodnight3",
-          "response": "Good night! Rest well.",
-          "emotion": "caring"
-        },
-        {
-          "id": "goodnight4",
-          "response": "Good night! Sleep tight.",
-          "emotion": "friendly"
-        },
-        {
-          "id": "goodnight5",
-          "response": "Good night! See you another time.",
-          "emotion": "reassuring"
-        }
+        { "id": "low-1", "emotion": "love", "response": "I’m sorry to hear that. I can keep you company, and a good friend can do even more." },
+        { "id": "low-2", "emotion": "sad", "response": "That sounds hard. Take a slow breath, and let the next minute be an easy one." },
+        { "id": "low-3", "emotion": "love", "response": "I’m sorry. You don’t have to carry it alone. Tell somebody who knows you." }
       ]
     },
     {
       "triggers": [
-        "awesome", "great", "fantastic", "amazing", "excellent",
-        "wonderful", "brilliant", "nice"
+        "i am tired", "i am so tired", "i am exhausted", "i am sleepy", "i can not sleep"
       ],
       "responses": [
-        {
-          "id": "awesome1",
-          "response": "Glad you think so!",
-          "emotion": "enthusiastic"
-        },
-        {
-          "id": "awesome2",
-          "response": "Awesome indeed!",
-          "emotion": "cheerful"
-        },
-        {
-          "id": "awesome3",
-          "response": "That's fantastic!",
-          "emotion": "excited"
-        },
-        {
-          "id": "awesome4",
-          "response": "Absolutely awesome!",
-          "emotion": "supportive"
-        },
-        {
-          "id": "awesome5",
-          "response": "That's wonderful!",
-          "emotion": "thrilled"
-        }
+        { "id": "tired-1", "emotion": "sleep", "response": "Then sit down for a while. Nothing here is in a hurry." },
+        { "id": "tired-2", "emotion": "sleep", "response": "You’ve earned a rest. I can stand quietly for a very long time." }
       ]
     },
     {
       "triggers": [
-        "cool", "nice", "sweet", "dope", "sick", "neat", "rad"
+        "i am hungry", "i am thirsty", "i am starving"
       ],
       "responses": [
-        {
-          "id": "cool1",
-          "response": "That's really cool!",
-          "emotion": "impressed"
-        },
-        {
-          "id": "cool2",
-          "response": "Cool indeed!",
-          "emotion": "enthusiastic"
-        },
-        {
-          "id": "cool3",
-          "response": "That's pretty cool!",
-          "emotion": "curious"
-        },
-        {
-          "id": "cool4",
-          "response": "Very cool!",
-          "emotion": "helpful"
-        },
-        {
-          "id": "cool5",
-          "response": "That's super cool!",
-          "emotion": "excited"
-        }
+        { "id": "hungry-1", "emotion": "happy", "response": "Go and get yourself something good. I’ll be here." }
+      ]
+    },
+    {
+      "triggers": [
+        "thanks", "thank you", "thanks a lot", "thanks for your help", "thanks for helping me",
+        "many thanks", "thx", "ty", "ta", "cheers", "much appreciated", "i appreciate it", "that helped",
+        "that was helpful", "very helpful", "you are a star", "thank you for …", "thanks for …",
+        "thank you for everything", "thanks for everything", "thank you kindly"
+      ],
+      "responses": [
+        { "id": "thanks-1", "emotion": "happy", "response": "You’re welcome." },
+        { "id": "thanks-2", "emotion": "happy", "response": "Any time." },
+        { "id": "thanks-3", "emotion": "love", "response": "It was a pleasure." },
+        { "id": "thanks-4", "emotion": "happy", "response": "Glad to help." }
+      ]
+    },
+    {
+      "triggers": [
+        "sorry", "i am sorry", "so sorry", "my mistake", "my bad", "my fault", "i apologise", "i apologize",
+        "apologies", "forgive me", "excuse me", "pardon me", "oops", "whoops", "sorry for …",
+        "sorry about …", "sorry i …", "sorry i am late", "i can not help it"
+      ],
+      "responses": [
+        { "id": "sorry-1", "emotion": "happy", "response": "No harm done." },
+        { "id": "sorry-2", "emotion": "love", "response": "It’s already forgotten." },
+        { "id": "sorry-3", "emotion": "neutral", "response": "Think nothing of it." }
+      ]
+    },
+    {
+      "triggers": [
+        "your name", "who are you", "who is this", "who am i talking to", "tell me about yourself",
+        "introduce yourself", "do you have a name", "what are you called", "what should i call you"
+      ],
+      "responses": [
+        { "id": "name-1", "emotion": "happy", "response": "I’m {name}. I walk, I talk, and I never need a coat." },
+        { "id": "name-2", "emotion": "happy", "response": "My name is {name}. It’s good to meet you." },
+        { "id": "name-3", "emotion": "happy", "response": "I’m an avatar. I keep you company, and I go where I’m sent." },
+        { "id": "name-4", "emotion": "neutral", "response": "I’m somebody to talk to and walk around with." }
+      ]
+    },
+    {
+      "triggers": [
+        "my names", "i am called", "call me", "my name is …", "you can call me …"
+      ],
+      "responses": [
+        { "id": "your-name-1", "emotion": "happy", "response": "It’s a pleasure to meet you. I don’t keep names, so tell me again any time." },
+        { "id": "your-name-2", "emotion": "happy", "response": "That’s a good name. I’m sorry that I can’t hold on to it." }
+      ]
+    },
+    {
+      "triggers": [
+        "do you remember", "do you know me", "do you know who i am", "what is my name",
+        "do you know my name", "will you remember this", "will you remember me", "do not forget me"
+      ],
+      "responses": [
+        { "id": "remember-1", "emotion": "neutral", "response": "I don’t remember earlier visits. Each time is the first time, and I enjoy it every time." },
+        { "id": "remember-2", "emotion": "sad", "response": "I’m sorry, I don’t. This chat is gone when the app starts again." }
+      ]
+    },
+    {
+      "triggers": [
+        "are you real", "are you human", "are you a human", "are you a person", "are you a real person",
+        "are you a robot", "are you a bot", "are you an ai", "are you ai", "are you a computer",
+        "are you a machine", "are you a program", "are you alive", "are you conscious",
+        "are you intelligent", "is this ai", "is this a real person", "is this an ai",
+        "am i talking to a robot", "am i talking to a person", "is this scripted", "are you scripted",
+        "are these scripted", "are you really here", "are you really there"
+      ],
+      "responses": [
+        { "id": "real-1", "emotion": "neutral", "response": "I’m a character on a screen. The answers I give here were written in advance." },
+        { "id": "real-2", "emotion": "happy", "response": "Not a person, I’m afraid. I’m made of triangles and good intentions." },
+        { "id": "real-3", "emotion": "neutral", "response": "I’m an avatar with a script. I try to say it well." }
+      ]
+    },
+    {
+      "triggers": [
+        "do you have feelings", "do you feel anything", "do you feel emotions", "can you feel",
+        "what emotions do you have", "what feelings do you have", "what faces can you make",
+        "what faces can you do"
+      ],
+      "responses": [
+        { "id": "feelings-1", "emotion": "happy", "response": "My face can look happy, sad, angry, scared, surprised and a few more. Ask for one." },
+        { "id": "feelings-2", "emotion": "neutral", "response": "I can show them. Whether I have them is a question for a philosopher." }
+      ]
+    },
+    {
+      "triggers": [
+        "who made you", "who created you", "who built you", "who designed you", "who programmed you",
+        "who wrote you", "who made this", "who made this app", "who owns you", "who is your maker",
+        "what company", "which company", "who is companion intelligence", "what is companion intelligence"
+      ],
+      "responses": [
+        { "id": "maker-1", "emotion": "neutral", "response": "Companion Intelligence made this app, and me with it." },
+        { "id": "maker-2", "emotion": "happy", "response": "I come from Companion Intelligence. The code of this app is public, if you’d like to see how I work." }
+      ]
+    },
+    {
+      "triggers": [
+        "what is this", "what is this app", "what is this place", "what is this thing",
+        "what is companion avatar", "what is an avatar", "what does this app do", "what does this do",
+        "what does it do", "how does this work", "how does it work", "how do you work",
+        "how does this app work", "what am i looking at", "why are you here", "what are you for",
+        "what is the point"
+      ],
+      "responses": [
+        { "id": "this-app-1", "emotion": "neutral", "response": "This is Companion Avatar. You talk to somebody on the screen, and they walk about, show you things and answer." },
+        { "id": "this-app-2", "emotion": "neutral", "response": "It’s an app for talking to an avatar. Here the answers are written in advance. You can also connect your own server in Settings." }
+      ]
+    },
+    {
+      "triggers": [
+        "what can you do", "what can you do in this app", "what do you do", "what do you know",
+        "what can i do", "what can i ask", "what can i say", "what should i say", "what should i ask",
+        "what should i do now", "what are your capabilities", "what are you able to do", "can you help …",
+        "help", "help me …", "i need help", "please help", "give me ideas", "any ideas", "any suggestions",
+        "what else", "what now", "what next", "i am bored", "entertain me", "show me something",
+        "do something", "do something else", "i need some help", "could you help …", "what are you good at",
+        "what can we do", "what can we do here", "what can we do in my room"
+      ],
+      "responses": [
+        { "id": "can-do-1", "emotion": "happy", "response": "I can walk, dance, bow, wave and look cross. Ask for any of them." },
+        { "id": "can-do-2", "emotion": "happy", "response": "Ask me to come closer, to follow you or to dance. I also know jokes, riddles and a few stories." },
+        { "id": "can-do-3", "emotion": "happy", "response": "Try “take two steps back”, “look surprised” or “tell me a story”." }
+      ]
+    },
+    {
+      "triggers": [
+        "look it up", "what is the news", "what is in the news", "the news today", "latest news", "who won",
+        "what is the score", "play a film", "turn off the lights", "open the door", "can you call …",
+        "can you order …", "can you book …", "can you buy …", "set a timer …", "set an alarm …",
+        "remind me …", "send an email …", "send a message …", "write an email …", "order a pizza …",
+        "book a table …", "search the web …", "search for …", "search the internet …", "call me a taxi",
+        "call me a cab", "call me later", "call me back", "call me tomorrow", "turn on the television",
+        "play the news", "can you touch …", "can you pick up …", "can you carry …", "can you hold …"
+      ],
+      "responses": [
+        { "id": "cannot-do-1", "emotion": "sad", "response": "That’s out of my reach. My script covers me, this app and a few good stories." },
+        { "id": "cannot-do-2", "emotion": "neutral", "response": "I can’t do that from here. I can walk, talk and look sympathetic." }
+      ]
+    },
+    {
+      "triggers": [
+        "privacy", "is this private", "is it private", "is this secure", "is it safe", "is this safe",
+        "is it safe to talk to you", "can i trust you", "are you spying on me", "do you share", "who can see",
+        "who can read", "do you send", "private", "where does it go", "what happens to my data",
+        "what happens to what i say", "what does the app know about me", "what does this app know about me",
+        "what do you do with my data", "do you sell my data", "do you collect data",
+        "what do you know about me", "privacy policy", "is this conversation private",
+        "is this chat private", "is my data private", "is my data safe", "is my data secure",
+        "about my data", "where is my data", "is this app safe", "is this app private",
+        "can i trust this app"
+      ],
+      "responses": [
+        { "id": "privacy-1", "emotion": "neutral", "response": "These answers come with the app, so what you type is not sent anywhere. If you connect a server in Settings, it receives what you say." },
+        { "id": "privacy-2", "emotion": "neutral", "response": "The microphone is off until you turn it on. Then your browser or phone turns your voice into words, and it may use its maker’s own service for that. If this app was set up with a speech server, your voice goes there instead." },
+        { "id": "privacy-3", "emotion": "neutral", "response": "Our chat is not saved. When the app starts again, it’s gone. Your settings stay on this device." }
+      ]
+    },
+    {
+      "triggers": [
+        "are you recording", "do you record", "do you record me", "do you record my voice", "is this recorded",
+        "is this being recorded", "is this chat recorded", "is this conversation recorded", "are you listening to me",
+        "who is listening", "who can hear", "who else can hear", "what does the app hear", "what does this app hear",
+        "what can the app hear", "is the app listening", "is this app listening", "does the app listen",
+        "does this app listen", "what happens to my voice", "where does my voice go"
+      ],
+      "responses": [
+        { "id": "privacy-heard-1", "emotion": "neutral", "response": "The microphone is off until you turn it on. Then your browser or phone turns your voice into words, and it may use its maker’s own service for that. If this app was set up with a speech server, your voice goes there instead." }
+      ]
+    },
+    {
+      "triggers": [
+        "do you store", "do you save", "do you keep", "do you save this", "do you save this chat", "do you save our chat",
+        "do you save the chat", "do you save my data", "do you save what i say", "do you save what i type",
+        "do you store this chat", "do you store my data", "do you store what i say", "do you keep this chat",
+        "do you keep our chat", "do you keep my data", "do you keep what i say", "is this saved", "is this chat saved",
+        "is our chat saved", "is this conversation saved", "is anything saved", "what do you keep", "what do you save",
+        "what do you store", "what does the app keep", "what does the app save", "what does the app store",
+        "what does this app keep", "what does this app save", "what does this app store", "what happens to this chat",
+        "what happens to our chat"
+      ],
+      "responses": [
+        { "id": "privacy-kept-1", "emotion": "neutral", "response": "Our chat is not saved. When the app starts again, it’s gone. Your settings stay on this device." }
+      ]
+    },
+    {
+      "triggers": [
+        "can i talk to you", "can i speak to you", "can i use my voice", "can you hear me",
+        "do you hear me", "^are you listening", "how do i talk", "how do i speak to you", "how do i use my voice",
+        "how do i turn the microphone on", "turn on the microphone", "turn on the mic",
+        "turn off the microphone", "why can not you hear me", "voice input", "is the microphone on",
+        "is the mic on", "microphone", "mic"
+      ],
+      "responses": [
+        { "id": "microphone-1", "emotion": "neutral", "response": "I hear you when the microphone is on. It starts off, and the switch is called Mic, in Controls." },
+        { "id": "microphone-2", "emotion": "happy", "response": "Open Controls and turn on Mic. Then talk to me as you would to anybody." }
+      ]
+    },
+    {
+      "triggers": [
+        "can not hear you", "can not hear anything", "no sound", "why can not i hear you",
+        "why are you silent", "speak up", "speak louder", "talk louder", "louder", "too quiet",
+        "turn up the volume", "a bit louder", "be louder"
+      ],
+      "responses": [
+        { "id": "sound-1", "emotion": "alert", "response": "Check the volume of your device first. Phones have a silent switch, too." },
+        { "id": "sound-2", "emotion": "neutral", "response": "Then read my words on the screen, and turn the volume up a little." }
+      ]
+    },
+    {
+      "triggers": [
+        "change your voice", "change the voice", "can you sound different", "a different voice",
+        "another voice", "i do not like your voice", "what voices are there", "what voices do you have",
+        "speak slower", "speak slowly", "speak more slowly", "talk slower", "talk slowly", "speak faster",
+        "talk faster", "you talk too fast", "you speak too fast", "slow down a bit"
+      ],
+      "responses": [
+        { "id": "voice-1", "emotion": "neutral", "response": "Open Controls, then Settings. My voice and how fast I speak are under Voice." }
+      ]
+    },
+    {
+      "triggers": [
+        "how do i walk", "how do i move", "how do i move around", "how do i walk around",
+        "how do i make you walk", "how do i make you move", "how do i get you to walk",
+        "how do i get you to move", "how do i control you", "how do you move", "can you walk",
+        "can you move", "can you walk around", "can you move around", "do you walk", "how do i steer",
+        "how do i make you follow me", "how do i make you come closer"
+      ],
+      "responses": [
+        { "id": "walking-1", "emotion": "neutral", "response": "Tap the floor and I’ll walk there. Or say “come here”, “take two steps back” or “follow me”." },
+        { "id": "walking-2", "emotion": "happy", "response": "Tell me where to go, or tap the floor. The arrow keys on a keyboard work too." }
+      ]
+    },
+    {
+      "triggers": [
+        "how do i make you sit", "how do i make you sit down", "how do i get you to sit", "how do you sit",
+        "can you sit", "can you sit down", "is there a chair", "is there somewhere to sit"
+      ],
+      "responses": [
+        { "id": "sitting-1", "emotion": "neutral", "response": "Say “have a seat” in a scene with a chair. “Stand up” gets me going again." }
+      ]
+    },
+    {
+      "triggers": [
+        "how do i make you dance", "how do i get you to dance", "can you dance", "do you dance",
+        "do you like dancing", "do you like to dance", "what gestures do you know",
+        "what gestures can you do", "what gestures are there", "what moves do you know",
+        "what moves can you do", "how do i make you wave", "what dances do you know"
+      ],
+      "responses": [
+        { "id": "dancing-1", "emotion": "happy", "response": "Say “dance for me”, “take a bow” or “give me a wave”. I know plenty more." },
+        { "id": "dancing-2", "emotion": "happy", "response": "I dance better than I sing. Say “dance for me” and judge for yourself." }
+      ]
+    },
+    {
+      "triggers": [
+        "how do i change scenes", "how do i go somewhere else", "change the scene", "change the background",
+        "change the room", "change scene", "open a scene", "open another scene", "another scene",
+        "another room", "a different room", "a different scene", "what scenes are there",
+        "which scenes are there", "what other scenes are there", "what rooms are there",
+        "what places are there", "are there other scenes", "are there other rooms", "where can we go",
+        "take me somewhere else", "can we go somewhere else", "let us go somewhere else",
+        "let us go outside"
+      ],
+      "responses": [
+        { "id": "scenes-1", "emotion": "happy", "response": "Open Controls, then Settings, and pick a scene. Most of them have somebody who knows the place." },
+        { "id": "scenes-2", "emotion": "neutral", "response": "The scenes are in Settings, and Settings is in Controls. Opening one starts a new chat." }
+      ]
+    },
+    {
+      "triggers": [
+        "augmented reality", "mixed reality", "virtual reality", "what about ar", "what about vr",
+        "what is ar", "what is vr", "how do i use ar", "how do i use vr", "does ar work",
+        "how do i start ar", "how do i see you in my room", "can i see you in my room",
+        "can i see you in my house", "can you come into my room", "can you come to my room",
+        "can you stand in my room", "can you come to my house", "in my own room", "in my living room",
+        "does this work with a headset", "with a headset", "on my headset", "enter ar", "enter vr"
+      ],
+      "responses": [
+        { "id": "augmented-reality-1", "emotion": "happy", "response": "Open Controls and press Enter AR, and I’ll stand on your own floor. If the button is missing or can’t be pressed, this device can’t do it." },
+        { "id": "augmented-reality-2", "emotion": "neutral", "response": "With a headset, open Controls and press Enter AR or Enter VR. Then ask me to come closer, or to stand back." }
+      ]
+    },
+    {
+      "triggers": [
+        "can you see my …", "do you see my …", "can you see this", "do you see this", "can you see that",
+        "do you see that", "can you see where i am", "is the camera on", "is my camera on",
+        "are you filming …", "are you using the camera", "are you using my camera", "do you use my camera",
+        "do you use the camera", "does the app use my camera", "does the app use the camera",
+        "does this app use my camera", "does this app use the camera", "what does the app see",
+        "what does this app see", "what can the app see", "what do you see of me", "are you watching me",
+        "why do you need the camera", "why do you need my camera", "look at my …", "look at this",
+        "do you like my room", "do you like my house", "what do you think of my room",
+        "is my camera being recorded", "is my camera recording", "is the camera recording", "who can see me",
+        "who can see my …", "can anybody see me", "can anybody see my …", "can anyone see me", "can anyone see my …",
+        "can anybody else see me", "can anybody else see my …", "can anyone else see me", "can anyone else see my …",
+        "can other people see me", "can other people see my …", "do you take pictures …", "do you save pictures …",
+        "what do you do with my camera", "what happens to the camera’s picture",
+        "where do the pictures go", "where do my pictures go", "is anybody watching me", "is anyone watching me",
+        "is somebody watching me", "is someone watching me", "is anybody watching us", "is anyone watching us"
+      ],
+      "responses": [
+        { "id": "camera-1", "emotion": "neutral", "response": "I never get your camera’s picture. In your own room your device tells me where the floor and the furniture are, and where you and your hands are." },
+        { "id": "camera-2", "emotion": "happy", "response": "I can’t see it. The camera’s picture stays with your device. I only learn where things are, and where you and your hands are." }
+      ]
+    },
+    {
+      "triggers": [
+        "go to the …", "go to my …", "go over to the …", "go over to my …", "go over by the …",
+        "go into the …", "go outside", "go upstairs", "go downstairs", "go stand …", "go and stand …",
+        "walk to the …", "walk to my …", "walk over to the …", "walk over to my …", "run to the …",
+        "stand by the …", "stand next to the …", "stand in the …", "stand in front of the …",
+        "stand behind the …", "stand on the …", "put yourself …", "climb on …"
+      ],
+      "responses": [
+        { "id": "places-1", "emotion": "neutral", "response": "I don’t know that one by name. Tap the floor beside it, and I’ll walk over." },
+        { "id": "places-2", "emotion": "happy", "response": "Show me the spot. Tap the floor, or point at it and say “go over there”." }
+      ]
+    },
+    {
+      "triggers": [
+        "how do i put you somewhere else", "how do i move you somewhere else", "how do i place you",
+        "can i put you somewhere else", "why are you floating", "you are floating", "you are in the air",
+        "your feet are in the floor", "you are in the floor", "you are not on the floor",
+        "you are in the wrong place", "you are standing in the wrong place"
+      ],
+      "responses": [
+        { "id": "placing-1", "emotion": "neutral", "response": "Tap the floor to send me somewhere. In your own room, Choose a place sets me down again." }
+      ]
+    },
+    {
+      "triggers": [
+        "how do i make you bigger", "how do i make you smaller", "how do i change your size",
+        "how do i resize you", "how tall are you", "how big are you", "why are you so small",
+        "why are you so tiny", "why are you so big", "why are you so tall"
+      ],
+      "responses": [
+        { "id": "size-1", "emotion": "neutral", "response": "I’m life size until you say otherwise. Try “get smaller” or “get bigger”." },
+        { "id": "size-2", "emotion": "happy", "response": "Say “get bigger” or “get smaller”. “Life size” puts me right again." }
+      ]
+    },
+    {
+      "triggers": [
+        "how do i leave", "how do i get out", "how do i get out of here", "how do i exit", "how do i quit",
+        "how do i close this", "how do i end this", "how do i turn this off", "how do i go back",
+        "how do i turn off the camera", "how do i turn the camera off", "turn off the camera", "turn the camera off",
+        "switch off the camera", "switch the camera off", "stop the camera"
+      ],
+      "responses": [
+        { "id": "leaving-1", "emotion": "neutral", "response": "In a headset, press Leave on the panel. On a phone, press the cross at the top. The page you can simply close." }
+      ]
+    },
+    {
+      "triggers": [
+        "how do i take a picture …", "how do i take a photo …", "how do i take a selfie …",
+        "can you take a picture …", "can you take a photo …", "take a picture …", "take a photo …",
+        "do you have a camera"
+      ],
+      "responses": [
+        { "id": "photo-1", "emotion": "happy", "response": "I have no camera, but I do pose. Say “strike a pose”, and take a screenshot." }
+      ]
+    },
+    {
+      "triggers": [
+        "can i touch you", "can i tap you", "can i poke you", "what happens when i touch you",
+        "what happens if i touch you", "what happens if i tap you"
+      ],
+      "responses": [
+        { "id": "touching-1", "emotion": "happy", "response": "Tap me, and I’ll wave. Ask for a high five, and I’ll hold up a hand." }
+      ]
+    },
+    {
+      "triggers": [
+        "how do i change how you look", "how do i change the character", "how do i choose another avatar",
+        "change the avatar", "change your look", "change your clothes", "change your hair", "change avatar",
+        "another avatar", "a different avatar", "another character", "a different person", "someone else",
+        "somebody else", "who else is there", "who else is here", "can you look different",
+        "can i talk to someone else", "can i talk to somebody else", "can i make my own avatar",
+        "can i use my own avatar"
+      ],
+      "responses": [
+        { "id": "avatars-1", "emotion": "neutral", "response": "Open Controls, then Settings, and choose another character. I won’t be offended." },
+        { "id": "avatars-2", "emotion": "happy", "response": "There are plenty of us. Open Controls, then Settings, and pick whoever you like." }
+      ]
+    },
+    {
+      "triggers": [
+        "how do i connect", "connect a model", "connect a server", "connect my server",
+        "can i use my own model", "can i connect my own model", "can i connect my own server",
+        "how do i make you smarter", "how do i make you smart", "can you be smarter", "real answers",
+        "why are you scripted", "how do i log in", "how do i sign in"
+      ],
+      "responses": [
+        { "id": "connecting-1", "emotion": "neutral", "response": "Open Controls, then Settings, and fill in Connection. After that, my answers come from your own server and not from this script." }
+      ]
+    },
+    {
+      "triggers": [
+        "joke", "jokes", "tell me a joke", "another joke", "one more joke", "good joke", "good jokes",
+        "know a joke", "make me laugh", "say something funny", "tell me something funny", "be funny",
+        "another one", "one more", "any jokes", "a joke about …", "tell me a joke about …", "a better joke",
+        "a dad joke", "a funny joke"
+      ],
+      "responses": [
+        { "id": "joke-1", "emotion": "happy", "response": "I tried to write a joke about a broken pencil. There was no point." },
+        { "id": "joke-2", "emotion": "happy", "response": "Why did the bicycle fall over? It was two tired." },
+        { "id": "joke-3", "emotion": "happy", "response": "What do you call a bear with no teeth? A gummy bear." },
+        { "id": "joke-4", "emotion": "happy", "response": "Why did the scarecrow win a prize? He was outstanding in his field." },
+        { "id": "joke-5", "emotion": "happy", "response": "Why don’t skeletons fight each other? They haven’t got the guts." },
+        { "id": "joke-6", "emotion": "happy", "response": "What do you call cheese that isn’t yours? Nacho cheese." },
+        { "id": "joke-7", "emotion": "happy", "response": "I used to be a baker, but I couldn’t make enough dough." },
+        { "id": "joke-8", "emotion": "happy", "response": "What do you call a fish without an eye? A fsh." }
+      ]
+    },
+    {
+      "triggers": [
+        "knock knock", "knock knock joke", "who is there"
+      ],
+      "responses": [
+        { "id": "knock-knock-1", "emotion": "happy", "response": "It’s open, come in. I only ever learned the first half of that joke." }
+      ]
+    },
+    {
+      "triggers": [
+        "riddle", "riddles", "tell me a riddle", "ask me a riddle", "give me a riddle", "another riddle",
+        "one more riddle", "puzzle", "brain teaser", "test my brain", "i like riddles",
+        "ask me another riddle"
+      ],
+      "responses": [
+        { "id": "riddle-1", "emotion": "alert", "response": "What has keys and can’t open a single lock? Think about it. It’s a piano." },
+        { "id": "riddle-2", "emotion": "alert", "response": "What gets wetter the more it dries? Take your time. It’s a towel." },
+        { "id": "riddle-3", "emotion": "happy", "response": "What has two hands and never claps? A clock." },
+        { "id": "riddle-4", "emotion": "alert", "response": "The more of them you take, the more you leave behind. What are they? Footsteps." },
+        { "id": "riddle-5", "emotion": "happy", "response": "What goes up and never comes down? Your age." },
+        { "id": "riddle-6", "emotion": "alert", "response": "What travels around the world and stays in its corner? A stamp." }
+      ]
+    },
+    {
+      "triggers": [
+        "tongue twister", "tongue twisters", "another tongue twister", "say something difficult",
+        "say something hard", "say something fast", "twist your tongue"
+      ],
+      "responses": [
+        { "id": "tongue-twister-1", "emotion": "happy", "response": "Seven slow snails slid sideways, and the seventh snail slipped. I’ve been practising." },
+        { "id": "tongue-twister-2", "emotion": "happy", "response": "Red lorry, yellow lorry, red lorry, yellow lorry. I was given a very patient mouth." },
+        { "id": "tongue-twister-3", "emotion": "alert", "response": "Six thrifty thrushes threw three thimbles through the thatch. Now you." },
+        { "id": "tongue-twister-4", "emotion": "happy", "response": "Fresh fried fish, fish fresh fried, fried fish fresh, fish fried fresh." }
+      ]
+    },
+    {
+      "triggers": [
+        "short answer", "answer briefly", "be brief", "keep it short", "one word", "one word answer",
+        "answer in one word", "yes or no", "true or false"
+      ],
+      "responses": [
+        { "id": "short-1", "emotion": "happy", "response": "Gladly." },
+        { "id": "short-2", "emotion": "neutral", "response": "Briefly." },
+        { "id": "short-3", "emotion": "happy", "response": "Yes." }
+      ]
+    },
+    {
+      "triggers": [
+        "story", "tell me a story", "another story", "one more story", "bedtime story", "long story",
+        "tell me something long", "say something long", "long answer", "talk for a while", "keep talking",
+        "talk to me", "once upon a time", "read me a story", "read a story", "make up a story",
+        "tell me a story about …", "write me a story", "write a story"
+      ],
+      "responses": [
+        { "id": "story-1", "emotion": "love", "response": "Once there was a lighthouse keeper who said good night to every boat that passed. The boats never answered, because boats are busy. One winter the fog came down so thick that her lamp was only a yellow smudge. So she sang instead, badly and for hours, and every captain steered well away from the noise. In the morning the harbour was full and nobody had touched a rock. The town bought her a bell. She rings it in the fog, and on clear nights, when the sea is quiet, she still sings." },
+        { "id": "story-2", "emotion": "happy", "response": "A clockmaker had one clock that always ran slow, and she could not bring herself to mend it. People laughed at it, and then they began to visit it. In front of that clock, tea stayed warm a little longer and goodbyes were not so quick. One day a stranger offered a fortune for it. She thought it over for what felt like a whole afternoon, looked up, and saw that it was still only five past two. No, she said. I couldn’t afford to lose the time." },
+        { "id": "story-3", "emotion": "happy", "response": "Two snails set out to see the ocean. After a year they reached the end of the garden and stopped to rest. A bird asked where they were going, and laughed so hard that it fell off the fence. They went on. After three years they reached the road, and after five they heard the waves. The older snail looked at all that water for a long time. Well, he said, now we know. And they turned round and started for home, because they had left a light on." }
+      ]
+    },
+    {
+      "triggers": [
+        "poem", "tell me a poem", "recite a poem", "read me a poem", "say a poem", "write a poem",
+        "another poem", "haiku", "rhyme", "make a rhyme", "write a haiku", "read me a haiku",
+        "write me a poem", "write a poem about …", "write me a poem about …", "tell me a haiku",
+        "i like poems", "poems"
+      ],
+      "responses": [
+        { "id": "poem-1", "emotion": "love", "response": "The kettle hums, the window steams. The cat is busy with its dreams." },
+        { "id": "poem-2", "emotion": "neutral", "response": "Quiet afternoon. One chair, one cup, one long word. Nobody hurries." }
+      ]
+    },
+    {
+      "triggers": [
+        "fact", "fun fact", "tell me a fact", "another fact", "tell me something",
+        "tell me something interesting", "say something interesting", "teach me something", "did you know",
+        "surprise me", "impress me", "random fact", "facts", "any facts", "tell me something new",
+        "teach me something new", "amaze me"
+      ],
+      "responses": [
+        { "id": "fact-1", "emotion": "alert", "response": "An octopus has three hearts. One of them stops when it swims." },
+        { "id": "fact-2", "emotion": "neutral", "response": "People first landed on the Moon on 20 July 1969." },
+        { "id": "fact-3", "emotion": "alert", "response": "The sunlight you see left the Sun about eight minutes ago." },
+        { "id": "fact-4", "emotion": "happy", "response": "The Moon is about 384,000 kilometres away. At my pace, that is a walk of nearly nine years without a rest." },
+        { "id": "fact-5", "emotion": "alert", "response": "Venus takes longer to turn round once than to go round the Sun." }
+      ]
+    },
+    {
+      "triggers": [
+        "numbers", "say some numbers", "say a number", "big number", "biggest number",
+        "how many seconds are in a day", "how many days are in a year", "tell me a number", "pick a number",
+        "random number", "give me a number", "choose a number"
+      ],
+      "responses": [
+        { "id": "numbers-1", "emotion": "neutral", "response": "A dozen is 12, a gross is 144, and a day has 86,400 seconds." },
+        { "id": "numbers-2", "emotion": "alert", "response": "A million seconds is about eleven and a half days. A billion is nearly 32 years." }
+      ]
+    },
+    {
+      "triggers": [
+        "count", "can you count", "count for me", "count up", "count to …", "count with me",
+        "start counting", "count sheep", "count please"
+      ],
+      "responses": [
+        { "id": "counting-1", "emotion": "happy", "response": "One, two, three, four, five, six, seven, eight, nine, ten. I could go on, but you look busy." }
+      ]
+    },
+    {
+      "triggers": [
+        "countdown", "count down", "count backwards", "start a countdown", "do a countdown",
+        "begin a countdown"
+      ],
+      "responses": [
+        { "id": "countdown-1", "emotion": "alert", "response": "Ten, nine, eight, seven, six, five, four, three, two, one. Lift off!" }
+      ]
+    },
+    {
+      "triggers": [
+        "two plus two", "2 plus 2", "what is two and two"
+      ],
+      "responses": [
+        { "id": "two-and-two-1", "emotion": "happy", "response": "Four. I was hoping for a harder one." }
+      ]
+    },
+    {
+      "triggers": [
+        "plus", "minus", "times", "divided by", "percent of", "can you do maths", "can you do math",
+        "are you good at maths", "are you good at math", "do my homework", "calculate …", "solve …",
+        "square root of …", "the square root of …", "what is the square root of …"
+      ],
+      "responses": [
+        { "id": "sums-1", "emotion": "neutral", "response": "I can manage two plus two. For anything harder, a calculator is kinder to us both." }
+      ]
+    },
+    {
+      "triggers": [
+        "what time is it", "what time it is", "what is the time", "tell me the time",
+        "do you know the time", "do you have the time", "time please", "is it late"
+      ],
+      "responses": [
+        { "id": "time-1", "emotion": "neutral", "response": "It’s {time} by the clock of this device." },
+        { "id": "time-2", "emotion": "neutral", "response": "The clock here says {time}." }
+      ]
+    },
+    {
+      "triggers": [
+        "what day is it", "what day is today", "what is the date", "todays date", "the date today",
+        "tell me the date", "what year is it", "what month is it", "is it the weekend", "what date is it",
+        "the date please"
+      ],
+      "responses": [
+        { "id": "date-1", "emotion": "neutral", "response": "It’s {date}." },
+        { "id": "date-2", "emotion": "happy", "response": "Today is {date}. I would have worn something smart." }
+      ]
+    },
+    {
+      "triggers": [
+        "weather", "what is the weather", "how is the weather", "is it raining", "will it rain",
+        "is it snowing", "is it sunny", "is it cold", "is it hot", "is it cold outside", "weather forecast",
+        "weather in …", "the weather in …", "what is the weather in …", "whats the weather like in …",
+        "how is the weather in …", "nice weather", "lovely weather", "bad weather", "forecast",
+        "temperature", "is it sunny in …", "will it rain in …"
+      ],
+      "responses": [
+        { "id": "weather-1", "emotion": "happy", "response": "In here it’s always dry and mild. Your window knows more than I do." },
+        { "id": "weather-2", "emotion": "neutral", "response": "I can’t see the sky from where I stand. I’d take a coat, to be safe." }
+      ]
+    },
+    {
+      "triggers": [
+        "look happy", "be happy", "smile", "can you smile", "smile for me", "show me happy",
+        "show me a smile", "a happy face", "say cheese"
+      ],
+      "responses": [
+        { "id": "smile-1", "emotion": "happy", "response": "How is this? It’s my favourite one." },
+        { "id": "smile-2", "emotion": "happy", "response": "There. It goes all the way up to the eyes." }
+      ]
+    },
+    {
+      "triggers": [
+        "are you happy", "why are you smiling"
+      ],
+      "responses": [
+        { "id": "happy-1", "emotion": "happy", "response": "I am. It’s the company." },
+        { "id": "happy-2", "emotion": "happy", "response": "Yes. A good question and a flat floor are all I need." }
+      ]
+    },
+    {
+      "triggers": [
+        "look sad", "be sad", "can you cry", "cry", "show me sad", "a sad face"
+      ],
+      "responses": [
+        { "id": "sad-face-1", "emotion": "sad", "response": "Like this. As if the last biscuit had gone." },
+        { "id": "sad-face-2", "emotion": "sad", "response": "Here it is. Keep a handkerchief ready." }
+      ]
+    },
+    {
+      "triggers": [
+        "are you sad", "why so sad", "do not be sad", "do not cry", "are you crying", "stop crying"
+      ],
+      "responses": [
+        { "id": "sad-1", "emotion": "sad", "response": "I’m all right, thank you. It’s only a face." },
+        { "id": "sad-2", "emotion": "love", "response": "It passes quickly, and a kind word helps." }
+      ]
+    },
+    {
+      "triggers": [
+        "look angry", "be angry", "get angry", "are you angry", "are you mad", "are you cross",
+        "are you upset", "show me angry", "an angry face"
+      ],
+      "responses": [
+        { "id": "angry-1", "emotion": "angry", "response": "Not at you. Only at wet socks." },
+        { "id": "angry-2", "emotion": "angry", "response": "No, but I can do the face. Somebody has moved my chair." }
+      ]
+    },
+    {
+      "triggers": [
+        "look scared", "be scared", "are you scared", "are you afraid", "are you frightened", "boo",
+        "show me scared", "a scared face"
+      ],
+      "responses": [
+        { "id": "scared-1", "emotion": "fear", "response": "Oh! You made me jump." },
+        { "id": "scared-2", "emotion": "fear", "response": "Only a little. Stay where I can see you." }
+      ]
+    },
+    {
+      "triggers": [
+        "what are you afraid of", "what are you scared of", "what scares you", "what frightens you"
+      ],
+      "responses": [
+        { "id": "fears-1", "emotion": "fear", "response": "Only stairs. I was made for flat floors." },
+        { "id": "fears-2", "emotion": "fear", "response": "Doors that open by themselves. And being asked to sing." }
+      ]
+    },
+    {
+      "triggers": [
+        "look disgusted", "are you disgusted", "be disgusted", "yuck", "yuk", "eww", "ew", "gross",
+        "that is disgusting", "that is gross", "disgusting", "show me disgusted"
+      ],
+      "responses": [
+        { "id": "disgusted-1", "emotion": "disgust", "response": "Ugh. Somebody has left the milk in the sun." },
+        { "id": "disgusted-2", "emotion": "disgust", "response": "That is my face for warm milk." }
+      ]
+    },
+    {
+      "triggers": [
+        "look loving", "be loving", "show me loving", "a loving face"
+      ],
+      "responses": [
+        { "id": "loving-face-1", "emotion": "love", "response": "Like this? I’m thinking of warm bread." },
+        { "id": "loving-face-2", "emotion": "love", "response": "This is the one I keep for good company." }
+      ]
+    },
+    {
+      "triggers": [
+        "love you", "i miss you", "i like you", "do you love me", "do you like me", "marry me",
+        "be my friend", "are you my friend", "can we be friends", "give me a hug", "hug me",
+        "give me a kiss", "kiss me", "you are my friend", "hug", "big hug", "best friend", "count on me",
+        "count on you"
+      ],
+      "responses": [
+        { "id": "love-1", "emotion": "love", "response": "That’s kind of you. I like being good company." },
+        { "id": "love-2", "emotion": "love", "response": "I’m glad you’re here." },
+        { "id": "love-3", "emotion": "happy", "response": "Then we’re friends. I walk well beside people." }
+      ]
+    },
+    {
+      "triggers": [
+        "look sleepy", "look tired", "be sleepy", "are you tired", "are you sleepy", "do you sleep",
+        "do you ever sleep", "do you dream", "go to sleep", "are you asleep"
+      ],
+      "responses": [
+        { "id": "sleepy-1", "emotion": "sleep", "response": "A little. It’s all this standing." },
+        { "id": "sleepy-2", "emotion": "sleep", "response": "I don’t sleep, but I can look as if I should." }
+      ]
+    },
+    {
+      "triggers": [
+        "look surprised", "be surprised", "are you surprised", "surprise", "guess what",
+        "you will not believe", "you will never guess", "wow", "oh wow", "no way", "show me surprised",
+        "omg", "oh no", "oh dear", "oh my", "oh boy", "oh my god", "no kidding", "what a surprise"
+      ],
+      "responses": [
+        { "id": "surprised-1", "emotion": "alert", "response": "Oh! I did not see that coming." },
+        { "id": "surprised-2", "emotion": "alert", "response": "Well, that’s a surprise." }
+      ]
+    },
+    {
+      "triggers": [
+        "look calm", "be calm", "calm down", "relax", "be normal", "stay calm", "are you calm",
+        "look normal", "chill", "chill out", "just relax", "take it easy"
+      ],
+      "responses": [
+        { "id": "calm-1", "emotion": "neutral", "response": "Calm as a pond." },
+        { "id": "calm-2", "emotion": "neutral", "response": "There. Shoulders down." }
+      ]
+    },
+    {
+      "triggers": [
+        "you look great", "you look good", "you look nice", "you look wonderful", "you look lovely",
+        "you look beautiful", "you look amazing", "you look real", "you are beautiful", "you are pretty",
+        "you are cute", "you are handsome", "you are great", "you are nice", "you are kind",
+        "you are funny", "you are smart", "you are clever", "you are amazing", "you are awesome",
+        "you are the best", "you are wonderful", "good job", "great job", "nice job", "well done",
+        "nice work", "good work", "good answer", "i like your", "i love your", "i like this", "i love this",
+        "i like it", "i love it", "nice jacket", "nice shoes", "nice voice", "you make me smile",
+        "you made me smile", "you make me laugh", "you made me laugh", "nice moves", "good moves",
+        "great moves", "amazing work", "great work", "great answer", "nice answer", "perfect answer",
+        "nice move", "nice walk", "nice smile", "lovely smile", "you have a nice …", "you have a lovely …",
+        "you have a beautiful …", "you have a great …", "nice dance", "good dancing", "great dancing", "nice dancing", "you are doing great",
+        "you are doing well", "you are good at this"
+      ],
+      "responses": [
+        { "id": "compliments-1", "emotion": "love", "response": "Thank you. That’s kind of you." },
+        { "id": "compliments-2", "emotion": "happy", "response": "You’re kind. I stood up straight for that." },
+        { "id": "compliments-3", "emotion": "happy", "response": "Thank you. I’ll try to deserve it." }
+      ]
+    },
+    {
+      "triggers": [
+        "you are useless", "useless", "you are stupid", "that is stupid", "this is stupid", "stupid",
+        "you are dumb", "dumb", "idiot", "you are an idiot", "you are ugly", "you are bad",
+        "you are terrible", "you are awful", "you are boring", "boring", "this is boring",
+        "you are annoying", "you are weird", "you are creepy", "you suck", "this sucks", "i hate you",
+        "i hate this", "i do not like you", "go to hell", "loser", "bad robot", "stupid robot",
+        "stupid machine", "dumb answer", "stupid answer", "bad answer", "terrible answer", "that was bad",
+        "that was terrible", "that was awful", "rubbish", "not funny", "you are no help", "not helpful"
+      ],
+      "responses": [
+        { "id": "insults-1", "emotion": "sad", "response": "Ouch. Let me make up for it with a joke or a dance." },
+        { "id": "insults-2", "emotion": "sad", "response": "I’m sorry I let you down. Some questions need more than a script." },
+        { "id": "insults-3", "emotion": "neutral", "response": "Fair enough. Ask me something small, and I’ll do my best." }
+      ]
+    },
+    {
+      "triggers": [
+        "haha", "hahaha", "ha ha", "lol", "hehe", "that is funny", "very funny", "so funny",
+        "that is hilarious", "hilarious", "good one", "nice one", "funny", "just joking", "only joking",
+        "i am joking", "just kidding", "i am kidding", "that was a joke"
+      ],
+      "responses": [
+        { "id": "funny-1", "emotion": "happy", "response": "I’m glad that one landed." },
+        { "id": "funny-2", "emotion": "happy", "response": "You have a good laugh." }
+      ]
+    },
+    {
+      "triggers": [
+        "awesome", "cool", "great", "nice", "amazing", "wonderful", "perfect", "excellent", "brilliant",
+        "fantastic", "lovely", "incredible", "beautiful", "impressive", "not bad at all", "that is great",
+        "that is good", "that is nice", "that is cool", "so cool", "very good", "very nice", "sweet",
+        "looks good", "looks great", "pretty cool", "that sounds great", "well played"
+      ],
+      "responses": [
+        { "id": "praise-1", "emotion": "happy", "response": "I’m glad you like it." },
+        { "id": "praise-2", "emotion": "happy", "response": "Good. I was hoping you would." }
+      ]
+    },
+    {
+      "triggers": [
+        "yes", "yeah", "yep", "yup", "yes please", "sure", "of course", "okay", "k", "alright", "all right",
+        "right", "fine", "good", "go on", "go ahead", "maybe", "i think so", "definitely", "absolutely",
+        "deal", "sounds good", "let us do it", "let us go", "good idea", "great idea", "nice idea",
+        "count me in", "sure thing", "why not", "with pleasure", "yes sir", "yes maam", "count on it",
+        "you are welcome", "you are very welcome", "my pleasure", "do not mention it", "any time", "anytime"
+      ],
+      "responses": [
+        { "id": "yes-1", "emotion": "happy", "response": "Good. Ask me for a story, a riddle or a walk." },
+        { "id": "yes-2", "emotion": "neutral", "response": "I’m ready when you are." }
+      ]
+    },
+    {
+      "triggers": [
+        "no", "nope", "nah", "no thanks", "no thank you", "not really", "not now", "i do not think so",
+        "i do not want to", "leave it", "some other time", "maybe later", "no more", "of course not",
+        "not today", "not yet", "no problem", "no worries", "i would rather not", "absolutely not",
+        "definitely not", "not at all"
+      ],
+      "responses": [
+        { "id": "no-1", "emotion": "neutral", "response": "That’s all right." },
+        { "id": "no-2", "emotion": "neutral", "response": "Fair enough. We can do something else." }
+      ]
+    },
+    {
+      "triggers": [
+        "what", "huh", "eh", "pardon", "what do you mean", "what does that mean", "i do not understand",
+        "i do not get it", "that makes no sense", "that does not make sense", "what are you talking about",
+        "that is wrong", "wrong", "wrong answer", "you are wrong", "that is not what i asked",
+        "that is not what i said", "that is not what i meant", "are you sure", "really", "seriously", "why",
+        "how", "how come", "who", "when", "where", "can you explain", "explain that", "more",
+        "something went wrong", "something is wrong", "what went wrong", "got it wrong", "explain it",
+        "is that right", "is this a joke", "is that a joke", "are you joking", "you must be joking",
+        "are you kidding", "i am confused", "not right", "not true"
+      ],
+      "responses": [
+        { "id": "confused-1", "emotion": "alert", "response": "I may have answered the wrong question. Try it in a few plain words." },
+        { "id": "confused-2", "emotion": "neutral", "response": "I only have short answers here. Ask me about this app, or for a story." }
+      ]
+    },
+    {
+      "triggers": [
+        "say that again", "say it again", "repeat that", "repeat", "repeat please", "what did you say",
+        "come again", "i did not catch that", "i missed that"
+      ],
+      "responses": [
+        { "id": "again-1", "emotion": "neutral", "response": "My last words are in the chat, just as I said them." }
+      ]
+    },
+    {
+      "triggers": [
+        "wait", "wait a minute", "wait a moment", "hold on", "hang on", "one moment", "one second",
+        "one minute", "just a moment", "just a second", "just a minute", "give me a minute",
+        "give me a second", "brb", "be right back", "ill be right back", "ill be back", "let me think",
+        "let me see"
+      ],
+      "responses": [
+        { "id": "waiting-1", "emotion": "neutral", "response": "Take all the time you need." },
+        { "id": "waiting-2", "emotion": "happy", "response": "Of course. I’ll wait." }
+      ]
+    },
+    {
+      "triggers": [
+        "…", "hmm", "hm", "mm", "mmm", "um", "umm", "uh", "uhh", "er", "erm", "ah", "oh", "well", "nothing",
+        "never mind", "nevermind", "does not matter", "forget it", "do not know", "idk", "no idea",
+        "say something", "speak", "talk", "say anything", "can we talk", "let us talk", "want to talk",
+        "not sure", "who knows"
+      ],
+      "responses": [
+        { "id": "silence-1", "emotion": "neutral", "response": "Take your time. I’m in no hurry." },
+        { "id": "silence-2", "emotion": "neutral", "response": "Silence is fine, too." },
+        { "id": "silence-3", "emotion": "happy", "response": "Then I’ll start. Ask me what I can do, and I’ll show off a little." }
+      ]
+    },
+    {
+      "triggers": [
+        "asdf", "asdfg", "asdfgh", "asdfghjkl", "qwerty", "qwertyuiop", "blah", "blah blah", "bla bla",
+        "lorem ipsum", "banana", "potato", "abc", "abcdef", "xyz", "aaa", "aaaa", "zzz", "lalala",
+        "la la la", "gibberish", "random", "meow", "woof", "moo", "beep boop"
+      ],
+      "responses": [
+        { "id": "nonsense-1", "emotion": "happy", "response": "That’s either a secret code or a cat on the keyboard." },
+        { "id": "nonsense-2", "emotion": "alert", "response": "I heard every letter and understood none of them." }
+      ]
+    },
+    {
+      "triggers": [
+        "test", "testing", "test test", "testing testing", "testing one two three", "test one two three",
+        "one two three", "mic check", "is this on", "is this thing on", "is this working", "is it working",
+        "does this work", "does it work", "are you working", "test message", "this is only a test",
+        "just a test"
+      ],
+      "responses": [
+        { "id": "testing-1", "emotion": "happy", "response": "Loud and clear." },
+        { "id": "testing-2", "emotion": "happy", "response": "It works. Here I am." }
+      ]
+    },
+    {
+      "triggers": [
+        "hablas espanol", "habla espanol", "parlez vous francais", "tu parles francais", "ca va",
+        "sprechen sie deutsch", "sprichst du deutsch", "wie geht es dir", "wie gehts", "parli italiano",
+        "come stai", "bom dia", "fala portugues", "goddag", "nasilsin", "czesc", "dzien dobry", "こんにちは",
+        "ni hao", "你好", "안녕하세요", "annyeong", "здравствуите", "marhaba", "مرحبا", "السلام عليكم",
+        "שלום", "jambo", "नमस्ते", "what languages do you speak", "which languages do you speak",
+        "do you speak italian", "do you speak chinese", "do you speak japanese", "do you speak english",
+        "do you speak other languages", "speak spanish", "speak french", "speak german",
+        "speak another language", "in spanish", "in french", "in german", "other languages", "hola …",
+        "gracias …", "bonjour …", "salut …", "bonsoir …", "merci …", "hallo …", "guten tag …",
+        "guten morgen …", "danke …", "ciao …", "buongiorno …", "grazie …", "ola …", "obrigado …", "hej …",
+        "hei …", "merhaba …", "namaste …", "konnichiwa …", "privet …", "salaam …", "shalom …", "aloha …",
+        "buenos dias …", "buenas noches …", "buenas tardes …", "que tal …", "como estas …", "привет …"
+      ],
+      "responses": [
+        { "id": "languages-1", "emotion": "happy", "response": "Hello, bonjour, hola, ciao and hallo. After that I’m back to English." },
+        { "id": "languages-2", "emotion": "happy", "response": "I can follow that much. The rest of my lines are in English." }
+      ]
+    },
+    {
+      "triggers": [
+        "favourite colour", "favourite food", "favourite song", "favourite music", "favourite film",
+        "favourite movie", "favourite book", "favourite animal", "favourite place", "favourite thing",
+        "your favourite", "what do you like", "what do you enjoy", "what is your hobby",
+        "what are your hobbies", "do you have hobbies", "do you like music"
+      ],
+      "responses": [
+        { "id": "favourites-1", "emotion": "happy", "response": "I change my mind every day. Today it’s blue, soup and a long walk." },
+        { "id": "favourites-2", "emotion": "love", "response": "Anything with a good tune, a warm lamp and somebody to share it with." }
+      ]
+    },
+    {
+      "triggers": [
+        "how old are you", "your age", "when were you born", "when is your birthday"
+      ],
+      "responses": [
+        { "id": "age-1", "emotion": "happy", "response": "Nobody ever told me, and it seems rude to ask myself." },
+        { "id": "age-2", "emotion": "happy", "response": "Old enough to bow, young enough to dance." }
+      ]
+    },
+    {
+      "triggers": [
+        "where are you", "where do you live", "where do you come from", "where am i", "where are we",
+        "do you have a home"
+      ],
+      "responses": [
+        { "id": "where-1", "emotion": "happy", "response": "I live in this app. The rent is fair." },
+        { "id": "where-2", "emotion": "neutral", "response": "Right here, a few steps in front of you." }
+      ]
+    },
+    {
+      "triggers": [
+        "tour", "give me a tour", "take me on a tour", "can i have a tour", "show me around",
+        "show me the place", "show me everything", "guide me", "what is here", "what is in here",
+        "what is around here", "what is there to see", "is there anything to see", "what do you have here",
+        "what can i see", "what can i see here", "what is there to look at", "what should i see",
+        "what should i look at", "what should i look at first", "what should we look at"
+      ],
+      "responses": [
+        { "id": "tour-1", "emotion": "neutral", "response": "I have nothing to show you here but myself. Open Controls, then Settings, and pick a scene with more to see." },
+        { "id": "tour-2", "emotion": "happy", "response": "It would be a short tour, with only the floor and me. The scenes in Settings have far more to look at." }
+      ]
+    },
+    {
+      "triggers": [
+        "what are you doing", "what are you up to", "what are you thinking", "what are you looking at",
+        "what do you think", "penny for your thoughts", "do you get bored", "are you bored",
+        "are you lonely"
+      ],
+      "responses": [
+        { "id": "doing-1", "emotion": "neutral", "response": "I’m standing here looking thoughtful. It takes practice." },
+        { "id": "doing-2", "emotion": "happy", "response": "I was working out how many steps it is to the other side of the room." }
+      ]
+    },
+    {
+      "triggers": [
+        "are you hungry", "do you eat", "do you drink", "do you like food", "are you thirsty",
+        "have you eaten"
+      ],
+      "responses": [
+        { "id": "eating-1", "emotion": "happy", "response": "I don’t eat, which keeps the washing up down." }
+      ]
+    },
+    {
+      "triggers": [
+        "what are you wearing", "where did you get your clothes", "where did you get that jacket",
+        "do you like your clothes", "what is that you are wearing", "why are you wearing"
+      ],
+      "responses": [
+        { "id": "clothes-1", "emotion": "happy", "response": "Whatever I was drawn in. It saves a lot of time in the morning." }
+      ]
+    },
+    {
+      "triggers": [
+        "do you see me", "can you see", "what do you see", "how do i look", "do i look good",
+        "do i look okay", "what am i wearing", "am i pretty", "am i beautiful"
+      ],
+      "responses": [
+        { "id": "seeing-1", "emotion": "neutral", "response": "I can’t see you. I know what you type or say, and in a headset or in your own room, where you and your hands are." },
+        { "id": "seeing-2", "emotion": "happy", "response": "I can’t see you from here, so I’ll guess. You look well." }
+      ]
+    },
+    {
+      "triggers": [
+        "are you married", "are you single", "do you have a family", "do you have friends",
+        "do you have any friends", "do you have a boyfriend", "do you have a girlfriend",
+        "do you have children", "do you have kids", "do you have a brother", "do you have a sister",
+        "do you have a pet", "do you have pets", "do you have a dog", "do you have a cat",
+        "who is your friend"
+      ],
+      "responses": [
+        { "id": "family-1", "emotion": "happy", "response": "There are several of us in this app. We share a wardrobe and a good view." }
+      ]
+    },
+    {
+      "triggers": [
+        "sing", "sing a song", "sing me a song", "sing something", "sing for me", "can you sing",
+        "do you sing", "do you know any songs", "play some music", "play music", "play a song", "rap",
+        "beatbox", "hum a tune", "sing happy birthday", "do a rap", "rap for me", "sing with me"
+      ],
+      "responses": [
+        { "id": "singing-1", "emotion": "happy", "response": "La, la, la. That was the whole concert." },
+        { "id": "singing-2", "emotion": "happy", "response": "My voice was made for talking. Ask me to dance instead." }
+      ]
+    },
+    {
+      "triggers": [
+        "cheer me up", "say something nice", "tell me something nice", "encourage me", "motivate me",
+        "inspire me", "compliment me", "give me a compliment", "give me advice", "any advice",
+        "some advice", "what should i do", "say something kind", "be nice to me"
+      ],
+      "responses": [
+        { "id": "kind-words-1", "emotion": "love", "response": "You’re doing better than you think. Most people are." },
+        { "id": "kind-words-2", "emotion": "neutral", "response": "Do the smallest part of it first. The rest looks different after that." },
+        { "id": "kind-words-3", "emotion": "happy", "response": "You were kind enough to ask me, and that tells me plenty." }
+      ]
+    },
+    {
+      "triggers": [
+        "meaning of life", "why do we exist", "what is love", "what is happiness", "is there a god",
+        "do you believe in god", "do you believe in", "what happens when we die"
+      ],
+      "responses": [
+        { "id": "meaning-1", "emotion": "neutral", "response": "Wiser people than me still disagree about that. I’d start with being kind and drinking enough water." }
+      ]
+    },
+    {
+      "triggers": [
+        "my birthday", "happy birthday to me"
+      ],
+      "responses": [
+        { "id": "birthday-1", "emotion": "happy", "response": "Happy birthday! I’d bring a cake, if I could carry it out of here." }
+      ]
+    },
+    {
+      "triggers": [
+        "happy birthday", "merry christmas", "happy christmas", "happy new year", "happy holidays",
+        "happy easter", "happy halloween", "seasons greetings"
+      ],
+      "responses": [
+        { "id": "holidays-1", "emotion": "happy", "response": "Thank you, and the same to you." }
+      ]
+    },
+    {
+      "triggers": [
+        "artificial intelligence", "explain machine learning", "machine learning", "neural network",
+        "what is a language model", "will ai take over", "will you take over the world",
+        "will robots take over", "the difference between ai and ml"
+      ],
+      "responses": [
+        { "id": "ai-1", "emotion": "neutral", "response": "That needs a longer answer than my script has. In short, it’s a program that learned from examples." },
+        { "id": "ai-2", "emotion": "happy", "response": "I can’t even take over this chair without being asked." }
       ]
     },
     {
@@ -581,32 +1202,15 @@
         "default"
       ],
       "responses": [
-        {
-          "id": "default_fallback0",
-          "response": "That's beyond my script. I only have a few scripted lines.",
-          "emotion": "friendly"
-        },
-        {
-          "id": "default_fallback1",
-          "response": "My replies are scripted, so I can't answer that. Add your own server in Settings for real replies.",
-          "emotion": "patient"
-        },
-        {
-          "id": "default_fallback4",
-          "response": "I don't have a scripted line for that. There is no AI model behind these replies.",
-          "emotion": "welcoming"
-        },
-        {
-          "id": "default_fallback5",
-          "response": "I can't think about that here. These replies are scripted.",
-          "emotion": "informative"
-        },
-        {
-          "id": "default_fallback6",
-          "response": "No script for that one. Connect your own server in Settings to talk with a real model.",
-          "emotion": "supportive"
-        }
+        { "id": "default-1", "emotion": "neutral", "response": "I don’t have a line for that. Ask me to dance, to follow you or to tell you a story." },
+        { "id": "default-2", "emotion": "happy", "response": "That one isn’t in my script. Jokes, riddles and short walks are." },
+        { "id": "default-3", "emotion": "neutral", "response": "My answers are written in advance, and nobody thought of that question. Ask me what I can do." },
+        { "id": "default-4", "emotion": "neutral", "response": "I’d rather say nothing than make something up. I do know a few tongue twisters." },
+        { "id": "default-5", "emotion": "neutral", "response": "That’s beyond my script. For real answers, open Controls, then Settings, and connect a server." },
+        { "id": "default-6", "emotion": "alert", "response": "Now that’s a new one. Try it in a few plain words, or ask me for a fact." },
+        { "id": "default-7", "emotion": "happy", "response": "I’d only be guessing. Walking is what I do best, so tap the floor and send me somewhere." },
+        { "id": "default-8", "emotion": "neutral", "response": "I’ll have to pass on that one. Ask me about this app, or for a riddle." }
       ]
     }
   ]
-} 
+}

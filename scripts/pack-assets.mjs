@@ -2,9 +2,9 @@
 /**
  * pack-assets.mjs — package the shared avatar/environment media into an app's public dir.
  *
- * Single source of truth: /assets/{avatars,animations,environments} at the repo root.
+ * Single source of truth: /assets/{avatars,animations,environments,voices} at the repo root.
  * Each app (apps/web, apps/vision-pro) keeps NO committed copy — its public/assets/{avatars,
- * animations,environments} are gitignored and regenerated here on `predev` /
+ * animations,environments,voices} are gitignored and regenerated here on `predev` /
  * `prebuild`, so the marketplace container build (`pnpm --filter @ci-avatar/web build`)
  * always ships the full, current media set with zero duplication or drift across apps.
  *
@@ -12,11 +12,12 @@
  * machine room from; the apps carry the finished room, in environments. The clips that no avatar plays
  * and the helper scripts next to them stay behind too (unplayed-clips.mjs).
  *
- * It is also the packaging GATE: every file referenced by AvatarOptions.ts, DatacenterDiorama.tsx
- * or StudioEnvironment.tsx must resolve to a real file under /assets/<subtree>, or the build
- * fails here (before Vite) rather than shipping an image whose catalog 404s at runtime. For
- * StudioEnvironment that file is the studio's HDRI: without it every scene would start on
- * the generated fallback lighting, which is a net for a bad deploy, not a build to ship.
+ * It is also the packaging GATE: every file referenced by AvatarOptions.ts, a scene,
+ * StudioEnvironment.tsx or the tables of recorded lines must resolve to a real file under
+ * /assets/<subtree>, or the build fails here (before Vite) rather than shipping an image whose
+ * catalog 404s at runtime. For StudioEnvironment that file is the studio's HDRI: without it every
+ * scene would start on the generated fallback lighting, which is a net for a bad deploy, not a
+ * build to ship.
  *
  * Usage:
  *   node scripts/pack-assets.mjs [web] [vision-pro] ...   # default: all apps
@@ -32,7 +33,7 @@ const repoRoot = resolve(scriptDir, '..')
 const canonical = join(repoRoot, 'assets')
 
 // Media subtrees that live in the shared source and get packed into each app.
-const MEDIA = ['avatars', 'animations', 'environments']
+const MEDIA = ['avatars', 'animations', 'environments', 'voices']
 const leftOut = new Set(UNPLAYED.map((file) => join(canonical, 'animations', file)))
 // URL-path prefix -> canonical subdir (the catalogs' paths are absolute URLs).
 const URL_PREFIX = '/assets/'
@@ -48,20 +49,27 @@ const CATALOGS = [
   {
     subtree: 'environments',
     path: 'packages/core/src/components/scene/environment/StudioEnvironment.tsx',
-    label: 'StudioEnvironment'
+    label: 'StudioEnvironment and the scenes'
+  },
+  {
+    // One table for each host, written by scripts/voices/record.mjs.
+    subtree: 'voices',
+    path: 'packages/core/src/services/tts/recorded',
+    label: 'the recorded lines'
   }
 ]
 
-// Other source files that name media of a subtree.
+// Other source files that name media of a subtree. A scene names its room, its sound and its recordings in a file of its
+// own, so every scene is read.
 const ALSO = {
   avatars: ['packages/core/src/components/scene/avatar/orb/bodies/HologramBody.tsx'],
-  environments: [
-    'packages/core/src/components/scene/environment/DatacenterDiorama.tsx',
-    'packages/core/src/components/scene/environment/Bay07.tsx',
-    'apps/web/src/BayControls.tsx',
-    'packages/core/src/services/llm/config/bay07.ts'
-  ]
+  environments: ['packages/core/src/components/scene/environment', 'packages/core/src/services/llm/config/bay07.ts']
 }
+/** The source files and tables in a folder and the folders under it, without the tests. */
+const sources = (folder) =>
+  readdirSync(folder, { recursive: true })
+    .filter((name) => /\.(tsx?|json)$/.test(name) && !/\.test\.tsx?$/.test(name))
+    .map((name) => join(folder, name))
 
 // App public dirs. Accept app names on argv; default to every app with a public/.
 const APP_DIRS = { web: 'apps/web', 'vision-pro': 'apps/vision-pro' }
@@ -97,7 +105,9 @@ let totalCatalogRefs = 0
 for (const { subtree, path, label } of CATALOGS) {
   if (!existsSync(join(canonical, subtree))) continue // gated separately below (step 0)
   const catalogPath = join(repoRoot, path)
-  const files = [catalogPath, ...(ALSO[subtree] ?? []).map((path) => join(repoRoot, path))]
+  const files = [catalogPath, ...(ALSO[subtree] ?? []).map((also) => join(repoRoot, also))].flatMap((file) =>
+    statSync(file).isDirectory() ? sources(file) : [file]
+  )
   const src = files.map(file => readFileSync(file,'utf8')).join('\n')
   const prefix = `/assets/${subtree}/`
   const referenced = [...src.matchAll(new RegExp(`['"](${prefix.replace(/\//g, '\\/')}[^'"]+)['"]`, 'g'))].map(
@@ -116,7 +126,9 @@ for (const { subtree, path, label } of CATALOGS) {
   }
 
   const onDisk = listFiles(join(canonical, subtree), subtree)
-  const orphans = onDisk.filter((u) => !uniqueRefs.includes(u))
+  // The pictures of the avatars and scenes have names made from what they show, and tests look for each of them. The .bin
+  // is what the hologram is drawn from.
+  const orphans = onDisk.filter((u) => !uniqueRefs.includes(u) && !/\.(webp|bin)$/.test(u))
   if (orphans.length) {
     console.warn(
       `[pack-assets] note: ${orphans.length} file(s) in assets/${subtree} not referenced by ` +
@@ -127,8 +139,7 @@ for (const { subtree, path, label } of CATALOGS) {
 
 // --- 3. sync canonical -> each app public (clean replace, no drift) ---
 let bytes = 0
-const sizeOf = (dir) =>
-  listFilesRaw(dir).reduce((n, f) => n + statSync(f).size, 0)
+const sizeOf = (dir) => listFilesRaw(dir).reduce((n, f) => n + statSync(f).size, 0)
 function listFilesRaw(dir) {
   const out = []
   for (const e of readdirSync(dir, { withFileTypes: true })) {
@@ -154,6 +165,6 @@ bytes = perApp
 
 const mb = (bytes / 1024 / 1024).toFixed(0)
 console.log(
-  `[pack-assets] packed ${totalCatalogRefs} catalog entries (avatars, rooms and the studio HDRI, + animations) into ` +
+  `[pack-assets] packed ${totalCatalogRefs} catalog entries (avatars, rooms, the studio HDRI and voices, + animations) into ` +
     `${apps.map((a) => a.name).join(', ')} — ${mb} MB/app, single source: assets/`
 )

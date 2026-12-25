@@ -1,11 +1,11 @@
-import type { VRM } from '@pixiv/three-vrm'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSimpleStore } from '@hexafield/simple-store/react'
+import type { Feeling } from '@ci-avatar/engine/walk'
 
 import { useAnimationService } from './animation/useAnimationService'
 import { useConversationService } from './conversation/useConversationService'
 import type { ConversationId, ConversationMessage } from './conversation/conversationType'
-import type { EmotionType, PerformanceData } from './emote/emoteTypes'
+import type { EmotionType } from './emote/emoteTypes'
 import { useEmoteService } from './emote/useEmoteService'
 import { useLLMService } from './llm/llmService'
 import type { LLMPerformRequest, LLMResponse, LLMStatusUpdate } from './llm/llmTypes'
@@ -15,6 +15,7 @@ import { useVADService } from './vad/vadService'
 import { resumeAudioGraph } from './tts/audioGraph'
 import { useTTSService } from './tts/ttsService'
 import { useVisemeService } from './visemes/useVisemeService'
+import type { MicrophoneProblem } from './vad/microphoneProblem'
 import { defaultVadConfig, type VADConfig, type VADResult } from './vad/vadConfig'
 import { defaultTTSConfig, type TTSConfig, type WhisperData } from './tts/ttsConfig'
 import { defaultSTTConfig, type STTConfig } from './stt/sttConfig'
@@ -29,6 +30,23 @@ import { buildWordStarts, scheduleCues, type ScheduledCue, type WordStart } from
 import { cleanText } from './tts/textUtils'
 import { PersonalitySettingsState } from './animation/personalityState'
 import { offerCrisisHelp } from './crisis/crisisHelp'
+import { AvatarState } from '../components/scene/avatar/avatarState'
+import { isOrbAvatarSource } from '../components/scene/avatar/orb/orbCatalog'
+import { characterName } from './characters'
+import {
+  acknowledge,
+  asksToStop,
+  director,
+  helpLine,
+  onStageEvent,
+  putOff,
+  refuse,
+  secret,
+  sentencesOf,
+  StageState,
+  takeOrders,
+  TOURED
+} from './stage'
 
 // STT service result interface (defined locally in sttService.ts)
 interface STTPerformResult {
@@ -42,10 +60,6 @@ interface STTPerformResult {
   bcounter: number
   final: boolean
   bargein: boolean
-}
-
-interface MorphTargetObject {
-  morphTargetInfluences: number[]
 }
 
 // Configuration interfaces
@@ -94,10 +108,10 @@ export interface AgentCallbacks {
    */
   onMicUnavailable?: (error: unknown) => void
   /**
-   * The browser's speech recognizer was refused, so the microphone is open but nothing will be transcribed.
-   * An app turns its mic setting off here and says why.
+   * The browser's speech recognizer was refused or cannot work, so the microphone is open but nothing will be
+   * transcribed. An app turns its mic setting off here and says why.
    */
-  onSpeechRecognitionDenied?: () => void
+  onSpeechRecognitionDenied?: (problem: MicrophoneProblem) => void
 }
 
 // Return type for the hook
@@ -113,6 +127,8 @@ export interface AgentService {
     sttAllowed: boolean
     sttDesired: boolean
     currentTranscript: string
+    /** What was said while nothing is sent by itself. It goes into the message box; each time it is a new object. */
+    dictated?: { text: string }
 
     // LLM state
     llmReady: boolean
@@ -166,25 +182,6 @@ export interface AgentService {
     submitMessage: (message: string, source?: 'voice') => void
     toggleMicrophone: (isRecording: boolean) => void
     triggerBargein: () => void
-
-    // Viseme actions (for external avatar control)
-    setupVisemesForVRM: (vrm: VRM) => void
-    setupVisemesForMorphTargets: (morphs: MorphTargetObject[], dictionary: Record<string, number[]>) => void
-    updateVisemes: (_delta: number) => void
-    applyVisemesToRig: (_delta: number, amplify?: number) => void
-    resetVisemes: () => void
-
-    // Emote actions (for external avatar control)
-    setupEmotesForVRM: (vrm: VRM) => void
-    setupEmotesForMorphTargets: (morphs: MorphTargetObject[], dictionary: Record<string, number[]>) => void
-    setEmotion: (emotion: EmotionType) => void
-    performAction: (performanceData: PerformanceData) => void
-    triggerGaze: () => void
-    updateEmotes: (_delta: number) => void
-    applyEmotesToVRM: (vrm: VRM) => void
-    applyEmotesToMorphTargets: (morphs: MorphTargetObject[], dictionary: Record<string, number[]>) => void
-    resetEmotes: () => void
-    onEmoteBargein: () => void
   }
 
   // Service instances (for advanced usage)
@@ -219,6 +216,29 @@ const VAD_SAMPLE_RATE = 16000
  * answered this long after a later one did is aborted, and the ones behind it are sent in order.
  */
 const TRANSCRIPT_HOLD_MS = 15_000
+
+/** The face for each look the visitor can ask for, and how long it stays before it fades, ms. */
+const LOOKS: Record<Feeling, EmotionType> = {
+  happy: 'happy',
+  sad: 'sad',
+  angry: 'angry',
+  surprised: 'alert',
+  scared: 'fear',
+  disgusted: 'disgust',
+  loving: 'love',
+  sleepy: 'sleep',
+  calm: 'neutral'
+}
+const LOOK_MS = 4000
+
+/**
+ * How long an order is given to fail before the avatar agrees to it: a few frames, as the scene finds out on the
+ * next one. Without them it would say "Don’t mind if I do" and then that there is nowhere to sit.
+ */
+const FIRST_STEP_MS = 60
+
+/** How soon after "This is as big as I get." another press of the same button needs no answer. */
+const SAME_REFUSAL_MS = 3000
 
 /** An utterance that is not yet sent or dropped. */
 interface PendingTranscript {
@@ -302,13 +322,14 @@ const cancelCueTurn = (turn: CueTurn) => {
 
 export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {}): AgentService => {
   const [personalitySettings] = useSimpleStore(PersonalitySettingsState)
+  const [{ selectedModel: avatar }] = useSimpleStore(AvatarState)
   // Merge configurations with defaults
   const vadConfig = { ...defaultVadConfig, ...config.vad }
   const ttsConfig = { ...defaultTTSConfig, ...config.tts }
   const sttConfig = { ...defaultSTTConfig, ...config.stt }
   const llmConfig = useMemo(
-    () => ({ ...defaultLLMConfig, ...config.llm, personality: personalitySettings.selected }),
-    [config.llm, personalitySettings.selected]
+    () => ({ ...defaultLLMConfig, ...config.llm, personality: personalitySettings.selected, avatar }),
+    [config.llm, personalitySettings.selected, avatar]
   )
   const appConfig = {
     autoSubmitEnabled: config.autoSubmitEnabled ?? defaultAppConfig.autoSubmitEnabled,
@@ -317,6 +338,7 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
 
   // Internal state
   const [currentInterimTranscript, setCurrentInterimTranscript] = useState('')
+  const [dictated, setDictated] = useState<{ text: string }>()
   // An interrupt number names a turn, so each is higher than the last.
   const interruptCounterRef = useRef(0)
   // The reply being streamed. A reaction is derived once per assistant message from its whole
@@ -324,6 +346,12 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
   // reply cut off by a barge-in never carries into the next one. `streaming` is true while the
   // chat holds an unfinished message for it.
   const replyRef = useRef({ interrupt: -1, text: '', streaming: false })
+  // The last line of the avatar's own that came while a reply was being streamed. It is said after the reply.
+  const heldLineRef = useRef('')
+  // How the avatar agrees to the order just given, until that is said or the scene has refused it.
+  const assentRef = useRef('')
+  // What the avatar could not do a moment ago, so a button pressed again and again gets one answer.
+  const refusalRef = useRef({ trouble: '', at: 0 })
   // The utterances not yet sent or dropped, in the order they were spoken, one request each to the server's
   // transcription, and when the last of them has been dealt with.
   const transcribingRef = useRef(new Set<PendingTranscript>())
@@ -338,9 +366,6 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
   const visemes = useVisemeService()
   const emotes = useEmoteService()
   const animations = useAnimationService()
-  useEffect(() => {
-    animations.actions.setPersonality(personalitySettings.selected)
-  }, [animations.actions, personalitySettings.selected])
   const onLLMStatus = callbacks.onLLMStatus
   const handleLLMStatus = useCallback(
     (status: LLMStatusUpdate) => {
@@ -459,8 +484,8 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
     onStatus: handleLLMStatus,
     onResponse: (response: LLMResponse) => {
       // First token of the reply — the number that decides whether the companion
-      // feels responsive or sluggish.
-      markLatency('llm-first-token')
+      // feels responsive or sluggish. The app's own words are no reply.
+      if (!response.notice) markLatency('llm-first-token')
 
       // Cue tags are taken out of the stream before anything reads it. What is left is spoken,
       // shown and judged for emotion, and each cue is timed against the word after it.
@@ -473,8 +498,8 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
       if (response.final) attachTrailingCues(turn)
 
       // One reaction per assistant message (M5). Breaths accumulate into the reply, and the
-      // facial emote and body gesture fire once, when the reply is final. The final chunk can
-      // carry no breath of its own, so it is handled outside the `if (breath)` above.
+      // facial emote fires once, when the reply is final. The final chunk can carry no breath
+      // of its own, so it is handled outside the `if (breath)` above.
       const reply = replyRef.current
       if (reply.interrupt !== response.interrupt) {
         reply.interrupt = response.interrupt
@@ -493,20 +518,18 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
             timestamp: Date.now()
           }
 
-          const { performance: emotePerf, animation } = createReactionFromMessage(
-            message,
-            conversation.state.messages.length
+          emotes.actions.performAction(
+            createReactionFromMessage(message, conversation.state.messages.length, response.emotion)
           )
-
-          emotes.actions.performAction(emotePerf)
-          // Queued, not immediate: the gesture starts once the clip now playing finishes, so it
-          // never cuts a gesture short and does not depend on a wall-clock gap.
-          if (animation) animations.actions.performAction({ ...animation, immediate: false })
         }
       }
 
       conversation.actions.streamMessage(breath, response.final, response.notice)
       reply.streaming = !response.final
+      if (response.final && heldLineRef.current) {
+        sayLine(heldLineRef.current)
+        heldLineRef.current = ''
+      }
       callbacks.onLLMResponse?.(response)
     }
   })
@@ -547,7 +570,34 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
     // The chat: end the unfinished message, or the next reply would be added to it.
     if (replyRef.current.streaming) conversation.actions.streamMessage('', true)
     replyRef.current = { interrupt: -1, text: '', streaming: false }
+    heldLineRef.current = ''
+    assentRef.current = ''
+    refusalRef.current.at = 0
   }
+
+  /** Say and show a line of the avatar's own, which no model wrote. */
+  const sayLine = (line: string) => {
+    // A reply being streamed owns the chat's open message, so the line follows it.
+    if (replyRef.current.streaming) {
+      heldLineRef.current = line
+      return
+    }
+    // By the sentence, as replies are spoken, so a recorded one is found by its text.
+    for (const sentence of sentencesOf(line)) void tts.actions.speak(sentence)
+    conversation.actions.streamMessage(line, true)
+  }
+
+  /** Agree to the order just given, unless that has been done or the order has come to nothing. */
+  const assent = () => {
+    const line = assentRef.current
+    assentRef.current = ''
+    if (line) sayLine(line)
+  }
+
+  const speakingNow = () => tts.actions.getQueueStatus().isProcessing
+
+  /** A face that was asked for: "smile", "look surprised". */
+  const look = (emotion: EmotionType) => emotes.actions.performAction({ emotion, holdTime: LOOK_MS })
 
   const nextInterrupt = () => {
     interruptCounterRef.current = Math.max(Date.now(), interruptCounterRef.current + 1)
@@ -568,20 +618,37 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
    * transcription leaves the others pending: they were spoken after it. It has also been looked at already, when it
    * came in (transcribeUtterance).
    */
-  const startTurn = (text: string, showInChat: boolean, transcript = false) => {
+  const startTurn = (text: string, transcript = false) => {
     if (!transcript) {
       dropTranscripts()
       offerCrisisHelp(text)
     }
     cancelTurn()
-    if (showInChat) conversation.actions.addMessage(text, true)
+    conversation.actions.addMessage(text, true)
+    // An order to the avatar's body is carried out here, and never waits for a model. What is left of the
+    // sentence is conversation.
+    const heard = takeOrders(text, characterName(avatar))
+    if (heard && !heard.question) {
+      const { actions } = heard
+      const answer = StageState.get().ready ? acknowledge(actions, isOrbAvatarSource(avatar)) : putOff(actions)
+      assentRef.current = answer ?? ''
+      setTimeout(() => turnsRef.current.assent(), FIRST_STEP_MS)
+      return
+    }
     llmService.actions.processUserInput({
-      text,
+      text: heard?.question ?? text,
       human: true,
       final: true,
       bargein: appConfig.bargeInEnabled,
       interrupt: nextInterrupt()
     })
+  }
+
+  /** What the user has said: the next turn, or with Auto-submit off, words for the message box. A stop never waits. */
+  const takeSpoken = (text: string, transcript = false) => {
+    if (!appConfig.autoSubmitEnabled && !asksToStop(text, characterName(avatar))) return setDictated({ text })
+    markLatency('stt-final')
+    startTurn(text, transcript)
   }
 
   /** Drops what the user has said that is not a turn yet, so that Stop or mic off is not followed by its reply. */
@@ -593,10 +660,44 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
 
   // The handlers of this render. A transcript comes back after later renders, and the actions handed to
   // the app may be kept, so both reach the handlers through this ref rather than close over them.
-  const turnsRef = useRef({ startTurn, cancelTurn, discardVoiceInput, dropTranscripts })
-  turnsRef.current = { startTurn, cancelTurn, discardVoiceInput, dropTranscripts }
+  const turns = { startTurn, takeSpoken, cancelTurn, discardVoiceInput, dropTranscripts, sayLine, assent, speakingNow, look }
+  const turnsRef = useRef(turns)
+  turnsRef.current = turns
 
-  const speakingNow = () => tts.actions.getQueueStatus().isProcessing
+  // What the avatar has to say about its own movements, whoever gave the order.
+  useEffect(
+    () =>
+      onStageEvent((event) => {
+        const turns = turnsRef.current
+        if (event.type === 'hush') turns.cancelTurn()
+        else if (event.type === 'say') {
+          turns.assent()
+          turns.sayLine(event.line)
+        } else if (event.type === 'perform' && event.move === 'whisper') {
+          turns.assent()
+          turns.sayLine(secret())
+        } else if (event.type === 'feel') turns.look(LOOKS[event.feeling])
+        else if (event.type === 'toured') turns.sayLine(TOURED)
+        else if (event.type === 'help') turns.sayLine(helpLine(director.stage))
+        else if (event.type === 'refused') {
+          assentRef.current = ''
+          const { trouble, at } = refusalRef.current
+          const now = Date.now()
+          refusalRef.current = { trouble: event.trouble, at: now }
+          if (trouble !== event.trouble || now - at > SAME_REFUSAL_MS) turns.sayLine(refuse(event.trouble))
+        }
+      }),
+    []
+  )
+
+  // Another avatar neither finishes what the last one was saying, nor says it in its own voice.
+  const speakerRef = useRef(avatar)
+  useEffect(() => {
+    if (speakerRef.current === avatar) return
+    speakerRef.current = avatar
+    const turns = turnsRef.current
+    if (replyRef.current.streaming || turns.speakingNow()) turns.cancelTurn()
+  }, [avatar])
 
   /** `later` has words to send: each request still out ahead of it has TRANSCRIPT_HOLD_MS left, at most. */
   const limitTheWaitFor = (later: PendingTranscript) => {
@@ -634,13 +735,10 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
         // At once: its turn may have to wait for the ones spoken before it.
         offerCrisisHelp(result.text)
         // The user has said something new, so the reply in progress ends now, even if this has to wait.
-        turnsRef.current.cancelTurn()
+        if (appConfig.autoSubmitEnabled) turnsRef.current.cancelTurn()
         limitTheWaitFor(utterance)
         await earlier
-        if (!signal.aborted) {
-          markLatency('stt-final')
-          turnsRef.current.startTurn(result.text, true, true)
-        }
+        if (!signal.aborted) turnsRef.current.takeSpoken(result.text, true)
       }
       transcribingRef.current.delete(utterance)
     })
@@ -682,10 +780,8 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
       if (!result.final) {
         setCurrentInterimTranscript(result.text)
       } else if (result.text.trim()) {
-        // Auto-submit or set interim transcript
-        setCurrentInterimTranscript(appConfig.autoSubmitEnabled ? '' : result.text)
-        markLatency('stt-final')
-        startTurn(result.text, appConfig.autoSubmitEnabled)
+        setCurrentInterimTranscript('')
+        takeSpoken(result.text)
       }
 
       console.log('STT: result:', result)
@@ -695,7 +791,7 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
       setCurrentInterimTranscript(text)
       callbacks.onInterimTranscript?.(text)
     },
-    onDenied: () => callbacks.onSpeechRecognitionDenied?.()
+    onDenied: (problem) => callbacks.onSpeechRecognitionDenied?.(problem)
   })
 
   // Transcriptions still pending when the app goes away are not turns.
@@ -733,9 +829,9 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
   }, [appConfig.bargeInEnabled, tts.state.isSpeaking, stt.actions])
 
   // Convenience action implementations
-  // Bundled tour recordings use Web Audio even in browser speech mode. On iOS
+  // Recorded lines use Web Audio even in browser speech mode. On iOS
   // the tap may have expired by the time the model and audio fetch complete.
-  const playsBuffer = ttsConfig.mode !== 'browser' || Boolean(ttsConfig.bayTour)
+  const playsBuffer = ttsConfig.mode !== 'browser' || Boolean(ttsConfig.recordings)
   const submitMessage = useCallback((message: string, source?: 'voice') => {
     if (!message.trim()) return
     // Synchronous with the button or key event. Never block the text reply
@@ -744,7 +840,7 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
     // Tap-to-talk starts the clock when the user releases the microphone.
     if (source === 'voice') markLatency('stt-final')
     else beginTurn()
-    turnsRef.current.startTurn(message.trim(), true)
+    turnsRef.current.startTurn(message.trim())
   }, [playsBuffer])
 
   const processUserInput = useCallback(
@@ -844,26 +940,7 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
       // Convenience actions
       submitMessage,
       toggleMicrophone,
-      triggerBargein,
-
-      // Viseme actions
-      setupVisemesForVRM: visemes.actions.setupForVRM,
-      setupVisemesForMorphTargets: visemes.actions.setupForMorphTargets,
-      updateVisemes: visemes.actions.update,
-      applyVisemesToRig: visemes.actions.applyToRig,
-      resetVisemes: visemes.actions.reset,
-
-      // Emote actions
-      setupEmotesForVRM: emotes.actions.setupForVRM,
-      setupEmotesForMorphTargets: emotes.actions.setupForMorphTargets,
-      setEmotion: emotes.actions.setEmotion,
-      performAction: emotes.actions.performAction,
-      triggerGaze: emotes.actions.triggerGaze,
-      updateEmotes: emotes.actions.update,
-      applyEmotesToVRM: emotes.actions.applyToVRM,
-      applyEmotesToMorphTargets: emotes.actions.applyToMorphTargets,
-      resetEmotes: emotes.actions.reset,
-      onEmoteBargein: emotes.actions.onBargeIn
+      triggerBargein
     }),
     [
       vad.actions.startListening,
@@ -884,22 +961,7 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
       conversation.actions.clearAllMessages,
       submitMessage,
       toggleMicrophone,
-      triggerBargein,
-      visemes.actions.setupForVRM,
-      visemes.actions.setupForMorphTargets,
-      visemes.actions.update,
-      visemes.actions.applyToRig,
-      visemes.actions.reset,
-      emotes.actions.setupForVRM,
-      emotes.actions.setupForMorphTargets,
-      emotes.actions.setEmotion,
-      emotes.actions.performAction,
-      emotes.actions.triggerGaze,
-      emotes.actions.update,
-      emotes.actions.applyToVRM,
-      emotes.actions.applyToMorphTargets,
-      emotes.actions.reset,
-      emotes.actions.onBargeIn
+      triggerBargein
     ]
   )
 
@@ -911,6 +973,7 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
       sttAllowed: stt.state.allowed,
       sttDesired: stt.state.desired,
       currentTranscript: currentInterimTranscript,
+      dictated,
       llmReady: llmService.state.ready,
       llmLoading: llmService.state.loading,
       llmThinking: llmService.state.thinking,
@@ -926,6 +989,7 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
       stt.state.allowed,
       stt.state.desired,
       currentInterimTranscript,
+      dictated,
       llmService.state.ready,
       llmService.state.loading,
       llmService.state.thinking,

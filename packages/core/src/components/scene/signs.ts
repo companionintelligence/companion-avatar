@@ -4,7 +4,9 @@
  */
 import * as THREE from 'three'
 
-import { CRISIS_TEXT, CRISIS_TITLE } from '../../services/crisis/crisisHelp'
+import { CRISIS_TEXT, CRISIS_TITLE, EMERGENCY_TEXT, EMERGENCY_TITLE } from '../../services/crisis/crisisHelp'
+import type { Danger } from '../../services/llm/config/urgentReply'
+import { EMERGENCY_NUMBERS } from '../../services/safety/crisisLines'
 
 /** A paragraph on a sign: its text, and its letters' size in canvas pixels. */
 export interface Paragraph {
@@ -72,9 +74,15 @@ export function paintSign(paragraphs: Paragraph[]): THREE.DataTexture {
 export const noticeSign = (notice: string): Paragraph[] =>
   (notice.match(/[^.]+\./g) ?? []).map((text) => ({ text: text.trim(), size: 36 }))
 
-/** Where to find help. Selecting the sign closes it. */
-export const CRISIS_SIGN: Paragraph[] = [
-  { text: CRISIS_TITLE, size: 44, bold: true },
-  { text: CRISIS_TEXT, size: 38 },
+const helpSign = (title: string, lines: readonly string[]): Paragraph[] => [
+  { text: title, size: 44, bold: true },
+  ...lines.map((text) => ({ text, size: 38 })),
   { text: 'Close', size: 44, bold: true }
 ]
+const numbers = EMERGENCY_NUMBERS.map(({ places, call }) => `${places}: ${call}`)
+
+/** Where to find help. Selecting the sign closes it. Where there are two dangers, the first is the more urgent one. */
+export const HELP_SIGNS: Readonly<Record<Danger, Paragraph[]>> = {
+  emergency: helpSign(EMERGENCY_TITLE, [...numbers, EMERGENCY_TEXT]),
+  despair: helpSign(CRISIS_TITLE, [CRISIS_TEXT])
+}

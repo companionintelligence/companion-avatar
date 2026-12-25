@@ -14,6 +14,11 @@ import {
   AudioLines,
   Ban,
   ArrowLeft,
+  ArrowRight,
+  ChevronsDown,
+  ChevronsUp,
+  ArrowDownToLine,
+  Play,
   Minimize2,
   Maximize2,
   ScanLine,
@@ -41,6 +46,7 @@ export function Walk() {
   const [line, setLine] = useState('')
   const [small, setSmall] = useState(false)
   const [more, setMore] = useState(false)
+  const moreButton = useRef<HTMLButtonElement>(null)
   const motion = useRef<LiveSession | undefined>(undefined)
   const mode = useRef<Mode>('Ready')
   const side = useRef<Mode>('Ready')
@@ -85,7 +91,10 @@ export function Walk() {
           Follow: 'Follow me',
           Left: 'Walk left',
           Right: 'Walk right',
+          Front: 'Stand in front of me',
           Come: 'Come here',
+          Closer: 'Come closer',
+          Back: 'Step back',
           Stay: 'Stay here',
           Explore: 'Walk around'
         }[action]
@@ -167,6 +176,15 @@ export function Walk() {
     engine.current?.command(c)
     setMore(false)
   }
+  // What is pressed in the menu goes with it, so the focus returns to the button that opened it.
+  const closeMore = () => {
+    setMore(false)
+    moreButton.current?.focus()
+  }
+  const choose = (c: string) => {
+    engine.current?.command(c)
+    closeMore()
+  }
   async function enter() {
     setError('')
     setMore(false)
@@ -182,9 +200,16 @@ export function Walk() {
     }
   }
   const actions = [
-    ['Follow', Footprints],
+    state?.held ? (['Resume', Play] as const) : (['Follow', Footprints] as const),
     ['Stay', Hand],
+    ['Come', ArrowDownToLine],
     ['Explore', Compass]
+  ] as const
+  const steps = [
+    ['Closer', 'Closer', ChevronsDown],
+    ['Back', 'Step back', ChevronsUp],
+    ['Left', 'To my left', ArrowLeft],
+    ['Right', 'To my right', ArrowRight]
   ] as const
   return (
     <main className="walking" style={{ '--walk-ink': story.accent } as React.CSSProperties}>
@@ -235,7 +260,12 @@ export function Walk() {
         )}
         {/* With voice commands only, nobody answers. */}
         {live && <p className="walk-notice">{MODEL_NOTICE}</p>}
-        <div className="walk-card">
+        <div
+          className="walk-card"
+          onKeyDown={(e) => {
+            if (more && e.key === 'Escape') closeMore()
+          }}
+        >
           <div className="walk-state" aria-live="polite">
             <strong>
               <ScanLine aria-hidden="true" />
@@ -244,9 +274,9 @@ export function Walk() {
             <span>{state?.message}</span>
           </div>
           <div className="walk-actions">
-            {actions.map(([name, Icon]) => (
+            {actions.map(([name, Icon], place) => (
               <button
-                key={name}
+                key={place}
                 onClick={() => command(name)}
                 aria-pressed={state?.mode === name}
                 disabled={!state}
@@ -267,7 +297,12 @@ export function Walk() {
                 {pending ? 'Connecting' : label}
               </button>
             )}
-            <button aria-label="More walk options" aria-expanded={more} onClick={() => setMore(!more)}>
+            <button
+              ref={moreButton}
+              aria-label="More walk options"
+              aria-expanded={more}
+              onClick={() => setMore(!more)}
+            >
               {more ? <X /> : <Ellipsis />}
             </button>
           </div>
@@ -279,7 +314,7 @@ export function Walk() {
                 if (pending || !typed.trim() || status !== 'Ready') return
                 chat.current?.ask(typed)
                 setTyped('')
-                setMore(false)
+                closeMore()
               }}
             >
               <input
@@ -297,21 +332,27 @@ export function Walk() {
           )}
           {more && (
             <div className="walk-actions extra">
-              <button onClick={() => command('Move me')}>
+              {steps.map(([name, words, Icon]) => (
+                <button key={name} onClick={() => engine.current?.command(name)}>
+                  <Icon />
+                  {words}
+                </button>
+              ))}
+              <button onClick={() => choose('Move me')}>
                 <Move />
                 Move me
               </button>
-              <button onClick={() => command('Block')}>
+              <button onClick={() => choose('Mark')}>
                 <Ban />
                 Mark obstacle
               </button>
-              <button onClick={() => command('Place')}>
+              <button onClick={() => choose('Place')}>
                 <MapPin />
                 Place
               </button>
               <button
                 onClick={() => {
-                  command(small ? 'Full size' : 'Small')
+                  choose(small ? 'Full size' : 'Small')
                   setSmall(!small)
                 }}
               >

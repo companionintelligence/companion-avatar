@@ -40,7 +40,7 @@ try {
   await page.locator('canvas[data-renderer]').first().waitFor()
   await page.waitForFunction(()=>performance.getEntriesByType('resource').some(r=>r.name.endsWith('/Female_Adult_07.hd.glb')))
   await page.waitForTimeout(4000)
-  assert(assets.has('/assets/environments/bay07-01.glb'))
+  assert(assets.has('/assets/environments/bay07-02.glb'))
   const capture = async file=>{
     await page.mouse.move(1919,1079)
     await page.screenshot({path:join(output,file+'.png'),animations:'disabled'})

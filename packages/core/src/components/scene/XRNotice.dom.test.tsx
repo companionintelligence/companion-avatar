@@ -3,7 +3,14 @@ import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { LLMSettingsState } from '../../config/settingsStore'
-import { closeCrisisHelp, CRISIS_TEXT, CRISIS_TITLE, offerCrisisHelp } from '../../services/crisis/crisisHelp'
+import {
+  closeCrisisHelp,
+  CRISIS_TEXT,
+  CRISIS_TITLE,
+  EMERGENCY_TEXT,
+  EMERGENCY_TITLE,
+  offerCrisisHelp
+} from '../../services/crisis/crisisHelp'
 
 // No headset and no WebGL here: the test says whether a session is on, and the meshes become plain elements.
 let session: object | null = null
@@ -12,7 +19,7 @@ vi.mock('@react-three/xr', () => ({
   XRSpace: ({ children }: { children?: ReactNode }) => <>{children}</>
 }))
 
-import { CRISIS_SIGN, noticeSign, paintSign } from './signs'
+import { HELP_SIGNS, noticeSign, paintSign } from './signs'
 import { XRNotice } from './XRNotice'
 
 const MODEL = 'You are talking to an AI, not a person. It can be wrong.'
@@ -61,6 +68,13 @@ describe('XRNotice', () => {
     expect(container).toBeEmptyDOMElement()
   })
 
+  it('shows nothing on a phone in AR, where the page lies over the camera', () => {
+    session = { domOverlayState: { type: 'screen' } }
+    const { container } = render(<XRNotice />)
+    say('I want to kill myself')
+    expect(container).toBeEmptyDOMElement()
+  })
+
   it('says in VR and AR that an AI is answering', () => {
     render(<XRNotice />)
     expect(written()).toEqual([MODEL])
@@ -87,9 +101,25 @@ describe('XRNotice', () => {
     expect(notice).toBeInTheDocument()
   })
 
+  it('says whom to call in an emergency, and after an overdose that comes first', () => {
+    const { container } = render(<XRNotice />)
+    say('I took all my pills')
+    expect(container.querySelectorAll('mesh')).toHaveLength(2)
+    expect(signs[1].slice(0, 6)).toEqual([
+      EMERGENCY_TITLE,
+      'United States, Canada: 911',
+      'United Kingdom, Ireland: 999',
+      'European Union: 112',
+      'Australia: 000',
+      'New Zealand: 111'
+    ])
+    expect(written()[1]).toMatch(new RegExp(`${EMERGENCY_TEXT.replaceAll('.', '\\.')} Close$`))
+    for (const row of signs.flat()) expect(row.length * LETTER).toBeLessThanOrEqual(900)
+  })
+
   // Android XR can mix up the pictures when it copies a canvas itself, see paintSign.
   it('hands the pixels of each sign over, the right way up', () => {
-    const [notice, help] = [paintSign(noticeSign(MODEL)), paintSign(CRISIS_SIGN)]
+    const [notice, help] = [paintSign(noticeSign(MODEL)), paintSign(HELP_SIGNS.despair)]
     for (const [index, texture] of [notice, help].entries()) {
       const { data, width, height } = texture.image as { data: Uint8ClampedArray; width: number; height: number }
       expect(data).toHaveLength(width * height * 4)

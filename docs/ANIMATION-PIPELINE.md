@@ -1,5 +1,7 @@
 # Avatar Animation Pipeline
 
+> **This is the first plan, and the app has changed since.** [animation.md](animation.md) says how the avatars move now.
+
 > How avatar body animation works, the current gaps, and the plan to make animations
 > data-driven and wire the 200+ Ready Player Me library. Drafted 2026-07-04.
 
@@ -23,8 +25,8 @@ Clips are only interchangeable **within** a skeleton family without a retarget s
 | **RPM / Mixamo GLB** | all CI GLB models (`LiamCES2`, `25-1-3_CI_model_*`, `rpm-mixamo-*`, `unbranded-*`) | the 39 bundled GLB clips **+ the 240 RPM library clips** | identical bone names (`Hips`, `Spine`, `LeftArm`, `Head`, … under `Armature`), but the arms are fitted (§3) |
 | **VRM humanoid** | `Takeshi`, `Savi` (`.vrm`) | the 9 VRMA clips | per-VRM via `createVRMAnimationClip(anim, vrm)` at load |
 
-**Verified:** the CI GLB avatars, the 39 bundled GLB clips, and the RPM animation-library
-(`/Users/liam/devel/3d/animation-library-master`) all share the identical RPM/Mixamo bone set —
+**Verified:** the CI GLB avatars, the 39 bundled GLB clips, and the RPM animation library
+all share the identical RPM/Mixamo bone set —
 so the **RPM 240-clip library plays on every GLB avatar without a retargeting tool.** GLB
 (Mixamo-named) clips are *not* directly compatible with the VRM humanoid.
 
@@ -43,8 +45,8 @@ squared the women's by about 5°, and wrung the sleeves by up to 30°.
   elbow bends the way the avatar's was built to, takes the forearm, hand and fingers along, and puts the collar bones where
   the avatar's rest while the arms hang. The arms and fingers still point where the clip points them. An avatar built with
   straight arms keeps the clip's own rotations. `animationTrackBinding.node.test.ts` checks this on the shipped files.
-- **Which clips:** `isFeminineAvatar` (`avatar/AvatarOptions.ts`) says who plays the women's clips. Glasses Short Hair does
-  not: its file is the same as Jack's.
+- **Which clips:** `isFeminineAvatar` (`avatar/AvatarOptions.ts`) says who plays the women's clips. Noor does not,
+  although the file's name says so: until version 1.3 the same file was also here as Jack.
 - **Duration scaling:** `updateAnimationDurations` overwrites each clip duration with
   `real_seconds × 0.6 × 1000` ms — an unexplained global shortening factor feeding blend/relax math.
 - **Order:** the avatar is shown as soon as it has the one clip it stands with. The others load after that, a few at a time
@@ -53,7 +55,7 @@ squared the women's by about 5°, and wrung the sleeves by up to 30°.
 - **A clip that is asked for early** is loaded at once and plays when it has arrived. The avatar stands until then. After
   three seconds, or if the file fails, it is left out (`animationService.early.node.test.ts`).
 - The mixer and its `actions` are made once per avatar and handed to the service via
-  `animationService.actions.setup(actions, mixer, avatar, idle, catalog, coming)`. `actions` holds the clips that have
+  `animationService.actions.setup(actions, mixer, idle, coming)`. `actions` holds the clips that have
   arrived, `coming` knows those that have not.
 
 ## 4. The animation service state machine (`animationService.ts`)

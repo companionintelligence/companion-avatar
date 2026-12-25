@@ -31,6 +31,14 @@ export const WithText: Story = {
   args: { message: 'What is on my calendar tomorrow?' }
 }
 
+/** Three lines of a long message are in view, not one. */
+export const LongMessage: Story = {
+  args: { message: 'What is for supper, is there enough for two more, and are the herbs good for it? '.repeat(3) },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByRole('textbox').clientHeight).toBe(96)
+  }
+}
+
 /** As the app shows it, with the line that says who answers. */
 export const WithNotice: Story = {
   args: { notice: 'You are talking to an AI, not a person. It can be wrong.' }
@@ -84,7 +92,7 @@ export const ReadyBetweenUtterances: Story = {
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement)
     await userEvent.type(canvas.getByPlaceholderText('Mic on · Speak or type'), 'Tape drives')
-    await userEvent.click(canvas.getByRole('button'))
+    await userEvent.click(canvas.getByRole('button', { name: 'Send message' }))
     await expect(args.onSubmit).toHaveBeenCalledWith('Tape drives')
   }
 }
@@ -97,7 +105,7 @@ export const TypeAndSubmit: Story = {
     const canvas = within(canvasElement)
     const textarea = canvas.getByPlaceholderText('Type your message here...')
     await userEvent.type(textarea, 'hello there')
-    await userEvent.click(canvas.getByRole('button'))
+    await userEvent.click(canvas.getByRole('button', { name: 'Send message' }))
     await expect(args.onSubmit).toHaveBeenCalledWith('hello there')
   }
 }

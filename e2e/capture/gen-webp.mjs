@@ -64,7 +64,7 @@ const GLB_FEM_SUBSET = {
   action: ['bow']
 }
 const VRMA = { vrma: ['idle_loop', 'surprise_greet', 'pose', 'victory_sign', 'finger_gun', 'dance_move'] }
-// Emotions with distinct VRM expression presets (happy/angry/sad/surprised/relaxed via mapEmotionToVRM).
+// Emotions with distinct VRM expression presets (happy/angry/sad/surprised/relaxed, see services/emote/modules/look.ts).
 const GLB_EMOS = ['happy', 'sad', 'angry', 'fear', 'love']
 const VRM_EMOS = ['happy', 'sad', 'angry', 'fear', 'sleep']
 

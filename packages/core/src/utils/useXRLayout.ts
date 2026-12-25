@@ -18,7 +18,9 @@ export const useXRLayout = () => {
       }
       try {
         const supportsImmersive = await navigator.xr.isSessionSupported('immersive-vr')
-        if (!cancelled) setIsXR((supportsImmersive && isCoarsePointer) || isXRDevice)
+        // Chrome on a phone offers VR too, for a cardboard viewer. It is still a phone.
+        const phone = /\bMobile\b/.test(ua)
+        if (!cancelled) setIsXR((supportsImmersive && isCoarsePointer && !phone) || isXRDevice)
       } catch {
         if (!cancelled) setIsXR(isXRDevice && isCoarsePointer)
       }

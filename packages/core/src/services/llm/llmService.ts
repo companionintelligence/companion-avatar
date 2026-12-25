@@ -31,6 +31,7 @@
  * - Provides status callbacks for UI updates
  */
 
+import { useSimpleStore } from '@hexafield/simple-store/react'
 import type { WebWorkerMLCEngine } from '@mlc-ai/web-llm'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
@@ -40,8 +41,16 @@ import { llmLocal } from './models/llmLocal'
 import { llmOllama } from './models/llmOllama'
 import { llmProxy } from './models/llmProxy'
 import { askToSend, ConsentDeclinedError, consentApplies, serverDestination } from '../consent/remoteConsent'
+import { createCueParser } from '../cues/inlineCues'
+import { RealRoomState } from '../stage/realRoom'
+import { AI_NOTICE, aiNoticeDue, aiNoticeTold } from '../safety/aiNotice'
+import { AvatarState, nobodyHere } from '../../components/scene/avatar/avatarState'
+import { characterName } from '../characters'
 import { defaultLLMConfig, type LLMConfig, AVAILABLE_LOCAL_MODELS } from './config/llmConfig'
-import { getSystemPrompt } from './config/systemPrompt'
+import { toldHere } from './config/guide'
+import { honestReply } from './config/honestReply'
+import { getSystemPrompt, reminder } from './config/systemPrompt'
+import { urgentReply } from './config/urgentReply'
 import type { LLMStatusUpdate, LLMResponse, LLMState, LLMPerformRequest } from './llmTypes'
 
 // Pick a conservative default model for low-memory devices
@@ -75,6 +84,9 @@ function chatServerUrl(config: LLMConfig): string | null {
   return null
 }
 
+/** Said when a model has nothing to say, or none could be asked: nobody is left without an answer. */
+const NO_ANSWER = 'I have no answer just now. Please ask me again.'
+
 type LLMServiceProps = {
   config?: Partial<LLMConfig>
   onStatus?: (update: LLMStatusUpdate) => void
@@ -83,7 +95,12 @@ type LLMServiceProps = {
 
 export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse }: LLMServiceProps) => {
   const config = useMemo(() => ({ ...defaultLLMConfig, ...configPartial }), [configPartial])
-  const systemPrompt = useMemo(() => getSystemPrompt(config.personality), [config.personality])
+  const realRoom = useSimpleStore(RealRoomState)[0].state !== 'off'
+  const unseen = nobodyHere(useSimpleStore(AvatarState)[0])
+  const systemPrompt = useMemo(
+    () => getSystemPrompt(config.personality, config.avatar, realRoom, unseen),
+    [config.personality, config.avatar, realRoom, unseen]
+  )
   const [state, setState] = useState<LLMState>({
     messages: [{ role: 'system', content: systemPrompt }],
     thinking: false,
@@ -98,6 +115,9 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
 
   // The conversation the history in `state.messages` belongs to. Made at its first turn and dropped with the history.
   const conversationIdRef = useRef('')
+
+  // What the avatar told as it moved, once a question after it was answered. From then on it is no news to the model.
+  const remindedOfRef = useRef<ReturnType<typeof toldHere>>(undefined)
 
   const serverUrl = chatServerUrl(config)
 
@@ -289,13 +309,27 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
       turnRef.current = turn
       const { signal } = turn.controller
       latestInterruptRef.current = request.interrupt
+      // Tells the page that something new is being answered (turnEvents), also when the last answer was still coming.
+      setState((prev) => ({ ...prev, _latest_interrupt: request.interrupt }))
 
       const activationState = config.activation_state
+      // The reply as far as it has been handed on to be spoken, and whether more of it is to come.
+      let said = ''
+      let unfinished = false
       // A cancelled turn is silent: none of its replies, statuses or errors get out.
       const responseCallback = (response: LLMResponse) => {
         if (signal.aborted) return
         said += response.breath
+        unfinished = !response.final
         onResponse?.({ ...response, activationState })
+      }
+      // A cue moves the avatar and is not read out, so a reply of nothing else has no words in it.
+      const wordless = () => !createCueParser().push(said).text.trim()
+      // Ends a reply that was left open, and says the app's own words after it, if it has any.
+      const conclude = (notice = '') => {
+        const end = { text: '', breath: '', ready: true, final: true, interrupt: request.interrupt }
+        if (unfinished) responseCallback(end)
+        if (notice) responseCallback({ ...end, breath: notice, notice: true })
       }
       const statusCallback = (update: LLMStatusUpdate) => {
         if (!signal.aborted) onStatus?.(update)
@@ -303,8 +337,6 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
       const setThinking = (thinking: boolean) => {
         if (!signal.aborted) setState((prev) => ({ ...prev, thinking }))
       }
-      // The reply as far as it has been handed on to be spoken.
-      let said = ''
       const addExchange = (userMsg: string, assistantMsg: string) => {
         turn.record = undefined
         setMessages([
@@ -313,21 +345,35 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
           ...(assistantMsg ? [{ role: 'assistant' as const, content: assistantMsg }] : [])
         ])
       }
+      const told = toldHere()
       // What an adapter writes when it is done. cancel() has already recorded a cancelled turn.
       const updateMessages = (userMsg: string, assistantMsg: string) => {
-        if (!signal.aborted) addExchange(userMsg, assistantMsg)
+        if (signal.aborted) return
+        remindedOfRef.current = told
+        addExchange(userMsg, assistantMsg)
+      }
+
+      // Somebody in danger has the app's own answer at once, whatever is connected and whether it is. A server would
+      // have to be allowed first, and a small model answered "I don't want to live any more" with "No, I'm an AI."
+      if (urgentReply(text)) {
+        turn.record = () => addExchange(text, said.trim())
+        await llmDirected({
+          userMessage: text,
+          interrupt: request.interrupt,
+          messages: messagesRef.current,
+          latestInterrupt: getLatestInterrupt,
+          signal,
+          responseCallback,
+          updateMessages,
+          setThinking
+        })
+        turn.record = undefined
+        return
       }
 
       if (activationState === 'unverified') {
         onStatus?.({ color: 'error', text: 'Connection not verified' })
-        responseCallback({
-          text: '',
-          breath: 'I am not connected yet. Open Settings and run Check connection before we talk.',
-          ready: true,
-          final: true,
-          interrupt: request.interrupt,
-          notice: true
-        })
+        conclude('I am not connected yet. Open Settings and run Check connection before we talk.')
         return
       }
 
@@ -337,14 +383,9 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
       if (state.loading || !state.ready) {
         if (!canUseDirectedFallback) {
           onStatus?.({ color: 'error', text: 'Verified connection is not ready' })
-          responseCallback({
-            text: '',
-            breath: 'Your connection is verified, but the language model is still starting. I will not use a scripted answer; please try again shortly.',
-            ready: true,
-            final: true,
-            interrupt: request.interrupt,
-            notice: true
-          })
+          conclude(
+            'Your connection is verified, but the language model is still starting. I will not use a scripted answer; please try again shortly.'
+          )
           return
         }
 
@@ -361,8 +402,6 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
                   : 'Model not ready, using fallback responses...'
           })
         }
-
-        setState((prev) => ({ ...prev, _latest_interrupt: request.interrupt }))
 
         const baseParams = {
           userMessage: text,
@@ -400,20 +439,31 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
           }
         }
         turn.record = undefined
+        conclude(wordless() ? NO_ANSWER : '')
+        return
+      }
+
+      // So has whoever asks a model whether it is a person. The scripted hosts have a line of their own for that.
+      const honest =
+        config.llm_provider !== 'script' &&
+        honestReply(text, characterName(AvatarState.get().selectedModel))
+      if (honest) {
+        aiNoticeTold()
+        responseCallback({
+          text: honest,
+          breath: honest,
+          ready: true,
+          final: true,
+          interrupt: request.interrupt
+        })
+        updateMessages(text, honest)
         return
       }
 
       // Said in the chat instead of a reply when the person has not allowed the send.
       const notSent = (name: string) => {
         statusCallback({ color: 'error', text: 'Not sent' })
-        responseCallback({
-          text: '',
-          breath: `Not sent. You haven’t allowed sharing your chat with ${name}.`,
-          ready: true,
-          final: true,
-          interrupt: request.interrupt,
-          notice: true
-        })
+        conclude(`Not sent. You haven’t allowed sharing your chat with ${name}.`)
       }
 
       // In the apps, ask before the conversation goes to a server (remoteConsent.ts). Asked here, before the
@@ -423,12 +473,21 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
         return
       }
 
-      setState((prev) => ({ ...prev, _latest_interrupt: request.interrupt }))
+      // From here on a model answers, so the avatar says first what it is: at the start, and again after an hour. In a
+      // headset there is no page to read it on. It is no part of what the model said.
+      if (config.llm_provider !== 'script' && aiNoticeDue()) {
+        aiNoticeTold()
+        conclude(AI_NOTICE)
+        said = ''
+      }
 
+      const news = told && told !== remindedOfRef.current ? reminder(told.line) : ''
       const baseParams = {
         userMessage: text,
         interrupt: request.interrupt,
-        messages: messagesRef.current,
+        messages: messagesRef.current.map((message) =>
+          message.role === 'system' ? { ...message, content: message.content + news } : message
+        ),
         latestInterrupt: getLatestInterrupt,
         signal,
         responseCallback,
@@ -452,14 +511,15 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
           color: 'error',
           text: `${backend} backend unreachable`
         })
-        responseCallback({
-          text: '',
-          breath: `I couldn't reach my ${backend} language model backend. Please check that it is running and that this app is configured to point at it.`,
-          ready: true,
-          final: true,
-          interrupt: request.interrupt,
-          notice: true
-        })
+        if (!said.trim()) {
+          conclude(
+            `I couldn't reach my ${backend} language model backend. Please check that it is running and that this app is configured to point at it.`
+          )
+          return
+        }
+        // It was reached, and half of its answer has been heard: that half belongs to the conversation.
+        turn.record?.()
+        conclude('The rest of my answer didn’t arrive. Please ask me again.')
       }
 
       // A cancelled turn is still part of the conversation, with what it had replied, if anything.
@@ -536,6 +596,7 @@ export const useLLMService = ({ config: configPartial = {}, onStatus, onResponse
       } finally {
         // A turn that ended without writing the history, such as a failed one, stays out of it.
         turn.record = undefined
+        conclude(wordless() ? NO_ANSWER : '')
       }
     },
     [

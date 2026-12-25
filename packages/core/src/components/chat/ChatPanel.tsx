@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useXRLayout } from '../../utils/useXRLayout'
 
 import type { ConversationMessage } from '../../services/conversation/conversationType'
@@ -9,6 +9,11 @@ import { ChatBubble } from './ChatBubble'
 interface ChatPanelProps {
   characterName?: string
   startCollapsed?: boolean
+  /** Something else stands beside the avatar. The panel is closed until a press opens it, and afterwards as it was. */
+  makeRoom?: boolean
+  /** The page is low, as beside a phone's keyboard. The same, but the press takes the keyboard away: the panel stays open. */
+  low?: boolean
+  /** On a phone, stand on the message box and not under the logo. For a scene whose console is up there. */
   dockAboveInput?: boolean
   onVisibilityChange?: (open: boolean) => void
   messages: ConversationMessage[]
@@ -17,206 +22,74 @@ interface ChatPanelProps {
   onReport?: (message: ConversationMessage) => void
 }
 
-export const ChatPanel = ({ messages, characterName, startCollapsed = false, dockAboveInput = false, onVisibilityChange, activationState = 'unverified', onReport }: ChatPanelProps) => {
-  const isMobile = dockAboveInput || window.innerWidth <= 768
+/** What has been said, and the button that shows and hides it. Its place on each page is in globals.css. */
+export const ChatPanel = ({ messages, characterName, startCollapsed = false, makeRoom = false, low = false, dockAboveInput = false, onVisibilityChange, activationState = 'unverified', onReport }: ChatPanelProps) => {
   const { isXR } = useXRLayout()
-  const scrollContainerRef = useRef<HTMLDivElement>(null)
+  const log = useRef<HTMLDivElement>(null)
+  const atEnd = useRef(true)
 
-  const [isVisible, setVisible] = useState(!startCollapsed)
-
-  // Auto-scroll to bottom when new messages are added
+  const [usual, setUsual] = useState(!startCollapsed)
+  const [inLessRoom, setInLessRoom] = useState(false)
+  const lessRoom = makeRoom || low
+  const open = lessRoom ? inLessRoom : usual
+  const toggle = () => {
+    if (lessRoom) setInLessRoom(!open)
+    if (low || !makeRoom) setUsual(!open)
+  }
+  // The next keyboard finds the panel out of its way.
   useEffect(() => {
-    if (scrollContainerRef.current && isVisible) {
-      const scrollContainer = scrollContainerRef.current
+    if (!low) setInLessRoom(false)
+  }, [low])
+  useEffect(() => onVisibilityChange?.(open), [open, onVisibilityChange])
 
-      const scrollToBottom = () => {
-        // Ensure we scroll to the very bottom
-        scrollContainer.scrollTop = scrollContainer.scrollHeight
-      }
-
-      // Use a small delay to ensure DOM is fully updated
-      const timeoutId = setTimeout(scrollToBottom, 50)
-
-      // Also try with requestAnimationFrame for immediate updates
-      requestAnimationFrame(scrollToBottom)
-
-      return () => clearTimeout(timeoutId)
-    }
-  }, [messages, isVisible])
-
-  // Additional effect to handle visibility changes
-  useEffect(() => {
-    if (isVisible && scrollContainerRef.current) {
-      const scrollContainer = scrollContainerRef.current
-      // Scroll to bottom when panel becomes visible
-      setTimeout(() => {
-        scrollContainer.scrollTop = scrollContainer.scrollHeight
-      }, 100)
-    }
-  }, [isVisible])
-
-  /*
-   * A side rail is a desktop shape. Ported to a 360 px phone unchanged it was a
-   * 200 px slab pinned to the right edge from `top: 1rem` down 80% of the
-   * screen: it cut the avatar's face in half along a hard vertical seam, it
-   * slid under the centred logo (the logo box spans roughly x=114..246, the
-   * panel starts at x=160, so "Chat Log" read out from behind it), and every
-   * bubble wrapped to three or four words. Below the tablet breakpoint the panel
-   * becomes a top sheet instead — full width, docked under the logo, above the speaker —
-   * which is the same information in a shape a phone actually has room for.
-   */
-  // Match the input's bottom inset, then clear its 3rem field, the line above it that says who answers and a half-rem gap.
-  // Reserve the top 53% for the presenter, including her mouth in Room framing.
-  const dock = 'var(--bay-composer-bottom, 10.75rem) + 5.5rem + env(safe-area-inset-bottom)'
-  const sheetStyle = isMobile
-    ? {
-        ...(dockAboveInput
-          ? { bottom: 'calc(' + dock + ')' }
-          : { top: 'calc(5rem + env(safe-area-inset-top))' }),
-        left: 0,
-        right: 0,
-        // Count the logo and safe area against the available height. Otherwise
-        // the growing history covers the speaker's eyes on the second turn.
-        // Keep room for a scrollable reply on shorter screens.
-        height: 'auto',
-        boxSizing: 'border-box' as const,
-        maxHeight: !isVisible ? '0' : dockAboveInput
-          ? 'clamp(6.5rem, calc(47% - (' + dock + ')), 18rem)'
-          : 'max(8.75rem, calc(34% - 5rem - env(safe-area-inset-top)))',
-        // A column, so the history inside can only be as tall as the sheet and scrolls. A percentage
-        // max-height on it does not resolve against an auto-height sheet: new messages were cut off.
-        display: 'flex',
-        flexDirection: 'column' as const,
-        width: 'auto',
-        borderRadius: '0 0 var(--radius-lg) var(--radius-lg)',
-        transition: 'max-height 0.3s cubic-bezier(0.4, 0, 0.2, 1)'
-      }
-    : {
-        // Below the status bar on an iPad, which also keeps the header clear of the toggle.
-        top: isXR ? '2rem' : 'calc(1rem + env(safe-area-inset-top))',
-        right: 0,
-        height: '80%',
-        width: isVisible ? (isXR ? '22rem' : '17.5rem') : '0',
-        borderRadius: 'var(--radius-lg) 0 0 var(--radius-lg)',
-        transition: 'width 0.3s cubic-bezier(0.4, 0, 0.2, 1)'
-      }
+  // The end stays in view until the reader scrolls back. Opening the log and speaking go to the end again.
+  const spoken = messages.filter((message) => message.isUser).at(-1)?.id
+  useLayoutEffect(() => {
+    atEnd.current = true
+  }, [open, spoken])
+  useLayoutEffect(() => {
+    const box = log.current
+    if (box && atEnd.current) box.scrollTop = box.scrollHeight
+  })
+  const noteWhere = () => {
+    const box = log.current
+    if (box) atEnd.current = box.scrollHeight - box.scrollTop - box.clientHeight < 24
+  }
+  // The arrow keys scroll here. They must not also walk the avatar.
+  const keepArrows = (event: KeyboardEvent) => {
+    if (event.key.startsWith('Arrow')) event.stopPropagation()
+  }
 
   return (
     <>
+      <ToggleButton isVisible={open} onToggle={toggle} label="Chat" position="right" />
       <div
-        style={{
-          position: 'absolute',
-          ...sheetStyle,
-          zIndex: 999,
-          background: 'var(--xr-rail-bg)',
-          backdropFilter: 'var(--xr-rail-filter)',
-          // Collapsed to nothing, the border would still draw a line across the screen.
-          border: isVisible ? '0.0625rem solid var(--xr-glass-border)' : 'none',
-          overflow: 'hidden',
-          boxShadow: isVisible ? '0 0.125rem 0.25rem rgba(0,0,0,0.04)' : 'none',
-          margin: '0'
-        }}
+        className="chat-panel"
+        data-open={open}
+        data-docked={dockAboveInput || undefined}
+        data-xr={isXR || undefined}
       >
-        {/* Chat History Content. Collapsed, it is out of sight, so it is inert too: the hidden
-            history leaves the tab order and the accessibility tree. */}
-        <div
-          inert={!isVisible}
-          style={{
-            opacity: isVisible ? 1 : 0,
-            transition: 'opacity 0.3s ease',
-            height: isMobile ? 'auto' : '100%',
-            maxHeight: '100%',
-            minHeight: 0,
-            paddingTop: isXR ? '3rem' : isMobile ? '0.75rem' : '3.75rem',
-            paddingLeft: isXR ? '1.5rem' : isMobile ? '0.75rem' : '1.25rem',
-            paddingRight: isXR ? '1.5rem' : isMobile ? '0.75rem' : '1.25rem',
-            paddingBottom: isXR ? '1.5rem' : isMobile ? '0.75rem' : '1.25rem',
-            overflow: 'hidden',
-            pointerEvents: isVisible ? 'auto' : 'none',
-            display: 'flex',
-            flexDirection: 'column'
-          }}
-        >
-          {/* Chat Log Header */}
-          <div
-            style={{
-              marginBottom: isXR ? '1.25rem' : isMobile ? '0.75rem' : '1.25rem',
-              paddingBottom: isXR ? '0.75rem' : isMobile ? '0.5rem' : '0.75rem',
-              borderBottom: '0.0625rem solid rgba(255, 255, 255, 0.2)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.5rem'
-            }}
-          >
-            <div
-              style={{
-                width: isXR ? '0.6rem' : isMobile ? '0.375rem' : '0.5rem',
-                height: isXR ? '0.6rem' : isMobile ? '0.375rem' : '0.5rem',
-                borderRadius: '50%',
-                background: 'linear-gradient(45deg, var(--primary), var(--ring))',
-                boxShadow: '0 0 0.5rem var(--primary)'
-              }}
-            />
-            <span
-              style={{
-                color: 'white',
-                fontSize: isXR ? '1rem' : isMobile ? '0.75rem' : '0.875rem',
-                fontWeight: '600',
-                letterSpacing: '0.03125rem'
-              }}
-            >
-              Chat Log
-            </span>
-            <span
-              role="status"
-              aria-label={`Session: ${activationStateLabel(activationState)}`}
-              style={{
-                marginLeft: 'auto',
-                color: 'var(--muted-foreground)',
-                fontSize: isXR ? '0.78rem' : '0.68rem',
-                fontWeight: '500',
-                whiteSpace: 'nowrap'
-              }}
-            >
+        {/* Out of sight, the history is inert too: it leaves the tab order and the accessibility tree. */}
+        <div inert={!open}>
+          <div className="chat-head">
+            <strong>Chat</strong>
+            <span role="status" aria-label={`Session: ${activationStateLabel(activationState)}`}>
               Session: {activationStateLabel(activationState)}
             </span>
           </div>
-
           {/* The history scrolls, so it takes keyboard focus: without it a keyboard user cannot
               scroll back (axe: scrollable-region-focusable). */}
           <div
-            ref={scrollContainerRef}
+            ref={log}
+            className="chat-log custom-scrollbar"
             role="region"
             aria-label="Chat log"
             tabIndex={0}
-            style={{
-              flex: 1,
-              minHeight: 0,
-              overflowY: 'auto',
-              color: '#FFFFFF',
-              fontFamily:
-                "var(--font-sans, 'Manrope', system-ui, sans-serif)",
-              fontSize: isXR ? '1rem' : '0.875rem',
-              paddingRight: isXR ? '0.75rem' : '0.5rem',
-              // Custom scrollbar styling
-              scrollbarWidth: 'thin',
-              scrollbarColor: 'rgba(255, 255, 255, 0.2) transparent',
-              // Smooth scrolling
-              scrollBehavior: 'smooth',
-              // Ensure proper scroll margins
-              scrollMarginBottom: '1rem'
-            }}
-            className="custom-scrollbar"
+            onScroll={noteWhere}
+            onKeyDown={keepArrows}
           >
             {messages.length === 0 ? (
-              <p
-                style={{
-                  margin: 0,
-                  color: 'var(--muted-foreground)',
-                  fontSize: isXR ? '0.95rem' : '0.8125rem',
-                  lineHeight: 1.5
-                }}
-              >
+              <p>
                 {activationState === 'demo-only'
                   ? 'Replies are scripted, with no AI model or server. Say hello, or type below.'
                   : 'Nothing here yet. Say hello, or type below.'}
@@ -226,22 +99,9 @@ export const ChatPanel = ({ messages, characterName, startCollapsed = false, doc
                 <ChatBubble characterName={characterName} key={message.id} message={message} onReport={onReport && (() => onReport(message))} />
               ))
             )}
-            {/* Keeps the last bubble clear of the rail's bottom edge. On the
-                auto-sized mobile sheet it would just be 5rem of empty glass. */}
-            {!isMobile && <div style={{ height: '5rem' }} />}
           </div>
         </div>
       </div>
-
-      <ToggleButton
-        isVisible={isVisible}
-        onToggle={() => { setVisible(!isVisible); onVisibilityChange?.(!isVisible) }}
-        label="Chat"
-        position="right"
-        isMobile={isMobile}
-        panelWidth={{ mobile: '2.625rem', desktop: isXR ? '22rem' : '17.5rem' }}
-        size={44}
-      />
     </>
   )
 }

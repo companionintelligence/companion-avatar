@@ -11,7 +11,7 @@ Invocation (per ASSET-PIPELINE.md §4)::
         --background --factory-startup \
         --python pipeline/generate_avatar.py -- \
         --seed 42 --gender male --name Aria --height 1.80 \
-        --emit glb,vrm --out apps/web/public/assets/avatars
+        --emit glb,vrm --out assets/avatars
 
 Because the recommended invocation uses ``--factory-startup`` (reproducible, CI),
 saved user prefs are ignored, so this script enables the addons itself before

@@ -13,17 +13,17 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 
 import { mixSpeech } from '../../../services/face/neuralSpeech'
 import { AvatarOptions, isFeminineAvatar, isRocketboxAvatar, JUNE } from './AvatarOptions'
-import { AvatarState, useSelectedModel } from './avatarState'
+import { AvatarState, useNobodyHere, useSelectedModel } from './avatarState'
 import { AvatarBoundary } from './AvatarBoundary'
 import { standInScene } from './avatarInScene'
-import { locateAvatarHead } from './headLocate'
+import { VRM0_HEAD_OFFSET_X, locateAvatarHead, turnToFront } from './headLocate'
 import { OrbAvatar } from './orb/OrbAvatar'
 import { HOLOGRAM_URL, isOrbAvatarSource } from './orb/orbCatalog'
 import { setAvatarHitShape } from './avatarHitShape'
 import { fitTextures } from './avatarTextures'
 import { packFaceShapes } from './faceShapes'
 import { setAvatarShadows } from './avatarShadows'
-import { presenterPose } from './presenterPose'
+import { lightByAngle } from './drawnLight'
 import { forgetFile, holdModel, showModel } from './modelMemory'
 import { addBoneOffsets, removeBoneOffsets, type AddedOffsets } from './boneOffsets'
 import { updateVrmFrameMotion } from './vrmFrameMotion'
@@ -31,7 +31,11 @@ import { isToonShaded, prepareVrm } from './vrmPrepare'
 import { watchSpringCentresWithoutProxy } from './springCentre'
 import { printShirt } from './shirtPrint'
 import { bindTracksToRawBones, captureBoneRests, centreHips } from './vrmaRetarget'
-import { bindAnimationClipToModel, bipedBodyTracks } from './animationTrackBinding'
+import { bipedBodyTracks } from './animationTrackBinding'
+import { useAvatarBody } from './avatarBody'
+import { bindClip } from './motionLibrary'
+import { greet } from '../stage/greet'
+import { wasDrag } from '../stage/onlooker'
 import { type ClipFile, forgetFailedClips, loadClipFile } from './clipFiles'
 import { sendToGraphicsCard } from './sendToGraphicsCard'
 import { findTwistJoints, turnTwistJoints } from './armTwist'
@@ -50,11 +54,15 @@ import type { useEmoteService } from '../../../services/emote/useEmoteService'
 import type { useVisemeService } from '../../../services/visemes/useVisemeService'
 import type { useTTSService } from '../../../services/tts/ttsService'
 import type { AnimationClip } from '../../../services/animation/animationTypes'
+import { mannerOf } from '../../../services/animation/config/personalityConfig'
+import { PersonalitySettingsState } from '../../../services/animation/personalityState'
 import { talkAnalyser } from '../../../services/talk/talkService'
 import { AudioLipSync } from '../../../services/visemes/audioLipSync'
 import { PhonemeTimingEngine, blendAudioAndText } from '../../../services/visemes/phonemeTiming'
 import { ARKIT_LIP_SYNC_TARGETS, type VisemeWeights } from '../../../services/visemes/visemeTable'
 import { AvatarDynamicsEngine } from '../../../services/emote/avatarDynamics'
+import { aimEyes, eyesTurn } from '../../../services/emote/modules/gazeService'
+import { publishLook } from '../../../services/emote/modules/look'
 import { SpringChain, detectSpringChains, type SpringBoneLike } from '@ci-avatar/engine'
 
 /** Scratch vector for the spring solver's world<->local conversions; avoids per-frame allocation. */
@@ -77,10 +85,11 @@ import {
   setFaceSpeechDebug
 } from '../../../services/face/faceCompositorRegistry'
 import { createFaceRig, NULL_FACE_RIG } from '../../../services/face/faceRigFactory'
-import { translateEmoteTargets } from '../../../services/face/emoteVocabulary'
 import { ScheduledSpeechSource, selectSpeechSource } from '../../../services/face/speechSource'
 import { mark as markLatency } from '../../../services/telemetry/latency'
 import { setVoicePosition } from '../../../services/tts/audioGraph'
+import { begin } from '../../../services/stage'
+import { requestsWebGPU } from '../rendering/guideRenderer'
 
 // Default to a fully-rigged RPM pro model (visemes + ARKit morphs) so the default
 // companion lip-syncs and shows facial emotion.
@@ -152,8 +161,11 @@ interface AvatarModelProps {
   spatialAudio?: boolean
   /** Whether the avatar's meshes receive shadows. On by default; see RenderQuality.avatarSelfShadows. */
   selfShadows?: boolean
-  /** Whether June presents the room, with gestures while she speaks. Other avatars leave it be. */
-  presenter?: boolean
+  /**
+   * Whether a stage moves this avatar: it walks, sits, points and looks where the director says. Off for an
+   * avatar shown by itself, which stands where it is put and looks straight ahead.
+   */
+  staged?: boolean
   /** How finely the screen can show the avatar; see RenderQuality. Without it the pictures keep their size. */
   pixelsPerMetre?: number
   /** How much of an avatar drawn in code this device can draw, 0..1. */
@@ -161,6 +173,8 @@ interface AvatarModelProps {
   /** Whether a room is drawn behind the avatar, rather than the page. */
   inRoom?: boolean
 }
+
+const straightAhead = { pointerX: 0, pointerY: 0 }
 
 /**
  * The clips of an avatar, bound to it, and the mixer that plays them. It waits for the clip the avatar stands with and for
@@ -201,10 +215,7 @@ const useExternalAnimations = (
         ? file.animations.find(({ name }) => name === entry.fileAnimation)
         : file.animations[0]
       if (!animation) return undefined
-      const clip = bindAnimationClipToModel(animation, animationRoot, entry.name, {
-        dropHeadAndNeck: true,
-        sourceRoot: file.scene
-      })
+      const clip = bindClip(animation, file.scene, animationRoot, entry.name)
       if (entry.fileAnimation) clip.tracks = bipedBodyTracks(clip.tracks)
       return clip
     }
@@ -244,8 +255,8 @@ const AvatarModelComponent = ({
   cameraDistance = 0.5,
   cameraTargetDrop = 0,
   spatialAudio = false,
-  presenter = false,
   selfShadows = true,
+  staged = false,
   pixelsPerMetre
 }: AvatarModelProps) => {
   const { camera: viewerCamera, gl: renderer, scene, internal } = useThree()
@@ -253,7 +264,6 @@ const AvatarModelComponent = ({
   const [state] = useSimpleStore(AvatarState)
   const [{ status: conversationStatus }] = useSimpleStore(ConversationStatusState)
   const morphTargetsRef = useRef<THREE.Mesh[]>([])
-  const delivery = useRef(0)
   const reducedMotion = useMemo(() => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)'), [])
   const bonesRef = useRef<Record<string, THREE.Bone>>({})
   // Secondary motion for rigs that have none of their own (i.e. everything that is not VRM).
@@ -312,6 +322,9 @@ const AvatarModelComponent = ({
   void loadClipFile(getIdleClip(avatarCatalog).path)
   const gltf = useLoader(GLTFLoader, selectedModel, rendererIsNodeBased ? setUpNodeLoader : setUpLoader)
 
+  const isVRM = isVrmSource(selectedModel)
+  // A VRM says itself which way it was made, and is turned round below.
+  if (!isVRM) turnToFront(gltf.scene)
   if (pixelsPerMetre) use(fitTextures(gltf.scene, pixelsPerMetre))
 
   useEffect(() => {
@@ -319,13 +332,21 @@ const AvatarModelComponent = ({
     forgetFile(gltf)
   }, [selectedModel, gltf])
 
-  const isVRM = isVrmSource(selectedModel)
   const vrm = isVRM ? (gltf.userData.vrm as VRM) : undefined
 
   const idleClip = getIdleClip(avatarCatalog)
   const greetClip = getGreetClip(avatarCatalog)
   const avatarScene = isVRM ? vrm?.scene : gltf.scene
   const avatarRef = useRef<THREE.Object3D>(null)
+  const body = useAvatarBody({
+    scene: avatarScene,
+    vrm,
+    feminine: isFeminineAvatar(selectedModel),
+    staged,
+    idle: idleClip,
+    animationService,
+    emoteService
+  })
 
   // R3F subscriptions can briefly outlive a suspended/retried avatar render.
   // Mark the committed scene owner so an obsolete callback cannot mutate the
@@ -339,6 +360,9 @@ const AvatarModelComponent = ({
       if (avatarOwners.get(object) === owner) avatarOwners.delete(object)
     }
   }, [avatarScene])
+
+  // Before the first picture, so that no shader is made twice.
+  useLayoutEffect(() => lightByAngle(vrm?.materials), [vrm])
 
   // Normalize a VRM once, independently of the landscape/portrait camera marks.
   useEffect(() => {
@@ -375,6 +399,8 @@ const AvatarModelComponent = ({
     }
 
     if (head && avatarRef.current) {
+      // Measured on its feet: a head found in mid-stride or in a chair is not where the next one will be.
+      if (staged) body.restore()
       const { headWorldPosition, cameraTarget, cameraPosition } = locateAvatarHead(avatarRef.current, head, {
         isVRM,
         cameraDistance,
@@ -391,7 +417,7 @@ const AvatarModelComponent = ({
       headAt.current = headWorldPosition.toArray()
     }
     return standInScene()
-  }, [avatarScene, cameraDistance, isVRM, onHeadLocated, vrm])
+  }, [avatarScene, body, cameraDistance, isVRM, onHeadLocated, staged, vrm])
 
   useLayoutEffect(() => {
     if (!avatarScene || rendererIsNodeBased) return
@@ -420,7 +446,7 @@ const AvatarModelComponent = ({
   useEffect(() => {
     if (!avatarScene || !animationService || !animationsEnabled) return
 
-    animationService.actions.setup(actions, mixer, avatarRef.current || undefined, idleClip, avatarCatalog, rest)
+    animationService.actions.setup(actions, mixer, idleClip, rest)
 
     let raf = 0
     const REVEAL_TIMEOUT_MS = 6000
@@ -462,6 +488,9 @@ const AvatarModelComponent = ({
     const bones: Record<string, THREE.Bone> = {}
 
     avatarScene.traverse((child) => {
+      // Its bounds are those of the pose it was loaded in. Sitting down takes the head out of them, and in a
+      // close view the whole mesh would no longer be drawn.
+      if (child instanceof THREE.SkinnedMesh) child.frustumCulled = false
       if (child instanceof THREE.Mesh && child.morphTargetDictionary && child.morphTargetInfluences) {
         morphTargets.push(child)
         Object.entries(child.morphTargetDictionary).forEach(([rawName, index]) => {
@@ -626,7 +655,7 @@ const AvatarModelComponent = ({
           visemeDict
         )
       }
-      if (emotesEnabled && emoteService && morphTargets.length > 0) {
+      if (emotesEnabled && emoteService) {
         emoteService.actions.setupForMorphTargets(
           morphTargets as unknown as { morphTargetInfluences: number[] }[],
           emoteDict
@@ -663,10 +692,10 @@ const AvatarModelComponent = ({
     if (!isAvatarVisible) return
 
     let startupTimer: ReturnType<typeof setTimeout>
-    const greet = (looks: number) => {
+    const welcome = (looks: number) => {
       // The smile lasts as long as the greeting, and only the file says how long that is. A late greeting is left out.
       if (rest.awaits(greetClip.name)) {
-        if (looks > 0) startupTimer = setTimeout(greet, 50, looks - 1)
+        if (looks > 0) startupTimer = setTimeout(welcome, 50, looks - 1)
         return
       }
       startupPlayedRef.current = true
@@ -690,10 +719,14 @@ const AvatarModelComponent = ({
       })
     }
     rest.hurry(greetClip.name)
-    startupTimer = setTimeout(greet, 500, 60)
+    startupTimer = setTimeout(() => {
+      // A host has a greeting of their own.
+      if (staged && begin()) startupPlayedRef.current = true
+      else welcome(60)
+    }, 500)
 
     return () => clearTimeout(startupTimer)
-  }, [animationsEnabled, animationService, actions, mixer, rest, emoteService, isAvatarVisible, greetClip, idleClip])
+  }, [animationsEnabled, animationService, actions, mixer, rest, emoteService, isAvatarVisible, greetClip, idleClip, staged])
 
   // 60 FPS Render & Animation Loop: Lip-sync + Autonomous Vitality + Animations
   // This cleanup must run before the mixer's subscriber (useExternalAnimations). The mixer
@@ -708,6 +741,7 @@ const AvatarModelComponent = ({
 
     removeBoneOffsets(previousBoneOffsetsRef.current)
     previousBoneOffsetsRef.current = []
+    body.restore()
   }, -1)
 
   useFrame((threeState, delta) => {
@@ -737,7 +771,7 @@ const AvatarModelComponent = ({
       lipSyncRef.current = null
     }
 
-    const audioState = lipSyncRef.current?.update() ?? null
+    const audioState = lipSyncRef.current?.update(delta) ?? null
 
     // 2. Phoneme / Text Viseme Schedule
     const speechInfo = liveTtsService?.actions.getCurrentSpeechInfo()
@@ -768,7 +802,8 @@ const AvatarModelComponent = ({
             audioState || { energy: 0, lowBand: 0, midBand: 0, highBand: 0, isSpeaking: false },
             timedViseme,
             prevWeightsRef.current,
-            0.35
+            0.35,
+            delta
           )
         : null
     if (acousticWeights) prevWeightsRef.current = acousticWeights
@@ -791,11 +826,21 @@ const AvatarModelComponent = ({
       Boolean(speechInfo?.text) &&
       spokenElapsed < (speechInfo?.duration ?? 0) + SPEECH_TAIL_SECONDS
     const isSpeaking = Boolean(audioState?.isSpeaking) || textSpeaking
+    const talking = isSpeaking || conversationStatus === 'speaking'
+    const manner = mannerOf(PersonalitySettingsState.get().selected)
+    const face = emotesEnabled && emoteService ? emoteService.state.emote : undefined
+    // On a stage the body turns the head, and the eyes go on from there once it has.
+    const eyesAimed = Boolean(staged && face && eyesTurn(face))
     const dynamics = dynamicsEngineRef.current.update({
       elapsedTime: threeState.clock.getElapsedTime(),
       delta,
-      pointerX: threeState.pointer.x,
-      pointerY: threeState.pointer.y,
+      // A headset has no cursor, only the last place one was before it was put on.
+      ...(threeState.gl.xr?.isPresenting
+        ? straightAhead
+        : { pointerX: threeState.pointer.x, pointerY: threeState.pointer.y }),
+      look: staged ? body.look(delta) : undefined,
+      head: staged ? body.head : undefined,
+      eyesAimed,
       audioState,
       // The real conversational state, not a two-value stand-in. This is what
       // makes the avatar lean in while listening, avert its gaze while thinking,
@@ -815,18 +860,15 @@ const AvatarModelComponent = ({
       visemeService.actions.update(delta)
     }
     if (emotesEnabled && emoteService) {
-      emoteService.actions.update(delta)
+      emoteService.actions.update(delta, talking, !staged)
     }
 
     // 6. Publish contributions, lowest layer first.
     if (emotesEnabled && emoteService) {
-      const { weights, unmapped } = translateEmoteTargets(
-        emoteService.state.emote.targets as unknown as Record<string, unknown>
-      )
-      compositor.setAll(FACE_LAYERS.EMOTION, weights)
-      if (unmapped.length > 0 && !warnedUnmappedRef.current) {
+      const unknown = publishLook(compositor, faceRigRef.current, emoteService.state.emote.targets)
+      if (unknown.length > 0 && !warnedUnmappedRef.current) {
         warnedUnmappedRef.current = true
-        console.warn('[avatar] emote targets with no canonical mapping:', unmapped.join(', '))
+        console.warn('[avatar] emote targets with no canonical mapping:', unknown.join(', '))
       }
     }
 
@@ -886,16 +928,26 @@ const AvatarModelComponent = ({
     // 7. One arbitration, one write.
     compositor.applyTo(faceRigRef.current, delta)
 
-    // 8. Apply procedural body/neck offsets after authored animation and emotes.
-    const present = presenter && animationsEnabled && dynamicsEnabled && selectedModel === JUNE
-    const talking = isSpeaking || conversationStatus === 'speaking'
-    delivery.current = THREE.MathUtils.damp(delivery.current, talking ? 1 : 0, talking ? 5 : 3, delta)
-    const offsets =
-      present && !reducedMotion?.matches
-        ? presenterPose(dynamics.boneRotations, threeState.clock.elapsedTime, delivery.current)
-        : dynamics.boneRotations
-    previousBoneOffsetsRef.current = addBoneOffsets(object, bonesRef.current, offsets)
+    // 8. Lay the body's own motion over the authored animation: the walk or the seat, gestures, hands that go with
+    //    speech, and the turns of the head and the back worked out above.
+    let turns = dynamics.boneRotations
+    if (staged) {
+      const playing = animationsEnabled && animationService?.actions.getCurrentInfo().currentClip
+      // The voice says one sentence after another, and a live reply does not say when it will end.
+      const more = (liveTtsService?.state.audioQueue ?? 0) > 1 ? 4 : 0
+      turns = body.update(delta, {
+        occasion: talking ? 'speaking' : conversationStatus === 'loading' ? 'idle' : conversationStatus,
+        left: speechInfo?.text ? speechInfo.duration - spokenElapsed + more : isSpeaking ? 4 : 0,
+        sad: emoteService?.state.emote.currentEmotion === 'sad',
+        manner,
+        busyHands: Boolean(playing && playing.category !== 'idle'),
+        still: !animationsEnabled || Boolean(reducedMotion?.matches),
+        turns
+      })
+    }
+    previousBoneOffsetsRef.current = addBoneOffsets(object, bonesRef.current, turns)
     turnTwistJoints(twistJointsRef.current)
+    if (eyesAimed && face) aimEyes(face, body.seen())
 
     if (avatarScene && !bonesRef.current.Head && !bonesRef.current.Spine2) {
       const baseRotation = sceneBaseRotationRef.current
@@ -925,6 +977,8 @@ const AvatarModelComponent = ({
   const handleAvatarClick = useCallback(
     (event: ThreeEvent<MouseEvent>) => {
       event.stopPropagation()
+      if (wasDrag(event)) return
+      if (staged && greet()) return
       const clip = getClipForTap(avatarCatalog)
       if (animationService && emoteService && clip) {
         emoteService.actions.performAction({
@@ -946,16 +1000,23 @@ const AvatarModelComponent = ({
         })
       }
     },
-    [animationService, emoteService, avatarCatalog, idleClip]
+    [animationService, emoteService, avatarCatalog, idleClip, staged]
   )
 
-  return (
+  const avatar = (
     <primitive
       ref={avatarRef}
       object={avatarScene as THREE.Object3D}
       onClick={handleAvatarClick}
       visible={isAvatarVisible}
     />
+  )
+  // A VRM is drawn a step to its side once its head has been found. On a stage it stands on its mark.
+  if (!staged || !isVRM) return avatar
+  return (
+    <group position-x={-VRM0_HEAD_OFFSET_X} visible={isAvatarVisible}>
+      {avatar}
+    </group>
   )
 }
 
@@ -974,8 +1035,12 @@ const AvatarModelMemo = memo(AvatarModelComponent)
 // code, and the Hologram's points, are loaded as well, so both kinds can fail.
 export const AvatarModel = (props: AvatarModelProps) => {
   const selectedModel = useSelectedModel()
+  const nobody = useNobodyHere()
   // Here and not in the avatar itself, so that a model is also let go if it is left again while it loads
   useEffect(() => holdModel(selectedModel, () => useLoader.clear(GLTFLoader, selectedModel)), [selectedModel])
+  // Choosing one again tries again.
+  if (nobody) return null
+  const avatar = <AvatarModelMemo {...props} />
   return (
     <AvatarBoundary key={selectedModel} source={selectedModel} onFail={showDefaultAvatar}>
       {isOrbAvatarSource(selectedModel) ? (
@@ -990,9 +1055,8 @@ export const AvatarModel = (props: AvatarModelProps) => {
           inRoom={props.inRoom}
         />
       ) : (
-        <Suspense fallback={null}>
-          <AvatarModelMemo {...props} />
-        </Suspense>
+        // A stage waits for whoever comes next, and notices by being hidden itself
+        (props.staged && avatar) || <Suspense fallback={null}>{avatar}</Suspense>
       )}
     </AvatarBoundary>
   )
@@ -1001,17 +1065,15 @@ export const AvatarModel = (props: AvatarModelProps) => {
 /** Goes back to the default model after one failed, and forgets the failure so it can be tried again. */
 function showDefaultAvatar(source: string) {
   forgetFailedClips()
-  if (source === AVATAR_MODEL) return
   if (isOrbAvatarSource(source)) useLoader.clear(THREE.FileLoader, HOLOGRAM_URL)
   else useLoader.clear(GLTFLoader, source)
   AvatarState.set((prev) => ({ ...prev, selectedModel: AVATAR_MODEL, failedModel: source }))
 }
 
 // The chosen avatar and the clip it stands with start to load with the app, not once the scene is ready for them. That needs
-// no look at the renderer: only June's tour can draw with WebGPU, and none of her materials depend on it (see
-// `rendererIsNodeBased`).
+// no look at the renderer: the canvas draws with WebGL unless the address asks for the other (see `rendererIsNodeBased`).
 const { selectedModel: firstModel } = AvatarState.get()
-if (!isOrbAvatarSource(firstModel)) {
+if (!isOrbAvatarSource(firstModel) && !requestsWebGPU()) {
   useLoader.preload(GLTFLoader, firstModel, setUpLoader)
   void loadClipFile(getIdleClip(catalogOf(firstModel)).path)
 }

@@ -9,7 +9,7 @@ afterEach(() => {
   Reflect.deleteProperty(navigator, 'mediaDevices')
 })
 
-describe('OnboardingOverlay connection truth', () => {
+describe('OnboardingOverlay connection check', () => {
   it('moves a reachable non-memory provider into chat-only activation', async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
@@ -56,6 +56,7 @@ describe('OnboardingOverlay buttons', () => {
       const onContinue = vi.fn()
       render(<OnboardingOverlay isOpen onContinue={onContinue} llmProvider={llmProvider} />)
 
+      expect(screen.getByRole('dialog', { name: 'Start your companion' })).toHaveFocus()
       // Besides Check connection, which a server needs, there is nothing else to choose between.
       const names = screen.getAllByRole('button').map((button) => button.textContent)
       expect(names.filter((name) => name !== 'Check connection')).toEqual(['Continue'])

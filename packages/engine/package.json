@@ -8,7 +8,8 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./face": "./src/face/index.ts"
+    "./face": "./src/face/index.ts",
+    "./walk": "./src/walk/index.ts"
   },
   "scripts": {
     "lint": "eslint ."

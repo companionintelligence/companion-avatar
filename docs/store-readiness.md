@@ -66,8 +66,10 @@ device. Details, what leaves the device and what is still open:
 2. Resolved. The logo badge, the chat sheet and the top-right chevron start below the top safe-area inset, so
    the Dynamic Island no longer covers them. Checked on the iPhone 17 Pro simulator and on the Android API 36
    emulator.
-3. Still open: when the keyboard opens on iOS, the avatar canvas shifts up under the status bar and clips the
-   head.
+3. Resolved. When the keyboard opened on iOS, the avatar canvas shifted up under the status bar and clipped the
+   head. The page now takes the part of the screen above the keyboard, and the message box stands on the keyboard
+   with nothing between it and the avatar (`keepPageVisible.dom.test.ts` and the stories "… With A Keyboard" of
+   `overTheScene.stories.tsx`). Checked on the iPhone 17 Pro simulator with iOS 27.0, upright and on its side.
 4. Listening state: the caption now sits above the pill, the waveform is off on phones, and the pill caps its
    width so the Stop button stays on screen. This is checked in code and by geometry only. On the iPhone
    simulator, tapping the pill did not start listening, so the layout could not be seen in that state.

@@ -6,6 +6,10 @@
  * What skin, eyes and cloth reflect is generated from the room's own lamps, so nothing has to be fetched for it.
  */
 import { Environment, Lightformer } from '@react-three/drei'
+import { useLayoutEffect, type Ref } from 'react'
+import type { DirectionalLight } from 'three'
+
+import { angleCounts } from '../avatar/drawnLight'
 
 const KEY = { position: [3, 5, 5], color: '#fff1e2', intensity: 3.6 } as const
 const FILL = { position: [-3, 3, 2], color: '#e9f3ff', intensity: 1.1 } as const
@@ -44,6 +48,8 @@ const REFLECTED = (
 )
 
 export interface MachineRoomLightProps {
+  /** Given the key light, for whoever moves it along with a companion that walks about. */
+  keyLight?: Ref<DirectionalLight>
   castShadow: boolean
   mapSize: number
   /** The companion's size, which the shadow has to cover. */
@@ -56,12 +62,21 @@ export interface MachineRoomLightProps {
   toon: boolean
 }
 
-export function MachineRoomLight({ castShadow, mapSize, figure, toon }: MachineRoomLightProps) {
+export function MachineRoomLight({ keyLight, castShadow, mapSize, figure, toon }: MachineRoomLightProps) {
+  // A cartoon's one lamp counts in full, whichever way it faces: by its angle, the face would come out grey.
+  useLayoutEffect(() => {
+    angleCounts.value = 0
+    return () => {
+      angleCounts.value = 1
+    }
+  }, [])
+
   const distance = Math.hypot(...KEY.position)
   const size = Math.min(mapSize, LARGEST_MAP)
   return (
     <>
       <directionalLight
+        ref={keyLight}
         position={KEY.position}
         color={toon ? '#ffffff' : KEY.color}
         intensity={toon ? Math.PI : KEY.intensity}

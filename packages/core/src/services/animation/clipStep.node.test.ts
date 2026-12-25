@@ -29,8 +29,8 @@ it.each([
     [IDLE, Waving].map(({ name }) => [name, mixer.clipAction(new THREE.AnimationClip(name, 1, [track]))])
   )
   const state = initializeAnimationState()
-  setupAnimationState(state, actions, mixer, avatar, GLB_CLIPS)
-  initializeDefaultAnimation(state, state.currentPersonality, IDLE)
+  setupAnimationState(state, actions, mixer, IDLE)
+  initializeDefaultAnimation(state, IDLE)
 
   /** A frame that comes that long after the last one. */
   const frame = (delta: number) => {
@@ -43,8 +43,8 @@ it.each([
   }
 
   watch(0.2)
-  startPerformance(state, { clip: { ...Waving, speed: 1 }, immediate: true, loopCount: 1, blendTime: 300 }, 0)
-  startPerformance(state, { clip: IDLE, loopCount: Infinity, blendTime: 2000 }, 0)
+  startPerformance(state, { clip: { ...Waving, speed: 1 }, immediate: true, loopCount: 1, blendTime: 300 })
+  startPerformance(state, { clip: IDLE, loopCount: Infinity, blendTime: 2000 })
   watch(seconds)
   expect(state.currentClip?.name).toBe('Waving')
   frame(15)

@@ -1,4 +1,4 @@
-import { BayControls } from './BayControls'
+import { SceneConsole } from './SceneConsole'
 import type { XRStore } from '@react-three/xr'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSimpleStore } from '@hexafield/simple-store/react'
@@ -6,17 +6,34 @@ import { ConversationMachine, toDisplayStatus } from '@ci-avatar/engine'
 
 import {
   Viewport3D,
-  inBay07,
+  keepScene,
+  openScene,
+  sceneFor,
+  AvatarState,
+  castVoice,
+  characterFor,
+  characterName,
+  MovePanel,
+  Gallery,
+  GalleryButton,
+  GalleryState,
+  RealRoomState,
+  type RealRoomStatus,
+  StageState,
+  direct,
   tourPlayback,
   useJuneTalk,
   AvatarCaptionOverlay,
   AvatarStatusPill,
   ChatOverlay,
   ChatPanel,
+  ReplyAnnouncer,
   LogoOverlay,
   ControlOverlay,
   OnboardingOverlay,
   MicrophoneNotice,
+  SafetySheet,
+  openSafety,
   microphoneProblem,
   type MicrophoneProblem,
   connectionTargetFor,
@@ -24,7 +41,6 @@ import {
   useAgent,
   useRememberedConnection,
   useResponsiveLayout,
-  useSharedRow,
   AppConfigState,
   type AppConfig,
   useAppConfig,
@@ -35,7 +51,6 @@ import {
   STTSettingsState,
   TTSSettingsState,
   sceneConfig,
-  sceneInAddress,
   useScreenAwake,
   type SceneActions,
   type SceneConfig,
@@ -52,13 +67,29 @@ import {
   useModelAnswers,
   useVoiceBlocked,
   voiceDestination,
+  pinched,
   reportDestination,
   ReportSheet,
   type ConversationMessage
 } from '@ci-avatar/core'
 
+import { chatHidesFace } from './lib/chatHidesFace'
 import { rememberOnboarded, wasOnboarded } from './lib/onboardingFlag'
 import { moveXREmulatorButton } from './moveXREmulatorButton'
+
+/** Whether an open chat would lie across the avatar's face, as it does beside a phone's keyboard. */
+const isLow = () => {
+  const root = document.documentElement
+  const view = window.visualViewport
+  return chatHidesFace({
+    width: root.clientWidth,
+    // An iPhone's keyboard lies over the window, and what can be seen gets lower. So it does while somebody zooms in.
+    height: view ? view.height * pinched(view) : root.clientHeight,
+    clock: parseFloat(getComputedStyle(root).getPropertyValue('--clock')) || 0
+  })
+}
+/** As the style sheets see it. */
+const isUpright = () => window.matchMedia('(orientation: portrait)').matches
 
 // Module-local: only `App` is imported from this file (see main.tsx).
 const config = {
@@ -71,21 +102,49 @@ export const App = () => {
   const { isMobile } = useResponsiveLayout()
 
   const [transcriptOpen, setTranscriptOpen] = useState(false)
-  const [portraitHeight, setPortraitHeight] = useState(() => window.innerHeight >= 640)
+  const [portrait, setPortrait] = useState(isUpright)
+  const [low, setLow] = useState(isLow)
   useEffect(() => {
-    const resize = () => setPortraitHeight(window.innerHeight >= 640)
+    const resize = () => {
+      setPortrait(isUpright())
+      setLow(isLow())
+    }
     window.addEventListener('resize', resize)
-    return () => window.removeEventListener('resize', resize)
+    // An iPhone's keyboard changes this one alone.
+    window.visualViewport?.addEventListener('resize', resize)
+    return () => {
+      window.removeEventListener('resize', resize)
+      window.visualViewport?.removeEventListener('resize', resize)
+    }
   }, [])
 
-  // Bay 07 at ?env=retrofutura. The phone and desktop apps open there too, until the person has chosen another character.
-  const [tour] = useState(inBay07)
+  const [scene] = useState(openScene)
+  useEffect(() => {
+    if (scene) keepScene(scene.id)
+  }, [scene])
+  // What the tab, a bookmark and a screen reader call the page. The usual scene goes by the name of the app.
+  const named = scene && ![sceneConfig.environment, 'none'].includes(scene.id)
+  const pageName = named ? `${scene.label} · Companion Avatar` : 'Companion Avatar'
+  useEffect(() => {
+    document.title = pageName
+  }, [pageName])
   const [framing, setFraming] = useState<NonNullable<SceneConfig['bayFraming']>>('room')
   const activeSceneConfig = useMemo(
-    () => (tour ? { ...sceneConfig, environment: 'retrofutura' as const, bayFraming: framing } : sceneInAddress()),
-    [tour, framing]
+    () => (scene ? { ...sceneConfig, environment: scene.id, bayFraming: framing } : sceneConfig),
+    [scene, framing]
   )
-  const dockTranscript = tour && isMobile && portraitHeight
+  // A scene with a host has a script, a console and a sound of its own.
+  const tour = Boolean(scene?.guide)
+  const [{ selectedModel }] = useSimpleStore(AvatarState)
+  const character = characterFor(selectedModel)
+  const avatarName = characterName(selectedModel)
+  const [moveOpen, setMoveOpen] = useState(false)
+  const [{ open: galleryOpen }] = useSimpleStore(GalleryState)
+  // In augmented reality the avatar stands in the visitor's own room, and nothing of the scene is there.
+  const [room] = useSimpleStore(RealRoomState) as [RealRoomStatus, unknown]
+  const inRoom = room.state !== 'off'
+  // A host's console has the top of the page, so on a phone the chat stands on the message box.
+  const dockTranscript = tour && isMobile && portrait && !galleryOpen
   const xrStore = useRef<XRStore | null>(null)
   const appState = useAppConfig()
   // Phones start with the controls collapsed, so the voice status pill has room beside the Controls toggle. The
@@ -93,6 +152,20 @@ export const App = () => {
   // toggles the bar, their choice wins over the default.
   const [controlsOverride, setControlsOverride] = useState<boolean | null>(null)
   const controlsOpen = controlsOverride ?? (!isMobile && !tour)
+  // The strip of moves and the control bar have the same place on the page.
+  const openControls = (open: boolean) => {
+    setControlsOverride(open)
+    if (open) setMoveOpen(false)
+  }
+  const openMoves = (open: boolean) => {
+    setMoveOpen(open)
+    if (open) setControlsOverride(false)
+  }
+  // A phone's gallery takes the place of the controls. When it closes, its own button is there to go back to.
+  // Over the camera there is room only for the message box and the Move strip.
+  useEffect(() => {
+    if ((galleryOpen || inRoom) && isMobile) setControlsOverride(false)
+  }, [galleryOpen, inRoom, isMobile])
   const [llmSettings] = useSimpleStore(LLMSettingsState)
   const [ttsSettings] = useSimpleStore(TTSSettingsState)
   const [sttSettings] = useSimpleStore(STTSettingsState)
@@ -127,8 +200,8 @@ export const App = () => {
       },
       // Live voice config, same precedence as the LLM: an appliance pointed at
       // its HeadTTS sidecar gets phoneme-accurate lip-sync with no rebuild.
-      tts: tour && ttsSettings.mode === 'browser' && !ttsSettings.voice
-        ? { ...ttsSettings, voice: 'female', bayTour: llmSettings.llm_provider === 'script' } : ttsSettings,
+      // A host's own scene is the one place where all they can say in the demo is recorded.
+      tts: castVoice(ttsSettings, character, llmSettings.llm_provider === 'script' && !!character && character === characterFor(scene?.host)),
       stt: sttSettings,
       autoSubmitEnabled: appState.autoSubmitEnabled,
       bargeInEnabled: appState.bargeInEnabled,
@@ -137,7 +210,7 @@ export const App = () => {
         microphoneEnabled: appState.microphone
       }
     }),
-    [tour, sessionState, appState.autoSubmitEnabled, appState.bargeInEnabled, appState.microphone, llmSettings, ttsSettings, sttSettings]
+    [scene, character, sessionState, appState.autoSubmitEnabled, appState.bargeInEnabled, appState.microphone, llmSettings, ttsSettings, sttSettings]
   )
 
   // The mic is asked for only when voice input is turned on. When it cannot be had, the setting goes off,
@@ -149,7 +222,7 @@ export const App = () => {
   }
   const agent = useAgent(agentConfig, {
     onMicUnavailable: (error) => stopListeningBecause(microphoneProblem(error)),
-    onSpeechRecognitionDenied: () => stopListeningBecause('speech-denied')
+    onSpeechRecognitionDenied: stopListeningBecause
   })
   useEffect(() => {
     if (appState.microphone) setMicProblem(null)
@@ -194,15 +267,21 @@ export const App = () => {
     AppConfigState.set(newAppState)
   }, [appState.microphone, withVoiceConsent])
 
+  /** Silences the avatar. On a tour it stops the tour too, or the next thing would bring the next words. */
+  const stopAvatar = useCallback(() => {
+    if (StageState.get().busy) direct({ do: 'stop' })
+    agent.actions.stopSpeaking()
+  }, [agent.actions])
+
   // The reply being reported. It stops being spoken while the sheet is open.
   const [reportingId, setReportingId] = useState<string | null>(null)
   const reporting = reportingId ? agent.services.conversation.actions.getMessagebyId(reportingId) : undefined
   const handleReport = useCallback(
     (message: ConversationMessage) => {
-      agent.actions.stopSpeaking()
+      stopAvatar()
       setReportingId(message.id)
     },
-    [agent.actions]
+    [stopAvatar]
   )
 
   const modelAnswers = useModelAnswers()
@@ -212,16 +291,18 @@ export const App = () => {
   // The microphone counts for as long as it is on, also when nobody speaks, since a phone that locks itself stops listening.
   useScreenAwake(appState.microphone || isAtWork(agent.state))
 
+  const lastReply = agent.state.messages.length
+    ? agent.services.conversation.actions.getMessagebyId(agent.state.messages[agent.state.messages.length - 1])
+    : null
+  // Its words go from the picture when another avatar takes over. The chat still has them.
+  const standing = tour && lastReply && !lastReply.isUser && !lastReply.reported && lastReply.by === avatarName ? lastReply.text : ''
+
   /**
    * The conversation's declared state machine.
    *
    * The polling below is a SENSOR — it reads whether TTS is producing audio,
-   * whether the LLM is in flight, whether a mic is open. It used to also be the
-   * decision, via a priority cascade of booleans, which is how combinations that
-   * should be impossible ("speaking" with no turn in flight, "thinking" forever
-   * after an error) became reachable. The sensor now raises EVENTS and the
-   * machine decides; illegal sequences are dropped and counted rather than
-   * producing a wrong avatar state.
+   * whether the LLM is in flight, whether a mic is open. `turnEvents` makes
+   * EVENTS of that and the machine decides.
    */
   const machineRef = useRef(new ConversationMachine())
   const sensedRef = useRef(AT_REST)
@@ -231,14 +312,13 @@ export const App = () => {
   useEffect(() => {
     const updateVoiceSurface = () => {
       const speechInfo = agent.services.tts.actions.getCurrentSpeechInfo()
-      const isSpeaking = Boolean(speechInfo.text)
 
       // Edges, not levels: the machine wants "audio started", not "audio is on".
       const machine = machineRef.current
       const sensed = {
         listening: talk?.stage === 'recording' || agent.state.vadIsListening || agent.state.sttIsListening,
         thinking: agent.state.llmThinking,
-        speaking: isSpeaking,
+        speaking: Boolean(speechInfo.text),
         queued: agent.services.tts.actions.getQueueStatus().isProcessing,
         turn: agent.services.llm.state._latest_interrupt
       }
@@ -247,14 +327,14 @@ export const App = () => {
 
       // `loading` is a model-download concern, not a conversational state, so it
       // sits outside the machine and simply outranks it in presentation.
-      const nextStatus: AvatarConversationStatus = agent.state.llmLoading
-        ? 'loading'
-        : toDisplayStatus(machine.current)
-      setVoiceStatus(nextStatus)
-      // Share it with the avatar's dynamics engine, not just the status pill.
-      setConversationStatus(nextStatus)
+      const status = agent.state.llmLoading ? 'loading' : toDisplayStatus(machine.current)
+      setVoiceStatus(status)
+      setConversationStatus(status)
       setVoiceAnalyser(agent.services.tts.actions.getAnalyser())
-      setVoiceCaption(nextStatus === 'speaking' ? speechInfo.text : nextStatus === 'listening' ? agent.state.currentTranscript : '')
+      // In a silence between two sentences the last one stays.
+      setVoiceCaption((shown) =>
+        status === 'speaking' ? speechInfo.text || shown : status === 'listening' ? agent.state.currentTranscript : ''
+      )
     }
     updateVoiceSurface()
     const timer = window.setInterval(updateVoiceSurface, 100)
@@ -276,13 +356,7 @@ export const App = () => {
     }
   }, [])
 
-  const lastReply = agent.state.messages.length
-    ? agent.services.conversation.actions.getMessagebyId(agent.state.messages[agent.state.messages.length - 1])
-    : null
-  // In the tour the last reply stays on screen until there are new words to show.
-  const keptReply = tour && !controlsOpen && lastReply && !lastReply.isUser && !lastReply.reported ? lastReply.text : ''
   const visitorSpeaks = voiceStatus === 'listening' && Boolean(voiceCaption)
-  const inRow = useSharedRow(controlsOpen)
   const handleContinue = useCallback(() => {
     setShowOnboarding(false)
     // Closing the card must not undo a check: onboarding has its own Check connection button, and a
@@ -294,10 +368,12 @@ export const App = () => {
   }, [llmSettings.llm_provider])
 
   return (
-    <div className="app-container">
-      <div className={dockTranscript && transcriptOpen && !controlsOpen
-        ? 'viewport-container bay-transcript-open'
-        : 'viewport-container'}>
+    <div className={galleryOpen ? 'app-container with-gallery' : 'app-container'}>
+      {/* From the top left to the bottom right, which is the way the Tab key goes. Where everything stands on each page is
+          in the core's globals.css. */}
+      <main className={controlsOpen ? 'viewport-container controls-open' : 'viewport-container'}>
+        <h1 className="visually-hidden">{pageName}</h1>
+        <ReplyAnnouncer characterName={avatarName} conversation={agent.services.conversation.state} />
         <Viewport3D
           talk={talk}
           sceneConfig={activeSceneConfig}
@@ -308,17 +384,63 @@ export const App = () => {
           setXRStore={setXRStore}
           onSceneActionsReady={setSceneActions}
         />
+        {scene && tour ? !controlsOpen && <SceneConsole
+          scene={scene}
+          host={avatarName ?? 'Your guide'}
+          framing={framing}
+          onFramingChange={setFraming}
+          talk={talk}
+          scripted={llmSettings.llm_provider === 'script'}
+          talking={voiceStatus === 'speaking'}
+          playback={tourPlayback(
+            { state: agent.state, actions: { ...agent.actions, stopSpeaking: stopAvatar } },
+            lastReply,
+            agentConfig.tts.recordings && !appState.microphone && !showOnboarding && !reportingId ? character : undefined
+          )}
+          ask={agent.actions.submitMessage} /> : <LogoOverlay />}
+        <div className="transcript">
+          <ChatPanel
+            characterName={avatarName}
+            startCollapsed={tour}
+            // Beside a gallery or a keyboard the chat would cover the avatar.
+            makeRoom={galleryOpen}
+            low={low}
+            dockAboveInput={dockTranscript}
+            onVisibilityChange={setTranscriptOpen}
+            messages={agent.state.messages.map((id) => 
+              agent.services.conversation.actions.getMessagebyId(id)
+            )}
+            activationState={sessionState}
+            onReport={handleReport}
+          />
+        </div>
+        <div className="composer">
+          <ChatOverlay config={appState} agent={agent} />
+        </div>
+        <div className="controls">
+          <ControlOverlay
+            config={appState}
+            handleAppStateChange={handleAppStateChange}
+            agent={agent}
+            xrStore={xrStore.current}
+            sceneActions={sceneActions}
+            activationState={activationState}
+            controlsOpen={controlsOpen}
+            onControlsOpenChange={openControls}
+            onActivationStateChange={setActivationState}
+          />
+        </div>
         <AvatarStatusPill
           status={voiceStatus}
           analyser={voiceAnalyser}
-          micError={!agent.state.sttAllowed ? 'Microphone access is unavailable' : null}
+          // The notice says why. The recognizer also rests while the avatar speaks and may not be interrupted.
+          micError={micProblem && 'Voice input is off'}
           showWaveform={!isMobile}
           style={controlsOpen ? { display: 'none' } : {
-            bottom: 'calc(1.25rem + env(safe-area-inset-bottom))',
-            // In one row with the message box, which is 25rem wide, the pill ends where the box begins and grows to the left.
-            ...(inRow
-              ? { left: 'auto', right: 'calc(50% + 13rem)', maxWidth: 'calc(50% - 23.5rem)' }
-              : { left: 'calc(10rem + env(safe-area-inset-left))', maxWidth: 'calc(100% - 10rem - 1.25rem)' })
+            left: 'var(--pill-left)',
+            right: 'var(--pill-right)',
+            bottom: 'var(--pill-bottom)',
+            maxWidth: 'var(--pill-width)'
           }}
           // The pill and its Stop turn the same setting as the Mic button, so the button never reads
           // off while the microphone is open, or on after Stop.
@@ -332,62 +454,30 @@ export const App = () => {
           onStopClick={() => {
             talk?.cancel()
             AppConfigState.set((prev) => ({ ...prev, microphone: false }))
-            agent.actions.stopSpeaking()
+            stopAvatar()
             agent.actions.stopVADListening()
             agent.actions.toggleMicrophone(false)
           }}
         />
-        <AvatarCaptionOverlay
-          characterName={tour ? 'June' : undefined}
-          // The docked transcript of the tour shows what June says, so there the caption is the visitor's alone.
-          visible={visitorSpeaks || !(dockTranscript && transcriptOpen)}
-          text={voiceCaption || keptReply}
-          speaker={visitorSpeaks ? 'user' : 'avatar'}
-          // The caption stands above the message box, which goes down when the control bar closes, and above the line that
-          // says who answers (see ChatInput). Beside the open chat history it keeps to the middle.
-          style={{
-            bottom: `calc(${controlsOpen ? (isMobile ? '17rem' : '13.25rem') : inRow ? '7rem' : '12rem'} + env(safe-area-inset-bottom))`,
-            ...((controlsOpen || tour) && !isMobile ? { width: 'clamp(16rem, calc(100% - 37rem), 42rem)' } : {})
-          }}
-        />
-        {tour ? !controlsOpen && <BayControls
-          framing={framing}
-          onFramingChange={setFraming}
-          talk={talk}
-          scripted={llmSettings.llm_provider === 'script'}
-          talking={voiceStatus === 'speaking'}
-          playback={tourPlayback(agent, lastReply,
-            llmSettings.llm_provider === 'script' && agentConfig.tts.mode === 'browser' &&
-            agentConfig.tts.bayTour === true && !appState.microphone && !showOnboarding && !reportingId
-          )}
-          ask={(question) => {
-            agent.actions.submitMessage(question)
-            agent.actions.setEmotion(question.includes('tape') ? 'happy' : 'alert')
-          }} /> : <LogoOverlay />}
-        <ChatOverlay config={appState} agent={agent} controlsOpen={controlsOpen} />
-        <CrisisHelp />
-        <ControlOverlay
-          config={appState}
-          handleAppStateChange={handleAppStateChange}
-          agent={agent}
-          xrStore={xrStore.current}
-          sceneActions={sceneActions}
-          activationState={activationState}
-          controlsOpen={controlsOpen}
-          onControlsOpenChange={setControlsOverride}
-          onActivationStateChange={setActivationState}
-        />
-        <ChatPanel
-          characterName={tour ? 'June' : undefined}
-          startCollapsed={tour}
-          dockAboveInput={dockTranscript}
-          onVisibilityChange={setTranscriptOpen}
-          messages={agent.state.messages.map((id) => 
-            agent.services.conversation.actions.getMessagebyId(id)
-          )}
-          activationState={sessionState}
-          onReport={handleReport}
-        />
+        <div className="captions" aria-hidden>
+          <AvatarCaptionOverlay
+            characterName={avatarName}
+            // A phone has room for the chat or the caption, and both say the same. What the visitor is just saying is only here.
+            visible={visitorSpeaks || !(isMobile && transcriptOpen && !galleryOpen)}
+            text={voiceCaption || (controlsOpen ? '' : standing)}
+            speaker={visitorSpeaks ? 'user' : 'avatar'}
+            style={{ bottom: 'var(--caption-bottom)', width: 'var(--caption-width)', boxSizing: 'border-box' }}
+          />
+        </div>
+        {!(isMobile && controlsOpen) && (
+          <MovePanel
+            name={avatarName}
+            stage={inRoom ? room.stage : sceneFor(scene?.id).stage}
+            open={moveOpen}
+            onOpenChange={openMoves}
+          />
+        )}
+        {!(isMobile && controlsOpen) && <GalleryButton />}
         <OnboardingOverlay
           isOpen={showOnboarding && !appState.microphone}
           onContinue={handleContinue}
@@ -407,8 +497,17 @@ export const App = () => {
           />
         )}
         <MicrophoneNotice problem={micProblem} onDismiss={() => setMicProblem(null)} />
+        <CrisisHelp onAllNumbers={openSafety} />
+        <SafetySheet characterName={avatarName} scripted={!modelAnswers} />
         <ConsentSheet generatedNotice={modelAnswers} />
-      </div>
+      </main>
+      <Gallery
+        name={avatarName}
+        scene={sceneFor(scene?.id)}
+        scripted={llmSettings.llm_provider === 'script'}
+        voice={agentConfig.tts}
+        agent={agent}
+      />
     </div>
   )
 }

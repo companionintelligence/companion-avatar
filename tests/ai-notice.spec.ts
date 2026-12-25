@@ -35,12 +35,14 @@ async function say(page: Page, words: string): Promise<void> {
   await message(page).press('Enter')
 }
 
-/** The controls that share a spot on the screen with `element`, by name. */
+/** The other controls that share a spot on the screen with `element`, by name. */
 const controlsUnder = (element: Locator) =>
   element.evaluate((node) => {
     const a = node.getBoundingClientRect()
     return [...document.querySelectorAll<HTMLElement>('button, a, input, textarea, select')]
-      .filter((control) => !node.contains(control) && control.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+      // Neither those in it, nor the one that it is the words of.
+      .filter((control) => !node.contains(control) && !control.contains(node))
+      .filter((control) => control.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
       .filter((control) => {
         const b = control.getBoundingClientRect()
         return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
@@ -79,6 +81,14 @@ for (const [screen, size] of Object.entries({
       await expect(card.getByRole('link', { name: 'Text 988' })).toHaveAttribute('href', 'sms:988')
       await expect(card.getByRole('link', { name: 'findahelpline.com' })).toHaveAttribute('href', 'https://findahelpline.com')
       expect(await controlsUnder(card)).not.toContain('Message')
+
+      // The numbers of other countries are one press away, and the card is back after that.
+      await card.getByRole('button', { name: 'All numbers' }).click()
+      const sheet = page.getByRole('dialog', { name: /is not a person$/ })
+      await expect(sheet.getByRole('link', { name: 'Call 116 123' })).toBeInViewport()
+      await expect(card).toBeHidden()
+      await sheet.getByRole('button', { name: 'Close' }).click()
+      await expect(card).toBeInViewport({ ratio: 1 })
 
       await say(page, 'Are you still there?')
       await expect(card).toBeVisible()

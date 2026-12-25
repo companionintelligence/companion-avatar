@@ -53,7 +53,9 @@ export function AccountSettings({ isXR }: { isXR: boolean }) {
     color: "var(--muted-foreground)",
   };
   const quietButtonStyle: React.CSSProperties = {
+    boxSizing: "border-box",
     width: "fit-content",
+    minHeight: "2.75rem",
     padding: "0.55rem 0.7rem",
     border: "0.0625rem solid var(--border)",
     borderRadius: "var(--radius-md)",
@@ -64,6 +66,7 @@ export function AccountSettings({ isXR }: { isXR: boolean }) {
   };
   const primaryButtonStyle: React.CSSProperties = {
     width: "fit-content",
+    minHeight: "2.75rem",
     padding: "0.55rem 0.8rem",
     border: "0.0625rem solid var(--primary)",
     borderRadius: "var(--radius-md)",
@@ -76,10 +79,10 @@ export function AccountSettings({ isXR }: { isXR: boolean }) {
 
   return (
     <section aria-label="Companion account" style={{ marginBottom: "1rem" }}>
-      <div style={headerStyle}>
+      <h3 style={headerStyle}>
         <UserRound size={13} aria-hidden />
-        <span>Companion account</span>
-      </div>
+        Companion account
+      </h3>
       <div
         style={{
           display: "grid",
@@ -155,7 +158,8 @@ export function AccountSettings({ isXR }: { isXR: boolean }) {
                 }}
                 style={{
                   ...quietButtonStyle,
-                  display: "inline-block",
+                  display: "inline-flex",
+                  alignItems: "center",
                   textDecoration: "none",
                 }}
               >
@@ -299,8 +303,10 @@ export function AccountSettings({ isXR }: { isXR: boolean }) {
             </div>
             <button
               type="button"
-              disabled={account.status === "starting"}
+              // Off by `disabled` it would drop the focus it was pressed with.
+              aria-disabled={account.status === "starting"}
               onClick={() => {
+                if (account.status === "starting") return;
                 setOpenError(null);
                 void portalAccountSession.signIn();
               }}

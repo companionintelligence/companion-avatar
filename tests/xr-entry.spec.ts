@@ -22,11 +22,11 @@ test('Enter VR and Enter AR wait for the avatar', async ({ page }) => {
   })
   await page.goto('/')
 
-  await expect(page.getByText('XR: waiting for the avatar')).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: 'Waiting for the avatar' })).toBeVisible()
   for (const name of enter) await expect(page.getByRole('button', { name })).toBeDisabled()
 
   deliver()
-  await expect(page.getByText('XR: ready')).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByText('VR and AR ready')).toBeVisible({ timeout: 30_000 })
   for (const name of enter) await expect(page.getByRole('button', { name })).toBeEnabled()
 })
 
@@ -34,6 +34,6 @@ test('Enter VR and Enter AR open for the orb, which has no file to wait for', as
   await page.addInitScript(() => localStorage.setItem('ci_avatar_selected_model', 'orb:green'))
   await page.goto('/')
 
-  await expect(page.getByText('XR: ready')).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByText('VR and AR ready')).toBeVisible({ timeout: 30_000 })
   for (const name of enter) await expect(page.getByRole('button', { name })).toBeEnabled()
 })

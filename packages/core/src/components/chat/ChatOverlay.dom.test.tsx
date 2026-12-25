@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { SafetyState } from '../../services/safety/aiNotice'
 import type { AgentService } from '../../services/useAgent'
 import type { AppConfig } from '../../app/appConfig'
 import { LLMSettingsState } from '../../config/settingsStore'
@@ -41,14 +42,33 @@ describe('chat keyboard on send', () => {
     expect(field.value).toBe('draft spoken')
     view.rerender(renderMic(true))
     expect(field.value).toBe('draft')
-    fireEvent.click(screen.getByRole('button'))
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
     expect(submitMessage).toHaveBeenCalledExactlyOnceWith('draft')
+  })
+
+  it('adds what was said to the draft while nothing is sent by itself', () => {
+    const submitMessage = vi.fn()
+    const heard = (dictated?: { text: string }) => (
+      <ChatOverlay config={{ microphone: true } as AppConfig} agent={{
+        actions: { submitMessage },
+        state: { dictated }
+      } as unknown as AgentService} />
+    )
+    const view = render(heard())
+    const field = screen.getByRole('textbox') as HTMLTextAreaElement
+    view.rerender(heard({ text: 'water the plants' }))
+    expect(field.value).toBe('water the plants')
+    fireEvent.change(field, { target: { value: 'Please water the plants' } })
+    view.rerender(heard({ text: 'and feed the cat' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+    expect(submitMessage).toHaveBeenCalledExactlyOnceWith('Please water the plants and feed the cat')
+    expect(field.value).toBe('')
   })
 
   it.each(['Return', 'button'])('reveals the avatar on touch after %s', (via) => {
     const { input, submitMessage } = setup(true)
     if (via === 'Return') fireEvent.keyPress(input, { key: 'Enter', charCode: 13 })
-    else fireEvent.click(screen.getByRole('button'))
+    else fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
     expect(submitMessage).toHaveBeenCalledExactlyOnceWith('Hello')
     expect(document.activeElement).not.toBe(input)
   })
@@ -105,12 +125,11 @@ describe('who answers, said above the field', () => {
     expect(field).not.toHaveAccessibleDescription()
   })
 
-  it('leaves the pointer to what lies under it', () => {
+  it('opens the sheet that says more', () => {
     render(overlay())
-    // jsdom does not pass pointer-events on to children, so the nearest element that sets it decides.
-    let element: HTMLElement | null = screen.getByText(MODEL)
-    while (element && !element.style.pointerEvents) element = element.parentElement
-    expect(element?.style.pointerEvents).toBe('none')
+    fireEvent.click(screen.getByRole('button', { name: MODEL }))
+    expect(SafetyState.get().open).toBe(true)
+    SafetyState.set({ open: false })
   })
 
   it('does not claim that an AI answers in the scripted demo', () => {

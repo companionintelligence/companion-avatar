@@ -1,28 +1,58 @@
-# Companion Avatar · store drafts for June 1.2
+# Companion Avatar · store drafts for 1.3
 
-These are review drafts for the matching builds. Confirm the feature list on the device before use. Start with the [release gates](RELEASE-JUNE.md) and [test matrix](RELEASE-MATRIX.md). Use the [tour test](../scripts/check-tour.mjs) as the web walkthrough reference. The [iPhone and iPad submission](../release/candidate.json) has been in the App Store since December 21, 2026. The copy below is for planning other channels. Keep private review notes out of public copy.
+These are review drafts for the matching builds. Confirm the feature list on the device before use. Start with the [release gates](RELEASE-JUNE.md) and [test matrix](RELEASE-MATRIX.md). Use the [tour test](../scripts/check-tour.mjs) as the web walkthrough reference. The copy below is for the [1.3 candidate](../release/candidate.json) on every channel. The App Store listing of 1.2 still has its own. Keep private review notes out of public copy.
 
 ## Shared English copy
 
 **Title**  Companion Avatar
 
-**Subtitle**  Meet June on the night shift
+**Subtitle**  3D characters you can talk to
 
-**Short description**  Explore a 1970s computer room with June, your animated 3D guide.
+**Short description**  Visit June, Maya, Theo, Iris and Felix, and let them show you around.
 
-**Suggested keywords**  avatar,virtual guide,computer history,mainframe,tape,retro,3d,voice,tour
+**Suggested keywords**  AI,LLM,VRM,chat,voice,virtual guide,assistant,computer history,retro,record shop,telescope,tour
 
 **What’s new**
 
-June is on the night shift in Bay 07. Pick the tape drives or the green screen to hear how they worked. Switch camera views, turn on the room sound and follow along in the transcript. On smaller screens, the transcript sits above the message field.
+Four more people have opened their doors. Maya is in her kitchen, Theo in his bicycle workshop, Iris in the observatory and Felix in his record shop. Each of them shows you around, like June on the night shift.
+
+They can move now. Tap the floor to send them there, or write “come closer”, “sit down” or “raise your hand”.
+
+The new gallery has every character, with their moves and voices. Many of them have been rebuilt and look better up close.
+
+A label on the message box now says whether you are talking to a scripted character or to an AI. It is never a person. Tap the label for numbers to call if you are in danger.
 
 **App Store and Google Play description**
 
-Step inside a 1970s computer room. June is waiting beside the tape reels, ready to show you why the last record takes so long to find.
+Step into somebody else’s day. June is on the night shift in a 1970s computer room. Maya is in her kitchen, Theo mends bicycles, Iris has a telescope and Felix sells records. Each of them shows you around.
 
-Choose a stop to hear a short explanation. See how an electron beam leaves a green trace. Pull back for a room view, then move closer to watch June speak. Turn the room sound on or off and read the conversation at your own pace.
+LOOK AROUND
 
-The guided tour uses recorded lines. You can take it without a microphone or a model account. For open conversation, configure a compatible server in Settings. Internet access, voice features and data handling depend on the provider you choose.
+• Tap the floor to send your host there, or write “come closer” or “sit down”.
+
+• Light the stove, turn the pedals, play a record or set the planets going.
+
+• Drag to look around the room, or move in for a close-up.
+
+• Read along in Chat, and turn the room sound on or off.
+
+The tours use recorded lines. You can take them without a microphone, an account or an AI server.
+
+CHOOSE WHO YOU TALK TO
+
+• The gallery has more than 40 characters, from people to glowing shapes.
+
+• Try their moves and their voices, or load your own GLB or VRM model from a link.
+
+ASK YOUR OWN QUESTIONS
+
+Connect a compatible AI server in Settings. You choose which server receives the messages you allow the app to send. Speech features depend on your device and provider. You can report a reply if your server supports reports.
+
+NOT A PERSON
+
+A label on the message box says whether you are talking to a scripted character or to an AI. Tap it for numbers to call if you are in danger. The app often does not notice by itself that somebody needs help. In an emergency, call your local emergency number.
+
+Sharing technical error codes is optional and starts off. You can change that choice in Settings.
 
 **Optional diagnostics for builds that include the setting**
 
@@ -30,7 +60,7 @@ You can turn on Share error codes in Settings to help us diagnose problems. It s
 
 **Desktop and Microsoft Store lead**
 
-Take a short break in Bay 07. Choose a machine, follow June’s explanation in the chat log and switch between the room and a closer view. The guided tour comes with the app. Configure your own compatible chat service for open questions.
+Take a short break in somebody else’s day. Visit June in Bay 07, Maya in her kitchen or Theo in his workshop, follow along in the chat and switch between the room and a closer view. The guided tours come with the app. Configure your own compatible chat service for open questions.
 
 **Headset draft for the Unity experience**
 
@@ -42,11 +72,14 @@ A short guided visit to a 1970s data center. Meet June and discover how early co
 
 ## Reviewer notes for the bundled mobile tour
 
-1. Launch from a fresh install, read the introductory message and tap Continue. If resuming a saved studio, open Night Shift with June in Settings.
+1. Launch from a fresh install, read the introductory message and tap Continue. June is in Bay 07. If the app opens in another scene, open the gallery, choose **Scenes** and then **Night shift**.
 2. Choose Tape drives. Check the spoken explanation and caption. Open Chat, read the question and reply, then collapse the transcript.
 3. Choose Green screen. Change camera framing and toggle room sound. Use Stop during a reply, then start another.
-4. Test with the microphone denied and the network disabled. The bundled tour should remain usable. Demonstrate external chat separately if supplied in the submitted configuration. Provide an approved review account through the store’s private field only if required.
-5. On a configured build, open Settings and locate **Share error codes**. Check that the switch starts off on a fresh installation and the tour works with it off. It takes effect immediately. The [consent checks](../scripts/check-xr-consent.mjs) cover the switch and event format. The separate Report action is for feedback about a generated reply.
+4. Tap the floor. June walks there. Open **Move** and choose Sit down, then a gesture.
+5. Open the gallery, choose **Scenes** and visit another host. Under **People**, choose another character.
+6. Tap the label on the message box. The card says what the avatar is, what to do in an emergency and which numbers to call. Calling or writing to them leaves the app.
+7. Test with the microphone denied and the network disabled. The bundled tours should remain usable. Demonstrate external chat separately if supplied in the submitted configuration. Provide an approved review account through the store’s private field only if required.
+8. On a configured build, open Settings and locate **Share error codes**. Check that the switch starts off on a fresh installation and the tour works with it off. It takes effect immediately. The [consent checks](../scripts/check-xr-consent.mjs) cover the switch and event format. The separate Report action is for feedback about a generated reply.
 
 Do not paste internal notes, test logins or conjectures about review status into public copy. Repeat this script for the exact signed product. Test the Apple server reporting path, safe areas, text scaling and screen reader flow. Check Android on a small phone, tablet and a low-storage device with a split install. Attach failures to the relevant channel before submission.
 
@@ -54,7 +87,7 @@ Do not paste internal notes, test logins or conjectures about review status into
 
 | Surface | Capture list | Required decision |
 |---|---|---|
-| iPhone and iPad | Each form factor in Room, Tape drives mid-gesture, Green screen reply, transcript, sound controls | Confirm paid rights, accessibility, rating, privacy answers and manual release. Capture on the selected build. |
+| iPhone and iPad | Each form factor in Room, Tape drives mid-gesture, the rooms of the other hosts, the gallery, transcript, sound controls | Confirm paid rights, accessibility, rating, privacy answers and manual release. Capture on the selected build. |
 | Android and Android XR | Phone, tablet and separate XR session with visible input | Confirm signing key, version codes, form factor delivery, Play Data safety and large download behavior. |
 | Vision Pro, Quest and PICO | In-headset framing, actual pointer or controller selection and recenter | Verify session comfort, supported inputs and permissions on each headset. |
 | Desktop and Steam | Full window at default size, resized chat, working controls, actual storefront-specific build | Check identity, accessibility, first run, updates and uninstall. Record the store’s requested crop and trailer separately. |

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { defaultLLMConfig } from '../services/llm/config/llmConfig'
+import { defaultSTTConfig } from '../services/stt/sttConfig'
 import {
   LLM_OVERRIDES_KEY,
   TTS_OVERRIDES_KEY,
@@ -9,11 +10,13 @@ import {
   readLocalOverrides,
   readTTSLocalOverrides,
   resolveLLMConfig,
+  resolveSTTConfig,
   resolveTTSConfig,
   writeLocalOverrides,
   writeTTSLocalOverrides
 } from './appConfigService'
 import { defaultTTSConfig } from '../services/tts/ttsConfig'
+import type { RuntimeAppConfig } from './runtimeConfig'
 
 beforeEach(() => {
   localStorage.clear()
@@ -40,6 +43,77 @@ describe('resolveLLMConfig precedence', () => {
     const resolved = resolveLLMConfig({ llm: { ollama_model: '' } })
     expect(resolved.ollama_model).toBe(defaultLLMConfig.ollama_model)
   })
+
+  // A provider nobody knows left the page blank for every visitor.
+  it('reads a choice as it was meant, and passes over one that does not exist', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const server = { llm: { llm_provider: ' Ollama' as never }, tts: { mode: 'HeadTTS' as never } }
+    expect(resolveLLMConfig(server).llm_provider).toBe('ollama')
+    expect(resolveTTSConfig(server).mode).toBe('headtts')
+    expect(warn).not.toHaveBeenCalled()
+
+    expect(resolveLLMConfig(server, { llm_provider: 'anthropic' as never }).llm_provider).toBe('ollama')
+    expect(resolveLLMConfig({ llm: { llm_provider: 'olama' as never } }).llm_provider).toBe('script')
+    expect(resolveTTSConfig({ tts: { mode: 'elevenlabs' as never } }).mode).toBe('browser')
+    expect(warn).toHaveBeenCalledTimes(3)
+    warn.mockRestore()
+  })
+})
+
+// One number where a text belongs stopped the whole page.
+describe('a setting of another kind than its default', () => {
+  beforeEach(() => void vi.spyOn(console, 'warn').mockImplementation(() => {}))
+  afterEach(() => void vi.restoreAllMocks())
+  const warnings = () => vi.mocked(console.warn).mock.calls.map(([message]) => String(message))
+  const named = () => warnings().map((message) => message.split(' ')[1])
+
+  it('is passed over in the file of the server, and named without its value, which may be a key', () => {
+    const typed = {
+      llm: { ollama_url: 11434, ollama_model: 'phi3:3.8b', openai_api_key: { key: 'secret' } },
+      tts: { voice: 5, speed: 'fast', volume: 0, pocketTts: { serverUrl: 8000, voice: 'alba' } },
+      stt: { language: ['en'] }
+    } as unknown as RuntimeAppConfig
+    expect(resolveLLMConfig(typed)).toEqual({ ...defaultLLMConfig, ollama_model: 'phi3:3.8b' })
+    expect(resolveTTSConfig(typed)).toEqual({
+      ...defaultTTSConfig,
+      volume: 0,
+      pocketTts: { ...defaultTTSConfig.pocketTts, voice: 'alba' }
+    })
+    expect(resolveSTTConfig(typed)).toEqual(defaultSTTConfig)
+    expect(named()).toEqual([
+      'llm.ollama_url',
+      'llm.openai_api_key',
+      'tts.voice',
+      'tts.speed',
+      'tts.pocketTts.serverUrl',
+      'stt.language'
+    ])
+    expect(warnings().join()).not.toContain('secret')
+  })
+
+  it('is passed over in the browser’s storage too, and gone from there after the next change', () => {
+    const store = (key: string, value: object) => localStorage.setItem(key, JSON.stringify(value))
+    store(LLM_OVERRIDES_KEY, { llm_provider: 'ollama', ollama_url: 5, proxy_url: { a: 1 } })
+    store(TTS_OVERRIDES_KEY, { mode: 'pocket', voice: 7, speed: null, pocketTts: 'alba' })
+    expect(resolveLLMConfig()).toEqual({ ...defaultLLMConfig, llm_provider: 'ollama' })
+    expect(resolveTTSConfig()).toEqual({ ...defaultTTSConfig, mode: 'pocket' })
+    expect(named()).toHaveLength(4)
+
+    writeLocalOverrides({ ollama_model: 'phi3:3.8b' })
+    writeTTSLocalOverrides({ speed: 1.2 })
+    expect(JSON.parse(localStorage.getItem(LLM_OVERRIDES_KEY)!)).toEqual({
+      llm_provider: 'ollama',
+      ollama_model: 'phi3:3.8b'
+    })
+    expect(JSON.parse(localStorage.getItem(TTS_OVERRIDES_KEY)!)).toEqual({ mode: 'pocket', speed: 1.2 })
+  })
+
+  // "yes" sends speech to the server's own Whisper. Passed over, it would go to the browser's maker instead.
+  it('still counts when it can only mean one thing: a number in quotes, or a switch that says yes', () => {
+    expect(resolveTTSConfig({ tts: { speed: '1.2' as never } }).speed).toBe(1.2)
+    expect(resolveSTTConfig({ stt: { remote: 'yes' as never } }).remote).toBeTruthy()
+    expect(warnings()).toEqual([])
+  })
 })
 
 describe('local overrides storage', () => {
@@ -55,9 +129,11 @@ describe('local overrides storage', () => {
     expect(readLocalOverrides()).toEqual({})
   })
 
-  it('falls back to {} on corrupt storage without throwing', () => {
-    localStorage.setItem(LLM_OVERRIDES_KEY, '{not json')
+  it.each(['{not json', 'null', '[1]', '"ollama"'])('falls back to {} on %s without throwing', (stored) => {
+    localStorage.setItem(LLM_OVERRIDES_KEY, stored)
+    localStorage.setItem(TTS_OVERRIDES_KEY, stored)
     expect(readLocalOverrides()).toEqual({})
+    expect(readTTSLocalOverrides()).toEqual({})
   })
 })
 
@@ -79,11 +155,6 @@ describe('speech engine preferences', () => {
     clearTTSLocalOverrides()
     expect(resolveTTSConfig({ tts: { mode: 'remote', voice: 'server-choice' } }).voice).toBe('server-choice')
     expect(localStorage.getItem(TTS_OVERRIDES_KEY)).toBeNull()
-  })
-
-  it('ignores corrupt local speech settings', () => {
-    localStorage.setItem(TTS_OVERRIDES_KEY, '{not json')
-    expect(readTTSLocalOverrides()).toEqual({})
   })
 })
 

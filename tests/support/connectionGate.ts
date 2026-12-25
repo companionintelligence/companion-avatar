@@ -1,5 +1,7 @@
 import { expect, type Page } from '@playwright/test'
 
+import { AI_NOTICE } from '../../packages/core/src/services/safety/aiNotice'
+
 /**
  * The Ollama server and model the default config builds the app against (its webServer env), and
  * the agent suite talks to. E2E_OLLAMA_URL and E2E_OLLAMA_MODEL point both somewhere else.
@@ -10,7 +12,7 @@ export const E2E_OLLAMA_MODEL = process.env.E2E_OLLAMA_MODEL ?? 'gemma3:1b'
 /**
  * Why the conversation tests cannot run here, or null when the Ollama server answers with the
  * model. Asked from Node before any page loads, so a run without a backend says so in one line
- * instead of seventeen timeouts.
+ * instead of a timeout for every test.
  */
 export async function ollamaBackendProblem(): Promise<string | null> {
   try {
@@ -52,11 +54,15 @@ export async function passConnectionGate(page: Page): Promise<void> {
   await expect(sessionStatus(page)).toHaveAccessibleName(/^Session: (Chat-only|Memory-ready)$/)
 }
 
-const ASSISTANT_TEXT = '[data-chat-message="assistant"] [data-chat-text]'
+const said = (page: Page) => page.locator('[data-chat-message="assistant"] [data-chat-text]')
+
+/** Before the first answer of a visit the avatar says that it is an AI, in a message of its own. */
+export const aiNotices = (page: Page) => said(page).filter({ hasText: AI_NOTICE })
+const replies = (page: Page) => said(page).filter({ hasNotText: AI_NOTICE })
 
 /** How many replies the chat log holds now. */
 export async function assistantReplyCount(page: Page): Promise<number> {
-  return page.locator(ASSISTANT_TEXT).count()
+  return replies(page).count()
 }
 
 /**
@@ -64,14 +70,13 @@ export async function assistantReplyCount(page: Page): Promise<number> {
  * 1.5 s). Empty when none arrives in time.
  */
 export async function waitForReply(page: Page, before: number, timeout = 30_000): Promise<string> {
-  const replies = page.locator(ASSISTANT_TEXT)
   const deadline = Date.now() + timeout
   try {
-    await expect.poll(() => replies.count(), { timeout }).toBeGreaterThan(before)
+    await expect.poll(() => replies(page).count(), { timeout }).toBeGreaterThan(before)
   } catch {
     return ''
   }
-  const reply = replies.nth(before)
+  const reply = replies(page).nth(before)
   let last = ''
   let unchangedSince = Date.now()
   while (Date.now() < deadline) {

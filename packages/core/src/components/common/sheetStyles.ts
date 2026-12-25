@@ -2,7 +2,8 @@
 import type { CSSProperties } from 'react'
 
 export const sheetOverlayStyle = (zIndex: number): CSSProperties => ({
-  position: 'absolute',
+  // The whole window, with the gallery that stands beside the avatar.
+  position: 'fixed',
   inset: 0,
   boxSizing: 'border-box',
   zIndex,

@@ -8,11 +8,11 @@
  * The room fades in when its file has arrived. The companion does not wait for it, and if it never comes the companion
  * stands before the plain page.
  */
-import { useGLTF } from '@react-three/drei'
+import { Bvh, useGLTF } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import { Suspense, useEffect, useMemo } from 'react'
 import * as THREE from 'three'
-import { getCaptureMode } from '../../../services/capture/captureMode'
+import { isCaptureMode } from '../../../services/capture/captureMode'
 import { EnvironmentBoundary } from './StudioEnvironment'
 
 /** The room with its picture at 4096 px, and at 2048 px for phones and tablets. */
@@ -77,9 +77,8 @@ function Room({ url }: { url: string }) {
     room.traverse((child) => {
       const mesh = child as THREE.Mesh
       if (!mesh.isMesh) return
-      // Nothing in the room can be clicked, and a ray would have to look at every triangle to find that out.
-      mesh.raycast = () => {}
       if (mesh.name === 'Lamps') {
+        mesh.raycast = () => {}
         mesh.material = lamps
         mesh.renderOrder = 1
         return
@@ -106,8 +105,7 @@ function Room({ url }: { url: string }) {
     [painted, lamps]
   )
 
-  // Null in every normal run, see services/capture/captureMode.ts.
-  const still = useMemo(() => getCaptureMode() !== null || window.matchMedia('(prefers-reduced-motion: reduce)').matches, [])
+  const still = useMemo(() => isCaptureMode() || window.matchMedia('(prefers-reduced-motion: reduce)').matches, [])
   useFrame(({ clock }, delta) => {
     const [first] = painted
     if (first.transparent) {
@@ -133,7 +131,12 @@ function Room({ url }: { url: string }) {
     })
   })
 
-  return <primitive object={room} dispose={null} />
+  // The camera looks for the walls behind it. Without a search tree that look tries every triangle of the room.
+  return (
+    <Bvh firstHitOnly strategy={0} maxLeafTris={150}>
+      <primitive object={room} dispose={null} />
+    </Bvh>
+  )
 }
 
 export interface DatacenterDioramaProps {

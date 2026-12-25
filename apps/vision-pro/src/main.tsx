@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client'
 
 import {
   LLMSettingsState,
+  PageBoundary,
   STTSettingsState,
   TTSSettingsState,
   ThemeProvider,
@@ -68,13 +69,13 @@ if (detectSurfaceSync() === 'vision-pro') {
  * The loader never rejects: a missing config.json falls back to build-time
  * defaults, which is the normal case for the App Store build.
  */
-async function bootstrap() {
+async function page(): Promise<React.ReactElement> {
   const runtime = await loadRuntimeConfig()
   LLMSettingsState.set(resolveLLMConfig(runtime))
   TTSSettingsState.set(resolveTTSConfig(runtime))
   STTSettingsState.set(resolveSTTConfig(runtime))
 
-  ReactDOM.createRoot(document.getElementById('root')!).render(
+  return (
     <React.StrictMode>
       <ThemeProvider defaultTheme="dark" storageKey="vite-ui-theme">
         <App />
@@ -86,4 +87,5 @@ async function bootstrap() {
 // The visionOS build asks before anything leaves for a server, as the native shells do (remoteConsent.ts).
 requireConsent()
 
-void bootstrap()
+// React waits for the page, and what goes wrong on the way to it comes out in the boundary as well.
+ReactDOM.createRoot(document.getElementById('root')!).render(<PageBoundary>{page()}</PageBoundary>)

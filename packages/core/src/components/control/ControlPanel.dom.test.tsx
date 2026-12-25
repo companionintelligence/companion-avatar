@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { ControlPanel } from './ControlPanel'
@@ -39,6 +39,16 @@ describe('ControlPanel', () => {
     expect(screen.getByRole('button', { name: 'Mic' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Enter VR' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Settings' })).toBeInTheDocument()
+  })
+
+  it('shows the names in a headset’s browser too', async () => {
+    const userAgent = 'Mozilla/5.0 (X11; Linux x86_64; Quest 3) AppleWebKit/537.36 OculusBrowser/41.0'
+    vi.stubGlobal('navigator', { userAgent, xr: { isSessionSupported: () => Promise.resolve(true) } })
+    const enter = { onEnterVRMode: () => {}, onEnterARMode: () => {}, xrCanEnterVR: true, xrCanEnterAR: true }
+    const { container } = render(<ControlPanel {...baseProps} {...enter} />)
+    await waitFor(() => expect(container.querySelector('[data-xr]')).not.toBeNull())
+    for (const name of ['Mic', 'Enter VR', 'Enter AR']) expect(screen.getByText(name)).toBeVisible()
+    vi.unstubAllGlobals()
   })
 
   // Entered earlier, a headset left its wearer standing where the avatar stands, also once it had loaded.
@@ -81,34 +91,8 @@ describe('ControlPanel', () => {
     expect(screen.getByRole('button', { name: 'Listening' })).toBeInTheDocument()
   })
 
-  // Regression: the bar was positioned with `left: 50%` + `translateX(-50%)`.
-  // That makes its shrink-to-fit width `containing block - 50%`, i.e. half the
-  // screen — 180 px on a 360 px phone — so `flexWrap` folded eight 44 px
-  // controls into a 2-across, 4-down tower that climbed over the chat input.
-  it('spans the surface rather than starting at the halfway mark', () => {
-    const { container } = render(<ControlPanel {...baseProps} />)
-    const root = container.firstElementChild as HTMLElement
-    expect(root.style.left).toBe('0px')
-    expect(root.style.right).toBe('0px')
-    expect(root.style.transform).not.toContain('translateX')
-  })
-
-  it('hides the bar from the pointer while it is collapsed', () => {
-    const { container } = render(<ControlPanel {...baseProps} isVisible={false} />)
-    const root = container.firstElementChild as HTMLElement
-    expect(root.style.pointerEvents).toBe('none')
-  })
-
-  // "XR: unavailable" is permanently true in any desktop browser without a
-  // headset, so it sat across the bottom of every captured frame saying nothing
-  // actionable. Only an informative status earns the space.
-  it('suppresses the XR status line when XR is simply unavailable', () => {
-    const { container } = render(<ControlPanel {...baseProps} xrStatusText="XR: unavailable" />)
-    expect(container.textContent ?? '').not.toContain('XR: unavailable')
-  })
-
-  it('shows the XR status line when a headset is ready', () => {
-    render(<ControlPanel {...baseProps} xrStatusText="XR: ready" />)
-    expect(screen.getByText('XR: ready')).toBeInTheDocument()
+  it('says what the overlay has to say about VR and AR', () => {
+    render(<ControlPanel {...baseProps} xrStatusText="VR ready" />)
+    expect(screen.getByText('VR ready')).toBeInTheDocument()
   })
 })

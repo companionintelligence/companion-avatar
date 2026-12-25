@@ -9,6 +9,7 @@ import {
 } from '../../services/consent/remoteConsent'
 import { useVisibleViewportInsets } from '../../utils/useVisibleViewportInsets'
 import { sheetButtonStyle, sheetCardStyle, sheetOverlayStyle, sheetPrimaryButtonStyle } from './sheetStyles'
+import { useModal } from './useModal'
 
 /** The words of a question: who gets what, and what to expect of them. */
 function wording({ destination, kind }: ConsentQuestion) {
@@ -68,8 +69,7 @@ function ConsentCard({ question, generatedNotice }: { question: ConsentQuestion;
   const { title, lead, items, after, refuse } = wording(question)
   const unencrypted = /^(http|ws):/.test(question.destination.id)
 
-  // Takes focus, which also puts away a keyboard that would cover the buttons.
-  useEffect(() => dialogRef.current?.focus(), [])
+  useModal(dialogRef, () => answerConsent(false))
 
   return (
     <div
@@ -83,9 +83,7 @@ function ConsentCard({ question, generatedNotice }: { question: ConsentQuestion;
         aria-labelledby="consent-sheet-title"
         aria-describedby="consent-sheet-body"
         tabIndex={-1}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') answerConsent(false)
-        }}
+        className="sheet"
         style={sheetCardStyle}
       >
         <h2 id="consent-sheet-title" style={{ fontSize: '1.1rem', margin: '0 0 0.75rem', overflowWrap: 'anywhere' }}>

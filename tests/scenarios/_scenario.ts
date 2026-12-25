@@ -91,8 +91,7 @@ export async function serveDirectedReplies(page: Page, groups: DirectedTriggerGr
 
 /** Number of assistant reply bubbles currently rendered in the chat log. */
 export async function assistantBubbleCount(page: Page): Promise<number> {
-  // ChatBubble labels the assistant turn with the literal text "Assistant".
-  return page.getByText('Assistant', { exact: true }).count()
+  return page.locator('[data-chat-message="assistant"]').count()
 }
 
 /**
@@ -124,12 +123,12 @@ function remaining(deadline: number): number {
   return Math.max(deadline - Date.now(), 1)
 }
 
-/** Assistant reply bodies, oldest first: each follows its bubble's "Assistant" label. */
+/** Assistant reply bodies, oldest first. */
 function assistantReplies(page: Page) {
-  return page.getByText('Assistant', { exact: true }).locator('xpath=following-sibling::div[1]')
+  return page.locator('[data-chat-message="assistant"] [data-chat-text]')
 }
 
-/** Text of the newest assistant reply, without the bubble's "Assistant" label. */
+/** Text of the newest assistant reply, without the name above it. */
 export async function latestAssistantReply(page: Page): Promise<string> {
   return ((await assistantReplies(page).last().textContent()) ?? '').trim()
 }

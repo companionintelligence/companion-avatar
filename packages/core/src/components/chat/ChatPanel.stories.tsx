@@ -37,6 +37,58 @@ export const Empty: Story = {
   args: { messages: [] }
 }
 
+const wholePage: Story['decorators'] = [
+  (Story) => (
+    <div className="viewport-container" style={{ position: 'fixed', inset: 0 }}>
+      <Story />
+    </div>
+  )
+]
+/** Where the panel is, once it is known that its last message can be read and the first can be scrolled to. */
+const place = async (canvasElement: HTMLElement) => {
+  const log = within(canvasElement).getByRole('region', { name: 'Chat log' })
+  const [view, last] = [log, log.lastElementChild!].map((part) => part.getBoundingClientRect())
+  await expect(last.bottom).toBeLessThanOrEqual(view.bottom + 1)
+  await expect(log.scrollHeight).toBeGreaterThan(log.clientHeight)
+  return log.closest('.chat-panel')!.getBoundingClientRect()
+}
+const long = [1, 2, 3, 4].flatMap((round) => messages.map((message) => ({ ...message, id: `${round}${message.id}` })))
+
+/** A rail at the right edge of a computer's page. */
+export const Rail: Story = {
+  args: { messages: long },
+  decorators: wholePage,
+  play: async ({ canvasElement }) => {
+    const { left, right } = await place(canvasElement)
+    await expect(right).toBe(window.innerWidth)
+    await expect(right - left).toBe(280)
+  }
+}
+
+/** A sheet across a phone's page: below the logo, and no lower than the avatar's eyes. */
+export const SheetOnAPhone: Story = {
+  args: { messages: long },
+  globals: { viewport: { value: 'mobile2' } },
+  decorators: wholePage,
+  play: async ({ canvasElement }) => {
+    const { left, right, top, bottom } = await place(canvasElement)
+    await expect([left, right]).toEqual([0, window.innerWidth])
+    await expect(top).toBe(80)
+    await expect(bottom).toBeLessThanOrEqual(0.341 * window.innerHeight)
+  }
+}
+
+/** In a scene whose console has the top of the page the sheet stands on the message box, below the avatar's chin. */
+export const DockedOnAPhone: Story = {
+  args: { messages: long, dockAboveInput: true },
+  globals: { viewport: { value: 'mobile2' } },
+  decorators: wholePage,
+  play: async ({ canvasElement }) => {
+    const { top } = await place(canvasElement)
+    await expect(top).toBeGreaterThanOrEqual(0.52 * window.innerHeight)
+  }
+}
+
 /** Presses Tab from the top of the page, as a keyboard user would, and returns what took focus. */
 const tabThrough = async (presses = 6): Promise<Element[]> => {
   ;(document.activeElement as HTMLElement | null)?.blur()

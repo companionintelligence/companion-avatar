@@ -6,7 +6,7 @@ import { locateAvatarHead } from '../../../components/scene/avatar/headLocate'
 import { defaultEmoteConfig } from '../configs/emoteConfig'
 import { initializeEmoteState } from '../emoteService'
 import type { EmoteState } from '../emoteTypes'
-import { initiateGaze, updateGaze } from './gazeService'
+import { aimEyes, eyesTurn, initiateGaze, updateGaze } from './gazeService'
 import { ASH, GREG, KENJI, WORKBOY, YUKI, buildRig, removeEyes } from './realRigFixtures'
 import type { BuiltRig, RigData } from './realRigFixtures'
 
@@ -606,3 +606,109 @@ const GOLDEN_SNAPSHOTS: unknown[] = [
     visible: false
   }
 ]
+
+describe('gazeService: a visitor who is not where the scene begins', () => {
+  // A headset's camera is measured from the visitor's own place, and gliding about moves that place.
+  it('looks at the camera, and not at where it is measured from', () => {
+    const rig = buildRig(GREG)
+    const face = trackFace(rig)
+    placeCamera(rig, 0, 0, 1.5)
+    const camera = rig.camera.position.clone()
+    const place = new Object3D()
+    place.position.set(3, 0, 6)
+    place.rotation.y = 2
+    place.add(rig.camera)
+    place.updateMatrixWorld(true)
+    rig.camera.position.copy(place.worldToLocal(camera.clone()))
+
+    step(rig.state, 600)
+
+    expect(rig.state.gazeState.isPlayerVisible).toBe(true)
+    for (const eye of [rig.leftEye, rig.rightEye]) {
+      const toCamera = camera.clone().sub(eye.getWorldPosition(new Vector3()))
+      expect(face(eye).angleTo(toCamera) * toDegrees).toBeLessThan(1)
+    }
+    expect(Math.abs(elevationOf(face(rig.head)))).toBeLessThan(1)
+  })
+})
+
+describe('aimEyes', () => {
+  const place = new Vector3()
+
+  /** An avatar somewhere on a stage, of another size, with its head turned and tipped by the rest of the body. */
+  const posed = (data: RigData) => {
+    const rig = buildRig(data)
+    const face = trackFace(rig)
+    rig.root.position.set(2, 0, -3)
+    rig.root.rotation.y += 0.7
+    rig.root.scale.setScalar(1.3)
+    rig.neck.quaternion.multiply(new Quaternion().setFromEuler(new Euler(0.1, 0.25, 0)))
+    rig.head.quaternion.multiply(new Quaternion().setFromEuler(new Euler(-0.05, 0.1, 0.08)))
+    rig.root.updateMatrixWorld(true)
+    return { rig, face }
+  }
+
+  it.each([
+    ['Greg', GREG],
+    ['Ash', ASH]
+  ] as Array<[string, RigData]>)('puts both eyes of %s on a place, whatever the head is at', (_name, data) => {
+    const { rig, face } = posed(data)
+    const ahead = face(rig.head)
+    for (const [aside, up] of [
+      [0, 0],
+      [20, 0],
+      [-20, 5],
+      [12, -15]
+    ]) {
+      const way = ahead
+        .clone()
+        .applyAxisAngle(new Vector3(0, 1, 0), aside * MathUtils.DEG2RAD)
+        .add(new Vector3(0, Math.tan(up * MathUtils.DEG2RAD), 0))
+      place.copy(rig.head.getWorldPosition(new Vector3())).addScaledVector(way, 1.4)
+      aimEyes(rig.state, place)
+      for (const eye of [rig.leftEye, rig.rightEye]) {
+        const off = face(eye).angleTo(place.clone().sub(eye.getWorldPosition(new Vector3())))
+        expect(off * toDegrees, `${aside} aside, ${up} up`).toBeLessThan(0.5)
+      }
+    }
+    expect(face(rig.head).angleTo(ahead)).toBeLessThan(1e-6)
+  })
+
+  it('turns them no further than eyes go', () => {
+    const { rig, face } = posed(GREG)
+    const ahead = face(rig.head)
+    place.copy(rig.head.getWorldPosition(new Vector3())).addScaledVector(ahead, -2)
+    aimEyes(rig.state, place)
+    expect(face(rig.leftEye).angleTo(ahead) * toDegrees).toBeLessThan(36)
+  })
+
+  it('leaves it to a VRM file how its eyes are turned, and to the face where it has none', () => {
+    const { rig } = posed(KENJI)
+    const lookAt = addVrm(rig)
+    const by = (type?: string) =>
+      Object.assign(rig.state.vrm!.lookAt!, { applier: new (class {
+        static type = type
+      })() })
+
+    by('bone')
+    rig.neck.quaternion.identity()
+    aimEyes(rig.state, place.set(0, 1.5, 2))
+    expect(eyesTurn(rig.state)).toBe(true)
+    expect(lastLookAt(lookAt)).toEqual(place)
+    // It reads the head from the last picture, so that has to be this one's.
+    const drawn = rig.head.matrixWorld.clone()
+    rig.root.updateMatrixWorld(true)
+    expect(rig.head.matrixWorld).toEqual(drawn)
+
+    lookAt.mockClear()
+    by('expression')
+    aimEyes(rig.state, place)
+    expect(eyesTurn(rig.state)).toBe(false)
+    expect(lookAt).not.toHaveBeenCalled()
+
+    const blind = buildRig(GREG)
+    removeEyes(blind)
+    expect(eyesTurn(blind.state)).toBe(false)
+    expect(() => aimEyes(blind.state, place)).not.toThrow()
+  })
+})

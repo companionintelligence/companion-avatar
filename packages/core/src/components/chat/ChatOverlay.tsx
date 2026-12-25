@@ -1,4 +1,4 @@
-import { memo, useCallback, useState } from 'react'
+import { memo, useCallback, useEffect, useState } from 'react'
 
 import { ChatInput } from './ChatInput'
 import { type AppConfig } from '../../app/appConfig'
@@ -8,22 +8,23 @@ import type { AgentService } from '../../services/useAgent'
 interface ChatOverlayProps {
   config: AppConfig
   agent: AgentService
-  /** Whether the control bar is open; the message box drops into the bottom row while it is collapsed. */
-  controlsOpen?: boolean
 }
 
 
 export const ChatOverlay = memo(({
   config,
-  agent,
-  controlsOpen = true,
+  agent
 }: ChatOverlayProps) => {
   const [currentInputMessage, setCurrentInputMessage] = useState('')
   const notice = useAnswerNotice()
+  const { dictated } = agent.state
+  useEffect(() => {
+    if (dictated) setCurrentInputMessage((draft) => `${draft} ${dictated.text}`.trim())
+  }, [dictated])
   const handleSubmit = useCallback((message: string) => {
     if (!message.trim()) return
-    // On phones WebKit pans the entire scene to reveal the field. Dismiss the
-    // soft keyboard on send so the reply and the speaker are visible together.
+    // A phone's keyboard takes half of the page. It closes on send, so that the
+    // reply and the speaker have all of it.
     const active = document.activeElement
     if (active instanceof HTMLTextAreaElement && active.classList.contains('chat-input')
       && window.matchMedia?.('(pointer: coarse)')?.matches) {
@@ -39,26 +40,20 @@ export const ChatOverlay = memo(({
       e.preventDefault()
       handleSubmit(currentInputMessage)
     }
-  }, [agent.actions, currentInputMessage, handleSubmit])
-
-
+  }, [currentInputMessage, handleSubmit])
 
   return (
-    <>
-      {/* Chat Input */}
-      <ChatInput
-        message={currentInputMessage}
-        onMessageChange={setCurrentInputMessage}
-        onSubmit={handleSubmit}
-        onKeyPress={handleKeyPress}
-        isRecording={config.microphone}
-        vadListening={agent.state.vadIsListening}
-        vadDetecting={agent.state.vadIsDetecting}
-        sttTranscript={agent.state.currentTranscript}
-        sttListening={agent.state.sttIsListening}
-        controlsOpen={controlsOpen}
-        notice={notice}
-      />
-    </>
+    <ChatInput
+      message={currentInputMessage}
+      onMessageChange={setCurrentInputMessage}
+      onSubmit={handleSubmit}
+      onKeyPress={handleKeyPress}
+      isRecording={config.microphone}
+      vadListening={agent.state.vadIsListening}
+      vadDetecting={agent.state.vadIsDetecting}
+      sttTranscript={agent.state.currentTranscript}
+      sttListening={agent.state.sttIsListening}
+      notice={notice}
+    />
   )
 })

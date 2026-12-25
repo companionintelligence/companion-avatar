@@ -43,15 +43,15 @@ export function Guide({ voice }: { voice: boolean }) {
               <dt>
                 <Mic /> Voice
               </dt>
-              <dd>Select Talk, say “follow me” or “walk right”, then Send. Stay cancels a pending move.</dd>
+              <dd>Select Talk, say “follow me” or “step back”, then Send. Stay cancels a pending move.</dd>
             </>
           )}
           <dt>
             <Ban /> Obstacles
           </dt>
           <dd>
-            Use Block to mark objects the room missed. Select the mark again to clear it. Stay inside a clear,
-            level play area.
+            Use More → Mark obstacle for objects the room missed. Select the mark again to clear it. Stay inside a
+            clear, level play area.
           </dd>
         </dl>
       </dialog>

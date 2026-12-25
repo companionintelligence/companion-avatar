@@ -34,11 +34,12 @@ libraries, with each licence text and, for the MPL-2.0 crates, where their
 source is. The asset credits below come from `scripts/third-party/assets.mjs`,
 whose test fails when a file is added under `assets/` without one.
 
-## Bundled avatars, animations and props
+## Bundled avatars, animations, props, scenes and voices
 
 The PolyForm Noncommercial license covers Companion Intelligence's own code and
 assets only. The avatars, animation clips and props under `assets/` were made
-with or obtained from third parties and keep the terms they came with.
+with or obtained from third parties and keep the terms they came with, except
+the [Companion avatars](#companion-avatars), which are our own.
 
 **Distribution decision, 2026-11-14.** The owner, LifeScope Inc. (DBA Companion
 Intelligence), stated on 2026-11-14 that it has permission to redistribute
@@ -50,8 +51,10 @@ the owner's: it does not let anyone else
 extract or reuse the files outside this repository's own builds. For that, ask
 their authors.
 
-The credits below cover every file the apps bundle. Embedded terms were read
-from the files' own metadata (VRM `meta`, glTF `asset`) on 2026-11-14.
+The credits below cover every media file that the apps bundle from `assets/`,
+with the [rooms](#rooms) and the [recorded voices](#recorded-voices), which are
+our own. Embedded terms were read from the files' own metadata (VRM `meta`, glTF
+`asset`) on 2026-11-14.
 
 ### Ready Player Me avatars
 
@@ -59,13 +62,13 @@ Avatars made with Ready Player Me. Copyright Ready Player Me. Licensed under the
 Creative Commons Attribution-NonCommercial 4.0 International licence
 ([CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/)).
 
-`assets/avatars/25-1-3_CI_model_*.hd.glb` (nine files), `LiamCES.hd.glb`,
+`assets/avatars/25-1-3_CI_model_*.hd.glb` (eight files), `LiamCES.hd.glb`,
 `LiamCES2.hd.glb`, `unbranded-woman-short-hair.hd.glb` and
-`rpm-mixamo-t-posed.hd.glb`. All thirteen are changed:
+`rpm-mixamo-t-posed.hd.glb`. All twelve are changed:
 [`scripts/rpm-materials.mjs`](scripts/rpm-materials.mjs) and
 [`scripts/rpm-hd.mjs`](scripts/rpm-hd.mjs) rebuilt them from the Avatar
 Creator's exports, and [`scripts/third-party/assets.mjs`](scripts/third-party/assets.mjs)
-says what it changed. Twelve carry the glTF copyright "Ready Player Me".
+says what it changed. All but the last carry the glTF copyright "Ready Player Me".
 
 `pipeline/rpm-mixamo-t-posed.glb`, which the Blender pipeline reads and no app
 ships, is one of those exports, re-exported with Blender with a Mixamo
@@ -104,6 +107,8 @@ The Rocketbox avatars and animation clips come from the Microsoft Rocketbox libr
 
 The sha256 of each file in the two `rocketbox/` folders is in [`scripts/third-party/assets.mjs`](scripts/third-party/assets.mjs). The conversion pipeline and loader of rocketbox-threejs are MIT licensed too; this app ships none of their code.
 
+Four of these avatars have a second file in the same folder, in other clothes: `Female_Adult_01.rust-01.glb`, `Female_Adult_09.plum-02.glb`, `Male_Adult_07.navy-02.glb` and `Male_Adult_13.blue-01.glb`. [`scripts/avatars/outfits.mjs`](scripts/avatars/outfits.mjs) changed the colour of one garment in each, and nothing else. They are under the same MIT licence.
+
 This project is not affiliated with or endorsed by Microsoft. The original authors ask researchers who use the avatars to consider citing: Gonzalez-Franco M, et al. (2020). *The Rocketbox Library and the Utility of Freely Available Rigged Avatars.* Frontiers in Virtual Reality 1:561558. doi:10.3389/frvir.2020.561558
 
 <details>
@@ -122,6 +127,22 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 ```
 
 </details>
+
+### Companion avatars
+
+`assets/avatars/ci-companion-*.glb` are Companion Intelligence's own, under the
+[PolyForm Noncommercial License 1.0.0](LICENSE). They are made by
+[`scripts/avatars/companion.mjs`](scripts/avatars/companion.mjs) from
+`CI_Companion.glb` of
+[Companion Unity](https://github.com/companionintelligence/companion-unity),
+where a script generates every vertex, bone and blend shape of it.
+
+### Pictures of the avatars
+
+`assets/avatars/portraits-02/` holds one picture of each avatar and orb,
+photographed in the app by
+[`scripts/avatars/portraits.mjs`](scripts/avatars/portraits.mjs). A picture is
+under the terms of the avatar that it shows. Those of the orbs are our own.
 
 ### Animation clips
 
@@ -213,7 +234,8 @@ owners.
 
 ### Studio lighting
 
-The plain studio is lit by one image, `assets/environments/studio_small_03_1k.hdr`:
+One image, `assets/environments/studio_small_03_1k.hdr`, lights the studio and,
+more weakly, the other scenes, except the machine room:
 "Studio Small 03" by Greg Zaal, from
 [Poly Haven](https://polyhaven.com/a/studio_small_03), under
 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) (Poly Haven
@@ -224,6 +246,61 @@ drei's studio preset (commit `456060a2`, 1,680,234 bytes), unchanged. CC0 asks
 for no credit; it is given because it is due. The distribution decision above
 is not what lets the apps ship it, and it does not restrict it: anyone may
 reuse this file.
+
+### Rooms
+
+These rooms and their sounds, in `assets/environments/`, are Companion
+Intelligence's own, under the [PolyForm Noncommercial License 1.0.0](LICENSE).
+
+- **Night Shift** (Bay 07):
+  [`packages/core/retrofutura.mjs`](packages/core/retrofutura.mjs) makes the
+  room, `bay07-02.glb`, and [`scripts/bay07-audio.py`](scripts/bay07-audio.py) the
+  machine-room sound, `bay07.wav`. June, its host, is the Rocketbox avatar
+  `Female_Adult_07` credited above.
+- **The kitchen, the workshop, the observatory and the record shop**: each room
+  is modelled and lit by the script of its name in
+  [`scripts/rooms/`](scripts/rooms) and baked by
+  [`build.py`](scripts/rooms/build.py) there. Its sounds, the `.mp3` files in the
+  folder of its name, are computed by the script of its name in
+  [`scripts/rooms/sounds/`](scripts/rooms/sounds). No outside model, picture or
+  recording went into these four. Their lettering is set in the font that comes
+  with Blender.
+
+### Recorded voices
+
+The hosts' own lines are recorded. The scripts and the recordings are Companion
+Intelligence's own, under the [PolyForm Noncommercial License 1.0.0](LICENSE).
+The speech is synthetic, from the model
+[Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M), which is under the
+Apache License 2.0. The audio files contain no model weights or voice
+embeddings.
+
+- June's eleven tour lines in `assets/environments/bay07/` are in the voice
+  `bf_emma`.
+- All the other lines are in `assets/voices/`.
+  [`scripts/voices/record.mjs`](scripts/voices/record.mjs) renders them on the
+  computer it runs on, each in the voice that
+  [the character](packages/core/src/services/characters/characters.ts) has.
+
+Live conversation uses the selected speech service.
+
+### Pictures of the scenes
+
+[`scripts/rooms/cards.mjs`](scripts/rooms/cards.mjs) takes one picture of each
+scene in the app, `card.webp` in the scene's folder in `assets/environments/`.
+What is our own in them is under the
+[PolyForm Noncommercial License 1.0.0](LICENSE). The avatars and props in them
+keep their terms:
+
+- Night Shift (`retrofutura`), the kitchen, the workshop, the observatory and the
+  record shop are rooms of our own, each with a
+  [Microsoft Rocketbox avatar](#microsoft-rocketbox-avatars-and-clips) in it,
+  MIT.
+- The studio (`none`) and the 1970s datacenter have a
+  [Companion avatar](#companion-avatars) of our own in them.
+- The 1970s datacenter is furnished with the [diorama props](#diorama-props):
+  models by museudocomputador and maxdragon under CC BY 4.0, changed as that
+  section says, and the Commodore PET, whose author and licence are not known.
 
 ## Voice activity detection
 
@@ -254,7 +331,3 @@ Required Notice: Copyright LifeScope INC, DBA Companion Intelligence (https://ci
 ---
 
 _Generated by [`scripts/generate-attribution.mjs`](https://github.com/companionintelligence/CI-Engineering/blob/main/scripts/generate-attribution.mjs) for `CI-Spatial-Agent-Web`. Regenerate rather than editing generated sections by hand._
-
-### Night Shift
-
-The Bay 07 room and machine-room sound are generated by this repository. June uses the Microsoft Rocketbox Female Adult 07 model and motion set credited above. The eleven English tour lines in `assets/environments/bay07/` are synthetic speech rendered with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) using `bf_emma`. These audio files contain no model weights or voice embeddings. Live conversation uses the selected speech service.

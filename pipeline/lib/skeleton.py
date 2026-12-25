@@ -43,15 +43,6 @@ _REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')
 # The app's own copy, rpm-mixamo-t-posed.hd.glb, has more points, and is packed in a way Blender cannot read.
 RPM_REFERENCE_GLB = os.path.join(_REPO_ROOT, 'pipeline', 'rpm-mixamo-t-posed.glb')
 
-# Fallback: the animation-library T-poses (armature only — their mesh is a
-# placeholder Icosphere, so they can't be a weight-transfer source; kept for the
-# armature if the in-tree reference is unavailable).
-RPM_LIBRARY = '/Users/liam/devel/3d/animation-library-master'
-RPM_TPOSE_FALLBACK = {
-    'male':   os.path.join(RPM_LIBRARY, 'masculine', 'glb', 'Masculine_TPose.glb'),
-    'female': os.path.join(RPM_LIBRARY, 'feminine',  'glb', 'Feminine_TPose.glb'),
-}
-
 
 def _require_bpy():
     if bpy is None:

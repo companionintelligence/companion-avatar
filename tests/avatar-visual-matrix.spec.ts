@@ -183,7 +183,15 @@ test.describe('Avatar Visual & Animation Matrix', () => {
     expect(beforeTime).toBeGreaterThan(0.2)
 
     await page.evaluate(() => window.__harness?.setServices({ emotes: false }))
-    await page.waitForTimeout(250)
+    // Until the clip has gone on, or begun again, rather than a fixed 250 ms. A busy computer draws no frame for longer.
+    await page.waitForFunction(
+      (from) => {
+        const { live } = (window as unknown as MixerWindow).__harness!.debugActions()
+        return live.find((action) => action.name === 'Clapping')?.t !== from
+      },
+      beforeTime,
+      { timeout: 15_000, polling: 100 }
+    )
 
     const after = await page.evaluate(() => window.__harness?.debugActions())
     const afterTime = after?.live.find((action) => action.name === 'Clapping')?.t ?? 0

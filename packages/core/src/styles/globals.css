@@ -170,8 +170,9 @@
 /*
  * XR surface extension (local to this repo — not org canon). The overlay chrome
  * uses a translucent "glass" surface derived from the canonical tokens so it
- * stays headset-legible over the 3D scene. Mode-independent: the var() refs
- * resolve per-theme at use.
+ * stays headset-legible over the 3D scene, also over a lit ceiling or a sunny
+ * floor: any thinner, and small words on it do not reach a contrast of 4.5.
+ * Mode-independent: the var() refs resolve per-theme at use.
  *
  * The glass is tinted, not frosted. The scene behind it changes in every frame, so
  * with a backdrop-filter the browser blurs it again in every frame, once for each
@@ -201,13 +202,1807 @@
  */
 @media (hover: hover) and (pointer: fine) {
   :root {
-    --xr-rail-bg: linear-gradient(
-      180deg,
-      color-mix(in srgb, var(--card) 78%, transparent) 0%,
-      color-mix(in srgb, var(--accent) 40%, transparent) 100%
-    );
+    --xr-rail-bg: color-mix(in srgb, var(--background) 86%, transparent);
     --xr-rail-filter: blur(1.25rem);
     --xr-scrim-bg: rgba(4, 22, 32, 0.6);
     --xr-scrim-filter: blur(6px);
   }
+}
+/* A system's own colours, for high contrast, leave out gradients and shades. */
+@media (forced-colors: active) {
+  :root {
+    --xr-glass-bg: Canvas;
+  }
+  :is([aria-selected='true'], [aria-pressed='true'], [aria-current]):not(:focus-visible) {
+    outline: 0.125rem solid Highlight;
+    outline-offset: -0.25rem;
+  }
+}
+
+/*
+ * What stands over the scene. From the bottom of the page up, with half a rem between them: a row with Controls, the
+ * status pill, Move and the gallery; the strip of moves or the control bar; the message box; and what is being said. On a
+ * wide page the message box is in the row too. Each height is given here once, so that nothing has to know how high its
+ * neighbours are. Three parts measure themselves: the strip of moves and the control bar, which have more rows at some
+ * times than at others, and the message box, which grows with a long message.
+ */
+.viewport-container {
+  /* All in the row are 3rem high. */
+  --row-top: 4.75rem;
+  --composer-bottom: var(--row-top);
+  --caption-bottom: calc(
+    var(--composer-bottom) + var(--composer-lift, 0rem) + var(--composer-height, 3rem) + 0.5rem +
+      env(safe-area-inset-bottom)
+  );
+  /* Between the console of a scene and the chat. */
+  --caption-width: clamp(16rem, 100% - 37rem, 42rem);
+  /* Between Controls and Move. */
+  --pill-left: calc(10rem + env(safe-area-inset-left));
+  --pill-right: auto;
+  --pill-bottom: calc(1.25rem + env(safe-area-inset-bottom));
+  --pill-width: calc(100% - 19rem - env(safe-area-inset-left) - env(safe-area-inset-right));
+}
+.viewport-container:has(> .move-panel) {
+  --composer-bottom: calc(var(--row-top) + var(--strip-height, 3rem) + 0.5rem);
+}
+.viewport-container.controls-open {
+  --composer-bottom: calc(1.75rem + var(--bar-height, 5.5rem));
+}
+/* In a headset's browser everything is larger, the control bar too. */
+.viewport-container:has([data-xr]),
+.chat-composer[data-xr] {
+  --composer-lift: 1.5rem;
+}
+@media (min-width: 1001px) {
+  .viewport-container:has([data-xr]) {
+    --caption-width: clamp(16rem, 100% - 45rem, 42rem);
+  }
+}
+/* In the row, the pill stands beside the message box, and grows away from it. The strip makes room for a long message. */
+@media (min-width: 1240px) {
+  :not(.with-gallery) > .viewport-container:not(.controls-open, :has([data-xr])) {
+    --row-top: max(4.75rem, 1.75rem + var(--composer-height, 3rem));
+    --composer-bottom: 1.25rem;
+    --pill-left: auto;
+    --pill-right: calc(50% + 13rem);
+    --pill-width: calc(50% - 23.5rem);
+  }
+  :not(.with-gallery) > .viewport-container:has(> .move-panel):not(:has([data-xr])) {
+    --caption-bottom: calc(var(--row-top) + var(--strip-height, 3rem) + 0.5rem + env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 1000px) {
+  .viewport-container {
+    --caption-width: min(42rem, 100% - 2rem);
+    --pill-left: calc(8.25rem + env(safe-area-inset-left));
+    --pill-width: calc(100% - 12.75rem - env(safe-area-inset-left) - env(safe-area-inset-right));
+  }
+}
+@media (max-width: 374px) {
+  /* Controls is down to its arrow. */
+  .viewport-container {
+    --pill-left: calc(4.5rem + env(safe-area-inset-left));
+    --pill-width: calc(100% - 9rem - env(safe-area-inset-left) - env(safe-area-inset-right));
+  }
+}
+/* On a very small phone the strip takes the place of the message box, or the avatar would not be seen. */
+@media (max-height: 639px) and (orientation: portrait) {
+  .viewport-container:has(> .move-panel) {
+    --caption-bottom: calc(var(--row-top) + var(--strip-height, 6.75rem) + 0.5rem + env(safe-area-inset-bottom));
+  }
+  .viewport-container:has(> .move-panel) > .composer {
+    display: none;
+  }
+}
+/* A phone on its side has no height to spare, so the message box is in the row there as well. */
+@media (max-height: 500px) and (min-width: 561px) and (orientation: landscape) {
+  .viewport-container,
+  .viewport-container:has(> .move-panel) {
+    --row-top: max(4.75rem, 1.75rem + var(--composer-height, 3rem));
+    --composer-left: calc(18.5rem + env(safe-area-inset-left));
+    --composer-bottom: 1.25rem;
+    --caption-bottom: calc(var(--row-top) + env(safe-area-inset-bottom));
+    --pill-left: auto;
+    --pill-right: calc(100% - var(--composer-left) + 0.375rem);
+    --pill-width: 9.875rem;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .viewport-container:has(> .move-panel) {
+    --caption-bottom: calc(var(--row-top) + var(--strip-height, 3.75rem) + 0.5rem + env(safe-area-inset-bottom));
+  }
+  /* The control bar takes the whole of the bottom. */
+  .viewport-container.controls-open {
+    --caption-bottom: calc(1.75rem + var(--bar-height, 5.5rem) + env(safe-area-inset-bottom));
+  }
+  .controls-open > .composer {
+    display: none;
+  }
+}
+
+/* The message box. */
+.chat-composer {
+  position: absolute;
+  right: 0;
+  bottom: calc(var(--composer-bottom, 1.25rem) + var(--composer-lift, 0rem) + env(safe-area-inset-bottom));
+  left: 0;
+  z-index: 1000;
+  width: 25rem;
+  max-width: calc(100% - 2rem);
+  margin: 0 auto;
+}
+@media (max-width: 768px) {
+  .chat-composer {
+    width: 18.75rem;
+  }
+}
+/* On a narrow page the gallery's button is above Move, so that the row has room for the pill. The box is beside it. */
+@media (max-width: 560px) {
+  .viewport-container:not(.controls-open, :has(> .move-panel)) .chat-composer {
+    right: calc(4.5rem + env(safe-area-inset-right));
+    left: calc(1.25rem + env(safe-area-inset-left));
+    width: auto;
+    max-width: none;
+  }
+  /* The box is not in the middle there, and over the button beside it there is room. */
+  .viewport-container:not(.controls-open, :has(> .move-panel)) .ai-label {
+    left: 0;
+    max-width: calc(100vw - 2.5rem - env(safe-area-inset-left) - env(safe-area-inset-right));
+    transform: none;
+  }
+}
+.chat-composer[data-xr] {
+  width: 30rem;
+}
+.chat-input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  /* Three lines at the most. */
+  max-height: calc(3lh + 1.5rem);
+  field-sizing: content;
+  padding: 0.75rem 3.6rem 0.75rem 1.25rem;
+  overflow: auto;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: #102325f0;
+  color: #fff;
+  font: inherit;
+  font-size: 1rem;
+  line-height: 1.5;
+  resize: none;
+}
+/* The hint stays on one line in a narrow box. */
+.chat-input:placeholder-shown {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 374px) {
+  .chat-input::placeholder {
+    font-size: 0.8125rem;
+  }
+}
+.chat-composer[data-xr] .chat-input {
+  max-height: calc(3lh + 1.8rem);
+  padding: 0.9rem 3.5rem 0.9rem 1.5rem;
+  font-size: 1.1rem;
+  line-height: 1.6;
+}
+.chat-composer[data-hearing='voice'] .chat-input {
+  background: #134749;
+}
+.chat-composer[data-hearing='words'] .chat-input {
+  background: #562e21;
+}
+/*
+ * Who, or what, is answering (AiLabel). It stands on the box in every layout, so its height is part of the composer's. It
+ * may be wider than the box, to stay on one line. On a phone it takes two, because no word of it may be cut.
+ */
+.ai-label {
+  position: relative;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100vw - 2rem);
+  margin: 0 0 0.25rem;
+  padding: 0.1875rem 0.625rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: #102325f0;
+  color: #d7e9e9;
+  font: inherit;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  text-align: start;
+  text-wrap: balance;
+  transform: translateX(-50%);
+  cursor: pointer;
+}
+/* A finger needs more than the words. */
+.ai-label::after {
+  position: absolute;
+  inset: -0.625rem -0.625rem -0.25rem;
+  content: '';
+}
+.ai-label svg {
+  flex: none;
+}
+.ai-label:hover {
+  color: #fff;
+}
+.ai-label:focus-visible {
+  outline: 0.125rem solid var(--ring);
+  outline-offset: 0.125rem;
+}
+.chat-composer[data-xr] .ai-label {
+  font-size: 0.9rem;
+}
+.chat-box {
+  position: relative;
+}
+.chat-box button {
+  position: absolute;
+  top: calc(50% - 1.375rem);
+  right: 0.125rem;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--primary);
+  color: var(--primary-foreground);
+  cursor: pointer;
+}
+.chat-box button:hover {
+  background: var(--ring);
+}
+@media (max-height: 500px) and (min-width: 561px) and (orientation: landscape) {
+  .viewport-container .chat-composer {
+    right: calc(7.75rem + env(safe-area-inset-right));
+    bottom: calc(var(--composer-bottom) + env(safe-area-inset-bottom));
+    left: var(--composer-left);
+    width: auto;
+    max-width: none;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .viewport-container .chat-input {
+    max-height: 3rem;
+  }
+}
+
+/*
+ * What has been said: a rail at the right edge, or a sheet across a phone. The sheet hangs below the logo, or stands on
+ * the message box in a scene whose console has the top of the page.
+ *
+ * Closed, it keeps its size and only fades. WebKit can bring up a box that scrolls and grows from nothing scrolled past
+ * its end, and leave it blank until it is touched.
+ */
+:root {
+  --chat-width: min(17.5rem, 42vw);
+}
+.chat-panel {
+  position: absolute;
+  top: calc(1rem + env(safe-area-inset-top));
+  right: 0;
+  z-index: 999;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: var(--chat-width);
+  height: 80%;
+  padding: 3.75rem 1.25rem 1.25rem;
+  border: 0.0625rem solid var(--xr-glass-border);
+  border-radius: var(--radius-lg) 0 0 var(--radius-lg);
+  background: var(--xr-rail-bg);
+  backdrop-filter: var(--xr-rail-filter);
+  color: var(--foreground);
+  font-size: 0.875rem;
+}
+.chat-panel[data-open='false'] {
+  visibility: hidden;
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .chat-panel {
+    transition:
+      opacity 0.2s ease-out,
+      visibility 0.2s;
+  }
+}
+.chat-panel > div {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+.chat-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 0.0625rem solid var(--xr-glass-border);
+}
+.chat-head span {
+  margin-left: auto;
+  color: var(--muted-foreground);
+  font-size: 0.6875rem;
+  white-space: nowrap;
+}
+.chat-log {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding-right: 0.5rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--xr-glass-border) transparent;
+}
+.chat-log:focus-visible {
+  outline: 0.125rem solid var(--ring);
+  outline-offset: -0.125rem;
+}
+.chat-log > p {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+.chat-bubble {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0.5rem 0;
+  line-height: 1.4;
+}
+.chat-bubble[data-chat-message='user'] {
+  flex-direction: row-reverse;
+}
+/* The first letter of who says it. */
+.chat-bubble > span {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border: 0.0625rem solid var(--xr-glass-border);
+  border-radius: 50%;
+  background: var(--card);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.chat-bubble[data-chat-message='user'] > span {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.chat-bubble > div {
+  position: relative;
+  max-width: 70%;
+  padding: 0.5rem 0.75rem;
+  border: 0.0625rem solid var(--xr-glass-border);
+  border-radius: var(--radius-xl);
+  background: color-mix(in srgb, var(--foreground) 8%, transparent);
+  overflow-wrap: anywhere;
+}
+.chat-bubble[data-chat-message='user'] > div {
+  background: var(--card);
+}
+.chat-bubble strong {
+  display: block;
+  margin-bottom: 0.125rem;
+  color: var(--muted-foreground);
+  font-size: 0.75em;
+  font-weight: 400;
+}
+/* Wide enough for the Report button beside the name. */
+.chat-bubble strong:has(~ button) {
+  padding-right: 5rem;
+}
+.chat-bubble [data-chat-text] {
+  /* Lines stay as they were written. */
+  white-space: pre-line;
+}
+.chat-bubble [data-chat-hidden] {
+  color: var(--muted-foreground);
+  font-style: italic;
+}
+/* Level with the name. The room for a finger is mostly above it. */
+.chat-bubble button {
+  position: absolute;
+  top: -0.5rem;
+  right: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  height: 2.75rem;
+  padding: 0 0.75rem 0.375rem;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--muted-foreground);
+  font: inherit;
+  font-size: 0.75em;
+  cursor: pointer;
+}
+.chat-bubble button:hover {
+  color: var(--foreground);
+}
+.chat-bubble button:focus-visible {
+  outline: 0.125rem solid var(--ring);
+  outline-offset: -0.375rem;
+}
+@media (max-width: 1000px) {
+  .chat-head {
+    margin-bottom: 0.25rem;
+    padding-bottom: 0.375rem;
+  }
+}
+/* A shorter rail, which neither the strip of moves nor, on a narrower page, the message box lies across. */
+@media (min-width: 1001px) {
+  .viewport-container:has(> .move-panel) .chat-panel {
+    bottom: calc(var(--row-top) + var(--strip-height, 3rem) + 0.5rem + env(safe-area-inset-bottom));
+    height: auto;
+  }
+}
+@media (min-width: 769px) and (max-width: 1000px), (max-height: 500px) and (orientation: landscape) {
+  .viewport-container .chat-panel {
+    bottom: var(--caption-bottom);
+    height: auto;
+  }
+}
+/* The gallery leaves of a wide page a narrow one. Beside the rail a caption and the logo have room on a large screen. */
+@media (min-width: 1001px) {
+  .with-gallery > .viewport-container .chat-panel {
+    bottom: var(--caption-bottom);
+    height: auto;
+  }
+}
+@media (min-width: 1001px) and (max-width: 77rem) {
+  .with-gallery .viewport-container:has(.chat-panel[data-open='true']) > :is(.captions, .logo-overlay) {
+    visibility: hidden;
+  }
+}
+/* On a phone on its side, beside its button. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .viewport-container .chat-panel {
+    top: calc(0.375rem + env(safe-area-inset-top));
+    padding: 0.625rem calc(0.75rem + env(safe-area-inset-right)) 0.625rem 1rem;
+  }
+  .viewport-container .chat-head {
+    min-height: 1.5rem;
+    margin-left: 2.25rem;
+  }
+}
+@media (max-width: 768px) and (min-height: 501px), (max-width: 768px) and (orientation: portrait) {
+  .chat-panel {
+    top: calc(5rem + env(safe-area-inset-top));
+    left: 0;
+    width: auto;
+    height: auto;
+    /* As far down as the avatar's eyes, or on a small phone as much as one reply needs. */
+    max-height: max(8.75rem, 34% - 5rem - env(safe-area-inset-top));
+    padding: 0.625rem 0.75rem;
+    border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  }
+}
+.viewport-container .chat-panel[data-docked] {
+  top: auto;
+  bottom: var(--caption-bottom);
+  left: 0;
+  width: auto;
+  height: auto;
+  /* The upper half of the page is the avatar's, down to the chin in a close-up. */
+  max-height: clamp(7rem, 47% - var(--caption-bottom), 18rem);
+  padding: 0.625rem 0.75rem;
+  border-radius: var(--radius-lg);
+}
+/* In a headset's browser. */
+.chat-panel[data-xr] {
+  --chat-width: 22rem;
+  font-size: 1rem;
+}
+@media (min-width: 769px) {
+  .chat-panel[data-xr] {
+    top: 2rem;
+    padding: 3rem 1.5rem 1.5rem;
+  }
+}
+
+/* The buttons that stand on the scene: what brings up the chat, the controls, the moves and the gallery. */
+.panel-toggle,
+.move-bar button,
+.gallery-bar button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  box-sizing: border-box;
+  min-width: 2.75rem;
+  height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 0.0625rem solid var(--xr-glass-border);
+  border-radius: var(--radius-md);
+  background: var(--xr-glass-bg);
+  color: var(--card-foreground);
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.panel-toggle:hover,
+.move-bar button:hover,
+.gallery-bar button:hover {
+  border-color: var(--primary);
+}
+.panel-toggle:focus-visible,
+.move-bar button:focus-visible,
+.gallery-bar button:focus-visible {
+  outline: 0.125rem solid var(--ring);
+  outline-offset: 0.125rem;
+}
+.panel-toggle {
+  position: absolute;
+  z-index: 1000;
+}
+.panel-toggle[data-corner='bottom-left'],
+.move-bar button,
+.gallery-bar button {
+  height: 3rem;
+}
+.panel-toggle[data-corner='bottom-left'] {
+  bottom: calc(1.25rem + env(safe-area-inset-bottom));
+  left: calc(1.25rem + env(safe-area-inset-left));
+}
+@media (max-width: 374px) {
+  /* The status pill needs the rest of the row. */
+  .viewport-container .panel-toggle[data-corner='bottom-left'] span {
+    display: none;
+  }
+}
+/* A page with a bar of its own along the top says where in it the button goes. */
+.panel-toggle[data-corner='right'] {
+  top: var(--toggle-top, calc(0.375rem + env(safe-area-inset-top)));
+  right: var(--toggle-right, calc(1.25rem + env(safe-area-inset-right)));
+}
+/* On the corner of the rail. */
+.panel-toggle:has(+ .chat-panel[data-open='true']:not([data-docked])) {
+  right: calc(var(--chat-width) - 2.75rem);
+}
+.panel-toggle:has(+ .chat-panel[data-xr]) {
+  --chat-width: 22rem;
+}
+@media (max-width: 768px) and (min-height: 501px), (max-width: 768px) and (orientation: portrait) {
+  .panel-toggle:has(+ .chat-panel[data-open]:not([data-docked])) {
+    right: var(--toggle-right, calc(0.625rem + env(safe-area-inset-right)));
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .panel-toggle {
+    transition:
+      right 0.2s ease-out,
+      border-color 0.15s;
+  }
+}
+
+/* The control bar: a row of buttons with their names, or on a phone rows of four without. */
+.control-bar {
+  position: absolute;
+  right: 0;
+  bottom: calc(1.25rem + env(safe-area-inset-bottom));
+  left: 0;
+  z-index: 1000;
+  /* Beside the bar the page can be pressed. */
+  pointer-events: none;
+}
+.control-bar[data-open='false'] {
+  visibility: hidden;
+  opacity: 0;
+}
+.control-bar > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0.75rem;
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: 32rem;
+  min-height: 3.5rem;
+  margin: 0 auto;
+  padding: 0.75rem 1.25rem;
+  border: 0.0625rem solid var(--xr-glass-border);
+  border-radius: var(--radius-xl);
+  background: var(--xr-glass-bg);
+  box-shadow: var(--xr-elevation);
+  color: var(--card-foreground);
+}
+.control-bar[data-open='true'] > div {
+  pointer-events: auto;
+}
+.control-bar > div > div {
+  display: grid;
+  gap: 0.25rem;
+  justify-items: center;
+}
+.control-bar > div > div > span {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+.control-bar > div > p {
+  /* A row of its own, that does not make the bar wider. */
+  width: 0;
+  min-width: 100%;
+  margin: -0.25rem 0 0;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  text-align: center;
+}
+.control-bar > div > p:empty {
+  position: absolute;
+}
+.control-bar [aria-pressed='true'] {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 22%, transparent);
+}
+@media (max-width: 768px) and (min-height: 501px), (max-width: 768px) and (orientation: portrait) {
+  /* Four to a row, or three of the six or fewer that an app without XR has. A phone on its side has them all in one. */
+  .control-bar > div {
+    max-width: 15.75rem;
+    padding: 0.75rem 1rem;
+  }
+  .control-bar > div:not(:has(> div:nth-child(7))) {
+    max-width: 12.25rem;
+  }
+}
+@media (max-width: 600px) {
+  /* Beside the button that puts it away. */
+  .control-bar {
+    right: 1rem;
+    left: 4.5rem;
+  }
+}
+@media (max-width: 389px) {
+  .control-bar > div {
+    gap: 0.5rem;
+    padding: 0.625rem;
+  }
+}
+/* Beside the gallery, between the button that puts it away and Move with its Stop, or on a smaller page one of them. */
+@media (min-width: 1001px) and (max-width: 77rem) {
+  .with-gallery .control-bar {
+    right: 12rem;
+    left: 4.5rem;
+  }
+}
+@media (min-width: 1001px) and (max-width: 1100px) {
+  .with-gallery .control-bar {
+    right: 7rem;
+  }
+}
+/* On a narrow one Move is put away while the bar is open. */
+@media (max-width: 1000px) {
+  .with-gallery .control-bar {
+    right: 1rem;
+    left: 4.5rem;
+  }
+}
+@media (max-width: 920px) {
+  /* As on a phone. */
+  .with-gallery .control-bar > div {
+    max-width: 16.5rem;
+    padding: 0.75rem 1rem;
+  }
+  .with-gallery .control-bar > div:not(:has(> div:nth-child(7))) {
+    max-width: 13rem;
+  }
+  .with-gallery .control-bar > div > div > span {
+    display: none;
+  }
+}
+.control-bar[data-xr] {
+  bottom: calc(2rem + env(safe-area-inset-bottom));
+}
+.control-bar[data-xr] > div {
+  gap: 1rem;
+  max-width: 38rem;
+  min-height: 4.5rem;
+  padding: 1rem 1.5rem;
+}
+.control-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0.0625rem solid var(--xr-glass-border);
+  border-radius: var(--radius-sm);
+  background: var(--xr-glass-bg);
+  color: var(--card-foreground);
+  cursor: pointer;
+}
+/* A finger leaves its :hover behind, and what it has just turned off would keep the edge of what is on. */
+@media (hover: hover) {
+  .control-button:hover {
+    border-color: var(--primary);
+  }
+}
+.control-button:focus-visible {
+  outline: 0.125rem solid var(--ring);
+  outline-offset: 0.125rem;
+}
+.control-button:disabled {
+  border-color: var(--xr-glass-border);
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.tooltip {
+  position: relative;
+}
+.tooltip > [aria-hidden] {
+  position: absolute;
+  z-index: 1;
+  padding: 0.5rem 0.75rem;
+  border: 0.0625rem solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--popover);
+  box-shadow: var(--xr-elevation);
+  color: var(--popover-foreground);
+  font-size: 0.75rem;
+  font-weight: 500;
+  white-space: nowrap;
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+.tooltip[data-side='top'] > [aria-hidden] {
+  bottom: calc(100% + 0.5rem);
+  left: 50%;
+  translate: -50%;
+}
+.tooltip[data-side='bottom'] > [aria-hidden] {
+  top: calc(100% + 0.5rem);
+  left: 50%;
+  translate: -50%;
+}
+.tooltip[data-side='left'] > [aria-hidden] {
+  top: 50%;
+  right: calc(100% + 0.5rem);
+  translate: 0 -50%;
+}
+.tooltip[data-side='right'] > [aria-hidden] {
+  top: 50%;
+  left: calc(100% + 0.5rem);
+  translate: 0 -50%;
+}
+.tooltip:has(> :focus-visible) > [aria-hidden] {
+  visibility: visible;
+  opacity: 1;
+}
+@media (hover: hover) {
+  .tooltip:hover > [aria-hidden] {
+    visibility: visible;
+    opacity: 1;
+    transition: visibility 0s 0.5s, opacity 0.15s 0.5s;
+  }
+}
+
+/*
+ * The Move panel: where the avatar goes and what its body does. A button in the corner across from Controls, and a
+ * strip above that row. The message box makes room for it.
+ */
+.move-bar {
+  position: absolute;
+  right: calc(1.25rem + env(safe-area-inset-right));
+  bottom: calc(1.25rem + env(safe-area-inset-bottom));
+  z-index: 1001;
+  display: flex;
+  gap: 0.375rem;
+}
+.move-panel {
+  position: absolute;
+  right: calc(1.25rem + env(safe-area-inset-right));
+  bottom: calc(var(--row-top, 4.75rem) + env(safe-area-inset-bottom));
+  left: calc(1.25rem + env(safe-area-inset-left));
+  z-index: 1001;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.375rem;
+  align-items: start;
+  box-sizing: border-box;
+  max-width: 78rem;
+  margin: 0 auto;
+  padding: 0.375rem;
+  border: 0.0625rem solid var(--xr-glass-border);
+  border-radius: var(--radius-xl);
+  background: color-mix(in srgb, var(--background) 90%, transparent);
+  color: var(--foreground);
+}
+.move-panel button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  height: 2.25rem;
+  padding: 0 0.75rem;
+  border: 0.0625rem solid var(--xr-glass-border);
+  border-radius: var(--radius-md);
+  background: var(--card);
+  color: var(--card-foreground);
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.move-panel button:hover {
+  border-color: var(--primary);
+}
+.move-panel button:active {
+  background: color-mix(in srgb, var(--primary) 26%, var(--card));
+}
+.move-panel button:focus-visible {
+  outline: 0.125rem solid var(--ring);
+  outline-offset: -0.125rem;
+}
+.move-bar .move-stop,
+.move-panel .move-stop {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.move-panel [role='tablist'] {
+  display: flex;
+  gap: 0.125rem;
+}
+.move-panel [role='tab'] {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted-foreground);
+}
+.move-panel [role='tab'][aria-selected='true'] {
+  background: color-mix(in srgb, var(--primary) 18%, transparent);
+  color: var(--foreground);
+}
+.move-commands {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  overflow-x: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.move-commands > span {
+  flex: none;
+  padding: 0 0.125rem 0 0.375rem;
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+}
+/* Every order at a glance, where the page is high enough. A row that is cut in half says that there are more. */
+@media (min-height: 640px) {
+  .viewport-container:not(:has([data-docked][data-open='true'])) .move-commands {
+    flex-wrap: wrap;
+    max-height: 7.5rem;
+    overflow: hidden auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--xr-glass-border) transparent;
+  }
+}
+/* For a finger. */
+@media (max-width: 1000px), (pointer: coarse) {
+  .move-panel button {
+    height: 2.75rem;
+  }
+}
+@media (max-width: 768px) and (min-height: 501px), (max-width: 1000px) and (orientation: portrait) {
+  .move-panel {
+    right: calc(0.75rem + env(safe-area-inset-right));
+    left: calc(0.75rem + env(safe-area-inset-left));
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .move-panel .move-commands {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 768px) and (min-height: 640px) {
+  .viewport-container:not(:has([data-docked][data-open='true'])) .move-commands {
+    max-height: 7.75rem;
+  }
+}
+/* The status pill or the message box needs the rest of the row, so there is room for one button: Stop, while the avatar is moving. */
+@media (max-width: 640px), (max-height: 500px) and (orientation: landscape) {
+  .move-bar button {
+    width: 2.75rem;
+    padding: 0;
+  }
+  .move-bar button span,
+  .move-stop + .move-toggle {
+    display: none;
+  }
+}
+/* The same between the control bar and the gallery's button. */
+@media (max-width: 1100px) {
+  .controls-open .move-stop + .move-toggle {
+    display: none;
+  }
+}
+/* Said to a screen reader as the avatar sets off and arrives. The page shows the walk itself. */
+.move-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/*
+ * The gallery: what the app can do, beside the avatar. A column on a wide page. On a tall one, a sheet over the lower
+ * half, and the page behind it keeps only the avatar and what they say. `.with-gallery` is the page while it is open.
+ *
+ * Its button is in the corner, over the empty ends of the control bar. Move, with its Stop, goes next to it.
+ */
+.gallery-bar {
+  position: absolute;
+  right: calc(1.25rem + env(safe-area-inset-right));
+  bottom: calc(1.25rem + env(safe-area-inset-bottom));
+  z-index: 1001;
+}
+.viewport-container:has(> .gallery-bar) .move-bar {
+  right: calc(7.375rem + env(safe-area-inset-right));
+}
+.app-container.with-gallery {
+  flex-direction: row;
+}
+.with-gallery > .viewport-container {
+  min-width: 0;
+}
+.gallery {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(24rem, 45vw);
+  height: 100%;
+  padding-right: env(safe-area-inset-right);
+  border-left: 0.0625rem solid var(--xr-glass-border);
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+.gallery header {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(0.5rem + env(safe-area-inset-top)) 0.5rem 0 1rem;
+}
+.gallery h2,
+.gallery h3,
+.gallery p,
+.gallery ul {
+  margin: 0;
+  padding: 0;
+}
+.gallery h2 {
+  font-size: 1.125rem;
+}
+.gallery h3 {
+  margin-bottom: 0.5rem;
+  font-size: 0.875rem;
+}
+.gallery small,
+.gallery p {
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+}
+.gallery p a {
+  /* Room for a finger, which moves nothing around it. */
+  padding: 0.8125rem 0;
+  color: var(--primary);
+  text-decoration: underline;
+}
+.gallery ul {
+  display: grid;
+  gap: 0.5rem;
+  list-style: none;
+}
+.gallery button,
+.gallery li > a {
+  box-sizing: border-box;
+  min-height: 2.75rem;
+  padding: 0.375rem 0.75rem;
+  border: 0.0625rem solid var(--xr-glass-border);
+  border-radius: var(--radius-md);
+  background: var(--card);
+  color: var(--card-foreground);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .gallery button:hover,
+  .gallery li > a:hover {
+    border-color: var(--primary);
+  }
+}
+.gallery button:active {
+  background: color-mix(in srgb, var(--primary) 26%, var(--card));
+}
+.gallery button:focus-visible,
+.gallery a:focus-visible {
+  outline: 0.125rem solid var(--ring);
+  outline-offset: 0.125rem;
+}
+.gallery [aria-pressed='true'],
+.gallery [aria-current] {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 18%, var(--card));
+}
+.gallery [aria-pressed='true'] small,
+.gallery [aria-current] small {
+  color: inherit;
+}
+.gallery .gallery-close {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+}
+.gallery .gallery-grip {
+  display: none;
+}
+.gallery [role='tablist'] {
+  display: flex;
+  flex: none;
+  padding: 0 0.625rem;
+  border-bottom: 0.0625rem solid var(--xr-glass-border);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.gallery [role='tab'] {
+  flex: 1 0 auto;
+  padding: 0 0.375rem;
+  border: 0;
+  border-bottom: 0.125rem solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-align: center;
+  white-space: nowrap;
+}
+.gallery [role='tab']:hover {
+  color: var(--foreground);
+}
+.gallery [role='tab'][aria-selected='true'] {
+  border-color: var(--primary);
+  color: var(--foreground);
+}
+.gallery [role='tab']:focus-visible {
+  outline-offset: -0.25rem;
+}
+.gallery-body {
+  display: grid;
+  flex: 1;
+  gap: 1.25rem;
+  align-content: start;
+  min-height: 0;
+  padding: 1rem 1rem calc(1.5rem + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* A button that gets the focus comes to rest below the row that stays in view above the gestures. */
+  scroll-padding-top: 4rem;
+}
+.gallery strong,
+.gallery small {
+  display: block;
+}
+.gallery strong {
+  font-weight: 600;
+}
+.gallery .gallery-moves,
+.gallery .gallery-scenes {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.gallery-moves button {
+  width: 100%;
+  height: 100%;
+}
+/* Stop, and the name of the gesture, stay in view for as long as the gestures do: right under the tabs. */
+.gallery-reel {
+  position: sticky;
+  top: -1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: -0.5rem;
+  padding: 0.5rem 0;
+  background: var(--background);
+}
+.gallery .gallery-main {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.5rem;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-weight: 600;
+}
+.gallery-voices li {
+  display: flex;
+  gap: 0.75rem;
+}
+.gallery .gallery-voices button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+}
+.gallery li > a {
+  display: block;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+  text-decoration: none;
+}
+.gallery li > a > :not(img) {
+  margin: 0 0.625rem 0.375rem;
+}
+.gallery li > a > strong {
+  margin-top: 0.5rem;
+}
+.gallery-scenes img:not([hidden]) {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: var(--background);
+}
+.gallery .gallery-phrases {
+  display: flex;
+  flex-wrap: wrap;
+}
+@media (max-width: 640px), (max-height: 500px) and (orientation: landscape) {
+  .gallery-bar button {
+    width: 2.75rem;
+    padding: 0;
+  }
+  .gallery-bar span {
+    display: none;
+  }
+  .viewport-container:has(> .gallery-bar) .move-bar {
+    right: calc(4.375rem + env(safe-area-inset-right));
+  }
+}
+@media (max-width: 560px) {
+  /* The status pill needs the rest of the row, so the button goes above Move, where the strip of moves opens. */
+  .gallery-bar {
+    bottom: calc(var(--row-top, 4.75rem) + env(safe-area-inset-bottom));
+  }
+  .viewport-container:has(> .gallery-bar) .move-bar {
+    right: calc(1.25rem + env(safe-area-inset-right));
+  }
+  .move-panel ~ .gallery-bar {
+    display: none;
+  }
+}
+@media (max-width: 899px) and (orientation: portrait) {
+  .with-gallery {
+    --gallery-sheet: 54vh;
+  }
+  .with-gallery > .viewport-container {
+    /* Controls is not there. */
+    --pill-left: calc(1.25rem + env(safe-area-inset-left));
+    --pill-bottom: calc(var(--gallery-sheet) + 0.75rem);
+    --caption-bottom: calc(var(--gallery-sheet) + 4.25rem);
+    box-sizing: border-box;
+    padding-bottom: calc(var(--gallery-sheet) - 1rem);
+  }
+  /* The scene's panel would hide the avatar. The rest lies under the sheet, where nothing may take the focus. */
+  .with-gallery :is(.bay-console, .move-toggle, .move-panel, .composer, .controls, .transcript) {
+    display: none;
+  }
+  /* A walk that was started from the gallery can be stopped beside it. */
+  .with-gallery .move-bar {
+    bottom: calc(var(--gallery-sheet) + 0.75rem);
+  }
+  .gallery {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 1050;
+    width: auto;
+    height: var(--gallery-sheet);
+    max-height: calc(100% - 3rem - env(safe-area-inset-top));
+    border: 0;
+    border-top: 0.0625rem solid var(--xr-glass-border);
+    border-radius: var(--radius-2xl) var(--radius-2xl) 0 0;
+  }
+  .gallery[data-tall='true'] {
+    height: 88vh;
+  }
+  .gallery header {
+    padding-top: 0.75rem;
+  }
+  .gallery .gallery-grip {
+    position: absolute;
+    inset: 0 3.5rem 0 0;
+    display: block;
+    border: 0;
+    background: transparent;
+    touch-action: none;
+  }
+  .gallery-grip::before {
+    content: '';
+    position: absolute;
+    top: 0.5rem;
+    left: calc(50vw - 1.25rem);
+    width: 2.5rem;
+    height: 0.25rem;
+    border-radius: 0.125rem;
+    background: var(--muted-foreground);
+  }
+}
+@media (max-width: 899px) and (orientation: portrait) and (prefers-reduced-motion: no-preference) {
+  .gallery {
+    transition: height 0.25s ease-out;
+  }
+}
+/* A phone on its side has room for the avatar beside the gallery, but not for what would lie over them. */
+@media (max-height: 500px) and (orientation: landscape) {
+  :root:not([data-over-camera]) .with-gallery :is(.bay-console, .composer) {
+    display: none;
+  }
+}
+/*
+ * A page that is low and narrow at once: a computer's at 300 % zoom, or a small phone's while its keyboard is up. The
+ * chat and the gallery have all the width there.
+ */
+@media (max-height: 500px) and (max-width: 560px) and (orientation: landscape) {
+  .viewport-container {
+    --chat-width: 100%;
+  }
+  .viewport-container:has(.chat-panel[data-open='true']) > .logo-overlay {
+    visibility: hidden;
+  }
+  /* The strip of moves takes its place. */
+  .viewport-container:has(> .move-panel) > .composer {
+    display: none;
+  }
+  .gallery {
+    position: absolute;
+    inset: 0;
+    z-index: 1050;
+    width: auto;
+  }
+  .with-gallery > .viewport-container {
+    visibility: hidden;
+  }
+}
+/* No room for the captions. The chat has the same words. */
+@media (max-height: 300px) {
+  .captions {
+    display: none;
+  }
+}
+/*
+ * While somebody writes to the avatar on a phone, the keyboard leaves half of the page (keepPageVisible). The message
+ * box goes down to the keyboard, which lies over the edge that a phone keeps free, and what was under the box makes
+ * room for the avatar.
+ */
+[data-keyboard='message'] .viewport-container {
+  --composer-bottom: calc(0.75rem - env(safe-area-inset-bottom));
+  --caption-bottom: calc(1.25rem + var(--composer-height, 3rem));
+}
+[data-keyboard='message'] .viewport-container .chat-composer {
+  right: calc(1.25rem + env(safe-area-inset-right));
+  left: calc(1.25rem + env(safe-area-inset-left));
+  width: auto;
+  max-width: 40rem;
+}
+[data-keyboard='message'] .viewport-container > :is(.controls, .status-pill, .move-bar, .move-panel, .gallery-bar) {
+  visibility: hidden;
+}
+/* What somebody types in stays, however low the keyboard makes the page. */
+.viewport-container:has(> .composer :focus) > .composer,
+[data-keyboard='message'] .viewport-container > .composer {
+  display: block;
+}
+/* A phone on its side has room for the avatar or for the captions there. */
+@media (max-height: 500px) and (min-width: 561px) and (orientation: landscape) {
+  [data-keyboard='message'] .captions {
+    display: none;
+  }
+}
+/* Over a phone's camera the page has the whole screen. */
+[data-over-camera] .gallery {
+  display: none;
+}
+
+/* A switch of the settings. The whole row takes the press, so that a finger finds it. */
+.switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--card-foreground);
+  font: inherit;
+  font-size: 0.9rem;
+  text-align: left;
+  cursor: pointer;
+}
+.switch-row small {
+  display: block;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+}
+.switch {
+  flex: none;
+  box-sizing: border-box;
+  width: 2.75rem;
+  height: 1.5rem;
+  padding: 0.125rem;
+  border: 0.0625rem solid var(--muted-foreground);
+  border-radius: var(--radius-sm);
+  background: var(--muted);
+}
+.switch::after {
+  content: '';
+  display: block;
+  box-sizing: border-box;
+  width: 1.125rem;
+  height: 1.125rem;
+  /* Where the system chooses the colours, only edges are drawn. */
+  border: 0.0625rem solid transparent;
+  border-radius: 2px;
+  background: var(--card-foreground);
+}
+[aria-checked='true'] > .switch {
+  border-color: var(--primary);
+  background: var(--primary);
+}
+[aria-checked='true'] > .switch::after {
+  background: var(--primary-foreground);
+  transform: translateX(1.25rem);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .switch,
+  .switch::after {
+    transition:
+      background 0.15s ease,
+      transform 0.15s ease;
+  }
+}
+
+/* The scenes in the settings, by name only. The gallery has their pictures. */
+.settings-scenes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  gap: 0.5rem;
+  margin: 0 0 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+.settings-scenes a {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 100%;
+  min-height: 2.75rem;
+  padding: 0.375rem 0.75rem;
+  border: 0.0625rem solid var(--xr-glass-border);
+  border-radius: var(--radius-md);
+  background: var(--card);
+  color: var(--card-foreground);
+  font-size: 0.875rem;
+  line-height: 1.3;
+  text-decoration: none;
+}
+.settings-scenes a:hover,
+.settings-scenes [aria-current] {
+  border-color: var(--primary);
+}
+.settings-scenes [aria-current] {
+  background: color-mix(in srgb, var(--primary) 18%, var(--card));
+}
+.settings-scenes a:focus-visible,
+.switch-row:focus-visible {
+  outline: 0.125rem solid var(--ring);
+  outline-offset: -0.125rem;
+}
+
+/*
+ * The card of the settings and of the other sheets. Beside its keyboard, a phone on its side can have fewer rows than
+ * the title and the buttons take. All of the card scrolls there, and not what stands between them.
+ */
+@media (max-height: 220px) {
+  .sheet {
+    overflow-y: auto !important;
+  }
+  .sheet > * {
+    flex: none !important;
+    overflow: visible !important;
+  }
+}
+
+/* The voice section of the settings. The panel sets the size of the text, which is larger in a headset. */
+.voice-picker {
+  display: grid;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+.voice-picker label {
+  margin-top: 0.25rem;
+  color: var(--muted-foreground);
+  font-size: 0.89em;
+  font-weight: 600;
+}
+.voice-picker p {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 0.83em;
+  line-height: 1.45;
+}
+.voice-picker select,
+.voice-picker input[type='text'],
+.voice-picker button {
+  box-sizing: border-box;
+  min-height: 2.75rem;
+  padding: 0.5em 0.75em;
+  border: 0.0625rem solid var(--input);
+  border-radius: var(--radius-md);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  font: inherit;
+}
+.voice-picker select,
+.voice-picker input:is([type='text'], [type='range']) {
+  width: 100%;
+  min-width: 0;
+  /* An iPhone zooms in on a field with smaller letters when it is tapped, and the whole app stays like that. */
+  font-size: 1rem;
+}
+.voice-picker button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.4em;
+  font-weight: 600;
+  cursor: pointer;
+}
+.voice-picker-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.voice-picker-row span {
+  color: var(--muted-foreground);
+  font-size: 0.89em;
+}
+.voice-picker input[type='range'] {
+  height: 2.75rem;
+  margin: 0;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+/*
+ * The avatar section of the settings: who is on screen, and a card with a picture for everybody there is. A card is a
+ * radio button. The real one lies over it, unseen.
+ */
+.avatar-picker {
+  display: grid;
+  gap: 0.75rem;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+.avatar-picker p {
+  margin: 0;
+  color: var(--muted-foreground);
+}
+.avatar-picker strong,
+.avatar-picker label > small,
+.avatar-now small {
+  display: block;
+}
+.avatar-picker strong {
+  font-weight: 600;
+}
+.avatar-picker small {
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+}
+.avatar-portrait {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+.avatar-portrait img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+.avatar-picker details {
+  border-top: 0.0625rem solid var(--border);
+}
+.avatar-picker summary {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2.75rem;
+  border-radius: var(--radius-md);
+  font-size: 0.875rem;
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+.avatar-picker summary::-webkit-details-marker {
+  display: none;
+}
+.avatar-picker [open] > summary > svg {
+  transform: rotate(90deg);
+}
+.avatar-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(4.25rem, 1fr));
+  gap: 0.75rem 0.5rem;
+  padding-bottom: 0.75rem;
+}
+.avatar-cards label {
+  position: relative;
+  font-size: 0.75rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.avatar-cards label > small {
+  font-size: 0.6875rem;
+}
+.avatar-cards input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.avatar-cards strong {
+  margin-top: 0.25rem;
+}
+/* On the edge of the picture and not round it: the settings scroll, and what stands out at their sides is cut off. */
+.avatar-picker summary:focus-visible,
+.avatar-cards input:is(:hover, :checked, :focus-visible) + .avatar-portrait {
+  outline: 0.125rem solid var(--ring);
+  outline-offset: -0.125rem;
+}
+.avatar-cards input:checked + .avatar-portrait {
+  outline-width: 0.1875rem;
+  outline-offset: -0.1875rem;
+}
+/* The one that the keys are on steps back from its edge, chosen or not. */
+.avatar-cards input:focus-visible + .avatar-portrait {
+  padding: 0.375rem;
+}
+.avatar-check {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+  padding: 0.125rem;
+  border-radius: var(--radius-sm);
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+/*
+ * As tall with other clothes as without, so that the cards below stay where they are. On a phone the picture gives way,
+ * and four sets of clothes still have the width of a finger each.
+ */
+.avatar-now {
+  display: grid;
+  grid-template-columns: minmax(5rem, 8rem) minmax(min(11.75rem, 100% - 5.875rem), 1fr);
+  gap: 0.875rem;
+  align-items: start;
+  min-height: 10rem;
+  overflow-wrap: anywhere;
+}
+.avatar-now strong {
+  font-size: 1rem;
+}
+.avatar-now p {
+  margin: 0.25rem 0 0.375rem;
+}
+.avatar-now .avatar-cards {
+  grid-template-columns: repeat(4, minmax(0, 2.75rem));
+  gap: 0.25rem;
+  padding: 0;
+}
+/* For a screen reader only. */
+.visually-hidden,
+.avatar-now label strong {
+  position: absolute;
+  margin: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.avatar-now .avatar-check {
+  display: none;
+}
+
+/*
+ * A phone's augmented reality: the page lies over the picture from the camera. Everything that would hide the
+ * room is put away, and the message box, the Move strip and the captions stay. `[data-over-camera]` is on the
+ * root meanwhile.
+ */
+[data-over-camera],
+[data-over-camera] :has(canvas[data-renderer]) {
+  background: transparent !important;
+}
+[data-over-camera]
+  :is(canvas[data-renderer], .bay-console, .gallery, .gallery-bar, .transcript, .logo-overlay) {
+  visibility: hidden;
+}
+.camera-bar {
+  position: absolute;
+  top: calc(0.75rem + env(safe-area-inset-top));
+  right: calc(0.75rem + env(safe-area-inset-right));
+  left: calc(0.75rem + env(safe-area-inset-left));
+  z-index: 1003;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.375rem;
+  align-items: center;
+  box-sizing: border-box;
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: 0.375rem;
+  border: 0.0625rem solid var(--xr-glass-border);
+  border-radius: var(--radius-xl);
+  background: color-mix(in srgb, var(--background) 92%, transparent);
+  color: var(--foreground);
+}
+.camera-bar p {
+  margin: 0;
+  padding: 0 0.5rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.camera-bar > div {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 0.375rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.camera-bar > div:empty {
+  display: none;
+}
+.camera-bar button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-width: 2.75rem;
+  height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 0.0625rem solid var(--xr-glass-border);
+  border-radius: var(--radius-md);
+  background: var(--card);
+  color: var(--card-foreground);
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.camera-bar button:active {
+  background: color-mix(in srgb, var(--primary) 26%, var(--card));
+}
+.camera-bar button:focus:not(:focus-visible) {
+  outline: none;
+}
+.camera-bar button:focus-visible {
+  outline: 0.125rem solid var(--ring);
+  outline-offset: -0.125rem;
+}
+.camera-bar .camera-main {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+/* Numbers to call (Helplines): the places, and beside them what a finger presses. */
+.helplines {
+  margin: 0 0 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+.helplines li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.375rem;
+  min-height: 2.75rem;
+  padding: 0.25rem 0;
+  border-bottom: 0.0625rem solid color-mix(in srgb, var(--card-foreground) 18%, transparent);
+}
+.helplines span {
+  flex: 1 1 7rem;
+  font-size: 0.85rem;
+  line-height: 1.3;
+}
+.helplines a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+  padding: 0 0.75rem;
+  border-radius: var(--radius-md);
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.helplines a:focus-visible {
+  outline: 0.125rem solid var(--ring);
+  outline-offset: 0.125rem;
+}
+
+/* What the avatar is (SafetySheet). */
+.safety-sheet > [role='region'] {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+.safety-sheet h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.1rem;
+}
+.safety-sheet h3 {
+  margin: 1rem 0 0.375rem;
+  font-size: 0.95rem;
+}
+.safety-sheet p {
+  margin: 0 0 0.75rem;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+.sheet-buttons {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 0.75rem;
 }

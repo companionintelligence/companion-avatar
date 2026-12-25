@@ -80,13 +80,14 @@ const reframeTrack = (track: THREE.KeyframeTrack, property: string, frame: THREE
  * along the spine and the legs; the arms are fitted (see fitArms).
  * The hips are different: they sit in whatever space the clip's file hangs them in, which
  * for some clips is a Z-up `Armature` in centimetres, so their tracks are converted from
- * `sourceRoot` (the clip file's scene) into the avatar's space.
+ * `sourceRoot` (the clip file's scene) into the avatar's space. `grown` is how tall the avatar's
+ * hips stand against the clip's own: without it a small figure hangs in the air.
  */
 export const bindAnimationClipToModel = (
   source: THREE.AnimationClip,
   root: THREE.Object3D,
   name: string,
-  options: { sourceRoot: THREE.Object3D; dropHeadAndNeck?: boolean }
+  options: { sourceRoot: THREE.Object3D; dropHeadAndNeck?: boolean; grown?: number }
 ): THREE.AnimationClip => {
   const bones = new Map<string, THREE.Bone | null>()
   root.traverse((node) => {
@@ -96,6 +97,7 @@ export const bindAnimationClipToModel = (
     bones.set(key, bones.has(key) ? null : (node as THREE.Bone))
   })
 
+  const { grown = 1 } = options
   // A clip file has no skin, so GLTFLoader gives its joints as plain objects rather than bones
   const sourceJoints = new Map<string, THREE.Object3D>()
   options.sourceRoot.traverse((node) => {
@@ -106,7 +108,10 @@ export const bindAnimationClipToModel = (
   const targetHips = bones.get('hips')
   const hipsFrame =
     sourceHips && targetHips
-      ? parentTransform(targetHips, root).invert().multiply(parentTransform(sourceHips, options.sourceRoot))
+      ? parentTransform(targetHips, root)
+          .invert()
+          .multiply(new THREE.Matrix4().makeScale(grown, grown, grown))
+          .multiply(parentTransform(sourceHips, options.sourceRoot))
       : undefined
 
   // Whatever is above the clip's hips only places them, and `hipsFrame` has taken that in

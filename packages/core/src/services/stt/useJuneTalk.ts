@@ -1,4 +1,7 @@
+import { useSimpleStore } from '@hexafield/simple-store/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { AvatarState } from '../../components/scene/avatar/avatarState'
+import { characterName } from '../characters'
 import { askConsent, consentApplies, useVoiceBlocked, voiceDestination } from '../consent/remoteConsent'
 import { getAudioGraph } from '../tts/audioGraph'
 import { beginTurn } from '../telemetry/latency'
@@ -110,6 +113,7 @@ export interface JuneTalk {
 
 /** One explicit utterance. No VAD startup or endpointing delay, and no microphone between turns. */
 export function useJuneTalk(enabled: boolean, agent: AgentService, pcm16 = false): JuneTalk | undefined {
+  const [{ selectedModel }] = useSimpleStore(AvatarState)
   const [stage, setStage] = useState<Stage>('idle')
   const [error, setError] = useState<string>()
   const active = useRef<PendingTalk | null>(null)
@@ -119,7 +123,15 @@ export function useJuneTalk(enabled: boolean, agent: AgentService, pcm16 = false
     active.current = null
     setStage('idle')
   }, [])
-  const lastMessage = agent.state.messages.at(-1)
+  const { messages } = agent.state
+  // What the visitor types takes the place of what they were saying. A line of the avatar's own, on a walk or a
+  // tour, does not, and is not spoken into the recording either.
+  const lastAsked = messages.filter((id) => agent.services.conversation.actions.getMessagebyId(id)?.isUser).at(-1)
+  const lastMessage = messages.at(-1)
+  const { stopSpeaking } = agent.actions
+  useEffect(() => {
+    if (active.current?.send) stopSpeaking()
+  }, [lastMessage, stopSpeaking])
   useEffect(() => {
     if (!enabled) return
     const hide = () => { if (document.hidden) cancel() }
@@ -130,7 +142,7 @@ export function useJuneTalk(enabled: boolean, agent: AgentService, pcm16 = false
       window.removeEventListener('pagehide', cancel)
       cancel()
     }
-  }, [cancel, enabled, lastMessage])
+  }, [cancel, enabled, lastAsked])
   useEffect(() => {
     if (blocked && stage !== 'opening') cancel()
   }, [blocked, stage, cancel])
@@ -164,7 +176,7 @@ export function useJuneTalk(enabled: boolean, agent: AgentService, pcm16 = false
       const release = () => stream.getTracks().forEach((track) => track.stop())
       if (signal.aborted || document.hidden) return release()
       signal.addEventListener('abort', release, { once: true })
-      agent.actions.stopSpeaking()
+      stopSpeaking()
       const mic = context.createMediaStreamSource(stream)
       const input = new AudioWorkletNode(context, 'june-microphone')
       const frames: Float32Array[] = []
@@ -209,6 +221,7 @@ export function useJuneTalk(enabled: boolean, agent: AgentService, pcm16 = false
   }
 
   if (!enabled) return undefined
-  const label = { idle: 'Talk to June', opening: 'Cancel mic', recording: 'Send voice', sending: 'Cancel send' }[stage]
-  return { stage, label, toggle, cancel, error, stopSpeaking: agent.actions.stopSpeaking }
+  const name = characterName(selectedModel)
+  const label = { idle: name ? `Talk to ${name}` : 'Talk', opening: 'Cancel mic', recording: 'Send voice', sending: 'Cancel send' }[stage]
+  return { stage, label, toggle, cancel, error, stopSpeaking }
 }

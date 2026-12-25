@@ -13,8 +13,8 @@ Three consumers rely on these tables:
 VERIFIED vs. UNVERIFIED
 -----------------------
 * ``RPM_TO_VRM_HUMANBONES``, ``RPM_BONES``, ``RPM_CONTRACT_BONES`` — **VERIFIED**
-  by parsing the RPM T-pose GLBs on disk
-  (``/Users/liam/devel/3d/animation-library-master/{masculine,feminine}/glb/*_TPose.glb``)
+  by parsing the T-pose GLBs of the RPM animation library
+  (``{masculine,feminine}/glb/*_TPose.glb``)
   and cross-checked against ``pipeline/rpm-mixamo-t-posed.glb``.
 * ``OCULUS_VISEMES`` (15) and ``ARKIT_MORPHS`` (the app's ARKit-52 target set) —
   **VERIFIED** against ``25-1-3_CI_model_male_Greg.glb`` (the

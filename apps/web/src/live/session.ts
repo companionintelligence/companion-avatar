@@ -2,7 +2,7 @@ import { offerCrisisHelp } from '@ci-avatar/core'
 
 import type { Line, Phoneme } from './stage.mjs'
 export type Mode = 'Ready' | 'Opening microphone' | 'Listening' | 'Thinking' | 'Speaking'
-export const walkActions = ['Stay', 'Follow', 'Explore', 'Come', 'Left', 'Right'] as const
+export const walkActions = ['Stay', 'Follow', 'Explore', 'Come', 'Closer', 'Front', 'Back', 'Left', 'Right'] as const
 export type WalkAction = (typeof walkActions)[number]
 type Events = {
   movement?: { mode: 'mixed' | 'only'; apply: (action: WalkAction) => void }

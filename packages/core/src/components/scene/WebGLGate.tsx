@@ -1,13 +1,19 @@
-import { useState, type ReactNode } from 'react'
+import { Component, type ReactNode } from 'react'
 import { GraphicsFallback } from './GraphicsFallback'
 import { detectWebGL2 } from '../../platform/capabilities'
 
-export const WebGLGate = ({ children }: { children: ReactNode }) => {
-  const [hasWebGL] = useState(detectWebGL2)
+/**
+ * The 3D view, or what to say in its place when it cannot be drawn. An error thrown in the canvas comes out
+ * here, and without a boundary it would empty the whole page. A boundary has to be a class.
+ */
+export class WebGLGate extends Component<{ children: ReactNode }, { broken: boolean }> {
+  state = { broken: !detectWebGL2() }
 
-  if (hasWebGL) {
-    return <>{children}</>
+  static getDerivedStateFromError() {
+    return { broken: true }
   }
 
-  return <GraphicsFallback />
+  render(): ReactNode {
+    return this.state.broken ? <GraphicsFallback /> : this.props.children
+  }
 }

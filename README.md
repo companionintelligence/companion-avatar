@@ -17,13 +17,13 @@
   <a href="#docker--ci-hub"><img src="https://img.shields.io/badge/Run%20with%20Docker-Run%20with%20Docker-0a6358?style=for-the-badge&logo=docker&logoColor=white" alt="Run with Docker" height="30"></a>
 </p>
 
-## June 1.2
+## Version 1.3
 
-**June 1.2** takes you inside a 1976 computer room. Choose a bank of tape drives or a glowing green screen and listen to June explain how it works. The [recorded tour](packages/core/src/services/llm/config/bay07.node.test.ts) and [interactive controls](scripts/check-tour.mjs) are the starting point. Open-ended chat uses a separately configured service.
+**Version 1.3** adds rooms to walk around in and people to meet there. June is still on the night shift in Bay 07. Maya has a kitchen, Theo a bicycle workshop, Iris an observatory and Felix a record shop, and each of them shows you round with [recorded lines](packages/core/src/services/tts/recordings.node.test.ts). Tap the floor, or write “come closer” or “sit down”, and the avatar does it ([a whole visit, in a browser](tests/scenarios/visit.spec.ts)). The message box says that the avatar is not a person ([check](tests/scenarios/safety.spec.ts)). Open-ended chat uses a separately configured service.
 
-The [mobile candidate](release/candidate.json) is **v1.2.0-rc.2**, Apple **1.2**, build **504004**. It has been in the App Store for iPhone and iPad since December 21, 2026. The Mac App Store draft uses build **504005** with a camera menu fix. Google Play has a private store listing draft. Check each destination for its actual available version. [Release steps](docs/RELEASE-JUNE.md) · [28 distribution targets](docs/RELEASE-MATRIX.md) · [Store copy and campaign](docs/STORE-JUNE.md)
+The [candidate](release/candidate.json) is **v1.3.0-rc.1**, Apple **1.3**, build **504006**. It has not been sent to a store. Version 1.2, build 504004, has been in the App Store for iPhone and iPad since December 21, 2026. The Mac App Store draft holds 1.2 with build 504005. Google Play has a private store listing draft. Check each destination for its actual available version. [Release steps](docs/RELEASE-JUNE.md) · [28 distribution targets](docs/RELEASE-MATRIX.md) · [Store copy and campaign](docs/STORE-JUNE.md)
 
-For a clean preview, install Node 24 and the pnpm version in this repository, then run the commands below. Open the local preview URL with `?env=retrofutura`. No model, headset or microphone is required to try the guided tour.
+For a clean preview, install Node 24 and the pnpm version in this repository, then run the commands below. Open the local preview URL with `?env=retrofutura` for June, or with the address of [another scene](docs/SCENES.md). No model, headset or microphone is required to try the guided tours.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -34,11 +34,19 @@ pnpm --filter @ci-avatar/web exec vite preview --host 127.0.0.1
 
 Where configured, **Settings → Share error codes** lets you opt in to sending limited diagnostics to Sentry. It starts off. See the [privacy notice](https://ci.computer/privacy/companion-avatar), [consent tests](packages/core/src/services/telemetry/xrDiagnostics.dom.test.ts) and [operator guide](docs/operations/error-reporting.md).
 
-[Rehearse June candidate](.github/workflows/june-candidate.yml) runs the browser and packaging checks without distribution credentials. [Testing](docs/TESTING-PIPELINE.md) describes the difference between simulated XR, browser viewport coverage and a physical device pass.
+[Rehearse June candidate](.github/workflows/june-candidate.yml) runs the browser and packaging checks without distribution credentials. [Testing](docs/TESTING-PIPELINE.md) describes what is checked in Node, in a browser and in an emulated headset. None of it replaces a pass on a physical device.
+
+## Scenes and the gallery
+
+June's computer room is one of seven scenes. Maya has a kitchen, Theo a bicycle workshop, Iris an observatory and Felix a record shop, each with things to be shown, to start and to sit on. The machine room has computers from 1956 to 1982, and the studio is a plain backdrop with room to walk. Ask the avatar to walk with you, show you round, sit down or give you a high five. [docs/SCENES.md](docs/SCENES.md) lists the scenes and what you can say in them. A [test](packages/core/src/services/stage/scenesDoc.node.test.ts) compares that list with the code.
+
+**Gallery**, in the corner of the page and in Settings, has a page each for the people, their moves, their voices, the scenes and things to say ([tests](packages/core/src/components/gallery/Gallery.dom.test.tsx)). An address opens it too: `?gallery`, or `?gallery=people`, `moves`, `voices`, `scenes` or `say`.
+
+The phone and desktop apps open in June's room the first time, and later in the scene they were left in, unless you have chosen another character since. A web page opens the scene that its address names, or else the machine room ([tests](packages/core/src/components/scene/environment/scenes/openScene.dom.test.ts)).
 
 ## Walk with a companion
 
-Open [Maya's practice courtyard](http://127.0.0.1:5191/?walk=supper) after starting the preview below. Click the paving beyond the planter to send her around it. Choose **Follow**, then **More → Move me** to move your viewpoint marker. The same four characters can walk in an immersive WebXR room. Start with the [Quest browser simulation and setup guide](docs/WALK.md) before trying a headset.
+Walk is a small page of its own, apart from the scenes above. Open [Maya's practice courtyard](http://127.0.0.1:5191/?walk=supper) after starting the preview below. Click the paving beyond the planter to send her around it. Choose **Follow**, then **More → Move me** to move your viewpoint marker. The same four characters can walk in an immersive WebXR room. Start with the [Quest browser simulation and setup guide](docs/WALK.md) before trying a headset.
 
 For voice commands, try “walk right” or “follow me and tell me what the service includes.” The [private voice setup](scripts/live-stories/README.md#walking-and-talking) supports movement alone or a live Qwen4 conversation. The static build works without speech or a Hub account.
 
@@ -53,7 +61,7 @@ Run the [private web server](scripts/live-stories/README.md) to talk with Maya a
 
 ## Night Shift
 
-On a build with [Bay 07](packages/core/src/services/llm/config/bay07.node.test.ts), append `?env=retrofutura` to the web address or select **Night Shift with June** in Settings. Choose **Tape drives** or **Green screen**, then ask about the room. Room sound is optional. Open **Chat** for the transcript. **Studio** returns to your saved character. The tour uses scripted answers until a chat service is configured.
+On a build with [Bay 07](packages/core/src/services/llm/config/bay07.node.test.ts), append `?env=retrofutura` to the web address or select **Night shift with June** in Settings. Choose **Tape drives** or **Green screen**, then ask about the room. Room sound is optional. Open **Chat** for the transcript. **Studio** returns to your saved character. The tour uses scripted answers until a chat service is configured.
 
 To try a private Companion Hub pool session, install the workspace dependencies, then run the following from the repository root. Replace the example origin with the HTTPS address listed for your Hub in Portal.
 
@@ -99,7 +107,9 @@ stay `avatar-companion`.
 | Doc | What it covers |
 |---|---|
 | [architecture.md](docs/architecture.md) | The embodied agent end-to-end — pipeline, conversation-turn sequence, `useAgent` service graph, platform/render tiers, deployment |
-| [animation.md](docs/animation.md) | The body **animation mixer**, the full clip/expression library (33 GLB + 7 feminine + 6 VRMA), and **how the LLM triggers animations** |
+| [SCENES.md](docs/SCENES.md) | The seven scenes with their hosts and things, what you can ask the avatar to do, and the code that carries it out |
+| [HEADSET.md](docs/HEADSET.md) | AR and VR on a headset or a phone: putting the avatar in your room, moving about, the panel, pointing, high fives and handshakes, and what is tested |
+| [animation.md](docs/animation.md) | How the body moves: gestures, standing about, talking hands, the six personalities, a hand on things, and the animation mixer under them |
 | [avatar.md](docs/avatar.md) | Avatar **rig contract**, the viseme + emote face systems, facial capability tiers, the avatar catalog, and the HumGen→VRM pipeline |
 | 🎞 [**Visual-test gallery**](docs/visual-tests/) | **98 animated WebP clips** across 6 avatars (male + female · GLB + VRM, incl. the **feminine motion set** on female avatars) in sub-pages — [body animations](docs/visual-tests/animations.md), [faces](docs/visual-tests/faces.md) (lip-sync + emotes), [eye movement](docs/visual-tests/eyes.md), [blend combos](docs/visual-tests/blends.md) — rendered inline on GitHub |
 
@@ -107,7 +117,7 @@ stay `avatar-companion`.
 
 | Doc | What it covers |
 |---|---|
-| [ANIMATION-PIPELINE.md](docs/ANIMATION-PIPELINE.md) | The body-animation pipeline + the RPM/Mixamo clip library |
+| [ANIMATION-PIPELINE.md](docs/ANIMATION-PIPELINE.md) | The first plan for body animation and the RPM/Mixamo clip library. [animation.md](docs/animation.md) describes what the app does now |
 | [AVATAR-PIPELINE.md](docs/AVATAR-PIPELINE.md) | Avatar pipeline + the rig contract in depth |
 | [VOICE-PIPELINE.md](docs/VOICE-PIPELINE.md) | STT → LLM → TTS voice pipeline + lip-sync (VibeVoice / CosyVoice) |
 | [FACIAL-ANIMATION-PLAN.md](docs/FACIAL-ANIMATION-PLAN.md) | Tiered facial animation (VRM → ARKit → FACS → **MetaHuman** roadmap) |
@@ -118,12 +128,13 @@ stay `avatar-companion`.
 | [DEVICE-QA.md](docs/DEVICE-QA.md) | The 2026-11-24 run of web, desktop, iOS and Android against a backend, with its findings |
 | [Avatar catalog and UI/UX QA](docs/AVATAR-CATALOG-UX-QA-2026-12-01.md) | Cross-platform avatar catalog, Portal device-code login, voice/personality choices, 31 user stories, browser A* captures, and Dec 6 gap remediation; includes local TTS fix evidence and outstanding backend/account/XR gates |
 | [operations/error-reporting.md](docs/operations/error-reporting.md) | Opt-in error codes, deployment controls, privacy checks and the separate proxy SDK |
-| [ASSET-PIPELINE.md](docs/ASSET-PIPELINE.md) · [DEPLOYMENT.md](docs/DEPLOYMENT.md) · [PRODUCT-PLAN.md](docs/PRODUCT-PLAN.md) · [BUTTON-AUDIT.md](docs/BUTTON-AUDIT.md) | Asset packaging · container deployment · product/launch plan · control-bar audit |
+| [ASSET-PIPELINE.md](docs/ASSET-PIPELINE.md) · [DEPLOYMENT.md](docs/DEPLOYMENT.md) · [PRODUCT-PLAN.md](docs/PRODUCT-PLAN.md) · [BUTTON-AUDIT.md](docs/BUTTON-AUDIT.md) | How a new room, sound, recording, portrait or avatar gets into the app · container deployment · product/launch plan · control-bar audit |
 
 ## Interface
 
 The app is a full-viewport **3D avatar viewport** with a 2D HUD — logo, chat-log
-panel, chat input, and a floating control dock — composited on top. The shell is
+panel, chat input, the **Move** and **Gallery** buttons, and a floating control dock —
+composited on top. The shell is
 intentionally **dark-only**: it is an XR HUD, not a light-themable document
 surface, so the canon dark background (`--teal-950` `#041620`) is kept even under a
 light OS preference. It is on the [Companion Intelligence design system](https://github.com/companionintelligence/CI-Common/tree/main/styles):
@@ -137,8 +148,11 @@ All screenshots below are the **real UI rendered headlessly** (WebGL via
 falls back to the offline scripted (`script`) LLM provider, so the avatar, control
 dock, and chat conversation all render out of the box — no backend needed for any
 screen here. XR (AR/VR) session entry and speech audio require a headset / native
-runtime and are **not** exercised in these captures (the dock reports
-`XR: unavailable` under headless Chromium); see the note at the end of this section.
+runtime and are **not** exercised in these captures; see the note at the end of this
+section.
+
+The pictures are older than the app. Since then the dock has fewer buttons, each with a
+label, and the **Move** and **Gallery** buttons have come.
 
 ### First-run onboarding
 
@@ -154,15 +168,15 @@ The screenshot is from before the card's two buttons became one.
 ### HUD shell
 
 The default state once onboarding is dismissed: the Companion Intelligence logo, the
-VRM avatar, the collapsible **Chat Log** panel (empty), the floating control dock,
-and the live `XR:` status line.
+default avatar, the collapsible **Chat Log** panel (empty), the floating control dock,
+and an `XR:` status line, which the app now shows only where AR or VR is available.
 
 ![HUD shell — dark](docs/media/webxr-shell-dark.png)
 
 ### Chat conversation
 
 The **Chat Log** populated by a real exchange with the offline scripted provider —
-`You` / `Assistant` bubbles rendered with the canon teal gradient. No LLM backend
+bubbles for you and for the avatar, which now carry its name, with the canon teal gradient. No LLM backend
 is running; the responses come from the bundled directed-response set.
 
 ![Chat conversation — dark](docs/media/webxr-chat-dark.png)
@@ -175,9 +189,11 @@ input — the minimal text-only interaction surface.
 
 ![Controls collapsed — dark](docs/media/webxr-controls-collapsed-dark.png)
 
-> **Backend / native-runtime-gated surfaces (not captured):** entering an immersive
-> **AR/VR session** requires a WebXR-capable headset (the 🥽 / 📱 dock buttons and
-> the XR recenter/scale/exit controls only activate inside a session), the **Vision
+> **Backend / native-runtime-gated surfaces (not captured):** an **AR or VR session**
+> needs a browser with WebXR, on a headset or, for AR, also on a phone. **Enter VR** and
+> **Enter AR** in the dock work only where the browser offers that kind of session.
+> **Recenter**, **Smaller** and **Larger** work on the page as well. What you can do in a
+> session is in [docs/HEADSET.md](docs/HEADSET.md). The **Vision
 > Pro** WebSpatial build (`apps/vision-pro`) needs visionOS, and **voice** (mic VAD →
 > STT → TTS lip-sync) and **cloud/WebGPU** modes need device permissions or a
 > reachable backend. Those states are not fabricated here; only what genuinely
@@ -188,7 +204,7 @@ input — the minimal text-only interaction surface.
 ```
 ├── packages/
 │   ├── core/           # Shared services, components, and utilities
-│   ├── engine/         # Rigs, facial animation, lip-sync, motion and conversation
+│   ├── engine/         # Rigs, facial animation, lip-sync, motion, walking, orders and conversation
 │   └── agent/          # Agent memory and tools
 ├── apps/
 │   ├── web/            # React/R3F standard web application
@@ -356,8 +372,8 @@ again. The 2026-11-24 run of all four targets this way, with its findings, is in
 
 The web app also ships as a desktop app for Windows, macOS and Linux ([`apps/desktop`](apps/desktop/README.md), Tauri 2)
 and as iPhone, iPad and Android apps ([`apps/mobile`](apps/mobile/README.md), Capacitor 8). Each carries its own copy of the web
-build, all that it uses of `assets/` (every avatar, the animations and the rooms, with the [tour's own
-files](apps/desktop/scripts/store-payload.mjs)), `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`. None loads the website.
+build, all that it uses of `assets/` (every avatar, the animations, the rooms and the recorded voices, which
+[a script checks](apps/desktop/scripts/store-payload.mjs)), `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`. None loads the website.
 
 **Download** a pre-release from [Releases](https://github.com/companionintelligence/Companion-Avatar/releases),
 starting with v0.2.0:
@@ -376,7 +392,7 @@ key ([release](https://github.com/companionintelligence/Companion-Avatar/release
 each release's notes before installing: an APK signed with a different key needs the old one
 uninstalled first. `SHA256SUMS.txt` comes with every release.
 
-**Recorded tour.** The [scripted tour](scripts/check-tour.mjs) works without a model account. June has [eleven recorded lines](packages/core/src/services/llm/config/bay07.node.test.ts). A visitor can select a topic, read the transcript or switch views. The [tablet test](scripts/check-tour-mic.mjs) also checks that silent microphone input leaves typing available.
+**Recorded tour.** The [scripted tour](scripts/check-tour.mjs) works without a model account. June's tour is [eleven recorded lines](packages/core/src/services/llm/config/bay07.node.test.ts). Whatever else she and the other four hosts say in their own scenes without a model is [recorded too](packages/core/src/services/tts/recordings.node.test.ts). A visitor can select a topic, read the transcript or switch views. The [tablet test](scripts/check-tour-mic.mjs) also checks that silent microphone input leaves typing available.
 
 **Model chat.** Open Settings, pick **Proxy** and enter your server’s chat URL (`https://<host>/api/chat`), or select **Ollama** and enter that server’s address. Press **Check connection**. The check goes to the server you
 picked, and chat goes only there. Before the first message, or the first spoken word, the app names where it
@@ -393,6 +409,13 @@ goes and what is sent, and sends nothing until you allow it; Settings withdraws 
 - Companion memory works when the BFF you pick has `APP_CISERVER_URL` set
   ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#companion-memory)).
 
+**Safety.** The label on the message box says whether you are writing to a scripted character or to an AI model, and opens
+the numbers to call when you need a person. The [safety page](https://avatar.ci.computer/safety/) says what the app does
+when somebody writes that they are in danger, and a [test](packages/core/src/services/safety/safetyPage.dom.test.ts)
+compares it with the app. It is not a crisis service: it knows
+[a list of phrases](packages/core/src/services/llm/config/urgentReply.node.test.ts) in English, some about suicide and
+self-harm [in Spanish](packages/core/src/services/crisis/selfHarmWords.node.test.ts), and misses many.
+
 **Platform scope.** Browser WebXR, the desktop and mobile shells, and the separate Unity headset builds have different capabilities. Test immersive input and audio on the [named target](docs/RELEASE-MATRIX.md) before advertising them. Validate the selected provider and voice service separately from the recorded tour.
 
 See [Build targets](#build-targets) to build a candidate. Check the [App Store listing](https://apps.apple.com/us/app/companion-avatar/id6757939947) for current versions and supported devices.
@@ -403,7 +426,7 @@ See [Build targets](#build-targets) to build a candidate. Check the [App Store l
 
 ```bash
 gh workflow run native-release.yml --repo companionintelligence/Companion-Avatar --ref main \
-  -f tag=v1.2.0-rc.2 -f android_signing=skip -f publish=false
+  -f tag=v1.3.0-rc.1 -f android_signing=skip -f publish=false
 ```
 
 Without `publish=true` the run is a dry run that only attaches the files to it. `android_signing` is `throwaway` (the
@@ -423,7 +446,7 @@ workflow with their own credentials. The runbook, with what every channel still 
 | --- | --- | --- | --- |
 | GitHub pre-release | Desktop installers and optional APK | [`native-release.yml`](.github/workflows/native-release.yml) | v0.3.0 published; see its signing details above |
 | macOS | dmg, Developer ID signed and notarized | `native-release.yml`, or `apps/desktop/scripts/desktop-notarize.sh` | 1.2.0 universal DMG verified locally with notarization and stapling |
-| iOS | App Store and TestFlight build | [`mobile-release.yml`](.github/workflows/mobile-release.yml), or `apps/mobile/scripts/ios-archive.sh` | 1.2 has been in the App Store for iPhone and iPad since December 21, 2026 |
+| iOS | App Store and TestFlight build | [`mobile-release.yml`](.github/workflows/mobile-release.yml), or `apps/mobile/scripts/ios-archive.sh` | 1.2 has been in the App Store for iPhone and iPad since December 21, 2026. 1.3 is the next candidate |
 | Android | `.aab` for Google Play | `mobile-release.yml`, or `apps/mobile/scripts/android-release.sh` | 1.2.0 signed for upload. Draft created. Play enrollment and testing pending |
 | Windows | Signed NSIS and MSI | `native-release.yml`, or `apps/desktop/scripts/desktop-build-windows.mjs` | Needs Azure Artifact Signing or a code-signing certificate |
 | Snap | `avatar-companion` | [`snap-build.yml`](.github/workflows/snap-build.yml) | Written, not built yet; needs `snapcraft register` |
@@ -480,16 +503,16 @@ Precedence: `localStorage` > runtime `/config.json` > build-time `VITE_LLM_*` de
 
 | Env var             | Default                              | Purpose                                                             |
 | -------------------- | ------------------------------------ | -------------------------------------------------------------------- |
-| `APP_LLM_PROVIDER`   | `proxy`                              | Set `script` for the standalone tour. The default needs the companion proxy. |
+| `APP_LLM_PROVIDER`   | `proxy`                              | Set `script` for the standalone tour. The default needs the companion proxy. Capitals do not matter, and a name that the app does not know leaves the scripted replies on and is reported in the browser's console. |
 | `APP_OLLAMA_URL`     | Empty on web                       | Set the upstream URL on the proxy for Ollama. |
 | `APP_LLM_MODEL`      | Empty for proxy, `gemma3:1b` for direct Ollama | Set the same model as the upstream. |
-| `APP_TTS_MODE`       | `browser`                            | `browser` (speechSynthesis), `pocket`, `local`, or `remote`         |
-| `APP_TTS_VOICE`      | each mode's own                      | The voice to speak with. Unset, `local` uses the Piper voice `en_US-hfc_male-medium`, and `remote` and `headtts` send none, so the proxy's own `APP_TTS_VOICE` decides. `local` takes any id in vits-web's list; another name gets `en_US-hfc_male-medium` and a console warning |
+| `APP_TTS_MODE`       | `browser`                            | `browser` (speechSynthesis), `pocket`, `local`, `remote` or `headtts` |
+| `APP_TTS_VOICE`      | the character's own                  | One voice for whoever is on screen. Unset, each character speaks as [VOICE-PIPELINE.md](docs/VOICE-PIPELINE.md#whose-voice) says for the mode. For any other avatar `local` uses the Piper voice `en_US-hfc_male-medium`, and `remote` and `headtts` send none, so the proxy's own `APP_TTS_VOICE` decides. `local` takes any id in vits-web's list; another name gets `en_US-hfc_male-medium` and a console warning. `pocket` does not read this |
 | `APP_STT_REMOTE`     | `false`                              | `false` uses the browser's speech recognition, which is not on-device on Chromium. `true` sends speech to your proxy's Whisper server. See [Voice input and where the audio goes](#voice-input-and-where-the-audio-goes) |
 
 The default `APP_TTS_MODE` is `browser` because it is the only mode that needs
-nothing installed: a stock install speaks out of the box. `pocket`, `local` and
-`remote` are quality upgrades you opt into. If you opt into `pocket` and the server
+nothing installed: a stock install speaks out of the box. `pocket`, `local`, `remote`
+and `headtts` are quality upgrades you opt into. If you opt into `pocket` and the server
 turns out to be unreachable, the app logs one warning and falls back to the browser
 voice for the rest of the session rather than going silent.
 
@@ -536,7 +559,7 @@ docker build \
 | `VITE_LLM_PROVIDER`       | `script`                | `script`, `ollama`, `mlc` (in-browser WebLLM), `openai`, or `proxy` |
 | `VITE_LLM_OLLAMA_API_URL` | —                       | Ollama server URL (required for `ollama`)                   |
 | `VITE_LLM_OLLAMA_MODEL`   | `gemma3:1b`             | Ollama model name                                           |
-| `VITE_TTS_MODE`           | `browser`               | `browser` (speechSynthesis), `pocket`, `local`, or `remote` |
+| `VITE_TTS_MODE`           | `browser`               | `browser` (speechSynthesis), `pocket`, `local`, `remote` or `headtts` |
 | `VITE_POCKET_TTS_URL`     | `http://localhost:8000` | Pocket TTS server URL (used when `VITE_TTS_MODE=pocket`)    |
 
 Unlike `proxy`, the `ollama`/`openai` providers here make LLM/TTS requests straight
@@ -556,7 +579,8 @@ the user's machine and must allow the app's origin via CORS (for Ollama set
 | **Server boundary** | Use the Hono BFF to keep provider keys out of browser clients. |
 
 
-- **3D Avatar System**: VRM-based avatars with emotion and speech animation
+- **3D Avatar System**: VRM and glTF avatars with emotion and speech animation, and orbs
+- **Scenes**: seven places to walk about in, five of them with a host, and orders in plain English ([SCENES.md](docs/SCENES.md))
 - **LLM Integration**: Local (WebLLM, Ollama) and cloud backends
 - **Voice Pipeline**: STT → LLM → TTS with viseme lip sync
 - **WebXR Support**: AR/VR experiences via @react-three/xr
@@ -584,15 +608,18 @@ flowchart LR
 - `tts/` - Text-to-speech: the browser's voice, VITS in the browser, Pocket TTS, or a server through the proxy
 - `stt/` - Speech-to-text: the browser's speech recognition, or a Whisper server through the proxy
 - `vad/` - Voice activity detection
-- `viseme/` - Lip sync viseme generation
+- `visemes/` - Lip sync viseme generation
 - `emote/` - Facial expression system
-- `animation/` - Body animation system
+- `animation/` - The animation mixer and its clips
+- `characters/` - Who the avatars are, their voices and the shelves of the picker
+- `stage/` - What the visitor asks the avatar to do, what it answers, and the buttons for it
 
 ### Components
 
 - `scene/` - 3D scene and avatar rendering
 - `chat/` - Chat UI components
-- `control/` - Settings and control panels
+- `control/` - Settings, the Move panel and the control dock
+- `gallery/` - The gallery of people, moves, voices and scenes
 
 <!-- companion-hub-readme-deep-review -->
 
@@ -613,6 +640,6 @@ The README documents several client targets. Choose the Vision Pro dev server, v
 
 This repository is public. Companion Avatar is free for noncommercial use under the [PolyForm Noncommercial License 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0). The full text is in [`LICENSE`](LICENSE); common questions are answered in the [License FAQ](docs/License-FAQ.md), or email support@companionintelligence.com.
 
-The bundled avatars, animations and props are third-party content with their own terms; [NOTICE.md](NOTICE.md) credits each one. On 2026-11-14 the owner stated that Companion Intelligence has permission to redistribute them, and the desktop and Android apps ship them. That permission is Companion Intelligence's; it does not extend to reusing the files elsewhere.
+The Companion avatars, the rooms and the recorded voices are our own, under the same license. The other bundled avatars, the animations and the props have their own terms, most of them from third parties; [NOTICE.md](NOTICE.md) credits each one. On 2026-11-14 the owner stated that Companion Intelligence has permission to redistribute them, and the desktop and Android apps ship them. That permission is Companion Intelligence's; it does not extend to reusing the files elsewhere.
 
 > Required Notice: Copyright LifeScope INC, DBA Companion Intelligence (https://ci.computer)

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { defaultSTTConfig, type STTConfig } from './sttConfig'
 import { useVoiceBlocked } from '../consent/remoteConsent'
+import type { MicrophoneProblem } from '../vad/microphoneProblem'
 
 
 interface STTPerformResult {
@@ -20,9 +21,12 @@ interface UseSTTServiceProps {
   config?: Partial<STTConfig>
   onPerform?: (result: STTPerformResult) => void
   onInterimTranscript?: (text: string) => void
-  /** The recognizer was refused (`not-allowed`, `service-not-allowed`): speech will not be transcribed. */
-  onDenied?: () => void
+  /** Speech will not be transcribed, because the recognizer was refused, has no microphone or cannot be reached. */
+  onDenied?: (problem: MicrophoneProblem) => void
 }
+
+/** How often in a row the recognizer may fail to reach its service before the visitor is told. */
+const patience = 3
 
 interface SpeechRecognitionAlternative {
   transcript: string
@@ -213,30 +217,26 @@ export const useSTTService = ({
           setAllowed(false)
           activeRef.current = false
           shouldRestart = false
-          latestRef.current.onDenied?.()
+          latestRef.current.onDenied?.('speech-denied')
           break
         case 'audio-capture':
           // No microphone available
           setAllowed(false)
           activeRef.current = false
           shouldRestart = false
+          latestRef.current.onDenied?.('missing')
           break
         case 'network':
           // Exponential backoff for transient network failures
-          retryRef.current.count = Math.min(retryRef.current.count + 1, 6)
-          delayMs = Math.min(200 * Math.pow(2, retryRef.current.count), 10000)
-          // If offline, wait for connectivity
-          if (typeof navigator !== 'undefined' && !navigator.onLine) {
+          retryRef.current.count++
+          delayMs = 200 * Math.pow(2, retryRef.current.count)
+          // A browser may have a recognizer and no service behind it. "Listening" must not stand there for ever.
+          if (retryRef.current.count >= patience || !navigator.onLine) {
+            retryRef.current.count = 0
+            setAllowed(false)
+            activeRef.current = false
             shouldRestart = false
-            window.addEventListener(
-              'online',
-              () => {
-                if (wanted()) {
-                  recognition.start2()
-                }
-              },
-              { once: true }
-            )
+            latestRef.current.onDenied?.('speech-down')
           }
           break
         case 'no-speech':
@@ -266,8 +266,6 @@ export const useSTTService = ({
     recognition.onstart = () => {
       setIsListening(true)
       activeRef.current = true
-      // Reset backoff on successful start
-      retryRef.current.count = 0
     }
 
     recognition.onend = () => {
@@ -279,6 +277,8 @@ export const useSTTService = ({
       // Dropped: a result after discard(), or still on its way when the app moved to remote transcription
       // or the person withdrew their consent.
       if (droppedRef.current || latestRef.current.remote || latestRef.current.blocked) return
+      // It has started before it finds out that it cannot reach its service. Only a result shows that it can.
+      retryRef.current.count = 0
       for (const { text, final, confidence } of collectRecognitionResults(event)) {
         const comment = `User vocalization ${bcounterRef.current} final ${final}`
 

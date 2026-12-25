@@ -43,7 +43,6 @@ export {
   emoteUpdate,
   startPerformance,
   handleBargeIn,
-  applyEmoteStateToVRM,
   setupEmoteStateForVRM
 } from './services/emote/emoteService'
 export { useEmoteService } from './services/emote/useEmoteService'
@@ -75,9 +74,18 @@ export {
 } from './services/consent/remoteConsent'
 export { ConsentSheet } from './components/common/ConsentSheet'
 
-// Where to find help, when the person says that they may kill or hurt themselves
+// What the avatar is, and where to find help for somebody in danger
+export { SafetySheet } from './components/common/SafetySheet'
+export { openSafety } from './services/safety/aiNotice'
 export { CrisisHelp } from './components/common/CrisisHelp'
-export { closeCrisisHelp, crisisHelpOpen, offerCrisisHelp, useCrisisHelp } from './services/crisis/crisisHelp'
+export {
+  closeCrisisHelp,
+  crisisHelpFor,
+  crisisHelpOpen,
+  offerCrisisHelp,
+  useCrisisHelp,
+  useCrisisHelpShown
+} from './services/crisis/crisisHelp'
 
 // Services - Reporting a reply
 export {
@@ -104,20 +112,24 @@ export type { TalkControls } from './services/talk/useTalkService'
 // Components - Scene
 export { Scene3D } from './components/scene/Scene3D'
 export { inBay07 } from './services/llm/config/bay07'
+export { keepScene, openScene } from './components/scene/environment/scenes/openScene'
+export { CAST, castVoice, characterFor, characterName, type Character } from './services/characters'
 export { tourPlayback, type TourPlayback } from './services/tts/tourPlayback'
 export { useJuneTalk, type JuneTalk } from './services/stt/useJuneTalk'
 export { Viewport3D } from './components/scene/Viewport3D'
 export { sceneConfig, sceneInAddress } from './components/scene/sceneTypes'
 export type { SceneConfig } from './components/scene/sceneTypes'
 export {
-  CRISIS_SIGN,
+  HELP_SIGNS,
   noticeSign,
   paintSign,
   SIGN_PIXELS_PER_METRE,
   type Paragraph
 } from './components/scene/signs'
 export { AvatarModel } from './components/scene/avatar/AvatarModel'
-export { AvatarState } from './components/scene/avatar/avatarState'
+export { AvatarState, nobodyHere } from './components/scene/avatar/avatarState'
+export { Gallery, GalleryButton } from './components/gallery/Gallery'
+export { GalleryState } from './components/gallery/galleryState'
 export {
   appendMessage,
   clearConversation,
@@ -162,8 +174,20 @@ export type { XRStore } from '@react-three/xr'
 export { DatacenterDiorama } from './components/scene/environment/DatacenterDiorama'
 export { MachineRoomLight } from './components/scene/environment/MachineRoomLight'
 export { StudioEnvironment } from './components/scene/environment/StudioEnvironment'
-export { ENVIRONMENT_PRESETS } from './components/scene/environment/environmentTypes'
 export type { EnvironmentPreset } from './components/scene/environment/environmentTypes'
+export { SCENES, sceneFor, type SceneSpec } from './components/scene/environment/scenes'
+
+// The stage: where the avatar is, and everything it can be asked to do there
+export {
+  StageState,
+  direct,
+  director,
+  onStageEvent,
+  stick,
+  takeOrders,
+  type StageStatus
+} from './services/stage'
+export { RealRoomState, type RealRoomStatus } from './services/stage/realRoom'
 
 // Animation catalogs (skeleton-aware clip lookup for consumers/harness)
 export {
@@ -180,6 +204,7 @@ export {
 // Components - Chat
 export { ChatOverlay } from './components/chat/ChatOverlay'
 export { ChatPanel } from './components/chat/ChatPanel'
+export { ReplyAnnouncer } from './components/chat/ReplyAnnouncer'
 export { ChatInput } from './components/chat/ChatInput'
 export { ChatBubble } from './components/chat/ChatBubble'
 
@@ -187,9 +212,11 @@ export { ChatBubble } from './components/chat/ChatBubble'
 export { LogoOverlay } from './components/common/LogoOverlay'
 export { ControlButton } from './components/common/ControlButton'
 export { ToggleButton } from './components/common/ToggleButton'
+export { MovePanel } from './components/control/MovePanel'
 export { Tooltip } from './components/common/Tooltip'
 export { OnboardingOverlay } from './components/common/OnboardingOverlay'
 export { MicrophoneNotice } from './components/common/MicrophoneNotice'
+export { PageBoundary } from './components/common/PageBoundary'
 export { microphoneProblem } from './services/vad/microphoneProblem'
 export type { MicrophoneProblem } from './services/vad/microphoneProblem'
 export { connectionTargetFor } from './services/connection/connectionHealth'
@@ -199,8 +226,6 @@ export { useRememberedConnection } from './services/connection/useRememberedConn
 // Components - Control
 export { ControlOverlay } from './components/control/ControlOverlay'
 export { ControlPanel } from './components/control/ControlPanel'
-export { XRControlPanel } from './components/control/XRControlPanel'
-export type { XRControlAction } from './components/control/XRControlPanel'
 
 // Components - Debug (presentational, prop-driven visualizers for design review)
 export { VisemeMeter } from './components/debug/VisemeMeter'
@@ -216,8 +241,8 @@ export type { Theme } from './theme/ThemeProvider'
 
 // App utilities
 export { AppConfigState, initialAppConfig, useAppConfig } from './app/appConfig'
-export type { AppConfig, AppState } from './app/appConfig'
-export { useResponsiveLayout, useSharedRow } from './app/layoutService'
+export type { AppConfig } from './app/appConfig'
+export { useResponsiveLayout } from './app/layoutService'
 
 // Runtime configuration
 export { loadRuntimeConfig, __resetRuntimeConfigCache } from './config/runtimeConfig'
@@ -241,7 +266,8 @@ export { LLMSettingsState } from './config/settingsStore'
 export { SettingsPanel } from './components/control/SettingsPanel'
 
 // Utils
-export { useHasWebGPU } from './utils/useHasWebGPU'
+export { keepPageVisible } from './utils/keepPageVisible'
+export { pinched } from './utils/pinched'
 export { useScreenAwake } from './utils/useScreenAwake'
 export { useXRLayout } from './utils/useXRLayout'
 

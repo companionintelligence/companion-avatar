@@ -31,6 +31,9 @@ const SHAPES: Record<string, Record<string, number>> = {
   blink: { Eye_Blink: 2 } // at 1 the lids stop half way
 }
 
+/** Every face shape that is looked for by its name. */
+export const NAMED_SHAPES: ReadonlySet<string> = new Set(Object.values(SHAPES).flatMap((parts) => Object.keys(parts)))
+
 const bindNamedShapes = (gltf: GLTF, vrm: VRM): void => {
   const manager = vrm.expressionManager
   if (!manager) return

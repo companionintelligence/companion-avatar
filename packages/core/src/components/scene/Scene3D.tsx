@@ -1,9 +1,7 @@
-import { XRVoiceButton } from './XRVoiceButton'
-import { Bay07 } from './environment/Bay07'
 import { OrbitControls } from '@react-three/drei'
 import { Canvas, useThree } from '@react-three/fiber'
-import { createXRStore, IfInSessionMode, XR, XROrigin, type XRStore } from '@react-three/xr'
-import { memo, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { XR, type XRStore } from '@react-three/xr'
+import { memo, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import * as THREE from 'three'
 import type { JuneTalk } from '../../services/stt/useJuneTalk'
 import type { SceneConfig } from './sceneTypes'
@@ -13,18 +11,24 @@ import type { useVisemeService } from '../../services/visemes/useVisemeService'
 import type { useTTSService } from '../../services/tts/ttsService'
 import { AvatarModel } from './avatar/AvatarModel'
 import { setAvatarShadows } from './avatar/avatarShadows'
-import { AvatarState } from './avatar/avatarState'
-import { guessAvatarHead } from './avatar/headLocate'
+import { AvatarState, useNobodyHere, useSelectedModel } from './avatar/avatarState'
+import { guessAvatarHead, type HeadView } from './avatar/headLocate'
 import { isOrbAvatarSource } from './avatar/orb/orbCatalog'
 import { AvatarLightingRig } from '../avatar/AvatarLightingRig'
 import { isNativeShell } from '../../config/nativeShell'
 import { resolveAvatarScale } from '../avatar/avatarSizing'
-import { DatacenterDiorama } from './environment/DatacenterDiorama'
+import { characterName } from '../../services/characters'
+import { StageState, awaitAvatar, direct, enterStage, leaveStage } from '../../services/stage'
 import { MachineRoomLight } from './environment/MachineRoomLight'
-import { StudioEnvironment } from './environment/StudioEnvironment'
+import { sceneFor } from './environment/scenes'
+import { Room } from './environment/scenes/rooms'
+import { EnvironmentBoundary, StudioEnvironment } from './environment/StudioEnvironment'
 import { GraphicsFallback } from './GraphicsFallback'
-import { VoiceListener } from './VoiceListener'
+import { Scene3DNotice } from './Scene3DNotice'
 import { WebGLGate } from './WebGLGate'
+import { farthest } from './stage/clearance'
+import { Onlooker, carry, type Triple } from './stage/onlooker'
+import { Stage } from './stage/Stage'
 import { useCameraFraming } from './useCameraFraming'
 import { AdaptivePicture } from './rendering/AdaptivePicture'
 import { useRendererConfig } from './rendering/useRendererConfig'
@@ -36,62 +40,13 @@ import { XREnhancements } from './rendering/XREnhancements'
 import { installSoftShadows } from './rendering/softShadows'
 import { installToneCurve } from './rendering/toneCurve'
 import { useContextReturns } from './rendering/useContextReturns'
-import { XRNotice } from './XRNotice'
+import { Headset } from './xr/Headset'
+import { PhoneBar } from './xr/PhoneBar'
+import { headset } from './xr/link'
+import { createHeadsetStore, useHeadset } from './xr/headsetStore'
 
 installToneCurve()
 installSoftShadows()
-
-/**
- * How a scene is filmed and lit. The camera parks this far in front of the head.
- *
- * Portrait has its own distance: the lens keeps its vertical field of view, so an upright phone sees 3.2 times less of a
- * room's width than a 16:9 window. A bit further back shows more of the room and still keeps the avatar the subject. It
- * also looks down less, which would push the avatar to the bottom of a tall picture.
- */
-interface EnvironmentLook {
-  cameraDistance: number
-  portraitCameraDistance: number
-  /** Metres the look-at sits below the head bone, pitching the camera down. 0 = eyeline. */
-  cameraTargetDrop: number
-  portraitCameraTargetDrop: number
-  /** How much of the studio's HDRI lights the scene. It is a white lightbox, far too bright for a room with its own lamps. */
-  iblIntensity: number
-  /** Strength of the studio's four lamps and its ambient light, which would wash out a room too. */
-  rigScale: number
-  /** Where the camera may go, where there are walls, a floor and a ceiling to stay inside of. */
-  orbit?: { maxDistance: number; minPolarAngle: number; maxPolarAngle: number }
-}
-
-const ENVIRONMENT_LOOK: Record<NonNullable<SceneConfig['environment']>, EnvironmentLook> = {
-  retrofutura: {
-    cameraDistance: 2.27,
-    portraitCameraDistance: 2.85,
-    cameraTargetDrop: 0.195,
-    portraitCameraTargetDrop: 0.12,
-    iblIntensity: 0.36,
-    rigScale: 0.63
-  },
-  none: {
-    cameraDistance: 0.5,
-    // Leave room for idle head motion and for the chat log above the eyes.
-    portraitCameraDistance: 1.46,
-    cameraTargetDrop: 0,
-    portraitCameraTargetDrop: 0,
-    iblIntensity: 1,
-    rigScale: 1
-  },
-  'datacenter-1970s': {
-    cameraDistance: 1.25,
-    portraitCameraDistance: 1.35,
-    cameraTargetDrop: 0.2,
-    // The face stays below the chat log, which grows down from the top of a phone.
-    portraitCameraTargetDrop: -0.07,
-    // It has its own light, see MachineRoomLight.
-    iblIntensity: 1,
-    rigScale: 1,
-    orbit: { maxDistance: 3, minPolarAngle: 1.1, maxPolarAngle: 1.75 }
-  }
-}
 
 interface Scene3DProps {
   talk?: JuneTalk
@@ -106,9 +61,13 @@ interface Scene3DProps {
 
 export interface SceneActions {
   recenter: () => void
-  scaleBy: (delta: number) => void
-  resetScale: () => void
+  /** The avatar grows or shrinks by one step, and the room around it stays as it is. */
+  resize: (size: 'bigger' | 'smaller') => void
 }
+
+/** Where an avatar stands in its own file. */
+const middle = { x: 0, y: 0, z: 0, yaw: 0, size: 1 }
+const stageSize = () => StageState.get().size
 
 const SceneContent = ({
   sceneConfig,
@@ -122,38 +81,44 @@ const SceneContent = ({
   startQuality,
   capabilities,
   worldGroupRef,
-  worldScale,
   setRecenterHandler
-}: Scene3DProps & { store: XRStore; quality: RenderQuality; startQuality: RenderQuality | null; capabilities: DeviceCapabilities; worldGroupRef: React.RefObject<THREE.Group | null>; worldScale: number; setRecenterHandler?: (fn: () => void) => void }) => {
+}: Scene3DProps & { store: XRStore; quality: RenderQuality; startQuality: RenderQuality | null; capabilities: DeviceCapabilities; worldGroupRef: React.RefObject<THREE.Group | null>; setRecenterHandler?: (fn: () => void) => void }) => {
   const controlsRef = useRef<React.ComponentRef<typeof OrbitControls> | null>(null)
   const { camera, gl, size: viewportSize } = useThree()
   const contextReturns = useContextReturns()
   const inXR = camera === gl.xr?.getCamera()
-  const drawsWithWebGPU = 'isWebGPURenderer' in gl
-  const look = ENVIRONMENT_LOOK[sceneConfig.environment ?? 'none']
-  const bay = sceneConfig.environment === 'retrofutura'
+  const real = useHeadset(store, ({ mode }) => mode === 'immersive-ar')
+  const webGPU = 'isWebGPURenderer' in gl
   // Portrait is decided by the drawing buffer, not by a user-agent guess: the capture films
   // 1280x720 and 360x640 through the same browser build, so a UA check would call both
   // desktop and stage the 9:16 cut as a cropped 16:9.
   const isPortrait = viewportSize.height > viewportSize.width
-  // On a phone lying on its side the logo covers a quarter of the picture, and the face has to stay below it. June's tour
-  // shows no logo.
-  const isShort = !isPortrait && !bay && viewportSize.height < 500
+  const scene = sceneFor(sceneConfig.environment)
+  // On a phone lying on its side the logo covers a quarter of the picture, and the face has to stay below it. A scene
+  // with a console shows no logo.
+  const isShort = !isPortrait && !scene.guide && viewportSize.height < 500
+  const { look } = scene
+  const { start } = scene.stage
   const cameraDistance = isPortrait ? look.portraitCameraDistance : look.cameraDistance
   const cameraTargetDrop = isPortrait ? look.portraitCameraTargetDrop : look.cameraTargetDrop * (isShort ? 0.3 : 1)
-  const shift = !isPortrait && bay ? -0.24 : 0
+  // A scene's own light would be wrong in the visitor's room, which nothing here can match. Plain light, a little
+  // below a studio's, is right most often.
+  const inMachineRoom = scene.id === 'datacenter-1970s' && !real
+  const [rigScale, iblIntensity] = real ? [0.7, 0.32] : [look.rigScale, look.iblIntensity]
+  const lightRef = useRef<THREE.DirectionalLight>(null)
+  const shadowRef = useRef<THREE.Mesh>(null)
+  const onlooker = useMemo(() => new Onlooker(), [])
 
-  // The room is already drawn while the avatar is loading
-  const standIn = useMemo(() => {
-    const isVRM = AvatarState.get().selectedModel.toLowerCase().endsWith('.vrm')
-    return guessAvatarHead({ isVRM, cameraDistance, cameraTargetDrop })
-  }, [cameraDistance, cameraTargetDrop])
-  const { target: camTarget, frameHead, recenter, origin } = useCameraFraming(
-    inXR ? null : camera, controlsRef, worldGroupRef, standIn, sceneConfig, shift
+  // The room is already drawn while the avatar is loading, from where most heads would be seen.
+  const standIn = useMemo((): HeadView => {
+    const { cameraTarget, cameraPosition } = guessAvatarHead({ isVRM: false, cameraDistance, cameraTargetDrop })
+    const there = (place: Triple) => carry(place, middle, { ...start, y: 0, size: 1 })
+    return { cameraTarget: there(cameraTarget), cameraPosition: there(cameraPosition) }
+  }, [cameraDistance, cameraTargetDrop, start])
+  const { frameHead, recenter, headHeight } = useCameraFraming(
+    inXR ? null : camera, controlsRef, worldGroupRef, standIn, sceneConfig.bayFraming,
+    isPortrait ? 0 : (look.shift ?? 0), onlooker
   )
-
-  const inMachineRoom = sceneConfig.environment === 'datacenter-1970s'
-  const [isToon, setIsToon] = useState(false)
 
   // Configure renderer on mount with quality settings.
   //
@@ -184,11 +149,26 @@ const SceneContent = ({
     })
   }, [recenter, setRecenterHandler, worldGroupRef])
 
+  // Here and not in the stage, which is hidden while a character loads, and that is no reason to clear it. Nor to
+  // miss an order: what there is here to ask for is known before the character is there.
+  useLayoutEffect(() => {
+    enterStage(scene.stage)
+    return leaveStage
+  }, [scene.stage])
+  const nobody = useNobodyHere()
+  useLayoutEffect(() => {
+    awaitAvatar(!nobody)
+    return () => awaitAvatar(false)
+  }, [nobody])
+
   // Determine shadow settings based on quality
   const shadowMapSize = quality?.shadowMapSize || 1024
   const useShadows = quality?.useShadows !== false
   // Not the quality of the moment: the glow would change its strength each time the shadows come or go.
   const effectsQuality = startQuality ?? quality
+  const life = resolveAvatarScale(sceneConfig.avatarSize)
+  const figure = life * useSyncExternalStore(StageState.subscribe, stageSize)
+  const [isToon, setIsToon] = useState(false)
 
   // An avatar that came before the shadows were on takes part from now on. One that comes later does so by itself.
   const avatarRef = useRef<THREE.Group>(null)
@@ -200,25 +180,20 @@ const SceneContent = ({
   return (
     <XR store={store}>
       {/* It reads the state of a WebGL context. A WebGPU trial keeps the picture that it started with. */}
-      {startQuality && !drawsWithWebGPU && (
+      {startQuality && !webGPU && (
         <AdaptivePicture quality={startQuality} avatar={avatarRef} animation={animationService?.state} />
       )}
-      <XROrigin {...origin}>
-        <XRNotice />
-      </XROrigin>
-      {talk && <XRVoiceButton talk={talk} />}
-      {inXR && <VoiceListener />}
+      <Headset talk={talk} stage={scene.stage} headHeight={headHeight} />
       {!inXR && (
+        // What it looks at is not a prop: it moves with the avatar, and useCameraFraming sets it. The stage sets how
+        // far off and how far down the visitor can go from there.
         <OrbitControls
           ref={controlsRef}
-          // Bay transitions update the live orbit target alongside the camera every frame.
-          {...(bay ? {} : { target: camTarget })}
           enablePan={true}
           enableZoom={true}
           enableRotate={true}
-          minDistance={bay ? 0.5 : 1}
-          maxDistance={10}
-          {...look.orbit}
+          minDistance={look.closest ?? 1}
+          maxDistance={farthest}
         />
       )}
 
@@ -227,9 +202,10 @@ const SceneContent = ({
       ) : inMachineRoom ? (
         <MachineRoomLight
           key={contextReturns}
+          keyLight={lightRef}
           castShadow={useShadows}
           mapSize={shadowMapSize}
-          figure={resolveAvatarScale(sceneConfig.avatarSize) * worldScale}
+          figure={figure}
           toon={isToon}
         />
       ) : (
@@ -237,10 +213,11 @@ const SceneContent = ({
           {/* Enhanced lighting setup with quality-based shadows.
               Every intensity here is scaled by the environment's rigScale — 1 for the plain
               studio viewport, so those numbers are untouched. */}
-          <ambientLight intensity={0.5 * look.rigScale} color={0xffffff} />
+          <ambientLight intensity={0.5 * rigScale} color={0xffffff} />
           <directionalLight
+            ref={lightRef}
             position={[3, 5, 5]}
-            intensity={1.5 * look.rigScale}
+            intensity={1.5 * rigScale}
             color={0xffffff}
             castShadow={useShadows}
             shadow-mapSize={[shadowMapSize, shadowMapSize]}
@@ -248,18 +225,18 @@ const SceneContent = ({
             shadow-normalBias={0.01}
             shadow-camera-near={0.5}
             shadow-camera-far={15}
-            // As wide as the avatar: over a wider area the shadow map is so coarse that faces and clothes shade themselves
-            // in stripes.
-            shadow-camera-left={-1.4 * worldScale}
-            shadow-camera-right={1.4 * worldScale}
-            shadow-camera-top={2.2 * worldScale}
-            shadow-camera-bottom={-0.8 * worldScale}
+            // As wide as the avatar, which it goes along with: over a wider area the shadow map is so coarse that faces
+            // and clothes shade themselves in stripes.
+            shadow-camera-left={-1.4 * figure}
+            shadow-camera-right={1.4 * figure}
+            shadow-camera-top={2.2 * figure}
+            shadow-camera-bottom={-0.8 * figure}
             onUpdate={(light) => light.shadow.camera.updateProjectionMatrix()}
           />
-          <directionalLight position={[-3, 3, 2]} intensity={0.6 * look.rigScale} color={0xeeeeff} />
-          <directionalLight position={[0, 3, -5]} intensity={0.4 * look.rigScale} color={0xffeedd} />
-          <directionalLight position={[0, -2, 2]} intensity={0.3 * look.rigScale} color={0xffffff} />
-          <StudioEnvironment key={contextReturns} intensity={look.iblIntensity} />
+          <directionalLight position={[-3, 3, 2]} intensity={0.6 * rigScale} color={0xeeeeff} />
+          <directionalLight position={[0, 3, -5]} intensity={0.4 * rigScale} color={0xffeedd} />
+          <directionalLight position={[0, -2, 2]} intensity={0.3 * rigScale} color={0xffffff} />
+          <StudioEnvironment key={contextReturns} intensity={iblIntensity} />
         </>
       )}
 
@@ -270,44 +247,66 @@ const SceneContent = ({
           except for what the avatar casts onto it (ShadowMaterial writes only
           shadow), so the studio viewport keeps its transparent background while
           the figure stops floating. Skipped when shadows are off — a mesh that
-          can never darken is just an extra draw call. */}
-      {useShadows && (
-        // 4 mm above the floor of a room. At the same height the two would tear the shadow into stripes.
-        <mesh receiveShadow rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.004, 0]}>
+          can never darken is just an extra draw call. It goes along under a
+          walking avatar, 4 mm above any floor the room has: at the same height
+          the two would tear the shadow into stripes. A real room has light of
+          its own, and a soft spot under the feet suits any of it. */}
+      {useShadows && !scene.softShadow && !real && (
+        <mesh ref={shadowRef} receiveShadow rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.004, 0]}>
           <planeGeometry args={[8, 8]} />
           <shadowMaterial transparent opacity={0.32} />
         </mesh>
       )}
 
-      <group ref={worldGroupRef} scale={worldScale}>
-        {sceneConfig.environment === 'retrofutura' && <Bay07 />}
-        {inMachineRoom && (
-          // In AR the companion stands in the person's own room.
-          <IfInSessionMode deny="immersive-ar">
-            <DatacenterDiorama small={!quality.useSSAO} />
-          </IfInSessionMode>
-        )}
-        <group ref={avatarRef} scale={resolveAvatarScale(sceneConfig.avatarSize)}>
-          <AvatarModel
-            visemeService={visemeService}
-            emoteService={emoteService}
-            animationService={animationService}
-            ttsService={ttsService}
-            onHeadLocated={frameHead}
-            onToonShaded={setIsToon}
-            presenter={bay}
-            cameraDistance={cameraDistance}
-            cameraTargetDrop={cameraTargetDrop}
-            // Only a headset puts the person in the room with the voice. On a screen
-            // HRTF just makes a centred figure sound off-axis.
-            spatialAudio={inXR}
-            selfShadows={quality.avatarSelfShadows}
-            // Bay 07 has a close-up from 0.7 m. A phone, whose picture is smaller, has enough for that already.
-            pixelsPerMetre={quality.avatarPixelsPerMetre / (bay && (capabilities.isDesktop || capabilities.isTablet) ? 0.7 : 1)}
-            drawnDetail={quality.drawnDetail}
-            inRoom={(sceneConfig.environment ?? 'none') !== 'none'}
-          />
-        </group>
+      <group ref={worldGroupRef}>
+        {/* Each waits for its own files. A file of the room that is missing takes nobody along, and while
+            another avatar is on its way the room stays, as somebody in a headset is standing in it. */}
+        <EnvironmentBoundary fallback={null}>
+          <Suspense fallback={null}>
+            <Room id={scene.id} small={!quality.useSSAO} />
+          </Suspense>
+        </EnvironmentBoundary>
+        <Suspense fallback={null}>
+          <Stage
+            scene={scene}
+            life={life}
+            inXR={inXR}
+            portrait={isPortrait}
+            world={worldGroupRef}
+            controls={controlsRef}
+            onlooker={onlooker}
+            recenter={recenter}
+            headHeight={headHeight}
+            light={lightRef}
+            shadow={shadowRef}
+          >
+            <group ref={avatarRef}>
+              <AvatarModel
+                staged
+                visemeService={visemeService}
+                emoteService={emoteService}
+                animationService={animationService}
+                ttsService={ttsService}
+                onHeadLocated={frameHead}
+                onToonShaded={setIsToon}
+                cameraDistance={cameraDistance}
+                cameraTargetDrop={cameraTargetDrop}
+                // Spatialise the voice only in a room, or for somebody in a headset.
+                // On the flat studio bust there is nowhere for it to come from, and
+                // HRTF just makes a centred figure sound off-axis.
+                spatialAudio={scene.room || inXR}
+                selfShadows={quality.avatarSelfShadows}
+                // A scene with a console has a close-up from 0.7 m. A phone, whose picture is smaller, has enough for
+                // that already.
+                pixelsPerMetre={
+                  quality.avatarPixelsPerMetre / (scene.guide && (capabilities.isDesktop || capabilities.isTablet) ? 0.7 : 1)
+                }
+                drawnDetail={quality.drawnDetail}
+                inRoom={scene.room}
+              />
+            </group>
+          </Stage>
+        </Suspense>
       </group>
 
       {/* Post-processing effects for enhanced visuals */}
@@ -315,7 +314,7 @@ const SceneContent = ({
         // Not in a headset, and not with WebGPU, which the composer cannot use. Not in the machine room either: the composer
         // draws into its own buffers, where three applies no tone curve, so everything brighter than 1 on a face is cut off
         // to white. The room's glow is painted in already.
-        enabled={!inXR && !drawsWithWebGPU && !inMachineRoom}
+        enabled={!inXR && !webGPU && !inMachineRoom}
         quality={effectsQuality.useShadows ? 'high' : effectsQuality.useFXAA ? 'medium' : 'low'}
         isMobile={capabilities ? !capabilities.isDesktop : false}
       />
@@ -329,13 +328,13 @@ const Scene3DComponent = ({ talk, sceneConfig, visemeService, emoteService, anim
   // spiral into a maximum-update-depth loop in the canonical app.
   // The emulator starts on any page served from localhost, and every native shell is. Left on, it
   // rewrites the user agent and the layout inside the app. A shell has no WebXR to emulate anyway.
-  // In a WebGPU trial it would pass for a headset, and those stay with WebGL (see guideRenderer).
-  const store = useMemo(() => createXRStore(isNativeShell() || requestsWebGPU() ? { emulate: false } : undefined), [])
+  const store = useMemo(() => createHeadsetStore(!isNativeShell() && !requestsWebGPU()), [])
   const { capabilities, quality, startQuality } = useRendererConfig()
   const worldGroupRef = useRef<THREE.Group>(null)
   const recenterSceneRef = useRef<(() => void) | undefined>(undefined)
-  const [worldScale, setWorldScale] = useState(1)
+  const [lost, setLost] = useState(false)
   const [trialCamera] = useState(desktopCamera)
+  const selectedModel = useSelectedModel()
 
   useEffect(() => {
     if (setXRStore) {
@@ -345,25 +344,18 @@ const Scene3DComponent = ({ talk, sceneConfig, visemeService, emoteService, anim
 
   useEffect(() => {
     if (!onSceneActionsReady) return
-    const actions: SceneActions = {
+    onSceneActionsReady({
+      // Somebody in a headset is brought round to the avatar. On the page the view goes back to it, at life size.
       recenter: () => {
+        if (store.getState().session) return headset.recenter()
+        direct({ do: 'size', size: 'life' })
         recenterSceneRef.current?.()
-        // XROrigin follows the reset view. Zeroing it would put the viewer inside the rig.
-        setWorldScale(1)
       },
-      scaleBy: (delta: number) => {
-        setWorldScale((prev) => {
-          const next = Math.min(2, Math.max(0.5, prev + delta))
-          return next
-        })
-      },
-      resetScale: () => {
-        setWorldScale(1)
-      }
-    }
-    onSceneActionsReady(actions)
-  }, [onSceneActionsReady])
+      resize: (size) => void direct({ do: 'size', size })
+    })
+  }, [onSceneActionsReady, store])
 
+  // The device could not be read, or cannot draw the scene.
   if (!capabilities || !quality || !capabilities.hasWebGL2) return <GraphicsFallback />
 
   // Create context based on capabilities
@@ -372,9 +364,13 @@ const Scene3DComponent = ({ talk, sceneConfig, visemeService, emoteService, anim
 
   return (
     <div style={{ width: '100%', height: '100%', position: 'relative' }}>
-      <Canvas        
+      <Canvas
+        // One picture to a screen reader, which can do all that a tap in it does with the strip of moves.
+        role="img"
+        aria-label={`${characterName(selectedModel) ?? 'The avatar'} in 3D: ${sceneFor(sceneConfig.environment).label}`}
         camera={desktopGPU ? trialCamera : { position: [0, 1.6, 3], fov: 50 }}
-        style={{ background: 'transparent' }}
+        // Out of sight while the graphics chip has let go of it, when a browser may paint it white.
+        style={{ background: 'transparent', opacity: lost ? 0 : 1 }}
         // By name: for `true` the canvas asks three for a kind of shadow it no longer has, and gets hard, jagged edges. Also
         // while they are off, because the shaders are made for one kind, and would all be made again.
         shadows={{ enabled: quality.useShadows, type: THREE.PCFShadowMap }}
@@ -382,6 +378,8 @@ const Scene3DComponent = ({ talk, sceneConfig, visemeService, emoteService, anim
         gl={desktopGPU ? desktopRenderer(glConfig) : glConfig}
         onCreated={(state) => {
           state.gl.domElement.dataset.renderer ??= 'webgl2'
+          state.gl.domElement.addEventListener('webglcontextlost', () => setLost(true))
+          state.gl.domElement.addEventListener('webglcontextrestored', () => setLost(false))
           // `firstHitOnly` is a three-mesh-bvh extension, not part of three's Raycaster type.
           ;(state.raycaster as THREE.Raycaster & { firstHitOnly?: boolean }).firstHitOnly = true
         }}
@@ -397,8 +395,8 @@ const Scene3DComponent = ({ talk, sceneConfig, visemeService, emoteService, anim
           max: 1,
         }}
       >
-        {/* What has no boundary of its own, such as the studio's light, waits for its file here. Left to the Canvas, the
-            wait would suspend the page around it too, and a tap there, such as on Mic, could be lost. */}
+        {/* What waits for a file in here has a Suspense of its own. This one is for whatever has not: the canvas
+            would hand its wait on to the page, which then takes no press and no letter until the file is there. */}
         <Suspense fallback={null}>
           <SceneContent
             talk={talk}
@@ -412,13 +410,14 @@ const Scene3DComponent = ({ talk, sceneConfig, visemeService, emoteService, anim
             startQuality={startQuality}
             capabilities={capabilities}
             worldGroupRef={worldGroupRef}
-            worldScale={worldScale}
             setRecenterHandler={(fn) => {
               recenterSceneRef.current = fn
             }}
           />
         </Suspense>
       </Canvas>
+      <Scene3DNotice lost={lost} />
+      <PhoneBar store={store} />
     </div>
   )
 }

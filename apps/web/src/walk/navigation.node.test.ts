@@ -1,7 +1,17 @@
 import { expect, test, vi } from 'vitest'
 import { PerspectiveCamera, Matrix4 } from 'three'
-import { Walker, route, free, clear, distance, type Area, type Point } from './navigation'
-import { Room, corners, projectDepth } from './room'
+import {
+  Room,
+  Walker,
+  clear,
+  corners,
+  distance,
+  free,
+  projectDepth,
+  route,
+  type Area,
+  type Point
+} from './navigation'
 const box = (x: number, z: number) => [
   { x: -x, z: -z },
   { x, z: -z },
@@ -40,7 +50,8 @@ function move(w: Walker, a: Area, who: Point, n: number) {
   for (let i = 0; i < n; i++) {
     const before = w.position
     w.tick(1 / 60, a, who, Math.PI)
-    expect(distance(w.position, before)).toBeLessThan(0.021)
+    // Somebody who follows hurries after a wearer who is far ahead.
+    expect(distance(w.position, before)).toBeLessThan(w.mode === 'Follow' ? 0.027 : 0.021)
     expect(free(w.position, a)).toBe(true)
   }
 }

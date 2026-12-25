@@ -1,10 +1,12 @@
-import { StrictMode } from 'react'
+import { StrictMode, type ReactElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   LLMSettingsState,
+  PageBoundary,
   STTSettingsState,
   TTSSettingsState,
   ThemeProvider,
+  keepPageVisible,
   loadRuntimeConfig,
   resolveLLMConfig,
   resolveSTTConfig,
@@ -46,24 +48,22 @@ registerServiceWorker()
  * first render so the agent sees the correct LLM URL/model immediately. The
  * loader never rejects, so a missing config.json just falls back to defaults.
  */
-async function bootstrap() {
+async function page(): Promise<ReactElement> {
   if (new URLSearchParams(location.search).has('walk')) {
     const { Walk } = await import('./walk/Walk')
-    createRoot(document.getElementById('root')!).render(<Walk />)
-    return
+    return <Walk />
   }
   const liveStories = document.querySelector('meta[name="avatar-live-stories"]')
   if (liveStories && new URLSearchParams(location.search).has('story')) {
     const { LiveStories } = await import('./live/LiveStories')
-    createRoot(document.getElementById('root')!).render(<LiveStories />)
-    return
+    return <LiveStories />
   }
   const runtime = await loadRuntimeConfig()
   LLMSettingsState.set(resolveLLMConfig(runtime))
   TTSSettingsState.set(resolveTTSConfig(runtime))
   STTSettingsState.set(resolveSTTConfig(runtime))
 
-  createRoot(document.getElementById('root')!).render(
+  return (
     <StrictMode>
       <ThemeProvider defaultTheme="dark" storageKey="vite-ui-theme">
         <App />
@@ -72,4 +72,7 @@ async function bootstrap() {
   )
 }
 
-void bootstrap()
+// React waits for the page, and what goes wrong on the way to it comes out in the boundary as well.
+const root = document.getElementById('root')!
+keepPageVisible(root)
+createRoot(root).render(<PageBoundary>{page()}</PageBoundary>)

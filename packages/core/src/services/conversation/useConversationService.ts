@@ -1,6 +1,8 @@
 import { useSimpleStore } from '@hexafield/simple-store/react'
 import { useCallback, useMemo } from 'react'
 
+import { AvatarState } from '../../components/scene/avatar/avatarState'
+import { characterName } from '../characters'
 import type { ConversationMessage, ConversationState } from './conversationType'
 import { initialConversationState } from './conversationType'
 
@@ -8,6 +10,7 @@ import { initialConversationState } from './conversationType'
 // than the last.
 let lastId = 0
 const nextId = () => String((lastId = Math.max(Date.now(), lastId + 1)))
+const speaker = () => characterName(AvatarState.get().selectedModel)
 
 export const useConversationService = () => {
   const [state, setState] = useSimpleStore<ConversationState>(() => initialConversationState)
@@ -18,6 +21,7 @@ export const useConversationService = () => {
         id: nextId(),
         text,
         isUser,
+        ...(isUser ? {} : { by: speaker() }),
         timestamp: Date.now()
       }
       
@@ -35,31 +39,37 @@ export const useConversationService = () => {
   const streamMessage = useCallback(
     (fragment: string, finished: boolean, notice?: boolean) => {
       setState((prev) => {
-        const lastLLMStreamingMessage = prev.messageMap[prev.lastAgentResponseId]
-        if (lastLLMStreamingMessage?.text.endsWith('...')) {
-          prev.messageMap[prev.lastAgentResponseId].text = lastLLMStreamingMessage.text.slice(0, -3) + fragment + (finished ? '' : '...')
-          return { ...prev, messageMap: { ...prev.messageMap, [prev.lastAgentResponseId]: lastLLMStreamingMessage } }
+        const open = prev.messageMap[prev.openResponseId]
+        if (open) {
+          const text = open.text.slice(0, -3) + fragment + (finished ? '' : '...')
+          return {
+            ...prev,
+            messageMap: { ...prev.messageMap, [open.id]: { ...open, text } },
+            openResponseId: finished ? '' : open.id
+          }
         } else {
-          // The end of a reply with no message open, and nothing to put in one.
-          if (finished && !fragment) return prev
+          // No message is open, and there is nothing to put in one.
+          if (!fragment) return prev
           // Add new message
           const newMessage: ConversationMessage = {
             id: nextId(),
             text: fragment + (finished ? '' : '...'),
             isUser: false,
+            by: speaker(),
             timestamp: Date.now(),
             ...(notice ? { notice } : {})
           }
           return {  ...prev,
             messages: [...prev.messages, newMessage.id],
             messageMap: { ...prev.messageMap, [newMessage.id]: newMessage },
+            openResponseId: finished ? '' : newMessage.id,
             lastAgentResponseId: newMessage.id,
             lastUserMessageId: prev.lastUserMessageId
           }
         }
       })
     },
-    [setState, state.messageMap]
+    [setState]
   )
 
   const markReported = useCallback(

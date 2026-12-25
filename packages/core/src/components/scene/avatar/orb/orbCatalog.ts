@@ -1,8 +1,8 @@
 /**
  * Avatars drawn in code rather than loaded from a model file.
  *
- * The first is the green orb: a floating ball of light that answers the conversation with its glow instead of a face.
- * It is chosen like any other avatar, by name. Its source is an `orb:` token rather than a URL, and the token is what
+ * Each is an orb: a floating ball of light that answers the conversation with its glow instead of a face. An orb is
+ * chosen like any other avatar, by name. Its source is an `orb:` token rather than a URL, and the token is what
  * `AvatarState.selectedModel` holds, so everything that keys on the selected model (AvatarModel's remount, the label in
  * Settings) works unchanged.
  *
@@ -56,9 +56,17 @@ interface OrbDesign {
   readonly shade?: number
 }
 
+const tones = (deep: string, mid: string, bright: string, hot: string): OrbPalette => ({ deep, mid, bright, hot })
+
 /** Keyed by the word after `orb:` in the source. */
 const ORB_DESIGNS = {
   green: { label: 'Green Orb', body: 'ball', palette: GREEN_ORB_PALETTE, shade: 0.7 },
+  // The other balls climb from a dark tone to a nearly white one, as the green does: that is what makes them glow.
+  blue: { label: 'Blue Orb', body: 'ball', palette: tones('#123f86', '#2872d8', '#62bcff', '#e2f4ff'), shade: 0.7 },
+  violet: { label: 'Violet Orb', body: 'ball', palette: tones('#40237f', '#7d4bd2', '#c597ff', '#f4ebff'), shade: 0.7 },
+  coral: { label: 'Coral Orb', body: 'ball', palette: tones('#7f2430', '#dc5350', '#ff9d86', '#ffeae2'), shade: 0.7 },
+  amber: { label: 'Amber Orb', body: 'ball', palette: tones('#7a4206', '#d08414', '#ffc850', '#fff5d9'), shade: 0.7 },
+  pearl: { label: 'Pearl Orb', body: 'ball', palette: tones('#4a5761', '#8fa3ad', '#dbe8ed', '#ffffff'), shade: 0.7 },
   // The mint is the canon's colour for what is live: here, the light inside the mark.
   companion: { label: 'Companion Mark', body: 'mark', palette: { ...COMPANION_PALETTE, hot: '#58ebbf' } },
   hologram: { label: 'Hologram', body: 'hologram', palette: { ...COMPANION_PALETTE, deep: '#0a4a58' }, shade: 0.45 },

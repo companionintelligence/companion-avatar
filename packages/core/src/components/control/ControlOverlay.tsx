@@ -10,7 +10,7 @@ import { ControlPanel } from './ControlPanel'
 import { SettingsPanel } from './SettingsPanel'
 import type { SceneActions } from '../scene/Scene3D'
 import { AvatarInScene } from '../scene/avatar/avatarInScene'
-import { useXRLayout } from '../../utils/useXRLayout'
+import { AvatarState, nobodyHere } from '../scene/avatar/avatarState'
 import { isNativeShell } from '../../config/nativeShell'
 import { describeTalkReason } from '../../services/talk/talkService'
 import { useTalkService } from '../../services/talk/useTalkService'
@@ -38,6 +38,14 @@ const TALK_LABELS = {
   error: 'Talk live'
 } as const
 
+/** What to tell the visitor when a session does not start. */
+function whyNotStarted(mode: 'AR' | 'VR', error: unknown): string {
+  const { name } = error as DOMException
+  // Pressed again while the first press is being answered.
+  if (name === 'InvalidStateError') return ''
+  return name === 'NotAllowedError' ? `${mode} needs your permission to start.` : `${mode} could not start this time.`
+}
+
 export const ControlOverlay = memo(({
   config,
   handleAppStateChange,
@@ -56,17 +64,21 @@ export const ControlOverlay = memo(({
   const [xrMode, setXrMode] = useState<XRSessionMode | null>(null)
   const [xrSessionActive, setXrSessionActive] = useState(false)
   const [xrSupport, setXrSupport] = useState({ ar: false, vr: false })
-  const [avatarInScene] = useSimpleStore(AvatarInScene)
-  const { isXR } = useXRLayout()
+  const [xrProblem, setXrProblem] = useState('')
   const talk = useTalkService()
-  
+  const nobody = nobodyHere(useSimpleStore(AvatarState)[0])
+  // Where nobody can be shown there is nobody to wait for, and the room can still be looked at.
+  const avatarLoading = !useSimpleStore(AvatarInScene)[0] && !nobody
+
   // Changing the display mode must never change microphone permission or voice intent.
   const handleEnterARMode = useCallback(() => {
-    void xrStore?.enterAR().catch(() => console.warn('Could not start AR'))
+    setXrProblem('')
+    xrStore?.enterAR().catch((error) => setXrProblem(whyNotStarted('AR', error)))
   }, [xrStore])
 
   const handleEnterVRMode = useCallback(() => {
-    void xrStore?.enterVR().catch(() => console.warn('Could not start VR'))
+    setXrProblem('')
+    xrStore?.enterVR().catch((error) => setXrProblem(whyNotStarted('VR', error)))
   }, [xrStore])
 
   const handleExitXR = useCallback(() => {
@@ -79,11 +91,11 @@ export const ControlOverlay = memo(({
   }, [sceneActions])
 
   const handleScaleUp = useCallback(() => {
-    sceneActions?.scaleBy(0.1)
+    sceneActions?.resize('bigger')
   }, [sceneActions])
 
   const handleScaleDown = useCallback(() => {
-    sceneActions?.scaleBy(-0.1)
+    sceneActions?.resize('smaller')
   }, [sceneActions])
 
   useEffect(() => {
@@ -98,6 +110,7 @@ export const ControlOverlay = memo(({
   }, [xrStore])
 
   useEffect(() => {
+    if (!xrStore) return
     let cancelled = false
     async function checkSupport() {
       if (!('xr' in navigator) || !navigator.xr?.isSessionSupported) {
@@ -118,49 +131,48 @@ export const ControlOverlay = memo(({
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [xrStore])
 
-  // The apps' web views mostly have no WebXR, where these buttons could only ever do nothing.
-  const showXRControls = !isNativeShell() || xrSupport.ar || xrSupport.vr || xrSessionActive
+  // A mouse can find out why a button is off. On a touch screen and in the apps only what works is offered.
+  const [saysWhyNot] = useState(() => !isNativeShell() && !window.matchMedia('(pointer: coarse)').matches)
+  const offersXR = (possible: boolean) => !xrSessionActive && (possible || saysWhyNot)
 
   const xrStatusText = useMemo(() => {
-    if (xrSessionActive) return `XR: active (${xrMode || 'unknown'})`
-    if (xrSupport.ar || xrSupport.vr) return avatarInScene ? 'XR: ready' : 'XR: waiting for the avatar'
-    return 'XR: unavailable'
-  }, [xrSessionActive, xrMode, xrSupport, avatarInScene])
+    if (xrSessionActive) return xrMode === 'immersive-vr' ? 'VR is on' : 'AR is on'
+    if (xrProblem) return xrProblem
+    const ready = [xrSupport.vr && 'VR', xrSupport.ar && 'AR'].filter(Boolean)
+    // A headset shows no tooltips, so this line says what the buttons wait for.
+    if (ready.length && avatarLoading) return 'Waiting for the avatar'
+    return ready.length ? `${ready.join(' and ')} ready` : ''
+  }, [xrSessionActive, xrMode, xrSupport, xrProblem, avatarLoading])
   return (
     <>
-      {/* Control Buttons */}
+      <ToggleButton
+        isVisible={isButtonsVisible}
+        onToggle={() => setIsButtonsVisible(!isButtonsVisible)}
+        label="Controls"
+        position="bottom-left"
+      />
       <ControlPanel
         config={config} 
         isRecording={config.microphone}
         handleAppStateChange={handleAppStateChange}
-        onEnterARMode={showXRControls ? handleEnterARMode : undefined}
-        onEnterVRMode={showXRControls ? handleEnterVRMode : undefined}
-        onExitXR={showXRControls ? handleExitXR : undefined}
-        onRecenter={handleRecenter}
-        onScaleUp={handleScaleUp}
-        onScaleDown={handleScaleDown}
+        onEnterARMode={offersXR(xrSupport.ar) ? handleEnterARMode : undefined}
+        onEnterVRMode={offersXR(xrSupport.vr) ? handleEnterVRMode : undefined}
+        onExitXR={xrSessionActive ? handleExitXR : undefined}
+        onRecenter={nobody ? undefined : handleRecenter}
+        onScaleUp={nobody ? undefined : handleScaleUp}
+        onScaleDown={nobody ? undefined : handleScaleDown}
         onOpenSettings={() => setShowSettings(true)}
         xrStatusText={xrStatusText}
         xrCanEnterAR={xrSupport.ar}
         xrCanEnterVR={xrSupport.vr}
-        avatarLoading={!avatarInScene}
+        avatarLoading={avatarLoading}
         vadDetecting={agent.state.vadIsDetecting}
         ttsActive={agent.state.ttsIsSpeaking}
         isVisible={isButtonsVisible}
       />
 
-      {/* Controls Toggle Button */}
-      <ToggleButton
-        isVisible={isButtonsVisible}
-        onToggle={() => setIsButtonsVisible(!isButtonsVisible)}
-        label={"Controls"}
-        position="bottom-left"
-        size={isXR ? 44 : 32}
-      />
-
-      {/* Connection settings */}
       <SettingsPanel
         isOpen={showSettings}
         onClose={() => setShowSettings(false)}

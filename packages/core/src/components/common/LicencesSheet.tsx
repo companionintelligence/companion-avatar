@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useVisibleViewportInsets } from '../../utils/useVisibleViewportInsets'
 import { licenceDocuments, type LicenceDocument } from './licenceDocuments'
 import { sheetButtonStyle, sheetCardStyle, sheetOverlayStyle } from './sheetStyles'
+import { useModal, usePressBeside } from './useModal'
 
 const rowStyle: CSSProperties = {
   ...sheetButtonStyle,
@@ -28,6 +29,7 @@ export function LicencesSheet({ onClose, documents = licenceDocuments() }: { onC
   const [open, setOpen] = useState<LicenceDocument | null>(null)
   const [loaded, setLoaded] = useState<Loaded | null>(null)
 
+  useModal(dialogRef, onClose)
   useEffect(() => dialogRef.current?.focus(), [open])
 
   useEffect(() => {
@@ -52,11 +54,7 @@ export function LicencesSheet({ onClose, documents = licenceDocuments() }: { onC
     <div
       ref={overlayRef}
       style={{ ...sheetOverlayStyle(1350), paddingTop: hiddenRows?.top ?? 0, paddingBottom: hiddenRows?.bottom ?? 0 }}
-      onClick={(event) => {
-        // A tap beside the card closes this sheet only, not Settings underneath it.
-        event.stopPropagation()
-        onClose()
-      }}
+      {...usePressBeside(onClose)}
     >
       <div
         ref={dialogRef}
@@ -64,8 +62,7 @@ export function LicencesSheet({ onClose, documents = licenceDocuments() }: { onC
         aria-modal="true"
         aria-labelledby="licences-sheet-title"
         tabIndex={-1}
-        onClick={(event) => event.stopPropagation()}
-        onKeyDown={(event) => event.key === 'Escape' && onClose()}
+        className="sheet"
         style={{ ...sheetCardStyle, width: '42rem', height: open ? '100%' : undefined }}
       >
         <h2 id="licences-sheet-title" style={{ fontSize: '1.05rem', fontWeight: 700, margin: '0 0 0.75rem' }}>

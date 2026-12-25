@@ -14,6 +14,10 @@ whatever the rig exposes, and loads the animation catalog for that skeleton. It 
 the first clip, the one it stands with; the others load after that. Selecting a new model
 remounts cleanly (fresh refs/effects).
 
+The first avatar's file sets out before the 3D view is ready to ask for it. An avatar that was replaced, or
+passed over on its way, leaves memory ([`modelMemory.ts`](../packages/core/src/components/scene/avatar/modelMemory.ts),
+[test](../packages/core/src/components/scene/avatar/modelMemory.node.test.ts)).
+
 ```mermaid
 flowchart TD
   sel["AvatarState.selectedModel"] --> load["useLoader(GLTFLoader + VRMLoaderPlugin)"]
@@ -37,6 +41,7 @@ What a model must carry to lip-sync + emote + animate. Two families:
 |---|---|---|
 | **Body rig** | RPM bones: `Hips, Spine, Spine1, Spine2, Neck, Head, LeftEye, RightEye`, arm/leg chains | VRM **humanoid** bones (mapped) |
 | **Animation** | shared `GLB_CLIPS` target RPM bone names directly | `VRMA_CLIPS` retargeted via the humanoid map (`@pixiv/three-vrm-animation`) |
+| **Steps and gestures** | made over for the skeleton at hand, whose joints are found by name ([`joints.ts`](../packages/engine/src/motion/joints.ts), [how](animation.md#from-a-recording-to-an-avatar)) | the same, by the humanoid map |
 | **Visemes** | 14 Oculus `viseme_*` morph targets (prefix mandatory) | 5 VRM mouth expressions `aa/ee/ih/oh/ou` |
 | **Emotes** | ARKit-52 morph targets (eye/brow/mouth/cheek/jaw/nose) | VRM expression presets + custom expressions |
 
@@ -63,7 +68,8 @@ flowchart LR
 ## Face system B — emotes / mood
 
 `EmotionType` → a `FacialTarget` (ARKit-vocabulary channels) + head/gaze, with automatic
-blink, gaze, and facial ticks, and a barge-in relax. `EmotionType` =
+blink and gaze, and a barge-in relax. A drawn person shows the whole faces in its file instead
+([looks](animation.md#looks)). `EmotionType` =
 `neutral · happy · angry · sad · fear · disgust · love · sleep · alert`.
 
 | Emotion | Signature facial channels (from `moodConfigurations`) |
@@ -106,25 +112,86 @@ flowchart LR
 > `expressionManager.setValue('happy', 0.8)` succeeds and `update()` runs, but the mesh doesn't move,
 > so the face reads as neutral. **Erik** is one of them, but his mesh has seven face shapes, and
 > `vrmPrepare.ts` binds them to the blink, the five vowels, the smile and the frown as he loads. They
-> move little, so the picker says "basic mouth motion".
-> **Maya** and **Scout** have none to bind and are body-only. Helmeted VRMs (Maya = Sport Woman) occlude the face
+> move little, so the picker says "Basic mouth motion".
+> **Mira** and **Scout** have none to bind and are body-only. Mira's helmet hides her face
 > entirely. GLB (`arkit`/`oculus-viseme`) heads drive morph influences directly and always express.
 > The [visual-tests faces page](visual-tests/faces.md) uses Yuki/Kenji for VRM faces.
 
 ## The avatar catalog
 
-`AvatarOptions` (36 entries) includes **13 Ready Player Me GLB entries** (default `Greg`), **10 legacy
-VRMs**, the **HumGen pipeline avatar `Aria`** (native VRM), and **12 Microsoft Rocketbox GLB
-avatars** (MIT, see [NOTICE.md](../NOTICE.md)).
+`AvatarOptions` names every model file that comes with the app, and `ORB_AVATAR_OPTIONS` the
+[ones that are drawn in code](#drawn-avatars). `shippedAvatars.node.test.ts` checks the first against the
+folder: every file is in the catalog, has a name, and has a head and two eyes that the app can find.
 
-| Family | Examples | Facial tier |
+| Family | Avatars | Face |
 |---|---|---|
-| GLB — CI pro (`25-1-3_*`, `LiamCES*`) | Greg (default), Ash, Cara, Jack, Courtney, Shanee, Brad, Brit, Liam, Liam CES | arkit |
-| GLB — RPM / misc | RPM-Mixamo-T-Pose, Unbranded Woman | oculus-viseme / arkit |
-| VRM — legacy | Work Boy, Casual Person, Erik, Yuki, Sport Woman, Casual Man, Sport Boy, Kenji | vrm-basic |
-| VRM — no face shapes | Maya, Scout | body motion only |
-| HumGen — native VRM | **Aria** | arkit (ARKit-52 as VRM custom expressions) |
-| GLB — Microsoft Rocketbox (Biped) | Rocketbox Female 01, 02, 04, 07, 09, 13 and Male 01, 04, 05, 07, 09, 13 | arkit with the 15 visemes |
+| GLB, Microsoft Rocketbox (Biped skeleton) | the cast below, all but Companion | ARKit shapes and the 15 visemes |
+| VRM 1.0, made with HumGen | Aria | five visemes, and most of ARKit-52 as custom expressions |
+| GLB, our own figure | Companion | the 15 visemes, a smile and blinks |
+| GLB, Ready Player Me | Greg (default), Ash, Cara, Courtney, Shanee, Brad, Noor, Tess, Nia, Brit, Liam, Liam in silver | ARKit shapes and the 15 visemes |
+| VRM, illustrated | Toby, Rowan, Marco, Yuki, Kenji, Finn, Lena | five visemes and the emotion presets |
+| VRM, few face shapes | Erik | the blink, five visemes, a smile and a frown, all small |
+| VRM, no face shapes to use | Mira, Scout | body motion only |
+
+Three more VRM avatars, all CC0, are fetched when somebody chooses one (`cc0Avatars.ts`). Everything else about where
+the files come from is in [NOTICE.md](../NOTICE.md).
+
+### Who they are
+
+`CAST` in `services/characters/characters.ts` gives some avatars a name to answer to, a job that goes with their clothes, a
+line for a connected model to play them by, and [a voice](VOICE-PIPELINE.md#whose-voice). [A scene](SCENES.md) names one of
+them as its `host`.
+
+| | Name | Key in `AvatarOptions` | Other clothes |
+|---|---|---|---|
+| <img src="../assets/avatars/portraits-02/Female_Adult_07.hd.webp" width="64" alt=""> | June, night-shift operator | `Rocketbox Female 07` | |
+| <img src="../assets/avatars/portraits-02/Female_Adult_01.hd.webp" width="64" alt=""> | Maya, kitchen companion | `Rocketbox Female 01` | rust shirt |
+| <img src="../assets/avatars/portraits-02/Female_Adult_02.hd.webp" width="64" alt=""> | Iris, science guide | `Rocketbox Female 02` | |
+| <img src="../assets/avatars/portraits-02/Male_Adult_05.hd.webp" width="64" alt=""> | Theo, cycle mechanic | `Rocketbox Male 05` | |
+| <img src="../assets/avatars/portraits-02/Male_Adult_04.hd.webp" width="64" alt=""> | Felix, record-shop owner | `Rocketbox Male 04` | |
+| <img src="../assets/avatars/portraits-02/Female_Adult_04.hd.webp" width="64" alt=""> | Ruby, travel photographer | `Rocketbox Female 04` | |
+| <img src="../assets/avatars/portraits-02/Female_Adult_09.hd.webp" width="64" alt=""> | Harriet, librarian | `Rocketbox Female 09` | plum cardigan |
+| <img src="../assets/avatars/portraits-02/Female_Adult_13.hd.webp" width="64" alt=""> | Stella, event planner | `Rocketbox Female 13` | |
+| <img src="../assets/avatars/portraits-02/Male_Adult_01.hd.webp" width="64" alt=""> | Jasper, tennis coach | `Rocketbox Male 01` | |
+| <img src="../assets/avatars/portraits-02/Male_Adult_07.hd.webp" width="64" alt=""> | Oscar, architect | `Rocketbox Male 07` | navy blazer |
+| <img src="../assets/avatars/portraits-02/Male_Adult_09.hd.webp" width="64" alt=""> | Simon, sound engineer | `Rocketbox Male 09` | |
+| <img src="../assets/avatars/portraits-02/Male_Adult_13.hd.webp" width="64" alt=""> | Arthur, history teacher | `Rocketbox Male 13` | blue cardigan |
+| <img src="../assets/avatars/portraits-02/ci-companion-teal-01.webp" width="64" alt=""> | Companion, everyday helper | `Companion` | coral, violet and amber hoodies |
+
+Every other avatar answers to its name in the catalog. Names are said out loud, so one of the cast has a single word for
+a name, and no other name begins with it (`characters.node.test.ts`).
+
+### The picker
+
+`AvatarPicker` is in the settings and on the gallery's People page. It has the avatar on screen on top, with their other
+clothes, and everybody there is below, as pictures, in the sections of `ROSTER` (`services/characters/roster.ts`). Its
+stories show each state. The address of a model of your own goes in the box under it in the settings.
+
+A choice is stored as a path, so a file that is renamed or removed needs a line in `REPLACED_MODELS`
+(`avatarState.ts`), which opens what took its place.
+
+### Other clothes and other colours
+
+`Female_Adult_01.rust-01.glb` holds one picture, of a shirt dyed rust, and names Maya's own file as the buffer to take
+all the rest from. That makes it 600 KB instead of 4 MB. Her own file has to stay beside it as it is, to the byte:
+`shippedAvatars.node.test.ts` compares the sizes. The colours of the Companion work the same way.
+
+| Script | Makes |
+|---|---|
+| `scripts/avatars/outfits.mjs` | the other clothes: only pixels with the garment's own colour change |
+| `scripts/avatars/companion.mjs` | the Companion, from the figure that Companion Unity builds: larger, with eyes that turn, in four colours |
+| `scripts/avatars/portraits.mjs` | the pictures for the picker, taken in the app and in the studio's light: all framed by the eyes and the top of the head |
+
+### Adding an avatar
+
+1. Put the file in `assets/avatars/` under a name that was never used, because the apps cache it for a year. Name it in
+   `AvatarOptions`, and credit it in `scripts/third-party/assets.mjs` and in NOTICE.md.
+2. For one of the cast, add them to `CAST`. Any other avatar is in the picker without that.
+3. With `pnpm dev:web` running, take a picture of it, by the name it has in the picker:
+   `node scripts/avatars/portraits.mjs http://127.0.0.1:5173 "Maya"`.
+4. Run the tests `shippedAvatars`, `characters`, `roster` and `third-party-notices`. They say what is missing.
+
+### Rocketbox and one-morph files
 
 The Rocketbox avatars are the only ones with a Biped skeleton (`Bip01_Spine1`, `Bip01_L_UpperArm`, …)
 and morph names with a prefix (`AK_25_JawOpen`, `AA_VI_10_aa`). `canonicalMorphName` reads those as
@@ -134,15 +201,15 @@ file (`fileAnimation`), and only its body joints drive the avatar (`bipedBodyTra
 neck and face stay with the gaze and face services. The rotation keys are normalised, because the
 quantised clips are a little short of unit length.
 
-The 25 `.hd.glb` files and Aria are rebuilt, with the skeletons they had. The Ready Player Me ones have eight joints more:
+The 24 `.hd.glb` files and Aria are rebuilt, with the skeletons they had. The Ready Player Me ones have eight joints more:
 
 - `scripts/rocketbox-hd.mjs` makes the twelve Rocketbox avatars from the release's `high` and `mid` files. They have
   2048 px textures, the release's 67 face shapes, a strip of skin under the neckline that closes the gap at the collar, and
   no reflection inside the mouth.
-- `scripts/rpm-materials.mjs` and then `scripts/rpm-hd.mjs` make the thirteen Ready Player Me avatars from the exports
+- `scripts/rpm-materials.mjs` and then `scripts/rpm-hd.mjs` make the twelve Ready Player Me avatars from the exports
   this repository used to ship (they are in git, at `016aea5`). The first redraws their pictures: a red tongue and single
   teeth in a mouth that mirrored the lights, hair with strands, skin with pores, sharper eyes, clear lenses and cloth that
-  is not metal. The second smooths the mesh. Brit, Liam and Liam CES came with two face shapes, `mouthOpen` and
+  is not metal. The second smooths the mesh. Brit, Liam and Liam in silver came with two face shapes, `mouthOpen` and
   `mouthSmile`. They now have the 72 of Ash, whose head has the same points, so they speak and emote like the others.
   It also puts two joints along each upper arm and each forearm. `armTwist.ts` turns them, so that a roll of the arm
   spreads along the sleeve instead of wringing it at the shoulder or the wrist.
@@ -167,7 +234,8 @@ out-of-box companion lip-syncs and emotes.
 A custom avatar can be a **one-morph** head, with only `mouthOpen` and `mouthSmile`. Speech can open its mouth and
 nothing else: the acoustic tier writes `jawOpen`, which reaches `mouthOpen` through the rig's legacy alias, and the timed
 tiers' `viseme:` keys are folded onto the same jaw (`packages/engine/src/face/rigs/visemeFold.ts`), so the jaw follows the
-words rather than the loudness. No path writes `mouthSmile`, so emotes do not smile on such a head.
+words rather than the loudness. A feeling with a smile in it reaches `mouthSmile` the same way. It is the only feeling that
+such a head can show.
 
 ## Phones, tablets and 4K screens
 
@@ -175,9 +243,9 @@ Every device loads the same file. What it keeps of it depends on the screen:
 
 - **Pictures.** `avatarTextures.ts` halves each picture as it loads, for as long as the skin or cloth it covers still gets
   `RenderQuality.avatarPixelsPerMetre` (1,400 on phones, 2,300 elsewhere) and never keeps more than 2,048 px. That is as
-  much as a screen can show at a metre, which is as close as the camera gets. Only in Bay 07 it comes closer, 0.7 m for the
-  close-up, so there everything larger than a phone keeps more. One 4,096 px picture takes 85 MiB of graphics memory against
-  21, and on Maya, the one avatar that has them, the two could not be told apart on a 4K screen. Twice as many pixels
+  much as a screen can show at a metre, which is as close as the camera gets. Only in a scene with a host it comes closer,
+  0.7 m for the close-up, so there everything larger than a phone keeps more. One 4,096 px picture takes 85 MiB of graphics
+  memory against 21, and on Mira, the one avatar that has them, the two could not be told apart on a 4K screen. Twice as many pixels
   per metre made no difference to Greg either, on a phone that draws at pixel ratio 3.
 - **Meshes.** There is no simpler model for a distance. The avatars have 12,000 to 60,000 triangles, Aria 98,000, and there is
   one of them on the screen.
@@ -194,20 +262,21 @@ The Rocketbox and Ready Player Me licences allow changes, so those avatars wear 
 `scripts/companion-clothes.mjs` recolours cloth by its colour and place on the picture, keeps its folds and weave, and prints
 the logo or its round mark where `WARDROBE` says. The two rebuild scripts call it.
 
-Some of the VRM files forbid changes and most do not say, so all ten stay as their authors made them. **Sport Boy** came with another company's name
+Some of the VRM files forbid changes and most do not say, so all ten stay as their authors made them. **Finn** came with another company's name
 on his shirt. `shirtPrint.ts` covers it as he loads: it gives the chest a small mesh of its own with Companion's logo on it. It
 knows him by the title in his file and by the size of the shirt's picture, so no other avatar is touched.
 
 ## Drawn avatars
 
-Not every avatar is a model file. Five are drawn in code (`packages/core/src/components/scene/avatar/orb/`). They are in the
-Settings **Character** list like any model, and their source is a token rather than a URL.
+Not every avatar is a model file. Ten are drawn in code (`packages/core/src/components/scene/avatar/orb/`). They are in the
+settings like any model, and their source is a token rather than a URL.
 
-![The five drawn avatars in the machine room](media/orb/drawn-avatars.jpg)
+![The Green Orb, the Companion Mark, the Hologram, the Swarm and the Liquid Metal in the machine room](media/orb/drawn-avatars.jpg)
 
 | Name | Source | What it is |
 |---|---|---|
 | Green Orb | `orb:green` | a floating ball of light in CI phthalo |
+| Blue, Violet, Coral, Amber and Pearl Orb | `orb:blue` and so on | the same ball in other colours |
 | Companion Mark | `orb:companion` | the round mark of the logo as a funnel of 24 tiles, which turns, looks and blinks |
 | Hologram | `orb:hologram` | a woman's head of 14,500 points of light, who looks at the visitor, blinks and moves her lips |
 | Swarm | `orb:swarm` | thousands of particles in a slow current |
@@ -265,15 +334,25 @@ flowchart LR
   mat --> rest["canonicalize humanoid rest pose<br/>(legs straight — VRMA clips don't fold them)"]
   rest --> exp["bind VRM expressions:<br/>5 visemes + presets + ARKit-52 custom"]
   exp --> vrm["export .vrm (io_scene_vrm)"]
+  vrm --> bind["optimize, then bring the mesh<br/>into the skeleton's pose"]
+  bind --> looks["repair hair, lashes, mouth shapes,<br/>neckline and materials"]
 ```
 
-Entry: `pipeline/generate_vrm.py` + `lib/vrm_export.py`. The exported `.vrm` drops into the
-catalog like any VRM and is validated visually via the capture harness before shipping.
-Known residual: a few extreme overhead-arm gesture clips shear the forearm; idle/talking/
-gentle gestures render clean.
+Entry: `pipeline/generate_vrm.py` + `lib/vrm_export.py`. The export moves the skeleton into a T-pose and
+leaves the mesh in HumGen's A-pose, so raised arms would stretch. `scripts/rebind-aria-vrm.mjs` brings the
+two together before the file ships ([commands](../pipeline/README.md#native-vrm-10-path-generate_vrmpy--the-recommended-avatar-export)).
+The export also loses much of her looks: [`scripts/repair-aria-vrm.mjs`](../scripts/repair-aria-vrm.mjs) says what, and puts
+it right.
+After that the `.vrm` drops into the catalog like any VRM and is validated visually via the capture harness.
+
+[`vrmBind.node.test.ts`](../packages/core/src/components/scene/avatar/vrmBind.node.test.ts) measures in every VRM of the
+app whether the hands of the mesh are at the hands of the skeleton.
+[`gestures.node.test.ts`](../packages/engine/src/motion/gestures.node.test.ts) plays every gesture on Aria, and fails
+when an elbow or a wrist bends further than a body can.
 
 ## Avatar switching
 
 `AvatarModel` loads `AvatarState.selectedModel` (not a hardcoded default) and is **keyed**
-by it, so switching remounts with fresh morph targets, skeleton family, and startup greet —
-every catalog avatar is exercisable (and captured in the WebP gallery / render matrix).
+by it, so switching remounts with fresh morph targets, skeleton family, and startup greet. The
+[render matrix](../tests/render-matrix.spec.ts) loads every avatar of the catalog in turn, and the
+[visual tests](visual-tests/) have films of some of them.

@@ -7,9 +7,14 @@ import { ConversationMachine, toDisplayStatus } from '@ci-avatar/engine'
 import {
   Viewport3D,
   AvatarCaptionOverlay,
+  AvatarState,
+  castVoice,
+  characterFor,
+  characterName,
+  keepScene,
+  openScene,
   tourPlayback,
   type SceneConfig,
-  inBay07,
   useJuneTalk,
   ChatOverlay,
   ChatPanel,
@@ -18,6 +23,9 @@ import {
   OnboardingOverlay,
   ConsentSheet,
   CrisisHelp,
+  SafetySheet,
+  openSafety,
+  ReplyAnnouncer,
   ReportSheet,
   appReportDestination,
   askConsent,
@@ -33,6 +41,7 @@ import {
   setConversationStatus,
   AT_REST,
   turnEvents,
+  wakeAudioOnFirstGesture,
   type AppConfig,
   defaultVadConfig,
   defaultTTSConfig,
@@ -110,13 +119,23 @@ function markOnboarded(): void {
 }
 
 export const App = () => {
-  const tour = inBay07()
+  const [scene] = useState(openScene)
+  useEffect(() => {
+    if (scene) keepScene(scene.id)
+  }, [scene])
+  const tour = Boolean(scene?.guide)
+  const [{ selectedModel }] = useSimpleStore(AvatarState) as [{ selectedModel: string }, unknown]
+  const character = characterFor(selectedModel)
+  const avatarName = character?.name ?? (tour ? characterName(selectedModel) : undefined)
   const [controlsOpen, setControlsOpen] = useState(!tour)
   const [chatOpen, setChatOpen] = useState(!tour)
   const [framing, setFraming] = useState<NonNullable<SceneConfig['bayFraming']>>('room')
-  const activeSceneConfig = useMemo(() =>
-    tour ? { ...sceneConfig, environment: 'retrofutura' as const, bayFraming: framing } : sceneConfig, [tour, framing])
+  const activeSceneConfig = useMemo(
+    () => (scene ? { ...sceneConfig, environment: scene.id, bayFraming: framing } : sceneConfig),
+    [scene, framing]
+  )
   useResponsiveLayout()
+  useEffect(wakeAudioOnFirstGesture, [])
 
   const xrStore = useRef<XRStore | null>(null)
   const [appState, setAppState] = useSimpleStore(AppConfigState) as [AppConfig, (value: AppConfig) => void]
@@ -147,8 +166,7 @@ export const App = () => {
         ...llmSettings,
         activation_state: activationState
       },
-      tts: tour && ttsSettings.mode === 'browser' && !ttsSettings.voice
-        ? { ...ttsSettings, voice: 'female', bayTour: llmSettings.llm_provider === 'script' } : ttsSettings,
+      tts: castVoice(ttsSettings, character, llmSettings.llm_provider === 'script' && !!character && character === characterFor(scene?.host)),
       stt: sttSettings,
       autoSubmitEnabled: appState.autoSubmitEnabled,
       bargeInEnabled: appState.bargeInEnabled,
@@ -159,7 +177,8 @@ export const App = () => {
     }),
     [
       activationState,
-      tour,
+      scene,
+      character,
       appState.autoSubmitEnabled,
       appState.bargeInEnabled,
       appState.microphone,
@@ -169,11 +188,10 @@ export const App = () => {
     ]
   )
 
-  const agent = useAgent(agentConfig, {
-    // So the Mic button does not read on while nothing is listening. Turning it on again retries; after a
-    // .wasm that did not load, only a reload does.
-    onMicUnavailable: () => AppConfigState.set((prev) => ({ ...prev, microphone: false }))
-  })
+  // So the Mic button does not read on while nothing is listening. Turning it on again retries; after a
+  // .wasm that did not load, only a reload does.
+  const stopListening = () => AppConfigState.set((prev) => ({ ...prev, microphone: false }))
+  const agent = useAgent(agentConfig, { onMicUnavailable: stopListening, onSpeechRecognitionDenied: stopListening })
 
   // In the app the microphone turns on only once the person has allowed where its audio goes, as in apps/web:
   // their server's transcription, or the system's speech recognition.
@@ -219,6 +237,10 @@ export const App = () => {
   // The demo's lines are written in advance. Only a model's replies are generated, so only those can be reported.
   const repliesAreGenerated = llmSettings.llm_provider !== 'script'
 
+  const lastReply = agent.state.messages.length
+    ? agent.services.conversation.actions.getMessagebyId(agent.state.messages[agent.state.messages.length - 1])
+    : null
+
   /**
    * The conversation's declared state machine — see apps/web for the rationale.
    * Without it this app never told the avatar what the conversation was doing, so
@@ -243,7 +265,7 @@ export const App = () => {
 
       const status: ConversationStatus = agent.state.llmLoading
         ? 'loading'
-        : toDisplayStatus(machine.current)
+        : toDisplayStatus(machineRef.current.current)
       setConversationStatus(status)
     }
     tick()
@@ -273,9 +295,6 @@ export const App = () => {
     markOnboarded()
   }, [llmSettings.llm_provider])
 
-  const lastReply = agent.state.messages.length
-    ? agent.services.conversation.actions.getMessagebyId(agent.state.messages[agent.state.messages.length - 1])
-    : null
   const guideVisible = tour && !controlsOpen && !showOnboarding && !reporting
   // Bay 07 uses absolutely positioned panels. An independent WebSpatial layer
   // would have zero height and clip the Chat and Controls buttons in visionOS.
@@ -287,6 +306,7 @@ export const App = () => {
   return (
     <div className="min-h-screen bg-gradient-to-b from-gray-900 to-black text-white">
       <div className="relative h-screen w-full">
+        <ReplyAnnouncer characterName={avatarName} conversation={agent.services.conversation.state} />
         <Viewport3D
           talk={talk}
           sceneConfig={activeSceneConfig}
@@ -297,26 +317,31 @@ export const App = () => {
           setXRStore={setXRStore}
           onSceneActionsReady={setSceneActions}
         />
-        {guideVisible && <SpatialGuide
-          playback={tourPlayback(agent, lastReply, agentConfig.tts.bayTour === true && !appState.microphone)}
+        {scene && guideVisible && <SpatialGuide
+          scene={scene}
+          host={avatarName ?? 'Your guide'}
+          playback={tourPlayback(agent, lastReply, agentConfig.tts.recordings && !appState.microphone ? character : undefined)}
           talk={talk}
           scripted={!repliesAreGenerated}
           framing={framing}
           changeView={setFraming}
-          ask={(question) => {
-            agent.actions.submitMessage(question)
-            agent.actions.setEmotion(question.includes('tape') ? 'happy' : 'alert')
-          }}
+          ask={agent.actions.submitMessage}
         />}
-        {guideVisible && !chatOpen && lastReply && !lastReply.isUser && !lastReply.reported && (
-          <AvatarCaptionOverlay characterName="June" text={lastReply.text} style={{
-            bottom: 'calc(14rem + env(safe-area-inset-bottom))', fontSize: '1.12rem', width: 'min(42rem, 78%)', background: '#051e26ed'
-          }}/>
+        {guideVisible && !chatOpen && lastReply && !lastReply.isUser && !lastReply.reported && lastReply.by === characterName(selectedModel) && (
+          <div aria-hidden>
+            <AvatarCaptionOverlay characterName={avatarName} text={lastReply.text} style={{
+              bottom: 'calc(14rem + env(safe-area-inset-bottom))', fontSize: '1.12rem', width: 'min(42rem, 78%)', background: '#051e26ed'
+            }}/>
+          </div>
         )}
         {!tour && <div {...spatial(PANEL_DEPTH.logo)}><LogoOverlay /></div>}
         <ChatOverlay config={appState} agent={agent} />
         {/* In front of the sheets: a question about where the chat may go must not hide it. */}
-        {isSpatial && !tour ? <HelpLayer depth={PANEL_DEPTH.help} /> : <CrisisHelp />}
+        {isSpatial && !tour ? (
+          <HelpLayer depth={PANEL_DEPTH.help} onAllNumbers={openSafety} />
+        ) : (
+          <CrisisHelp onAllNumbers={openSafety} />
+        )}
         <div {...spatial(PANEL_DEPTH.controls)}>
           <ControlOverlay
             config={appState}
@@ -334,7 +359,7 @@ export const App = () => {
           <ChatPanel
             startCollapsed={tour}
             onVisibilityChange={setChatOpen}
-            characterName={tour ? 'June' : undefined}
+            characterName={avatarName}
             messages={agent.state.messages.map((id) =>
               agent.services.conversation.actions.getMessagebyId(id)
             )}
@@ -350,6 +375,7 @@ export const App = () => {
           onActivationStateChange={setActivationState}
         />
         <div {...spatial(PANEL_DEPTH.sheet)}>
+          <SafetySheet characterName={avatarName} scripted={!repliesAreGenerated} />
           <ConsentSheet generatedNotice />
         </div>
         {reporting && (

@@ -14,7 +14,7 @@ import { GLB_CLIPS, VRMA_CLIPS } from './config/animationClips'
 
 const FRAME_MS = 20
 const IDLE = GLB_CLIPS['idle-stable']
-const { Waving, Clapping, Talking, dance, Thinking } = GLB_CLIPS
+const { Waving, Clapping, Talking, dance } = GLB_CLIPS
 
 // An avatar is shown as soon as it can stand, and its other clips arrive while it does. These play them with three's own
 // mixer. In every clip here the one joint is turned. Only in the pose the avatar was modelled in it is not.
@@ -27,13 +27,13 @@ describe('a clip that is asked for before it has arrived', () => {
   })
 
   /** An avatar that stands there and has no other clip yet. */
-  const standing = (catalog: Record<string, AnimationClip> = GLB_CLIPS) => {
+  const standing = () => {
     const [avatar, arm] = [new THREE.Object3D(), new THREE.Object3D()]
     arm.name = 'arm'
     avatar.add(arm)
     const mixer = new THREE.AnimationMixer(avatar)
     const actions: Record<string, THREE.AnimationAction> = {}
-    const coming = new Set(Object.keys(catalog))
+    const coming = new Set(Object.keys(GLB_CLIPS))
     const hurried: string[] = []
     const arrive = ({ name }: AnimationClip) => {
       const turned = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -1).toArray()
@@ -42,15 +42,14 @@ describe('a clip that is asked for before it has arrived', () => {
       )
       coming.delete(name)
     }
-    const idle = catalog === GLB_CLIPS ? IDLE : VRMA_CLIPS.idle_loop
-    arrive(idle)
+    arrive(IDLE)
 
     const state = initializeAnimationState()
-    setupAnimationState(state, actions, mixer, avatar, catalog, {
+    setupAnimationState(state, actions, mixer, IDLE, {
       awaits: (name) => coming.has(name),
       hurry: (name) => hurried.push(name)
     })
-    initializeDefaultAnimation(state, state.currentPersonality, idle)
+    initializeDefaultAnimation(state, IDLE)
 
     /** Draws frames for that long, and looks in each of them that the avatar is not in the pose it was modelled in. */
     const wait = (ms: number) => {
@@ -67,8 +66,8 @@ describe('a clip that is asked for before it has arrived', () => {
       hurried,
       wait,
       fail: ({ name }: AnimationClip) => coming.delete(name),
-      ask: (clip: AnimationClip, immediate = true) => startPerformance(state, { clip, immediate, blendTime: 200 }, 0),
-      greet: () => startPerformance(state, { clip: Waving, immediate: true, givesWay: true, blendTime: 200 }, 0),
+      ask: (clip: AnimationClip, immediate = true) => startPerformance(state, { clip, immediate, blendTime: 200 }),
+      greet: () => startPerformance(state, { clip: Waving, immediate: true, givesWay: true, blendTime: 200 }),
       playing: () => state.currentClip?.name
     }
   }
@@ -181,7 +180,7 @@ describe('a clip that is asked for before it has arrived', () => {
     const { ask, wait, arrive, playing } = standing()
     arrive(Clapping)
     // Another avatar's clip: a cue may name any
-    ask(VRMA_CLIPS.pose as AnimationClip, false)
+    ask(VRMA_CLIPS.pose, false)
     ask(Clapping, false)
     wait(FRAME_MS)
     expect(playing()).toBe('Clapping')
@@ -194,35 +193,5 @@ describe('a clip that is asked for before it has arrived', () => {
     arrive(Waving)
     wait(500)
     expect(playing()).toBe(IDLE.name)
-  })
-
-  it('is chosen for its kind before a loaded clip of another kind, but after a loaded one of the same', () => {
-    const early = standing()
-    early.arrive(Clapping)
-    startPerformance(early.state, { category: 'expression', immediate: true }, 0)
-    expect(early.hurried).toEqual(['Surprised'])
-    expect(early.playing()).toBe(IDLE.name)
-
-    const later = standing()
-    later.arrive(Thinking)
-    startPerformance(later.state, { category: 'expression', immediate: true }, 0)
-    expect(later.hurried).toEqual([])
-    expect(later.playing()).toBe('Thinking')
-  })
-
-  it('is chosen before standing where an avatar has no clip of the kind at all', () => {
-    const { state, hurried, playing } = standing(VRMA_CLIPS as Record<string, AnimationClip>)
-    startPerformance(state, { category: 'expression', immediate: true }, 0)
-    expect(hurried).toEqual(['surprise_greet'])
-    expect(playing()).toBe('idle_loop')
-  })
-
-  it('is not what idle variety changes to', () => {
-    const { state, wait, playing, hurried } = standing()
-    state.cyclingState.cyclingEnabled = true
-    state.cyclingState.cycleInterval = 100
-    wait(3000)
-    expect(playing()).toBe(IDLE.name)
-    expect(hurried).toEqual([])
   })
 })

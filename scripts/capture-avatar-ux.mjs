@@ -22,18 +22,19 @@ try {
   await page.screenshot({ path: join(outputDir, 'web-first-run-onboarding.png') })
 
   await page.getByRole('button', { name: 'Continue', exact: true }).click()
-  await page.getByText('Nothing here yet. Say hello, or type below.').waitFor({ timeout: 10_000 })
+  await page.getByText(/Say hello, or type below\.$/).waitFor({ timeout: 10_000 })
   await page.screenshot({ path: join(outputDir, 'web-chat-main.png') })
 
   const chatInput = page.getByPlaceholder('Type your message here...')
   await chatInput.fill('Hello, what can you help me with?')
   await chatInput.press('Enter')
-  await page.getByText('Assistant', { exact: true }).first().waitFor({ timeout: 30_000 })
+  // The first bubble is the visitor's, the second the reply.
+  await page.locator('[data-chat-text]').nth(1).waitFor({ timeout: 30_000 })
   await page.waitForTimeout(750)
   await page.screenshot({ path: join(outputDir, 'web-chat-reply.png') })
 
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
-  const dialog = page.getByRole('dialog', { name: 'Connection settings' })
+  const dialog = page.getByRole('dialog', { name: 'Settings', exact: true })
   await dialog.waitFor({ timeout: 10_000 })
   await page.screenshot({ path: join(outputDir, 'web-settings-overview.png') })
 
@@ -66,7 +67,7 @@ try {
   await page.getByRole('button', { name: 'Cancel', exact: true }).first().click()
   await page.unrouteAll({ behavior: 'wait' })
 
-  await page.getByLabel('Character').selectOption({ label: 'Aria' })
+  await page.getByRole('radio', { name: 'Aria', exact: true }).check()
   const personality = page.getByLabel('Conversation and motion style')
   await personality.selectOption('thoughtful')
   await page.waitForFunction(() => document.getElementById('settings-personality')?.value === 'thoughtful')
@@ -75,9 +76,10 @@ try {
   if (selectedPersonality !== 'thoughtful') throw new Error(`Personality selector did not update: ${selectedPersonality}`)
   await page.screenshot({ path: join(outputDir, 'web-settings-avatar-personality.png') })
 
-  await page.getByLabel('Speech engine').scrollIntoViewIfNeeded()
-  await page.getByLabel('Speech engine').selectOption('remote')
-  const voiceId = page.getByLabel('Backend voice ID (optional)')
+  const kind = page.getByLabel('Kind of voice')
+  await kind.scrollIntoViewIfNeeded()
+  await kind.selectOption('remote')
+  const voiceId = page.getByLabel('Voice', { exact: true })
   await voiceId.fill('coral')
   await voiceId.scrollIntoViewIfNeeded()
   await page.screenshot({ path: join(outputDir, 'web-settings-voice-remote.png') })

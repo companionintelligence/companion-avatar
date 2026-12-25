@@ -1,9 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { defaultEmoteConfig } from './configs/emoteConfig'
-import { applyEmotion, initializeEmoteState } from './emoteService'
+import { applyEmotion, emoteUpdate, initializeEmoteState, resetEmoteState } from './emoteService'
 import { updateBlinking } from './modules/blinkingService'
-import { updateFacialTicks } from './modules/facialTicksService'
 import type { EmoteState } from './emoteTypes'
 
 // Drive time deterministically by controlling performance.now().
@@ -82,6 +81,8 @@ describe('updateBlinking — deterministic blink cycle', () => {
     const s = freshState()
     applyEmotion(s, 'sleep') // eyeBlinkLeft/Right 1, eyesClosed 0.6
     s.blinkState.nextBlinkTime = 1000
+    emoteUpdate(s, 2, defaultEmoteConfig) // long enough for all of it to have come on
+    expect(s.targets.eyeBlinkLeft).toBe(1)
 
     // Blink start: the sine is 0 here, which must not open lids that sleep holds closed.
     setNow(1000)
@@ -98,45 +99,30 @@ describe('updateBlinking — deterministic blink cycle', () => {
     expect(s.targets.eyesClosed).toBe(0.6)
   })
 
-  it('bails out safely when there is no targets object', () => {
+  it('runs to its end when everything else is stopped', () => {
     const s = freshState()
-    ;(s as unknown as { targets: undefined }).targets = undefined
-    expect(() => updateBlinking(s, 0.016, defaultEmoteConfig)).not.toThrow()
-  })
-})
-
-describe('updateFacialTicks — deterministic tick advance', () => {
-  it('does not throw and keeps tick targets within [0, intensity]', () => {
-    const s = freshState()
-    // Random is used for target selection + probability; pin it for determinism.
-    vi.spyOn(Math, 'random').mockReturnValue(0)
-
-    // Pick a time where sin(t / frequency) is clearly positive.
-    setNow(defaultEmoteConfig.tick.frequency * (Math.PI / 2))
-    expect(() => updateFacialTicks(s, 0.016, defaultEmoteConfig)).not.toThrow()
-
-    if (s.tickState.currentTick) {
-      const v = s.targets[s.tickState.currentTick] ?? 0
-      expect(v).toBeGreaterThanOrEqual(0)
-      expect(v).toBeLessThanOrEqual(defaultEmoteConfig.tick.intensity)
-    }
+    s.blinkState.nextBlinkTime = 1000
+    setNow(1000)
+    updateBlinking(s, 0.016, defaultEmoteConfig)
+    setNow(1075)
+    updateBlinking(s, 0.016, defaultEmoteConfig)
+    resetEmoteState(s)
+    setNow(1100)
+    updateBlinking(s, 0.016, defaultEmoteConfig)
+    expect(s.targets.eyeBlinkLeft).toBeGreaterThan(0.5)
+    setNow(1151)
+    updateBlinking(s, 0.016, defaultEmoteConfig)
+    expect(s.targets.eyeBlinkLeft).toBe(0)
   })
 
-  it('clears the active tick when the tick value collapses to ~0', () => {
+  it('closes the lids of a VRM as well', () => {
     const s = freshState()
-    vi.spyOn(Math, 'random').mockReturnValue(0)
-    s.tickState.currentTick = 'browDownLeft'
-
-    // sin(0) = 0 → tickValue ≤ 0.01 → currentTick cleared.
-    setNow(0)
-    updateFacialTicks(s, 0.016, defaultEmoteConfig)
-
-    expect(s.tickState.currentTick).toBeNull()
-  })
-
-  it('bails out safely when there is no targets object', () => {
-    const s = freshState()
-    ;(s as unknown as { targets: undefined }).targets = undefined
-    expect(() => updateFacialTicks(s, 0.016, defaultEmoteConfig)).not.toThrow()
+    s.vrm = {} as never
+    s.blinkState.nextBlinkTime = 1000
+    setNow(1000)
+    updateBlinking(s, 0.016, defaultEmoteConfig)
+    setNow(1075)
+    updateBlinking(s, 0.016, defaultEmoteConfig)
+    expect(s.targets.eyeBlinkLeft).toBeGreaterThan(0.9)
   })
 })

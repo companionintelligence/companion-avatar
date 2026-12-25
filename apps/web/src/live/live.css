@@ -1,7 +1,7 @@
 .live-stories {
   position: relative;
   width: 100%;
-  height: 100dvh;
+  height: 100%;
   isolation: isolate;
   overflow: hidden;
   color: #fff9eb;
@@ -102,12 +102,19 @@
   width: 19px;
   height: 19px;
 }
-.live-stories button:hover,
 .live-tools button[aria-pressed='true'] {
   color: #081e25;
   background: #ffe7bc;
 }
-.live-stories button:disabled {
+/* A finger leaves its :hover behind, and what it tapped last would look as if it were on. */
+@media (hover: hover) {
+  .live-stories button:hover {
+    color: #081e25;
+    background: #ffe7bc;
+  }
+}
+.live-stories button:disabled,
+.live-stories button[aria-disabled='true'] {
   opacity: 0.6;
   cursor: default;
 }
@@ -267,9 +274,15 @@
   color: #f2f8fa;
   min-height: 44px;
 }
-.live-tools button:is(:hover, [aria-pressed='true'], [aria-expanded='true']) {
+.live-tools button:is([aria-pressed='true'], [aria-expanded='true']) {
   background: #72ddd4;
   color: #05141c;
+}
+@media (hover: hover) {
+  .live-tools button:hover {
+    background: #72ddd4;
+    color: #05141c;
+  }
 }
 @media (max-width: 460px) {
   .live-brand {

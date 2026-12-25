@@ -16,9 +16,9 @@ import {
  * barge-in stops mid-utterance.
  *
  * Real app, offline directed-responses mode. Hard assertions: a short multi-turn Q&A
- * (each turn adds an assistant bubble) and a barge-in turn ("wait", routed through
- * shouldTriggerBargeIn → agent.actions.triggerBargein()) sent while a reply is still
- * streaming, which the app answers, cuts the reply off at, and survives. The strict
+ * (each turn adds an assistant bubble) and a barge-in turn ("wait", which is an order to
+ * stay put) sent while a reply is still streaming, which the app answers, cuts the reply
+ * off at, and survives. The strict
  * "barge-in halts the speech and visemes mid-flight" and "facial expression changes
  * between turns" assertions live in the skipped test — they read ref-held service
  * state the app never surfaces.
@@ -28,11 +28,12 @@ import {
  * The barge-in needs a reply that is still streaming when "wait" lands. The directed
  * adapter streams one sentence every 200 ms, and the stock replies are at most three
  * sentences, so they finish ~400 ms after they start: too tight to barge into
- * reliably. This lesson streams for ~2 s, and the barge-in gets a known answer.
+ * reliably. This lesson streams for ~2 s. The avatar answers "wait" itself, without a
+ * model, with a line of `ACKNOWLEDGEMENTS.stay` (core's stage/stageReplies.ts).
  */
 const LESSON_PROMPT = 'Walk me through the lesson'
 const LESSON_LAST_SENTENCE = 'That is the whole lesson.'
-const BARGE_IN_REPLY = 'Of course, we can pause the lesson here.'
+const BARGE_IN_REPLY = 'I’ll wait here.'
 const LESSON_SCRIPT: DirectedTriggerGroup[] = [
   {
     triggers: [LESSON_PROMPT.toLowerCase()],
@@ -53,9 +54,7 @@ const LESSON_SCRIPT: DirectedTriggerGroup[] = [
         ].join(' ')
       }
     ]
-  },
-  // "wait" is also a barge-in phrase (shouldTriggerBargeIn).
-  { triggers: ['wait'], responses: [{ id: 'l4-barge-in', response: BARGE_IN_REPLY }] }
+  }
 ]
 
 test.describe('L4 · education (tutor turn-taking + barge-in)', () => {
@@ -83,8 +82,7 @@ test.describe('L4 · education (tutor turn-taking + barge-in)', () => {
     await serveDirectedReplies(page, LESSON_SCRIPT)
     const { errors } = await bootApp(page)
 
-    // Start the lesson, then barge in while it is still streaming. "wait" is both a
-    // barge-in phrase and a directed trigger, so the turn interrupts and gets a reply.
+    // Start the lesson, then barge in while it is still streaming.
     await sendAndAwaitReplyStart(page, LESSON_PROMPT)
     const transcript = await bargeIn(page, 'wait')
 

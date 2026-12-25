@@ -1,3 +1,4 @@
+import { distance } from '@ci-avatar/engine/walk'
 import { useFrame } from '@react-three/fiber'
 import { Suspense, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
@@ -10,6 +11,7 @@ import { ORB_BILLBOARD_VERTEX, ORB_SHADE_FRAGMENT } from './orbShaders'
 import { createOrbUniforms, ORB_BLENDING } from './orbUniforms'
 import { OrbVoice } from './orbVoice'
 import { ConversationStatusState } from '../../../../services/conversation/conversationStatus'
+import { director, onStageEvent, sight } from '../../../../services/stage'
 import { talkAnalyser } from '../../../../services/talk/talkService'
 import { setVoicePosition } from '../../../../services/tts/audioGraph'
 import type { useTTSService } from '../../../../services/tts/ttsService'
@@ -107,6 +109,14 @@ export function OrbAvatar({
   const Body = ORB_BODIES[body]
   const size = own * THREE.MathUtils.clamp(1.4 * cameraDistance, 1, LARGEST)
   const motion = useMemo(() => new OrbMotion(), [])
+  // A light has nothing to wave or smile with, and flares up instead. On a stage a tap on it asks for that, too.
+  useEffect(
+    () =>
+      onStageEvent((event) => {
+        if (['perform', 'feel', 'met'].includes(event.type)) motion.poke()
+      }),
+    [motion]
+  )
   const voice = useMemo(() => new OrbVoice(), [])
   const uniforms = useMemo(() => createOrbUniforms(palette), [palette])
   const shadeUniforms = useMemo(() => ({ uShade: { value: shade }, uOpacity: uniforms.uOpacity }), [shade, uniforms])
@@ -172,6 +182,19 @@ export function OrbAvatar({
     const textSpeaking = !analyser && Boolean(info?.text) && elapsed < (info?.duration ?? 0) + SPEECH_TAIL_SECONDS
     const speaking = Boolean(audio?.isSpeaking) || textSpeaking
     const energy = audio?.isSpeaking ? audio.energy : textSpeaking ? syllablePulse(elapsed) : 0
+
+    // Where somebody else would hold a palm out, a hand meets the light itself, on the visitor's side of it.
+    const { palm, position } = director
+    const { visitor } = sight
+    const near = (TOUCH_RADIUS * size * sight.size) / Math.max(TOUCH_RADIUS, distance(position, visitor))
+    sight.palm =
+      palm && palm.way !== 'up'
+        ? {
+            x: position.x + (visitor.x - position.x) * near,
+            y: ORB_CENTRE_HEIGHT * sight.size,
+            z: position.z + (visitor.z - position.z) * near
+          }
+        : undefined
 
     const status = ConversationStatusState.get().status
     const frame = motion.step(

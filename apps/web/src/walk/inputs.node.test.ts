@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { gripStops, inputHint } from './inputs'
+import { gripStops, inputHint, pointerMissing } from './inputs'
 
 const pad: Parameters<typeof inputHint>[0] = {
   targetRayMode: 'tracked-pointer',
@@ -19,4 +19,11 @@ test('grip is an explicit controller shortcut only when placed and tracking', ()
   expect(gripStops(pad, true, false)).toBe(false)
   expect(gripStops({ ...pad, targetRayMode: 'gaze' }, true, true)).toBe(false)
   expect(inputHint({ ...pad, targetRayMode: 'screen' })).toBe('Aim and select')
+})
+test('a headset without a ray gets a word of help, and a phone waits for a finger', () => {
+  expect(pointerMissing(undefined, 9000, 'world-space')).toBe(false)
+  expect(pointerMissing(1000, 2000, 'world-space')).toBe(false)
+  expect(pointerMissing(1000, 9000, 'world-space')).toBe(true)
+  expect(pointerMissing(1000, 9000, undefined)).toBe(true)
+  expect(pointerMissing(1000, 9000, 'screen-space')).toBe(false)
 })

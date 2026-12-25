@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
@@ -60,12 +60,11 @@ describe('Rocketbox clip catalogues', () => {
     expect(getGreetClip(ROCKETBOX_MALE_CLIPS).name).toBe('rocketbox-male-wave')
   })
 
-  it('waves when it is tapped, because the set has no action. The others do have one', () => {
+  it('waves when it is tapped, because the set has no other gesture. The others answer with one of theirs', () => {
     expect(getClipForTap(ROCKETBOX_FEMALE_CLIPS)?.name).toBe('rocketbox-female-wave')
     expect(getClipForTap(ROCKETBOX_MALE_CLIPS)?.name).toBe('rocketbox-male-wave')
-    for (const catalog of [VRMA_CLIPS, GLB_CLIPS, FEMININE_GLB_CLIPS]) {
-      expect(getClipForTap(catalog)?.category).toBe('action')
-    }
+    expect(getClipForTap(VRMA_CLIPS)?.category).toBe('action')
+    for (const catalog of [GLB_CLIPS, FEMININE_GLB_CLIPS]) expect(getClipForTap(catalog)?.category).toBe('gesture')
   })
 
   it('takes the durations of the Rocketbox clips from the loaded animations', () => {
@@ -76,13 +75,10 @@ describe('Rocketbox clip catalogues', () => {
 })
 
 describe('Rocketbox picker entries', () => {
-  const rocketbox = Object.entries(AvatarOptions).filter(([, source]) => isRocketboxAvatar(source))
-
-  it('are twelve avatars, each a file the app packs', () => {
-    expect(rocketbox).toHaveLength(12)
-    for (const [name, source] of rocketbox) {
-      expect(existsSync(`${ASSETS}${source.slice('/assets/'.length)}`), name).toBe(true)
-    }
+  it('are the avatars in their folder, all of them', () => {
+    const sources = Object.values(AvatarOptions).filter(isRocketboxAvatar)
+    const files = readdirSync(`${ASSETS}avatars/rocketbox`).filter((file) => file.endsWith('.glb'))
+    expect(sources.sort()).toEqual(files.map((file) => `/assets/avatars/rocketbox/${file}`).sort())
   })
 
   it('are told apart from the built-in avatars', () => {
