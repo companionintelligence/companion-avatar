@@ -61,7 +61,12 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
-export const People: Story = {}
+export const People: Story = {
+  args: { duet: true },
+  play: async ({ canvasElement }) => {
+    await expect(await within(canvasElement).findByRole('link', { name: /Two voices/ })).toHaveAttribute('href', '?duet=1')
+  }
+}
 
 export const Moves: Story = { beforeEach: at('moves') }
 

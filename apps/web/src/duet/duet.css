@@ -1,0 +1,217 @@
+.duet {
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+  color-scheme: dark;
+  background: #081a1e;
+  color: #eaf4ef;
+  padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
+    max(1.5rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+  text-align: left;
+  line-height: 1.45;
+}
+.duet > header,
+.duet-body {
+  width: min(100%, 1540px);
+  margin: auto;
+}
+.duet > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.9rem;
+  border-bottom: 1px solid #264447;
+  padding-bottom: 0.65rem;
+  margin-bottom: clamp(0.9rem, 2vw, 2rem);
+}
+.duet > header span {
+  color: #ffc391;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.duet > header a,
+.duet summary,
+.duet-transport button,
+.duet-cast button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  font-weight: 700;
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+.duet :focus-visible {
+  outline: 3px solid #a1f2c8;
+  outline-offset: 2px;
+}
+.duet-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(20rem, 28vw, 26rem);
+  align-items: start;
+  gap: clamp(1.5rem, 3vw, 3rem);
+}
+.duet-body section {
+  min-width: 0;
+}
+.duet-stage {
+  aspect-ratio: 16/9;
+  position: relative;
+  overflow: hidden;
+  background: #133437;
+  border-radius: 0.8rem;
+}
+.duet-stage p {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #133437;
+  margin: 0;
+}
+.duet-transport {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin: 1rem 0;
+  min-height: 3.6rem;
+}
+.duet-transport span {
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+.duet-transport button {
+  background: #a4e6cd;
+  color: #082222;
+  padding: 0.65rem 1rem;
+  flex: none;
+}
+.duet button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.duet button:enabled:hover {
+  border-color: #b0ffdf;
+}
+.duet .cinema-note,
+.duet-body section:nth-child(2) p {
+  color: #b9cfcd;
+}
+.duet h1 {
+  font-size: clamp(1.7rem, 2.8vw, 2.6rem);
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  margin: 0;
+}
+.duet-body section:nth-child(2) p {
+  margin: 0.5rem 0 1rem;
+  font-size: 0.92rem;
+}
+.duet fieldset,
+.duet ol {
+  min-width: 0;
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+.duet label {
+  display: grid;
+  gap: 0.35rem;
+  font-weight: 600;
+  font-size: 0.8rem;
+  color: #d5e3df;
+  min-width: 0;
+}
+.duet select,
+.duet input,
+.duet-cast button {
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  background: #123235;
+  color: #edf6f0;
+  border-radius: 0.5rem;
+  border: 1px solid #476567;
+  min-height: 44px;
+  padding: 0.45rem;
+}
+.duet-cast {
+  display: grid;
+  grid-template-columns: 1fr 44px 1fr;
+  align-items: end;
+  gap: 0.5rem;
+  margin: 1rem 0;
+}
+.duet-cast button {
+  grid-column: 2;
+  grid-row: 1;
+}
+.duet-cast label:last-of-type {
+  grid-column: 3;
+}
+.duet ol {
+  list-style: none;
+}
+.duet li {
+  display: grid;
+  grid-template-columns: 3.25rem minmax(0, 1fr);
+  border-top: 1px solid #254348;
+  gap: 0.2rem;
+  padding: 0.8rem 0.35rem;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+.duet li b,
+.duet details a {
+  color: #98edce;
+}
+.duet li[data-part='1'] b {
+  color: #ffc391;
+}
+.duet li[aria-current] {
+  background: #1d4244;
+  border-radius: 0.35rem;
+}
+.duet details {
+  font-size: 0.875rem;
+  border-top: 1px solid #254348;
+}
+.duet summary::-webkit-details-marker {
+  display: none;
+}
+.duet details[open] summary svg {
+  transform: rotate(90deg);
+}
+.duet details label {
+  margin-top: 1rem;
+}
+.duet [role='alert'] {
+  color: #ffc29c;
+}
+@media (max-width: 850px) {
+  .duet-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
+  }
+  .duet-transport {
+    gap: 0.65rem;
+  }
+}
+@media (max-width: 420px) {
+  .duet-transport {
+    flex-wrap: wrap;
+  }
+  .duet > header span {
+    display: none;
+  }
+}
+
+/* A 32 px step keeps both 16:9 dimensions even for H.264 at 1x and 2x. */
+@supports (width: round(down, 100%, 32px)) {
+  .duet-stage {
+    width: round(down, 100%, 32px);
+    margin-inline: auto;
+  }
+}

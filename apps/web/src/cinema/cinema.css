@@ -1,0 +1,69 @@
+.cinema-tool {
+  display: grid;
+  gap: 0.55rem;
+  min-width: 0;
+}
+.cinema-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.cinema-tool .cinema-actions :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.55rem 0.9rem;
+  min-height: 44px;
+  border: 1px solid #8cb1ab80;
+  border-radius: 0.6rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 650;
+  cursor: pointer;
+  text-decoration: none;
+}
+.cinema-tool .cinema-actions a {
+  background: #a4e6cd;
+  color: #062e2d;
+}
+.cinema-tool .cinema-actions button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.cinema-tool .cinema-actions button:enabled:hover {
+  background: #80dec51c;
+}
+.cinema-tool .cinema-actions a:hover {
+  background: #c5f9e6;
+}
+.cinema-tool .cinema-actions :focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+.cinema-note {
+  margin: 0;
+  line-height: 1.5;
+  font-size: 0.82rem;
+  color: inherit;
+  text-wrap: pretty;
+}
+.cinema-tool video {
+  width: 100%;
+  display: block;
+  border-radius: 0.65rem;
+}
+
+.cinema-tool .cinema-actions select {
+  width: auto;
+  min-height: 44px;
+  padding: 0 0.65rem;
+  font: inherit;
+  font-size: 0.87rem;
+  background: #102e32;
+  color: #f2fffc;
+  border: 1px solid #638885;
+  border-radius: 0.6rem;
+}

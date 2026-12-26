@@ -68,7 +68,9 @@ export interface OrbAvatarProps {
   mounted?: boolean
   /** The `orb:` source that chose this avatar. */
   source: string
-  ttsService?: ReturnType<typeof useTTSService>
+  ttsService?: {
+    actions: Pick<ReturnType<typeof useTTSService>['actions'], 'getAnalyser' | 'getCurrentSpeechInfo' | 'getSpeechTimings'>
+  }
   /** Called once the orb is placed, with a camera target and position, exactly as AvatarModel does for a head. */
   onHeadLocated?: (target: [number, number, number], position: [number, number, number]) => void
   cameraDistance?: number

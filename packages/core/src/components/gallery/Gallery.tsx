@@ -10,6 +10,8 @@ import type { SceneSpec } from '../scene/environment/scenes'
 import { GalleryState, closeGallery, openGallery } from './galleryState'
 
 export interface GalleryProps {
+  /** Only the web app mounts the two-presenter studio. */
+  duet?: boolean
   /** What the avatar answers to. */
   name?: string
   scene: SceneSpec
