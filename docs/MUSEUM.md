@@ -10,6 +10,19 @@ On the scripted tour, ask **“Give me a tour”** to visit four exhibits. Try *
 everyday life, then **“Quiz me”** and **“What’s the answer?”**. The stories are imagined. The dates and equipment
 notes below come from museums, manufacturers and contemporary documents.
 
+Choose **Exhibits** to see the hardware up close on a flat screen. Move between exhibits with the arrows,
+or pick a machine by name. Choose **Explain** to hear June. The Apple II and IBM 5110 share a table
+and have separate buttons. **Room** brings back your previous view. Use the decade menu to start a new
+conversation in another room, including the original Machine room and Bay 07. In Bay 07 try “What was a
+payroll run like?” In the Machine room try “Take the time cards to the desk.” The [console tests](../apps/web/src/SceneConsole.dom.test.tsx)
+cover the close-up controls. In a headset the camera stays with your head.
+
+The sixteen stations show seventeen computers and peripherals. The new machines are original, simplified
+Three.js models built in [the museum renderer](../packages/core/src/components/scene/environment/museum).
+The visual references included the [retro computer collection](https://sketchfab.com/HansWurschd/collections/retro-computers-03c2ea2decb443f8aabaf2c5d8039a7e)
+and [Cray-1](https://sketchfab.com/3d-models/cray-1-supercomputer-0ef677a2d6f04007a554b023126e6cb7).
+The screen contents are illustrative. “Go online” changes a screen locally. It makes no request to a website.
+
 The [museum tests](../packages/core/src/components/scene/environment/scenes/museum.node.test.ts) check these
 prompts, each stop and the start and stop commands below. The [scene tests](../packages/core/src/components/scene/environment/scenes/scenes.node.test.ts)
 check the walking routes and the names you can use after “Show me”.

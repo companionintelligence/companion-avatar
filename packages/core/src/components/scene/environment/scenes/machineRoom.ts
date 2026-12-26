@@ -25,7 +25,7 @@ const tray = {
 export const machineRoom: SceneSpec = {
   id: 'datacenter-1970s',
   label: 'Machine room',
-  about: 'Computers from 1956 to 1982',
+  about: 'Carry a reel or a stack of cards through the collection, 1956–1982.',
   room: true,
   look: {
     // The original 1.86 m presenter fills the aisle at conversational distance.
@@ -169,7 +169,7 @@ export const machineRoom: SceneSpec = {
       {
         id: 'cabinets',
         label: 'IBM 1401',
-        words: ['ibm 1401', '1401', 'mainframe', 'cabinets', 'cabinet', 'grey boxes'],
+        words: ['ibm 1401', '1401', 'mainframe', 'payroll processor', 'payroll computer', 'cabinets', 'cabinet', 'grey boxes'],
         at: [3.07, 0.8, -4.25],
         stand: { x: 2, z: -3.55 },
         size: [1.2, 1.4, 0.8],
@@ -188,7 +188,7 @@ export const machineRoom: SceneSpec = {
       {
         id: 'cards',
         label: 'Punch cards',
-        words: ['punched cards', 'deck', 'cards', 'card deck', 'stack of cards'],
+        words: ['punched cards', 'time cards', 'deck', 'cards', 'card deck', 'stack of cards'],
         portable: { home: 'ramac' },
         at: tray.at,
         stand: tray.stand,

@@ -533,9 +533,9 @@ export const ASSET_GROUPS = [
       'PolyForm Noncommercial License 1.0.0, as the rest of the app, for what is our own in them. ' +
       'The avatars in them, and the machines in the machine room, keep the terms they have in this list.',
     notes: [
-      'Night Shift (retrofutura), the kitchen, the workshop, the observatory and the record shop are rooms of our own, each with a Microsoft Rocketbox avatar (MIT) in it. The studio (none) and the machine room (datacenter-1970s) have a Companion avatar of our own in them. The machines in the machine room are made from models by museudocomputador and maxdragon (CC BY 4.0), which this list names one by one.'
+      'Night Shift (retrofutura), the kitchen, the workshop, the observatory, the record shop and the four computer history galleries are rooms of our own, each with a Microsoft Rocketbox avatar (MIT) in it. The studio (none) and the machine room (datacenter-1970s) have a Companion avatar of our own in them. The machines in the machine room are made from models by museudocomputador and maxdragon (CC BY 4.0), which this list names one by one.'
     ],
-    files: ['retrofutura', 'kitchen', 'workshop', 'observatory', 'record-shop', 'none', 'datacenter-1970s'].map(
+    files: ['retrofutura', 'kitchen', 'workshop', 'observatory', 'record-shop', 'none', 'datacenter-1970s', 'museum-1960s', 'museum-1970s', 'museum-1980s', 'museum-1990s'].map(
       (scene) => 'environments/' + scene + '/card.webp'
     )
   },

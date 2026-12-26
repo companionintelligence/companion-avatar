@@ -1,5 +1,5 @@
 import { useXR } from '@react-three/xr'
-import type { ComponentType } from 'react'
+import { lazy, type ComponentType } from 'react'
 import type { EnvironmentPreset } from '../environmentTypes'
 import { roomName } from './sceneSpec'
 import { sceneFor } from '.'
@@ -9,7 +9,12 @@ import { DatacenterDiorama } from '../DatacenterDiorama'
 import { Effects } from '../Effects'
 
 /** The rooms with a component of their own. The rest are drawn from their `baked` file, and the studio is empty. */
+const MuseumRoom = lazy(() => import('../museum/MuseumRoom').then(({ MuseumRoom }) => ({ default: MuseumRoom })))
 const rooms: Partial<Record<EnvironmentPreset, ComponentType<{ small?: boolean }>>> = {
+  'museum-1960s': () => <MuseumRoom era={0} />,
+  'museum-1970s': () => <MuseumRoom era={1} />,
+  'museum-1980s': () => <MuseumRoom era={2} />,
+  'museum-1990s': () => <MuseumRoom era={3} />,
   retrofutura: Bay07,
   'datacenter-1970s': DatacenterDiorama
 }
