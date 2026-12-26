@@ -49,6 +49,10 @@ registerServiceWorker()
  * loader never rejects, so a missing config.json just falls back to defaults.
  */
 async function page(): Promise<ReactElement> {
+  if (new URLSearchParams(location.search).has('duet')) {
+    const { Duet } = await import('./duet/Duet')
+    return <Duet />
+  }
   if (new URLSearchParams(location.search).has('walk')) {
     const { Walk } = await import('./walk/Walk')
     return <Walk />

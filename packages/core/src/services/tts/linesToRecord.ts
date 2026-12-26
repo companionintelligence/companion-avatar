@@ -5,6 +5,7 @@ import { guideSentences } from '../llm/config/guide'
 import { HEARD, saidByEveryHost, type DirectedConfig } from '../llm/config/scriptedReply'
 import { unclearReply, urgentReply } from '../llm/config/urgentReply'
 import { helpLine, movementSentences, sentencesOf } from '../stage/stageReplies'
+import { duetSources, rehearsals } from './duet'
 import { voiceSample } from './hearVoice'
 
 export interface Part {
@@ -44,6 +45,10 @@ export function linesToRecord(): Part[] {
     if (!character) continue
     const said = parts.get(character.id)?.lines ?? saidByAll()
     parts.set(character.id, { character, lines: [...new Set([...said, ...guideSentences(scene)])] })
+  }
+  for (const source of duetSources) {
+    const character = characterFor(source)!
+    parts.set(character.id, { character, lines: rehearsals.flatMap(({ lines }) => [...lines]) })
   }
   return [...parts.values()]
 }

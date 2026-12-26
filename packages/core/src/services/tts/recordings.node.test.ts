@@ -6,6 +6,7 @@ import { ScheduledSpeechSource, selectSpeechSource } from '../face/speechSource'
 import type { VisemeWeights } from '../visemes/visemeTable'
 import { linesToRecord } from './linesToRecord'
 import { recordingOf } from './recordings'
+import { duetSources, rehearsals } from './duet'
 
 /** `/assets/…` in the repository, from which every app is packed. */
 const fileOf = (url: string) => fileURLToPath(new URL('../../../../..' + url, import.meta.url))
@@ -89,7 +90,15 @@ describe('a recording', () => {
   })
 
   it('is somebody’s own voice, even for words that others say too', () => {
-    const urls = cast.map(({ character }) => recordingOf(character.id, 'Coming.')?.url)
-    expect(new Set(urls).size).toBe(cast.length)
+    const duet = new Set<string>(duetSources)
+    const distinctVoices = (speakers: typeof cast, line: string) => {
+      const urls = speakers.map(({ character }) => recordingOf(character.id, line)?.url)
+      expect(urls).not.toContain(undefined)
+      expect(new Set(urls).size).toBe(speakers.length)
+    }
+    distinctVoices(cast.filter(({ character }) => !duet.has(character.source)), 'Coming.')
+    const pairings = cast.filter(({ character }) => duet.has(character.source))
+    expect(pairings).toHaveLength(duet.size)
+    for (const { lines } of rehearsals) for (const line of lines) distinctVoices(pairings, line)
   })
 })

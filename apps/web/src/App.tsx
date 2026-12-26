@@ -511,6 +511,7 @@ export const App = () => {
         <ConsentSheet generatedNotice={modelAnswers} />
       </main>
       <Gallery
+        duet
         name={avatarName}
         scene={sceneFor(scene?.id)}
         scripted={llmSettings.llm_provider === 'script'}
