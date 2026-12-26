@@ -36,3 +36,9 @@ The app does not generate replies or contact a voice service in this mode. A dia
 - [Playback and import tests](../apps/web/src/duet/audio.node.test.ts) exercise both actors on one speech clock, interruption, stale callbacks and invalid input.
 - [Recording tests](../packages/core/src/services/tts/recordings.node.test.ts) check each voice file and the order and timing of its mouth shapes.
 - [Gallery story](../packages/core/src/components/gallery/Gallery.stories.tsx) checks discovery from the People tab.
+
+## Save the performance
+
+Choose **Export video** and keep the tab visible. The app replays the scene once and records the canvas and its two voice tracks. The script panel and microphone stay out of the file. Review the result under the stage, then choose **Save MP4** or **Save WebM**. Available formats depend on the browser. Frame rates are capture targets. The hardware and scene determine the recorded frame rate.
+
+Keep the tab open until the download completes. Stopping playback, hiding the page or choosing **Cancel export** discards the unfinished take. A failed MP4 export offers a WebM retry when the browser supports it. See the [capture tests](../apps/web/src/cinema/record.dom.test.ts) for cancellation, media cleanup, duration limits and file finalization.
