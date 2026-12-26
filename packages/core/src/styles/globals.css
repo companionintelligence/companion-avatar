@@ -348,12 +348,6 @@
     width: auto;
     max-width: none;
   }
-  /* The box is not in the middle there, and over the button beside it there is room. */
-  .viewport-container:not(.controls-open, :has(> .move-panel)) .ai-label {
-    left: 0;
-    max-width: calc(100vw - 2.5rem - env(safe-area-inset-left) - env(safe-area-inset-right));
-    transform: none;
-  }
 }
 .chat-composer[data-xr] {
   width: 30rem;
@@ -441,9 +435,6 @@
 .ai-label:focus-visible {
   outline: 0.125rem solid var(--ring);
   outline-offset: 0.125rem;
-}
-.chat-composer[data-xr] .ai-label {
-  font-size: 0.9rem;
 }
 .chat-box {
   position: relative;
@@ -534,6 +525,22 @@
   margin-bottom: 0.75rem;
   padding-bottom: 0.75rem;
   border-bottom: 0.0625rem solid var(--xr-glass-border);
+}
+.chat-head .session-info {
+  display: grid;
+  place-items: center;
+  color: inherit;
+  background: transparent;
+  border: none;
+  border-radius: 50%;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin: -0.5rem -0.5rem -0.5rem 0;
+  cursor: pointer;
+}
+.chat-head .session-info:hover,
+.chat-head .session-info:focus-visible {
+  background: var(--xr-glass-border);
 }
 .chat-head span {
   margin-left: auto;

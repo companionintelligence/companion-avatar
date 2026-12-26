@@ -14,11 +14,9 @@ describe('CC0 avatar sources', () => {
     }
   })
 
-  it('resolve by name through the catalog the Settings avatar box uses', () => {
+  it('does not resolve the retired online presets by name', () => {
     const catalog = { ...AvatarOptions, ...CC0_AVATAR_SOURCES }
-    expect(resolveAvatarSource('osa: Devil', catalog)).toEqual({
-      ok: true,
-      url: CC0_AVATAR_SOURCES['osa: Devil']
-    })
+    for (const name of ['osa: Devil', 'osa: Polydancer', 'osa: Rose'])
+      expect(resolveAvatarSource(name, catalog).ok).toBe(false)
   })
 })

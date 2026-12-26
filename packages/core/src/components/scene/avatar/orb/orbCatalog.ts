@@ -69,7 +69,7 @@ const ORB_DESIGNS = {
   pearl: { label: 'Pearl Orb', body: 'ball', palette: tones('#4a5761', '#8fa3ad', '#dbe8ed', '#ffffff'), shade: 0.7 },
   // The mint is the canon's colour for what is live: here, the light inside the mark.
   companion: { label: 'Companion Mark', body: 'mark', palette: { ...COMPANION_PALETTE, hot: '#58ebbf' } },
-  hologram: { label: 'Hologram', body: 'hologram', palette: { ...COMPANION_PALETTE, deep: '#0a4a58' }, shade: 0.45 },
+  hologram: { label: 'Hologram', body: 'hologram', palette: tones('#100f43', '#433db4', '#7899ff', '#e6fcff'), shade: 0.5 },
   swarm: { label: 'Swarm', body: 'swarm', palette: COMPANION_PALETTE, size: 1.4, shade: 0.8 },
   liquid: { label: 'Liquid Metal', body: 'liquid', palette: COMPANION_PALETTE }
 } as const satisfies Record<string, OrbDesign>

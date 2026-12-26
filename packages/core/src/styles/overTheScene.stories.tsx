@@ -157,8 +157,7 @@ const parts = {
 }
 
 /**
- * What is wrong with the page: parts that lie across each other, stick out of it, or cover the avatar's face. Or nobody
- * says that no person is answering, which has to be in sight whatever is open.
+ * What is wrong with the page: parts that lie across each other, stick out of it, or cover the avatar's face.
  */
 function tangles(page: Element) {
   const shown = Object.entries(parts).flatMap(([name, selector]) =>
@@ -183,11 +182,12 @@ function tangles(page: Element) {
     .filter(({ box }) => box.left < 0 || box.top < 0 || box.right > width || box.bottom > height)
     .map(({ name }) => `${name} is not all on the page`)
   const labels = shown.filter(({ name }) => name === 'AI label').length
-  if (labels !== 1) out.push(`${labels} AI labels`)
+  const galleryShown = shown.some(({ name }) => name === 'gallery')
+  if (labels !== (galleryShown ? 1 : 0)) out.push(`${labels} AI labels`)
   const pairs = [face, ...shown].flatMap((one, index) =>
     shown
       .slice(index)
-      // The label is a part of the message box, or of the gallery.
+      // The label is part of the gallery.
       .filter((other) => other !== one && !other.part.contains(one.part) && !one.part?.contains(other.part))
       .filter((other) => across(one.box, other.box))
       .map((other) => `${one.name} and ${other.name}`)

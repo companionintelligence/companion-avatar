@@ -45,15 +45,14 @@ const heightsOf = (gltf: GLTF, material: RegExp) =>
 /** What is left out: the legs in shorts, and both arms in the sleeves of a jacket. Counted in triangles. */
 const LEFT_OUT: Record<string, [part: string, triangles: number]> = {
   Rowan: ['Body_(merged)', 418],
-  Marco: ['Body_(merged)baked', 418],
   Ash: ['Wolf3D_Body', 1274],
   Cara: ['Wolf3D_Body', 1274],
   Greg: ['Wolf3D_Body', 1216],
   Brit: ['Wolf3D_Body', 1274],
   Courtney: ['Wolf3D_Body', 1270],
   Noor: ['Wolf3D_Body', 1216],
-  'Liam in silver': ['Wolf3D_Body', 1216],
-  Shanee: ['Wolf3D_Body', 1274]
+  Trevor: ['Wolf3D_Body', 1216],
+  Ashley: ['Wolf3D_Body', 1274]
 }
 
 describe('keepSkinCovered', () => {
@@ -71,7 +70,7 @@ describe('keepSkinCovered', () => {
     expect(less).toEqual(LEFT_OUT[name] ? [LEFT_OUT[name]] : [])
   })
 
-  it.each(['Rowan', 'Marco'] as const)('keeps the legs of %s where one can look in under the hem', async (name) => {
+  it.each(['Rowan'] as const)('keeps the legs of %s where one can look in under the hem', async (name) => {
     const gltf = await load(AvatarOptions[name])
     keepSkinCovered(gltf.scene)
     const hips = 1.1

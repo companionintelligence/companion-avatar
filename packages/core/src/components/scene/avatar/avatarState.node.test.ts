@@ -17,10 +17,10 @@ const FILES_BEFORE_THE_REBUILD = {
   Greg: '25-1-3_CI_model_male_Greg.glb',
   Brit: '25-1-3_CI_model_female_Brit.glb',
   Courtney: '25-1-3_CI_model_female_Courtney.glb',
-  Liam: 'LiamCES2.glb',
+  Toby: 'LiamCES2.glb',
   Noor: '25-1-3_CI_model_female_glasses_short_hair.glb',
-  'Liam in silver': 'LiamCES.glb',
-  Shanee: '25-1-3_CI_model_female_Shanee.glb',
+  Trevor: 'LiamCES.glb',
+  Ashley: '25-1-3_CI_model_female_Shanee.glb',
   Nia: 'rpm-mixamo-t-posed.glb',
   Brad: '25-1-3_CI_model_male_Brad.glb',
   Tess: 'unbranded-woman-short-hair.glb',
@@ -57,8 +57,17 @@ describe('avatarState: the stored avatar selection', () => {
   })
 
   it('keeps any other selection', async () => {
-    expect(await startingSelection(AvatarOptions.Erik)).toBe(AvatarOptions.Erik)
+    expect(await startingSelection(AvatarOptions.Lena)).toBe(AvatarOptions.Lena)
     expect(await startingSelection('https://example.com/mine.vrm')).toBe('https://example.com/mine.vrm')
     expect(await startingSelection(null)).toBe(AvatarOptions.Greg)
   })
+})
+
+it('opens a local fallback for retired models and preserves the renamed people', async () => {
+  for (const source of ['/assets/avatars/vrm/workboy.vrm', '/assets/avatars/ci-companion-teal-01.glb',
+    'https://arweave.net/gfVzs1oH_aPaHVxpQK86HT_rqzyrFPOUKUrDJ30yprs']) {
+    expect(await startingSelection(source)).toBe(AvatarOptions.Greg)
+  }
+  for (const person of [AvatarOptions.Toby, AvatarOptions.Ashley, AvatarOptions.Trevor])
+    expect(await startingSelection(person)).toBe(person)
 })

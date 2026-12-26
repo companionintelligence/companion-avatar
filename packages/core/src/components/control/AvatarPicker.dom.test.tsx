@@ -71,7 +71,7 @@ describe('AvatarPicker', () => {
     expect(shut()).toEqual(['People', 'More people', 'Illustrated'])
 
     await userEvent.click(screen.getByText('Illustrated'))
-    await userEvent.click(screen.getByRole('radio', { name: /^Kenji/ }))
+    await userEvent.click(screen.getByRole('radio', { name: /^Lena/ }))
     expect(shut()).toEqual(['People', 'More people'])
   })
 

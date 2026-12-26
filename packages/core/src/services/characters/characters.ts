@@ -155,20 +155,6 @@ export const CAST: readonly Character[] = [
       { source: AvatarOptions['Rocketbox Male 13'], name: 'Grey cardigan' },
       { source: AvatarOptions['Rocketbox Male 13 Blue'], name: 'Blue cardigan' }
     ]
-  },
-  {
-    id: 'companion',
-    source: AvatarOptions.Companion,
-    name: 'Companion',
-    role: 'Everyday helper',
-    about: 'an easygoing helper who likes a plain answer and a good question',
-    voice: { kokoro: 'am_puck', gender: 'male', accent: 'en-US' },
-    outfits: [
-      { source: AvatarOptions.Companion, name: 'Teal hoodie' },
-      { source: AvatarOptions['Companion Coral'], name: 'Coral hoodie' },
-      { source: AvatarOptions['Companion Violet'], name: 'Violet hoodie' },
-      { source: AvatarOptions['Companion Amber'], name: 'Amber hoodie' }
-    ]
   }
 ]
 
@@ -177,7 +163,7 @@ const bySource = new Map(
     [character, ...(character.outfits ?? [])].map(({ source }) => [source, character] as const)
   )
 )
-/** What the rest are called. A name like "osa: Rose" is the one to type, and Rose the one to say. */
+/** What the rest are called. The gallery and spoken command parser use the same names. */
 const names = new Map(
   Object.entries({ ...AvatarOptions, ...ORB_AVATAR_OPTIONS, ...CC0_AVATAR_SOURCES }).map(
     ([name, source]) => [source, name.replace('osa: ', '')] as const

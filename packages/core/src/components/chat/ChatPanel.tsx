@@ -1,3 +1,6 @@
+import { Info } from 'lucide-react'
+import { openSafety } from '../../services/safety/aiNotice'
+import { useAnswerNotice } from '../../services/llm/useModelAnswers'
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useXRLayout } from '../../utils/useXRLayout'
 
@@ -43,6 +46,7 @@ export const ChatPanel = ({ messages, characterName, startCollapsed = false, mak
   useEffect(() => onVisibilityChange?.(open), [open, onVisibilityChange])
 
   // The end stays in view until the reader scrolls back. Opening the log and speaking go to the end again.
+  const notice = useAnswerNotice()
   const spoken = messages.filter((message) => message.isUser).at(-1)?.id
   useLayoutEffect(() => {
     atEnd.current = true
@@ -76,6 +80,16 @@ export const ChatPanel = ({ messages, characterName, startCollapsed = false, mak
             <span role="status" aria-label={`Session: ${activationStateLabel(activationState)}`}>
               Session: {activationStateLabel(activationState)}
             </span>
+            <button
+              className="session-info"
+              type="button"
+              aria-label="About this session"
+              aria-haspopup="dialog"
+              title={notice}
+              onClick={openSafety}
+            >
+              <Info size={16} aria-hidden />
+            </button>
           </div>
           {/* The history scrolls, so it takes keyboard focus: without it a keyboard user cannot
               scroll back (axe: scrollable-region-focusable). */}

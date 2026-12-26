@@ -174,7 +174,22 @@ void main() {
   shown *= mix(1.0, 0.75, out_);
 
   float room = aLook.z * uRoom * mix(0.55, 1.0, clamp(1.6 * facing, 0.0, 1.0));
-  shine(p, light, room * mix(0.55, 1.35, clamp(light, 0.0, 1.0)), shown * clamp(0.1 + 1.6 * light, 0.0, 1.0));
+  // Keep both sides of the face readable. Project a warm bounce from the left
+  // and a narrow cyan edge from the right in the original, undeformed space.
+  float plane = smoothstep(-0.052, -0.008, rest.z);
+  float skin = held * plane * front;
+  float trace = 0.5 + 0.5 * cos(1500.0 * rest.y + 2.0 * uFlow);
+  float gain = clamp(0.85 * light + 0.08 * skin, 0.0, 1.1);
+  shine(p, gain, room * mix(0.7, 1.35, clamp(light, 0.0, 1.0)), shown * clamp(0.22 + 1.5 * light, 0.0, 1.0));
+  vec3 rose = mix(vec3(0.084, 0.014, 0.21), vec3(1.0, 0.42, 0.48), gain);
+  float keySide = smoothstep(-0.03, 0.046, -rest.x - 0.009 * n.x);
+  vec3 pixel = mix(vColour.rgb, rose * vColour.a, skin * keySide * 0.91);
+  float edgeLight = smoothstep(0.1, 0.98, n.x) * (0.24 + 0.6 * rim);
+  pixel += vec3(0.05, 0.49, 0.69) * edgeLight * vColour.a;
+  // Luminous traces fall away below the collar instead of crossing her lips.
+  float grid = pow(max(0.0, sin(rest.x * 252.0 + rest.y * 53.0)), 18.0);
+  pixel += vec3(0.15, 0.65, 0.88) * grid * (1.0 - held) * vColour.a;
+  vColour.rgb = pixel * (0.91 + 0.12 * trace);
 }
 `
 
@@ -199,6 +214,11 @@ void main() {
   vec3 d = texelFetch(uStrands, ivec2(min(i + 2, last), int(strand)), 0).xyz;
   vec3 rest = 0.5 * (2.0 * b + (c - a) * f + (2.0 * a - 5.0 * b + 4.0 * c - d) * f * f + (3.0 * b - a - 3.0 * c + d) * f * f * f);
   vec3 along3 = normalize(0.5 * ((c - a) + 2.0 * (2.0 * a - 5.0 * b + 4.0 * c - d) * f + 3.0 * (3.0 * b - a - 3.0 * c + d) * f * f) + 1e-5);
+  // A sloping bob. The projected strands turn in at the jaw on one side.
+  float end = -0.118 - 0.245 * rest.x;
+  float fringe = smoothstep(end - 0.012, end + 0.016, rest.y);
+  rest.x += 0.011 * smoothstep(0.025, 0.105, rest.y);
+  rest.x *= 1.0 - 0.12 * (1.0 - smoothstep(end, end + 0.052, rest.y));
   vec3 p = pose(rest);
 
   float tip = smoothstep(0.5, 1.0, along);
@@ -228,7 +248,10 @@ void main() {
   light += 0.2 * scan(rest.y) + 0.45 * wave;
   float dark = hidden(p, eye);
   float shown = mix(1.0, 0.06, dark) * (1.0 - 0.75 * tip * (1.0 - stray)) * mix(1.0, sin(3.14 * life), stray);
-  shine(p, light, 0.0011 + 0.0007 * light, shown * clamp(0.15 + 1.2 * light, 0.0, 1.0));
+  shine(p, light, 0.0013 + 0.0008 * light, fringe * shown * clamp(0.27 + 1.2 * light, 0.0, 1.0));
+  vec3 fibre = mix(vec3(0.98, 0.09, 0.42), vec3(0.005, 0.78, 1.0), smoothstep(-0.09, 0.065, rest.x));
+  float ribbon = pow(0.5 + 0.5 * sin(strand * 14.1), 6.0);
+  vColour.rgb = vColour.rgb * 0.47 + fibre * vColour.a * (0.14 + 0.83 * light + 0.37 * ribbon);
 }
 `
 
@@ -283,6 +306,8 @@ void main() {
   vec3 eye = viewer();
   shown *= smoothstep(0.0, 0.3, dot(normalize(eye - p), uTurn * vec3(0.2 * side, 0.0, 1.0)));
   shine(p, light, metres, shown);
+  if (kind > 1.5 && kind < 4.5)
+    vColour.rgb = mix(vec3(0.025, 0.43, 0.98), vec3(0.55, 1.0, 1.0), smoothstep(0.4, 1.15, light)) * vColour.a;
   if (kind > 4.5) vColour = vec4(0.0008, 0.004, 0.006, 0.9) * vColour.a;
 }
 `

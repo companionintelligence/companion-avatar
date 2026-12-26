@@ -35,6 +35,20 @@ const canonical = join(repoRoot, 'assets')
 // Media subtrees that live in the shared source and get packed into each app.
 const MEDIA = ['avatars', 'animations', 'environments', 'voices']
 const leftOut = new Set(UNPLAYED.map((file) => join(canonical, 'animations', file)))
+// Retain rig fixtures in source for importer regressions but exclude retired avatars from every app package.
+for (const file of [
+  'avatars/vrm/workboy.vrm',
+  'avatars/vrm/erik.vrm',
+  'avatars/vrm/yuki.vrm',
+  'avatars/vrm/casualman.vrm',
+  'avatars/vrm/scout.vrm',
+  'avatars/vrm/maya.vrm',
+  'avatars/vrm/kenji.vrm',
+  'avatars/ci-companion-teal-01.glb',
+  'avatars/ci-companion-coral-01.glb',
+  'avatars/ci-companion-violet-01.glb',
+  'avatars/ci-companion-amber-01.glb'
+]) leftOut.add(join(canonical, file))
 // URL-path prefix -> canonical subdir (the catalogs' paths are absolute URLs).
 const URL_PREFIX = '/assets/'
 
@@ -128,7 +142,7 @@ for (const { subtree, path, label } of CATALOGS) {
   const onDisk = listFiles(join(canonical, subtree), subtree)
   // The pictures of the avatars and scenes have names made from what they show, and tests look for each of them. The .bin
   // is what the hologram is drawn from.
-  const orphans = onDisk.filter((u) => !uniqueRefs.includes(u) && !/\.(webp|bin)$/.test(u))
+  const orphans = onDisk.filter((u) => !uniqueRefs.includes(u) && !leftOut.has(join(canonical, u.slice(URL_PREFIX.length))) && !/\.(webp|bin)$/.test(u))
   if (orphans.length) {
     console.warn(
       `[pack-assets] note: ${orphans.length} file(s) in assets/${subtree} not referenced by ` +

@@ -271,14 +271,14 @@ knows him by the title in his file and by the size of the shirt's picture, so no
 Not every avatar is a model file. Ten are drawn in code (`packages/core/src/components/scene/avatar/orb/`). They are in the
 settings like any model, and their source is a token rather than a URL.
 
-![The Green Orb, the Companion Mark, the Hologram, the Swarm and the Liquid Metal in the machine room](media/orb/drawn-avatars.jpg)
+![Companion Mark](../assets/avatars/portraits-02/orb-companion-02.webp) ![Hologram](../assets/avatars/portraits-02/orb-hologram-02.webp)
 
 | Name | Source | What it is |
 |---|---|---|
 | Green Orb | `orb:green` | a floating ball of light in CI phthalo |
 | Blue, Violet, Coral, Amber and Pearl Orb | `orb:blue` and so on | the same ball in other colours |
-| Companion Mark | `orb:companion` | the round mark of the logo as a funnel of 24 tiles, which turns, looks and blinks |
-| Hologram | `orb:hologram` | a woman's head of 14,500 points of light, who looks at the visitor, blinks and moves her lips |
+| Companion Mark | `orb:companion` | a jade desktop robot with a cream bezel, blinking eyes and a voice meter |
+| Hologram | `orb:hologram` | a projected face with a violet bob, a warm rim light and speech-driven lips |
 | Swarm | `orb:swarm` | thousands of particles in a slow current |
 | Liquid Metal | `orb:liquid` | a drop of metal that raises a crown of peaks with the voice |
 
