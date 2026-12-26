@@ -1,6 +1,8 @@
 import { Check, ChevronRight, Search, UserRound } from 'lucide-react'
 import { useId, useState } from 'react'
 
+import { NeuralHeads } from './NeuralHeads'
+import { localHeads } from '../scene/splats/localHeads'
 import { ROSTER, characterFor, portraitOf, type Choice } from '../../services/characters'
 
 // Match whole word starts. A query for “male” must not include “female”.
@@ -10,14 +12,14 @@ const words = (text: string) =>
     .toLowerCase()
     .split(/[^a-z0-9]+/)
     .filter(Boolean)
-const index = ROSTER.flatMap(({ avatars }) =>
+const index = ROSTER.flatMap(({ avatars, title }) =>
   avatars.map((avatar) => {
     const model = avatar.source.includes('/rocketbox/')
       ? 'Rocketbox ' + avatar.source.split('/').at(-1)?.split('.')[0]
       : ''
     return {
       avatar,
-      tokens: words([avatar.name, avatar.note, model].join(' '))
+      tokens: words([avatar.name, avatar.note, model, title === 'Neural heads' ? 'neural splat gsplat' : ''].join(' '))
     }
   })
 )
@@ -102,7 +104,8 @@ export function AvatarPicker({ current, host, onChoose }: AvatarPickerProps) {
   const character = characterFor(current)
   const person = character?.source ?? current
   const shelf = ROSTER.find(({ avatars }) => avatars.some(({ source }) => source === person))
-  const shown = shelf?.avatars.find(({ source }) => source === person)
+  const shown =
+    shelf?.avatars.find(({ source }) => source === person) ?? localHeads.get().find((h) => h.source === person)
   // The section of the first choice, and not of each one after it: the cards must stay where they are under a finger.
   const [open, setOpen] = useState(shelf ?? ROSTER[0])
   const [query, setQuery] = useState('')
@@ -121,7 +124,10 @@ export function AvatarPicker({ current, host, onChoose }: AvatarPickerProps) {
           )}
         </div>
       </div>
-      {host && <p>{host} is at home in this scene. Anyone else you choose takes over, until it is opened again.</p>}
+      {host && (
+        <p>{host} is at home in this scene. Anyone else you choose takes over, until it is opened again.</p>
+      )}
+      <NeuralHeads current={current} onChoose={onChoose} />
       <label className="avatar-search">
         <Search size={16} aria-hidden />
         <input

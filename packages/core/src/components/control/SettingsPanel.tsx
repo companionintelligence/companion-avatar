@@ -61,6 +61,9 @@ import {
   nobodyHere,
   setSelectedAvatarModel
 } from '../scene/avatar/avatarState'
+import { localHeads } from '../scene/splats/localHeads'
+import { LocalRoomState, restoreLocalRoom } from '../scene/splats/localRoomState'
+import { LocalRoomPicker } from './LocalRoomPicker'
 import { SCENES, sceneFor } from '../scene/environment/scenes'
 import { openScene } from '../scene/environment/scenes/openScene'
 import { GalleryRow } from '../gallery/Gallery'
@@ -187,6 +190,8 @@ const SectionHeader = ({ icon, plain, children }: { icon: ReactNode; plain?: boo
 /** The settings that show at once. Save stores them, and Cancel goes back to what they were. */
 const shownAtOnce = () => ({
   avatar: AvatarState.get(),
+  heads: localHeads.get(),
+  room: LocalRoomState.get(),
   personality: PersonalitySettingsState.get(),
   voice: TTSSettingsState.get(),
   switches: AppConfigState.get()
@@ -322,6 +327,8 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
     const was = before.current
     if (was) {
       const { selectedModel, failedModel } = was.avatar
+      restoreLocalRoom(was.room)
+      localHeads.set(was.heads)
       AvatarState.set((now) => ({ ...now, selectedModel, failedModel }))
       PersonalitySettingsState.set(was.personality)
       TTSSettingsState.set(was.voice)
@@ -441,6 +448,8 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
     setPersonalityPreference('friendly')
     AppConfigState.set((now) => ({ ...initialAppConfig, microphone: now.microphone }))
     keepSwitches()
+    localHeads.set([])
+    restoreLocalRoom()
     forgetChosenAvatar()
     onClose()
   }, [onClose])
@@ -764,8 +773,10 @@ export const SettingsPanel = ({ isOpen, onClose, activationState = 'unverified',
         </ul>
         <p style={sharingNoteStyle}>
           Opening a scene starts a new conversation.
+          {openId !== 'none' && ' Choose Studio to open your own Gaussian scene.'}
           {connectionChanged && ' Save the changed connection first.'}
         </p>
+        {openId === 'none' && <LocalRoomPicker />}
         <GalleryRow
           style={aboutRowStyle}
           onOpen={() => {

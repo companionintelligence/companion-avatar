@@ -107,7 +107,7 @@ The Rocketbox avatars and animation clips come from the Microsoft Rocketbox libr
 - The other 103 avatars are unchanged `.low.glb` files from [the v0.3.0 release](https://github.com/ch-bas/rocketbox-threejs/releases/tag/v0.3.0). The [library inventory](scripts/third-party/rocketbox-library.mjs) records the archive and file hashes. Display names and fictional roles belong to the application.
 - The clip sets are unchanged v0.1.3 release files.
 - The twelve HD avatars are changed. [`scripts/rocketbox-hd.mjs`](scripts/rocketbox-hd.mjs) rebuilt them from the release's `high` and `mid` levels, with a smoother mesh, the `high` level's textures (2048 px, but 1024 px for the hair of `Female_Adult_02`) and no reflection inside the mouth. [`scripts/companion-clothes.mjs`](scripts/companion-clothes.mjs) painted their clothes in Companion Intelligence's colours and put its mark or logo on four of them.
-- The Hologram avatar, `assets/avatars/drawn/hologram-01.bin`, is made of points of light taken from the rebuilt `Female_Adult_07` ([`scripts/hologram-points.mjs`](scripts/hologram-points.mjs)). The other drawn avatars are Companion Intelligence's own code and carry no third-party file.
+- The Hologram avatar, `assets/avatars/drawn/hologram-01.bin`, is made of points of light taken from the rebuilt `Female_Adult_07` ([`scripts/hologram-points.mjs`](scripts/hologram-points.mjs)). The [Gaussian heads](#gaussian-heads-and-portraits) have separate source credits.
 
 The sha256 of each file in the two `rocketbox/` folders is in [`scripts/third-party/assets.mjs`](scripts/third-party/assets.mjs). The conversion pipeline and loader of rocketbox-threejs are MIT licensed too; this app ships none of their code.
 
@@ -142,12 +142,24 @@ test fixtures and are excluded from the app package. They are Companion Intellig
 [Companion Unity](https://github.com/companionintelligence/companion-unity),
 where a script generates every vertex, bone and blend shape of it.
 
+### Gaussian heads and portraits
+
+Jack, Jane, John and Sasha come from [Navod Peiris’s gsplat-talkinghead presets](https://github.com/NavodPeiris/gsplat-talkinghead/tree/5da2574ef3fc9820c3d74cc89e00a0c3c771091a/gsplat-talkinghead/assets).
+Copyright (c) 2026 Navod Peiris. The [upstream software’s MIT notice](apps/web/public/credits/gsplat-talkinghead.txt)
+ships with the web and visionOS builds and appears in generated native notices.
+The owner separately confirmed redistribution rights for these four presets and their portraits.
+
+[The converter](scripts/gsplat/convert.py) writes each head’s Gaussians and three expression displacement
+fields for the jaw, eyelids and smile to `assets/avatars/drawn/gaussian-01/`. Their gallery pictures
+are the four corresponding `orb-*.webp` files in `assets/avatars/portraits-02/`.
+The apps exclude the upstream ZIP archives and LAM model weights.
+
 ### Pictures of the avatars
 
 `assets/avatars/portraits-02/` holds one picture of each avatar and orb,
 photographed in the app by
 [`scripts/avatars/portraits.mjs`](scripts/avatars/portraits.mjs). A picture is
-under the terms of the avatar that it shows. Those of the orbs are our own.
+under the terms of the avatar that it shows. Companion Intelligence owns the procedural orb designs.
 
 ### Animation clips
 

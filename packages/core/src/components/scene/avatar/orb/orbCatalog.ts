@@ -40,10 +40,10 @@ export const COMPANION_PALETTE: OrbPalette = Object.freeze({
 
 export const ORB_SOURCE_PREFIX = 'orb:'
 
-/** The points the Hologram is made of. The other drawn avatars need no file. */
+/** The points the Hologram is made of. Neural portraits have their own paired data. */
 export const HOLOGRAM_URL = '/assets/avatars/drawn/hologram-01.bin'
 
-export type OrbBodyName = 'ball' | 'hologram' | 'liquid' | 'mark' | 'swarm'
+export type OrbBodyName = 'neural' | 'ball' | 'hologram' | 'liquid' | 'mark' | 'swarm'
 
 interface OrbDesign {
   /** The name the pickers show. */
@@ -60,6 +60,10 @@ const tones = (deep: string, mid: string, bright: string, hot: string): OrbPalet
 
 /** Keyed by the word after `orb:` in the source. */
 const ORB_DESIGNS = {
+  jack: { label: 'Jack', body: 'neural', palette: COMPANION_PALETTE },
+  jane: { label: 'Jane', body: 'neural', palette: COMPANION_PALETTE },
+  john: { label: 'John', body: 'neural', palette: COMPANION_PALETTE },
+  sasha: { label: 'Sasha', body: 'neural', palette: COMPANION_PALETTE },
   green: { label: 'Green Orb', body: 'ball', palette: GREEN_ORB_PALETTE, shade: 0.7 },
   // The other balls climb from a dark tone to a nearly white one, as the green does: that is what makes them glow.
   blue: { label: 'Blue Orb', body: 'ball', palette: tones('#123f86', '#2872d8', '#62bcff', '#e2f4ff'), shade: 0.7 },
@@ -87,5 +91,6 @@ export function isOrbAvatarSource(source: string | null | undefined): source is 
 /** The design an `orb:` source names. An unknown one draws the green orb rather than nothing. */
 export function orbDesignFor(source: string): OrbDesign {
   const word = isOrbAvatarSource(source) ? source.slice(ORB_SOURCE_PREFIX.length) : ''
+  if (word.startsWith('local-')) return { label: 'Neural head', body: 'neural', palette: COMPANION_PALETTE }
   return Object.hasOwn(ORB_DESIGNS, word) ? ORB_DESIGNS[word as keyof typeof ORB_DESIGNS] : ORB_DESIGNS.green
 }

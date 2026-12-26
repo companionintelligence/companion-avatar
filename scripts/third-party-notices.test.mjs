@@ -356,12 +356,31 @@ describe('the rendered notices', () => {
     expect(text).toContain('CC BY-NC 4.0')
     expect(text).toContain('assets/animations/vrm/idle_loop.vrma')
     expect(text).toContain('assets/environments/studio_small_03_1k.hdr')
+    expect(text).toContain('assets/environments/gaussian-workshop-01.splat')
+    expect(text).toContain('assets/environments/gaussian-workshop/card.webp')
     expect(text).toMatch(/Author: Greg Zaal \(Poly Haven\)[\s\S]{0,900}CC0 1\.0 Universal/)
     expect(text).toContain('museudocomputador')
     expect(text).toMatch(/^@pmndrs\/xr \d/m)
     expect(text).toMatch(/^iwer \d/m)
     expect(text).toMatch(/^@fontsource\/manrope \d[\s\S]{0,40}Licence: OFL-1\.1/m)
     expect(text).toContain('Required Notice: Copyright LifeScope INC')
+  })
+
+  it('attributes every Gaussian preset and portrait and carries the pinned MIT notice on each platform', () => {
+    const source = ASSET_GROUPS.find((group) => group.files?.includes('avatars/drawn/gaussian-01/jane.splat'))
+    expect(source.source).toContain('NavodPeiris/gsplat-talkinghead/tree/5da2574ef3fc9820c3d74cc89e00a0c3c771091a/')
+    expect(source.license).toContain('separately confirmed redistribution rights')
+    expect(source.files).toHaveLength(12)
+    for (const id of ['jack', 'jane', 'john', 'sasha']) {
+      expect(source.files).toContain(`avatars/portraits-02/orb-${id}.webp`)
+      for (const ext of ['splat', 'face']) expect(source.files).toContain(`avatars/drawn/gaussian-01/${id}.${ext}`)
+    }
+    for (const app of ['web', 'vision-pro']) {
+      const credit = readFileSync(path.join(ROOT, 'apps', app, 'public/credits/gsplat-talkinghead.txt'), 'utf8')
+      const hash = createHash('sha256').update(credit.replaceAll('\r\n', '\n')).digest('hex')
+      expect(hash, app).toBe('3dabadda16bd13f878f3d992f9aaea736ddf3b7f25faf34ae5741458d7e801c9')
+      expect(text).toContain(credit.trim())
+    }
   })
 
   it('preserves the source credit for the voice avatar animation code outside the npm graph', () => {

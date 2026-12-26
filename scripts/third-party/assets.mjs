@@ -32,10 +32,15 @@ const HOST_LINES = readdirSync(tables)
   .map(({ url }) => url.slice('/assets/'.length))
   .filter((file) => file.startsWith('voices/'))
 
-/** One picture of each avatar, which that script makes from the catalogue. */
+// Keep the four converted heads, their expression displacements and their gallery pictures
+// together under the source credit. They are distinct from the procedural orb designs.
+const gaussianHeads = ['jack', 'jane', 'john', 'sasha']
+const headPictures = gaussianHeads.map((id) => `orb-${id}.webp`)
+
+/** The remaining pictures, made by scripts/avatars/portraits.mjs from the catalogue. */
 const portraits = new URL('../../assets/avatars/portraits-02/', import.meta.url)
 const PORTRAITS = readdirSync(portraits)
-  .filter((file) => file.endsWith('.webp'))
+  .filter((file) => file.endsWith('.webp') && !headPictures.includes(file))
   .map((file) => `avatars/portraits-02/${file}`)
 
 /**
@@ -352,6 +357,21 @@ export const ASSET_GROUPS = [
     ]
   },
   {
+    title: 'Gaussian heads and portraits (Jack, Jane, John and Sasha)',
+    author: 'Navod Peiris (gsplat-talkinghead), converted and rendered by Companion Intelligence',
+    source: 'https://github.com/NavodPeiris/gsplat-talkinghead/tree/5da2574ef3fc9820c3d74cc89e00a0c3c771091a/gsplat-talkinghead/assets',
+    license: 'MIT licence for upstream software. The owner separately confirmed redistribution rights for these four presets and their portraits.',
+    licenseUrl: 'https://github.com/NavodPeiris/gsplat-talkinghead/blob/5da2574ef3fc9820c3d74cc89e00a0c3c771091a/LICENSE',
+    licenseText: 'MIT',
+    holder: 'Copyright (c) 2026 Navod Peiris',
+    changes: 'scripts/gsplat/convert.py exports Gaussian splats and jaw, blink and smile displacements. Gallery portraits were rendered from the converted heads.',
+    notes: ['No source archives or LAM model weights are bundled.'],
+    files: [
+      ...gaussianHeads.flatMap((id) => [`avatars/drawn/gaussian-01/${id}.splat`, `avatars/drawn/gaussian-01/${id}.face`]),
+      ...headPictures.map((file) => `avatars/portraits-02/${file}`)
+    ]
+  },
+  {
     title: 'Pictures of the avatars',
     author: 'Companion Intelligence, of the avatars credited above',
     source: 'Photographed in the app by scripts/avatars/portraits.mjs.',
@@ -538,6 +558,19 @@ export const ASSET_GROUPS = [
     files: ['retrofutura', 'kitchen', 'workshop', 'observatory', 'record-shop', 'none', 'datacenter-1970s', 'museum-1960s', 'museum-1970s', 'museum-1980s', 'museum-1990s'].map(
       (scene) => 'environments/' + scene + '/card.webp'
     )
+  },
+  {
+    title: 'Gaussian workshop and gallery preview',
+    author: 'Companion Intelligence, with four DX.GL captures from Poly Haven subjects',
+    source: 'https://huggingface.co/datasets/dxgl/multiview-datasets/tree/60fe6e9ca49702cf915c869faa6c4b44b9e21eab',
+    license: 'CC0 1.0 Universal for the four source assets. Original room geometry under the repository licence.',
+    licenseUrl: 'https://creativecommons.org/publicdomain/zero/1.0/',
+    credit: 'Drill, measuring tape, modern armchair and potted plant from the DX.GL multiview datasets.',
+    notes: [
+      '158,479 learned splats use degree-zero colour. We positioned them among 92,177 authored Gaussians.',
+      'The preview shows this composite. The scene is static. Navigation uses separate floor and object bounds.'
+    ],
+    files: ['environments/gaussian-workshop-01.splat', 'environments/gaussian-workshop/card.webp']
   },
   {
     title: 'Studio lighting (HDRI)',

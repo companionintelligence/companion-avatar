@@ -286,7 +286,7 @@
     --pill-width: calc(100% - 9rem - env(safe-area-inset-left) - env(safe-area-inset-right));
   }
 }
-/* Hide only the input under the move strip. Keep the AI notice visible. */
+/* Give the move strip room on short screens. */
 @media (max-height: 639px) and (orientation: portrait), (max-height: 799px) and (max-width: 560px) {
   .viewport-container:has(> .move-panel) .chat-box {
     display: none;
@@ -2158,4 +2158,39 @@
   display: flex;
   justify-content: flex-end;
   margin-top: 0.75rem;
+}
+
+.neural-heads {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.8rem 0;
+}
+.neural-heads input {
+  font-size: max(1rem, 16px);
+}
+.neural-heads button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-width: max(44px, 2.75rem);
+  min-height: max(44px, 2.75rem);
+  padding: 0.45rem 0.7rem;
+  color: inherit;
+  font: inherit;
+  background: transparent;
+  border: 1px solid currentColor;
+  border-radius: 0.4rem;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.neural-heads button[aria-pressed='true'] {
+  background: #c5ebe0;
+  color: #092325;
+}
+.neural-heads small,
+.neural-heads [role=alert] {
+  flex-basis: 100%;
 }

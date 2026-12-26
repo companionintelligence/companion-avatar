@@ -1,6 +1,6 @@
 import { AvatarOptions } from '../../components/scene/avatar/AvatarOptions'
 import { CC0_AVATAR_SOURCES } from '../../components/scene/avatar/cc0Avatars'
-import { ORB_AVATAR_OPTIONS } from '../../components/scene/avatar/orb/orbCatalog'
+import { ORB_AVATAR_OPTIONS, orbDesignFor } from '../../components/scene/avatar/orb/orbCatalog'
 import { CAST, characterFor, characterName } from './characters'
 import { libraryShelves } from './rocketboxCast'
 
@@ -38,6 +38,8 @@ for (const { source, name, role } of CAST) {
     additional.set(shelf, people)
   }
 }
+const drawn = choices(ORB_AVATAR_OPTIONS)
+const neural = ({ source }: Choice) => orbDesignFor(source).body === 'neural'
 const others = choices(AvatarOptions).filter(({ source }) => !characterFor(source))
 /** The VRM avatars are drawn, all but Aria. */
 const isDrawn = ({ source }: Choice) => source.endsWith('.vrm') && source !== AvatarOptions.Aria
@@ -45,7 +47,8 @@ const isDrawn = ({ source }: Choice) => source.endsWith('.vrm') && source !== Av
 /** Every avatar there is to choose, each once, in the groups the settings show them in. */
 export const ROSTER: readonly Shelf[] = [
   { title: 'People', avatars: cast },
-  { title: 'Companion and shapes', avatars: choices(ORB_AVATAR_OPTIONS) },
+  { title: 'Neural heads', avatars: drawn.filter(neural).map(choice => ({ ...choice, note: 'Gaussian portrait' })) },
+  { title: 'Companion and shapes', avatars: drawn.filter(choice => !neural(choice)) },
   { title: 'More people', avatars: others.filter((avatar) => !isDrawn(avatar)) },
   {
     title: 'Illustrated',

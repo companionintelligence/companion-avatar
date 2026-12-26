@@ -1,6 +1,7 @@
 /** Every scene's id, as `?env=` spells it. */
 export type EnvironmentPreset =
   | 'none'
+  | 'gaussian-workshop'
   | 'datacenter-1970s'
   | 'museum-1960s'
   | 'museum-1970s'

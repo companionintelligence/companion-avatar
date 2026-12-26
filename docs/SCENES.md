@@ -18,12 +18,32 @@ phone and desktop apps open in the scene they were left in, unless you have chos
 | 1970s · Who gets a computer? | `museum-1970s` | June | Cray, Altair, Apple Two, Vax | Run the program | |
 | 1980s · Pixels and sound | `museum-1980s` | June | Commodore, Amiga, Micro Vax, Macintosh | Start the demo | |
 | 1990s · Going online | `museum-1990s` | June | NeXT workstation, Pentium PC, iMac, ThinkPad | Go online | |
+| Gaussian workshop | `gaussian-workshop` | | Drill, Tape measure, Armchair, Plant | | |
 | Studio | `none` | | | | |
 
 <!-- /scenes -->
 
 For a guided history of computing, [visit the museum](MUSEUM.md). Try “Give me a tour”, “Tell me a story” or
 “Quiz me” in any decade. Ask “What’s the answer?” to hear the explanation.
+
+### Gaussian workshop and local scenes
+
+Try `?env=gaussian-workshop` and say “Show me the drill” or “Show me the plant”.
+The workbench, walls and floor are authored splats. The drill, tape measure, armchair and potted plant
+are trained Gaussian models from [DX.GL’s CC0 multiview dataset](https://huggingface.co/datasets/dxgl/multiview-datasets).
+The visual model and the walking boundaries are separate. The visitor can point and walk to these four objects.
+
+For a personal backdrop, open **Studio → Settings → Scene → Gaussian scene**. Select a local 32-byte
+`.splat` file or a binary little-endian 3DGS `.ply` with float properties. A regular point cloud has
+neither the Gaussian shape nor the opacity data. The loader accepts up to 500,000 Gaussians and 128 MiB,
+takes colour from the constant spherical harmonic term and ignores higher bands. Choose the up axis,
+then adjust the scale, turning angle and position. **Save** keeps the preview for this visit and
+**Cancel** restores the previous one. The capture stays in memory and clears on reload. The Studio
+floor stays clear for walking, with no inferred collisions or object labels from the capture.
+In immersive AR, the visitor sees the surrounding room instead.
+
+The decoder, load limits and depth ordering are covered by `gaussian.node.test.ts`. Scene boundaries
+and object commands are checked in `scenes.node.test.ts`.
 
 With no model connected, a host answers from the script of the scene, and says so when asked something it does not
 cover. In a scene without a host the avatar knows what each thing is, and answers the rest from
