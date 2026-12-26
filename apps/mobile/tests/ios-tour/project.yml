@@ -1,0 +1,25 @@
+name: AvatarLab
+options:
+  deploymentTarget:
+    iOS: "17.0"
+settings:
+  base:
+    GENERATE_INFOPLIST_FILE: YES
+    SWIFT_VERSION: "5.0"
+targets:
+  AvatarLab:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Tests]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.companionintelligence.avatar.simulatorTests
+        TARGETED_DEVICE_FAMILY: "1,2"
+schemes:
+  AvatarLab:
+    build:
+      targets:
+        AvatarLab: [test]
+    test:
+      gatherCoverageData: false
+      targets: [AvatarLab]

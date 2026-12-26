@@ -2,6 +2,49 @@ import UIKit
 import Capacitor
 import WebKit
 
+// Capacitor 8 asks iOS synchronously about two optional networking plugins
+// during document injection. On cold starts WebKit can stall in that IPC
+// before the first line of the app runs. Both flags are already known here.
+private final class StudioController: CAPBridgeViewController {
+    private var skipPluginProbes = false
+
+    override func webViewConfiguration(for config: InstanceConfiguration) -> WKWebViewConfiguration {
+        skipPluginProbes = !config.getPluginConfig("CapacitorCookies").getBoolean("enabled", false) &&
+              !config.getPluginConfig("CapacitorHttp").getBoolean("enabled", false)
+        return super.webViewConfiguration(for: config)
+    }
+
+    override func webView(with frame: CGRect, configuration: WKWebViewConfiguration) -> WKWebView {
+        // Capacitor replaces the content controller after webViewConfiguration returns.
+        // Install on the final controller, before Capacitor injects its bridge.
+        if skipPluginProbes { installPluginFlags(on: configuration.userContentController) }
+        return super.webView(with: frame, configuration: configuration)
+    }
+
+    private func installPluginFlags(on controller: WKUserContentController) {
+        let startupConfig = #"""
+        (() => {
+          if (location.protocol !== 'capacitor:' || location.host !== 'localhost') return;
+          const native = window.prompt;
+          const checks = new Set(['{"type":"CapacitorCookies.isEnabled"}', '{"type":"CapacitorHttp"}']);
+          function restore() {
+            if (window.prompt === check) window.prompt = native;
+          }
+          function check(...args) {
+            if (args.length !== 1 || !checks.delete(args[0])) return native.apply(window, args);
+            if (!checks.size) restore();
+            return 'false';
+          }
+          window.prompt = check;
+          setTimeout(restore, 0);
+        })();
+        """#
+        controller.addUserScript(WKUserScript(
+            source: startupConfig, injectionTime: .atDocumentStart, forMainFrameOnly: true
+        ))
+    }
+}
+
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
 
@@ -9,7 +52,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         guard let windowScene = scene as? UIWindowScene else { return }
 
         window = UIWindow(windowScene: windowScene)
-        let controller = CAPBridgeViewController()
+        let controller = StudioController()
         window?.rootViewController = controller
         window?.makeKeyAndVisible()
         if let window {
@@ -89,7 +132,11 @@ private final class StudioStartup: UIView {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
             guard let self, self.window != nil, self.attempt == current else { return }
             // Observe only the mounted app root. A committed navigation can still be blank.
-            self.controller?.webView?.evaluateJavaScript("!!document.querySelector('#root .app-container')") { [weak self] result, _ in
+            guard let webView = self.controller?.webView, webView.url?.scheme == "capacitor" else {
+                self.checkView(current)
+                return
+            }
+            webView.evaluateJavaScript("!!document.querySelector('#root .app-container')") { [weak self] result, _ in
                 guard let self, self.attempt == current else { return }
                 if result as? Bool == true {
                     self.removeFromSuperview()

@@ -111,6 +111,24 @@ describe("wakeAudioOnFirstGesture and the browser's own voice", () => {
     expect(queue).toEqual(['Hello'])
   })
 
+  it('lets recorded tours start Web Audio without invoking the iOS system voice', async () => {
+    visitFrom('an iPhone')
+    stop()
+    stop = wakeAudioOnFirstGesture({ browserVoice: false })
+    await happens('touchend')
+    await happens('click')
+    await happens('keydown')
+    expect(sound()).toBe('running')
+    expect(speak).not.toHaveBeenCalled()
+
+    // Selecting device speech later still lets the next gesture unlock it.
+    stop()
+    stop = wakeAudioOnFirstGesture({ browserVoice: true })
+    await happens('click')
+    reply('Hello')
+    expect(queue).toEqual(['Hello'])
+  })
+
   it('waits for the click when the touch before it woke only the sound', async () => {
     visitFrom('an iPhone')
     await happens('touchend')

@@ -1,6 +1,8 @@
 # Release rehearsal · 1.3
 
-**Version 1.3 has not been sent to a store.** [The candidate](../release/candidate.json) is **v1.3.0-rc.1**, Apple **1.3**, build **504006** with manual release. Version 1.2 (**v1.2.0-rc.2**, build 504004) was released for iPhone and iPad on December 21, 2026, a day after it was submitted. That status covers no other channel. The RC1 container pair and the device evidence of build 504003 belong to 1.2 and say nothing about this candidate. The [matrix](RELEASE-MATRIX.md) covers each planned route. [Store copy and the reviewer walkthrough](STORE-JUNE.md) are drafts. A clean dry run authorizes no distribution.
+**Apple received iOS 1.3 build 504007 for review on December 25, 2026.** The [iOS review record](../apps/mobile/STORE-PREP-IOS.md#13-review) explains the build override, the simulator coverage and the manual release setting. Check the store before announcing availability.
+
+[The shared candidate](../release/candidate.json) is **v1.3.0-rc.1**, Apple **1.3**, build **504006** with manual release. Version 1.2 (**v1.2.0-rc.2**, build 504004) was released for iPhone and iPad on December 21, 2026, a day after it was submitted. That status covers no other channel. The RC1 container pair and the device evidence of build 504003 belong to 1.2 and say nothing about this candidate. The [matrix](RELEASE-MATRIX.md) covers each planned route. [Store copy and the reviewer walkthrough](STORE-JUNE.md) are drafts. A clean dry run authorizes no distribution.
 
 ### Mac and Play status on December 20, 2026
 

@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { AppConfigState, AvatarState, initialAppConfig, LLMSettingsState, sceneFor } from '@ci-avatar/core'
+import { AppConfigState, AvatarState, initialAppConfig, LLMSettingsState, TTSSettingsState, sceneFor } from '@ci-avatar/core'
 
 import { createFakeMicrophone, createFakeVad } from '../../../packages/core/src/services/vad/micVad.fake'
 import type { MicStreamHooks } from '../../../packages/core/src/services/vad/micVadController'
@@ -286,4 +286,32 @@ it("wakes the sound inside the visitor's first tap, which Safari on iPhone waits
 
   fireEvent.touchEnd(document.body)
   expect(contexts.map((context) => context.state)).toEqual(['running'])
+})
+
+it('keeps iOS speech synthesis asleep on the first tap of a bundled recorded tour', async () => {
+  history.replaceState(null, '', '/?env=retrofutura')
+  const selected = AvatarState.get().selectedModel
+  const previous = TTSSettingsState.get()
+  try {
+    vi.stubGlobal('location', new URL('capacitor://localhost/?env=retrofutura'))
+    AvatarState.set((now) => ({ ...now, selectedModel: sceneFor('retrofutura').host! }))
+    LLMSettingsState.set((now) => ({ ...now, llm_provider: 'script' }))
+    TTSSettingsState.set({ ...previous, mode: 'browser', voice: '' })
+    giveTheBrowserAVoice({ iPhone: true })
+    const speak = vi.spyOn(speechSynthesis, 'speak')
+    render(<App />)
+    await settle()
+    fireEvent.touchEnd(document.body)
+    fireEvent.click(document.body)
+    expect(speak).not.toHaveBeenCalled()
+
+    act(() => TTSSettingsState.set({ ...previous, mode: 'browser', voice: 'custom' }))
+    await settle()
+    fireEvent.click(document.body)
+    expect(speak).toHaveBeenCalledTimes(1)
+  } finally {
+    cleanup()
+    AvatarState.set((now) => ({ ...now, selectedModel: selected }))
+    TTSSettingsState.set(previous)
+  }
 })
