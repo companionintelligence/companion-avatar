@@ -9,7 +9,7 @@ export const bay07: SceneSpec = {
   id: 'retrofutura',
   label: 'Bay 07 · Night shift',
   title: 'Night shift',
-  about: 'June’s 1976 computer room',
+  about: 'Join June on the 1976 night shift. Trace a payroll run from tape to terminal.',
   room: true,
   // Rows of lamps hang over the whole floor, and nothing in the hall throws a hard shadow.
   softShadow: true,
@@ -20,6 +20,11 @@ export const bay07: SceneSpec = {
       'Welcome to Bay Seven. I’m {name}, your guide on the night shift. Shall we start with the tape drives or the green screen?',
     setting: 'The visitor can see six twin-reel tape drives, an amber status panel and two green monitors.',
     topics: [
+      {
+        id: 'payroll',
+        words: ['payroll', 'pay slip', 'paycheck', 'nightly batch', 'batch job'],
+        line: 'Imagine a payroll run. I mount the tape with the hours, start the job and watch the terminal for errors.'
+      },
       {
         id: 'sound',
         words: ['noise', 'noisy', 'loud', 'sound', 'hear', 'what are you listening to', 'hum', 'fan', 'fans'],

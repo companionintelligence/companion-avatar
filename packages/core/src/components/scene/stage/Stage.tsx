@@ -25,6 +25,7 @@ import {
   sight,
   stick
 } from '../../../services/stage'
+import { detailView, MuseumView } from '../environment/scenes/museumView'
 import { playClap } from '../../../services/stage/clap'
 import { setEars, setVoicePosition } from '../../../services/tts/audioGraph'
 import { AvatarState, nobodyHere } from '../avatar/avatarState'
@@ -126,6 +127,11 @@ export function Stage({
   // visitor's room from where the last one was put. This is a layout effect because the avatar measures its
   // head, for the camera, in an ordinary one.
   const { look, stage } = scene
+  const [inspection] = useSimpleStore(MuseumView)
+  const inspecting = inspection.room === scene.id && inspection.exhibit
+  const closeView = useMemo(() => ({
+    eye: new Vector3(), target: new Vector3(), savedEye: new Vector3(), savedTarget: new Vector3(), active: false
+  }), [])
   useLayoutEffect(() => {
     const here = real ? director.stage : stage
     enterStage(here)
@@ -261,7 +267,7 @@ export function Stage({
     const growing = Math.abs(size - sight.size) > 1e-3
     sight.life = life
     sight.size = growing && !less ? sight.size + (size - sight.size) * Math.min(1, dt * 5) : size
-    body.visible = here
+    body.visible = here && (inXR || !inspecting)
     body.position.set(position.x, 0, position.z)
     body.rotation.y = yaw
     body.scale.setScalar(sight.size)
@@ -296,6 +302,29 @@ export function Stage({
     // seen from as far away as any other.
     const scale = Math.max(1, size)
     const { fov = 50, aspect = 1 } = camera as PerspectiveCamera
+    // Never redirect the headset camera. Save the visitor's orbit for the return from a case.
+    const detail = inspecting && detailView(scene, inspecting, aspect, fov)
+    if (detail) {
+      if (!closeView.active) {
+        closeView.savedEye.copy(camera.position)
+        closeView.savedTarget.copy(view.target)
+        closeView.active = true
+      }
+      closeView.eye.fromArray(detail.eye).applyMatrix4(group.matrixWorld)
+      closeView.target.fromArray(detail.target).applyMatrix4(group.matrixWorld)
+      const blend = less ? 1 : 1 - Math.exp(-dt * 9)
+      camera.position.lerp(closeView.eye, blend)
+      view.target.lerp(closeView.target, blend)
+      view.maxDistance = farthest
+      view.minPolarAngle = 0
+      view.maxPolarAngle = Math.PI
+      return
+    }
+    if (closeView.active) {
+      camera.position.copy(closeView.savedEye)
+      view.target.copy(closeView.savedTarget)
+      closeView.active = false
+    }
     const half = Math.tan((fov * Math.PI) / 360)
     const glance = (scratch.glanced += dt) > glances
     if (glance) {

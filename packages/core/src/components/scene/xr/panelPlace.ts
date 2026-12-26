@@ -7,9 +7,11 @@ export interface Hung extends Stand {
   tilt: number
 }
 
-/** Down from the eyes, aside and out: a hand's reach away, clear of whoever is being talked to. */
-const [low, aside] = [0.4, 0.56]
-const reaches = [0.58, 0.48, 0.4, 0.33]
+// At 45° to the side, the panel clears the right hand’s ray to the near-left
+// displays. A 36 cm drop over 60 cm of horizontal reach keeps it 70 cm away.
+const low = 0.36
+const aside = Math.PI / 4
+const reaches = [0.6, 0.48, 0.4, 0.33]
 /** How far the visitor may turn, walk or crouch before the panel comes along. A look must not move it. */
 const slack = { yaw: 0.9, metres: 0.35, height: 0.25 }
 /** Seconds they have to have settled into it. */

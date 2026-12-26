@@ -9,8 +9,14 @@ import { DatacenterDiorama } from '../DatacenterDiorama'
 import { LocalRoom } from '../../splats/LocalRoom'
 import { Effects } from '../Effects'
 
+const MuseumRoom = lazy(() => import('../museum/MuseumRoom').then(({ MuseumRoom }) => ({ default: MuseumRoom })))
+
 /** The rooms with a component of their own. The others use a baked model or the Studio's local capture. */
 const rooms: Partial<Record<EnvironmentPreset, ComponentType<{ small?: boolean }>>> = {
+  'museum-1960s': () => <MuseumRoom era={0} />,
+  'museum-1970s': () => <MuseumRoom era={1} />,
+  'museum-1980s': () => <MuseumRoom era={2} />,
+  'museum-1990s': () => <MuseumRoom era={3} />,
   retrofutura: Bay07,
   'gaussian-workshop': lazy(() =>
     import('../GaussianWorkshop').then((module) => ({

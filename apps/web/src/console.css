@@ -190,3 +190,96 @@
     padding-left: 0.4rem;
   }
 }
+
+/* The four galleries share a room switcher and a close-up viewer. */
+.museum-rooms,
+.museum-exhibit select {
+  color: var(--bay-face);
+  background: var(--bay-panel);
+  font: inherit;
+  font-size: 0.93rem;
+  font-weight: 650;
+  min-width: 0;
+  cursor: pointer;
+  border: 0;
+}
+.museum-rooms {
+  margin-left: -0.22rem;
+  max-width: 14rem;
+  min-height: 1.8rem;
+}
+.museum-exhibit {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-bottom: 0.42rem;
+  border-block: 1px solid #effafa29;
+}
+.museum-exhibit select {
+  flex: 1;
+  text-align: center;
+  min-height: 44px;
+}
+.museum-exhibit button,
+.museum-exit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 650;
+  color: var(--bay-lamp);
+  background: transparent;
+  cursor: pointer;
+}
+.museum-exit {
+  border: 1px solid var(--bay-lamp);
+  padding: 0 0.6rem;
+}
+.museum-exit:hover,
+.museum-exhibit button:hover {
+  background: #1b3542;
+}
+.museum-console :is(select, button):focus-visible {
+  outline: 3px solid var(--bay-lamp);
+  outline-offset: 1px;
+}
+@media (max-width: 800px), (max-height: 500px) and (orientation: landscape) {
+  .museum-rooms {
+    max-width: clamp(7rem, calc(100vw - 14.4rem), 12rem);
+    font-size: 0.82rem;
+  }
+  .museum-console .bay-switches button:not(.bay-playback) svg {
+    display: none;
+  }
+  .museum-console .bay-switches button {
+    flex: 1 1 min-content;
+  }
+}
+
+@media (max-width: 560px) {
+  .museum-console .bay-label {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .museum-console .bay-label > div:first-child {
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .museum-rooms {
+    max-width: 100%;
+    text-overflow: ellipsis;
+  }
+  .museum-console .bay-label span {
+    font-size: 0.73rem;
+  }
+  .museum-console .bay-framing {
+    font-size: 0.83rem;
+    max-width: 6.2rem;
+  }
+}

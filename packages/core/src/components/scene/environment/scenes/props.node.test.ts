@@ -23,6 +23,14 @@ function visit() {
 }
 
 describe('handling machine-room props', () => {
+  it('clears the desk before delivering the time cards from the museum guide', () => {
+    const { d, events, run } = visit()
+    run('Put the spare reel on the tape shelf')
+    run('Take the time cards to the desk')
+    expect(d.item('cards')?.at).toEqual(d.item('cp500')?.slot?.at)
+    expect(events.filter((e) => e.type === 'refused')).toEqual([])
+  })
+
   it('carries the spare reel to the drive, then the cards to the empty desk and back', () => {
     const { d, events, run } = visit()
     run('Put the spare reel on the tape shelf')
