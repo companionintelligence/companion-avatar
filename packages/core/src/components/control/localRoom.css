@@ -1,5 +1,6 @@
 .local-room {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.5rem;
   margin-bottom: 1rem;
   padding: 0.75rem;
@@ -17,6 +18,8 @@
 }
 .local-room input {
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
   accent-color: var(--primary);
 }
 .local-room summary {
@@ -34,6 +37,10 @@
   font: inherit;
   cursor: pointer;
   min-height: 2.75rem;
+}
+.local-room select,
+.local-room input {
+  font-size: max(1rem, 16px);
 }
 .local-room input::file-selector-button {
   margin-right: 0.75rem;
