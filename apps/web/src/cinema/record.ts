@@ -77,11 +77,19 @@ export function recordScene(canvas: HTMLCanvasElement, mix: GainNode, format: st
   let save = false
   let bytes = 0
   let failed = false
-  const finish = (keep: boolean) => {
+  let tail: number | undefined
+  const stop = (keep: boolean) => {
     if (requested) return
     requested = true
+    window.clearTimeout(tail)
     save = keep
     if (recorder.state !== 'inactive') recorder.stop()
+  }
+  const finish = (keep: boolean) => {
+    if (!keep) return stop(false)
+    // Source.onended fires before the last samples reach the capture destination
+    // and AAC encoder. Give them time to drain. Cancellation still wins here.
+    if (!requested && tail === undefined) tail = window.setTimeout(() => stop(true), 350)
   }
   const result = new Promise<Blob | null>((resolve, reject) => {
     const fail = () => {
@@ -100,6 +108,7 @@ export function recordScene(canvas: HTMLCanvasElement, mix: GainNode, format: st
     const timer = window.setTimeout(fail, 180_000)
     const cleanup = () => {
       window.clearTimeout(timer)
+      window.clearTimeout(tail)
       for (const track of recorder.stream.getTracks()) track.onended = null
       release()
     }

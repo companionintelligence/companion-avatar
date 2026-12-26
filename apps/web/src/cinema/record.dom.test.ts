@@ -113,6 +113,17 @@ describe('Local duet recording', () => {
     await expect(take.result).resolves.toBeNull()
     expect(camera.stop).toHaveBeenCalledOnce()
   })
+  it('keeps the encoder running after the last source ends and accepts cancellation during that gap', async () => {
+    vi.useFakeTimers()
+    const take = stage().begin()
+    take.finish(true)
+    vi.advanceTimersByTime(200)
+    expect(Recorder.current.state).toBe('recording')
+    take.finish(false)
+    vi.advanceTimersByTime(200)
+    await expect(take.result).resolves.toBeNull()
+    expect(Recorder.current.state).toBe('inactive')
+  })
   it('releases both tracks if setup fails', () => {
     const { begin, audio, camera } = stage()
     camera.readyState = 'ended'
