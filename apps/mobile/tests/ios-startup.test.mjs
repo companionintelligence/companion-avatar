@@ -105,3 +105,12 @@ test('the readiness signal is isolated from other pages, frames and page scripts
   assert.match(source, /message\.webView === controller\?\.webView/);
   assert.match(source, /removeScriptMessageHandler\(forName: "avatarStudioReady", contentWorld: \.defaultClient\)/);
 });
+
+test('only the initial, bundled local page can skip the custom scheme round trip', () => {
+  assert.match(source, /config\.appLocation\.standardizedFileURL\.path == folder\.standardizedFileURL\.path/);
+  assert.match(source, /config\.appStartPath == nil/);
+  assert.match(source, /guard let file = initialDocument[^]*?initialDocument = nil[^]*?request\.httpMethod == "GET"/);
+  assert.match(source, /url\.absoluteString == "capacitor:\/\/localhost" \|\| url\.absoluteString == "capacitor:\/\/localhost\/"/);
+  assert.match(source, /try\? Data\(contentsOf: file\) else \{[^]*?return super\.load\(request\)/);
+  assert.match(source, /super\.load\(html, mimeType: "text\/html", characterEncodingName: "utf-8", baseURL: url\)/);
+});
