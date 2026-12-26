@@ -166,7 +166,9 @@ const SceneContent = ({
   const useShadows = quality?.useShadows !== false
   // Not the quality of the moment: the glow would change its strength each time the shadows come or go.
   const effectsQuality = startQuality ?? quality
-  const life = resolveAvatarScale(sceneConfig.avatarSize)
+  // The stage shares this reference scale with walking, reach, shadow bounds and size controls.
+  // Leave the actual furniture coordinates, camera travel limits and real-room AR in metres.
+  const life = resolveAvatarScale(sceneConfig.avatarSize) * (real ? 1 : (look.figureScale ?? 1))
   const figure = life * useSyncExternalStore(StageState.subscribe, stageSize)
   const [isToon, setIsToon] = useState(false)
 

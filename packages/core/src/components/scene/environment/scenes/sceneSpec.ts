@@ -17,6 +17,8 @@ export interface SceneLook {
    * nothing of a room. From about 2 m the walls and the furniture come into it, and the avatar is a mid-shot.
    */
   cameraDistance: number
+  /** Multiplier on the life-size figure in a furnished scene. Real-room AR keeps the original scale. */
+  figureScale?: number
   /**
    * The same on a tall screen. three holds the vertical field of view and derives the horizontal one, so a
    * frame 1280 wide sees ±0.830 m per metre of distance and one 360 wide sees ±0.262 m, 3.2 times less. Full
