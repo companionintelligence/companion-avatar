@@ -13,7 +13,7 @@ phone and desktop apps open in the scene they were left in, unless you have chos
 | Theo’s workshop | `workshop` | Theo | Bicycle, Wheel, Work lamp, Tool wall, Window | Turn the pedals, Spin the wheel, Light the lamp | Stool, Bench |
 | Iris’s observatory | `observatory` | Iris | Telescope, Orrery, Moon globe, Night sky, Star lantern | Start the drive, Start the planets, Light the lantern | Desk chair, Bench |
 | Felix’s record shop | `record-shop` | Felix | Bins, Turntable, Neon sign, Sleeves, Loudspeakers | Play a record, Light the sign | Armchair |
-| Machine room | `datacenter-1970s` | | RAMAC 305, Disk storage, Tape unit, Xerox Alto, CP-500, Plugboard, IBM 1401 | | |
+| Machine room | `datacenter-1970s` | | RAMAC 305, Disk storage, Tape unit, Xerox Alto, CP-500, Plugboard, IBM 1401, Spare reel, Punch cards | Wind the tape | |
 | Studio | `none` | | | | |
 
 <!-- /scenes -->
@@ -68,7 +68,7 @@ things that scene has. The examples are from Maya's kitchen.
 - “Walk around the table” goes all the way round where there is floor. Otherwise it goes as far as it can to either side
   and comes back. Where there is too little for that, and for a walk around you, it says so.
 - What you ask for while the avatar is still loading, it does as soon as it is there.
-- It has no way to carry things. Asked to bring something, it says so and points at it.
+- In the machine room, it can carry a spare reel or punch cards. Ask for fixed equipment and it points it out.
 - For a high five or a handshake it steps up and holds a hand out. In a headset it waits for yours. On a screen it goes
   through with it alone.
 - “Stop” ends a walk, a gesture and a reply. “Keep going” takes the walk up again for the next five minutes. “Be quiet”
@@ -111,3 +111,14 @@ three needs a renderer: they work from words, times and places alone.
 
 Orders are understood in English only. The avatar can start and stop things and lay a hand on them, but it cannot pick
 them up. Floors are flat, on one level.
+
+## Moving things in the machine room
+
+Open the machine room and choose **Move → Show me**. Try **Grab spare reel**, then **On tape shelf**.
+You can also type or say “Put the spare reel on the tape shelf”, “Grab the punch cards”, “Put them on the desk”
+and “Wind the tape”. “Stop winding” restores the normal intermittent motion. Tap the loose object to collect it,
+then tap a fixture to put it down. The CP-500 has the desk, the tape unit has the shelf and the RAMAC has the card tray.
+
+Each **slot** stores a resting point in metres, a clear place to stand and the names a visitor can use. A **portable**
+item starts at its home fixture. Only one item fits on a surface or in the hand. An interrupted walk keeps a held
+item with the avatar. Changing rooms or avatars starts a fresh visit.

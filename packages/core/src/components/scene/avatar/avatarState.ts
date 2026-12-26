@@ -3,8 +3,12 @@ import { useSyncExternalStore } from 'react'
 
 import { forgetScene, openScene } from '../environment/scenes/openScene'
 import { AvatarOptions, isRocketboxAvatar } from './AvatarOptions'
+import retiredModels from './retiredModels.json'
 
 export const AVATAR_SELECTION_STORAGE_KEY = 'ci_avatar_selected_model'
+
+// Keep old choices from reopening retired models. Leave a visitor's unrelated custom URL alone.
+const retired = new Set([...retiredModels.fixtures.map((file) => '/assets/' + file), ...retiredModels.remote])
 
 /**
  * Catalog files that were replaced under a new name (/assets/ is cached for a year, so a changed file
@@ -25,6 +29,7 @@ function readSelectedModel(): string {
   try {
     const value = typeof localStorage === 'undefined' ? null : localStorage.getItem(AVATAR_SELECTION_STORAGE_KEY)
     const stored = value?.trim() || AvatarOptions.Greg
+    if (retired.has(stored)) return AvatarOptions.Greg
     return REPLACED_MODELS.get(stored) ?? stored
   } catch {
     return AvatarOptions.Greg

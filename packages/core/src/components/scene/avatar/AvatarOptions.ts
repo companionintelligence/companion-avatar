@@ -1,3 +1,5 @@
+import { ROCKETBOX_LIBRARY } from './rocketboxLibrary'
+
 export const AvatarOptions = {
   // The HumGen pipeline avatar — exported as native VRM 1.0 (VRM humanoid + expression
   // manager keep the head/teeth/eyes coherent; ARKit-52 as custom expressions). The
@@ -11,34 +13,17 @@ export const AvatarOptions = {
   Greg: '/assets/avatars/25-1-3_CI_model_male_Greg.hd.glb',
   Brit: '/assets/avatars/25-1-3_CI_model_female_Brit.hd.glb',
   Courtney: '/assets/avatars/25-1-3_CI_model_female_Courtney.hd.glb',
-  Liam: '/assets/avatars/LiamCES2.hd.glb',
+  Toby: '/assets/avatars/LiamCES2.hd.glb',
   Noor: '/assets/avatars/25-1-3_CI_model_female_glasses_short_hair.hd.glb',
-  'Liam in silver': '/assets/avatars/LiamCES.hd.glb',
-  Shanee: '/assets/avatars/25-1-3_CI_model_female_Shanee.hd.glb',
+  Trevor: '/assets/avatars/LiamCES.hd.glb',
+  Ashley: '/assets/avatars/25-1-3_CI_model_female_Shanee.hd.glb',
   Nia: '/assets/avatars/rpm-mixamo-t-posed.hd.glb',
   Brad: '/assets/avatars/25-1-3_CI_model_male_Brad.hd.glb',
   Tess: '/assets/avatars/unbranded-woman-short-hair.hd.glb',
-  // Legacy VRoid / Reallusion / Mixamo VRM avatars. Mira and Scout have no face shapes to use, and the picker labels them as
-  // body motion only. Erik's presets are empty, but vrmPrepare.ts binds them to the few face shapes his mesh has: basic mouth
-  // motion. VRM0 files are auto-migrated to VRM1 expression names by
-  // @pixiv/three-vrm (a->aa, i->ih, u->ou, e->ee, o->oh).
-  Toby: '/assets/avatars/vrm/workboy.vrm', // VRM1 native
-  Rowan: '/assets/avatars/vrm/casualperson.vrm', // VRM1 native
-  Erik: '/assets/avatars/vrm/erik.vrm',
-  Yuki: '/assets/avatars/vrm/yuki.vrm',
+  // Illustrated avatars with motion and expression support.
+  Rowan: '/assets/avatars/vrm/casualperson.vrm',
   Lena: '/assets/avatars/vrm/sportwoman.vrm',
-  Marco: '/assets/avatars/vrm/casualman.vrm',
-  Scout: '/assets/avatars/vrm/scout.vrm',
-  // Not Maya, as its file is: she is one of the cast. See services/characters.
-  Mira: '/assets/avatars/vrm/maya.vrm',
   Finn: '/assets/avatars/vrm/sportboy.vrm',
-  Kenji: '/assets/avatars/vrm/kenji.vrm',
-  // Companion Intelligence's own figure, made by scripts/avatars/companion.mjs. The last three hold only their
-  // colours, and take the rest from the first one's file.
-  Companion: '/assets/avatars/ci-companion-teal-01.glb',
-  'Companion Coral': '/assets/avatars/ci-companion-coral-01.glb',
-  'Companion Violet': '/assets/avatars/ci-companion-violet-01.glb',
-  'Companion Amber': '/assets/avatars/ci-companion-amber-01.glb',
   // Microsoft Rocketbox (MIT), rebuilt by scripts/rocketbox-hd.mjs from the 2048 px files of ch-bas/rocketbox-threejs
   // v0.1.3. Their clips are ROCKETBOX_FEMALE_CLIPS and ROCKETBOX_MALE_CLIPS; credits are in NOTICE.md and under the picker.
   // Who they are is in services/characters.
@@ -59,7 +44,8 @@ export const AvatarOptions = {
   'Rocketbox Female 01 Rust': '/assets/avatars/rocketbox/Female_Adult_01.rust-01.glb',
   'Rocketbox Female 09 Plum': '/assets/avatars/rocketbox/Female_Adult_09.plum-02.glb',
   'Rocketbox Male 07 Navy': '/assets/avatars/rocketbox/Male_Adult_07.navy-02.glb',
-  'Rocketbox Male 13 Blue': '/assets/avatars/rocketbox/Male_Adult_13.blue-01.glb'
+  'Rocketbox Male 13 Blue': '/assets/avatars/rocketbox/Male_Adult_13.blue-01.glb',
+  ...ROCKETBOX_LIBRARY
 }
 
 /** June, who shows visitors round Bay 07. Her gestures and the mouth movements of her voice are made for this head and body. */
@@ -69,8 +55,8 @@ export const JUNE = AvatarOptions['Rocketbox Female 07']
 export const isRocketboxAvatar = (source: string): boolean => source.includes('/rocketbox/')
 
 /**
- * Whether an avatar has a woman's body, and so plays the women's clips. Its file name tells, but for five: Nia, Aria, Mira
- * and Yuki are women whose files do not say so, and Noor's says female, but that body is a man's.
+ * Pick the clip set from the file name. Aria and Nia have no gender in their paths, and Noor's path is misleading.
+ * Retain the legacy file names for custom imports.
  */
 export const isFeminineAvatar = (source: string): boolean =>
   /female|woman|rpm-mixamo-t-posed|humgen-aria|maya|yuki/i.test(source) && !source.includes('glasses_short_hair')

@@ -952,6 +952,11 @@ export class BodyMotion {
     figure.trace()
   }
 
+  /** The nearer hand selected at the start of this reach. */
+  get graspingHand() {
+    return this.touching.side
+  }
+
   /** The middle of a palm in the avatar's own frame, as of the last frame. */
   palm(side: Side, out = new Vector3()): Vector3 {
     const { figure, rig } = this

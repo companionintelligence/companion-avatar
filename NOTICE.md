@@ -45,7 +45,7 @@ the [Companion avatars](#companion-avatars), which are our own.
 Intelligence), stated on 2026-11-14 that it has permission to redistribute
 these files, and decided that the desktop and Android apps ship all of
 `assets/` as it is. Files that were changed since then are marked below. The
-apps no longer carry the clips that no avatar plays, nor the machine models in
+apps exclude the retired models listed in [retiredModels.json](packages/core/src/components/scene/avatar/retiredModels.json), unused clips and the machine models in
 `assets/props/`, which they show as part of the machine room. That permission is
 the owner's: it does not let anyone else
 extract or reuse the files outside this repository's own builds. For that, ask
@@ -76,6 +76,9 @@ animation track added.
 
 ### VRM avatars
 
+The app bundles `casualperson.vrm`, `sportboy.vrm` and `sportwoman.vrm` from the table.
+The other seven files remain in the repository for importer and animation tests.
+
 | File | Author | Embedded terms |
 | --- | --- | --- |
 | `casualman.vrm` | moop | Redistribution prohibited; author only; commercial use disallowed |
@@ -99,10 +102,11 @@ non-profit use, credit required, no redistribution, no modification.
 
 The Rocketbox avatars and animation clips come from the Microsoft Rocketbox library, copyright (c) 2020 Microsoft, and are licensed under the MIT licence. The licence text is reproduced below, as the library's `LICENSE-ROCKETBOX.md` gives it. The owner's decision of 2026-11-14 above does not apply to these files: their MIT licence is what permits their use.
 
-`assets/avatars/rocketbox/` holds twelve avatars, and `assets/animations/rocketbox/` holds the female and male clip sets, `rocketbox-anims-female.glb` and `rocketbox-anims-male.glb`. All come from release v0.1.3 of [ch-bas/rocketbox-threejs](https://github.com/ch-bas/rocketbox-threejs) (tag commit `2ab4d4908ca0ec177dc9ff1c1b867de57c997c6f`), which converted the library to glTF. The library is [microsoft/Microsoft-Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) at commit `0943055db6ec570bcef9f2c8b41c9e5467c808f9`.
+`assets/avatars/rocketbox/` holds 115 distinct avatars, and `assets/animations/rocketbox/` holds the female and male clip sets, `rocketbox-anims-female.glb` and `rocketbox-anims-male.glb`. The twelve rebuilt avatars and the shared clips come from release v0.1.3 of [ch-bas/rocketbox-threejs](https://github.com/ch-bas/rocketbox-threejs) (tag commit `2ab4d4908ca0ec177dc9ff1c1b867de57c997c6f`), which converted the library to glTF. The library is [microsoft/Microsoft-Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) at commit `0943055db6ec570bcef9f2c8b41c9e5467c808f9`.
 
-- The clip sets are unchanged release files.
-- The twelve avatars are changed. [`scripts/rocketbox-hd.mjs`](scripts/rocketbox-hd.mjs) rebuilt them from the release's `high` and `mid` levels, with a smoother mesh, the `high` level's textures (2048 px, but 1024 px for the hair of `Female_Adult_02`) and no reflection inside the mouth. [`scripts/companion-clothes.mjs`](scripts/companion-clothes.mjs) painted their clothes in Companion Intelligence's colours and put its mark or logo on four of them.
+- The other 103 avatars are unchanged `.low.glb` files from [the v0.3.0 release](https://github.com/ch-bas/rocketbox-threejs/releases/tag/v0.3.0). The [library inventory](scripts/third-party/rocketbox-library.mjs) records the archive and file hashes. Display names and fictional roles belong to the application.
+- The clip sets are unchanged v0.1.3 release files.
+- The twelve HD avatars are changed. [`scripts/rocketbox-hd.mjs`](scripts/rocketbox-hd.mjs) rebuilt them from the release's `high` and `mid` levels, with a smoother mesh, the `high` level's textures (2048 px, but 1024 px for the hair of `Female_Adult_02`) and no reflection inside the mouth. [`scripts/companion-clothes.mjs`](scripts/companion-clothes.mjs) painted their clothes in Companion Intelligence's colours and put its mark or logo on four of them.
 - The Hologram avatar, `assets/avatars/drawn/hologram-01.bin`, is made of points of light taken from the rebuilt `Female_Adult_07` ([`scripts/hologram-points.mjs`](scripts/hologram-points.mjs)). The other drawn avatars are Companion Intelligence's own code and carry no third-party file.
 
 The sha256 of each file in the two `rocketbox/` folders is in [`scripts/third-party/assets.mjs`](scripts/third-party/assets.mjs). The conversion pipeline and loader of rocketbox-threejs are MIT licensed too; this app ships none of their code.
@@ -130,7 +134,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 ### Companion avatars
 
-`assets/avatars/ci-companion-*.glb` are Companion Intelligence's own, under the
+The four `assets/avatars/ci-companion-*.glb` files remain in the repository as
+test fixtures and are excluded from the app package. They are Companion Intelligence's own, under the
 [PolyForm Noncommercial License 1.0.0](LICENSE). They are made by
 [`scripts/avatars/companion.mjs`](scripts/avatars/companion.mjs) from
 `CI_Companion.glb` of

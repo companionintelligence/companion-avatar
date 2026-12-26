@@ -12,6 +12,9 @@ The [startup checks](tests/ios-startup.test.mjs) cover the two disabled Capacito
 
 ### Changes for reviewers
 
+> The message-box instructions here apply to build 504007. For the updated interface, use
+> **Chat** → **About this session** ([test](../../tests/scenarios/safety.spec.ts)).
+
 - **Four more rooms and hosts**, moves and a gallery. All of it is in the app, and the tours use recordings, as June’s does.
 - **What the avatar is.** A label on the message box says that the replies are scripted, or that an AI gives them, and that no person does. It opens a sheet with that, the limits of the app and numbers to call. The same is on the [public page](https://opencompanion.org/safety/) ([check](../../tests/scenarios/safety.spec.ts)).
 - **Somebody in danger.** When a message says so, the app answers itself, without the model, and shows the numbers ([tests](../../packages/core/src/services/llm/config/urgentReply.node.test.ts), [card](../../packages/core/src/components/common/CrisisHelp.dom.test.tsx)). It misses much of what people write in their own words, so it is no protection to rely on.

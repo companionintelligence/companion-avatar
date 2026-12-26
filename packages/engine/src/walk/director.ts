@@ -66,6 +66,10 @@ export interface Thing {
   size?: Vec3
   /** What the avatar says about it when no reply engine answers. */
   line?: string
+  /** Its home is a fixture with a slot. Only these loose objects can travel. */
+  portable?: { home: string }
+  /** One support surface, its resting point and a clear approach, in metres. */
+  slot?: { label: string; words: readonly string[]; at: Vec3; stand: Point }
   use?: Use
 }
 
@@ -142,7 +146,9 @@ export type Trouble =
   /** As big, or as small, as it can be. */
   | 'largest'
   | 'smallest'
-  /** Nothing here can be picked up. */
+  | 'handsFull'
+  | 'occupied'
+  /** A fixed object. */
   | 'carry'
   | 'unknown'
 
@@ -262,7 +268,9 @@ const notes: Partial<Record<Trouble, string>> = {
   seat: 'Nowhere to sit',
   aim: 'Point at the floor',
   already: 'Done already',
-  carry: 'Nothing to carry'
+  carry: 'Fixed in place',
+  handsFull: 'Put the held item down first',
+  occupied: 'That spot is taken'
 }
 
 /** What is left to say of an order that is over. Of a look or a raised hand that is nothing. */
@@ -319,7 +327,29 @@ export class Director {
   /** What the arm points at. */
   point?: Vec3
   /** What a hand is on, while it starts or stops something. */
-  touch?: Vec3
+  private contact?: Vec3
+  carrying?: string
+  /** Per visit, never written into a shared scene definition. */
+  placements: ReadonlyMap<string, string> = new Map()
+
+  get touch(): Vec3 | undefined {
+    return this.contact ?? (this.carrying ? this.grip() : undefined)
+  }
+
+  private grip(): Vec3 {
+    const hand = step(step(this.position, this.yaw, 0.39), this.yaw - Math.PI / 2, 0.24)
+    return [hand.x, 1.02, hand.z]
+  }
+
+  /** Where a loose thing is now, including while walking. */
+  item(id: string): Thing | undefined {
+    const thing = this.stage.things.find((entry) => entry.id === id)
+    if (!thing?.portable) return thing
+    if (id === this.carrying) return { ...thing, at: this.touch!, stand: this.position }
+    const fixture = this.placements.get(id) ?? thing.portable.home
+    const slot = this.stage.things.find((entry) => entry.id === fixture)?.slot
+    return slot ? { ...thing, at: slot.at, stand: slot.stand } : thing
+  }
   /** The hands that are held up, or held out for the visitor's own. */
   palm?: Palm
   /** What the visitor is being shown, until nothing more is said about it. It belongs in the picture. */
@@ -466,6 +496,8 @@ export class Director {
     this.visited = []
     this.shown = []
     this.using = []
+    this.carrying = undefined
+    this.placements = new Map()
     this.it = this.switched = undefined
     this.paused = undefined
     this.recent = this.recentThing = undefined
@@ -501,7 +533,7 @@ export class Director {
   private relax() {
     this.gaze = undefined
     this.point = undefined
-    this.touch = undefined
+    this.contact = undefined
     this.palm = undefined
     this.walker.facing = undefined
   }
@@ -540,6 +572,10 @@ export class Director {
     return {
       name,
       things,
+      slots: this.stage.things.flatMap(({ id, slot }) =>
+        slot ? [{ id, words: [slot.label.toLowerCase(), ...slot.words] }] : []
+      ),
+      carrying: this.carrying,
       it: this.it,
       switched: this.it && this.switched,
       that: this.pointedAt?.id,
@@ -558,7 +594,10 @@ export class Director {
     const { aim } = this.frame
     if (!aim || this.sinceAim > pointed) return undefined
     const far = (thing: Thing) => distance(flat(thing.at), aim)
-    const thing = nearest(this.stage.things, far)
+    const thing = nearest(
+      this.stage.things.map((t) => (t.portable ? this.item(t.id)! : t)),
+      far
+    )
     return thing && far(thing) < 1.2 ? thing : undefined
   }
 
@@ -1129,10 +1168,66 @@ export class Director {
     yield* this.wait(2.8)
   }
 
-  /** Nothing here can be carried. Say so, and show where it is instead. */
+  /** A small lifting arc keeps the underside off the edge of the work surface. */
+  private *transfer(from: Vec3, to: Vec3) {
+    for (let time = 0; time < 0.46; time += this.dt) {
+      const t = time / 0.46
+      const f = t * t * (3 - 2 * t)
+      this.contact = [
+        from[0] + (to[0] - from[0]) * f,
+        from[1] + (to[1] - from[1]) * f + 0.09 * Math.sin(Math.PI * f),
+        from[2] + (to[2] - from[2]) * f
+      ]
+      yield
+    }
+    this.contact = to
+  }
+
+  /** Commit only at contact. An interrupted walk leaves a prop where it was, or in the hand. */
   private *fetch(action: Action & { do: 'fetch' }): Task {
-    this.onEvent({ type: 'refused', action, trouble: 'carry' })
-    return yield* this.regard(action.what, true)
+    const { what, to } = action
+    const prop = this.find(what)
+    if (!prop) return 'unknown'
+    if (!prop.portable) {
+      this.onEvent({ type: 'refused', action, trouble: 'carry' })
+      return yield* this.regard(what, true)
+    }
+    if (this.carrying && this.carrying !== what) return 'handsFull'
+    const slot = to && this.find(to)?.slot
+    if (to && !slot) return 'unknown'
+    if (
+      to &&
+      this.stage.things.some(
+        (t) => t.portable && t.id !== what && (this.placements.get(t.id) ?? t.portable.home) === to
+      )
+    )
+      return 'occupied'
+    if (!this.carrying && to && (this.placements.get(what) ?? prop.portable.home) === to) return 'already'
+    this.mention(what)
+    if (!this.carrying) {
+      const trouble = yield* this.goTo(prop)
+      if (trouble) return trouble
+      this.note = about('Picking up', prop)
+      const pick: Vec3 = [prop.at[0], prop.at[1] + 0.033, prop.at[2]]
+      yield* this.reachFor(pick)
+      yield* this.wait(reach)
+      this.carrying = what
+      yield* this.transfer(pick, this.grip())
+      this.relax()
+    } else if (!slot) return 'already'
+    this.note = about('Holding', prop)
+    if (!slot || !to) return
+    const trouble = yield* this.goTo({ ...prop, at: slot.at, stand: slot.stand })
+    if (trouble) return trouble
+    this.note = about('Placing', prop)
+    this.gaze = slot.at
+    yield* this.turnTo(flat(slot.at), 0.12)
+    yield* this.transfer(this.grip(), [slot.at[0], slot.at[1] + 0.033, slot.at[2]])
+    yield* this.wait(0.16)
+    this.placements = new Map(this.placements).set(what, to)
+    this.carrying = undefined
+    this.note = about('Placed', prop)
+    yield* this.wait(0.25)
   }
 
   /** Stand and wait before the next order. */
@@ -1191,7 +1286,7 @@ export class Director {
   }
 
   private find(id: string) {
-    return this.stage.things.find((thing) => thing.id === id)
+    return this.item(id)
   }
 
   /** The thing or the seat of this name. */
@@ -1321,7 +1416,7 @@ export class Director {
   }
 
   private unseen() {
-    return this.stage.things.filter((thing) => !this.shown.includes(thing.id))
+    return this.stage.things.filter((thing) => !this.shown.includes(thing.id)).map((t) => this.item(t.id)!)
   }
 
   /** A guide's round: everything here one after another, or only so many that have not been shown. */
@@ -1344,6 +1439,7 @@ export class Director {
 
   /** Walk to a thing and lay a hand on it for a moment. */
   private *feelOf(id: string): Task {
+    if (this.carrying) return 'handsFull'
     const thing = this.find(id)
     if (!thing) return 'unknown'
     this.mention(id)
@@ -1359,7 +1455,7 @@ export class Director {
   private *reachFor(hand: Vec3): Task {
     this.gaze = hand
     yield* this.turnTo(flat(hand), 0.12)
-    this.touch = hand
+    this.contact = hand
   }
 
   /** Where a hand meets a thing: on the side of it that the avatar stands at, not in its middle. */
@@ -1373,6 +1469,7 @@ export class Director {
   /** Walk to a thing, put a hand on it, and start it or stop it. */
   private *use(id: string, on = !this.using.includes(id)): Task {
     const thing = this.find(id)
+    if (this.carrying) return 'handsFull'
     if (!thing?.use) return 'unknown'
     this.mention(id)
     if (on === this.using.includes(id)) return 'already'
@@ -1386,7 +1483,7 @@ export class Director {
     // Said now, because it is about what is to be seen and heard from here on.
     if (on) this.onEvent({ type: 'say', line: thing.use.line })
     yield* this.wait(0.5)
-    this.touch = undefined
+    this.contact = undefined
     // A moment to watch it start.
     yield* this.wait(on ? 1.4 : 0.6)
     yield* this.sayOn()
@@ -1425,7 +1522,7 @@ export class Director {
         yield
         continue
       }
-      const thing = this.pick(fresh)
+      const thing = this.item(this.pick(fresh).id)!
       this.visited.push(thing.id)
       if (yield* this.goTo(thing)) {
         yield* this.wait(0.8)

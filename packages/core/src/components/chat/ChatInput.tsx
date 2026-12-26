@@ -2,7 +2,6 @@ import { useMemo, memo, useCallback, useRef } from "react"
 import { ArrowUp } from 'lucide-react'
 import { useXRLayout } from '../../utils/useXRLayout'
 import { useHeightVariable } from '../common/useHeightVariable'
-import { AiLabel } from './AiLabel'
 
 interface ChatInputProps {
   message: string
@@ -14,8 +13,6 @@ interface ChatInputProps {
   vadDetecting?: boolean
   sttTranscript?: string
   sttListening?: boolean
-  /** One line above the field that is always in sight: who, or what, is answering. */
-  notice?: string
 }
 
 /** The message box. Its place on each page and its look are in globals.css. */
@@ -28,8 +25,7 @@ export const ChatInput = memo(({
   vadListening = false,
   vadDetecting = false,
   sttTranscript = '',
-  sttListening = false,
-  notice
+  sttListening = false
 }: ChatInputProps) => {
   const { isXR } = useXRLayout()
   const composer = useRef<HTMLDivElement>(null)
@@ -64,7 +60,6 @@ export const ChatInput = memo(({
       data-xr={isXR || undefined}
       data-hearing={vadDetecting ? 'voice' : sttListening ? 'words' : undefined}
     >
-      {notice && <AiLabel notice={notice} />}
       <div className="chat-box">
         <textarea
           className="chat-input"

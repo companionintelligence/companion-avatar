@@ -1,152 +1,87 @@
 import { useFrame } from '@react-three/fiber'
-import { useEffect, useMemo, useRef } from 'react'
-import * as THREE from 'three'
+import { useMemo, useRef } from 'react'
+import { Group, MathUtils, Vector3 } from 'three'
+import { RoundedBox } from '@react-three/drei'
 
 import type { OrbBodyProps } from '../orbUniforms'
-import {
-  MARK_LENS_FRAGMENT_PARS,
-  MARK_LENS_LIGHT,
-  MARK_LENS_PARS,
-  MARK_LENS_SHAPE,
-  MARK_LINING_FRAGMENT,
-  MARK_LINING_VERTEX,
-  MARK_TILE_FRAGMENT_PARS,
-  MARK_TILE_LIGHT,
-  MARK_TILE_PARS,
-  MARK_TILE_SHAPE
-} from './markShaders'
-import { hoopCurve, LOGO_SPREAD, MARK_RINGS, MARK_TILES, MarkMotion, markHoops, tileGeometry, type MarkUniforms } from './markShape'
+import { MarkMotion } from './markShape'
 
-/** Radius of the outer circle, metres. */
-const MARK_RADIUS = 0.115
-
-function tilesGeometry(detail: number): THREE.InstancedBufferGeometry {
-  const tile = detail > 0.5 ? tileGeometry(8, 6, 3) : tileGeometry(6, 4, 2)
-  const geometry = new THREE.InstancedBufferGeometry()
-  geometry.index = tile.index
-  geometry.attributes = tile.attributes
-  const tiles: number[] = []
-  for (let ring = 0; ring < MARK_RINGS; ring++) {
-    for (let place = 0; place < MARK_TILES; place++) tiles.push(ring, place)
-  }
-  geometry.setAttribute('aTile', new THREE.InstancedBufferAttribute(new Float32Array(tiles), 2))
-  geometry.instanceCount = MARK_RINGS * MARK_TILES
-  geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, -0.4), 1.6)
-  return geometry
-}
-
-function liningGeometry(): THREE.BufferGeometry {
-  const geometry = new THREE.PlaneGeometry(Math.PI * 2, 2.94, 64, 18)
-  geometry.translate(0, 1.55, 0)
-  geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, -0.4), 1.6)
-  return geometry
-}
-
-/** three's standard material, so that the mark takes the light of the room, on a shape of our own. */
-function litMaterial(
-  settings: THREE.MeshStandardMaterialParameters,
-  uniforms: MarkUniforms,
-  glsl: { pars: string; shape: string; fragmentPars: string; colour?: string; light: string }
-): THREE.MeshStandardMaterial {
-  const material = new THREE.MeshStandardMaterial({ ...settings, toneMapped: false })
-  // The round edges are thinner than a pixel. Sampled outside its triangle, their normal would point anywhere.
-  const steady = (chunk: string) => chunk.replace('varying vec3 vNormal', 'centroid varying vec3 vNormal')
-  material.customProgramCacheKey = () => glsl.shape
-  material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms)
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\n${glsl.pars}`)
-      .replace('#include <normal_pars_vertex>', steady(THREE.ShaderChunk.normal_pars_vertex))
-      .replace('#include <beginnormal_vertex>', glsl.shape)
-      .replace('#include <begin_vertex>', 'vec3 transformed = markPoint;')
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${glsl.fragmentPars}`)
-      .replace('#include <normal_pars_fragment>', steady(THREE.ShaderChunk.normal_pars_fragment))
-      .replace('#include <color_fragment>', glsl.colour ?? '')
-      .replace(
-        '#include <lights_fragment_begin>',
-        THREE.ShaderChunk.lights_fragment_begin.replace(
-          'getPointLightInfo( pointLight, geometryPosition, directLight );',
-          'getPointLightInfo( pointLight, geometryPosition, directLight );\n directLight.color *= smoothstep(0.35, 0.6, length(pointLight.position - geometryPosition));'
-        )
-      )
-      .replace('#include <aomap_fragment>', glsl.light)
-  }
-  return material
-}
-
+/** A palm-sized companion with a glazed face, enamel case and a little signal mast. */
 export default function MarkBody({ uniforms, detail }: OrbBodyProps) {
-  const group = useRef<THREE.Group>(null)
+  const head = useRef<Group>(null)
+  const eyes = useRef<Group>(null)
+  const mouth = useRef<Group>(null)
+  const antenna = useRef<Group>(null)
   const motion = useMemo(() => new MarkMotion(), [])
-  const visitor = useMemo(() => new THREE.Vector3(), [])
-  const own = useMemo<MarkUniforms>(
-    () => ({
-      ...uniforms,
-      uHoops: { value: new THREE.Matrix4() },
-      uGaze: { value: new THREE.Vector3(1, 0, LOGO_SPREAD) },
-      uTurn: { value: new THREE.Vector3() },
-      uTwist: { value: 0 },
-      uSyllable: { value: 0 },
-      uLight: { value: 0 }
-    }),
-    [uniforms]
-  )
-  const tiles = useMemo(() => tilesGeometry(detail), [detail])
-  const lining = useMemo(liningGeometry, [])
-  const [tilePaint, lensGlass] = useMemo(
-    () => [
-      litMaterial({ roughness: 0.34, metalness: 0 }, own, {
-        pars: MARK_TILE_PARS,
-        shape: MARK_TILE_SHAPE,
-        fragmentPars: MARK_TILE_FRAGMENT_PARS,
-        colour: 'diffuseColor.rgb = vTint * 0.36;',
-        light: MARK_TILE_LIGHT
-      }),
-      litMaterial({ color: '#000000', roughness: 0.16, metalness: 0, envMapIntensity: 0.45, side: THREE.DoubleSide }, own, {
-        pars: MARK_LENS_PARS,
-        shape: MARK_LENS_SHAPE,
-        fragmentPars: MARK_LENS_FRAGMENT_PARS,
-        light: MARK_LENS_LIGHT
-      })
-    ],
-    [own]
-  )
-  useEffect(() => () => tiles.dispose(), [tiles])
-  useEffect(() => () => lining.dispose(), [lining])
-  useEffect(
-    () => () => {
-      tilePaint.dispose()
-      lensGlass.dispose()
-    },
-    [tilePaint, lensGlass]
-  )
-
-  useFrame(({ camera }, delta) => {
-    const mark = group.current
-    if (!mark?.parent) return
-    mark.parent.worldToLocal(visitor.setFromMatrixPosition(camera.matrixWorld))
-    motion.step(uniforms, visitor, delta)
-    hoopCurve(markHoops(motion.aside, motion.shut), own.uHoops.value)
-    own.uGaze.value.set(Math.cos(motion.towards), Math.sin(motion.towards), LOGO_SPREAD * motion.aside)
-    own.uTurn.value.fromArray(motion.turns)
-    own.uTwist.value = 0.35 * Math.max(0, motion.shut)
-    own.uSyllable.value = motion.syllable
-    own.uLight.value = motion.light
-    mark.rotation.set(motion.pitch, motion.yaw, 0)
-    mark.position.z = motion.lean
-    const grown = THREE.MathUtils.smoothstep(uniforms.uOpacity.value, 0, 1)
-    mark.scale.setScalar(MARK_RADIUS * grown * (1 + 0.4 * (uniforms.uScale.value - 1)))
+  const viewer = useMemo(() => new Vector3(), [])
+  const smooth = detail > 0.5 ? 5 : 3
+  useFrame(({ camera }, dt) => {
+    const body = head.current
+    if (!body?.parent || !eyes.current || !mouth.current || !antenna.current) return
+    body.parent.worldToLocal(viewer.setFromMatrixPosition(camera.matrixWorld))
+    motion.step(uniforms, viewer, Math.min(0.1, dt))
+    const phase = uniforms.uFlow.value
+    const think = uniforms.uThink.value
+    body.rotation.set(motion.pitch, motion.yaw, 0.13 * think + 0.035 * Math.sin(phase * 1.7))
+    body.position.set(0, 0.006 * Math.sin(phase * 2) - 0.009, motion.lean)
+    body.scale.setScalar(0.113 * MathUtils.smoothstep(uniforms.uOpacity.value, 0, 1) *
+      (1 + 0.25 * (uniforms.uScale.value - 1)))
+    eyes.current.scale.y = 1 - Math.max(-0.23, 0.92 * motion.shut)
+    eyes.current.position.x = 0.09 * think * Math.sin(phase * 1.8)
+    antenna.current.rotation.z = -0.15 + 0.12 * Math.sin(phase * 3) * (think + 0.15)
+    mouth.current.children.forEach((bar, index) => {
+      const energy = Math.max(uniforms.uVoice.value, motion.syllable)
+      bar.scale.y = 1 + energy * (2.8 + 2 * Math.sin(phase * 10 + index * 1.8)) + think * (1 + Math.sin(phase * 4 - index))
+    })
   })
 
   return (
-    <group ref={group} scale={0}>
-      <mesh geometry={tiles} material={tilePaint} />
-      <mesh geometry={lining}>
-        <shaderMaterial vertexShader={MARK_LINING_VERTEX} fragmentShader={MARK_LINING_FRAGMENT} uniforms={own} side={THREE.DoubleSide} toneMapped={false} />
-      </mesh>
-      <mesh frustumCulled={false} material={lensGlass}>
-        <circleGeometry args={[1, 48]} />
-      </mesh>
+    <group ref={head} scale={0}>
+      <RoundedBox args={[1.87, 1.36, 1.18]} radius={0.49} smoothness={smooth}>
+        <meshStandardMaterial color="#19a69c" emissive="#06463d" roughness={0.29} metalness={0.22} />
+      </RoundedBox>
+      <RoundedBox args={[1.76, 1.2, 0.63]} position-z={0.303} radius={0.31} smoothness={smooth}>
+        <meshStandardMaterial color="#e2efe6" emissive="#3a5353" metalness={0.18} roughness={0.28} />
+      </RoundedBox>
+      <RoundedBox args={[1.55, 1.01, 0.53]} position-z={0.39} radius={0.26} smoothness={smooth}>
+        <meshStandardMaterial color="#06162c" emissive="#071b29" roughness={0.2} metalness={0.4} toneMapped={false} />
+      </RoundedBox>
+      {[-1, 1].map((side) => (
+        <group key={side} position-x={0.93 * side}>
+          <RoundedBox args={[0.19, 0.56, 0.5]} radius={0.09} smoothness={3}>
+            <meshStandardMaterial color="#183e48" emissive="#052c35" />
+          </RoundedBox>
+          <RoundedBox args={[0.12, 0.35, 0.055]} position-z={0.238} radius={0.027} smoothness={2}>
+            <meshBasicMaterial color="#ffac69" toneMapped={false} />
+          </RoundedBox>
+        </group>
+      ))}
+      <group ref={eyes} position={[0, 0.09, 0.672]}>
+        {[-1, 1].map((side) => (
+          <mesh key={side} position-x={0.323 * side} scale-z={0.31}>
+            <capsuleGeometry args={[0.092, 0.149, 6, 16]} />
+            <meshBasicMaterial color="#82ffea" toneMapped={false} />
+          </mesh>
+        ))}
+      </group>
+      <group ref={mouth} position={[0, -0.224, 0.668]}>
+        {[-2, -1, 0, 1, 2].map((i) => (
+          <mesh key={i} position={[i * 0.059, i * i * 0.009, 0]}>
+            <sphereGeometry args={[0.022, 10, 8]} />
+            <meshBasicMaterial color="#8bfaf2" toneMapped={false} />
+          </mesh>
+        ))}
+      </group>
+      <group ref={antenna} position={[-0.36, 0.61, -0.02]}>
+        <mesh position-y={0.16}>
+          <cylinderGeometry args={[0.023, 0.037, 0.36, 10]} />
+          <meshStandardMaterial color="#4a7787" />
+        </mesh>
+        <mesh position-y={0.34}>
+          <sphereGeometry args={[0.089, 18, 12]} />
+          <meshStandardMaterial color="#ffc889" emissive="#ff7033" toneMapped={false} />
+        </mesh>
+      </group>
     </group>
   )
 }

@@ -23,14 +23,19 @@ function show(first: string, host?: string) {
 }
 
 const group = (name: string) => within(screen.getByRole('radiogroup', { name }))
-const section = (name: string) => screen.getByRole('radiogroup', { name }).closest('details')!
+const section = (name: string) => screen.getByText(name, { selector: 'summary' }).closest('details')!
 const chosen = () =>
   screen.getAllByRole('radio', { checked: true }).map((radio) => radio.closest('label')?.textContent)
 
 describe('AvatarPicker', () => {
-  it('offers every avatar, with its picture, its name and its note', () => {
+  it('offers every avatar, with its picture, its name and its note', async () => {
     show(maya.source)
-    for (const { title, avatars } of ROSTER) {
+    for (const { title, avatars, lazy } of ROSTER) {
+      if (lazy) {
+        expect(screen.queryByRole('radiogroup', { name: title })).toBeNull()
+        fireEvent.click(screen.getByText(title, { selector: 'summary' }))
+        await screen.findByRole('radiogroup', { name: title })
+      }
       const cards = group(title).getAllByRole('radio')
       expect(cards).toHaveLength(avatars.length)
       avatars.forEach(({ name, note = '' }, index) => {
@@ -67,12 +72,12 @@ describe('AvatarPicker', () => {
 
   it('opens the section of the one on screen, and no choice opens or shuts a section', async () => {
     show('orb:green')
-    const shut = () => ROSTER.map(({ title }) => title).filter((title) => !section(title).open)
-    expect(shut()).toEqual(['People', 'More people', 'Illustrated'])
+    const opened = () => ROSTER.map(({ title }) => title).filter((title) => section(title).open)
+    expect(opened()).toEqual(['Companion and shapes'])
 
     await userEvent.click(screen.getByText('Illustrated'))
-    await userEvent.click(screen.getByRole('radio', { name: /^Kenji/ }))
-    expect(shut()).toEqual(['People', 'More people'])
+    await userEvent.click(screen.getByRole('radio', { name: /^Lena/ }))
+    expect(opened()).toEqual(['Companion and shapes', 'Illustrated'])
   })
 
   it('lets somebody change clothes, and they stay who they are', async () => {
@@ -107,5 +112,33 @@ describe('AvatarPicker', () => {
     expect(screen.getByText('https://example.com/me.vrm')).toBeVisible()
     expect(screen.queryAllByRole('radio', { checked: true })).toEqual([])
     expect(section('People').open).toBe(true)
+  })
+})
+
+describe('finding an avatar by model, role or display name', () => {
+  it('offers the exact Rocketbox variant and keeps it selected when the search is cleared', () => {
+    const onChoose = show(maya.source)
+    const filter = screen.getByRole('searchbox', { name: 'Search avatars' })
+    fireEvent.change(filter, { target: { value: 'Rocketbox Pilot_Male_01' } })
+    const result = group('Matching avatars').getByRole('radio', {
+      name: 'Dennis Pilot'
+    })
+    fireEvent.click(result)
+    expect(onChoose).toHaveBeenCalledWith(AvatarOptions['Rocketbox Pilot Male 01'])
+    fireEvent.change(filter, { target: { value: 'deNNis' } })
+    expect(chosen()).toEqual(['Dennis Pilot'])
+    fireEvent.change(filter, { target: { value: '' } })
+    expect(chosen()).toEqual(['Dennis Pilot'])
+  })
+
+  it('keeps male and female matches separate and reports an empty result', () => {
+    show(maya.source)
+    const filter = screen.getByRole('searchbox', { name: 'Search avatars' })
+    fireEvent.change(filter, { target: { value: 'firefighter male' } })
+    expect(group('Matching avatars').getAllByRole('radio')).toHaveLength(7)
+    fireEvent.change(filter, { target: { value: 'firefighter female' } })
+    expect(group('Matching avatars').getAllByRole('radio')).toHaveLength(3)
+    fireEvent.change(filter, { target: { value: 'no-such-model' } })
+    expect(screen.getByText('No matching avatars.')).toBeVisible()
   })
 })

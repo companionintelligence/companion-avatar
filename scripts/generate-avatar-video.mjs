@@ -8,7 +8,7 @@
  *  3. Interactive HTML review dashboard (docs/visual-tests/index.html) for visual inspection.
  *
  * Usage:
- *   node scripts/generate-avatar-video.mjs [--port=5178] [--only=Greg,Cara,Yuki] [--format=mp4,webm,png] [--fps=30]
+ *   node scripts/generate-avatar-video.mjs [--port=5178] [--only=Greg,Cara,Lena] [--format=mp4,webm,png] [--fps=30]
  */
 
 import { chromium } from 'playwright'
@@ -29,7 +29,7 @@ const getArg = (prefix, fallback) => {
 
 const PORT = Number(process.env.CAPTURE_PORT || getArg('port', '5178'))
 const BASE_URL = process.env.BASE_URL || `http://127.0.0.1:${PORT}`
-const ONLY_AVATARS = getArg('only', null) ? getArg('only', '').split(',').map((s) => s.trim()) : ['Greg', 'Cara', 'Yuki', 'Erik']
+const ONLY_AVATARS = getArg('only', null) ? getArg('only', '').split(',').map((s) => s.trim()) : ['Greg', 'Cara', 'Lena', 'Rowan']
 const FPS = Number(getArg('fps', '30'))
 const OUT_DIR = join(repoRoot, 'docs', 'visual-tests')
 const SHOTS_DIR = join(OUT_DIR, 'shots')

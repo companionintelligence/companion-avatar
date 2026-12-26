@@ -253,7 +253,7 @@ describe('the asset catalogue', () => {
 
   it('records the sha256 that each Rocketbox file has', () => {
     const items = ASSET_GROUPS.flatMap((group) => group.items ?? []).filter(({ file }) => file.includes('/rocketbox/'))
-    expect(items).toHaveLength(14)
+    expect(items).toHaveLength(115 + 2) // unique people and two shared animation sets
     for (const { file, source } of items) {
       const sha256 = createHash('sha256').update(readFileSync(path.join(ROOT, 'assets', file))).digest('hex')
       expect(source.endsWith(`sha256 ${sha256}`), file).toBe(true)
@@ -341,6 +341,14 @@ describe('the rendered notices', () => {
 
   it('collects with no problems, so a strict release build passes', () => {
     expect(data.problems).toEqual([])
+  })
+
+  it('credits every source model but only lists packaged avatars as app contents', () => {
+    const { fixtures } = JSON.parse(readFileSync(path.join(ROOT, 'packages/core/src/components/scene/avatar/retiredModels.json'), 'utf8'))
+    expect(fixtures).toHaveLength(11)
+    const files = catalogueFiles().filter((file) => file.startsWith('avatars/'))
+    for (const file of fixtures) expect(files).toContain(file)
+    for (const file of files) expect(text.includes('assets/' + file), file).toBe(!fixtures.includes(file))
   })
 
   it('carries the owner decision, the asset credits and the packages the task names', () => {

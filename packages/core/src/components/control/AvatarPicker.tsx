@@ -1,7 +1,33 @@
-import { Check, ChevronRight, UserRound } from 'lucide-react'
+import { Check, ChevronRight, Search, UserRound } from 'lucide-react'
 import { useId, useState } from 'react'
 
 import { ROSTER, characterFor, portraitOf, type Choice } from '../../services/characters'
+
+// Match whole word starts. A query for “male” must not include “female”.
+// Accept the upstream ID (Pilot_Male_01) as well as an in-app name or role.
+const words = (text: string) =>
+  text
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+const index = ROSTER.flatMap(({ avatars }) =>
+  avatars.map((avatar) => {
+    const model = avatar.source.includes('/rocketbox/')
+      ? 'Rocketbox ' + avatar.source.split('/').at(-1)?.split('.')[0]
+      : ''
+    return {
+      avatar,
+      tokens: words([avatar.name, avatar.note, model].join(' '))
+    }
+  })
+)
+function matchingAvatars(query: string) {
+  const terms = words(query)
+  if (!terms.length) return []
+  return index
+    .filter(({ tokens }) => terms.every((term) => tokens.some((token) => token.startsWith(term))))
+    .map(({ avatar }) => avatar)
+}
 
 interface AvatarPickerProps {
   /** The avatar on screen: a path, an orb, or the address of somebody's own model. */
@@ -53,6 +79,24 @@ function Cards({ title, avatars, chosen, onChoose }: CardsProps) {
   )
 }
 
+function Shelf({ open, lazy, ...cards }: CardsProps & { open: boolean; lazy?: boolean }) {
+  const [mounted, setMounted] = useState(open || !lazy)
+  return (
+    <details
+      open={open}
+      onToggle={(event) => {
+        if (event.currentTarget.open) setMounted(true)
+      }}
+    >
+      <summary>
+        <ChevronRight size={16} aria-hidden />
+        {cards.title} <small>{cards.avatars.length}</small>
+      </summary>
+      {mounted && <Cards {...cards} />}
+    </details>
+  )
+}
+
 /** Who is on screen, their other clothes, and everybody else there is. */
 export function AvatarPicker({ current, host, onChoose }: AvatarPickerProps) {
   const character = characterFor(current)
@@ -60,7 +104,9 @@ export function AvatarPicker({ current, host, onChoose }: AvatarPickerProps) {
   const shelf = ROSTER.find(({ avatars }) => avatars.some(({ source }) => source === person))
   const shown = shelf?.avatars.find(({ source }) => source === person)
   // The section of the first choice, and not of each one after it: the cards must stay where they are under a finger.
-  const [open] = useState(shelf ?? ROSTER[0])
+  const [open, setOpen] = useState(shelf ?? ROSTER[0])
+  const [query, setQuery] = useState('')
+  const matches = query.trim() ? matchingAvatars(query) : undefined
 
   return (
     <div className="avatar-picker">
@@ -75,20 +121,35 @@ export function AvatarPicker({ current, host, onChoose }: AvatarPickerProps) {
           )}
         </div>
       </div>
-      {host && (
-        <p>{host} is at home in this scene. Anyone else you choose takes over, until it is opened again.</p>
+      {host && <p>{host} is at home in this scene. Anyone else you choose takes over, until it is opened again.</p>}
+      <label className="avatar-search">
+        <Search size={16} aria-hidden />
+        <input
+          type="search"
+          aria-label="Search avatars"
+          placeholder="Name, role or model"
+          value={query}
+          onChange={(event) => {
+            const next = event.target.value
+            setQuery(next)
+            if (!next.trim() && shelf) setOpen(shelf)
+          }}
+        />
+      </label>
+      {matches ? (
+        <div>
+          <p role="status">{matches.length ? `${matches.length} found` : 'No matching avatars.'}</p>
+          {matches.length > 0 && (
+            <Cards title="Matching avatars" avatars={matches} chosen={person} onChoose={onChoose} />
+          )}
+        </div>
+      ) : (
+        <div>
+          {ROSTER.map((each) => (
+            <Shelf key={each.title} {...each} open={each === open} chosen={person} onChoose={onChoose} />
+          ))}
+        </div>
       )}
-      <div>
-        {ROSTER.map((each) => (
-          <details key={each.title} open={each === open}>
-            <summary>
-              <ChevronRight size={16} aria-hidden />
-              {each.title} <small>{each.avatars.length}</small>
-            </summary>
-            <Cards title={each.title} avatars={each.avatars} chosen={person} onChoose={onChoose} />
-          </details>
-        ))}
-      </div>
     </div>
   )
 }

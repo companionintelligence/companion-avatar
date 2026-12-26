@@ -1,5 +1,8 @@
 # Companion Avatar · store drafts for 1.3
 
+> The message-box instructions below describe the 1.3 review build. For later builds, direct reviewers to
+> **Chat** → **About this session** ([scripted session](../tests/scenarios/safety.spec.ts), [AI session](../tests/ai-notice.spec.ts)).
+
 These are review drafts for the matching builds. Confirm the feature list on the device before use. Start with the [release gates](RELEASE-JUNE.md) and [test matrix](RELEASE-MATRIX.md). Use the [tour test](../scripts/check-tour.mjs) as the web walkthrough reference. The copy below is for the [1.3 candidate](../release/candidate.json) on every channel. The App Store listing of 1.2 still has its own. Keep private review notes out of public copy.
 
 ## Shared English copy

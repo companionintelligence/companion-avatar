@@ -120,8 +120,13 @@ const neutralGazeTarget = (state: EmoteState, face: FaceFrame, out: Vector3): Ve
   if (face.legacy || !state.node) return out.set(0, 1.5, -1)
 
   scratchNeutralOrigin.set(0, 0, 0)
-  for (const eye of face.eyes) scratchNeutralOrigin.add(eye.getWorldPosition(scratchEyePos))
-  scratchNeutralOrigin.divideScalar(face.eyes.length)
+  if (face.eyes.length) {
+    for (const eye of face.eyes) scratchNeutralOrigin.add(eye.getWorldPosition(scratchEyePos))
+    scratchNeutralOrigin.divideScalar(face.eyes.length)
+  } else {
+    // A jaw-derived frame can aim the neck but has no independent eyeballs.
+    headBoneOf(state)?.getWorldPosition(scratchNeutralOrigin)
+  }
   return out.copy(scratchNeutralOrigin).addScaledVector(faceFrontWorld(state, face, scratchFaceFront), NEUTRAL_DISTANCE)
 }
 

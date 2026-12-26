@@ -125,7 +125,7 @@ export default function GalleryPanel(props: GalleryProps) {
       <header>
         <h2>Gallery</h2>
         <Grip sheet={panel} tall={tall} onTall={setTall} />
-        {/* Seen where the gallery hides the message box, which has the same line. */}
+        {/* The gallery keeps the session notice visible while it covers Chat. */}
         <AiLabel notice={notice} />
         <button type="button" className="gallery-close" aria-label="Close the gallery" onClick={closeGallery}>
           <X size={18} aria-hidden />

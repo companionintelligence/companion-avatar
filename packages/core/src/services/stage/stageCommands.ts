@@ -71,8 +71,11 @@ export function commandsFor(
     following,
     away,
     paused,
+    placements,
+    carrying,
     using
-  }: Pick<StageStatus, 'seated' | 'following' | 'away' | 'using'> & Partial<Pick<StageStatus, 'paused'>>
+  }: Pick<StageStatus, 'seated' | 'following' | 'away' | 'using'> &
+    Partial<Pick<StageStatus, 'paused' | 'carrying' | 'placements'>>
 ): StageCommands {
   return {
     walk: [
@@ -98,12 +101,31 @@ export function commandsFor(
       ...(away ? [one('home', 'Go back', 'Go back to your place', { do: 'home' })] : [])
     ],
     show: [
+      ...things.flatMap(({ id, label, portable, slot }) => {
+        if (carrying && slot) {
+          const prop = things.find((t) => t.id === carrying)
+          if (
+            !prop ||
+            things.some(
+              (t) => t.portable && t.id !== carrying && (placements?.get(t.id) ?? t.portable.home) === id
+            )
+          )
+            return []
+          const say = `Put the ${inSentence(prop.label)} on the ${inSentence(slot.label)}`
+          return [
+            one('place-' + id, 'On ' + inSentence(slot.label), say, { do: 'fetch', what: carrying, to: id })
+          ]
+        }
+        if (carrying || !portable) return []
+        const say = 'Grab the ' + inSentence(label)
+        return [one('grab-' + id, 'Grab ' + inSentence(label), say, { do: 'fetch', what: id })]
+      }),
       ...(things.length > 1 ? [one('tour', 'Everything', 'Show me everything', { do: 'tour' })] : []),
       ...things.map(({ id, label }) =>
         one('show-' + id, label, `Show me the ${inSentence(label)}`, { do: 'show', what: id })
       ),
       ...things.flatMap(({ id, use }) => {
-        if (!use) return []
+        if (!use || carrying) return []
         const on = !using.includes(id)
         const words = on ? use.on : use.off
         return [one('use-' + id, words, words, { do: 'use', what: id, on })]

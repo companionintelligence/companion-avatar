@@ -3,13 +3,18 @@ import { expect, test } from '@playwright/test'
 import { bootApp, sendAndAwaitReply } from './_scenario'
 
 /**
- * L4 · What the avatar is, and somebody in danger. The real app with its written replies: the label on the message box
+ * L4 · What the avatar is, and somebody in danger. The real app with its written replies: the session information in Chat
  * says that nobody is there, and a message about suicide brings up the number to call.
  */
 test('says what it is, and shows somebody in danger whom to call', async ({ page }) => {
   const { errors } = await bootApp(page)
 
-  await page.getByRole('button', { name: 'The replies here are scripted. No AI or person is answering.' }).click()
+  await expect(page.locator('.chat-composer .ai-label')).toHaveCount(0)
+  const show = page.getByRole('button', { name: 'Show Chat', exact: true })
+  if (await show.isVisible()) await show.click()
+  const info = page.getByRole('button', { name: 'About this session' })
+  await expect(info).toHaveAttribute('title', 'The replies here are scripted. No AI or person is answering.')
+  await info.click()
   const sheet = page.getByRole('dialog', { name: /is not a person$/ })
   await expect(sheet).toContainText('no AI model answers you')
   const call = sheet.getByRole('link', { name: 'Call 988' })

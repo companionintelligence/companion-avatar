@@ -74,16 +74,25 @@ for (const [screen, size] of Object.entries(screens)) {
   test.describe(`on a ${screen} screen`, () => {
     test.use({ viewport: size })
 
-    test('a line says that an AI is answering, clear of the controls', async ({ page }) => {
+    test('Chat identifies AI replies and keeps session information clear of the controls', async ({ page }) => {
       await openApp(page)
-      const line = page.getByText('You are talking to an AI, not a person. It can be wrong.', { exact: true })
-      await expect(line).toBeInViewport({ ratio: 1 })
-      expect(await controlsUnder(line)).toEqual([])
+      await expect(page.locator('.chat-composer .ai-label')).toHaveCount(0)
+      const show = page.getByRole('button', { name: 'Show Chat', exact: true })
+      if (await show.isVisible()) await show.click()
+      const info = page.getByRole('button', { name: 'About this session' })
+      await expect(info).toHaveAttribute('title', 'You are talking to an AI, not a person. It can be wrong.')
+      await expect(info).toBeInViewport({ ratio: 1 })
+      expect(await controlsUnder(info)).toEqual([])
 
       const controls = page.getByRole('button', { name: /^(Show|Hide) Controls$/ })
       await controls.click()
-      await expect(line).toBeInViewport({ ratio: 1 })
-      expect(await controlsUnder(line)).toEqual([])
+      await expect(info).toBeInViewport({ ratio: 1 })
+      expect(await controlsUnder(info)).toEqual([])
+      await info.click()
+      const sheet = page.getByRole('dialog', { name: /is not a person$/ })
+      await expect(sheet).toContainText('an AI model writes its replies')
+      await sheet.getByRole('button', { name: 'Close' }).click()
+      await expect(message(page)).toBeEditable()
     })
 
     test('distinguishes a plea for help from avoiding a kitchen injury without a model', async ({ page }) => {

@@ -20,6 +20,21 @@ describe('the avatars to choose from', () => {
     )
   })
 
+  it('shows the renamed people and no retired model or remote preset', () => {
+    const roster = ROSTER.flatMap(({ avatars }) => avatars)
+    const names = new Map(roster.map(({ name, source }) => [name, source]))
+    expect(names.get('Toby')).toBe('/assets/avatars/LiamCES2.hd.glb')
+    expect(names.get('Trevor')).toBe('/assets/avatars/LiamCES.hd.glb')
+    expect(names.get('Ashley')).toBe('/assets/avatars/25-1-3_CI_model_female_Shanee.hd.glb')
+    const retired = [
+      'Companion', 'Marco', 'Scout', 'Mira', 'Kenji', 'Devil', 'Polydancer',
+      'Erik', 'Eric', 'Yuki', 'Rose', 'Liam', 'Liam in silver', 'Shanee'
+    ]
+    for (const name of retired) expect(names.has(name), name).toBe(false)
+    expect(online).toEqual([])
+    expect(roster.filter(({ source }) => source.includes('/rocketbox/'))).toHaveLength(115)
+  })
+
   it('have a picture each, and no picture is left of one that is gone', () => {
     const folder = fileURLToPath(new URL('../../../../../assets/avatars/portraits-02/', import.meta.url))
     const pictures = own.map((source) => portraitOf(source)?.replace('/assets/avatars/portraits-02/', ''))

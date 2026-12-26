@@ -2,6 +2,7 @@ import { AvatarOptions } from '../../components/scene/avatar/AvatarOptions'
 import { CC0_AVATAR_SOURCES } from '../../components/scene/avatar/cc0Avatars'
 import { ORB_AVATAR_OPTIONS } from '../../components/scene/avatar/orb/orbCatalog'
 import { CAST, characterFor, characterName } from './characters'
+import { libraryShelves } from './rocketboxCast'
 
 /** An avatar to choose, as a list shows it. */
 export interface Choice {
@@ -12,43 +13,52 @@ export interface Choice {
 }
 
 export interface Shelf {
+  /** Larger collections can wait for their first visit before creating cards and images. */
+  lazy?: boolean
   title: string
   avatars: readonly Choice[]
-}
-
-/**
- * Avatars with less in their faces than the rest. Their files name expressions and bind them to nothing; vrmPrepare.ts
- * binds Erik's to the few shapes that he has.
- */
-const limits: Readonly<Record<string, string>> = {
-  [AvatarOptions.Scout]: 'Body motion only',
-  [AvatarOptions.Erik]: 'Basic mouth motion',
-  [AvatarOptions.Mira]: 'Body motion only'
 }
 
 const choices = (avatars: Readonly<Record<string, string>>, note?: string): Choice[] =>
   Object.values(avatars).map((source) => ({
     source,
     name: characterName(source) ?? source,
-    note: note ?? limits[source]
+    note
   }))
 
-const cast: Choice[] = CAST.map(({ source, name, role }) => ({ source, name, note: role }))
-const isCompanion = ({ source }: Choice) => source === AvatarOptions.Companion
+const cast: Choice[] = []
+const additional = new Map<string, Choice[]>()
+for (const { source, name, role } of CAST) {
+  const person = { source, name, note: role }
+  const shelf = libraryShelves.get(source)
+  if (!shelf) cast.push(person)
+  else {
+    const people = additional.get(shelf) ?? []
+    people.push(person)
+    additional.set(shelf, people)
+  }
+}
 const others = choices(AvatarOptions).filter(({ source }) => !characterFor(source))
 /** The VRM avatars are drawn, all but Aria. */
 const isDrawn = ({ source }: Choice) => source.endsWith('.vrm') && source !== AvatarOptions.Aria
 
 /** Every avatar there is to choose, each once, in the groups the settings show them in. */
 export const ROSTER: readonly Shelf[] = [
-  { title: 'People', avatars: cast.filter((avatar) => !isCompanion(avatar)) },
-  { title: 'Companion and shapes', avatars: [...cast.filter(isCompanion), ...choices(ORB_AVATAR_OPTIONS)] },
+  { title: 'People', avatars: cast },
+  { title: 'Companion and shapes', avatars: choices(ORB_AVATAR_OPTIONS) },
   { title: 'More people', avatars: others.filter((avatar) => !isDrawn(avatar)) },
   {
     title: 'Illustrated',
     avatars: [...others.filter(isDrawn), ...choices(CC0_AVATAR_SOURCES, 'Needs a connection')]
-  }
+  },
+  ...Array.from(additional, ([title, avatars]) => ({
+    title,
+    avatars,
+    lazy: true
+  }))
 ]
+
+const revision = (source: string) => (source === 'orb:companion' || source === 'orb:hologram' ? '-02' : '')
 
 /**
  * The picture of an avatar that comes with the app. scripts/avatars/portraits.mjs takes them. They are cached for a
@@ -56,5 +66,5 @@ export const ROSTER: readonly Shelf[] = [
  */
 export const portraitOf = (source: string): string | undefined =>
   characterName(source) && !source.startsWith('https:')
-    ? `/assets/avatars/portraits-02/${source.replace(/^.*\/|\.(glb|vrm)$/g, '').replace(':', '-')}.webp`
+    ? `/assets/avatars/portraits-02/${source.replace(/^.*\/|\.(glb|vrm)$/g, '').replace(':', '-')}${revision(source)}.webp`
     : undefined

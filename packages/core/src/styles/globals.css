@@ -348,12 +348,6 @@
     width: auto;
     max-width: none;
   }
-  /* The box is not in the middle there, and over the button beside it there is room. */
-  .viewport-container:not(.controls-open, :has(> .move-panel)) .ai-label {
-    left: 0;
-    max-width: calc(100vw - 2.5rem - env(safe-area-inset-left) - env(safe-area-inset-right));
-    transform: none;
-  }
 }
 .chat-composer[data-xr] {
   width: 30rem;
@@ -441,9 +435,6 @@
 .ai-label:focus-visible {
   outline: 0.125rem solid var(--ring);
   outline-offset: 0.125rem;
-}
-.chat-composer[data-xr] .ai-label {
-  font-size: 0.9rem;
 }
 .chat-box {
   position: relative;
@@ -534,6 +525,22 @@
   margin-bottom: 0.75rem;
   padding-bottom: 0.75rem;
   border-bottom: 0.0625rem solid var(--xr-glass-border);
+}
+.chat-head .session-info {
+  display: grid;
+  place-items: center;
+  color: inherit;
+  background: transparent;
+  border: none;
+  border-radius: 50%;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin: -0.5rem -0.5rem -0.5rem 0;
+  cursor: pointer;
+}
+.chat-head .session-info:hover,
+.chat-head .session-info:focus-visible {
+  background: var(--xr-glass-border);
 }
 .chat-head span {
   margin-left: auto;
@@ -1287,7 +1294,7 @@
 .gallery .gallery-grip {
   display: none;
 }
-/* Who, or what, is answering (AiLabel). It is here only where the gallery hides the message box, which has it too. */
+/* The gallery shows its own session notice (AiLabel) when it covers Chat. */
 .gallery .ai-label {
   left: auto;
   z-index: 1;
@@ -1815,6 +1822,29 @@
   height: 100%;
   border-radius: inherit;
   object-fit: cover;
+}
+.avatar-search {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-inline: 0.75rem;
+  min-height: 2.75rem;
+  color: var(--muted-foreground);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--background);
+}
+.avatar-search:focus-within {
+  border-color: var(--primary);
+}
+.avatar-search input {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.625rem;
+  font-size: 1rem;
+  background: transparent;
+  color: var(--foreground);
+  outline: none;
 }
 .avatar-picker details {
   border-top: 0.0625rem solid var(--border);

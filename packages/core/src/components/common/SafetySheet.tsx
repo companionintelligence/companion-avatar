@@ -16,8 +16,8 @@ interface SafetySheetProps {
 }
 
 /**
- * What the avatar is, and what the app does for somebody in danger. The label at the message box, Settings and the card
- * with the first numbers (CrisisHelp) open it.
+ * What the avatar is, and what the app does for somebody in danger. Open it from About this session in Chat,
+ * the gallery notice, Settings or the card with the first numbers (CrisisHelp).
  */
 function SafetyCard({
   characterName = 'The avatar',

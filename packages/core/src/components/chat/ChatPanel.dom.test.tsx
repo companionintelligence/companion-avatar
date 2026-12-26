@@ -39,9 +39,11 @@ describe('ChatPanel', () => {
     expect(screen.getByRole('button', { name: 'Show Chat' })).toBeInTheDocument()
   })
 
-  it('has its history right after the button that shows it, for the Tab key', async () => {
+  it('tabs from the toggle through session details into history', async () => {
     render(<ChatPanel messages={[]} startCollapsed />)
     await userEvent.click(screen.getByRole('button', { name: 'Show Chat' }))
+    await userEvent.tab()
+    expect(screen.getByRole('button', { name: 'About this session' })).toHaveFocus()
     await userEvent.tab()
     expect(screen.getByRole('region', { name: 'Chat log' })).toHaveFocus()
   })

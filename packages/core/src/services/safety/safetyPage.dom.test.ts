@@ -33,6 +33,7 @@ describe('the page about safety on the web', () => {
   })
 
   it('says what the avatar is, as the card in the app does', () => {
+    expect(said).toContain('Open Chat and select About this session')
     expect(said).toContain(`“${AI_NOTICE}”`)
     expect(said).toContain('AI companions may not be suitable for some people under 18.')
     expect(said).toContain('It understands English, and for suicide and self-harm Spanish too, and it misses many')

@@ -143,7 +143,7 @@ describe('SettingsPanel layout', () => {
       render(<SettingsPanel isOpen onClose={vi.fn()} />)
       for (const [name, source] of [
         ['Green Orb', 'orb:green'],
-        ['Devil', 'https://arweave.net/gfVzs1oH_aPaHVxpQK86HT_rqzyrFPOUKUrDJ30yprs']
+        ['Lena', AvatarOptions.Lena]
       ]) {
         const card = screen.getByRole('radio', { name: new RegExp(`^${name}`) })
         await userEvent.click(card)

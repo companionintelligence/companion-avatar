@@ -3,7 +3,6 @@ import { useState, type ComponentProps } from 'react'
 import { expect, fn, userEvent, within } from 'storybook/test'
 
 import { CAST } from '../../services/characters'
-import { CC0_AVATAR_SOURCES } from '../scene/avatar/cc0Avatars'
 import { AvatarPicker } from './AvatarPicker'
 
 /** The settings put a choice on screen at once, so the story does too. */
@@ -39,12 +38,12 @@ export const OneOfTheCast: Story = {}
 
 /** Their other clothes are beside them, and the big picture changes with a choice. */
 export const OtherClothes: Story = {
-  args: { current: person('companion') },
+  args: { current: person('maya') },
   play: async ({ canvasElement }) => {
     const clothes = within(within(canvasElement).getByRole('radiogroup', { name: 'Clothes' }))
-    await userEvent.click(clothes.getByRole('radio', { name: 'Violet hoodie' }))
-    await expect(clothes.getByRole('radio', { name: 'Violet hoodie' })).toBeChecked()
-    await expect(within(canvasElement).getByRole('radio', { name: /^Companion Everyday/ })).toBeChecked()
+    await userEvent.click(clothes.getByRole('radio', { name: 'Rust shirt' }))
+    await expect(clothes.getByRole('radio', { name: 'Rust shirt' })).toBeChecked()
+    await expect(within(canvasElement).getByRole('radio', { name: /^Maya Kitchen/ })).toBeChecked()
   }
 }
 
@@ -54,8 +53,7 @@ export const AtHome: Story = { args: { current: person('june'), host: 'June' } }
 /** An orb has no job and no clothes. */
 export const AnOrb: Story = { args: { current: 'orb:violet' } }
 
-/** There is no picture of an avatar that is fetched when it is chosen. */
-export const Online: Story = { args: { current: CC0_AVATAR_SOURCES['osa: Rose'] } }
+export const CompanionMark: Story = { args: { current: 'orb:companion' } }
 
 export const YourOwnModel: Story = { args: { current: 'https://example.com/models/me.vrm' } }
 
