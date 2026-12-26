@@ -14,7 +14,9 @@ Choose **Exhibits** to see the hardware up close on a flat screen. Move between 
 or pick a machine by name. Choose **Explain** to hear June. The Apple II and IBM 5110 share a table
 and have separate buttons. **Room** brings back your previous view. Use the decade menu to start a new
 conversation in another room, including the original Machine room and Bay 07. In Bay 07 try “What was a
-payroll run like?” In the Machine room try “Take the time cards to the desk.” The [console tests](../apps/web/src/SceneConsole.dom.test.tsx)
+payroll run like?” In the Machine room, first say “Put the spare reel on the tape shelf.” Once the desk
+is clear, say “Take the time cards to the desk.” The [prop tests](../packages/core/src/components/scene/environment/scenes/props.node.test.ts)
+exercise both moves. The [console tests](../apps/web/src/SceneConsole.dom.test.tsx)
 cover the close-up controls. In a headset the camera stays with your head.
 
 The sixteen stations show seventeen computers and peripherals. The new machines are original, simplified
