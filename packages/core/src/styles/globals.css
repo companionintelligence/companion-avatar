@@ -1294,7 +1294,7 @@
 .gallery .gallery-grip {
   display: none;
 }
-/* Who, or what, is answering (AiLabel). It is here only where the gallery hides the message box, which has it too. */
+/* The gallery shows its own session notice (AiLabel) when it covers Chat. */
 .gallery .ai-label {
   left: auto;
   z-index: 1;

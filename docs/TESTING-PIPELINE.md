@@ -134,10 +134,9 @@ contract: RPM/ARKit/viseme morphs (GLB) or humanoid + expression manager (VRM). 
 - **L2**: `ChatPanel` / `ChatInput` / `ChatBubble` render + submit.
 - **L4**: chat message → visible response (per vertical), and a typed order → the avatar
   carries it out and says its line (the visit).
-- **L4**: the label on the message box opens the sheet that says what the avatar is, and a message about danger puts a
-  card with the numbers to call on the screen: with the scripted replies
-  ([`safety.spec.ts`](../tests/scenarios/safety.spec.ts)) and with a model that does not answer
-  ([`ai-notice.spec.ts`](../tests/ai-notice.spec.ts)).
+- **L4**: **About this session** in **Chat** opens a sheet explaining who answers. A message about danger brings up
+  a card with numbers to call. The tests cover [scripted replies](../tests/scenarios/safety.spec.ts) and
+  [a configured AI server that does not answer](../tests/ai-notice.spec.ts).
 
 ### P6 — Rendering & XR (WebGL / WebGPU / WebSpatial)
 - **L1**: the renderer and the quality a device gets
@@ -170,7 +169,7 @@ skipped tests.
 | **Retail** | product assistant: "Tell me about this jacket." | a reply to the question and to a kind word | product text in the reply; a happy emote and gesture |
 | **Education** | tutor turn-taking: a short Q&A | a reply to each turn; "wait" cuts off a reply that is still streaming, and the talk goes on | the voice stops mid-utterance; the expression changes between turns |
 | **A visit** | one visitor in Maya's kitchen: a walk, an order, a gesture, the chair, the gallery and two other scenes | the avatar gets to where it is sent; its line is in the chat log; a wave raises its hand; another avatar and other scenes appear | |
-| **Safety** | somebody asks what the avatar is, and then writes that they do not want to live | the label says that no AI or person is answering; the reply sends them to a person; the card with 988 comes up, and stays until it is closed | |
+| **Safety** | a visitor opens **About this session** in **Chat**, then writes that they do not want to live | the sheet explains scripted replies, the reply directs them to a person and the card with 988 remains until closed | |
 
 ---
 

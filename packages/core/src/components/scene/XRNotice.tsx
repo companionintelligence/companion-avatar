@@ -39,7 +39,7 @@ function Signs() {
 }
 
 /**
- * What the page says above the chat field, and where to find help (CrisisHelp), as signs in the scene, because in VR
+ * The session notice from Chat and where to find help (CrisisHelp) appear as signs in the scene, because in VR
  * and AR nothing of the page is in sight. The signs keep to the lower part of the view. The links are on the page, where
  * the card is still open when the person comes back to it. A phone shows the page over its camera, and so needs no signs.
  */

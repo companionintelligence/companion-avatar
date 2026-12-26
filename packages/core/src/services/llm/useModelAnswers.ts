@@ -28,7 +28,7 @@ export function useModelAnswers(): boolean {
 /** Said wherever an AI model answers. */
 export const MODEL_NOTICE = 'You are talking to an AI, not a person. It can be wrong.'
 
-/** Who answers, in words for the person. Keep it in sight wherever they can talk or type. */
+/** Shared wording for session information in Chat, the gallery and immersive scenes. */
 export function useAnswerNotice(): string {
   return useModelAnswers() ? MODEL_NOTICE : 'The replies here are scripted. No AI or person is answering.'
 }
