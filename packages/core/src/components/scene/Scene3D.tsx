@@ -362,11 +362,16 @@ const Scene3DComponent = ({ talk, sceneConfig, visemeService, emoteService, anim
 
   // Create context based on capabilities
   const glConfig = createWebGLContext(capabilities, quality)
-  const desktopGPU = capabilities.isDesktop && sceneConfig.environment === 'retrofutura' && requestsWebGPU()
+  // ShaderMaterial and the other drawn bodies use WebGL. Switch contexts when the visitor
+  // enters or leaves the optional Bay 07 desktop WebGPU trial.
+  const desktopGPU =
+    capabilities.isDesktop && sceneConfig.environment === 'retrofutura' &&
+    !isOrbAvatarSource(selectedModel) && requestsWebGPU()
 
   return (
     <div style={{ width: '100%', height: '100%', position: 'relative' }}>
       <Canvas
+        key={desktopGPU ? 'webgpu' : 'webgl'}
         // One picture to a screen reader, which can do all that a tap in it does with the strip of moves.
         role="img"
         aria-label={`${characterName(selectedModel) ?? 'The avatar'} in 3D: ${sceneFor(sceneConfig.environment).label}`}

@@ -153,7 +153,9 @@ export function OrbAvatar({
     const facing = new THREE.Vector3(0, 0, 1)
       .applyQuaternion(anchor.getWorldQuaternion(new THREE.Quaternion()))
       .normalize()
-    const target = centre.clone().add(new THREE.Vector3(0, -cameraTargetDrop, 0))
+    // A portrait has shoulders but no feet. Keep the face near eye level in a full-height room.
+    const drop = body === 'neural' ? Math.min(cameraTargetDrop, 0.17) : cameraTargetDrop
+    const target = centre.clone().add(new THREE.Vector3(0, -drop, 0))
     const position = centre.clone().add(facing.multiplyScalar(cameraDistance * ORB_FRAMING))
     onHeadLocatedRef.current?.(
       target.toArray() as [number, number, number],
@@ -161,7 +163,7 @@ export function OrbAvatar({
     )
     setVoicePosition(spatialAudio ? (centre.toArray() as [number, number, number]) : null)
     return standInScene()
-  }, [cameraDistance, cameraTargetDrop, spatialAudio])
+  }, [cameraDistance, cameraTargetDrop, spatialAudio, body])
 
   useFrame((state, delta) => {
     if (typeof document !== 'undefined' && document.hidden) return
@@ -253,7 +255,7 @@ export function OrbAvatar({
           </mesh>
         )}
         <Suspense fallback={null}>
-          <Body uniforms={uniforms} detail={detail} />
+          <Body source={source} uniforms={uniforms} detail={detail} />
         </Suspense>
         {/* What the visitor touches. It is never seen: a body is mostly light, with nothing solid to hit. */}
         <mesh

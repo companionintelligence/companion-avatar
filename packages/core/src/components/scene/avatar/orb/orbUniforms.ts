@@ -82,6 +82,7 @@ export const createOrbUniforms = (palette: OrbPalette): OrbUniforms => ({
 
 /** What OrbAvatar hands to the body it draws. */
 export interface OrbBodyProps {
+  source?: string
   uniforms: OrbUniforms
   /** How much this device can draw: 1 on a desktop, about 0.35 on a phone, 0.15 without a GPU. */
   detail: number

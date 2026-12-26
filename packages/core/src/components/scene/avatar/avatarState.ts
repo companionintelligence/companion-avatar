@@ -22,14 +22,17 @@ const REPLACED_MODELS = new Map<string, string>([
   // A rebuilt avatar has the name of the file it replaced, with `.hd` in it.
   ...Object.values(AvatarOptions)
     .filter((path) => path.endsWith('.hd.glb'))
-    .map((path): [string, string] => [path.replace('.hd.glb', isRocketboxAvatar(path) ? '.mid.glb' : '.glb'), path])
+    .map((path): [string, string] => [
+      path.replace('.hd.glb', isRocketboxAvatar(path) ? '.mid.glb' : '.glb'),
+      path
+    ])
 ])
 
 function readSelectedModel(): string {
   try {
     const value = typeof localStorage === 'undefined' ? null : localStorage.getItem(AVATAR_SELECTION_STORAGE_KEY)
     const stored = value?.trim() || AvatarOptions.Greg
-    if (retired.has(stored)) return AvatarOptions.Greg
+    if (stored.startsWith('orb:local-') || retired.has(stored)) return AvatarOptions.Greg
     return REPLACED_MODELS.get(stored) ?? stored
   } catch {
     return AvatarOptions.Greg
@@ -87,6 +90,8 @@ export const useNobodyHere = (): boolean => useSyncExternalStore(AvatarState.sub
 /** Applies and remembers a catalog selection or a validated custom avatar source. Choosing one clears a failure. */
 export function setSelectedAvatarModel(selectedModel: string): void {
   AvatarState.set((previous) => ({ ...previous, selectedModel, failedModel: null }))
+  // Local face data belongs to this tab. Leave the last reusable selection intact.
+  if (selectedModel.startsWith('orb:local-')) return
   forgetScene()
   try {
     if (typeof localStorage !== 'undefined') localStorage.setItem(AVATAR_SELECTION_STORAGE_KEY, selectedModel)

@@ -1,0 +1,59 @@
+.local-room {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  padding: 0.75rem;
+  border: 1px solid var(--xr-glass-border);
+  border-radius: var(--radius-md);
+  background: var(--card);
+  color: var(--card-foreground);
+  font-size: 0.875rem;
+}
+.local-room small {
+  display: block;
+  margin: 0.25rem 0 0.5rem;
+  color: var(--muted-foreground);
+  font-size: 0.8rem;
+}
+.local-room input {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  accent-color: var(--primary);
+}
+.local-room summary {
+  cursor: pointer;
+  padding: 0.5rem 0;
+}
+.local-room button,
+.local-room select,
+.local-room input::file-selector-button {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--xr-glass-border);
+  background: var(--muted);
+  color: var(--card-foreground);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  cursor: pointer;
+  min-height: 2.75rem;
+}
+.local-room select,
+.local-room input {
+  font-size: max(1rem, 16px);
+}
+.local-room input::file-selector-button {
+  margin-right: 0.75rem;
+  color: var(--primary-foreground);
+  background: var(--primary);
+}
+.local-room .scene-setting {
+  display: grid;
+  grid-template-columns: 4.25rem minmax(0, 1fr) 4.5rem;
+  align-items: center;
+  min-height: 2.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.local-room .scene-setting span {
+  text-align: right;
+}

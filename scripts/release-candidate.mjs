@@ -160,12 +160,11 @@ function verify(app, candidate) {
     dist = join(project, "dist");
   const files = auditFiles(dist);
   const assets = verifyAssets(dist, process.env.VITE_XR_SENTRY_DSN);
-  const credit = "public/credits/react-ai-voice-avatar.txt";
-  if (
-    read("apps/web/" + credit) !==
-    read("apps/" + app + "/dist/credits/react-ai-voice-avatar.txt")
-  )
-    throw Error("Animation attribution differs");
+  for (const name of ["react-ai-voice-avatar", "gsplat-talkinghead"]) {
+    const credit = `credits/${name}.txt`;
+    if (read("apps/web/public/" + credit) !== read(`apps/${app}/dist/${credit}`))
+      throw Error(`Attribution differs for ${name}`);
+  }
   assertNoDistSecrets({ dist, envDirs: [root, project] });
   if (app === "web") {
     assertPwa({ publicDir: join(project, "public"), dist });
