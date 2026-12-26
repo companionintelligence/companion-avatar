@@ -1,16 +1,22 @@
 import { useXR } from '@react-three/xr'
-import type { ComponentType } from 'react'
+import { lazy, type ComponentType } from 'react'
 import type { EnvironmentPreset } from '../environmentTypes'
 import { roomName } from './sceneSpec'
 import { sceneFor } from '.'
 import { BakedRoom } from '../BakedRoom'
 import { Bay07 } from '../Bay07'
 import { DatacenterDiorama } from '../DatacenterDiorama'
+import { LocalRoom } from '../../splats/LocalRoom'
 import { Effects } from '../Effects'
 
-/** The rooms with a component of their own. The rest are drawn from their `baked` file, and the studio is empty. */
+/** The rooms with a component of their own. The others use a baked model or the Studio's local capture. */
 const rooms: Partial<Record<EnvironmentPreset, ComponentType<{ small?: boolean }>>> = {
   retrofutura: Bay07,
+  'gaussian-workshop': lazy(() =>
+    import('../GaussianWorkshop').then((module) => ({
+      default: module.GaussianWorkshop
+    }))
+  ),
   'datacenter-1970s': DatacenterDiorama
 }
 
@@ -21,6 +27,7 @@ const rooms: Partial<Record<EnvironmentPreset, ComponentType<{ small?: boolean }
  */
 export function Room({ id, small }: { id: EnvironmentPreset; small?: boolean }) {
   const real = useXR((state) => state.mode === 'immersive-ar')
+  if (id === 'none') return real ? null : <LocalRoom />
   const Walls = rooms[id]
   const scene = sceneFor(id)
   const { baked, effects } = scene

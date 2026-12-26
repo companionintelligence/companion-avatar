@@ -1,5 +1,6 @@
 import type { EnvironmentPreset } from '../environmentTypes'
 import { bay07 } from './bay07'
+import { gaussianWorkshop } from './gaussianWorkshop'
 import { kitchen } from './kitchen'
 import { machineRoom } from './machineRoom'
 import { observatory } from './observatory'
@@ -18,6 +19,7 @@ export const SCENES: readonly SceneSpec[] = [
   observatory,
   recordShop,
   machineRoom,
+  gaussianWorkshop,
   studio
 ]
 
