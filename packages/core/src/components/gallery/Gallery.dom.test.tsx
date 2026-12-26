@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { CAST } from '../../services/characters'
@@ -265,14 +265,33 @@ describe('voices', () => {
   })
 })
 
-it('has a card for every scene, which opens it with the gallery', async () => {
-  show('scenes', sceneFor('kitchen'))
-  await screen.findByRole('tablist')
-  const links = screen.getAllByRole('link')
-  expect(links.map((link) => link.getAttribute('href'))).toEqual(
-    SCENES.map(({ id }) => `?env=${id}&gallery=scenes`)
-  )
-  expect(screen.getByRole('link', { current: 'page' })).toHaveTextContent('Kitchen')
+describe('the scene cards', () => {
+  it('keeps the other scenes in order with the gallery still open', async () => {
+    show('scenes', sceneFor('kitchen'))
+    const other = await screen.findByRole('group', { name: 'Other scenes' })
+    const links = within(other).getAllByRole('link')
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(
+      SCENES.filter(({ id }) => !id.startsWith('museum-')).map(({ id }) => `?env=${id}&gallery=scenes`)
+    )
+    expect(screen.getAllByRole('link')).toHaveLength(SCENES.length)
+    expect(screen.getByRole('link', { current: 'page' })).toHaveTextContent('Kitchen')
+  })
+
+  it('offers four direct room links under Computer history, with the current decade marked', async () => {
+    history.replaceState(null, '', '/?env=museum-1980s&gallery=scenes')
+    show('scenes', sceneFor('museum-1980s'))
+    const museum = await screen.findByRole('group', { name: 'Computer history' })
+    const links = within(museum).getAllByRole('link')
+    expect(links).toHaveLength(4)
+    for (const [i, decade] of ['1960s', '1970s', '1980s', '1990s'].entries()) {
+      expect(links[i]).toHaveAttribute('href', `?env=museum-${decade}`)
+      expect(links[i].querySelector('strong')).toHaveTextContent(decade)
+      expect(links[i].querySelector('img')).toHaveAttribute('src', `/assets/environments/museum-${decade}/card.webp`)
+    }
+    expect(screen.getByRole('link', { current: 'page' })).toBe(links[2])
+    fireEvent.error(links[2].querySelector('img')!)
+    expect(links[2]).toHaveAccessibleName(/1980s.*Pixels and sound/)
+  })
 })
 
 describe('things to say', () => {
