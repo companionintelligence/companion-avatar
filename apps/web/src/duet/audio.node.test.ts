@@ -37,6 +37,7 @@ class Source {
 }
 
 class Clock {
+  constructor(readonly options: AudioContextOptions) {}
   currentTime = 1
   sources: Source[] = []
   createGain = () => ({ connect: vi.fn() })
@@ -63,6 +64,10 @@ function player() {
 
 afterEach(() => {
   vi.unstubAllGlobals()
+})
+
+it('decodes both parts onto a 48 kHz clock for MP4 capture', () => {
+  expect(player().clock.options.sampleRate).toBe(48000)
 })
 
 it('follows the audio clock, gives the listener a silent mouth and leaves a gap between the parts', async () => {

@@ -14,6 +14,25 @@ export function videoFormat(container?: 'mp4' | 'webm') {
   )
 }
 
+export async function resumeForCapture(context: BaseAudioContext, signal: AbortSignal) {
+  signal.throwIfAborted()
+  if (!(context instanceof AudioContext)) throw Error('Real-time audio required')
+  if (context.state === 'running') return
+  let timer: number | undefined
+  let cancel: () => void = () => {}
+  const stopped = new Promise<never>((_, reject) => {
+    cancel = () => reject(Error('Export cancelled'))
+    signal.addEventListener('abort', cancel, { once: true })
+    timer = window.setTimeout(() => reject(Error('Audio unavailable')), 8000)
+  })
+  try {
+    await Promise.race([context.resume(), stopped])
+  } finally {
+    window.clearTimeout(timer)
+    signal.removeEventListener('abort', cancel)
+  }
+}
+
 export interface Recording {
   result: Promise<Blob | null>
   finish: (save: boolean) => void

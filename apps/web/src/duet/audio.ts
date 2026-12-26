@@ -65,7 +65,9 @@ function timeline(clips: Clip[], start: number): Cue[] {
 /** Prepare every line before Play. The transcript and both faces read the same AudioContext
  * that schedules the speaker changes. A stopped take cannot end a newer one. */
 export class DuetPlayer {
-  readonly context = new AudioContext({ sampleRate: 24000 })
+  // Decode every source onto the same clock. A 24 kHz capture track intermittently
+  // fails to initialize the AAC encoder on the first MP4 export in Chromium on macOS.
+  readonly context = new AudioContext({ sampleRate: 48000 })
   readonly mix = this.context.createGain()
   private readonly analysers = [this.context.createAnalyser(), this.context.createAnalyser()]
   private clips: Clip[] = []

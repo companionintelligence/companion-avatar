@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { recordScene, videoFormat } from './record'
+import { recordScene, resumeForCapture, videoFormat } from './record'
 
 class Track {
   readyState = 'live'
@@ -68,6 +68,20 @@ describe('Local duet recording', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
     vi.useRealTimers()
+  })
+  it('starts the audio clock before the first MP4 recording', async () => {
+    const { mix } = stage()
+    const context = Object.assign(mix.context, { state: 'suspended', resume: vi.fn(async () => undefined) })
+    await resumeForCapture(context as unknown as AudioContext, new AbortController().signal)
+    expect(context.resume).toHaveBeenCalledOnce()
+  })
+  it('can cancel while the audio context awaits permission', async () => {
+    const { mix } = stage()
+    const context = Object.assign(mix.context, { state: 'suspended', resume: () => new Promise(() => {}) })
+    const control = new AbortController()
+    const pending = resumeForCapture(context as unknown as AudioContext, control.signal)
+    control.abort()
+    await expect(pending).rejects.toThrow('cancelled')
   })
   it('prefers MP4 where available, falls back to WebM and hides unsupported recording', () => {
     expect(videoFormat()).toMatch(/^video\/webm/)

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Download, Film, X } from 'lucide-react'
-import { recordScene, videoFormat, type Recording } from './record'
+import { recordScene, resumeForCapture, videoFormat, type Recording } from './record'
 import './cinema.css'
 
 export type CinemaProps = {
@@ -12,6 +12,7 @@ export type CinemaProps = {
 }
 
 export function CinemaExport({ canvas, mix, playing, onPlay, onStop }: CinemaProps) {
+  const opening = useRef<AbortController | null>(null)
   const active = useRef<Recording | null>(null)
   const [busy, setBusy] = useState(false)
   const [video, setVideo] = useState<{ url: string; extension: string }>()
@@ -28,6 +29,7 @@ export function CinemaExport({ canvas, mix, playing, onPlay, onStop }: CinemaPro
   )
   useEffect(
     () => () => {
+      opening.current?.abort()
       active.current?.finish(false)
       active.current = null
     },
@@ -39,22 +41,28 @@ export function CinemaExport({ canvas, mix, playing, onPlay, onStop }: CinemaPro
     if (playing) preview.current?.pause()
   }, [playing])
   const cancel = () => {
+    opening.current?.abort()
     active.current?.finish(false)
     onStop()
   }
   async function render() {
-    if (!canvas || !mix || playing || active.current || !format) return
+    if (!canvas || !mix || playing || opening.current || active.current || !format) return
     setBusy(true)
     setMessage('Recording the scene and both voices. Keep this tab visible.')
+    const controller = new AbortController()
+    opening.current = controller
     let take: Recording | undefined
     const hidden = () => {
       if (document.hidden) cancel()
     }
+    document.addEventListener('visibilitychange', hidden)
     try {
+      // On a first visit the context may still be suspended. Chromium's AAC encoder
+      // can reject a track created before the context is running, even with a valid format.
+      await resumeForCapture(mix.context, controller.signal)
+      controller.signal.throwIfAborted()
       take = recordScene(canvas, mix, format)
       active.current = take
-      document.addEventListener('visibilitychange', hidden)
-      // Invoke playback in the click handler, while the user gesture can unlock audio.
       const finished = take.finish
       void onPlay().then(finished, () => finished(false))
       const file = await take.result
@@ -67,12 +75,14 @@ export function CinemaExport({ canvas, mix, playing, onPlay, onStop }: CinemaPro
       take?.finish(false)
       if (take && active.current !== take) return
       if (take) onStop()
-      if (format === mp4Format && webmFormat) {
+      if (controller.signal.aborted) setMessage('Export stopped. No file was saved.')
+      else if (format === mp4Format && webmFormat) {
         setWebm(true)
         setMessage('MP4 recording stopped. Try again with WebM at 24 fps.')
       } else setMessage('Recording failed. Close other video apps or try a shorter scene.')
     } finally {
       document.removeEventListener('visibilitychange', hidden)
+      opening.current = null
       if (!take || active.current === take) {
         active.current = null
         setBusy(false)
