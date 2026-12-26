@@ -599,6 +599,11 @@ export const rules: readonly Rule[] = [
       return { action: { do: 'fetch', what: prop.id, to: target.id }, rest: target.rest }
     }
   },
+  // The short labels on the prop buttons also work verbatim, e.g. “Grab spare reel”.
+  {
+    re: /^grab (.+)$/i,
+    to: (hit, scene) => scene.slots?.length ? fetched(which(hit[1], scene), scene) : undefined
+  },
   // "Take it back" and "get it" are sayings. What has no name must be brought to somebody, or picked up.
   {
     re: /^(?:(?:bring|give|hand|pass|get|fetch|throw) (?:me|us)|(?:bring|give|hand|pass|get|fetch|throw|take)(?= \w+(?: one)? (?:over )?(?:here|to (?:me|us))\b)|(?:pick|lift) up|(?:pick|lift)(?= (?:it|that|this|them|those)(?: one)? up\b)) (.+)$/i,

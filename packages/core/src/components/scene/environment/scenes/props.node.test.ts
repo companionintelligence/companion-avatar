@@ -27,7 +27,7 @@ describe('handling machine-room props', () => {
     const { d, events, run } = visit()
     run('Put the spare reel on the tape shelf')
     expect(d.item('spare')?.at).toEqual(d.item('tape')?.slot?.at)
-    run('Grab the punch cards')
+    run('Grab punch cards')
     expect(d.carrying).toBe('cards')
     const state = {
       seated: false,
@@ -66,6 +66,14 @@ describe('handling machine-room props', () => {
     d.enter(stage)
     expect(d.carrying).toBeUndefined()
     expect(d.item('spare')?.at).toEqual(d.item('cp500')?.slot?.at)
+  })
+
+  it('understands the short pickup label and a spoken destination', () => {
+    const { d } = visit()
+    expect(hear('Grab spare reel', d.vocabulary()).actions).toEqual([{ do: 'fetch', what: 'spare' }])
+    expect(hear('Place the spare reel on the tape shelf', d.vocabulary()).actions).toEqual([
+      { do: 'fetch', what: 'spare', to: 'tape' }
+    ])
   })
 
   it('uses fixed equipment without picking it up', () => {
