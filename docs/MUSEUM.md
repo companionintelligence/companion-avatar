@@ -99,3 +99,44 @@ Try **“Go online”** on the **iMac G3**. June simulates a browser asking for 
 display, processor and modem. Then imagine leaving the house. A traveler could still read an encyclopedia on
 a CD-ROM with a laptop such as the [1994 IBM ThinkPad 755CD](https://www.os2museum.com/wp/ibm-thinkpad-755cd/).
 What would it take to get a newer edition?
+
+## Share the rooms with Unity and Unreal
+
+The [exporter](../packages/core/export-museum.ts) calls the same [room builder](../packages/core/src/components/scene/environment/museum/build.ts) as the web app. It writes the wide layout. Use Node 24, the repository's pnpm version and a fresh output folder. From the repository root, start Vite on loopback.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm exec playwright install chromium
+pnpm --filter @ci-avatar/web build
+pnpm --filter @ci-avatar/web exec vite --host 127.0.0.1 --port 5173 --strictPort
+```
+
+In another terminal, run the exporter and the [room](../packages/core/src/components/scene/environment/museum/museum.node.test.ts) and [guide tests](../scripts/rooms/guide.test.mjs).
+
+```sh
+export MUSEUM="$(mktemp -d)"
+node scripts/rooms/export-museum.mjs "$MUSEUM" http://127.0.0.1:5173
+pnpm exec vitest run scripts/rooms/guide.test.mjs packages/core/src/components/scene/environment/museum/
+```
+
+Stop Vite once the four room summaries print. Keep the output together. The root `museum.json` holds the guide facts and controls. Unity uses the self-contained GLBs with named moving parts. The Unreal authoring tools use the per-room mesh JSON and PNG files. Mesh positions and pivots use the web scene's world coordinates in metres with Y up. The export leaves out the host character, camera and account data. Import June separately in each engine.
+
+## Ask June a live question in a private simulator
+
+Try “How do the hours on my time card become a paycheck?” Then ask “What would happen if the card never reached the reader?” Compare June's answers with the labels. Select **Wind the reels** yourself. The [guide](../scripts/rooms/guide.mjs) treats model output as speech. The app handles the exhibit controls.
+
+Use a trusted single-user machine. Set up Kokoro and the four voice files as in [Live stories](../scripts/live-stories/README.md#run). Only its speech synthesizer is needed here. Set `AVATAR_TTS_PYTHON` and `AVATAR_VOICES` for that environment. Unset `AVATAR_ROOM` and `AVATAR_ROOM_ONNX` so the British voice is available. Keep the inference-only key in a private, owner-readable file outside the project and web root. Set `AVATAR_KEY_FILE` to its path on the server alone. Use a test account authorized for the beta-max Hub.
+
+```sh
+export AVATAR_HUB=https://hub-beta-max-aa.ci0.pw
+export AVATAR_CONTEXT_TIER=1m
+node scripts/rooms/guide-server.mjs "$MUSEUM/museum.json"
+```
+
+- **Browser** — open [the local museum](http://127.0.0.1:53967/?env=museum) with a fresh profile. Wait for the same-origin connection check. It asks the model for a short readiness reply. Type a question to hear June. The standard public build keeps the scripted tour.
+- **Unity** — set `COMPANION_MUSEUM_BRIDGE=http://127.0.0.1:53967/museum` for the simulator process before launch.
+- **Unreal** — launch the staged museum with `MHLLM_MUSEUM_LIVE=1` and the bridge on the same loopback port. Keep live mode off when using only the exhibit notes.
+
+The [loopback server](../scripts/rooms/guide-server.mjs) receives a typed question, room ID and session ID from a native client. The Hub sees the room facts, question and up to four earlier exchanges for that room. The server drops idle histories after fifteen minutes on the next turn. Local speech synthesis produces a mono 24 kHz WAV and mouth timings. The server logs route and timing information without recording the dialogue. Treat the browser and native chat displays as private.
+
+A successful `GET /health` confirms speech startup only. Check a real answer for `live: true`, `served: beta-max` and `model: qwen4:35b-a3b`. The guide rejects incomplete replies and other serving nodes. Urgent messages use the app's local safety response. The [guide tests](../scripts/rooms/guide.test.mjs) exercise these distinctions, session separation, cancellation and audio timing. Close the server and revoke the temporary account key after the session.
