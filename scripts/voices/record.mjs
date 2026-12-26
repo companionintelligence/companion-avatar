@@ -59,7 +59,9 @@ async function castLines() {
         const name = createHash('sha256').update(`${voice.kokoro}\n${text}`).digest('hex').slice(0, 8)
         // June's first lines are released recordings. They get mouth shapes, and are never written again.
         const released = id === 'june' ? juneRecording(say) : undefined
-        const url = released ?? `/assets/voices/${id}/${name}.mp3`
+        // The renderer prefix belongs to the character ID. Release folders use the speaker's name.
+        const speaker = id.replace(/^neural-/, '')
+        const url = released ?? `/assets/voices/${speaker}/${name}.mp3`
         return { say, text, url, voice: voice.kokoro, released }
       })
     }))
