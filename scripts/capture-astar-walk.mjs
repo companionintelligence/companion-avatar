@@ -23,7 +23,7 @@ const errors = []
 page.on('pageerror', (error) => errors.push(error.message))
 
 try {
-  await page.goto(`${origin}/harness.html?walk=astar&avatar=Erik`, {
+  await page.goto(`${origin}/harness.html?walk=astar&avatar=Lena`, {
     waitUntil: 'domcontentloaded',
     timeout: 30_000
   })
@@ -34,8 +34,8 @@ try {
     avatar: window.__harness?.currentAvatar?.(),
     clips: window.__harness?.listClips?.()
   }))
-  if (!initial.avatar?.toLowerCase().includes('erik') || !initial.clips?.includes('idle_loop')) {
-    throw new Error(`Expected the full-body Erik VRM with its idle VRMA catalog; received ${JSON.stringify(initial)}`)
+  if (initial.avatar !== '/assets/avatars/vrm/sportwoman.vrm' || !initial.clips?.includes('idle_loop')) {
+    throw new Error(`Expected the full-body Lena VRM with its idle VRMA catalog; received ${JSON.stringify(initial)}`)
   }
 
   const prepared = await page.evaluate(() => window.__harness?.prepareAStarWalk?.())
@@ -52,7 +52,7 @@ try {
   if (!startBounds?.visible || !headIsFramed(startBounds)) {
     throw new Error(`Avatar head is outside the camera frustum at route start: ${JSON.stringify({ prepared, startBounds })}`)
   }
-  await page.screenshot({ path: join(outputDir, 'astar-walk-erik-overview.png') })
+  await page.screenshot({ path: join(outputDir, 'astar-walk-lena-overview.png') })
 
   await page.getByRole('button', { name: 'Run A* walking route' }).click()
   await page.getByRole('status').filter({ hasText: 'Walking A* route' }).waitFor({ timeout: 5_000 })
@@ -66,12 +66,12 @@ try {
   if (!midBounds?.visible || !headIsFramed(midBounds)) {
     throw new Error(`Avatar left the camera frustum during its route: ${JSON.stringify(midBounds)}`)
   }
-  await page.screenshot({ path: join(outputDir, 'astar-walk-erik-midroute.png') })
+  await page.screenshot({ path: join(outputDir, 'astar-walk-lena-midroute.png') })
 
   await page.getByRole('status').filter({ hasText: 'Route complete' }).waitFor({ timeout: 90_000 })
-  await page.screenshot({ path: join(outputDir, 'astar-walk-erik-arrival.png') })
+  await page.screenshot({ path: join(outputDir, 'astar-walk-lena-arrival.png') })
   await context.close()
-  const videoPath = join(outputDir, 'astar-walk-erik.webm')
+  const videoPath = join(outputDir, 'astar-walk-lena.webm')
   await video.saveAs(videoPath)
   await video.delete()
   const videoBytes = statSync(videoPath).size
@@ -93,7 +93,7 @@ try {
     arrivalStatus: 'Route complete · avatar returned to idle',
     videoPath,
     videoBytes,
-    screenshots: ['astar-walk-erik-overview.png', 'astar-walk-erik-midroute.png', 'astar-walk-erik-arrival.png']
+    screenshots: ['astar-walk-lena-overview.png', 'astar-walk-lena-midroute.png', 'astar-walk-lena-arrival.png']
   }, null, 2))
 } finally {
   await context.close().catch(() => {})

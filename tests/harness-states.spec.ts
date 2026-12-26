@@ -26,7 +26,7 @@ interface Capture {
 
 type SpeechWindow = { __harness: { speechInfo: () => { stateSpeaking: boolean } } }
 
-const WANTED_AVATARS = ['Greg', 'Erik', 'Aria', 'Toby']
+const WANTED_AVATARS = ['Greg', 'Lena', 'Aria', 'Rowan']
 const AVATARS = WANTED_AVATARS.filter((name) => name in AvatarOptions)
 if (AVATARS.length !== WANTED_AVATARS.length) {
   const missing = WANTED_AVATARS.filter((name) => !(name in AvatarOptions))

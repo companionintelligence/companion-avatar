@@ -59,8 +59,8 @@ declare global {
 /** Greg is an RPM "pro" GLB: ARKit-52 plus Oculus visemes — the richest rig we ship. */
 const AVATAR = 'Greg'
 
-/** Yuki is a VRoid-style VRM: the five standard mouth shapes and no ARKit custom expressions. */
-const VRM_AVATAR = 'Yuki'
+/** Lena is a VRoid-style VRM: the five standard mouth shapes and no ARKit custom expressions. */
+const VRM_AVATAR = 'Lena'
 
 /**
  * Open vowels with a closed "m" at the end, for the tests that must see the jaw open. An ordinary line opens it for a
@@ -267,7 +267,7 @@ test.describe('face compositor on a VRM head', () => {
   })
 
   test('a lip closure and silence open no mouth shape, while a vowel still does', async ({ page }) => {
-    // Yuki's five mouth shapes all open the mouth, and none closes the lips. `viseme:PP` (p, b, m) used to
+    // Lena's five mouth shapes all open the mouth, and none closes the lips. `viseme:PP` (p, b, m) used to
     // fold onto ou, pursing the lips on every closure, and `viseme:sil` onto aa.
     await loadHarness(page, VRM_AVATAR)
 
