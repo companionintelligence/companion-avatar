@@ -4,7 +4,13 @@
 
 ## 1.3 review
 
-Not submitted yet. What a reviewer has not seen before:
+On December 25, 2026, [App Store Connect](https://appstoreconnect.apple.com/apps/6757939947/distribution/ios/version/inflight) showed iOS **1.3 (504007)** waiting for review with **manual release**. The submission contained only the iOS version, with seven screenshots in each of three display sizes. Version 1.2 remained live.
+
+Build 504006 was uploaded and excluded from review after Continue stalled in iPhone Simulator. The replacement used `IOS_BUILD_NUMBER=504007` for iOS only. The shared candidate number stays at 504006. Reserve a fresh build number for any subsequent upload.
+
+The [startup checks](tests/ios-startup.test.mjs) cover the two disabled Capacitor plugin probes. The [first gesture tests](../web/src/App.dom.test.tsx) cover audio activation in recorded mode and when a user switches to a device voice. The [tour test](tests/ios-tour/README.md) passed from clean installs on iPhone 17 Pro Max and iPad Pro 13-inch M5 simulators running iOS 27.0. It reads the tape-drive reply in Chat and checks that onboarding stays dismissed on restart. This run did not verify physical devices, live inference or microphone access.
+
+### Changes for reviewers
 
 - **Four more rooms and hosts**, moves and a gallery. All of it is in the app, and the tours use recordings, as June’s does.
 - **What the avatar is.** A label on the message box says that the replies are scripted, or that an AI gives them, and that no person does. It opens a sheet with that, the limits of the app and numbers to call. The same is on the [public page](https://opencompanion.org/safety/) ([check](../../tests/scenarios/safety.spec.ts)).

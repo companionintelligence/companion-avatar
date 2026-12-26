@@ -181,7 +181,6 @@ export const App = () => {
   const setXRStore = useCallback((store: XRStore) => {
     xrStore.current = store
   }, [])
-  useEffect(wakeAudioOnFirstGesture, [])
   // The WebXR emulator that comes with localhost puts its button over the logo. June's tour has no logo there, and its own
   // controls where the button would go.
   useEffect(() => (tour ? undefined : moveXREmulatorButton()), [tour])
@@ -212,6 +211,13 @@ export const App = () => {
     }),
     [scene, character, sessionState, appState.autoSubmitEnabled, appState.bargeInEnabled, appState.microphone, llmSettings, ttsSettings, sttSettings]
   )
+
+  // In WKWebView even an empty utterance can block the UI while iOS starts
+  // its speech service. Recorded tours only need Web Audio. Arm device speech
+  // on the next gesture if the visitor switches to a synthesized voice.
+  const browserVoice = location.protocol !== 'capacitor:' ||
+    (agentConfig.tts.mode === 'browser' && !agentConfig.tts.recordings)
+  useEffect(() => wakeAudioOnFirstGesture({ browserVoice }), [browserVoice])
 
   // The mic is asked for only when voice input is turned on. When it cannot be had, the setting goes off,
   // so the Mic button does not read on while nothing is listening, and a notice says why. Turning it on

@@ -238,8 +238,9 @@ const wakeBrowserVoice = () => {
  * Wakes the sound and the browser's own voice on the first tap or key press. Safari on iPhone keeps a page silent until
  * it asks for them inside one, and a reply comes too late for that. Returns what stops the waiting.
  */
-export function wakeAudioOnFirstGesture(): () => void {
-  const stops = [onGesturesUntilAwake(wakeSound), onGesturesUntilAwake(wakeBrowserVoice)]
+export function wakeAudioOnFirstGesture({ browserVoice = true } = {}): () => void {
+  const stops = [onGesturesUntilAwake(wakeSound)]
+  if (browserVoice) stops.push(onGesturesUntilAwake(wakeBrowserVoice))
   return () => stops.forEach((stop) => stop())
 }
 
