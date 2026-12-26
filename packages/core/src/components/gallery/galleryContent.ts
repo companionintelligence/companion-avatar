@@ -11,8 +11,9 @@ import type { Section } from './galleryState'
 
 export const titleOf = ({ title, label }: Pick<SceneSpec, 'title' | 'label'>) => title ?? label
 
-/** A scene's address, with the gallery still open. */
-export const addressOf = ({ id }: Pick<SceneSpec, 'id'>, section: Section) => `?env=${id}&gallery=${section}`
+/** Omitting the section opens the whole room. Back returns to the gallery. */
+export const addressOf = ({ id }: Pick<SceneSpec, 'id'>, section?: Section) =>
+  section ? `?env=${id}&gallery=${section}` : `?env=${id}`
 
 /** Gestures the page has no button for, and how to ask for each. */
 const quiet: Partial<Record<Move, readonly [label: string, say: string]>> = {

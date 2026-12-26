@@ -174,6 +174,7 @@ export { DatacenterDiorama } from './components/scene/environment/DatacenterDior
 export { MachineRoomLight } from './components/scene/environment/MachineRoomLight'
 export { StudioEnvironment } from './components/scene/environment/StudioEnvironment'
 export type { EnvironmentPreset } from './components/scene/environment/environmentTypes'
+export { MuseumView, exhibitNames } from './components/scene/environment/scenes/museumView'
 export { SCENES, sceneFor, type SceneSpec } from './components/scene/environment/scenes'
 
 // The stage: where the avatar is, and everything it can be asked to do there

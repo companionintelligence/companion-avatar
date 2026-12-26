@@ -1355,8 +1355,7 @@
 .gallery strong {
   font-weight: 600;
 }
-.gallery .gallery-moves,
-.gallery .gallery-scenes {
+.gallery .gallery-moves {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .gallery-moves button {
@@ -1407,6 +1406,34 @@
 }
 .gallery li > a > strong {
   margin-top: 0.5rem;
+}
+.gallery-history-heading,
+.gallery-decade {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+.gallery-history-heading {
+  margin-bottom: 0.5rem;
+}
+.gallery .gallery-history-heading h3 {
+  margin: 0;
+}
+.gallery-decade {
+  margin-bottom: 0.125rem;
+  color: var(--primary);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.gallery .gallery-scenes {
+  grid-template-columns: repeat(auto-fit, minmax(min(8.5rem, 100%), 1fr));
+}
+.gallery-scenes li {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .gallery-scenes img:not([hidden]) {
   display: block;

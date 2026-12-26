@@ -14,10 +14,17 @@ phone and desktop apps open in the scene they were left in, unless you have chos
 | Iris’s observatory | `observatory` | Iris | Telescope, Orrery, Moon globe, Night sky, Star lantern | Start the drive, Start the planets, Light the lantern | Desk chair, Bench |
 | Felix’s record shop | `record-shop` | Felix | Bins, Turntable, Neon sign, Sleeves, Loudspeakers | Play a record, Light the sign | Armchair |
 | Machine room | `datacenter-1970s` | | RAMAC 305, Disk storage, Tape unit, Xerox Alto, CP-500, Plugboard, IBM 1401, Spare reel, Punch cards | Wind the tape | |
+| 1960s · The payroll room | `museum-1960s` | June | Processor, Tape drive, Card reader, Printer | Wind the reels | |
+| 1970s · Who gets a computer? | `museum-1970s` | June | Cray, Altair, Apple Two, Vax | Run the program | |
+| 1980s · Pixels and sound | `museum-1980s` | June | Commodore, Amiga, Micro Vax, Macintosh | Start the demo | |
+| 1990s · Going online | `museum-1990s` | June | NeXT workstation, Pentium PC, iMac, ThinkPad | Go online | |
 | Gaussian workshop | `gaussian-workshop` | | Drill, Tape measure, Armchair, Plant | | |
 | Studio | `none` | | | | |
 
 <!-- /scenes -->
+
+For a guided history of computing, [visit the museum](MUSEUM.md). Try “Give me a tour”, “Tell me a story” or
+“Quiz me” in any decade. Ask “What’s the answer?” to hear the explanation.
 
 ### Gaussian workshop and local scenes
 
@@ -125,12 +132,14 @@ three needs a renderer: they work from words, times and places alone.
 | In the machine room a visitor's own view stays over the floor, however far they turn it | [`tether.node.test.ts`](../packages/core/src/components/scene/stage/tether.node.test.ts), [`view.spec.ts`](../tests/view.spec.ts) |
 | An orb says that it has no arms and no face | [`stageReplies.node.test.ts`](../packages/core/src/services/stage/stageReplies.node.test.ts) |
 | The avatar never walks through furniture, or up to a person in a headset or behind a phone nearer than 0.84 m (0.55 m while it is steered by hand or sits down) | [`director.fuzz.node.test.ts`](../packages/engine/src/walk/director.fuzz.node.test.ts) |
+| June tours each museum room, operates its demonstration and answers the quiz | [`museum.node.test.ts`](../packages/core/src/components/scene/environment/scenes/museum.node.test.ts) |
 | Every thing and seat in every scene can be reached | [`scenes.node.test.ts`](../packages/core/src/components/scene/environment/scenes/scenes.node.test.ts) |
 | Whoever shows a thing stands beside it, not in front of it | the same |
 | In the four baked rooms nothing stands where the avatar can walk, and no arm, head or back goes through the furniture | [`rooms.test.mjs`](../scripts/rooms/rooms.test.mjs) |
 
-Orders are understood in English only. The avatar can start and stop things and lay a hand on them, but it cannot pick
-them up. Floors are flat, on one level.
+Orders are understood in English only. The avatar can operate fixed equipment. In the machine room, it can also carry
+the spare reel or punch cards. See [the prop tests](../packages/core/src/components/scene/environment/scenes/props.node.test.ts).
+Floors are flat, on one level.
 
 ## Moving things in the machine room
 

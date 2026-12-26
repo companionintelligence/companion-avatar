@@ -59,7 +59,9 @@ Where configured, **Settings → Share error codes** lets you opt in to sending 
 
 ## Scenes and the gallery
 
-There are eight scenes. Five have a host, and things to be shown, to start and to sit on. The machine room has computers from 1956 to 1982, and the studio is a plain backdrop with room to walk. Ask the avatar to walk with you, show you round, sit down or give you a high five. [docs/SCENES.md](docs/SCENES.md) lists the scenes and what you can say in them. A [test](packages/core/src/services/stage/scenesDoc.node.test.ts) compares that list with the code.
+[Visit the computer museum](https://opencompanion.org/?env=museum) with June. Follow a time card through a 1960s payroll run, compare a 1970s supercomputer with a hobby kit, start an Amiga graphics demo in the 1980s, then trace the web back to CERN in the 1990s. Choose **Exhibits** for a closer look. The [museum guide](docs/MUSEUM.md) has questions, sources and commands for each room.
+
+Nine of the twelve scenes have a host. The machine room has computers from 1956 to 1982, and the studio is a plain backdrop with room to walk. Ask the avatar to walk with you, show you round, sit down or give you a high five. [docs/SCENES.md](docs/SCENES.md) lists the scenes and what you can say in them. A [test](packages/core/src/services/stage/scenesDoc.node.test.ts) compares that list with the code.
 
 **Neural portraits and scenes.** Open the [Gaussian workshop](https://opencompanion.org/?env=gaussian-workshop).
 In **Settings → Avatar** search for “neural” to try Jack, Jane, John or Sasha. Ask “Show me the drill” to walk to the bench. In the machine room, try “Grab the spare reel” and “Put it on the tape shelf”. [Body and motion checks](packages/core/src/components/scene/avatar/neuralBodyFit.node.test.ts) cover the four built-in rigs. In Studio you can also open a local Gaussian scene. [Import a portrait](docs/GSPLAT-ASSETS.md) or
@@ -132,7 +134,7 @@ stay `avatar-companion`.
 | Doc | What it covers |
 |---|---|
 | [architecture.md](docs/architecture.md) | How a conversation turn runs from end to end, the services behind `useAgent`, what each platform draws, and deployment |
-| [SCENES.md](docs/SCENES.md) | The eight scenes with their hosts and things, what you can ask the avatar to do, and the code that carries it out |
+| [SCENES.md](docs/SCENES.md) | The twelve scenes with their hosts and things, what you can ask the avatar to do, and the code that carries it out |
 | [HEADSET.md](docs/HEADSET.md) | AR and VR on a headset or a phone: putting the avatar in your room, moving about, the panel, pointing, high fives and handshakes, and what is tested |
 | [animation.md](docs/animation.md) | How the body moves: gestures, standing about, talking hands, the six personalities, a hand on things, and the animation mixer under them |
 | [avatar.md](docs/avatar.md) | Avatar **rig contract**, the viseme + emote face systems, facial capability tiers, the avatar catalog, and the HumGen→VRM pipeline |
@@ -548,7 +550,7 @@ transcription has left the browser; its text is discarded.
 ## Core Features
 
 - **3D Avatar System**: VRM and glTF avatars with emotion and speech animation, and orbs
-- **Scenes**: seven places to walk about in, five of them with a host, and orders in plain English ([SCENES.md](docs/SCENES.md))
+- **Scenes**: twelve places to walk about in, nine of them with a host, and orders in plain English ([SCENES.md](docs/SCENES.md))
 - **LLM Integration**: Local (WebLLM, Ollama) and cloud backends
 - **Voice Pipeline**: STT → LLM → TTS with viseme lip sync
 - **WebXR Support**: AR/VR experiences via `@react-three/xr`
