@@ -183,7 +183,10 @@ function tangles(page: Element) {
     .map(({ name }) => `${name} is not all on the page`)
   const labels = shown.filter(({ name }) => name === 'AI label').length
   const galleryShown = shown.some(({ name }) => name === 'gallery')
-  if (labels !== (galleryShown ? 1 : 0)) out.push(`${labels} AI labels`)
+  // Only the sheet and the short landscape layout cover the conversation with Gallery.
+  const compact = height >= width ? width <= 899 : height <= 500
+  if (page.querySelector('.chat-composer .ai-label')) out.push('notice in the message box')
+  if (labels !== (galleryShown && compact ? 1 : 0)) out.push(`${labels} AI labels`)
   const pairs = [face, ...shown].flatMap((one, index) =>
     shown
       .slice(index)
