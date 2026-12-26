@@ -14,6 +14,7 @@ import {
 } from '../emoteService'
 import { EMOTIONS, type EmoteState, type EmotionType } from '../emoteTypes'
 import { AvatarOptions } from '../../../components/scene/avatar/AvatarOptions'
+import retiredModels from '../../../components/scene/avatar/retiredModels.json'
 import { publishLook } from './look'
 
 const FRAME = 1 / 60
@@ -126,10 +127,17 @@ function expressionsOf(url: string): Record<string, number> {
 }
 
 const VOWELS = ['aa', 'ih', 'ou', 'ee', 'oh']
+const expressionCase = (url: string) => [url, expressionsOf(url)] as const
+
+// Aria uses individual ARKit shapes. Every other packaged VRM must supply whole expressions.
 const DRAWN = Object.values(AvatarOptions)
-  .filter((url) => url.endsWith('.vrm'))
-  .map((url) => [url, expressionsOf(url)] as const)
-  // Three of them have expressions that move nothing, and Aria has the single shapes of ARKit.
+  .filter((url) => url.endsWith('.vrm') && url !== AvatarOptions.Aria)
+  .map(expressionCase)
+
+// Keep testing the four retired expression rigs as custom imports, without shipping the models.
+const IMPORTS = retiredModels.fixtures
+  .filter((file) => file.endsWith('.vrm'))
+  .map((file) => expressionCase('/assets/' + file))
   .filter(([, moves]) => moves.happy > 0 && !('jawOpen' in moves))
 
 function vrmWith(names: string[]): VRM {
@@ -138,9 +146,18 @@ function vrmWith(names: string[]): VRM {
 }
 
 describe('a head that brings whole faces of its own', () => {
-  it('is what the drawn people have', () => expect(DRAWN.length).toBeGreaterThanOrEqual(7))
+  it('covers every illustrated avatar and the original custom-import fixtures', () => {
+    expect(DRAWN.map(([url]) => url)).toEqual(
+      expect.arrayContaining([AvatarOptions.Rowan, AvatarOptions.Finn, AvatarOptions.Lena])
+    )
+    expect(IMPORTS.length).toBeGreaterThanOrEqual(4)
+    for (const [url, moves] of DRAWN) {
+      expect(moves.happy, url).toBeGreaterThan(0)
+      expect(moves, url).not.toHaveProperty('jawOpen')
+    }
+  })
 
-  it.each(DRAWN)('%s shows every feeling with them', (_url, moves) => {
+  it.each([...DRAWN, ...IMPORTS])('%s shows every feeling with them', (_url, moves) => {
     const vrm = vrmWith(Object.keys(moves))
     for (const emotion of EMOTIONS) {
       const state = initializeEmoteState()
