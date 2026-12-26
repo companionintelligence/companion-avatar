@@ -13,6 +13,8 @@ import { useFrame } from '@react-three/fiber'
 import { Suspense, useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { isCaptureMode } from '../../../services/capture/captureMode'
+import { director } from '../../../services/stage'
+import { MachineRoomProps } from './MachineRoomProps'
 import { EnvironmentBoundary } from './StudioEnvironment'
 
 /** The room with its picture at 4096 px, and at 2048 px for phones and tablets. */
@@ -105,7 +107,10 @@ function Room({ url }: { url: string }) {
     [painted, lamps]
   )
 
-  const still = useMemo(() => isCaptureMode() || window.matchMedia('(prefers-reduced-motion: reduce)').matches, [])
+  const still = useMemo(
+    () => isCaptureMode() || window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    []
+  )
   useFrame(({ clock }, delta) => {
     const [first] = painted
     if (first.transparent) {
@@ -126,7 +131,8 @@ function Room({ url }: { url: string }) {
       // Both reels of a drive turn together: a pull, a pause, a pull back.
       const drive = Math.floor(i / 2)
       const phase = (clock.elapsedTime / WIND + drive * 0.37) % 1
-      const speed = phase < 0.45 ? 4.2 : phase < 0.6 ? 0 : phase < 0.8 ? -7 : 0
+      const winding = director.using.includes('tape')
+      const speed = winding ? 9 : phase < 0.45 ? 4.2 : phase < 0.6 ? 0 : phase < 0.8 ? -7 : 0
       reel.rotation.z -= Math.min(delta, 0.1) * speed * (i % 2 ? 1 : 0.86)
     })
   })
@@ -149,6 +155,7 @@ export function DatacenterDiorama({ small = false }: DatacenterDioramaProps) {
     <EnvironmentBoundary fallback={null}>
       <Suspense fallback={null}>
         <Room url={small ? SMALL_ROOM : ROOM} />
+        <MachineRoomProps />
       </Suspense>
     </EnvironmentBoundary>
   )

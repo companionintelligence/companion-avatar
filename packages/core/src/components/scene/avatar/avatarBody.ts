@@ -224,6 +224,7 @@ export class AvatarBody {
       }),
       turns: byJoint(moment.turns)
     })
+    sight.grip = touch ? this.out(this.motion.palm(this.motion.graspingHand)) : undefined
     sight.palm = palm && palm.way !== 'up' ? this.out(this.motion.palm('right')) : undefined
     return {}
   }

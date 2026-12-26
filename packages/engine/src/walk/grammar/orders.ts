@@ -95,8 +95,8 @@ type Order =
   | { do: 'use'; what: string; on?: boolean }
   /** Walk to a thing and put a hand on it. */
   | { do: 'touch'; what: string }
-  /** Something to be brought over. Nothing here can be carried, so the avatar says so and shows where it is. */
-  | { do: 'fetch'; what: string }
+  /** Pick up a portable prop, optionally placing it at a fixture. Point out fixed equipment. */
+  | { do: 'fetch'; what: string; to?: string }
   /** Show everything here, one thing after another. With `stops`, so many that have not been shown yet. */
   | { do: 'tour'; stops?: number }
   /** Carry on with the walk that a stop or a question cut short. */
@@ -142,6 +142,9 @@ export interface Vocabulary {
   /** The avatar's name, which may open or close any order. */
   name?: string
   things?: readonly Named[]
+  /** Clear, named landing spots for small props. */
+  slots?: readonly Named[]
+  carrying?: string
   /** What "it" means in "turn it on" and "sit on it": the last thing that was spoken of. */
   it?: string
   /** What "it" means in "turn it off": the last thing spoken of that can be, whatever it has sat down on since. */

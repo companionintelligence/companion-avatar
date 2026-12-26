@@ -71,7 +71,7 @@ export function MovePanel({ name, stage, open, onOpenChange }: MovePanelProps) {
   const current = shown.includes(tab) ? tab : 'walk'
   const lead = {
     walk: 'Tap the floor, or',
-    show: name ? `${name} can show you` : 'See',
+    show: status.carrying ? 'Put it down' : name ? `${name} can show you` : 'See',
     gestures: name ? `Ask ${name} to` : 'Ask for'
   }[current]
 
@@ -121,7 +121,12 @@ export function MovePanel({ name, stage, open, onOpenChange }: MovePanelProps) {
         </button>
       </div>
       {open && (
-        <section ref={strip} id={id} className="move-panel" aria-label={name ? `Move ${name}` : 'Move the avatar'}>
+        <section
+          ref={strip}
+          id={id}
+          className="move-panel"
+          aria-label={name ? `Move ${name}` : 'Move the avatar'}
+        >
           <div role="tablist" aria-label="Kinds of move" ref={tabs} onKeyDown={arrows}>
             {shown.map((key) => (
               <button

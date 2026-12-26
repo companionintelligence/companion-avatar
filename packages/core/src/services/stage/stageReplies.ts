@@ -93,7 +93,9 @@ export const REFUSALS: Record<Trouble, readonly string[]> = {
   already: ['That’s done already.'],
   largest: ['This is as big as I get.'],
   smallest: ['This is as small as I get.'],
-  carry: ['I can’t pick things up, but I can show you.'],
+  carry: ['That stays in place. I can show you where it is.'],
+  occupied: ['There’s something there already. Try another spot.'],
+  handsFull: ['Let me put this down first. Where should it go?'],
   unknown: ['I’m not sure what you mean.']
 }
 
@@ -116,7 +118,8 @@ function settled(action: Action): string | undefined {
   const { seated, away } = StageState.get()
   const near = !seated && distance(director.position, sight.visitor) <= beside
   if (action.do === 'come' && near) return 'I’m right with you.'
-  if (action.do === 'sit' && seated && !action.on && !action.by && !action.across) return 'That’s done already.'
+  if (action.do === 'sit' && seated && !action.on && !action.by && !action.across)
+    return 'That’s done already.'
   if ((action.do === 'stand' && !seated) || (action.do === 'home' && !away)) return 'Ready when you are.'
   return undefined
 }

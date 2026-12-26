@@ -36,6 +36,8 @@ export interface StageStatus {
   /** Whether a walk was cut short that "keep going" would take up again. */
   paused: boolean
   /** The ids of the things that are on: a record playing, a stove lit. */
+  placements?: ReadonlyMap<string, string>
+  carrying?: string
   using: readonly string[]
 }
 
@@ -49,6 +51,8 @@ const atRest: StageStatus = {
   size: 1,
   away: false,
   paused: false,
+  placements: undefined,
+  carrying: undefined,
   using: []
 }
 
@@ -156,6 +160,7 @@ export const sight = {
   size: 1,
   life: 1,
   gesturing: false,
+  grip: undefined as Place | undefined,
   palm: undefined as Place | undefined
 }
 

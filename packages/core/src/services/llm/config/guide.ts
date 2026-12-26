@@ -171,7 +171,12 @@ export const guideSentences = ({
 /** What a model is told that a visitor sees: in the words of the scene's script, or else by the names of the things. */
 function setting({ stage, guide }: Pick<SceneSpec, 'stage' | 'guide'>): string | undefined {
   const things = stage.things.map(({ label }) => 'the ' + inSentence(label))
-  return guide?.setting ?? (things.length ? `The visitor can see ${list(things, 'and')}.` : undefined)
+  const description =
+    guide?.setting ?? (things.length ? `The visitor can see ${list(things, 'and')}.` : undefined)
+  const loose = stage.things.filter((t) => t.portable).map((t) => inSentence(t.label))
+  const spots = stage.things.flatMap((t) => (t.slot ? [inSentence(t.slot.label)] : []))
+  if (!loose.length || !spots.length) return description
+  return `${description} Visitors may ask you to carry the ${list(loose, 'or')} to the ${list(spots, 'or')}. Each spot holds one item. Do not claim a move succeeded without confirmation.`
 }
 
 /**

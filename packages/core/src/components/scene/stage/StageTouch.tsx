@@ -18,13 +18,17 @@ const unseen = new MeshBasicMaterial({ side: DoubleSide })
 const sitOn = (id: string): Action => ({ do: 'sit', on: id })
 
 /** Everything in a scene that has a name and can be tapped, and what a tap on it asks for. */
-const named = ({ things, seats }: Stage) => [
-  ...things.flatMap(({ id, label, at, size, use }) => {
-    const tap = (): Action => ({
-      do: use && director.it === id && !director.moving ? 'use' : 'show',
-      what: id
-    })
-    return size ? [{ id, label, at, size, use, tap }] : []
+const named = ({ things, seats }: Stage, carrying?: string, placements?: ReadonlyMap<string, string>) => [
+  ...things.flatMap(({ id, label, at, size, use, portable, slot }) => {
+    if (id === carrying || !size) return []
+    const tap = (): Action => {
+      if (slot && carrying) return { do: 'fetch', what: carrying, to: id }
+      if (portable) return { do: 'fetch', what: id }
+      return { do: use && director.it === id && !director.moving ? 'use' : 'show', what: id }
+    }
+    const fixture = placements?.get(id)
+    const position = fixture ? (things.find((t) => t.id === fixture)?.slot?.at ?? at) : at
+    return [{ id, label, at: position, size, use, tap }]
   }),
   ...seats.map(({ id, label, x, z }) => {
     const at = [x, chair[1] / 2, z] as const
@@ -49,7 +53,7 @@ interface StageTouchProps {
  * A headset has no cursor that changes over a thing, so there the thing's name appears.
  */
 export function StageTouch({ stage, inXR, headHeight }: StageTouchProps) {
-  const [{ seated }] = useSimpleStore(StageState) as [StageStatus, unknown]
+  const [{ seated, carrying, placements }] = useSimpleStore(StageState) as [StageStatus, unknown]
   const group = useRef<Group>(null)
   const [over, setOver] = useState<string>()
   useCursor(over !== undefined)
@@ -59,7 +63,7 @@ export function StageTouch({ stage, inXR, headHeight }: StageTouchProps) {
     [stage]
   )
   const blocks = useMemo(() => standing(stage), [stage])
-  const targets = useMemo(() => named(stage), [stage])
+  const targets = useMemo(() => named(stage, carrying, placements), [stage, carrying, placements])
   const raycast = useMemo(() => {
     const box = ({ at, size }: (typeof targets)[number]) =>
       new Box3().setFromCenterAndSize(new Vector3(...at), new Vector3(...size))

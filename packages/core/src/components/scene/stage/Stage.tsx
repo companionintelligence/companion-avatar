@@ -135,6 +135,7 @@ export function Stage({
     sight.size = life * StageState.get().size
     // An orb has no hands, and would leave these as the last body had them.
     sight.gesturing = false
+    sight.grip = undefined
     sight.palm = undefined
     mover.current?.position.set(here.start.x, 0, here.start.z)
     mover.current?.rotation.set(0, here.start.yaw, 0)
@@ -272,6 +273,8 @@ export function Stage({
       seated: director.posture !== 'stand',
       following: walker.mode === 'Follow',
       paused: !!director.paused,
+      placements: director.placements,
+      carrying: director.carrying,
       using: director.using,
       away: distance(position, start) > 0.3 || Math.abs(turnBetween(yaw, start.yaw)) > 0.6
     })
