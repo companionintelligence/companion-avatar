@@ -1,3 +1,5 @@
+import { ROCKETBOX_LIBRARY } from './rocketboxLibrary'
+
 export const AvatarOptions = {
   // The HumGen pipeline avatar — exported as native VRM 1.0 (VRM humanoid + expression
   // manager keep the head/teeth/eyes coherent; ARKit-52 as custom expressions). The
@@ -42,7 +44,8 @@ export const AvatarOptions = {
   'Rocketbox Female 01 Rust': '/assets/avatars/rocketbox/Female_Adult_01.rust-01.glb',
   'Rocketbox Female 09 Plum': '/assets/avatars/rocketbox/Female_Adult_09.plum-02.glb',
   'Rocketbox Male 07 Navy': '/assets/avatars/rocketbox/Male_Adult_07.navy-02.glb',
-  'Rocketbox Male 13 Blue': '/assets/avatars/rocketbox/Male_Adult_13.blue-01.glb'
+  'Rocketbox Male 13 Blue': '/assets/avatars/rocketbox/Male_Adult_13.blue-01.glb',
+  ...ROCKETBOX_LIBRARY
 }
 
 /** June, who shows visitors round Bay 07. Her gestures and the mouth movements of her voice are made for this head and body. */

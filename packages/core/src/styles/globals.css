@@ -1823,6 +1823,29 @@
   border-radius: inherit;
   object-fit: cover;
 }
+.avatar-search {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-inline: 0.75rem;
+  min-height: 2.75rem;
+  color: var(--muted-foreground);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--background);
+}
+.avatar-search:focus-within {
+  border-color: var(--primary);
+}
+.avatar-search input {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.625rem;
+  font-size: 1rem;
+  background: transparent;
+  color: var(--foreground);
+  outline: none;
+}
 .avatar-picker details {
   border-top: 0.0625rem solid var(--border);
 }

@@ -12,6 +12,7 @@
 // repository does not record an author or a licence, the entry says so.
 
 import { readFileSync, readdirSync } from 'node:fs'
+import { rocketboxLibrary } from './rocketbox-library.mjs'
 
 /** The owner's decision that lets the apps ship these files. */
 export const ASSET_DECISION =
@@ -314,6 +315,7 @@ export const ASSET_GROUPS = [
       }
     ]
   },
+  rocketboxLibrary,
   {
     title: 'Microsoft Rocketbox avatars in other clothes (MIT)',
     author: 'Microsoft (the Rocketbox library); converted to glTF by ch-bas (rocketbox-threejs, MIT); clothes recoloured by Companion Intelligence',

@@ -253,7 +253,7 @@ describe('the asset catalogue', () => {
 
   it('records the sha256 that each Rocketbox file has', () => {
     const items = ASSET_GROUPS.flatMap((group) => group.items ?? []).filter(({ file }) => file.includes('/rocketbox/'))
-    expect(items).toHaveLength(14)
+    expect(items).toHaveLength(115 + 2) // unique people and two shared animation sets
     for (const { file, source } of items) {
       const sha256 = createHash('sha256').update(readFileSync(path.join(ROOT, 'assets', file))).digest('hex')
       expect(source.endsWith(`sha256 ${sha256}`), file).toBe(true)

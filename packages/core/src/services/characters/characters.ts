@@ -1,6 +1,7 @@
 import { AvatarOptions } from '../../components/scene/avatar/AvatarOptions'
 import { CC0_AVATAR_SOURCES } from '../../components/scene/avatar/cc0Avatars'
 import { ORB_AVATAR_OPTIONS } from '../../components/scene/avatar/orb/orbCatalog'
+import { libraryCharacters } from './rocketboxCast'
 
 /**
  * The people the avatars play: a name to answer to, a job, and a voice. An avatar with no entry here still walks
@@ -155,7 +156,8 @@ export const CAST: readonly Character[] = [
       { source: AvatarOptions['Rocketbox Male 13'], name: 'Grey cardigan' },
       { source: AvatarOptions['Rocketbox Male 13 Blue'], name: 'Blue cardigan' }
     ]
-  }
+  },
+  ...libraryCharacters
 ]
 
 const bySource = new Map(

@@ -76,7 +76,10 @@ const CATALOGS = [
 // Other source files that name media of a subtree. A scene names its room, its sound and its recordings in a file of its
 // own, so every scene is read.
 const ALSO = {
-  avatars: ['packages/core/src/components/scene/avatar/orb/bodies/HologramBody.tsx'],
+  avatars: [
+    'packages/core/src/components/scene/avatar/orb/bodies/HologramBody.tsx',
+    'packages/core/src/components/scene/avatar/rocketboxLibrary.ts'
+  ],
   environments: ['packages/core/src/components/scene/environment', 'packages/core/src/services/llm/config/bay07.ts']
 }
 /** The source files and tables in a folder and the folders under it, without the tests. */

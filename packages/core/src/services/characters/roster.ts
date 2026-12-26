@@ -2,6 +2,7 @@ import { AvatarOptions } from '../../components/scene/avatar/AvatarOptions'
 import { CC0_AVATAR_SOURCES } from '../../components/scene/avatar/cc0Avatars'
 import { ORB_AVATAR_OPTIONS } from '../../components/scene/avatar/orb/orbCatalog'
 import { CAST, characterFor, characterName } from './characters'
+import { libraryShelves } from './rocketboxCast'
 
 /** An avatar to choose, as a list shows it. */
 export interface Choice {
@@ -12,6 +13,8 @@ export interface Choice {
 }
 
 export interface Shelf {
+  /** Larger collections can wait for their first visit before creating cards and images. */
+  lazy?: boolean
   title: string
   avatars: readonly Choice[]
 }
@@ -23,7 +26,18 @@ const choices = (avatars: Readonly<Record<string, string>>, note?: string): Choi
     note
   }))
 
-const cast: Choice[] = CAST.map(({ source, name, role }) => ({ source, name, note: role }))
+const cast: Choice[] = []
+const additional = new Map<string, Choice[]>()
+for (const { source, name, role } of CAST) {
+  const person = { source, name, note: role }
+  const shelf = libraryShelves.get(source)
+  if (!shelf) cast.push(person)
+  else {
+    const people = additional.get(shelf) ?? []
+    people.push(person)
+    additional.set(shelf, people)
+  }
+}
 const others = choices(AvatarOptions).filter(({ source }) => !characterFor(source))
 /** The VRM avatars are drawn, all but Aria. */
 const isDrawn = ({ source }: Choice) => source.endsWith('.vrm') && source !== AvatarOptions.Aria
@@ -36,7 +50,12 @@ export const ROSTER: readonly Shelf[] = [
   {
     title: 'Illustrated',
     avatars: [...others.filter(isDrawn), ...choices(CC0_AVATAR_SOURCES, 'Needs a connection')]
-  }
+  },
+  ...Array.from(additional, ([title, avatars]) => ({
+    title,
+    avatars,
+    lazy: true
+  }))
 ]
 
 const revision = (source: string) => (source === 'orb:companion' || source === 'orb:hologram' ? '-02' : '')
