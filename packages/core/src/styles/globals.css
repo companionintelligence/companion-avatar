@@ -2145,7 +2145,8 @@
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
-  min-height: 2.6rem;
+  min-width: max(44px, 2.75rem);
+  min-height: max(44px, 2.75rem);
   padding: 0.45rem 0.7rem;
   color: inherit;
   font: inherit;
