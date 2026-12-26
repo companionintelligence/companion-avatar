@@ -6,7 +6,7 @@ import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, ty
 import { StageState, commandsFor, direct, type StageStatus } from '../../services/stage'
 import { useHeightVariable } from '../common/useHeightVariable'
 import { AvatarState } from '../scene/avatar/avatarState'
-import { isOrbAvatarSource } from '../scene/avatar/orb/orbCatalog'
+import { floatsWithoutBody } from '../scene/avatar/orb/orbCatalog'
 
 interface MovePanelProps {
   /** What the avatar answers to. */
@@ -66,7 +66,7 @@ export function MovePanel({ name, stage, open, onOpenChange }: MovePanelProps) {
 
   const commands = commandsFor(stage, status)
   // An orb has nothing to make a gesture with.
-  if (isOrbAvatarSource(selectedModel)) commands.gestures = []
+  if (floatsWithoutBody(selectedModel)) commands.gestures = []
   const shown = (Object.keys(titles) as Tab[]).filter((key) => commands[key].length)
   const current = shown.includes(tab) ? tab : 'walk'
   const lead = {

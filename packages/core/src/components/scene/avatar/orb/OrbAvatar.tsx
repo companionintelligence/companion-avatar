@@ -64,6 +64,8 @@ function useReducedMotion(): React.RefObject<boolean> {
 }
 
 export interface OrbAvatarProps {
+  /** Attached to a skeletal avatar. Its head joint places the voice and its arms provide the hands. */
+  mounted?: boolean
   /** The `orb:` source that chose this avatar. */
   source: string
   ttsService?: ReturnType<typeof useTTSService>
@@ -88,6 +90,7 @@ export interface OrbAvatarProps {
  */
 export function OrbAvatar({
   source,
+  mounted = false,
   ttsService,
   onHeadLocated,
   cameraDistance = 0.5,
@@ -183,21 +186,34 @@ export function OrbAvatar({
         : Number.POSITIVE_INFINITY
     const textSpeaking = !analyser && Boolean(info?.text) && elapsed < (info?.duration ?? 0) + SPEECH_TAIL_SECONDS
     const speaking = Boolean(audio?.isSpeaking) || textSpeaking
+    uniforms.portrait.value =
+      body === 'neural'
+        ? {
+            audio,
+            text: info?.text ?? '',
+            startTime: info?.startTime ?? 0,
+            elapsed,
+            duration: info?.duration ?? 0,
+            timings: tts?.actions.getSpeechTimings?.() ?? null,
+            reducedMotion: reducedMotion.current
+          }
+        : null
     const energy = audio?.isSpeaking ? audio.energy : textSpeaking ? syllablePulse(elapsed) : 0
 
     // Where somebody else would hold a palm out, a hand meets the light itself, on the visitor's side of it.
-    const { palm, position } = director
-    const { visitor } = sight
-    const near = (TOUCH_RADIUS * size * sight.size) / Math.max(TOUCH_RADIUS, distance(position, visitor))
-    sight.palm =
-      palm && palm.way !== 'up'
-        ? {
-            x: position.x + (visitor.x - position.x) * near,
-            y: ORB_CENTRE_HEIGHT * sight.size,
-            z: position.z + (visitor.z - position.z) * near
-          }
-        : undefined
-
+    if (!mounted) {
+      const { palm, position } = director
+      const { visitor } = sight
+      const near = (TOUCH_RADIUS * size * sight.size) / Math.max(TOUCH_RADIUS, distance(position, visitor))
+      sight.palm =
+        palm && palm.way !== 'up'
+          ? {
+              x: position.x + (visitor.x - position.x) * near,
+              y: ORB_CENTRE_HEIGHT * sight.size,
+              z: position.z + (visitor.z - position.z) * near
+            }
+          : undefined
+    }
     const status = ConversationStatusState.get().status
     const frame = motion.step(
       { status, speaking, energy, high: audio?.highBand ?? 0, reducedMotion: reducedMotion.current },
@@ -245,6 +261,8 @@ export function OrbAvatar({
     if (lightRef.current) lightRef.current.intensity = LIGHT_CANDELA * frame.light * uniforms.uOpacity.value
   })
 
+  // The rig and the splat files share the same Suspense boundary. Never reveal a headless body.
+  if (mounted) return <Body source={source} uniforms={uniforms} detail={detail} mounted />
   return (
     <group ref={anchorRef} position={[0, ORB_CENTRE_HEIGHT, 0]} scale={size} name="orb-avatar">
       <group ref={floatRef}>

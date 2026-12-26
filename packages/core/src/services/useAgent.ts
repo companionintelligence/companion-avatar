@@ -32,7 +32,7 @@ import { cleanText } from './tts/textUtils'
 import { PersonalitySettingsState } from './animation/personalityState'
 import { offerCrisisHelp } from './crisis/crisisHelp'
 import { AvatarState } from '../components/scene/avatar/avatarState'
-import { isOrbAvatarSource } from '../components/scene/avatar/orb/orbCatalog'
+import { floatsWithoutBody } from '../components/scene/avatar/orb/orbCatalog'
 import { characterName } from './characters'
 import {
   acknowledge,
@@ -633,7 +633,7 @@ export const useAgent = (config: AgentConfig = {}, callbacks: AgentCallbacks = {
     const danger = dangersIn(text).length > 0
     if (heard && !heard.question && !danger) {
       const { actions } = heard
-      const answer = StageState.get().ready ? acknowledge(actions, isOrbAvatarSource(avatar)) : putOff(actions)
+      const answer = StageState.get().ready ? acknowledge(actions, floatsWithoutBody(avatar)) : putOff(actions)
       assentRef.current = answer ?? ''
       setTimeout(() => turnsRef.current.assent(), FIRST_STEP_MS)
       return

@@ -13,7 +13,7 @@ import { AvatarModel } from './avatar/AvatarModel'
 import { setAvatarShadows } from './avatar/avatarShadows'
 import { AvatarState, useNobodyHere, useSelectedModel } from './avatar/avatarState'
 import { guessAvatarHead, type HeadView } from './avatar/headLocate'
-import { isOrbAvatarSource } from './avatar/orb/orbCatalog'
+import { isOrbAvatarSource, floatsWithoutBody } from './avatar/orb/orbCatalog'
 import { AvatarLightingRig } from '../avatar/AvatarLightingRig'
 import { isNativeShell } from '../../config/nativeShell'
 import { resolveAvatarScale } from '../avatar/avatarSizing'
@@ -175,7 +175,7 @@ const SceneContent = ({
   // An avatar that came before the shadows were on takes part from now on. One that comes later does so by itself.
   const avatarRef = useRef<THREE.Group>(null)
   useEffect(() => {
-    const drawnInCode = isOrbAvatarSource(AvatarState.get().selectedModel)
+    const drawnInCode = floatsWithoutBody(AvatarState.get().selectedModel)
     if (useShadows && avatarRef.current && !drawnInCode) setAvatarShadows(avatarRef.current, quality.avatarSelfShadows)
   }, [useShadows, quality.avatarSelfShadows])
 

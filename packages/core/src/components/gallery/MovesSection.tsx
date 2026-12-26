@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import { StageState, direct, type StageStatus } from '../../services/stage'
 import { AvatarState, nobodyHere } from '../scene/avatar/avatarState'
-import { isOrbAvatarSource } from '../scene/avatar/orb/orbCatalog'
+import { floatsWithoutBody } from '../scene/avatar/orb/orbCatalog'
 import type { GalleryProps } from './Gallery'
 import { FACES, movesFor } from './galleryContent'
 import { Group } from './Group'
@@ -50,7 +50,7 @@ export function MovesSection({ name, scene }: GalleryProps) {
   return (
     <>
       <p>Press a move, or say its words to {name ?? 'the avatar'}.</p>
-      {isOrbAvatarSource(avatar.selectedModel) ? (
+      {floatsWithoutBody(avatar.selectedModel) ? (
         <p>The orb has no arms and no face. Choose somebody under People to see gestures and feelings.</p>
       ) : (
         <>
