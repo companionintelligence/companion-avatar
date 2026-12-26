@@ -1,7 +1,6 @@
-// Every file the desktop and Android apps carry from assets/avatars, assets/animations,
+// Source inventory for assets/avatars, assets/animations,
 // assets/environments and assets/voices, with its author, source and licence. scripts/pack-assets.mjs
-// copies those folders into the web build, so every app build carries all of them but the clips in
-// scripts/unplayed-clips.mjs.
+// excludes retiredModels.json fixtures and clips in scripts/unplayed-clips.mjs.
 //
 // scripts/third-party-notices.mjs renders this list into THIRD-PARTY-NOTICES.txt, and
 // scripts/third-party-notices.test.mjs fails when a file under those folders is not listed here
@@ -17,8 +16,8 @@ import { rocketboxLibrary } from './rocketbox-library.mjs'
 /** The owner's decision that lets the apps ship these files. */
 export const ASSET_DECISION =
   'On 2026-11-14 the owner, LifeScope Inc. (DBA Companion Intelligence), stated that it has ' +
-  'permission to redistribute the avatars, animations and props listed below. The apps ship ' +
-  'all of them but a few clips that no avatar plays, and the props as the machines in the machine room. ' +
+  'permission to redistribute the avatars, animations and props listed below. Unused clips and ' +
+  'retired avatar models stay in the repository. The props appear as the machines in the machine room. ' +
   'An entry says so where the files were changed. The terms each file came with are ' +
   'recorded here as credit; they are not the terms under which you may reuse a file. Do not ' +
   'extract or reuse these files outside the app without your own permission from their authors.'
@@ -118,7 +117,7 @@ export const ASSET_GROUPS = [
   },
   {
     title: 'VRM avatars (VRoid Studio and other VRM authors)',
-    source: 'Not recorded in the repository, except that kenji and yuki carry VRoid Hub licence links',
+    source: 'The VRM metadata embedded in each file. Where present, the author’s licence link is listed with the file.',
     license: 'The terms embedded in each file, listed per file',
     notes: [
       'Author, title and terms are as the files\' own VRM metadata states them. "Not stated" means the metadata names no author.'
@@ -560,6 +559,17 @@ export const ASSET_GROUPS = [
     files: ['environments/studio_small_03_1k.hdr']
   }
 ]
+
+// Keep the authors and terms of fixture files in the repository catalogue. Generated
+// app notices should refer to the models and portrait files in the app.
+const retired = new Set(JSON.parse(readFileSync(
+  new URL('../../packages/core/src/components/scene/avatar/retiredModels.json', import.meta.url), 'utf8'
+)).fixtures)
+export const APP_ASSET_GROUPS = ASSET_GROUPS.map((group) => ({
+  ...group,
+  ...(group.files && { files: group.files.filter((file) => !retired.has(file)) }),
+  ...(group.items && { items: group.items.filter(({ file }) => !retired.has(file)) })
+})).filter((group) => group.files?.length || group.items?.length)
 
 /** Every file the catalogue lists, as a path under assets/ with forward slashes. */
 export function catalogueFiles(groups = ASSET_GROUPS) {

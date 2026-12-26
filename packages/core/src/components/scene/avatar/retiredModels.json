@@ -1,0 +1,20 @@
+{
+  "fixtures": [
+    "avatars/vrm/workboy.vrm",
+    "avatars/vrm/erik.vrm",
+    "avatars/vrm/yuki.vrm",
+    "avatars/vrm/casualman.vrm",
+    "avatars/vrm/scout.vrm",
+    "avatars/vrm/maya.vrm",
+    "avatars/vrm/kenji.vrm",
+    "avatars/ci-companion-teal-01.glb",
+    "avatars/ci-companion-coral-01.glb",
+    "avatars/ci-companion-violet-01.glb",
+    "avatars/ci-companion-amber-01.glb"
+  ],
+  "remote": [
+    "https://arweave.net/gfVzs1oH_aPaHVxpQK86HT_rqzyrFPOUKUrDJ30yprs",
+    "https://arweave.net/jPOg-G0MPH55ZQmamFhT9f8cHn-hjeAQ0mRO5gWeKMQ",
+    "https://arweave.net/Ea1KXujzJatQgCFSMzGOzp_UtHqB1pyia--U3AtkMAY"
+  ]
+}

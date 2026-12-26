@@ -343,6 +343,14 @@ describe('the rendered notices', () => {
     expect(data.problems).toEqual([])
   })
 
+  it('credits every source model but only lists packaged avatars as app contents', () => {
+    const { fixtures } = JSON.parse(readFileSync(path.join(ROOT, 'packages/core/src/components/scene/avatar/retiredModels.json'), 'utf8'))
+    expect(fixtures).toHaveLength(11)
+    const files = catalogueFiles().filter((file) => file.startsWith('avatars/'))
+    for (const file of fixtures) expect(files).toContain(file)
+    for (const file of files) expect(text.includes('assets/' + file), file).toBe(!fixtures.includes(file))
+  })
+
   it('carries the owner decision, the asset credits and the packages the task names', () => {
     expect(text).toContain(ASSET_DECISION.slice(0, 60))
     expect(text).toContain('CC BY-NC 4.0')

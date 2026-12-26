@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { AvatarOptions } from './AvatarOptions'
+import retiredModels from './retiredModels.json'
 
 /** The selection the app starts with when this is what the browser stored last time. */
 const startingSelection = async (stored: string | null): Promise<string> => {
@@ -56,18 +57,15 @@ describe('avatarState: the stored avatar selection', () => {
     expect(await startingSelection(`/assets/avatars/${file}`)).toBe(rebuilt)
   })
 
-  it('keeps any other selection', async () => {
-    expect(await startingSelection(AvatarOptions.Lena)).toBe(AvatarOptions.Lena)
+  const retired = [...retiredModels.fixtures.map((file) => '/assets/' + file), ...retiredModels.remote]
+  it.each(retired)('opens Greg for retired model %s', async (file) => {
+    expect(await startingSelection(file)).toBe(AvatarOptions.Greg)
+  })
+
+  it('preserves renamed people and unrelated custom URLs', async () => {
+    for (const person of [AvatarOptions.Toby, AvatarOptions.Ashley, AvatarOptions.Trevor, AvatarOptions.Lena])
+      expect(await startingSelection(person)).toBe(person)
     expect(await startingSelection('https://example.com/mine.vrm')).toBe('https://example.com/mine.vrm')
     expect(await startingSelection(null)).toBe(AvatarOptions.Greg)
   })
-})
-
-it('opens a local fallback for retired models and preserves the renamed people', async () => {
-  for (const source of ['/assets/avatars/vrm/workboy.vrm', '/assets/avatars/ci-companion-teal-01.glb',
-    'https://arweave.net/gfVzs1oH_aPaHVxpQK86HT_rqzyrFPOUKUrDJ30yprs']) {
-    expect(await startingSelection(source)).toBe(AvatarOptions.Greg)
-  }
-  for (const person of [AvatarOptions.Toby, AvatarOptions.Ashley, AvatarOptions.Trevor])
-    expect(await startingSelection(person)).toBe(person)
 })

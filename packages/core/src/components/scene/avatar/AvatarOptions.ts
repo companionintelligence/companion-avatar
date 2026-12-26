@@ -55,8 +55,8 @@ export const JUNE = AvatarOptions['Rocketbox Female 07']
 export const isRocketboxAvatar = (source: string): boolean => source.includes('/rocketbox/')
 
 /**
- * Whether an avatar has a woman's body, and so plays the women's clips. Its file name tells, but for five: Nia, Aria, Mira
- * and Yuki are women whose files do not say so, and Noor's says female, but that body is a man's.
+ * Pick the clip set from the file name. Aria and Nia have no gender in their paths, and Noor's path is misleading.
+ * Retain the legacy file names for custom imports.
  */
 export const isFeminineAvatar = (source: string): boolean =>
   /female|woman|rpm-mixamo-t-posed|humgen-aria|maya|yuki/i.test(source) && !source.includes('glasses_short_hair')

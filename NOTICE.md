@@ -45,7 +45,7 @@ the [Companion avatars](#companion-avatars), which are our own.
 Intelligence), stated on 2026-11-14 that it has permission to redistribute
 these files, and decided that the desktop and Android apps ship all of
 `assets/` as it is. Files that were changed since then are marked below. The
-apps no longer carry the clips that no avatar plays, nor the machine models in
+apps exclude the retired models listed in [retiredModels.json](packages/core/src/components/scene/avatar/retiredModels.json), unused clips and the machine models in
 `assets/props/`, which they show as part of the machine room. That permission is
 the owner's: it does not let anyone else
 extract or reuse the files outside this repository's own builds. For that, ask
@@ -75,6 +75,9 @@ ships, is one of those exports, re-exported with Blender with a Mixamo
 animation track added.
 
 ### VRM avatars
+
+The app bundles `casualperson.vrm`, `sportboy.vrm` and `sportwoman.vrm` from the table.
+The other seven files remain in the repository for importer and animation tests.
 
 | File | Author | Embedded terms |
 | --- | --- | --- |
@@ -131,7 +134,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 ### Companion avatars
 
-`assets/avatars/ci-companion-*.glb` are Companion Intelligence's own, under the
+The four `assets/avatars/ci-companion-*.glb` files remain in the repository as
+test fixtures and are excluded from the app package. They are Companion Intelligence's own, under the
 [PolyForm Noncommercial License 1.0.0](LICENSE). They are made by
 [`scripts/avatars/companion.mjs`](scripts/avatars/companion.mjs) from
 `CI_Companion.glb` of

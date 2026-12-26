@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { VRM_HUMAN_BONES, resolveBones } from '@ci-avatar/engine'
 import type { BoneSlot, NodeLike } from '@ci-avatar/engine'
 import { AvatarOptions } from '../../../components/scene/avatar/AvatarOptions'
+import retiredModels from '../../../components/scene/avatar/retiredModels.json'
 import { NAMED_SHAPES } from '../../../components/scene/avatar/vrmPrepare'
 import { ROSTER, characterName } from '../../characters'
 import { defaultEmoteConfig } from '../configs/emoteConfig'
@@ -132,14 +133,23 @@ function loadAvatar(file: string) {
   return { state, bones }
 }
 
-const files = (readdirSync(AVATARS, { recursive: true }) as string[])
+const allFiles = (readdirSync(AVATARS, { recursive: true }) as string[])
   .filter((file) => /\.(glb|vrm)$/i.test(file))
+  .map((file) => file.replaceAll('\\', '/'))
   .sort()
+const files = allFiles.filter((file) => !retiredModels.fixtures.includes('avatars/' + file))
 
 describe('the avatar catalog', () => {
   const sources = Object.values(AvatarOptions)
 
-  it('has every file there is, and a name to call each by', () => {
+  it('keeps every retired rig as a test fixture and out of the packaged catalog', () => {
+    for (const file of retiredModels.fixtures) {
+      expect(allFiles).toContain(file.slice('avatars/'.length))
+      expect(sources).not.toContain('/assets/' + file)
+    }
+  })
+
+  it('has every packaged file, and a name to call each by', () => {
     expect(sources.map((source) => source.slice('/assets/avatars/'.length)).sort()).toEqual(files)
     for (const source of sources) expect(characterName(source), source).toBeTruthy()
   })
@@ -151,8 +161,10 @@ describe('the avatar catalog', () => {
       (readGltfJson(`${AVATARS}${file}`).buffers ?? []).flatMap(({ uri, byteLength }) => (uri ? [{ file, uri, byteLength }] : []))
     )
     expect(shared.length).toBeGreaterThan(0)
-    for (const { file, uri, byteLength } of shared)
+    for (const { file, uri, byteLength } of shared) {
+      expect(files, file).toContain(join(dirname(file), uri).replaceAll('\\', '/'))
       expect(statSync(join(AVATARS, dirname(file), uri)).size, file).toBe(byteLength)
+    }
   })
 
   it('says of a face that it can do less than the rest, and only then', () => {
@@ -186,7 +198,7 @@ describe('gazeService: every avatar in the catalog', () => {
 
     // Its face is read from the rig, not assumed: a rig the gaze cannot read would stay as it was, and inert
     const face = faceFrameFor(state)
-    expect(face.legacy, `${file} has no eyes under its head to read the face from`).toBe(false)
+    expect(face.legacy, `${file} has no landmarks to read the face from`).toBe(false)
     // Every avatar faces +z in the world once it has loaded
     expect(faceFrontWorld(state, face, new Vector3()).angleTo(new Vector3(0, 0, 1)) * MathUtils.RAD2DEG).toBeLessThan(1)
 

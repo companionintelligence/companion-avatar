@@ -49,7 +49,7 @@ import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSy
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
-import { ASSET_DECISION, ASSET_FOLDERS, ASSET_GROUPS, catalogueFiles } from './third-party/assets.mjs'
+import { ASSET_DECISION, ASSET_FOLDERS, APP_ASSET_GROUPS, catalogueFiles } from './third-party/assets.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const LICENSE_DIR = path.join(ROOT, 'scripts', 'third-party', 'licenses')
@@ -748,7 +748,7 @@ function collectAssets(problems) {
   for (const f of missing) problems.push(`assets/${f}: not in scripts/third-party/assets.mjs; add its author, source and licence`)
   for (const f of duplicated) problems.push(`assets/${f}: listed more than once in scripts/third-party/assets.mjs`)
   for (const f of absent) problems.push(`assets/${f}: listed in scripts/third-party/assets.mjs but not on disk`)
-  return ASSET_GROUPS.map((group) => ({
+  return APP_ASSET_GROUPS.map((group) => ({
     part: 'assets',
     kind: 'asset',
     name: group.title,

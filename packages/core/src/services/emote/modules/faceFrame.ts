@@ -139,12 +139,19 @@ const readFaceFrame = (state: EmoteState): FaceFrame | null => {
   if (!root || !head) return null
 
   const eyes = eyeBonesOf(state, head)
-  if (eyes.length === 0) return null
+  // One compact Rocketbox rig (Female_Adult_16) has morphs, but no eye bones.
+  // Its central jaw pivot still projects forward from the head. Match both
+  // glTF's original names and the underscore names assigned by GLTFLoader.
+  const jaw = !eyes.length && /^Bip01[ _]Head$/.test(head.name)
+    ? head.children.find((node) => /^Bip01[ _]MJaw$/.test(node.name))
+    : undefined
+  const landmarks = jaw ? [jaw] : eyes
+  if (!landmarks.length) return null
 
   head.getWorldPosition(scratchHeadPos)
   scratchOffset.set(0, 0, 0)
-  for (const eye of eyes) scratchOffset.add(eye.getWorldPosition(scratchEyePos))
-  scratchOffset.divideScalar(eyes.length).sub(scratchHeadPos)
+  for (const point of landmarks) scratchOffset.add(point.getWorldPosition(scratchEyePos))
+  scratchOffset.divideScalar(landmarks.length).sub(scratchHeadPos)
 
   // Into the head's frame, which does not change when the head turns, and from there into the avatar's
   // frame as the head sits at rest.

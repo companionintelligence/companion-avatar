@@ -3,31 +3,17 @@ import { useSyncExternalStore } from 'react'
 
 import { forgetScene, openScene } from '../environment/scenes/openScene'
 import { AvatarOptions, isRocketboxAvatar } from './AvatarOptions'
+import retiredModels from './retiredModels.json'
 
 export const AVATAR_SELECTION_STORAGE_KEY = 'ci_avatar_selected_model'
+
+// Keep old choices from reopening retired models. Leave a visitor's unrelated custom URL alone.
+const retired = new Set([...retiredModels.fixtures.map((file) => '/assets/' + file), ...retiredModels.remote])
 
 /**
  * Catalog files that were replaced under a new name (/assets/ is cached for a year, so a changed file
  * needs one), or that were the same model twice. A selection stored under the old path loads the one that is left.
  */
-// Keep old choices from reopening retired downloads. Never rewrite a visitor's unrelated custom URL.
-const retired = new Set([
-  '/assets/avatars/vrm/workboy.vrm',
-  '/assets/avatars/vrm/erik.vrm',
-  '/assets/avatars/vrm/yuki.vrm',
-  '/assets/avatars/vrm/casualman.vrm',
-  '/assets/avatars/vrm/scout.vrm',
-  '/assets/avatars/vrm/maya.vrm',
-  '/assets/avatars/vrm/kenji.vrm',
-  '/assets/avatars/ci-companion-teal-01.glb',
-  '/assets/avatars/ci-companion-coral-01.glb',
-  '/assets/avatars/ci-companion-violet-01.glb',
-  '/assets/avatars/ci-companion-amber-01.glb',
-  'https://arweave.net/gfVzs1oH_aPaHVxpQK86HT_rqzyrFPOUKUrDJ30yprs',
-  'https://arweave.net/jPOg-G0MPH55ZQmamFhT9f8cHn-hjeAQ0mRO5gWeKMQ',
-  'https://arweave.net/Ea1KXujzJatQgCFSMzGOzp_UtHqB1pyia--U3AtkMAY'
-])
-
 const REPLACED_MODELS = new Map<string, string>([
   ['/assets/avatars/humgen-aria-01.vrm', AvatarOptions.Aria],
   ['/assets/avatars/humgen-aria-02.vrm', AvatarOptions.Aria],

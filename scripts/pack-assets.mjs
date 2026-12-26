@@ -10,7 +10,8 @@
  *
  * /assets/props is not packed. It holds the machine models that scripts/machine-room.py builds the
  * machine room from; the apps carry the finished room, in environments. The clips that no avatar plays
- * and the helper scripts next to them stay behind too (unplayed-clips.mjs).
+ * and the helper scripts next to them stay behind too (unplayed-clips.mjs), as do the models
+ * kept as importer fixtures (retiredModels.json).
  *
  * It is also the packaging GATE: every file referenced by AvatarOptions.ts, a scene,
  * StudioEnvironment.tsx or the tables of recorded lines must resolve to a real file under
@@ -35,20 +36,9 @@ const canonical = join(repoRoot, 'assets')
 // Media subtrees that live in the shared source and get packed into each app.
 const MEDIA = ['avatars', 'animations', 'environments', 'voices']
 const leftOut = new Set(UNPLAYED.map((file) => join(canonical, 'animations', file)))
-// Retain rig fixtures in source for importer regressions but exclude retired avatars from every app package.
-for (const file of [
-  'avatars/vrm/workboy.vrm',
-  'avatars/vrm/erik.vrm',
-  'avatars/vrm/yuki.vrm',
-  'avatars/vrm/casualman.vrm',
-  'avatars/vrm/scout.vrm',
-  'avatars/vrm/maya.vrm',
-  'avatars/vrm/kenji.vrm',
-  'avatars/ci-companion-teal-01.glb',
-  'avatars/ci-companion-coral-01.glb',
-  'avatars/ci-companion-violet-01.glb',
-  'avatars/ci-companion-amber-01.glb'
-]) leftOut.add(join(canonical, file))
+// Keep source fixtures for importer tests, but never copy them into an app.
+const retired = JSON.parse(readFileSync(join(repoRoot, 'packages/core/src/components/scene/avatar/retiredModels.json'), 'utf8'))
+for (const file of retired.fixtures) leftOut.add(join(canonical, file))
 // URL-path prefix -> canonical subdir (the catalogs' paths are absolute URLs).
 const URL_PREFIX = '/assets/'
 
@@ -133,10 +123,13 @@ for (const { subtree, path, label } of CATALOGS) {
   const uniqueRefs = [...new Set(referenced)]
   totalCatalogRefs += uniqueRefs.length
 
-  const missing = uniqueRefs.filter((url) => !existsSync(join(canonical, url.slice(URL_PREFIX.length))))
+  const missing = uniqueRefs.filter((url) => {
+    const file = join(canonical, url.slice(URL_PREFIX.length))
+    return leftOut.has(file) || !existsSync(file)
+  })
   if (missing.length) {
     fail(
-      `${label} references ${missing.length} file(s) with no match under assets/${subtree}:\n` +
+      `${label} references ${missing.length} file(s) with no packaged match under assets/${subtree}:\n` +
         missing.map((u) => `    - ${u}`).join('\n') +
         `\n  Add the file to assets/${subtree}/ or remove the ${label} entry.`
     )
