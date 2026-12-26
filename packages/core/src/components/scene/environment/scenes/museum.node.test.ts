@@ -3,13 +3,13 @@ import { Director, hear, type StageEvent } from '@ci-avatar/engine/walk'
 import { guideReply } from '../../../../services/llm/config/guide'
 import { JUNE } from '../../avatar/AvatarOptions'
 import { sceneFor, sceneInUrl } from '.'
-import { museumScenes } from './museum'
+import { bays, museumScenes } from './museum'
 
 const visits = [
   ['1960s', ['cpu', 'tape', 'reader', 'printer'], 'tape', 'Wind the reels', 'Stop the reels'],
   ['1970s', ['cray', 'altair', 'apple', 'vax'], 'altair', 'Run the program', 'Stop the program'],
   ['1980s', ['c64', 'amiga', 'microvax', 'mac'], 'amiga', 'Start the demo', 'Stop the demo'],
-  ['1990s', ['next', 'pentium', 'imac', 'thinkpad'], 'imac', 'Connect to web', 'Disconnect']
+  ['1990s', ['next', 'pentium', 'imac', 'thinkpad'], 'imac', 'Go online', 'Disconnect']
 ] as const
 
 describe('the computer museum', () => {
@@ -26,6 +26,7 @@ describe('the computer museum', () => {
     expect(stage.things.map(({ id }) => id)).toEqual(ids)
     const events: StageEvent[] = []
     const director = new Director(stage, { onEvent: (event) => events.push(event) })
+    let touched: readonly number[] | undefined
     function run(text: string) {
       const { question, actions } = hear(text, director.vocabulary())
       expect(question, text).toBe('')
@@ -33,6 +34,7 @@ describe('the computer museum', () => {
       director.order(actions)
       for (let i = 0; i < 60 * 90; i++) {
         director.tick(1 / 60, { viewer: { x: 0, z: look.cameraDistance }, look: Math.PI })
+        if (director.touch) touched = director.touch
         if (!director.busy) return
       }
       throw new Error('Tour timed out on ' + text)
@@ -53,12 +55,29 @@ describe('the computer museum', () => {
         })
       }
     }
+    touched = undefined
     run(on)
+    expect(touched).toEqual(use.hand)
     expect(director.using).toContain(active)
     expect(events).toContainEqual(expect.objectContaining({ type: 'say', line: use.line }))
     run(off)
     expect(director.using).not.toContain(active)
     expect(events.filter(({ type }) => type === 'refused')).toEqual([])
+  })
+
+  it.each([
+    ['museum-1980s', 'amiga', -0.16, 0.84, 0.3],
+    ['museum-1990s', 'imac', 0.273, 0.82, 0.222]
+  ] as const)('%s reaches the %s input device in its rotated bay', (room, id, side, height, front) => {
+    const { things } = sceneFor(room).stage
+    const i = things.findIndex((thing) => thing.id === id)
+    const { x, z, yaw } = bays[i]
+    const [hx, hy, hz] = things[i].use!.hand!
+    const stand = things[i].stand!
+    expect((hx - x) * Math.cos(yaw) - (hz - z) * Math.sin(yaw)).toBeCloseTo(side, 4)
+    expect(hy).toBeCloseTo(height, 4)
+    expect((hx - x) * Math.sin(yaw) + (hz - z) * Math.cos(yaw)).toBeCloseTo(front, 4)
+    expect(Math.hypot(hx - stand.x, hz - stand.z)).toBeLessThan(0.7)
   })
 
   it.each(museumScenes)('$id offers a story, a question and its answer without a model', (scene) => {

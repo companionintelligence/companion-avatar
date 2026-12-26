@@ -19,7 +19,7 @@ check the walking routes and the names you can use after “Show me”.
 | `?env=museum-1960s` | Wind the reels | Stop the reels |
 | `?env=museum-1970s` | Run the program | Stop the program |
 | `?env=museum-1980s` | Start the demo | Stop the demo |
-| `?env=museum-1990s` | Connect to web | Disconnect |
+| `?env=museum-1990s` | Go online | Disconnect |
 
 ## 1960s · The payroll room
 
@@ -79,7 +79,7 @@ Find the modem by the **Pentium PC**. Intel introduced the [Pentium processor in
 A [dial-up modem](https://www.computerhistory.org/revolution/networking/19/371) used a telephone line.
 What happened when someone else in the house needed to call a friend?
 
-Try **“Connect to web”** on the **iMac G3**. June simulates a browser asking for a page.
+Try **“Go online”** on the **iMac G3**. June simulates a browser asking for a page.
 [Apple’s original iMac specifications](https://support.apple.com/en-us/112281) list the August 1998 release,
 display, processor and modem. Then imagine leaving the house. A traveler could still read an encyclopedia on
 a CD-ROM with a laptop such as the [1994 IBM ThinkPad 755CD](https://www.os2museum.com/wp/ibm-thinkpad-755cd/).

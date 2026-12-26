@@ -17,7 +17,7 @@ phone and desktop apps open in the scene they were left in, unless you have chos
 | 1960s · The payroll room | `museum-1960s` | June | Processor, Tape drive, Card reader, Printer | Wind the reels | |
 | 1970s · Who gets a computer? | `museum-1970s` | June | Cray, Altair, Apple Two, Vax | Run the program | |
 | 1980s · Pixels and sound | `museum-1980s` | June | Commodore, Amiga, Micro Vax, Macintosh | Start the demo | |
-| 1990s · Going online | `museum-1990s` | June | NeXT workstation, Pentium PC, iMac, ThinkPad | Connect to web | |
+| 1990s · Going online | `museum-1990s` | June | NeXT workstation, Pentium PC, iMac, ThinkPad | Go online | |
 | Studio | `none` | | | | |
 
 <!-- /scenes -->

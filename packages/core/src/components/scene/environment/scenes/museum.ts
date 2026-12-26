@@ -24,14 +24,18 @@ function exhibit(bay: Bay, { tall, use, ...thing }: Exhibit): Thing {
   const aisle = bay.x < 0 ? 1 : -1
   const round = thing.id === 'cray'
   const face = point(bay, 0, round ? 0.6 : 0.18)
-  const key = point(bay, aisle * 0.18, 0.49)
   const y = tall ? 1.2 : 1.12
+  // The keyboard and mouse coordinates are local to their cases. They sit lower and farther
+  // back than a front-panel switch, so bring the guide closer while keeping the desk clear.
+  const [side, height, front] = use?.hand ?? [aisle * 0.18, y, 0.49]
+  const key = point(bay, side, front)
+  const beside = use?.hand ? point(bay, aisle * 0.4, 0.89) : point(bay, aisle * 0.47, 1.01)
   return {
     ...thing,
     at: [face.x, y, face.z],
-    stand: round ? point(bay, 0.86, 1.36) : point(bay, aisle * 0.47, 1.01),
+    stand: round ? point(bay, 0.86, 1.36) : beside,
     size: tall ? [1.28, 1.36, 0.78] : [0.93, 0.79, 0.76],
-    ...(use && { use: { ...use, hand: [key.x, y, key.z] as const } })
+    ...(use && { use: { ...use, hand: [key.x, height, key.z] as const } })
   }
 }
 
@@ -282,6 +286,7 @@ export const museumScenes: readonly SceneSpec[] = [
         words: ['amiga', 'amiga 500', 'commodore amiga 500', 'amiga five hundred', 'graphics', 'animation', 'demo'],
         line: 'Commodore brought out the Amiga five hundred in nineteen eighty seven. Its graphics and sound made it a favorite for games.',
         use: {
+          hand: [-0.16, 0.84, 0.3],
           on: 'Start the demo',
           off: 'Stop the demo',
           onWords: ['play the demo', 'run the demo', 'show the animation'],
@@ -356,9 +361,10 @@ export const museumScenes: readonly SceneSpec[] = [
         words: ['imac', 'i mac', 'imac g3', 'g3', 'g three', 'imac g three'],
         line: 'The first iMac arrived in nineteen ninety eight. The screen, computer and modem shared one case.',
         use: {
-          on: 'Connect to web',
+          hand: [0.273, 0.82, 0.222],
+          on: 'Go online',
           off: 'Disconnect',
-          onWords: ['go online', 'connect to the web', 'connect to the internet', 'get online'],
+          onWords: ['connect to web', 'connect to the web', 'connect to the internet', 'get online'],
           offWords: ['go offline', 'disconnect from the web', 'hang up'],
           line: 'This is a simulation. A real browser would ask a server for the page and draw what came back.'
         }
