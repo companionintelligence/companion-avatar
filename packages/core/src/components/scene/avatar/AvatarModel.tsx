@@ -18,7 +18,9 @@ import { AvatarBoundary } from './AvatarBoundary'
 import { standInScene } from './avatarInScene'
 import { VRM0_HEAD_OFFSET_X, locateAvatarHead, turnToFront } from './headLocate'
 import { OrbAvatar } from './orb/OrbAvatar'
-import { HOLOGRAM_URL, isOrbAvatarSource } from './orb/orbCatalog'
+import { headFiles } from './orb/bodies/headFiles'
+import { NeuralBody } from './NeuralBody'
+import { HOLOGRAM_URL, isOrbAvatarSource, neuralBodyFor } from './orb/orbCatalog'
 import { setAvatarHitShape } from './avatarHitShape'
 import { fitTextures } from './avatarTextures'
 import { packFaceShapes } from './faceShapes'
@@ -296,7 +298,9 @@ const AvatarModelComponent = ({
   const prevWeightsRef = useRef<VisemeWeights | null>(null)
   const lastTextRef = useRef<string>('')
 
-  const { selectedModel, visemesEnabled, emotesEnabled, animationsEnabled, dynamicsEnabled } = state
+  const { selectedModel: source, visemesEnabled, emotesEnabled, animationsEnabled, dynamicsEnabled } = state
+  const bodySource = neuralBodyFor(source)
+  const selectedModel = bodySource ?? source
 
   /**
    * Is the live renderer node-based?
@@ -891,7 +895,7 @@ const AvatarModelComponent = ({
     })
     // June has both native visemes and ARKit targets. Keep other rigs and the
     // default URL on their existing path. The current utterance owns its track.
-    const motion = selectedModel === JUNE ? timings?.motion : undefined
+    const motion = source === JUNE ? timings?.motion : undefined
     const sample = motion && isSpeaking ? motion.sample(spokenElapsed) : null
     const hasMotion = sample && sample.blend > 0 && !scheduledSpeechRef.current.silentAt(spokenElapsed)
     if (motion && scheduleLoaded && isSpeaking && (speech.kind === 'scheduled' || hasMotion)) {
@@ -1013,6 +1017,14 @@ const AvatarModelComponent = ({
       visible={isAvatarVisible}
     />
   )
+  if (bodySource && avatarScene) {
+    return (
+      <>
+        {avatar}
+        <NeuralBody scene={avatarScene} source={source} female={isFeminineAvatar(bodySource)} ttsService={ttsService} />
+      </>
+    )
+  }
   // A VRM is drawn a step to its side once its head has been found. On a stage it stands on its mark.
   if (!staged || !isVRM) return avatar
   return (
@@ -1039,13 +1051,15 @@ export const AvatarModel = (props: AvatarModelProps) => {
   const selectedModel = useSelectedModel()
   const nobody = useNobodyHere()
   // Here and not in the avatar itself, so that a model is also let go if it is left again while it loads
-  useEffect(() => holdModel(selectedModel, () => useLoader.clear(GLTFLoader, selectedModel)), [selectedModel])
+  const bodySource = neuralBodyFor(selectedModel)
+  const model = bodySource ?? selectedModel
+  useEffect(() => holdModel(model, () => useLoader.clear(GLTFLoader, model)), [model])
   // Choosing one again tries again.
   if (nobody) return null
   const avatar = <AvatarModelMemo {...props} />
   return (
     <AvatarBoundary key={selectedModel} source={selectedModel} onFail={showDefaultAvatar}>
-      {isOrbAvatarSource(selectedModel) ? (
+      {isOrbAvatarSource(selectedModel) && !bodySource ? (
         <OrbAvatar
           source={selectedModel}
           ttsService={props.ttsService}
@@ -1067,7 +1081,12 @@ export const AvatarModel = (props: AvatarModelProps) => {
 /** Goes back to the default model after one failed, and forgets the failure so it can be tried again. */
 function showDefaultAvatar(source: string) {
   forgetFailedClips()
-  if (isOrbAvatarSource(source)) useLoader.clear(THREE.FileLoader, HOLOGRAM_URL)
+  const body = neuralBodyFor(source)
+  if (body) {
+    useLoader.clear(GLTFLoader, body)
+    const files = headFiles.get(source)
+    if (files) useLoader.clear(THREE.FileLoader, files)
+  } else if (isOrbAvatarSource(source)) useLoader.clear(THREE.FileLoader, HOLOGRAM_URL)
   else useLoader.clear(GLTFLoader, source)
   AvatarState.set((prev) => ({ ...prev, selectedModel: AVATAR_MODEL, failedModel: source }))
 }

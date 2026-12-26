@@ -373,7 +373,8 @@ describe('the rendered notices', () => {
     expect(source.files).toHaveLength(12)
     for (const id of ['jack', 'jane', 'john', 'sasha']) {
       expect(source.files).toContain(`avatars/portraits-02/orb-${id}.webp`)
-      for (const ext of ['splat', 'face']) expect(source.files).toContain(`avatars/drawn/gaussian-01/${id}.${ext}`)
+      expect(source.files).toContain(`avatars/drawn/gaussian-01/${id}.splat`)
+      expect(source.files).toContain(`avatars/drawn/gaussian-02/${id}.face`)
     }
     for (const app of ['web', 'vision-pro']) {
       const credit = readFileSync(path.join(ROOT, 'apps', app, 'public/credits/gsplat-talkinghead.txt'), 'utf8')

@@ -2,7 +2,7 @@ import { PATH_MAP } from '@diffusionstudio/vits-web'
 import { describe, expect, it } from 'vitest'
 
 import { defaultTTSConfig, type TTSMode } from '../tts/ttsConfig'
-import { CAST, castVoice } from '.'
+import { CAST, castVoice, characterFor } from '.'
 
 const [june] = CAST
 const settings = (mode: TTSMode, change = {}) => ({ ...defaultTTSConfig, mode, voice: '', ...change })
@@ -62,6 +62,20 @@ describe('the voice of a character', () => {
   it('gives way to one the person chose: pocket', () => {
     const chosen = settings('pocket', { pocketTts: { serverUrl: 'http://localhost:8000', voice: 'alba' } })
     expect(castVoice(chosen, june, true)).toBe(chosen)
+  })
+
+  it.each([
+    ['orb:jane', 'af_heart'],
+    ['orb:john', 'bm_george'],
+    ['orb:sasha', 'bf_emma'],
+    ['orb:jack', 'am_michael']
+  ])('keeps the neural presenter’s own voice on %s unless a voice is chosen', (source, kokoro) => {
+    const presenter = characterFor(source)
+    expect(presenter?.source).toBe(source)
+    expect(castVoice(settings('headtts'), presenter, false).kokoro).toBe(kokoro)
+    expect(castVoice(settings('browser'), presenter, false).recordings).toBeUndefined()
+    const chosen = settings('headtts', { voice: 'af_bella' })
+    expect(castVoice(chosen, presenter, false)).toBe(chosen)
   })
 
   it('leaves an avatar outside the cast as it was', () => {

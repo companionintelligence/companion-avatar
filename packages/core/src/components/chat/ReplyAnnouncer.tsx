@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 import type { ConversationState } from '../../services/conversation/conversationType'
 import { onStageEvent } from '../../services/stage'
 import { AvatarState } from '../scene/avatar/avatarState'
-import { isOrbAvatarSource } from '../scene/avatar/orb/orbCatalog'
+import { floatsWithoutBody } from '../scene/avatar/orb/orbCatalog'
 
 interface ReplyAnnouncerProps {
   characterName?: string
@@ -49,7 +49,7 @@ const deeds: Record<Move, string> = {
 function useDeed() {
   const [{ selectedModel }] = useSimpleStore(AvatarState)
   const [deed, setDeed] = useState({ count: 0, text: '' })
-  const orb = isOrbAvatarSource(selectedModel)
+  const orb = floatsWithoutBody(selectedModel)
   useEffect(() => {
     const tell = (text: string) => setDeed(({ count }) => ({ count: count + 1, text }))
     tell('')

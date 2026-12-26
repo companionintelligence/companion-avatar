@@ -149,8 +149,8 @@ Copyright (c) 2026 Navod Peiris. The [upstream software’s MIT notice](apps/web
 ships with the web and visionOS builds and appears in generated native notices.
 The owner separately confirmed redistribution rights for these four presets and their portraits.
 
-[The converter](scripts/gsplat/convert.py) writes each head’s Gaussians and three expression displacement
-fields for the jaw, eyelids and smile to `assets/avatars/drawn/gaussian-01/`. Their gallery pictures
+[The converter](scripts/gsplat/convert.py) writes each head’s Gaussians to `assets/avatars/drawn/gaussian-01/` and
+12 expression fields for speech, blinks, smiles and gaze to `assets/avatars/drawn/gaussian-02/`. Their gallery pictures
 are the four corresponding `orb-*.webp` files in `assets/avatars/portraits-02/`.
 The apps exclude the upstream ZIP archives and LAM model weights.
 

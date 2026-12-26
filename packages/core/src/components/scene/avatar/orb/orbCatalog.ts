@@ -1,3 +1,5 @@
+import { AvatarOptions } from '../AvatarOptions'
+
 /**
  * Avatars drawn in code rather than loaded from a model file.
  *
@@ -37,6 +39,23 @@ export const COMPANION_PALETTE: OrbPalette = Object.freeze({
   bright: '#72ddd4',
   hot: '#eafff8'
 })
+
+/** Only the calibrated heads have a corresponding humanoid rig. Local imports stay portraits. */
+export const neuralBodyFor = (source: string): string | undefined => {
+  switch (source) {
+    case 'orb:jane':
+      return AvatarOptions['Rocketbox Female 07']
+    case 'orb:sasha':
+      return AvatarOptions['Rocketbox Female 04']
+    case 'orb:jack':
+      return AvatarOptions['Rocketbox Male 13']
+    case 'orb:john':
+      return AvatarOptions['Rocketbox Male 07']
+  }
+}
+
+export const floatsWithoutBody = (source: string | undefined | null) =>
+  isOrbAvatarSource(source) && !neuralBodyFor(source)
 
 export const ORB_SOURCE_PREFIX = 'orb:'
 

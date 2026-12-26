@@ -364,10 +364,10 @@ export const ASSET_GROUPS = [
     licenseUrl: 'https://github.com/NavodPeiris/gsplat-talkinghead/blob/5da2574ef3fc9820c3d74cc89e00a0c3c771091a/LICENSE',
     licenseText: 'MIT',
     holder: 'Copyright (c) 2026 Navod Peiris',
-    changes: 'scripts/gsplat/convert.py exports Gaussian splats and jaw, blink and smile displacements. Gallery portraits were rendered from the converted heads.',
+    changes: 'scripts/gsplat/convert.py exports Gaussian splats and 12 fields for speech, blinking, smiling and eye movements. Gallery portraits were rendered from the converted heads.',
     notes: ['No source archives or LAM model weights are bundled.'],
     files: [
-      ...gaussianHeads.flatMap((id) => [`avatars/drawn/gaussian-01/${id}.splat`, `avatars/drawn/gaussian-01/${id}.face`]),
+      ...gaussianHeads.flatMap((id) => [`avatars/drawn/gaussian-01/${id}.splat`, `avatars/drawn/gaussian-02/${id}.face`]),
       ...headPictures.map((file) => `avatars/portraits-02/${file}`)
     ]
   },

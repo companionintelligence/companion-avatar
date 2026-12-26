@@ -11,11 +11,10 @@ import {
   Mesh,
   RGBAFormat,
   ShaderMaterial,
-  Vector3,
   Vector4
 } from 'three'
 import type { Splats } from './gaussian'
-import { depthOrder, type Expression } from './depthOrder'
+import { depthOrder, writeWeights, type Expression } from './depthOrder'
 
 // Project the three oriented standard deviations through the local derivative of perspective.
 // The two eigenvectors of the resulting covariance give the axes of the screen-space ellipse.
@@ -25,7 +24,7 @@ uniform sampler2D source;
 uniform sampler2D tint;
 uniform vec4 viewport;
 #ifdef EXPRESSIVE
-uniform vec3 weights;
+uniform float weights[CHANNELS];
 #endif
 varying vec2 sigma;
 varying vec4 paint;
@@ -42,13 +41,16 @@ void main() {
   vec3 scale = texelFetch(source, p + ivec2(0,1), 0).xyz;
   vec4 q = texelFetch(source, p + ivec2(0,2), 0);
   #ifdef EXPRESSIVE
-  center += weights.x * texelFetch(source, p + ivec2(0,3), 0).xyz
-          + weights.y * texelFetch(source, p + ivec2(0,4), 0).xyz
-          + weights.z * texelFetch(source, p + ivec2(0,5), 0).xyz;
+  for (int i = 0; i < CHANNELS; ++i) {
+    if (weights[i] != 0.) center += weights[i] * texelFetch(source, p + ivec2(0,3 + i), 0).xyz;
+  }
   #endif
   vec4 view = modelViewMatrix * vec4(center, 1.);
   vec4 clip = projectionMatrix * view;
   paint = texelFetch(tint, uv0, 0);
+  #ifdef MOUTH_START
+  if (id >= MOUTH_START) paint.a *= smoothstep(.02, .29, weights[0]);
+  #endif
   gl_Position = vec4(2., 2., 2., 1.);
   if (clip.w <= 0. || abs(clip.z) > clip.w || paint.a < 0.003) return;
 
@@ -81,12 +83,13 @@ void main() {
   #include <colorspace_fragment>
 }`
 
-function createCloud(data: Splats, deltas?: Float32Array) {
+function createCloud(data: Splats, deltas?: Float32Array, mouthStart?: number) {
   const { count, centers, scales, rotations, colors } = data
   const order = depthOrder(data, deltas)
   const width = Math.min(count, 2048)
   const height = Math.ceil(count / width)
-  const rows = deltas ? 6 : 3
+  const channels = deltas ? deltas.length / (3 * count) : 0
+  const rows = 3 + channels
   const pixels = new Float32Array(width * height * rows * 4)
   const line = width * 4
   for (let i = 0; i < count; i++) {
@@ -94,7 +97,7 @@ function createCloud(data: Splats, deltas?: Float32Array) {
     for (let j = 0; j < 3; j++) {
       pixels[k + j] = centers[3 * i + j]
       pixels[k + line + j] = scales[3 * i + j]
-      if (deltas) for (let f = 0; f < 3; f++) pixels[k + (3 + f) * line + j] = deltas[3 * (f * count + i) + j]
+      if (deltas) for (let f = 0; f < channels; f++) pixels[k + (3 + f) * line + j] = deltas[3 * (f * count + i) + j]
     }
     for (let j = 0; j < 4; j++) pixels[k + 2 * line + j] = rotations[4 * i + j]
   }
@@ -110,12 +113,17 @@ function createCloud(data: Splats, deltas?: Float32Array) {
   geometry.setAttribute('position', new Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3))
   geometry.setIndex([0, 1, 2, 0, 2, 3])
   geometry.instanceCount = count
-  const weights = new Vector3()
+  const weights = new Float32Array(channels)
   const viewport = new Vector4()
   const material = new ShaderMaterial({
     vertexShader,
     fragmentShader,
-    defines: { WIDTH: width, ROWS: rows, ...(deltas ? { EXPRESSIVE: 1 } : {}) },
+    defines: {
+      WIDTH: width,
+      ROWS: rows,
+      ...(deltas ? { EXPRESSIVE: 1, CHANNELS: channels } : {}),
+      ...(mouthStart ? { MOUTH_START: mouthStart } : {})
+    },
     uniforms: {
       source: { value: source },
       tint: { value: tint },
@@ -140,7 +148,7 @@ function createCloud(data: Splats, deltas?: Float32Array) {
     update(cameraInverse: Matrix4, face?: Expression) {
       mesh.updateWorldMatrix(true, false)
       const m = view.multiplyMatrices(cameraInverse, mesh.matrixWorld).elements
-      if (face) weights.set(face.jaw, face.blink, face.smile)
+      writeWeights(weights, face)
       if (order.update(m[2], m[6], m[10], face)) indices.needsUpdate = true
     },
     dispose() {
@@ -152,9 +160,60 @@ function createCloud(data: Splats, deltas?: Float32Array) {
   }
 }
 
+/** Single-view capture leaves a hole behind the teeth once the jaw opens. Fit a
+ * dark inner surface behind the lips, anchored to the press (or legacy smile) field.
+ * Its depth hides the back of the neck while leaving nearer teeth and lips visible. */
+function mouthInterior(data: Splats, deltas?: Float32Array) {
+  const { count, centers } = data
+  if (!deltas) return null
+  const span = 3 * count
+  const field = deltas.length === 12 * span ? 3 : 2
+  let x = 0,
+    y = 0,
+    z = 0,
+    total = 0
+  for (let k = 0; k < span; k += 3) {
+    const i = field * span + k
+    const weight = deltas[i] ** 2 + deltas[i + 1] ** 2 + deltas[i + 2] ** 2
+    x += weight * centers[k]
+    y += weight * centers[k + 1]
+    z += weight * centers[k + 2]
+    total += weight
+  }
+  if (!total) return null
+  const added = 25
+  const size = count + added
+  const positions = new Float32Array(size * 3)
+  positions.set(centers)
+  const scales = new Float32Array(size * 3)
+  scales.set(data.scales)
+  const rotations = new Float32Array(size * 4)
+  rotations.set(data.rotations)
+  const colors = new Uint8Array(size * 4)
+  colors.set(data.colors)
+  const channels = deltas.length / span
+  const motion = new Float32Array(size * 3 * channels)
+  for (let i = 0; i < channels; i++) {
+    motion.set(deltas.subarray(i * span, (i + 1) * span), i * size * 3)
+  }
+  for (let i = 0; i < added; i++) {
+    const k = count + i
+    const row = Math.floor(i / 5)
+    positions.set([x / total + ((i % 5) - 2) * 0.006, y / total + (row - 2) * 0.004, z / total - 0.023], k * 3)
+    colors.set(row <= 1 ? [99, 39, 53, 255] : [47, 14, 20, 255], k * 4)
+    rotations[k * 4 + 3] = 1
+    scales.set([0.005, 0.0045, 0.002], k * 3)
+    motion[k * 3 + 1] = -0.019
+  }
+  return createCloud({ count: size, centers: positions, scales, rotations, colors }, motion, count)
+}
+
 /** WebGL2 only. Disposing a local file frees all its textures without a URL, worker or loader cache. */
 export function GaussianCloud({ data, face }: { data: Splats; face?: Expression }) {
-  const cloud = useMemo(() => createCloud(data, face?.deltas), [data, face?.deltas])
+  const cloud = useMemo(
+    () => mouthInterior(data, face?.deltas) ?? createCloud(data, face?.deltas),
+    [data, face?.deltas]
+  )
   useFrame(({ camera }) => cloud.update(camera.matrixWorldInverse, face))
   useEffect(() => () => cloud.dispose(), [cloud])
   return <primitive object={cloud.mesh} renderOrder={face ? 10 : -1} dispose={null} />

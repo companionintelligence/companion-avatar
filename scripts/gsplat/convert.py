@@ -1,4 +1,4 @@
-"""Convert local LAM head bundles to .splat and three .face motion channels."""
+"""Convert local LAM head bundles to .splat and a sparse facial motion track."""
 import argparse
 import hashlib
 import io
@@ -18,6 +18,19 @@ CHANNELS = (
     ("eyeBlinkLeft", "eyeBlinkRight"),
     ("mouthSmileLeft", "mouthSmileRight"),
 )
+# The first three channels are the original file contract. A matched gaze
+# uses less outward travel because these rigs' outward targets move twice as far.
+DETAIL = (
+    ("mouthPressLeft", "mouthPressRight"),
+    ("mouthFunnel",),
+    ("mouthPucker",),
+    ("mouthStretchLeft", "mouthStretchRight"),
+    ("mouthRollLower",),
+    ("eyeLookOutLeft", "eyeLookInRight"),
+    ("eyeLookInLeft", "eyeLookOutRight"),
+    ("eyeLookUpLeft", "eyeLookUpRight"),
+    ("eyeLookDownLeft", "eyeLookDownRight"),
+)
 SPLAT = struct.Struct("<6f8B")
 VECTOR = struct.Struct("<3f")
 
@@ -32,7 +45,7 @@ def entry(values, index):
     return values[index]
 
 
-def glb_vectors(blob, count):
+def glb_vectors(blob, count, legacy):
     """Only the single-mesh, local GLB subset used by the head bundles."""
     magic, version, total, length, kind = struct.unpack_from("<4sIII4s", blob)
     check((magic, version, total, kind) == (b"glTF", 2, len(blob), b"JSON"), "Invalid skin GLB")
@@ -77,8 +90,14 @@ def glb_vectors(blob, count):
 
     targets = dict(zip(names, prim["targets"]))
     face = bytearray()
-    for channel in CHANNELS:
-        shapes = [vectors(targets[name]["POSITION"]) for name in channel]
+    full = not legacy and all(name in targets for pair in DETAIL for name in pair)
+    for channel in CHANNELS + (DETAIL if full else ()):
+        shapes = []
+        for name in channel:
+            rows = vectors(targets[name]["POSITION"])
+            if name.startswith("eyeLookOut"):
+                rows = [tuple(axis * 0.52 for axis in row) for row in rows]
+            shapes.append(rows)
         for rows in zip(*shapes):
             face.extend(VECTOR.pack(*map(sum, zip(*rows))))
     return vectors(prim["attributes"]["POSITION"]), bytes(face)
@@ -119,7 +138,26 @@ def hide_irises(face, ranges, count):
     return bytes(result)
 
 
-def convert(bundle):
+def sparse_face(face, count):
+    """Keep the original 3-channel payload for older or limited rigs."""
+    span = count * VECTOR.size
+    if len(face) == 3 * span:
+        return face
+    output = bytearray(struct.pack("<4sI", b"CF2\xff", count))
+    for offset in range(0, len(face), span):
+        block = memoryview(face)[offset:offset + span]
+        start = len(output)
+        output.extend(bytes(4))
+        n = 0
+        for i, row in enumerate(VECTOR.iter_unpack(block)):
+            if any(row):
+                output.extend(struct.pack("<H3f", i, *row))
+                n += 1
+        struct.pack_into("<I", output, start, n)
+    return bytes(output)
+
+
+def convert(bundle, legacy=False):
     """Read the two required members in memory. Never unpack paths or execute bundle code."""
     check(len(bundle) <= MAX_FILE, "Archive too large")
     with zipfile.ZipFile(io.BytesIO(bundle)) as archive:
@@ -136,7 +174,7 @@ def convert(bundle):
             return archive.read(info)
 
         count, rows = offsets(read("offset.ply"))
-        positions, face = glb_vectors(read("skin.glb"), count)
+        positions, face = glb_vectors(read("skin.glb"), count, legacy)
         if root + "/iris_occlusion.json" in names:
             iris = read("iris_occlusion.json")
             check(len(iris) <= 2**20, "Oversized iris metadata")
@@ -156,15 +194,15 @@ def convert(bundle):
         check(norm > 1e-8, "Zero quaternion")
         quat = [min(255, round(128 + v / norm * 128)) for v in row[13:]]
         splat.extend(SPLAT.pack(*xyz, *scale, *rgba, *quat))
-    return bytes(splat), face
+    return bytes(splat), sparse_face(face, count)
 
 
-def write_pair(source, out):
+def write_pair(source, out, legacy=False):
     name = source.stem.lower()
     check(re.fullmatch("[a-z0-9_-]{1,64}", name), "Use a simple archive name")
     with source.open("rb") as archive:
         bundle = archive.read(MAX_FILE + 1)
-    splat, face = convert(bundle)
+    splat, face = convert(bundle, legacy)
     out.mkdir(parents=True, exist_ok=True)
     written = []
     try:
@@ -184,10 +222,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", required=True, type=Path, help="Local destination for new pairs")
     parser.add_argument("archives", nargs="+", type=Path)
+    parser.add_argument("--legacy", action="store_true", help="Export the original three-channel format")
     args = parser.parse_args()
     for archive_path in args.archives:
         try:
-            print(json.dumps(write_pair(archive_path, args.out)))
+            print(json.dumps(write_pair(archive_path, args.out, args.legacy)))
         except (OSError, ValueError, KeyError, IndexError, TypeError, RuntimeError, struct.error,
                 zlib.error, zipfile.BadZipFile) as exc:
             parser.error(f"{archive_path.name}: {exc}")

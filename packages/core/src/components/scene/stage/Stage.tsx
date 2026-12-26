@@ -29,7 +29,7 @@ import { detailView, MuseumView } from '../environment/scenes/museumView'
 import { playClap } from '../../../services/stage/clap'
 import { setEars, setVoicePosition } from '../../../services/tts/audioGraph'
 import { AvatarState, nobodyHere } from '../avatar/avatarState'
-import { isOrbAvatarSource } from '../avatar/orb/orbCatalog'
+import { floatsWithoutBody } from '../avatar/orb/orbCatalog'
 import { avatarName, type SceneSpec } from '../environment/scenes'
 import { handTurn, hands, hold } from '../xr/link'
 import { stageAnchors } from './anchors'
@@ -163,7 +163,7 @@ export function Stage({
   }, [])
 
   /** An orb hangs in the air. It has no hands, and no seat to bend for. */
-  const floats = isOrbAvatarSource(selectedModel)
+  const floats = floatsWithoutBody(selectedModel)
   /** Whether a voice comes from somewhere. On a flat screen without a room there is nowhere for it to be. */
   const placed = scene.room || inXR
   const away = wide[portrait ? 'portrait' : 'landscape']

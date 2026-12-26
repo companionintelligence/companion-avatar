@@ -11,7 +11,7 @@ import {
 import { StageState, commandsFor, direct, director, type StageStatus } from '../../../services/stage'
 import { RealRoomState, realRoom, type RealRoomStatus } from '../../../services/stage/realRoom'
 import { AvatarState } from '../avatar/avatarState'
-import { isOrbAvatarSource } from '../avatar/orb/orbCatalog'
+import { floatsWithoutBody } from '../avatar/orb/orbCatalog'
 import { calm, handTurn, hold } from './link'
 import { PanelHands } from './panelHands'
 import {
@@ -90,7 +90,7 @@ export function Panel({ voice, ground, place, stage, real, headHeight, recenter 
   if (room.hint) commands.walk = commands.walk.filter(({ id }) => id !== 'resume')
   if (real) commands.adjust = [...adjustments, another]
   // An orb has nothing to make a gesture with.
-  if (isOrbAvatarSource(selectedModel)) commands.gestures = []
+  if (floatsWithoutBody(selectedModel)) commands.gestures = []
   const tabs = (Object.keys(titles) as Tab[]).filter((id) => commands[id].length)
   const tab = tabs.includes(wanted) ? wanted : 'walk'
   // Without a place for the avatar there is nothing to ask of it.
