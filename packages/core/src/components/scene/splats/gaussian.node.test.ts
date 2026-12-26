@@ -127,6 +127,16 @@ describe('Local Gaussian imports', () => {
     order.update(0, 0, -1)
     expect([...order.indices]).toEqual([1, 0, 2])
     expect(() => depthOrder(data, new Float32Array(2))).toThrow()
+
+    const expanded = new Float32Array(12 * 9)
+    expanded[11 * 9 + 2] = 3
+    const gaze = depthOrder(data, expanded)
+    const extra = new Float32Array(9)
+    gaze.update(0, 0, 1)
+    expect([...gaze.indices]).toEqual([2, 0, 1])
+    extra[8] = 1
+    expect(gaze.update(0, 0, 1, { jaw: 0, blink: 0, smile: 0, extra })).toBe(true)
+    expect([...gaze.indices]).toEqual([2, 1, 0])
   })
 
   it('decodes the complete bundled workshop', () => {

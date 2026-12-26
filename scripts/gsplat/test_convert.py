@@ -8,7 +8,7 @@ import tempfile
 import unittest
 import zipfile
 
-from convert import FIELDS, SPLAT, VECTOR, convert, write_pair
+from convert import DETAIL, FIELDS, SPLAT, VECTOR, convert, write_pair
 
 
 def fixture(*, first_x=0.125, sparse_index=1, count=2, iris=None, root="Example", change=None):
@@ -68,6 +68,31 @@ class ConvertTest(unittest.TestCase):
             (0, 0, 0), (0, 0.125, 0),    # blink
             (0, 0, 0.125), (0, 0.0625, 0),  # smile
         ])
+
+    def test_full_rig_preserves_row_ids_in_sparse_motion_and_supports_legacy(self):
+        def extra_shapes(model):
+            mesh = model["meshes"][0]
+            for channel in DETAIL:
+                for name in channel:
+                    mesh["extras"]["targetNames"].append(name)
+                    mesh["primitives"][0]["targets"].append({"POSITION": 1})
+
+        full = fixture(change=extra_shapes)
+        cloud, face = convert(full)
+        self.assertEqual(convert(full, legacy=True), convert(fixture()))
+        self.assertEqual(convert(full, legacy=True)[0], cloud)
+        self.assertEqual(struct.unpack_from("<4sI", face), (b"CF2\xff", 2))
+        offset = 8
+        for channel in range(12):
+            n, = struct.unpack_from("<I", face, offset)
+            self.assertEqual(n, 2 if channel == 2 else 1)
+            offset += 4
+            i, x, y, z = struct.unpack_from("<H3f", face, offset)
+            self.assertEqual(i, 0 if channel in (0, 2) else 1)
+            if channel in (8, 9):
+                self.assertAlmostEqual(y, 0.0625 * 1.52)
+            offset += n * 14
+        self.assertEqual(offset, len(face))
 
     def test_iris_ranges_are_inclusive_and_overlap_only_once(self):
         _, face = convert(fixture(iris={"left_iris": [[0, 1]], "left_iris_north": [[1, 1]]}))

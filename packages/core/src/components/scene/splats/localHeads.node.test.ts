@@ -50,13 +50,37 @@ describe('local neural heads', () => {
 const fromAsset = (file: string) =>
   Uint8Array.from(readFileSync(new URL('../../../../../..' + file, import.meta.url))).buffer
 
-it.each([...headFiles])('decodes all splats and all three expression fields for %s', (source, files) => {
+it.each([...headFiles])('decodes all splats and all twelve expression fields for %s', (source, files) => {
   expect(orbDesignFor(source).body).toBe('neural')
   const cloud = decodeSplats(fromAsset(files[0]), 'splat')
   expect(cloud.count).toBe(20018)
   const deltas = readExpressions(fromAsset(files[1]), cloud.count)
   const span = cloud.count * 3
-  for (const index of [0, 1, 2]) {
-    expect(deltas.subarray(index * span, (index + 1) * span).some(value => Math.abs(value) > 0.001)).toBe(true)
+  expect(deltas.length).toBe(12 * span)
+  for (let index = 0; index < 12; index++) {
+    expect(deltas.subarray(index * span, (index + 1) * span).some((value) => Math.abs(value) > 0.0001)).toBe(true)
   }
+})
+
+it('requires bounded, ordered and unique sparse rows and an exact point match', () => {
+  const track = new ArrayBuffer(8 + 12 * 4 + 2 * 14)
+  const view = new DataView(track)
+  view.setUint32(0, 0xff324643, true)
+  view.setUint32(4, 2, true)
+  view.setUint32(8, 2, true)
+  view.setUint16(26, 1, true)
+  view.setFloat32(28, 0.01, true)
+  expect(readExpressions(track, 2)[3]).toBeCloseTo(0.01)
+  expect(() => readExpressions(track, 3)).toThrow()
+  expect(() => readExpressions(track.slice(0, -1), 2)).toThrow()
+  const extra = new Uint8Array(track.byteLength + 1)
+  extra.set(new Uint8Array(track))
+  expect(() => readExpressions(extra.buffer, 2)).toThrow()
+  for (const index of [0, 2, 65535]) {
+    view.setUint16(26, index, true)
+    expect(() => readExpressions(track, 2)).toThrow()
+  }
+  view.setUint16(26, 1, true)
+  view.setFloat32(28, NaN, true)
+  expect(() => readExpressions(track, 2)).toThrow()
 })

@@ -1,8 +1,21 @@
 import * as THREE from 'three'
 
+import type { SpeechTimings } from '../../../../services/tts/ttsService'
+import type { AudioLipSyncState } from '../../../../services/visemes/audioLipSync'
 import type { OrbPalette } from './orbCatalog'
 import { ORB_MAX_RINGS } from './orbMotion'
 import { ORB_SPECTRUM_BANDS, ORB_WAVE_SAMPLES } from './orbVoice'
+
+/** Frame-local playback signal for the CPU pose driver. */
+export interface PortraitSignal {
+  audio: AudioLipSyncState | null
+  text: string
+  startTime: number
+  elapsed: number
+  duration: number
+  timings: SpeechTimings | null
+  reducedMotion: boolean
+}
 
 /**
  * What the shaders of a drawn avatar can read. OrbAvatar writes every value before each frame is drawn, so a body only
@@ -24,6 +37,7 @@ export interface OrbUniforms {
   uScale: { value: number }
   /** How loud the voice is, 0..1: up at once with a syllable, down over about a tenth of a second. */
   uVoice: { value: number }
+  portrait: { value: PortraitSignal | null }
   /** How much hiss the voice has (s, f, t), 0..1. */
   uSparkle: { value: number }
   /** How far the conversation is in each state, 0..1. They cross-fade, and all are 0 at rest. */
@@ -64,6 +78,7 @@ export const createOrbUniforms = (palette: OrbPalette): OrbUniforms => ({
   uGlow: { value: 0 },
   uScale: { value: 1 },
   uVoice: { value: 0 },
+  portrait: { value: null },
   uSparkle: { value: 0 },
   uListen: { value: 0 },
   uThink: { value: 0 },
@@ -71,7 +86,9 @@ export const createOrbUniforms = (palette: OrbPalette): OrbUniforms => ({
   uPoke: { value: 0 },
   uOpacity: { value: 0 },
   uHalfHeight: { value: 400 },
-  uRings: { value: Array.from({ length: ORB_MAX_RINGS }, () => new THREE.Vector2()) },
+  uRings: {
+    value: Array.from({ length: ORB_MAX_RINGS }, () => new THREE.Vector2())
+  },
   uSpectrum: { value: row(ORB_SPECTRUM_BANDS, 0) },
   uWave: { value: row(ORB_WAVE_SAMPLES, 128) },
   uDeep: { value: new THREE.Color(palette.deep) },
@@ -82,6 +99,8 @@ export const createOrbUniforms = (palette: OrbPalette): OrbUniforms => ({
 
 /** What OrbAvatar hands to the body it draws. */
 export interface OrbBodyProps {
+  /** Attached to the animated head bone, which owns all rigid motion. */
+  mounted?: boolean
   source?: string
   uniforms: OrbUniforms
   /** How much this device can draw: 1 on a desktop, about 0.35 on a phone, 0.15 without a GPU. */
