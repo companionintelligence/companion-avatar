@@ -42,6 +42,14 @@ export async function loadRuntimeConfig(url = '/config.json'): Promise<RuntimeAp
     return cached
   }
 
+  // The mobile store payload explicitly excludes config.json. A missing local
+  // resource would otherwise require a WebKit bridge round trip before React mounts.
+  if (import.meta.env.VITE_MOBILE_STORE_BUILD === 'true' && url === '/config.json' &&
+      typeof location !== 'undefined' && location.protocol === 'capacitor:' && location.host === 'localhost') {
+    cached = {}
+    return cached
+  }
+
   // A stalled config fetch (including its response body) must not block first paint.
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), 3500)
