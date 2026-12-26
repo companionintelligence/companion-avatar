@@ -37,7 +37,10 @@ class Source {
 }
 
 class Clock {
-  constructor(readonly options: AudioContextOptions) {}
+  readonly options: AudioContextOptions
+  constructor(options: AudioContextOptions) {
+    this.options = options
+  }
   currentTime = 1
   sources: Source[] = []
   createGain = () => ({ connect: vi.fn() })
