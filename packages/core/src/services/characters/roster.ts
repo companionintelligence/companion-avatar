@@ -47,7 +47,9 @@ const isDrawn = ({ source }: Choice) => source.endsWith('.vrm') && source !== Av
 /** Every avatar there is to choose, each once, in the groups the settings show them in. */
 export const ROSTER: readonly Shelf[] = [
   { title: 'People', avatars: cast },
-  { title: 'Neural heads', avatars: drawn.filter(neural).map(choice => ({ ...choice, note: 'Gaussian portrait' })) },
+  { title: 'Neural heads', avatars: drawn.filter(neural).map((choice) => ({
+    ...choice, note: characterFor(choice.source)?.role ?? 'Gaussian portrait'
+  })) },
   { title: 'Companion and shapes', avatars: drawn.filter(choice => !neural(choice)) },
   { title: 'More people', avatars: others.filter((avatar) => !isDrawn(avatar)) },
   {

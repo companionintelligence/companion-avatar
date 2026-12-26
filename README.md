@@ -62,8 +62,7 @@ Where configured, **Settings → Share error codes** lets you opt in to sending 
 There are eight scenes. Five have a host, and things to be shown, to start and to sit on. The machine room has computers from 1956 to 1982, and the studio is a plain backdrop with room to walk. Ask the avatar to walk with you, show you round, sit down or give you a high five. [docs/SCENES.md](docs/SCENES.md) lists the scenes and what you can say in them. A [test](packages/core/src/services/stage/scenesDoc.node.test.ts) compares that list with the code.
 
 **Neural portraits and scenes.** Open the [Gaussian workshop](https://opencompanion.org/?env=gaussian-workshop).
-In **Settings → Avatar** search for “neural” to try Jack, Jane, John or Sasha. Use a full-body character to walk up to
-the drill. In Studio you can also open a local Gaussian scene. [Import a portrait](docs/GSPLAT-ASSETS.md) or
+In **Settings → Avatar** search for “neural” to try Jack, Jane, John or Sasha. Ask “Show me the drill” to walk to the bench. In the machine room, try “Grab the spare reel” and “Put it on the tape shelf”. [Body and motion checks](packages/core/src/components/scene/avatar/neuralBodyFit.node.test.ts) cover the four built-in rigs. In Studio you can also open a local Gaussian scene. [Import a portrait](docs/GSPLAT-ASSETS.md) or
 [compare rendering options](docs/NEURAL-RENDERING.md).
 
 **Gallery**, in the corner of the page and in Settings, has a page each for the people, their moves, their voices, the scenes and things to say ([tests](packages/core/src/components/gallery/Gallery.dom.test.tsx)). An address opens it too: `?gallery`, or `?gallery=people`, `moves`, `voices`, `scenes` or `say`.

@@ -160,8 +160,45 @@ export const CAST: readonly Character[] = [
   ...libraryCharacters
 ]
 
+// A neural presenter keeps a separate identity and voice from the person whose
+// body it borrows. The picker lists these on its own shelf, outside the recorded cast.
+const presenters: readonly Character[] = [
+  {
+    id: 'neural-jane',
+    source: 'orb:jane',
+    name: 'Jane',
+    role: 'Studio guide',
+    about: 'a studio guide who explains how a team can try a new tool',
+    voice: { kokoro: 'af_heart', gender: 'female', accent: 'en-US' }
+  },
+  {
+    id: 'neural-john',
+    source: 'orb:john',
+    name: 'John',
+    role: 'Technical guide',
+    about: 'a technical guide who explains a setup one step at a time',
+    voice: { kokoro: 'bm_george', gender: 'male', accent: 'en-GB' }
+  },
+  {
+    id: 'neural-sasha',
+    source: 'orb:sasha',
+    name: 'Sasha',
+    role: 'Creative producer',
+    about: 'a creative producer who helps teams turn past decisions into briefs',
+    voice: { kokoro: 'bf_emma', gender: 'female', accent: 'en-GB' }
+  },
+  {
+    id: 'neural-jack',
+    source: 'orb:jack',
+    name: 'Jack',
+    role: 'Workshop host',
+    about: 'a workshop host who teaches through practical demonstrations',
+    voice: { kokoro: 'am_michael', gender: 'male', accent: 'en-US' }
+  }
+]
+
 const bySource = new Map(
-  CAST.flatMap((character) =>
+  [...CAST, ...presenters].flatMap((character) =>
     [character, ...(character.outfits ?? [])].map(({ source }) => [source, character] as const)
   )
 )
