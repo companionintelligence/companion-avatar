@@ -177,7 +177,10 @@ export const App = () => {
   // A relaunch no longer needs Check connection: the demo starts Demo-only, and a server checked
   // here before is checked again quietly (see useRememberedConnection).
   const localGuide = tour && llmSettings.llm_provider === 'proxy' && llmSettings.proxy_url === '/api/chat' && sttSettings.remote
-  useRememberedConnection(llmSettings, setActivationState, localGuide)
+  // Only the private museum server opts in. Verify its actual route before enabling questions.
+  const museumGuide = Boolean(scene?.id.startsWith('museum-')) &&
+    typeof document !== 'undefined' && !!document.querySelector('meta[name="avatar-live-museum"]')
+  useRememberedConnection(llmSettings, setActivationState, localGuide || museumGuide)
   const setXRStore = useCallback((store: XRStore) => {
     xrStore.current = store
   }, [])
