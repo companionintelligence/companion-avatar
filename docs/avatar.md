@@ -269,13 +269,14 @@ knows him by the title in his file and by the size of the shirt's picture, so no
 
 ## Drawn avatars
 
-Not every avatar is a model file. Ten are drawn in code (`packages/core/src/components/scene/avatar/orb/`). They are in the
+Fourteen use a drawn body or a Gaussian portrait (`packages/core/src/components/scene/avatar/orb/`). They are in the
 settings like any model, and their source is a token rather than a URL.
 
 ![Companion Mark](../assets/avatars/portraits-02/orb-companion-02.webp) ![Hologram](../assets/avatars/portraits-02/orb-hologram-02.webp)
 
 | Name | Source | What it is |
 |---|---|---|
+| Jack, Jane, John, Sasha | `orb:jack`, `orb:jane`, `orb:john`, `orb:sasha` | [Gaussian portraits](GSPLAT-ASSETS.md) with three expressive channels |
 | Green Orb | `orb:green` | a floating ball of light in CI phthalo |
 | Blue, Violet, Coral, Amber and Pearl Orb | `orb:blue` and so on | the same ball in other colours |
 | Companion Mark | `orb:companion` | a jade desktop robot with a cream bezel, blinking eyes and a voice meter |

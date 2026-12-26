@@ -27,7 +27,7 @@ describe('drawn avatars', () => {
     }
   })
 
-  it('come in five designs, each with a body that is there', () => {
+  it('come in six designs, each with a body that is there', () => {
     const bodies = Object.values(ORB_AVATAR_OPTIONS).map((source) => orbDesignFor(source).body)
     expect(new Set(bodies)).toEqual(new Set(Object.keys(ORB_BODIES)))
     for (const body of bodies) expect(ORB_BODIES[body]).toBeDefined()

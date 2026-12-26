@@ -1,10 +1,17 @@
-# Local Gaussian heads
+# Gaussian portraits
+
+## Included heads
+
+In **Settings → Avatar → Neural heads**, choose Jack, Jane, John or Sasha. Alternatively search for “neural”,
+“Gaussian” or “splat”. Choose **Save**. The project owner confirmed public use of these four presets.
+Each choice fetches its own 20,018-point pair from the app. The source archives, model weights, original skin
+and animation GLBs stay outside the build. [Implementation and limitations](NEURAL-RENDERING.md).
+
+## Convert an additional head
 
 Use a local LAM bundle to make a talking head for the Avatar picker. The converter uses Python 3.9 or later and its standard library. It accepts the packed skin and Gaussian offsets in the [gsplat-talkinghead preset format](https://github.com/NavodPeiris/gsplat-talkinghead/tree/5da2574ef3fc9820c3d74cc89e00a0c3c771091a/gsplat-talkinghead/assets). A scene PLY, a photo or a bare offset map cannot supply the rig.
 
-## Try a head
-
-1. Choose local head archives you have permission to use. Keep source portraits, archives and converted files outside the checkout. The [upstream project](https://github.com/NavodPeiris/gsplat-talkinghead#avatars) describes self-hosting its four presets. It includes a [software license](https://github.com/NavodPeiris/gsplat-talkinghead/blob/5da2574ef3fc9820c3d74cc89e00a0c3c771091a/LICENSE). The original portrait sources and separate likeness releases have not been verified here.
+1. Choose local head archives you have permission to use. Keep source portraits, archives and converted files outside the checkout. The [upstream project](https://github.com/NavodPeiris/gsplat-talkinghead#avatars) describes self-hosting its four presets. It includes a [software license](https://github.com/NavodPeiris/gsplat-talkinghead/blob/5da2574ef3fc9820c3d74cc89e00a0c3c771091a/LICENSE). The upstream software license and the project owner’s confirmation have different scopes. Check source and likeness permissions separately for additional portraits.
 2. From the repository root, run the command below with the path to the archive and a new output directory. Multiple ZIP paths are accepted. Keep the printed input digests with the output.
 3. Open the Avatar picker in Settings and select **Add neural heads**. Select each matching pair together, such as `jane.splat` and `jane.face`. Up to four pairs can be loaded at once. Pick a name to switch heads. Choose **Replace neural heads** to load a different set. Reloading clears the set.
 4. Face the avatar and start a conversation. Watch the jaw during speech and the eyelids between turns. Turn slightly to check depth. These close-up assets have limited rear coverage. They do not supply a walking body.

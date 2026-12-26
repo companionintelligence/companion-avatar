@@ -69,3 +69,13 @@ describe('avatarState: the stored avatar selection', () => {
     expect(await startingSelection(null)).toBe(AvatarOptions.Greg)
   })
 })
+
+it('keeps local portraits session-only even if an old selection points at a missing portrait', async () => {
+  expect(await startingSelection('orb:local-5')).toBe(AvatarOptions.Greg)
+  const { setSelectedAvatarModel, AvatarState } = await import('./avatarState')
+  const setItem = vi.fn()
+  vi.stubGlobal('localStorage', { setItem })
+  setSelectedAvatarModel('orb:local-1')
+  expect(AvatarState.get().selectedModel).toBe('orb:local-1')
+  expect(setItem).not.toHaveBeenCalled()
+})

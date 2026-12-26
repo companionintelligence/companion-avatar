@@ -57,6 +57,15 @@ describe('AvatarPicker', () => {
     expect(now.querySelector('.avatar-portrait img')).toBeTruthy()
   })
 
+  it('finds the four neural portraits by format and selects the bundled rendering', async () => {
+    const choose = show(AvatarOptions.Greg)
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'neural splat' } })
+    const options = group('Matching avatars')
+    expect(options.getAllByRole('radio')).toHaveLength(4)
+    await userEvent.click(options.getByRole('radio', { name: /^Sasha / }))
+    expect(choose).toHaveBeenLastCalledWith('orb:sasha')
+  })
+
   it('shows who is on screen, and puts somebody else there', async () => {
     const onChoose = show(person('ruby').source)
     expect(
@@ -97,6 +106,8 @@ describe('AvatarPicker', () => {
     expect(onChoose).toHaveBeenLastCalledWith(person('iris').source)
 
     // Nobody in the next section is chosen. If the sections were one set, Tab would pass it by.
+    await userEvent.tab()
+    expect(group('Neural heads').getAllByRole('radio')).toContain(document.activeElement)
     await userEvent.tab()
     expect(group('Companion and shapes').getAllByRole('radio')).toContain(document.activeElement)
   })

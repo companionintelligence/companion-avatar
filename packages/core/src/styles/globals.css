@@ -2132,3 +2132,34 @@
   justify-content: flex-end;
   margin-top: 0.75rem;
 }
+
+.neural-heads {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.8rem 0;
+}
+.neural-heads button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 2.6rem;
+  padding: 0.45rem 0.7rem;
+  color: inherit;
+  font: inherit;
+  background: transparent;
+  border: 1px solid currentColor;
+  border-radius: 0.4rem;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.neural-heads button[aria-pressed='true'] {
+  background: #c5ebe0;
+  color: #092325;
+}
+.neural-heads small,
+.neural-heads [role=alert] {
+  flex-basis: 100%;
+}
